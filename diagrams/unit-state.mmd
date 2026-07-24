@@ -1,0 +1,36 @@
+---
+title: Unit lifecycle (объекти фурӯшшаванда) — status transitions
+---
+stateDiagram-v2
+    [*] --> draft: create Unit
+
+    draft --> available: publish (нарх+chessboard)
+    draft --> cancelled: discard
+
+    available --> blocked: manual block (техникӣ/ҳуқуқӣ)
+    available --> reserved: booking active
+    available --> cancelled: withdraw
+
+    blocked --> available: unblock
+
+    reserved --> available: booking expired/cancelled
+    reserved --> under_contract: contract signed
+
+    under_contract --> sold: contract active + full payment
+    under_contract --> reserved: contract terminated
+    under_contract --> available: contract cancelled
+
+    sold --> handed_over: handover (акт супоридан)
+
+    handed_over --> [*]
+    cancelled --> [*]
+
+    note right of reserved
+        Booking муваққатӣ.
+        Optimistic lock (row_version)
+        + SELECT FOR UPDATE.
+    end note
+    note right of sold
+        Immutable ledger:
+        payments/receipts.
+    end note

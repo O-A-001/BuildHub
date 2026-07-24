@@ -1,0 +1,58 @@
+%% BuildHub — Deployment topology
+%% Cloudflare -> Nginx -> web/asgi -> services -> PG/Redis/MinIO; worker/beat; backups
+flowchart TD
+    U[Users / Browsers\nweb, portal, admin] --> CF[Cloudflare\nCDN + WAF + TLS]
+    API[API clients / Mobile future] --> CF
+
+    CF --> NG[Nginx\nreverse proxy + TLS term]
+
+    subgraph FE[Frontend — Next.js monorepo]
+        WEB[web-dashboard]
+        CP[customer-portal]
+        PUB[public-website]
+        SA[super-admin]
+    end
+    NG -->|static / SSR| FE
+
+    subgraph APP[Application tier]
+        WSGI[Gunicorn\nDjango WSGI\nREST /api/v1]
+        ASGI[Uvicorn/Daphne\nChannels ASGI\nWebSocket]
+    end
+    NG -->|/api| WSGI
+    NG -->|/ws| ASGI
+
+    subgraph SVC[Async workers]
+        CW[Celery Worker\ntasks]
+        CB[Celery Beat\nscheduler]
+    end
+
+    subgraph DATA[Data tier]
+        PG[(PostgreSQL\nprimary)]
+        PGR[(PG replica\nread)]
+        RD[(Redis\ncache + broker + channels)]
+        S3[(MinIO / S3\nprivate bucket)]
+    end
+
+    WSGI --> PG
+    ASGI --> PG
+    WSGI --> PGR
+    WSGI --> RD
+    ASGI --> RD
+    CW --> RD
+    CB --> RD
+    CW --> PG
+    WSGI -->|signed URL| S3
+    CW --> S3
+
+    PG -->|streaming repl| PGR
+
+    subgraph OPS[Backups & Ops]
+        BK[(Backups\nPG dump + WAL)]
+        OBJ[(Object backup\nMinIO snapshot)]
+        MON[Monitoring / Logs]
+    end
+    PG --> BK
+    S3 --> OBJ
+    APP --> MON
+    SVC --> MON
+    DATA --> MON

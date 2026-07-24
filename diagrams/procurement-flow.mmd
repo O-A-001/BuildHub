@@ -1,0 +1,37 @@
+%% BuildHub — Procurement flow (Operations phase)
+%% PR -> approval -> RFQ -> quotes -> PO -> delivery -> GRN -> invoice -> payment
+flowchart TD
+    A[Purchase Request\nPR created] --> B{Approval\nrequired?}
+    B -->|Amount <= limit| C[Auto-approve]
+    B -->|Amount > limit| D[Approver review]
+    D -->|Rejected| E[PR rejected / revise]
+    D -->|Approved| C
+    E --> A
+
+    C --> F[Create RFQ\n(запрос цен)]
+    F --> G[Send to Suppliers]
+    G --> H[Collect Quotes]
+    H --> I{Compare quotes\nprice/terms}
+    I --> J[Select winning Supplier]
+
+    J --> K[Create Purchase Order\nPO]
+    K --> L{PO approval}
+    L -->|Rejected| J
+    L -->|Approved| M[Send PO to Supplier]
+
+    M --> N[Supplier Delivery]
+    N --> O[Goods Receipt Note\nGRN]
+    O --> P{Qty / quality\nmatch PO?}
+    P -->|Mismatch| Q[Record discrepancy\nreturn / partial]
+    P -->|Match| R[Update Stock\n(ledger-like)]
+    Q --> R
+
+    R --> S[Supplier Invoice]
+    S --> T{3-way match\nPO + GRN + Invoice}
+    T -->|Fail| U[Hold / dispute]
+    U --> S
+    T -->|Pass| V[Approve for Payment]
+
+    V --> W[Payment to Supplier\nDecimal, currency-aware]
+    W --> X[Payment recorded\n+ Audit log]
+    X --> Y[PO Closed]

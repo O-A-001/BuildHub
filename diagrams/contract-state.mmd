@@ -1,0 +1,35 @@
+---
+title: Contract lifecycle (шартнома) — status transitions
+---
+stateDiagram-v2
+    [*] --> draft: create Contract
+
+    draft --> under_review: submit
+    draft --> cancelled: discard
+
+    under_review --> approved: approve
+    under_review --> draft: return for edits
+    under_review --> cancelled: reject
+
+    approved --> signed: sign (тарафайн)
+    approved --> cancelled: cancel
+
+    signed --> active: activate (payment schedule)
+    signed --> cancelled: cancel before start
+
+    active --> completed: full payment + handover
+    active --> terminated: breach/сторно
+
+    completed --> [*]
+    terminated --> [*]
+    cancelled --> [*]
+
+    note right of signed
+        Unit -> under_contract.
+        Money: Decimal, TJS/USD.
+    end note
+    note right of terminated
+        Reversal (сторно),
+        immutable ledger.
+        Unit release.
+    end note

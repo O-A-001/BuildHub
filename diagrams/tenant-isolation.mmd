@@ -1,0 +1,45 @@
+%% BuildHub — Tenant Isolation flow
+%% Shared DB + Shared Schema; ҳар сатр company_id
+flowchart TB
+
+    req["Incoming Request<br/>HTTPS + JWT (access)"]
+
+    subgraph mw["Middleware chain"]
+        direction TB
+        authmw["Auth Middleware<br/>verify JWT<br/>→ user, company_id"]
+        tenantmw["Tenant Middleware<br/>set current tenant<br/>(thread-local / context)"]
+    end
+
+    authz["AuthZ check<br/>RBAC + scope<br/>domain.action"]
+
+    subgraph orm["ORM layer"]
+        direction TB
+        manager["TenantScopedManager<br/>auto-inject filter"]
+        qfilter["WHERE company_id = :tenant"]
+    end
+
+    db[("PostgreSQL<br/>shared schema<br/>rows tagged company_id")]
+
+    reject["403 / 401<br/>reject"]
+    critical["CRITICAL block<br/>cross-tenant query<br/>манъи қатъӣ"]
+
+    req --> authmw
+    authmw -->|"valid"| tenantmw
+    authmw -->|"invalid token"| reject
+    tenantmw --> authz
+    authz -->|"denied"| reject
+    authz -->|"allowed"| manager
+    manager --> qfilter
+    qfilter --> db
+    db -->|"scoped rows"| resp["Response<br/>танҳо ҳуҷҷатҳои tenant"]
+
+    qfilter -.->|"missing/other company_id"| critical
+
+    classDef ok fill:#2ea043,stroke:#116329,color:#fff;
+    classDef guard fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef bad fill:#cf222e,stroke:#82071e,color:#fff;
+    classDef store fill:#8957e5,stroke:#4b2a86,color:#fff;
+    class req,resp ok;
+    class authmw,tenantmw,authz,manager,qfilter guard;
+    class reject,critical bad;
+    class db store;

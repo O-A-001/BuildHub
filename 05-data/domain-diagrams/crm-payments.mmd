@@ -1,0 +1,116 @@
+---
+title: BuildHub CRM + Payments ER (домени фурӯш ва пардохт) — company_id ҳамаҷо
+---
+erDiagram
+    Lead ||--o{ Activity : "has"
+    Lead ||--o| Client : "converts_to"
+    Client ||--o{ Activity : "has"
+    Client ||--o{ Booking : "makes"
+    Booking ||--o| Contract : "becomes"
+    Contract ||--|| PaymentPlan : "has"
+    PaymentPlan ||--o{ ScheduleItem : "splits"
+    Client ||--o{ Payment : "pays"
+    Payment ||--o{ Allocation : "distributes"
+    ScheduleItem ||--o{ Allocation : "receives"
+    Payment ||--o| Receipt : "issues"
+    Payment ||--o{ Refund : "reversed_by"
+
+    Lead {
+        uuid id PK
+        uuid company_id FK
+        string name
+        string phone
+        string source
+        string stage "new/contacted/qualified/lost"
+        uuid owner_id FK
+    }
+    Activity {
+        uuid id PK
+        uuid company_id FK
+        uuid lead_id FK "nullable"
+        uuid client_id FK "nullable"
+        string type "call/meeting/note"
+        text body
+        datetime happened_at
+    }
+    Client {
+        uuid id PK
+        uuid company_id FK
+        uuid lead_id FK "nullable"
+        string full_name
+        string phone
+        boolean portal_enabled
+    }
+    Booking {
+        uuid id PK
+        uuid company_id FK
+        uuid unit_id FK
+        uuid client_id FK
+        decimal hold_amount
+        string status "hold/confirmed/expired/cancelled"
+        datetime expires_at
+        int row_version
+    }
+    Contract {
+        uuid id PK
+        uuid company_id FK
+        uuid booking_id FK
+        uuid unit_id FK
+        uuid client_id FK
+        string number
+        decimal total_amount
+        decimal discount_amount
+        string currency "TJS/USD"
+        string status "draft/active/closed/void"
+    }
+    PaymentPlan {
+        uuid id PK
+        uuid company_id FK
+        uuid contract_id FK
+        string type "installment/full"
+        decimal total_amount
+        int installments_count
+    }
+    ScheduleItem {
+        uuid id PK
+        uuid company_id FK
+        uuid payment_plan_id FK
+        int seq
+        date due_date
+        decimal amount_due
+        decimal amount_paid
+        string status "pending/partial/paid/overdue"
+    }
+    Payment {
+        uuid id PK
+        uuid company_id FK
+        uuid contract_id FK
+        uuid client_id FK
+        decimal amount
+        string currency
+        string method "cash/bank/card"
+        datetime paid_at
+        boolean is_reversed
+    }
+    Allocation {
+        uuid id PK
+        uuid company_id FK
+        uuid payment_id FK
+        uuid schedule_item_id FK
+        decimal amount
+    }
+    Receipt {
+        uuid id PK
+        uuid company_id FK
+        uuid payment_id FK
+        string number
+        datetime issued_at
+    }
+    Refund {
+        uuid id PK
+        uuid company_id FK
+        uuid payment_id FK
+        decimal amount
+        string reason
+        datetime refunded_at
+    }

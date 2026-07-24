@@ -1,0 +1,156 @@
+---
+title: BuildHub Core ER Diagram (MVP) — company_id ҳамаҷо (multi-tenant)
+---
+erDiagram
+    Company ||--o{ Branch : "has"
+    Company ||--o{ Membership : "scopes"
+    Company ||--o{ Project : "owns"
+    Company ||--o{ Lead : "owns"
+    Company ||--o{ Client : "owns"
+    Company ||--o{ Booking : "owns"
+    Company ||--o{ Contract : "owns"
+    Company ||--o{ Payment : "owns"
+
+    User ||--o{ Membership : "joins"
+
+    Branch ||--o{ Project : "runs"
+
+    Project ||--o{ Building : "contains"
+    Building ||--o{ Block : "contains"
+    Block ||--o{ Entrance : "contains"
+    Entrance ||--o{ Floor : "contains"
+    Floor ||--o{ Unit : "contains"
+
+    Lead ||--o| Client : "converts_to"
+    Client ||--o{ Booking : "reserves"
+    Unit ||--o{ Booking : "reserved_by"
+    Booking ||--o| Contract : "becomes"
+    Contract ||--|| Unit : "sells"
+    Contract ||--|| PaymentPlan : "has"
+    PaymentPlan ||--o{ PaymentScheduleItem : "splits"
+    PaymentScheduleItem ||--o{ Payment : "paid_by"
+    Client ||--o{ Payment : "pays"
+
+    Company {
+        uuid id PK
+        string name
+        string currency_default "TJS"
+        boolean is_active
+    }
+    Branch {
+        uuid id PK
+        uuid company_id FK
+        string name
+    }
+    User {
+        uuid id PK
+        string email
+        string phone
+        boolean totp_enabled
+    }
+    Membership {
+        uuid id PK
+        uuid company_id FK
+        uuid user_id FK
+        uuid branch_id FK "nullable"
+        string role
+    }
+    Project {
+        uuid id PK
+        uuid company_id FK
+        uuid branch_id FK
+        string name
+        string status
+    }
+    Building {
+        uuid id PK
+        uuid company_id FK
+        uuid project_id FK
+        string name
+    }
+    Block {
+        uuid id PK
+        uuid company_id FK
+        uuid building_id FK
+        string name
+    }
+    Entrance {
+        uuid id PK
+        uuid company_id FK
+        uuid block_id FK
+        int number "подъезд"
+    }
+    Floor {
+        uuid id PK
+        uuid company_id FK
+        uuid entrance_id FK
+        int number
+    }
+    Unit {
+        uuid id PK
+        uuid company_id FK
+        uuid floor_id FK
+        string code
+        decimal area_m2
+        decimal base_price
+        string status "available/booked/sold"
+    }
+    Lead {
+        uuid id PK
+        uuid company_id FK
+        string name
+        string phone
+        string stage
+    }
+    Client {
+        uuid id PK
+        uuid company_id FK
+        uuid lead_id FK "nullable"
+        string full_name
+        string phone
+    }
+    Booking {
+        uuid id PK
+        uuid company_id FK
+        uuid unit_id FK
+        uuid client_id FK
+        string status "hold/confirmed/expired"
+        datetime expires_at
+        int row_version
+    }
+    Contract {
+        uuid id PK
+        uuid company_id FK
+        uuid booking_id FK
+        uuid unit_id FK
+        uuid client_id FK
+        string number
+        decimal total_amount
+        string currency
+        string status
+    }
+    PaymentPlan {
+        uuid id PK
+        uuid company_id FK
+        uuid contract_id FK
+        string type "installment/full"
+        decimal total_amount
+    }
+    PaymentScheduleItem {
+        uuid id PK
+        uuid company_id FK
+        uuid payment_plan_id FK
+        int seq
+        date due_date
+        decimal amount_due
+        string status "pending/paid/overdue"
+    }
+    Payment {
+        uuid id PK
+        uuid company_id FK
+        uuid schedule_item_id FK
+        uuid client_id FK
+        decimal amount
+        string currency
+        datetime paid_at
+    }

@@ -1,0 +1,119 @@
+---
+title: BuildHub Construction + Inventory ER (сохтмон ва анбор) — POST-MVP, company_id ҳамаҷо
+---
+erDiagram
+    ProjectStage ||--o{ WorkPackage : "contains"
+    WorkPackage ||--o{ Task : "breaks_into"
+    Task ||--o{ DailyReport : "reported_in"
+    Task ||--o{ Issue : "raises"
+    DailyReport ||--o{ Issue : "logs"
+
+    Warehouse ||--o{ StockMovement : "records"
+    Material ||--o{ StockMovement : "moves"
+    GoodsReceipt ||--o{ StockMovement : "inbound"
+    MaterialIssue ||--o{ StockMovement : "outbound"
+    Task ||--o{ MaterialIssue : "consumes"
+
+    PurchaseRequest ||--o| PurchaseOrder : "becomes"
+    PurchaseOrder ||--o{ GoodsReceipt : "fulfilled_by"
+    Material ||--o{ PurchaseRequest : "requested"
+
+    ProjectStage {
+        uuid id PK
+        uuid company_id FK
+        uuid project_id FK
+        string name
+        int seq
+        string status
+    }
+    WorkPackage {
+        uuid id PK
+        uuid company_id FK
+        uuid project_stage_id FK
+        string name
+        decimal planned_cost
+    }
+    Task {
+        uuid id PK
+        uuid company_id FK
+        uuid work_package_id FK
+        string name
+        date start_date
+        date due_date
+        int progress_pct
+        string status
+    }
+    DailyReport {
+        uuid id PK
+        uuid company_id FK
+        uuid task_id FK
+        date report_date
+        text work_done
+        uuid author_id FK
+    }
+    Issue {
+        uuid id PK
+        uuid company_id FK
+        uuid task_id FK "nullable"
+        uuid daily_report_id FK "nullable"
+        string severity
+        string status "open/closed"
+        text description
+    }
+    Warehouse {
+        uuid id PK
+        uuid company_id FK
+        uuid project_id FK "nullable"
+        string name
+        string location
+    }
+    Material {
+        uuid id PK
+        uuid company_id FK
+        string sku
+        string name
+        string unit "kg/m3/pcs"
+    }
+    StockMovement {
+        uuid id PK
+        uuid company_id FK
+        uuid warehouse_id FK
+        uuid material_id FK
+        string direction "in/out"
+        decimal qty
+        uuid ref_id "receipt/issue"
+        datetime moved_at
+    }
+    GoodsReceipt {
+        uuid id PK
+        uuid company_id FK
+        uuid warehouse_id FK
+        uuid purchase_order_id FK "nullable"
+        string number
+        datetime received_at
+    }
+    MaterialIssue {
+        uuid id PK
+        uuid company_id FK
+        uuid warehouse_id FK
+        uuid task_id FK
+        string number
+        datetime issued_at
+    }
+    PurchaseRequest {
+        uuid id PK
+        uuid company_id FK
+        uuid project_id FK
+        uuid material_id FK
+        decimal qty
+        string status "draft/approved/rejected"
+    }
+    PurchaseOrder {
+        uuid id PK
+        uuid company_id FK
+        uuid purchase_request_id FK
+        string supplier
+        decimal total_amount
+        string currency
+        string status "sent/received/closed"
+    }

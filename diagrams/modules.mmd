@@ -1,0 +1,80 @@
+%% BuildHub — Django domain modules + dependency rule
+%% Правило: танҳо ба common ва поёнтар; cross-domain фақат service + events
+flowchart TB
+
+    subgraph L4["Layer 4 — Sales & Finance"]
+        crm["crm<br/>Lead, Client, Activity"]
+        sales["sales<br/>Booking, Contract, Discount"]
+        finance["finance<br/>PaymentSchedule, Payment, Receipt"]
+    end
+
+    subgraph L3["Layer 3 — Inventory & Pricing"]
+        inventory["inventory<br/>Chessboard, Unit status"]
+        pricing["pricing<br/>price rules"]
+    end
+
+    subgraph L2["Layer 2 — Assets"]
+        projects["projects<br/>Project→Building→Block→<br/>Entrance→Floor→Unit"]
+        catalog["catalog<br/>public listing"]
+    end
+
+    subgraph L1["Layer 1 — Platform"]
+        tenancy["tenancy<br/>Company (Tenant)"]
+        accounts["accounts<br/>User, Role, Permission"]
+    end
+
+    subgraph L0["Layer 0 — Foundation"]
+        common["common<br/>base models, TenantScopedManager,<br/>utils, mixins"]
+        audit["audit<br/>append-only audit_log"]
+        notifications["notifications<br/>notify dispatch"]
+        files["files<br/>metadata + signed URL"]
+    end
+
+    events{{"Domain Events (bus)<br/>cross-domain через events"}}
+
+    %% downward dependencies only
+    crm --> accounts
+    crm --> common
+    sales --> inventory
+    sales --> projects
+    sales --> pricing
+    sales --> accounts
+    sales --> common
+    finance --> sales
+    finance --> common
+    finance --> accounts
+
+    inventory --> projects
+    inventory --> common
+    pricing --> projects
+    pricing --> common
+
+    projects --> tenancy
+    projects --> common
+    catalog --> projects
+    catalog --> pricing
+    catalog --> common
+
+    tenancy --> common
+    accounts --> tenancy
+    accounts --> common
+
+    audit --> common
+    notifications --> common
+    files --> common
+
+    %% cross-domain реакция танҳо тавассути events (no direct ORM reach-in)
+    sales -.->|publish| events
+    finance -.->|publish| events
+    inventory -.->|subscribe| events
+    notifications -.->|subscribe| events
+    audit -.->|subscribe| events
+
+    classDef found fill:#8957e5,stroke:#4b2a86,color:#fff;
+    classDef plat fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef biz fill:#2ea043,stroke:#116329,color:#fff;
+    classDef bus fill:#d29922,stroke:#9e6a03,color:#fff;
+    class common,audit,notifications,files found;
+    class tenancy,accounts plat;
+    class projects,catalog,inventory,pricing,crm,sales,finance biz;
+    class events bus;

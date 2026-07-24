@@ -1,0 +1,31 @@
+---
+title: Booking lifecycle (бронирование муваққатӣ) — status transitions
+---
+stateDiagram-v2
+    [*] --> draft: create Booking
+
+    draft --> pending_approval: submit (discount/шартҳо)
+    draft --> cancelled: discard
+
+    pending_approval --> active: approved
+    pending_approval --> rejected: rejected (сабаб)
+    pending_approval --> cancelled: withdraw
+
+    active --> converted: contract created
+    active --> expired: TTL timeout (Celery Beat)
+    active --> cancelled: manual cancel
+
+    rejected --> [*]
+    expired --> [*]
+    cancelled --> [*]
+    converted --> [*]
+
+    note right of active
+        Unit -> reserved.
+        Idempotency-Key +
+        optimistic lock.
+    end note
+    note right of expired
+        Auto release Unit
+        -> available.
+    end note

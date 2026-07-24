@@ -1,0 +1,64 @@
+%% BuildHub — Lead → Won (CRM to Sale)
+%% Actors: Sales, System (BuildHub), Customer, Approver
+%% Terminology: Lead != Client != Customer; Booking != Contract != Sale
+sequenceDiagram
+    autonumber
+    actor Sales as Sales (Менеҷер)
+    participant Sys as System (BuildHub)
+    actor Appr as Approver (Тасдиқкунанда)
+    actor Cust as Customer (Харидор)
+
+    Note over Sales,Sys: Lead — контакти воронка (воронка)
+    Sales->>Sys: Create Lead (source, contact)
+    Sys-->>Sales: Lead created (status=New)
+    Sales->>Sys: Log Activity (call/meeting)
+    Sys-->>Sales: Activity saved
+    Sales->>Sys: Qualify Lead
+    Sys-->>Sales: status=Qualified
+
+    Note over Sales,Sys: Lead -> Client (субъекти сабтшуда)
+    Sales->>Sys: Convert Lead to Client
+    Sys->>Sys: Create Client record
+    Sys-->>Sales: Client created
+
+    Note over Sales,Sys: Unit selection (Chessboard)
+    Sales->>Sys: Select Unit from Chessboard
+    Sys->>Sys: Check Unit.status=Available
+    alt Unit not available
+        Sys-->>Sales: Error UNIT_NOT_AVAILABLE
+    else Unit available
+        Sys-->>Sales: Unit is free
+    end
+
+    Note over Sales,Sys: Booking (муваққатӣ)
+    Sales->>Sys: Create Booking (Client, Unit)
+    Sys->>Sys: SELECT FOR UPDATE + set status=Booked
+    Sys->>Sys: Set booking expiry (hold)
+    Sys-->>Sales: Booking created (Idempotency-Key)
+    Sys-->>Cust: Notify booking (portal/SMS)
+
+    Note over Sales,Appr: Discount approval
+    opt Discount requested
+        Sales->>Sys: Request discount (%, reason)
+        Sys->>Appr: Approval task
+        alt Approved
+            Appr->>Sys: Approve discount
+            Sys-->>Sales: Discount approved
+        else Rejected
+            Appr->>Sys: Reject discount
+            Sys-->>Sales: Use base price
+        end
+    end
+
+    Note over Sales,Cust: Contract (ҳуқуқӣ)
+    Sales->>Sys: Create Contract from Booking
+    Sys->>Sys: Freeze price + generate Payment schedule
+    Sys-->>Cust: Contract ready to sign
+    Cust->>Sys: Sign / confirm (portal)
+    Sys->>Sys: Unit.status=Sold; Booking->Contract
+
+    Note over Sys,Cust: Sale = Won (амалишуда)
+    Cust->>Sys: First payment
+    Sys->>Sys: Record Payment (ledger) + Receipt
+    Sys-->>Sales: Lead/Deal status=Won
+    Sys-->>Appr: Audit log (append-only)

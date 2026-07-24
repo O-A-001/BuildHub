@@ -1,0 +1,38 @@
+%% BuildHub — System Context (C4-style, Level 1)
+%% Актёрҳо ва системаҳои беруна дар атрофи BuildHub
+flowchart TB
+
+    subgraph actors["Актёрҳо (Actors)"]
+        direction TB
+        staff["Staff User<br/>кормандони ширкат<br/>(sales, manager, admin)"]
+        customer["Customer<br/>харидор — Portal<br/>(phone + OTP)"]
+        superadmin["Super Admin<br/>идораи платформа"]
+        visitor["Public Visitor<br/>меҳмони каталоги оммавӣ"]
+    end
+
+    buildhub(["BuildHub<br/>Multi-tenant SaaS<br/>Construction ERP + CRM"])
+
+    subgraph external["Системаҳои беруна (External systems)"]
+        direction TB
+        sms["SMS Gateway<br/>OTP + notifications"]
+        email["Email Provider<br/>SMTP / transactional"]
+        s3["Object Storage<br/>S3 / MinIO<br/>файлҳо"]
+        push["Push Service<br/>(future)"]
+    end
+
+    staff -->|"веб-дашборд, HTTPS"| buildhub
+    superadmin -->|"super-admin панел"| buildhub
+    customer -->|"customer portal"| buildhub
+    visitor -->|"public website / каталог"| buildhub
+
+    buildhub -->|"OTP, огоҳиномаҳо"| sms
+    buildhub -->|"receipts, огоҳиномаҳо"| email
+    buildhub -->|"upload/download signed URL"| s3
+    buildhub -.->|"future"| push
+
+    classDef sys fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef ext fill:#8b949e,stroke:#484f58,color:#fff;
+    classDef act fill:#2ea043,stroke:#116329,color:#fff;
+    class buildhub sys;
+    class sms,email,s3,push ext;
+    class staff,customer,superadmin,visitor act;

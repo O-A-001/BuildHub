@@ -1,0 +1,53 @@
+%% BuildHub — Containers (C4-style, Level 2)
+flowchart TB
+
+    subgraph clients["Frontend — Next.js monorepo"]
+        direction LR
+        web["web-dashboard"]
+        portal["customer-portal"]
+        site["public-website"]
+        admin["super-admin"]
+    end
+
+    nginx["Nginx<br/>reverse proxy / TLS<br/>static + routing"]
+
+    subgraph backend["Backend — Modular Monolith (Django)"]
+        direction TB
+        api["Django + DRF<br/>REST /api/v1/"]
+        channels["Django Channels<br/>WebSocket realtime"]
+        celery["Celery Worker<br/>+ Beat (scheduled)"]
+    end
+
+    subgraph data["Data & Infrastructure"]
+        direction LR
+        pg[("PostgreSQL<br/>shared DB + schema<br/>company_id scoped")]
+        redis[("Redis<br/>cache + broker<br/>+ channel layer")]
+        minio[("MinIO / S3<br/>private bucket<br/>signed URL")]
+    end
+
+    web --> nginx
+    portal --> nginx
+    site --> nginx
+    admin --> nginx
+
+    nginx -->|"HTTP /api/v1"| api
+    nginx -->|"WS /ws"| channels
+
+    api --> pg
+    api --> redis
+    api --> minio
+    api -->|"enqueue tasks"| redis
+
+    channels --> redis
+    celery -->|"broker"| redis
+    celery --> pg
+    celery -->|"beat schedule"| redis
+
+    classDef fe fill:#1f6feb,stroke:#0b3d91,color:#fff;
+    classDef be fill:#2ea043,stroke:#116329,color:#fff;
+    classDef infra fill:#8957e5,stroke:#4b2a86,color:#fff;
+    classDef edge fill:#d29922,stroke:#9e6a03,color:#fff;
+    class web,portal,site,admin fe;
+    class api,channels,celery be;
+    class pg,redis,minio infra;
+    class nginx edge;

@@ -1,0 +1,41 @@
+%% BuildHub — Payment flow: schedule -> payment -> allocation -> receipt -> balance
+%% Money: Decimal, currency-aware (TJS default, USD); ledger-like immutable
+flowchart TD
+    A[Contract signed] --> B[Generate Payment Schedule]
+    B --> C{Installments\n(график)}
+    C --> D[Installment due]
+
+    D --> E[Customer initiates Payment]
+    E --> F{Idempotency-Key\nseen?}
+    F -->|Yes| G[Return existing Payment]
+    F -->|No| H[Validate amount + currency]
+
+    H --> I{Amount valid?}
+    I -->|No| J[Error VALIDATION_ERROR]
+    I -->|Yes| K[Record Payment\nimmutable ledger]
+
+    K --> L[Allocation engine]
+    L --> M{Allocate to\ninstallments}
+    M -->|Oldest first| N[Mark installment Paid/Partial]
+    M -->|Overpay| O[Credit / advance balance]
+
+    N --> P[Generate Receipt]
+    O --> P
+    P --> Q[Recalculate Balance]
+    Q --> R{Balance = 0?}
+    R -->|Yes| S[Contract Fully Paid]
+    R -->|No| T[Outstanding balance remains]
+
+    T --> U{Installment overdue?}
+    U -->|Yes| V[Flag Overdue + notify]
+    U -->|No| W[Wait next due date]
+    V --> D
+    W --> D
+
+    G --> P
+
+    subgraph COR[Correction — сторно]
+        X[Reversal entry] --> Y[Reverse allocation]
+        Y --> Q
+    end
+    K -.error/refund.-> X
