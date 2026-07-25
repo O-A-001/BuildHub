@@ -65,10 +65,18 @@ class AuthCompanyBriefSerializer(serializers.Serializer):
 
 
 class LoginResponseSerializer(serializers.Serializer):
-    """Ҷавоби муваффақи воридшавӣ: ҷуфти токен, корбар ва ширкатҳои дастрас."""
+    """Ҷавоби муваффақи воридшавӣ.
+
+    ЭЗОҲ: `refresh` дар ин ҷо НЕСТ — он дар cookie-и HttpOnly (`bh_refresh`)
+    фиристода мешавад, то JavaScript (ва бинобар ин XSS) ба он дастрасӣ
+    надошта бошад. Ба ҷои он `csrf_token` бармегардад, ки клиент онро дар
+    сарлавҳаи `X-CSRF-Token` бармегардонад.
+    """
 
     access = serializers.CharField(help_text="Токени дастрасӣ (кӯтоҳмуддат)")
-    refresh = serializers.CharField(help_text="Токени навсозӣ (дарозмуддат)")
+    csrf_token = serializers.CharField(
+        help_text="Қимати CSRF барои сарлавҳаи X-CSRF-Token (double-submit)"
+    )
     user = UserSerializer(help_text="Профили корбари воридшуда")
     companies = AuthCompanyBriefSerializer(
         many=True, help_text="Ширкатҳое, ки корбар дар онҳо аъзогии фаъол дорад"
@@ -76,10 +84,13 @@ class LoginResponseSerializer(serializers.Serializer):
 
 
 class TokenPairResponseSerializer(serializers.Serializer):
-    """Ҷуфти нави токенҳо пас аз гардиши (rotation) refresh-токен."""
+    """Натиҷаи гардиши (rotation) токен.
+
+    Токени нави refresh дар cookie-и HttpOnly гузошта мешавад, на дар бадан.
+    """
 
     access = serializers.CharField(help_text="Токени нави дастрасӣ")
-    refresh = serializers.CharField(help_text="Токени нави навсозӣ")
+    csrf_token = serializers.CharField(help_text="Қимати нави CSRF")
 
 
 class LogoutAllResponseSerializer(serializers.Serializer):
