@@ -62,8 +62,10 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     @extend_schema(tags=["projects"], request=None, responses=ProjectSerializer)
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
-        project = self.get_object()
-        self.check_optimistic_version(project)
+        """Лоиҳаро ба бойгонӣ мебарад — version ҳатмӣ ва сатр қулф мешавад."""
+        expected = self.get_expected_version()
+        project = self.locked_instance(expected_version=expected)
+
         project.status = Project.Status.ARCHIVED
         project.archived_at = timezone.now()
         project.is_active = False
@@ -85,7 +87,9 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     @extend_schema(tags=["projects"], request=None, responses=ProjectSerializer)
     @action(detail=True, methods=["post"])
     def restore(self, request, pk=None):
-        project = self.get_object()
+        """Лоиҳаро аз бойгонӣ бармегардонад — version ҳатмист."""
+        expected = self.get_expected_version()
+        project = self.locked_instance(expected_version=expected)
         project.status = Project.Status.DRAFT
         project.archived_at = None
         project.is_active = True

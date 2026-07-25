@@ -159,7 +159,16 @@ def _validate_change_values(changes: dict) -> None:
 
 
 def bulk_update_units(
-    company, *, unit_ids, filters, changes, actor, commit, allow_status, allow_price
+    company,
+    *,
+    unit_ids,
+    filters,
+    changes,
+    actor,
+    commit,
+    allow_status,
+    allow_price,
+    has_permission=None,
 ):
     """Apply a uniform change to a scoped set of units (preview or commit)."""
     from .models import Unit
@@ -224,18 +233,31 @@ def bulk_update_units(
     structural = {k: changes[k] for k in _STRUCTURAL_FIELDS if k in changes}
     with transaction.atomic():
         for unit in matched:
+            # Дар амалиёти оммавӣ version-и ҳар объект аз ҳолати ҷории худи
+            # он гирифта мешавад: клиент барои ҳар сатр version фиристода
+            # наметавонад, вале қулфи сатр ва таърих ҳамоно кор мекунанд.
             if price_change:
-                services.change_unit_price(
+                unit, _ = services.change_unit_price(
                     unit,
+                    expected_version=unit.row_version,
                     base_price=changes.get("base_price"),
                     price_per_m2=changes.get("price_per_m2"),
+                    discount_type=changes.get("discount_type"),
+                    discount_value=changes.get("discount_value"),
                     discount_percent=changes.get("discount_percent"),
                     actor=actor,
                     reason=reason,
+                    source="bulk_update",
                 )
             if status_change:
-                services.change_unit_status(
-                    unit, to_status=changes["status"], actor=actor, reason=reason
+                unit, _ = services.change_unit_status(
+                    unit,
+                    to_status=changes["status"],
+                    expected_version=unit.row_version,
+                    actor=actor,
+                    reason=reason,
+                    source="bulk_update",
+                    has_permission=has_permission,
                 )
             if structural:
                 for field, value in structural.items():

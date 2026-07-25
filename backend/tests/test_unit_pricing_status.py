@@ -44,7 +44,11 @@ def test_change_status_records_history(make_company, auth_client):
     client = auth_client(owner, company)
     resp = client.post(
         f"{URL}{unit.id}/change-status/",
-        {"to_status": "reserved", "reason": "held for client"},
+        {
+            "to_status": "reserved",
+            "reason": "held for client",
+            "expected_version": unit.row_version,
+        },
         format="json",
     )
     assert resp.status_code == 200, resp.json()
@@ -62,7 +66,11 @@ def test_invalid_status_transition_rejected(make_company, auth_client):
     unit = _unit(company, status=Unit.Status.DRAFT)
     client = auth_client(owner, company)
     # draft -> sold is not allowed
-    resp = client.post(f"{URL}{unit.id}/change-status/", {"to_status": "sold"}, format="json")
+    resp = client.post(
+        f"{URL}{unit.id}/change-status/",
+        {"to_status": "sold", "expected_version": unit.row_version},
+        format="json",
+    )
     assert resp.status_code == 409
     assert resp.json()["error"]["code"] == "invalid_status_transition"
 
@@ -73,7 +81,11 @@ def test_change_status_requires_permission(make_company, make_user, auth_client)
     emp = make_user("emp@example.com")
     _member(company, emp, "employee")  # unit.view only
     client = auth_client(emp, company)
-    resp = client.post(f"{URL}{unit.id}/change-status/", {"to_status": "reserved"}, format="json")
+    resp = client.post(
+        f"{URL}{unit.id}/change-status/",
+        {"to_status": "reserved", "expected_version": unit.row_version},
+        format="json",
+    )
     assert resp.status_code == 403
 
 
@@ -83,7 +95,12 @@ def test_change_price_recomputes_and_records(make_company, auth_client):
     client = auth_client(owner, company)
     resp = client.post(
         f"{URL}{unit.id}/change-price/",
-        {"base_price": "200000.00", "discount_percent": "25.00", "reason": "promo"},
+        {
+            "base_price": "200000.00",
+            "discount_percent": "25.00",
+            "reason": "promo",
+            "expected_version": unit.row_version,
+        },
         format="json",
     )
     assert resp.status_code == 200, resp.json()
@@ -100,7 +117,11 @@ def test_change_price_rejects_negative(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     unit = _unit(company, status=Unit.Status.AVAILABLE)
     client = auth_client(owner, company)
-    resp = client.post(f"{URL}{unit.id}/change-price/", {"base_price": "-5.00"}, format="json")
+    resp = client.post(
+        f"{URL}{unit.id}/change-price/",
+        {"base_price": "-5.00", "expected_version": unit.row_version},
+        format="json",
+    )
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "invalid_price"
 
@@ -110,7 +131,9 @@ def test_change_price_rejects_out_of_range_discount(make_company, auth_client):
     unit = _unit(company, status=Unit.Status.AVAILABLE)
     client = auth_client(owner, company)
     resp = client.post(
-        f"{URL}{unit.id}/change-price/", {"discount_percent": "150.00"}, format="json"
+        f"{URL}{unit.id}/change-price/",
+        {"discount_percent": "150.00", "expected_version": unit.row_version},
+        format="json",
     )
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "discount_out_of_range"
@@ -122,7 +145,11 @@ def test_change_price_requires_permission(make_company, make_user, auth_client):
     emp = make_user("emp@example.com")
     _member(company, emp, "employee")  # no unit.change_price
     client = auth_client(emp, company)
-    resp = client.post(f"{URL}{unit.id}/change-price/", {"base_price": "5.00"}, format="json")
+    resp = client.post(
+        f"{URL}{unit.id}/change-price/",
+        {"base_price": "5.00", "expected_version": unit.row_version},
+        format="json",
+    )
     assert resp.status_code == 403
 
 
@@ -136,7 +163,7 @@ def test_change_status_optimistic_lock(make_company, auth_client):
         format="json",
     )
     assert stale.status_code == 409
-    assert stale.json()["error"]["code"] == "conflict"
+    assert stale.json()["error"]["code"] == "stale_version"
 
 
 def test_history_is_tenant_isolated(make_company, auth_client):

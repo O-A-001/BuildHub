@@ -80,9 +80,12 @@ def test_floor_same_number_allowed_in_different_entrances(make_company, auth_cli
 
 
 # --- unit restore -----------------------------------------------------------
-def test_unit_restore_returns_to_draft_and_clears_archive(make_company, auth_client):
-    """Pin the documented restore end-state (archived -> draft, archived_at
-    cleared, is_active restored) so it cannot change silently."""
+def test_unit_restore_returns_to_previous_status(make_company, auth_client):
+    """Restore ҳолати ПЕШИНАро бармегардонад (на ҳамеша draft).
+
+    Ҳолати пеш аз бойгонӣ дар таърих нигоҳ дошта мешавад; агар он барои
+    барқарорсозӣ мувофиқ набошад, ба draft бармегардад.
+    """
     company, owner, _ = make_company("Acme", slug="acme")
     building = _building(company)
     unit = Unit.objects.create(
@@ -93,14 +96,24 @@ def test_unit_restore_returns_to_draft_and_clears_archive(make_company, auth_cli
         status=Unit.Status.AVAILABLE,
     )
     client = auth_client(owner, company)
-    assert client.post(f"/api/v1/units/{unit.id}/archive/").status_code == 200
+    archived = client.post(
+        f"/api/v1/units/{unit.id}/archive/",
+        {"expected_version": unit.row_version},
+        format="json",
+    )
+    assert archived.status_code == 200, archived.json()
     unit.refresh_from_db()
     assert unit.status == Unit.Status.ARCHIVED and unit.archived_at is not None
 
-    resp = client.post(f"/api/v1/units/{unit.id}/restore/")
-    assert resp.status_code == 200
+    resp = client.post(
+        f"/api/v1/units/{unit.id}/restore/",
+        {"expected_version": unit.row_version},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
     unit.refresh_from_db()
-    assert unit.status == Unit.Status.DRAFT
+    # Пеш аз бойгонӣ available буд — ҳамон бармегардад.
+    assert unit.status == Unit.Status.AVAILABLE
     assert unit.archived_at is None
     assert unit.is_active is True
 

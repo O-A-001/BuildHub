@@ -20,6 +20,10 @@ class ErrorCode:
     METHOD_NOT_ALLOWED = "method_not_allowed"
     NOT_ACCEPTABLE = "not_acceptable"
     CONFLICT = "conflict"
+    # Optimistic locking (Phase 1-2 completion): version-и интизорӣ ҳатмист.
+    EXPECTED_VERSION_REQUIRED = "expected_version_required"
+    INVALID_EXPECTED_VERSION = "invalid_expected_version"
+    STALE_VERSION = "stale_version"
     UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
     RATE_LIMITED = "rate_limited"
     INTERNAL_ERROR = "internal_error"
@@ -90,6 +94,9 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.METHOD_NOT_ALLOWED: 405,
     ErrorCode.NOT_ACCEPTABLE: 406,
     ErrorCode.CONFLICT: 409,
+    ErrorCode.EXPECTED_VERSION_REQUIRED: 400,
+    ErrorCode.INVALID_EXPECTED_VERSION: 400,
+    ErrorCode.STALE_VERSION: 409,
     ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
     ErrorCode.RATE_LIMITED: 429,
     ErrorCode.INTERNAL_ERROR: 500,

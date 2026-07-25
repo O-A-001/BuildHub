@@ -9,16 +9,17 @@ because they depend on per-model status fields.
 
 from __future__ import annotations
 
+from django.db import transaction
 from rest_framework.response import Response
 
 from apps.audit import services as audit
 
-from . import exceptions as err
 from .mixins import TenantScopedViewSetMixin
 from .utils import safe_json
+from .versioning import LockedVersionMixin
 
 
-class InventoryViewSetMixin(TenantScopedViewSetMixin):
+class InventoryViewSetMixin(LockedVersionMixin, TenantScopedViewSetMixin):
     #: audit/entity slug, e.g. "project" -> emits "project.created" / "project.updated"
     audit_entity: str = "entity"
     #: serializer used to render create/update responses (falls back to write serializer)
@@ -36,12 +37,21 @@ class InventoryViewSetMixin(TenantScopedViewSetMixin):
         return Response(data, status=201, headers=self.get_success_headers(data))
 
     def update(self, request, *args, **kwargs):
+        """Навсозии оддӣ — бо version-и ҳатмӣ ва сатри қулфшуда.
+
+        Version дар дохили ҳамон transaction-е санҷида мешавад, ки навиштанро
+        иҷро мекунад, бинобар ин байни санҷиш ва навиштан race нест: дархости
+        кӯҳна ҳеҷ майдонеро тағйир дода наметавонад.
+        """
         partial = kwargs.pop("partial", False)
-        instance = self.get_object()
-        write = self.get_serializer(instance, data=request.data, partial=partial)
-        write.is_valid(raise_exception=True)
-        self.perform_update(write)
-        return Response(self._render(write.instance))
+        expected = self.get_expected_version()
+        with transaction.atomic():
+            instance = self.locked_instance(expected_version=expected)
+            write = self.get_serializer(instance, data=request.data, partial=partial)
+            write.is_valid(raise_exception=True)
+            self.perform_update(write)
+            data = self._render(write.instance)
+        return Response(data)
 
     def _model_fields(self) -> set[str]:
         return {f.name for f in self.queryset.model._meta.get_fields()}
@@ -71,22 +81,6 @@ class InventoryViewSetMixin(TenantScopedViewSetMixin):
             request=self.request,
         )
 
-    def check_optimistic_version(self, instance) -> None:
-        raw = self.request.data.get("expected_version", self.request.data.get("row_version"))
-        if raw in (None, ""):
-            return
-        try:
-            expected = int(raw)
-        except (TypeError, ValueError):
-            return
-        if expected != instance.row_version:
-            raise err.StaleVersion(
-                entity_type=self.audit_entity,
-                entity_id=instance.pk,
-                expected=expected,
-                current=instance.row_version,
-            )
-
     def perform_create(self, serializer):
         instance = serializer.save(
             company=self.request.company, **self._actor_kwargs(creating=True)
@@ -94,8 +88,8 @@ class InventoryViewSetMixin(TenantScopedViewSetMixin):
         self._record("created", instance, new=safe_json(serializer.data), severity="notice")
 
     def perform_update(self, serializer):
+        # Version аллакай дар update() дар дохили қулф санҷида шудааст.
         instance = serializer.instance
-        self.check_optimistic_version(instance)
         before = self.get_serializer(instance).data
         kwargs = self._actor_kwargs(creating=False)
         kwargs["row_version"] = instance.row_version + 1

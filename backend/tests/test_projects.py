@@ -76,11 +76,17 @@ def test_archive_and_restore(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     client = auth_client(owner, company)
     pid = _create(client).json()["id"]
-    assert client.post(f"{URL}{pid}/archive/").status_code == 200
+    assert (
+        client.post(f"{URL}{pid}/archive/", {"expected_version": 1}, format="json").status_code
+        == 200
+    )
     # excluded from default list, included with ?include_archived=true
     assert pid not in {p["id"] for p in client.get(URL).json()["results"]}
     assert pid in {p["id"] for p in client.get(f"{URL}?include_archived=true").json()["results"]}
-    assert client.post(f"{URL}{pid}/restore/").status_code == 200
+    assert (
+        client.post(f"{URL}{pid}/restore/", {"expected_version": 2}, format="json").status_code
+        == 200
+    )
     assert pid in {p["id"] for p in client.get(URL).json()["results"]}
 
 
@@ -90,7 +96,7 @@ def test_optimistic_locking_on_update(make_company, auth_client):
     pid = _create(client).json()["id"]
     stale = client.patch(f"{URL}{pid}/", {"name": "X", "expected_version": 99}, format="json")
     assert stale.status_code == 409
-    assert stale.json()["error"]["code"] == "conflict"
+    assert stale.json()["error"]["code"] == "stale_version"
     ok = client.patch(f"{URL}{pid}/", {"name": "Renamed", "expected_version": 1}, format="json")
     assert ok.status_code == 200
     assert client.get(f"{URL}{pid}/").json()["row_version"] == 2

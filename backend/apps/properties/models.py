@@ -167,13 +167,39 @@ class Floor(TenantOwnedModel, VersionedModel):
     class Meta:
         db_table = "properties_floor"
         ordering = ["building", "entrance", "number"]
+        # Ягонагии рақами ошёна дар сатҳи БАЗА кафолат дода мешавад. Дар SQL
+        # NULL != NULL, бинобар ин як constraint ҳолати block/entrance = NULL-ро
+        # намепӯшонад. Барои ҳамин ҳар чор комбинатсия constraint-и алоҳида
+        # дорад — ин дар PostgreSQL ва SQLite якхела кор мекунад (бар хилофи
+        # nulls_distinct, ки танҳо PostgreSQL 15+ дастгирӣ мекунад).
         constraints = [
-            # Best-effort DB uniqueness for the fully-populated case; the service
-            # layer is authoritative and also covers null block/entrance.
+            models.UniqueConstraint(
+                fields=["building", "number"],
+                condition=models.Q(
+                    deleted_at__isnull=True, block__isnull=True, entrance__isnull=True
+                ),
+                name="uq_floor_b_number",
+            ),
+            models.UniqueConstraint(
+                fields=["building", "block", "number"],
+                condition=models.Q(
+                    deleted_at__isnull=True, block__isnull=False, entrance__isnull=True
+                ),
+                name="uq_floor_b_block_number",
+            ),
             models.UniqueConstraint(
                 fields=["building", "entrance", "number"],
-                condition=models.Q(deleted_at__isnull=True, entrance__isnull=False),
-                name="uq_floor_building_entrance_number",
+                condition=models.Q(
+                    deleted_at__isnull=True, block__isnull=True, entrance__isnull=False
+                ),
+                name="uq_floor_b_entrance_number",
+            ),
+            models.UniqueConstraint(
+                fields=["building", "block", "entrance", "number"],
+                condition=models.Q(
+                    deleted_at__isnull=True, block__isnull=False, entrance__isnull=False
+                ),
+                name="uq_floor_b_block_entrance_number",
             ),
         ]
         indexes = [
@@ -235,6 +261,54 @@ class UnitType(UUIDModel, TimeStampedModel):
         return f"{self.code}@{scope}"
 
 
+class FinishingType(models.TextChoices):
+    """Навъи ороиш (отделка)."""
+
+    NONE = "none", "None"
+    ROUGH = "rough", "Rough"
+    PRE_FINISHED = "pre_finished", "Pre-finished"
+    FINISHED = "finished", "Finished"
+    TURNKEY = "turnkey", "Turnkey"
+    DESIGNER = "designer", "Designer"
+
+
+class UnitCondition(models.TextChoices):
+    """Ҳолати техникии объект."""
+
+    UNDER_CONSTRUCTION = "under_construction", "Under construction"
+    NEW = "new", "New"
+    GOOD = "good", "Good"
+    NEEDS_REPAIR = "needs_repair", "Needs repair"
+
+
+class ViewType(models.TextChoices):
+    """Манзара аз тиреза."""
+
+    STREET = "street", "Street"
+    COURTYARD = "courtyard", "Courtyard"
+    PARK = "park", "Park"
+    MOUNTAIN = "mountain", "Mountain"
+    RIVER = "river", "River"
+    CITY = "city", "City"
+    MIXED = "mixed", "Mixed"
+
+
+class DiscountType(models.TextChoices):
+    """Навъи тахфиф: фоизӣ ё маблағи собит."""
+
+    NONE = "none", "None"
+    PERCENT = "percent", "Percent"
+    FIXED = "fixed", "Fixed amount"
+
+
+class PricingAreaType(models.TextChoices):
+    """Кадом масоҳат барои ҳисоби нарх истифода мешавад."""
+
+    TOTAL = "total", "Total area"
+    LIVING = "living", "Living area"
+    WEIGHTED = "weighted", "Weighted area"
+
+
 class Unit(InventoryModel):
     """A sellable object (apartment, office, parking, storage, ...).
 
@@ -251,8 +325,13 @@ class Unit(InventoryModel):
         BOOKED = "booked", "Booked"
         SOLD = "sold", "Sold"
         BLOCKED = "blocked", "Blocked"
-        UNAVAILABLE = "unavailable", "Unavailable"
+        # Пештар `unavailable` буд; бо migration ба `not_for_sale` кӯчонида шуд.
+        NOT_FOR_SALE = "not_for_sale", "Not for sale"
+        CANCELLED = "cancelled", "Cancelled"
         ARCHIVED = "archived", "Archived"
+
+    #: Ҳолати кӯҳна -> ҳолати нав (мутобиқати API-и қаблӣ).
+    LEGACY_STATUS_ALIASES = {"unavailable": "not_for_sale"}
 
     #: statuses that count as "sellable inventory" for analytics/chessboard.
     OPEN_STATUSES = (Status.AVAILABLE,)
@@ -273,29 +352,82 @@ class Unit(InventoryModel):
         UnitType, null=True, blank=True, on_delete=models.SET_NULL, related_name="units"
     )
 
+    # --- шиносоӣ (identity) ---
     number = models.CharField(max_length=32)
     code = models.CharField(max_length=64, blank=True, default="")
     label = models.CharField(max_length=128, blank=True, default="")
+    #: Рамзи дохилии ширкат (аз рақами оммавӣ фарқ мекунад).
+    internal_code = models.CharField(max_length=64, blank=True, default="")
+    #: Рақами кадастрӣ.
+    cadastral_number = models.CharField(max_length=64, blank=True, default="")
+    #: Истиноди системаи берунӣ (CRM/1C ва ғ.).
+    external_reference = models.CharField(max_length=128, blank=True, default="")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
 
-    # --- geometry ---
+    # --- geometry / геометрия ---
     rooms = models.PositiveSmallIntegerField(default=0)
+    bedrooms = models.PositiveSmallIntegerField(default=0)
     bathrooms = models.PositiveSmallIntegerField(default=0)
+    balconies_count = models.PositiveSmallIntegerField(default=0)
     floor_number = models.IntegerField(null=True, blank=True)
     total_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     living_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     kitchen_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     balcony_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    terrace_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    commercial_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    #: Масоҳати вазндор (балкон бо коэффитсиент) — барои нархгузорӣ.
+    weighted_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    land_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     ceiling_height = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     orientation = models.CharField(max_length=32, blank=True, default="")
     view = models.CharField(max_length=64, blank=True, default="")
 
-    # --- pricing (Decimal only; history/service in Phase 2C) ---
+    # --- хусусиятҳо (attributes) ---
+    finishing_type = models.CharField(
+        max_length=20, choices=FinishingType.choices, blank=True, default=""
+    )
+    condition = models.CharField(
+        max_length=20, choices=UnitCondition.choices, blank=True, default=""
+    )
+    view_type = models.CharField(max_length=20, choices=ViewType.choices, blank=True, default="")
+    is_furnished = models.BooleanField(default=False)
+    is_corner = models.BooleanField(default=False)
+    is_duplex = models.BooleanField(default=False)
+    is_accessible = models.BooleanField(default=False)
+    is_featured = models.BooleanField(default=False)
+    #: Дар каталоги оммавӣ нишон дода шавад?
+    is_public = models.BooleanField(default=False)
+
+    # --- фурӯш (sales) ---
+    availability_date = models.DateField(null=True, blank=True)
+    reservation_expires_at = models.DateTimeField(null=True, blank=True)
+    sales_note = models.CharField(max_length=512, blank=True, default="")
+    blocked_reason = models.CharField(max_length=255, blank=True, default="")
+    #: То ин сана нархро тағйир додан мумкин нест.
+    price_locked_until = models.DateTimeField(null=True, blank=True)
+    price_note = models.CharField(max_length=512, blank=True, default="")
+
+    # --- нархгузорӣ (pricing); ҳамеша Decimal ---
     currency = models.CharField(max_length=3, default="TJS")
     price_per_m2 = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     base_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    discount_type = models.CharField(
+        max_length=20, choices=DiscountType.choices, default=DiscountType.NONE
+    )
+    #: Қимати тахфиф: фоиз (0..100) ё маблағи собит — вобаста ба discount_type.
+    discount_value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    #: Маблағи ҳисобшудаи тахфиф.
+    discount_amount = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    #: Майдони таърихӣ — бо discount_type=percent баробари discount_value.
     discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    #: Нархи ниҳоӣ баъди тахфиф (манбаи ҳақиқат барои фурӯш).
+    final_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    #: Майдони таърихӣ, ҳамеша баробари final_price нигоҳ дошта мешавад.
     current_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    pricing_area_type = models.CharField(
+        max_length=20, choices=PricingAreaType.choices, default=PricingAreaType.TOTAL
+    )
 
     # --- layout / chessboard ---
     position = models.PositiveIntegerField(default=0)
@@ -317,6 +449,62 @@ class Unit(InventoryModel):
             models.CheckConstraint(
                 condition=models.Q(discount_percent__gte=0) & models.Q(discount_percent__lte=100),
                 name="ck_unit_discount_range",
+            ),
+            # Тахфифи фоизӣ бояд дар ҳудуди 0..100 бошад; тахфифи собит танҳо
+            # ғайриманфӣ. Дар сатҳи база кафолат дода мешавад.
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(discount_type="percent")
+                    | (models.Q(discount_value__gte=0) & models.Q(discount_value__lte=100))
+                ),
+                name="ck_unit_percent_discount_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_value__gte=0),
+                name="ck_unit_discount_value_nonnegative",
+            ),
+            # Пул ҳеҷ гоҳ манфӣ намешавад.
+            models.CheckConstraint(
+                condition=models.Q(base_price__isnull=True) | models.Q(base_price__gte=0),
+                name="ck_unit_base_price_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(price_per_m2__isnull=True) | models.Q(price_per_m2__gte=0),
+                name="ck_unit_price_per_m2_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(final_price__isnull=True) | models.Q(final_price__gte=0),
+                name="ck_unit_final_price_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(current_price__isnull=True) | models.Q(current_price__gte=0),
+                name="ck_unit_current_price_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_amount__isnull=True) | models.Q(discount_amount__gte=0),
+                name="ck_unit_discount_amount_nonnegative",
+            ),
+            # Масоҳатҳо ғайриманфӣ.
+            models.CheckConstraint(
+                condition=models.Q(total_area__isnull=True) | models.Q(total_area__gte=0),
+                name="ck_unit_total_area_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(living_area__isnull=True) | models.Q(living_area__gte=0),
+                name="ck_unit_living_area_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(weighted_area__isnull=True) | models.Q(weighted_area__gte=0),
+                name="ck_unit_weighted_area_nonnegative",
+            ),
+            # Масоҳати зист аз масоҳати умумӣ зиёд буда наметавонад.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(total_area__isnull=True)
+                    | models.Q(living_area__isnull=True)
+                    | models.Q(living_area__lte=models.F("total_area"))
+                ),
+                name="ck_unit_living_le_total",
             ),
         ]
         indexes = [
@@ -354,13 +542,37 @@ class _AppendOnlyModel(TenantOwnedModel):
         raise DjangoValidationError("History rows are append-only and cannot be deleted.")
 
 
+class HistorySource(models.TextChoices):
+    """Манбаи тағйирот — аз кадом ҷараён сар зад."""
+
+    MANUAL = "manual", "Manual"
+    BULK_UPDATE = "bulk_update", "Bulk update"
+    IMPORT = "import", "Import"
+    CAMPAIGN = "campaign", "Campaign"
+    MARKET_ADJUSTMENT = "market_adjustment", "Market adjustment"
+    CORRECTION = "correction", "Correction"
+    SYSTEM = "system", "System"
+    REVERSE_SALE = "reverse_sale", "Reverse sale"
+
+
 class UnitStatusHistory(_AppendOnlyModel):
-    """Append-only record of every unit status transition (Phase 2C)."""
+    """Сабти тағйирнопазири ҳар гузариши ҳолати объект."""
+
+    Source = HistorySource
 
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="status_history")
     from_status = models.CharField(max_length=20, blank=True, default="")
     to_status = models.CharField(max_length=20)
     reason = models.CharField(max_length=255, blank=True, default="")
+    source = models.CharField(
+        max_length=20, choices=HistorySource.choices, default=HistorySource.MANUAL
+    )
+    #: Маълумоти иловагӣ (масалан истиноди шартнома ҳангоми reverse sale).
+    metadata = models.JSONField(default=dict, blank=True)
+    #: Нақши иҷрокунанда дар лаҳзаи тағйирот (барои таърих).
+    actor_role = models.CharField(max_length=64, blank=True, default="")
+    version_before = models.PositiveIntegerField(null=True, blank=True)
+    version_after = models.PositiveIntegerField(null=True, blank=True)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -371,6 +583,8 @@ class UnitStatusHistory(_AppendOnlyModel):
         indexes = [
             models.Index(fields=["company", "unit"]),
             models.Index(fields=["unit", "created_at"]),
+            models.Index(fields=["company", "source"]),
+            models.Index(fields=["unit", "to_status"]),
         ]
 
     def __str__(self) -> str:
@@ -378,17 +592,41 @@ class UnitStatusHistory(_AppendOnlyModel):
 
 
 class UnitPriceHistory(_AppendOnlyModel):
-    """Append-only record of every unit price change (Phase 2C). Money is Decimal."""
+    """Сабти тағйирнопазири ҳар тағйири нархи объект. Пул ҳамеша Decimal."""
+
+    Source = HistorySource
 
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="price_history")
     currency = models.CharField(max_length=3, default="TJS")
+    old_price_per_m2 = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    new_price_per_m2 = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     old_base_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
     new_base_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    old_discount_type = models.CharField(max_length=20, blank=True, default="")
+    new_discount_type = models.CharField(max_length=20, blank=True, default="")
+    old_discount_value = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    new_discount_value = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    old_discount_amount = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True
+    )
+    new_discount_amount = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True
+    )
+    old_final_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    new_final_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    #: Майдонҳои таърихии қаблӣ (мутобиқати рӯйхати кӯҳна).
     old_current_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
     new_current_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
     price_per_m2 = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     reason = models.CharField(max_length=255, blank=True, default="")
+    source = models.CharField(
+        max_length=20, choices=HistorySource.choices, default=HistorySource.MANUAL
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    actor_role = models.CharField(max_length=64, blank=True, default="")
+    version_before = models.PositiveIntegerField(null=True, blank=True)
+    version_after = models.PositiveIntegerField(null=True, blank=True)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -399,6 +637,7 @@ class UnitPriceHistory(_AppendOnlyModel):
         indexes = [
             models.Index(fields=["company", "unit"]),
             models.Index(fields=["unit", "created_at"]),
+            models.Index(fields=["company", "source"]),
         ]
 
     def __str__(self) -> str:
@@ -518,3 +757,109 @@ class UnitDocument(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"doc:{self.doc_type}@{self.unit_id}"
+
+
+class UnitFeatureDefinition(UUIDModel, TimeStampedModel):
+    """Таърифи хусусияти объект — глобалӣ (company=NULL) ё аз они як ширкат.
+
+    Ба ҷои JSON-и озод, ҳар хусусият навъи қимати муайян дорад, бинобар ин
+    қиматҳо тафтишшаванда ва филтршавандаанд.
+    """
+
+    class ValueType(models.TextChoices):
+        BOOLEAN = "boolean", "Boolean"
+        TEXT = "text", "Text"
+        INTEGER = "integer", "Integer"
+        DECIMAL = "decimal", "Decimal"
+        CHOICE = "choice", "Choice"
+
+    company = models.ForeignKey(
+        "companies.Company",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="unit_feature_definitions",
+    )
+    code = models.SlugField(max_length=64)
+    name = models.CharField(max_length=128)
+    description = models.CharField(max_length=255, blank=True, default="")
+    value_type = models.CharField(
+        max_length=10, choices=ValueType.choices, default=ValueType.BOOLEAN
+    )
+    #: Барои кадом категорияи объект татбиқ мешавад (холӣ = ҳама).
+    applies_to_category = models.CharField(max_length=20, blank=True, default="")
+    #: Барои value_type=choice: рӯйхати қиматҳои иҷозатдодашуда.
+    choices = models.JSONField(default=list, blank=True)
+    is_filterable = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "properties_unit_feature_definition"
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["code"],
+                condition=models.Q(company__isnull=True),
+                name="uq_feature_global_code",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "code"],
+                condition=models.Q(company__isnull=False),
+                name="uq_feature_company_code",
+            ),
+        ]
+        indexes = [models.Index(fields=["company", "is_active"])]
+
+    def __str__(self) -> str:
+        scope = "global" if self.company_id is None else str(self.company_id)
+        return f"{self.code}@{scope}"
+
+
+class UnitFeatureValue(TenantOwnedModel):
+    """Қимати як хусусият барои як объект.
+
+    Танҳо майдони ба ``feature.value_type`` мувофиқ пур карда мешавад; инро
+    ҳам service ва ҳам serializer тафтиш мекунанд.
+    """
+
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="feature_values")
+    feature = models.ForeignKey(
+        UnitFeatureDefinition, on_delete=models.CASCADE, related_name="values"
+    )
+    value_boolean = models.BooleanField(null=True, blank=True)
+    value_text = models.CharField(max_length=255, blank=True, default="")
+    value_integer = models.IntegerField(null=True, blank=True)
+    value_decimal = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    value_choice = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        db_table = "properties_unit_feature_value"
+        ordering = ["unit", "feature"]
+        constraints = [
+            # Барои як unit + feature танҳо як қимат.
+            models.UniqueConstraint(
+                fields=["unit", "feature"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uq_unit_feature_value",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["company", "feature"]),
+            models.Index(fields=["unit"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.unit_id}:{self.feature_id}"
+
+    @property
+    def value(self):
+        """Қимати воқеӣ мувофиқи навъи хусусият."""
+        mapping = {
+            UnitFeatureDefinition.ValueType.BOOLEAN: self.value_boolean,
+            UnitFeatureDefinition.ValueType.TEXT: self.value_text,
+            UnitFeatureDefinition.ValueType.INTEGER: self.value_integer,
+            UnitFeatureDefinition.ValueType.DECIMAL: self.value_decimal,
+            UnitFeatureDefinition.ValueType.CHOICE: self.value_choice,
+        }
+        return mapping.get(self.feature.value_type)

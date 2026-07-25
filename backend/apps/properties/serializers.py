@@ -12,6 +12,7 @@ from . import services
 from .models import (
     Block,
     Building,
+    DiscountType,
     Entrance,
     Floor,
     ImportJob,
@@ -508,28 +509,74 @@ class UnitWriteSerializer(serializers.ModelSerializer):
 
 # --- Unit status / price change (Phase 2C) ----------------------------------
 class ChangeStatusSerializer(serializers.Serializer):
+    """Дархости тағйири ҳолат. `expected_version` ҳатмист (optimistic locking)."""
+
     to_status = serializers.ChoiceField(choices=Unit.Status.choices)
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
-    expected_version = serializers.IntegerField(required=False)
+    expected_version = serializers.IntegerField()
+
+
+class ArchiveSerializer(serializers.Serializer):
+    """Дархости бойгонӣ — сабаб тавсия дода мешавад, version ҳатмист."""
+
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField()
+
+
+class RestoreSerializer(serializers.Serializer):
+    """Дархости барқарорсозӣ аз бойгонӣ."""
+
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField()
+
+
+class ReverseSaleSerializer(serializers.Serializer):
+    """Дархости бекор кардани фурӯш — сабаб ҳатмист."""
+
+    reason = serializers.CharField(max_length=255)
+    contract_id = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    cancellation_reference = serializers.CharField(
+        max_length=128, required=False, allow_blank=True, default=""
+    )
+    approved_by = serializers.CharField(
+        max_length=128, required=False, allow_blank=True, default=""
+    )
+    expected_version = serializers.IntegerField()
 
 
 class ChangePriceSerializer(serializers.Serializer):
+    """Дархости тағйири нарх. Тахфиф метавонад фоизӣ ё маблағи собит бошад."""
+
     base_price = serializers.DecimalField(
         max_digits=16, decimal_places=2, required=False, allow_null=True
     )
     price_per_m2 = serializers.DecimalField(
         max_digits=14, decimal_places=2, required=False, allow_null=True
     )
+    discount_type = serializers.ChoiceField(
+        choices=DiscountType.choices, required=False, allow_null=True
+    )
+    discount_value = serializers.DecimalField(
+        max_digits=14, decimal_places=2, required=False, allow_null=True
+    )
+    #: Майдони таърихӣ — баробари discount_type=percent.
     discount_percent = serializers.DecimalField(
         max_digits=5, decimal_places=2, required=False, allow_null=True
     )
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
-    expected_version = serializers.IntegerField(required=False)
+    expected_version = serializers.IntegerField()
 
     def validate(self, attrs):
-        if all(attrs.get(f) is None for f in ("base_price", "price_per_m2", "discount_percent")):
+        fields = (
+            "base_price",
+            "price_per_m2",
+            "discount_type",
+            "discount_value",
+            "discount_percent",
+        )
+        if all(attrs.get(f) is None for f in fields):
             raise serializers.ValidationError(
-                "Ҳадди ақал яке аз base_price, price_per_m2 ё discount_percent лозим аст."
+                "Ҳадди ақал як майдони нарх лозим аст (base_price, price_per_m2 ё тахфиф)."
             )
         return attrs
 

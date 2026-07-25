@@ -55,7 +55,9 @@ def test_change_status_broadcasts(make_company, auth_client):
     layer, channel = _subscribe(company.id)
     client = auth_client(owner, company)
     resp = client.post(
-        f"/api/v1/units/{unit.id}/change-status/", {"to_status": "reserved"}, format="json"
+        f"/api/v1/units/{unit.id}/change-status/",
+        {"to_status": "reserved", "expected_version": unit.row_version},
+        format="json",
     )
     assert resp.status_code == 200
     msg = _receive(layer, channel)
@@ -74,7 +76,9 @@ def test_change_price_broadcasts(make_company, auth_client):
     layer, channel = _subscribe(company.id)
     client = auth_client(owner, company)
     resp = client.post(
-        f"/api/v1/units/{unit.id}/change-price/", {"base_price": "200000.00"}, format="json"
+        f"/api/v1/units/{unit.id}/change-price/",
+        {"base_price": "200000.00", "expected_version": unit.row_version},
+        format="json",
     )
     assert resp.status_code == 200
     msg = _receive(layer, channel)

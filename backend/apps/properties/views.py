@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -28,9 +29,11 @@ from .models import (
     Unit,
     UnitDocument,
     UnitMedia,
+    UnitStatusHistory,
     UnitType,
 )
 from .serializers import (
+    ArchiveSerializer,
     BlockSerializer,
     BlockWriteSerializer,
     BuildingListSerializer,
@@ -47,6 +50,8 @@ from .serializers import (
     ImportJobListSerializer,
     ImportJobSerializer,
     ImportUploadSerializer,
+    RestoreSerializer,
+    ReverseSaleSerializer,
     UnitDocumentSerializer,
     UnitDocumentWriteSerializer,
     UnitListSerializer,
@@ -103,8 +108,10 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
-        building = self.get_object()
-        self.check_optimistic_version(building)
+        """Биноро ба бойгонӣ мебарад — version ҳатмӣ ва сатр қулф мешавад."""
+        expected = self.get_expected_version()
+        building = self.locked_instance(expected_version=expected)
+
         building.status = Building.Status.ARCHIVED
         building.archived_at = timezone.now()
         building.is_active = False
@@ -126,7 +133,9 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
     @action(detail=True, methods=["post"])
     def restore(self, request, pk=None):
-        building = self.get_object()
+        """Биноро аз бойгонӣ бармегардонад — version ҳатмист."""
+        expected = self.get_expected_version()
+        building = self.locked_instance(expected_version=expected)
         building.status = Building.Status.DRAFT
         building.archived_at = None
         building.is_active = True
@@ -264,6 +273,8 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "price_history": "unit_price_history.view",
         "bulk_create": "unit.bulk_create",
         "bulk_update": "unit.bulk_update",
+        "reverse_sale": "unit.reverse_sale",
+        "allowed_actions": "unit.view",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = [
@@ -315,64 +326,139 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         super().perform_create(serializer)
         self._broadcast("unit.created", serializer.instance)
 
-    @extend_schema(tags=["units"], request=None, responses=UnitSerializer)
+    @extend_schema(tags=["units"], request=ArchiveSerializer, responses=UnitSerializer)
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
-        unit = self.get_object()
-        self.check_optimistic_version(unit)
-        unit.status = Unit.Status.ARCHIVED
-        unit.archived_at = timezone.now()
-        unit.is_active = False
-        unit.updated_by = request.user
-        unit.row_version += 1
-        unit.save(
-            update_fields=[
-                "status",
-                "archived_at",
-                "is_active",
-                "updated_by",
-                "row_version",
-                "updated_at",
-            ]
-        )
-        self._record("archived", unit, severity="warning")
+        """Объектро ба бойгонӣ мебарад — бо version-и ҳатмӣ, қулф ва сабаб."""
+        payload = ArchiveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        reason = payload.validated_data.get("reason", "")
+        expected = self.get_expected_version()
+
+        with transaction.atomic():
+            unit = self.locked_instance(expected_version=expected)
+            if unit.status == Unit.Status.ARCHIVED:
+                raise err.Conflict(
+                    "Объект аллакай дар бойгонӣ аст.",
+                    details={"status": unit.status, "reason": "already_archived"},
+                )
+            previous_status = unit.status
+            version_before = unit.row_version
+            unit.status = Unit.Status.ARCHIVED
+            unit.archived_at = timezone.now()
+            unit.is_active = False
+            unit.updated_by = request.user
+            unit.row_version += 1
+            unit.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
+            UnitStatusHistory.objects.create(
+                company=unit.company,
+                unit=unit,
+                from_status=previous_status,
+                to_status=Unit.Status.ARCHIVED,
+                reason=reason,
+                source=UnitStatusHistory.Source.MANUAL,
+                metadata={"previous_status": previous_status},
+                version_before=version_before,
+                version_after=unit.row_version,
+                changed_by=request.user,
+            )
+        self._record("archived", unit, severity="warning", reason=reason)
+        self._broadcast("unit.archived", unit)
         return Response(UnitSerializer(unit).data)
 
-    @extend_schema(tags=["units"], request=None, responses=UnitSerializer)
+    @extend_schema(tags=["units"], request=RestoreSerializer, responses=UnitSerializer)
     @action(detail=True, methods=["post"])
     def restore(self, request, pk=None):
-        unit = self.get_object()
-        unit.status = Unit.Status.DRAFT
-        unit.archived_at = None
-        unit.is_active = True
-        unit.updated_by = request.user
-        unit.row_version += 1
-        unit.save(
-            update_fields=[
-                "status",
-                "archived_at",
-                "is_active",
-                "updated_by",
-                "row_version",
-                "updated_at",
-            ]
-        )
-        self._record("restored", unit, severity="notice")
+        """Объектро аз бойгонӣ бармегардонад.
+
+        Ҳолати пешина аз таърих гирифта мешавад; агар он дастрас набошад ё
+        барои барқарорсозӣ мувофиқ набошад, ба `draft` бармегардад.
+        """
+        payload = RestoreSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        reason = payload.validated_data.get("reason", "")
+        expected = self.get_expected_version()
+
+        with transaction.atomic():
+            unit = self.locked_instance(expected_version=expected)
+            if unit.status != Unit.Status.ARCHIVED:
+                raise err.Conflict(
+                    "Танҳо объекти бойгонишударо барқарор кардан мумкин аст.",
+                    details={"status": unit.status, "reason": "not_archived"},
+                )
+            last_archive = (
+                UnitStatusHistory.objects.filter(unit=unit, to_status=Unit.Status.ARCHIVED)
+                .order_by("-created_at")
+                .first()
+            )
+            previous = (
+                (last_archive.metadata or {}).get("previous_status") if last_archive else None
+            )
+            restorable = {
+                Unit.Status.DRAFT,
+                Unit.Status.AVAILABLE,
+                Unit.Status.BLOCKED,
+                Unit.Status.NOT_FOR_SALE,
+            }
+            target = previous if previous in restorable else Unit.Status.DRAFT
+
+            version_before = unit.row_version
+            unit.status = target
+            unit.archived_at = None
+            unit.is_active = True
+            unit.updated_by = request.user
+            unit.row_version += 1
+            unit.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
+            UnitStatusHistory.objects.create(
+                company=unit.company,
+                unit=unit,
+                from_status=Unit.Status.ARCHIVED,
+                to_status=target,
+                reason=reason,
+                source=UnitStatusHistory.Source.MANUAL,
+                metadata={"restored_to": target},
+                version_before=version_before,
+                version_after=unit.row_version,
+                changed_by=request.user,
+            )
+        self._record("restored", unit, severity="notice", reason=reason)
+        self._broadcast("unit.restored", unit)
         return Response(UnitSerializer(unit).data)
 
     @extend_schema(tags=["units"], request=ChangeStatusSerializer, responses=UnitSerializer)
     @action(detail=True, methods=["post"], url_path="change-status")
     def change_status(self, request, pk=None):
+        """Ҳолати объектро тағйир медиҳад (version ҳатмӣ, қулф дар service)."""
         unit = self.get_object()
         payload = ChangeStatusSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        self.check_optimistic_version(unit)
+        expected = self.get_expected_version()
         before = {"status": unit.status}
         unit, _history = services.change_unit_status(
             unit,
             to_status=payload.validated_data["to_status"],
+            expected_version=expected,
             actor=request.user,
             reason=payload.validated_data.get("reason", ""),
+            has_permission=self._has_permission,
         )
         self._record(
             "status_changed",
@@ -388,16 +474,20 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     @extend_schema(tags=["units"], request=ChangePriceSerializer, responses=UnitSerializer)
     @action(detail=True, methods=["post"], url_path="change-price")
     def change_price(self, request, pk=None):
+        """Нархи объектро тағйир медиҳад (version ҳатмӣ, қулф дар service)."""
         unit = self.get_object()
         payload = ChangePriceSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        self.check_optimistic_version(unit)
+        expected = self.get_expected_version()
         before = {"base_price": str(unit.base_price), "current_price": str(unit.current_price)}
         data = payload.validated_data
         unit, _history = services.change_unit_price(
             unit,
+            expected_version=expected,
             base_price=data.get("base_price"),
             price_per_m2=data.get("price_per_m2"),
+            discount_type=data.get("discount_type"),
+            discount_value=data.get("discount_value"),
             discount_percent=data.get("discount_percent"),
             actor=request.user,
             reason=data.get("reason", ""),
@@ -416,6 +506,107 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
             current_price=None if unit.current_price is None else str(unit.current_price),
         )
         return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=ReverseSaleSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"], url_path="reverse-sale")
+    def reverse_sale(self, request, pk=None):
+        """Фурӯшро бекор мекунад (sold -> available) — иҷозати алоҳида лозим.
+
+        `change-status` гузариши sold -> available-ро иҷозат намедиҳад; ин
+        ягона роҳи қонунист ва ҳатман сабаб ва истинод талаб мекунад.
+        """
+        unit = self.get_object()
+        payload = ReverseSaleSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        expected = self.get_expected_version()
+        reference = {
+            key: data[key]
+            for key in ("contract_id", "cancellation_reference", "approved_by")
+            if data.get(key)
+        }
+        before = {"status": unit.status}
+        unit, _history = services.reverse_unit_sale(
+            unit,
+            expected_version=expected,
+            reason=data["reason"],
+            actor=request.user,
+            reference=reference,
+        )
+        self._record(
+            "sale_reversed",
+            unit,
+            old=before,
+            new={"status": unit.status, "reference": reference},
+            severity="warning",
+            reason=data["reason"],
+        )
+        self._broadcast("unit.sale_reversed", unit, from_status=before["status"])
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], responses=None)
+    @action(detail=True, methods=["get"], url_path="allowed-actions")
+    def allowed_actions(self, request, pk=None):
+        """Амалҳо ва гузаришҳои иҷозатдодашуда барои ин объект.
+
+        Frontend бояд танҳо ҳаминро истифода барад — рӯйхати ҳолатҳо ҳеҷ гоҳ
+        дар frontend hardcode нашавад. Backend манбаи ҳақиқат мемонад.
+        """
+        unit = self.get_object()
+        return Response(self._allowed_actions_payload(unit))
+
+    def _has_permission(self, code: str) -> bool:
+        """Иҷозати корбари ҷориро месанҷад (барои service-ҳо)."""
+        from apps.permissions.services import authz
+
+        return authz.has_permission(self.request.membership, code)
+
+    def _allowed_actions_payload(self, unit) -> dict:
+        """Амалҳои имконпазирро аз ҳолат + иҷозат + қулфи нарх ҳисоб мекунад."""
+        from django.utils import timezone as _tz
+
+        has = self._has_permission
+        archived = unit.status == Unit.Status.ARCHIVED
+        price_locked = bool(
+            unit.price_locked_until is not None and unit.price_locked_until > _tz.now()
+        )
+
+        actions = ["view"]
+        if not archived and has("unit.update"):
+            actions.append("update")
+        if not archived and not price_locked and has("unit.change_price"):
+            actions.append("change_price")
+        if not archived and has("unit.archive"):
+            actions.append("archive")
+        if archived and has("unit.restore"):
+            actions.append("restore")
+        if unit.status == Unit.Status.SOLD and has("unit.reverse_sale"):
+            actions.append("reverse_sale")
+
+        transitions = []
+        if not archived and has("unit.change_status"):
+            for item in services.allowed_transitions_detail(unit.status):
+                required = item["required_permission"]
+                if required and not has(required):
+                    continue
+                transitions.append(item)
+                # Амали кӯтоҳ барои ҳолатҳои маъмул.
+                shortcut = {
+                    Unit.Status.RESERVED: "reserve",
+                    Unit.Status.BOOKED: "book",
+                    Unit.Status.BLOCKED: "block",
+                }.get(item["to_status"])
+                if shortcut:
+                    actions.append(shortcut)
+
+        return {
+            "unit_id": str(unit.id),
+            "status": unit.status,
+            "row_version": unit.row_version,
+            "price_locked": price_locked,
+            "actions": actions,
+            "allowed_status_transitions": transitions,
+        }
 
     @extend_schema(tags=["units"], responses=UnitStatusHistorySerializer(many=True))
     @action(detail=True, methods=["get"], url_path="status-history")
@@ -485,6 +676,7 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
             commit=commit,
             allow_status=authz.has_permission(request.membership, "unit.change_status"),
             allow_price=authz.has_permission(request.membership, "unit.change_price"),
+            has_permission=self._has_permission,
         )
         if commit and result["valid"]:
             self._record(

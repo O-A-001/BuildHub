@@ -68,6 +68,22 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ("unit.bulk_create", "unit", "bulk_create", "high", "Сохтани оммавии объектҳо"),
     ("unit.bulk_update", "unit", "bulk_update", "high", "Навсозии оммавии объектҳо"),
     ("unit.export", "unit", "export", "medium", "Содироти объектҳо"),
+    ("unit.reverse_sale", "unit", "reverse_sale", "high", "Бекор кардани фурӯш"),
+    ("unit_feature.view", "unit_feature", "view", "low", "Дидани хусусиятҳо"),
+    ("unit_feature.manage", "unit_feature", "manage", "medium", "Идораи хусусиятҳо"),
+    ("project_media.view", "project_media", "view", "low", "Дидани медиаи лоиҳа"),
+    ("project_media.upload", "project_media", "upload", "medium", "Боркунии медиаи лоиҳа"),
+    ("project_media.delete", "project_media", "delete", "medium", "Ҳазфи медиаи лоиҳа"),
+    ("project_document.view", "project_document", "view", "low", "Дидани ҳуҷҷати лоиҳа"),
+    ("project_document.upload", "project_document", "upload", "medium", "Боркунии ҳуҷҷати лоиҳа"),
+    ("project_document.delete", "project_document", "delete", "medium", "Ҳазфи ҳуҷҷати лоиҳа"),
+    (
+        "project_document.view_confidential",
+        "project_document",
+        "view_confidential",
+        "high",
+        "Дидани ҳуҷҷати махфии лоиҳа",
+    ),
     ("unit_status_history.view", "unit_status_history", "view", "low", "Таърихи ҳолат"),
     ("unit_price_history.view", "unit_price_history", "view", "medium", "Таърихи нарх"),
     ("unit_media.view", "unit_media", "view", "low", "Дидани медиа"),
@@ -103,6 +119,9 @@ _INVENTORY_VIEW = [
     "unit_status_history.view",
     "unit_media.view",
     "unit_document.view",
+    "unit_feature.view",
+    "project_media.view",
+    "project_document.view",
     "inventory_stats.view",
 ]
 _INVENTORY_STRUCTURE = [
@@ -118,6 +137,9 @@ _INVENTORY_STRUCTURE = [
     "unit.update",
     "unit_media.upload",
     "unit_document.upload",
+    "unit_feature.manage",
+    "project_media.upload",
+    "project_document.upload",
 ]
 _INVENTORY_SALES = [*_INVENTORY_VIEW, "unit.change_status", "unit_price_history.view"]
 _INVENTORY_FINANCE = [
@@ -149,6 +171,10 @@ _INVENTORY_FULL = list(
             "unit_import.create",
             "unit_import.confirm",
             "unit_import.cancel",
+            "unit.reverse_sale",
+            "project_media.delete",
+            "project_document.delete",
+            "project_document.view_confidential",
         ]
     )
 )

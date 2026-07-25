@@ -147,10 +147,12 @@ def test_unit_archive_and_restore(make_company, auth_client):
     building = _building(company)
     client = auth_client(owner, company)
     uid = _create(client, building).json()["id"]
-    assert client.post(f"{URL}{uid}/archive/").status_code == 200
+    archived = client.post(f"{URL}{uid}/archive/", {"expected_version": 1}, format="json")
+    assert archived.status_code == 200, archived.json()
     assert uid not in {u["id"] for u in client.get(URL).json()["results"]}
     assert uid in {u["id"] for u in client.get(f"{URL}?include_archived=true").json()["results"]}
-    assert client.post(f"{URL}{uid}/restore/").status_code == 200
+    restored = client.post(f"{URL}{uid}/restore/", {"expected_version": 2}, format="json")
+    assert restored.status_code == 200, restored.json()
     assert uid in {u["id"] for u in client.get(URL).json()["results"]}
 
 
@@ -161,7 +163,7 @@ def test_unit_optimistic_locking(make_company, auth_client):
     uid = _create(client, building).json()["id"]
     stale = client.patch(f"{URL}{uid}/", {"label": "X", "expected_version": 99}, format="json")
     assert stale.status_code == 409
-    assert stale.json()["error"]["code"] == "conflict"
+    assert stale.json()["error"]["code"] == "stale_version"
     ok = client.patch(f"{URL}{uid}/", {"label": "Y", "expected_version": 1}, format="json")
     assert ok.status_code == 200
     assert client.get(f"{URL}{uid}/").json()["row_version"] == 2

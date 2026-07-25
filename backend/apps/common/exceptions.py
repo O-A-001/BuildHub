@@ -117,8 +117,24 @@ class Conflict(AppError):
     default_message = "Ихтилоф."
 
 
+class ExpectedVersionRequired(AppError):
+    """Version-и интизорӣ (``expected_version``) барои mutation ҳатмист."""
+
+    code = ErrorCode.EXPECTED_VERSION_REQUIRED
+    http_status = 400
+    default_message = "Майдони expected_version ҳатмист."
+
+
+class InvalidExpectedVersion(AppError):
+    """``expected_version`` бояд integer-и ғайриманфӣ бошад."""
+
+    code = ErrorCode.INVALID_EXPECTED_VERSION
+    http_status = 400
+    default_message = "Қимати expected_version нодуруст аст."
+
+
 class StaleVersion(Conflict):
-    """Optimistic-lock failure -> conflict with reason row_version_mismatch."""
+    """Version кӯҳна аст — сабтро корбари дигар тағйир додааст."""
 
     def __init__(
         self,
@@ -129,11 +145,14 @@ class StaleVersion(Conflict):
         current: int | None = None,
     ) -> None:
         super().__init__(
-            "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
+            "Маълумот аз ҷониби корбари дигар тағйир ёфтааст.",
+            code=ErrorCode.STALE_VERSION,
             details={
                 "reason": "row_version_mismatch",
                 "entity_type": entity_type,
                 "entity_id": str(entity_id),
+                "expected_version": expected,
+                "current_version": current,
                 "expected_row_version": expected,
                 "current_row_version": current,
             },

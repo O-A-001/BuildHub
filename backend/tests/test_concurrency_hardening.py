@@ -42,21 +42,40 @@ def test_change_status_validates_against_db_state(make_company):
     unit = _unit(company, status=Unit.Status.AVAILABLE)
     stale = Unit.objects.get(pk=unit.pk)  # separate in-memory copy
 
-    services.change_unit_status(unit, to_status="booked", actor=owner)
-    services.change_unit_status(unit, to_status="sold", actor=owner)
+    unit, _ = services.change_unit_status(
+        unit, to_status="booked", expected_version=unit.row_version, actor=owner
+    )
+    unit, _ = services.change_unit_status(
+        unit, to_status="sold", expected_version=unit.row_version, actor=owner
+    )
 
+    # Version-и кӯҳна аввал ошкор мешавад — ин қабати аввали ҳимоя аст.
+    with pytest.raises(err.StaleVersion):
+        services.change_unit_status(
+            stale, to_status="reserved", expected_version=stale.row_version, actor=owner
+        )
+
+    # Ва бо version-и дуруст ҳам гузариш рад мешавад, зеро матритса аз ҳолати
+    # ВОҚЕИИ база (sold) ҳисоб мешавад, на аз нусхаи кӯҳнаи хотира.
+    stale.refresh_from_db()
     with pytest.raises(err.InvalidStatusTransition):
-        # stale still thinks status == available
-        services.change_unit_status(stale, to_status="reserved", actor=owner)
+        services.change_unit_status(
+            stale, to_status="reserved", expected_version=stale.row_version, actor=owner
+        )
 
 
 def test_change_price_uses_db_state_for_snapshot(make_company):
     company, owner, _ = make_company("Acme", slug="acme")
     unit = _unit(company)
     stale = Unit.objects.get(pk=unit.pk)
-    services.change_unit_price(unit, base_price="200000.00", actor=owner)
+    unit, _ = services.change_unit_price(
+        unit, expected_version=unit.row_version, base_price="200000.00", actor=owner
+    )
     # Second change via a stale instance must snapshot the CURRENT db price.
-    _, history = services.change_unit_price(stale, base_price="300000.00", actor=owner)
+    stale.refresh_from_db()
+    _, history = services.change_unit_price(
+        stale, expected_version=stale.row_version, base_price="300000.00", actor=owner
+    )
     assert history.old_base_price == Decimal("200000.00")
 
 
@@ -83,7 +102,9 @@ def test_import_double_confirm_creates_no_duplicates(make_company, auth_client):
 def test_history_rows_are_append_only(make_company):
     company, owner, _ = make_company("Acme", slug="acme")
     unit = _unit(company)
-    _, history = services.change_unit_status(unit, to_status="reserved", actor=owner)
+    _, history = services.change_unit_status(
+        unit, to_status="reserved", expected_version=unit.row_version, actor=owner
+    )
     history.reason = "tampered"
     with pytest.raises(DjangoValidationError):
         history.save()
