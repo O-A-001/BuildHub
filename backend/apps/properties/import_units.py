@@ -16,6 +16,8 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.utils import timezone
 
+from apps.common import exceptions as err
+
 
 def _company_context(company) -> dict:
     """Minimal serializer context: tenant-scoped FK fields only read request.company.
@@ -112,10 +114,14 @@ def _row_to_unit_data(row: dict, base: dict, company) -> tuple[dict, dict | None
         if value == "" or value is None:
             continue
         if column == "unit_type":
+            # company__in=[company, None] can never match NULL in SQL — use an
+            # explicit isnull OR. Company-specific types win over global ones.
+            from django.db.models import F, Q
+
             ut = (
                 UnitType.objects.filter(code=value)
-                .filter(company__in=[company, None])
-                .order_by("company")
+                .filter(Q(company=company) | Q(company__isnull=True))
+                .order_by(F("company").asc(nulls_last=True))
                 .first()
             )
             if ut is None:
@@ -187,9 +193,12 @@ def validate_job(job, file_bytes: bytes) -> None:
         try:
             ok = ser.is_valid()
             errors = None if ok else ser.errors
-        except Exception as exc:  # domain AppError from validate()
+        except err.AppError as exc:
+            # Domain error from validate() (duplicate/hierarchy). Only the
+            # stable domain message is recorded — unexpected exceptions
+            # propagate to the standard handler instead of leaking str(exc).
             ok = False
-            errors = {"detail": getattr(exc, "message", str(exc))}
+            errors = {"detail": exc.message, "code": exc.code}
         if ok:
             valid += 1
             if number:
@@ -221,7 +230,12 @@ def validate_job(job, file_bytes: bytes) -> None:
 
 
 def create_from_job(job, *, actor) -> int:
-    """Create units from a validated job's valid rows. Returns rows created."""
+    """Create units from a validated job's valid rows. Returns rows created.
+
+    Rows that became invalid between validation and confirm (e.g. a unit with
+    the same number created in the meantime) are recorded as per-row errors in
+    ``row_results`` instead of failing (or silently skipping) the whole import.
+    """
     from django.db import transaction
 
     from .models import ImportJob
@@ -229,20 +243,36 @@ def create_from_job(job, *, actor) -> int:
 
     context = _company_context(job.company)
     created = 0
+    results = list(job.row_results)
     with transaction.atomic():
-        for result in job.row_results:
+        for result in results:
             if not result.get("valid") or "data" not in result:
                 continue
             ser = UnitWriteSerializer(data=result["data"], context=context)
-            if ser.is_valid():
+            try:
+                ok = ser.is_valid()
+                errors = None if ok else ser.errors
+            except err.AppError as exc:
+                ok = False
+                errors = {"detail": exc.message, "code": exc.code}
+            if ok:
                 ser.save(company=job.company, created_by=actor, updated_by=actor)
                 created += 1
+            else:
+                result["valid"] = False
+                result["errors"] = {"confirm": errors}
         job.created_rows = created
+        job.valid_rows = created
+        job.error_rows = job.total_rows - created
+        job.row_results = results
         job.status = ImportJob.Status.COMPLETED
         job.finished_at = timezone.now()
         job.save(
             update_fields=[
                 "created_rows",
+                "valid_rows",
+                "error_rows",
+                "row_results",
                 "status",
                 "finished_at",
                 "updated_at",
