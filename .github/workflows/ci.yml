@@ -36,8 +36,14 @@ jobs:
         run: pytest --cov=apps --cov-report=term-missing
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
-      - name: Dependency audit (advisory report)
-        run: pip install pip-audit && pip-audit || echo "::warning::pip-audit reported findings"
+      - name: Production dependency audit (fail on any known CVE)
+        # Runtime deps must be clean, matching the frontend's blocking gate.
+        # Dev-only tooling is reported separately and does not block.
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements/base.txt
+      - name: Full dependency audit (advisory report)
+        run: pip-audit || echo "::warning::pip-audit reported dev-tooling findings"
 
   backend-tests-postgres:
     runs-on: ubuntu-latest
