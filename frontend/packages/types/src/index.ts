@@ -86,3 +86,121 @@ export interface Paginated<T> {
   previous: string | null;
   results: T[];
 }
+
+// --- Property inventory (Phase 2) ---
+export interface Project {
+  id: string;
+  name: string;
+  code: string;
+  slug: string;
+  description: string;
+  status: string;
+  project_type: string;
+  city: string;
+  currency: string;
+  default_price_per_m2: string | null;
+  is_active: boolean;
+  archived_at: string | null;
+  created_at: string;
+  row_version: number;
+}
+
+export interface Building {
+  id: string;
+  project: string;
+  name: string;
+  code: string;
+  building_number: string;
+  status: string;
+  construction_type: string;
+  floors_above_ground: number;
+  is_active: boolean;
+  archived_at: string | null;
+  sort_order: number;
+  row_version: number;
+}
+
+export interface Unit {
+  id: string;
+  project: string;
+  building: string;
+  block: string | null;
+  entrance: string | null;
+  floor: string | null;
+  unit_type: string | null;
+  number: string;
+  label: string;
+  status: string;
+  rooms: number;
+  floor_number: number | null;
+  total_area: string | null;
+  currency: string;
+  base_price: string | null;
+  current_price: string | null;
+  is_active: boolean;
+  archived_at: string | null;
+  position: number;
+  sort_order: number;
+  row_version: number;
+}
+
+export interface ChessboardCell {
+  id: string;
+  number: string;
+  label: string;
+  status: string;
+  rooms: number;
+  total_area: string | null;
+  base_price: string | null;
+  current_price: string | null;
+  currency: string;
+  position: number;
+  unit_type: string | null;
+}
+
+export interface ChessboardFloor {
+  floor_number: number | null;
+  units: ChessboardCell[];
+}
+
+export interface Chessboard {
+  building: { id: string; name: string; code: string; status: string };
+  floors: ChessboardFloor[];
+  unit_count: number;
+  status_counts: Record<string, number>;
+}
+
+export interface InventoryStats {
+  unit_count: number;
+  by_status: Record<string, number>;
+  area: { total: string; available: string; sold: string };
+  value: { total: string; available: string; sold: string };
+  available_count: number;
+  reserved_count: number;
+  sold_count: number;
+  avg_price_per_m2: string | null;
+  sell_through_rate: string;
+}
+
+export interface ImportRowResult {
+  row: number;
+  valid: boolean;
+  errors: Record<string, unknown> | null;
+  number: string | null;
+}
+
+export interface ImportJob {
+  id: string;
+  kind: string;
+  project: string | null;
+  building: string | null;
+  original_filename: string;
+  status: string;
+  total_rows: number;
+  valid_rows: number;
+  error_rows: number;
+  created_rows: number;
+  created_at: string;
+  header_errors?: Array<Record<string, unknown>>;
+  row_results?: ImportRowResult[];
+}

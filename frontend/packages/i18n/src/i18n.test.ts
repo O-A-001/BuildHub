@@ -24,4 +24,11 @@ describe("i18n", () => {
   it("uses internal_error fallback for unknown codes", () => {
     expect(errorMessage("tg", "totally_unknown_code")).toBe(translate("tg", "error.internal_error"));
   });
+
+  it("has the Phase-2 inventory nav keys in both locales", () => {
+    for (const key of ["nav.projects", "nav.inventory"]) {
+      expect(translate("tg", key)).not.toBe(key);
+      expect(translate("ru", key)).not.toBe(key);
+    }
+  });
 });

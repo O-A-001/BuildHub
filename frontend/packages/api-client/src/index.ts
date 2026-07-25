@@ -9,7 +9,25 @@ import type {
   Membership,
   AuditEvent,
   Paginated,
+  Project,
+  Building,
+  Unit,
+  Chessboard,
+  InventoryStats,
+  ImportJob,
 } from "@buildhub/types";
+
+export type QueryParams = Record<string, string | number | boolean | undefined | null>;
+
+export function buildQuery(params?: QueryParams): string {
+  if (!params) return "";
+  const usp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") usp.set(key, String(value));
+  }
+  const qs = usp.toString();
+  return qs ? `?${qs}` : "";
+}
 
 const BASE =
   (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE_URL) ||
@@ -76,8 +94,7 @@ export class ApiClient {
     return true;
   }
 
-  private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await this.raw(path, init);
+  private async parse<T>(res: Response): Promise<T> {
     const text = await res.text();
     const body = text ? JSON.parse(text) : null;
     if (!res.ok) {
@@ -90,6 +107,22 @@ export class ApiClient {
       throw new ApiClientError(res.status, err);
     }
     return body as T;
+  }
+
+  private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
+    return this.parse<T>(await this.raw(path, init));
+  }
+
+  // Multipart upload — the browser sets the multipart boundary, so no JSON
+  // Content-Type here. Used for file imports.
+  private async upload<T>(path: string, form: FormData): Promise<T> {
+    const { access } = this.opts.getTokens();
+    const headers = new Headers();
+    if (access) headers.set("Authorization", `Bearer ${access}`);
+    const companyId = this.opts.companyId?.();
+    if (companyId) headers.set("X-Company-ID", companyId);
+    const res = await fetch(`${BASE}${path}`, { method: "POST", headers, body: form });
+    return this.parse<T>(res);
   }
 
   // --- auth ---
@@ -121,5 +154,58 @@ export class ApiClient {
   }
   auditEvents(): Promise<Paginated<AuditEvent>> {
     return this.json("/audit-events/");
+  }
+
+  // --- property inventory ---
+  projects(params?: QueryParams): Promise<Paginated<Project>> {
+    return this.json(`/projects/${buildQuery(params)}`);
+  }
+  createProject(body: Partial<Project>): Promise<Project> {
+    return this.json("/projects/", { method: "POST", body: JSON.stringify(body) });
+  }
+  buildings(params?: QueryParams): Promise<Paginated<Building>> {
+    return this.json(`/buildings/${buildQuery(params)}`);
+  }
+  createBuilding(body: Partial<Building>): Promise<Building> {
+    return this.json("/buildings/", { method: "POST", body: JSON.stringify(body) });
+  }
+  units(params?: QueryParams): Promise<Paginated<Unit>> {
+    return this.json(`/units/${buildQuery(params)}`);
+  }
+  chessboard(buildingId: string, params?: QueryParams): Promise<Chessboard> {
+    return this.json(`/buildings/${buildingId}/chessboard/${buildQuery(params)}`);
+  }
+  inventoryStats(params?: QueryParams): Promise<InventoryStats> {
+    return this.json(`/inventory/stats/${buildQuery(params)}`);
+  }
+  changeUnitStatus(id: string, to_status: string, expected_version?: number): Promise<Unit> {
+    return this.json(`/units/${id}/change-status/`, {
+      method: "POST",
+      body: JSON.stringify({ to_status, expected_version }),
+    });
+  }
+  changeUnitPrice(
+    id: string,
+    body: { base_price?: string; discount_percent?: string; expected_version?: number }
+  ): Promise<Unit> {
+    return this.json(`/units/${id}/change-price/`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+  importJobs(params?: QueryParams): Promise<Paginated<ImportJob>> {
+    return this.json(`/unit-imports/${buildQuery(params)}`);
+  }
+  importJob(id: string): Promise<ImportJob> {
+    return this.json(`/unit-imports/${id}/`);
+  }
+  uploadImport(buildingId: string, file: File): Promise<ImportJob> {
+    const form = new FormData();
+    form.set("building", buildingId);
+    form.set("file", file);
+    return this.upload("/unit-imports/", form);
+  }
+  confirmImport(id: string): Promise<ImportJob> {
+    return this.json(`/unit-imports/${id}/confirm/`, { method: "POST" });
   }
 }
