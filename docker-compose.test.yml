@@ -1,0 +1,38 @@
+name: buildhub-test
+
+# Runs the backend test suite against a throwaway Postgres.
+# Usage: docker compose -f docker-compose.test.yml up --build --abort-on-container-exit
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: buildhub_test
+      POSTGRES_USER: buildhub
+      POSTGRES_PASSWORD: buildhub
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buildhub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [test]
+
+  backend-test:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+    # The test settings use in-memory SQLite, so Postgres is only a parity check.
+    command: >
+      /bin/sh -c "pip install -r requirements/dev.txt &&
+      ruff check . &&
+      ruff format --check . &&
+      python manage.py makemigrations --check --dry-run &&
+      pytest --cov=apps --cov-report=term-missing"
+    depends_on:
+      postgres-test: {condition: service_healthy}
+    networks: [test]
+
+networks:
+  test:
+    driver: bridge
