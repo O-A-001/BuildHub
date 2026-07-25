@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from rest_framework import viewsets
+from django.contrib.auth import get_user_model
+from rest_framework import serializers, viewsets
 
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
@@ -12,9 +13,27 @@ from .serializers import ConstructionStageSerializer
 
 class ConstructionStageWriteSerializer(ConstructionStageSerializer):
     project = TenantPrimaryKeyRelatedField(Project)
+    # Without an explicit queryset this is User.objects.all() — any user id in
+    # the platform would validate (cross-tenant assignment + existence oracle).
+    responsible_user = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.none(), required=False, allow_null=True
+    )
 
     class Meta(ConstructionStageSerializer.Meta):
         pass
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get("request")
+        company = getattr(request, "company", None) if request else None
+        if company is not None:
+            from apps.memberships.models import Membership
+
+            self.fields["responsible_user"].queryset = get_user_model().objects.filter(
+                id__in=Membership.objects.filter(
+                    company=company, status=Membership.Status.ACTIVE
+                ).values("user_id")
+            )
 
 
 class ConstructionStageViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):

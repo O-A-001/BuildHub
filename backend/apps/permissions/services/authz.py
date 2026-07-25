@@ -10,7 +10,7 @@ Design (02-product/permissions-matrix.md, 08-security/authorization-security.md)
 from __future__ import annotations
 
 from apps.common import exceptions as err
-from apps.permissions.constants import OWNER_ROLE_CODE
+from apps.permissions.constants import DEFAULT_MEMBER_ROLE_CODE, OWNER_ROLE_CODE
 from apps.permissions.models import MembershipRole, MembershipScope, RolePermission
 
 
@@ -128,8 +128,50 @@ def protect_last_owner(membership) -> None:
         )
 
 
-def can_assign_role(actor_membership, role) -> bool:
-    if not has_permission(actor_membership, "role.assign"):
+def can_assign_role(actor_membership, role, *, target_membership=None) -> bool:
+    """Can ``actor_membership`` grant ``role`` (optionally to ``target_membership``)?
+
+    Beyond the ``role.assign`` permission this enforces no-privilege-escalation:
+
+    - the owner role can only be granted by an actual owner;
+    - a non-owner can never grant a role carrying permissions they do not
+      themselves hold (otherwise ``role.assign`` alone would be a path to every
+      permission in the system);
+    - self-granting is refused for non-owners, so a compromised manager account
+      cannot elevate itself.
+    """
+    if actor_membership is None or not has_permission(actor_membership, "role.assign"):
         return False
     # A role must be a system template or belong to the actor's company.
-    return role.company_id is None or role.company_id == actor_membership.company_id
+    if not (role.company_id is None or role.company_id == actor_membership.company_id):
+        return False
+
+    actor_is_owner = is_owner(actor_membership)
+    if role.code == OWNER_ROLE_CODE:
+        return actor_is_owner
+    if actor_is_owner:
+        return True
+
+    # No self-elevation for non-owners.
+    if target_membership is not None and target_membership.pk == actor_membership.pk:
+        return False
+
+    # The granted role must not exceed the actor's own permission set.
+    granted = set(
+        RolePermission.objects.filter(role=role).values_list("permission__code", flat=True)
+    )
+    return granted.issubset(set(permission_codes(actor_membership)))
+
+
+def can_invite_with_role(actor_membership, role) -> bool:
+    """Roles an inviter may pre-assign on an invitation.
+
+    ``membership.invite`` on its own may only pre-assign the baseline member
+    role (the accept-time default, so no escalation). Anything above it goes
+    through the full ``can_assign_role`` check.
+    """
+    if role is None:
+        return False
+    if role.code == DEFAULT_MEMBER_ROLE_CODE:
+        return True
+    return can_assign_role(actor_membership, role)

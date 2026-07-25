@@ -255,3 +255,7 @@ ROLE_TEMPLATES: dict[str, tuple[str, object]] = {
 }
 
 OWNER_ROLE_CODE = "owner"
+#: Baseline role every invitee may receive (the accept-time fallback). Granting
+#: it confers no privilege the inviter lacks, so ``membership.invite`` alone is
+#: allowed to pre-assign it — anything above this needs ``role.assign``.
+DEFAULT_MEMBER_ROLE_CODE = "employee"

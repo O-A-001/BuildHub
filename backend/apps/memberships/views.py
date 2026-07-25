@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
@@ -62,14 +63,25 @@ class MembershipViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet)
         data.is_valid(raise_exception=True)
         from apps.permissions.models import Role
 
+        assigned: list[str] = []
+        refused: list[str] = []
         for code in data.validated_data["roles"]:
             role = (
                 Role.objects.filter(company=request.company, code=code).first()
                 or Role.objects.filter(company__isnull=True, code=code).first()
             )
-            if role is None or not authz.can_assign_role(request.membership, role):
+            if role is None or not authz.can_assign_role(
+                request.membership, role, target_membership=membership
+            ):
+                refused.append(code)
                 continue
             assign_role(membership, code, assigned_by=request.user)
+            assigned.append(code)
+        # A request that grants nothing is a denial, not a silent success.
+        if refused and not assigned:
+            raise err.PermissionDenied(
+                details={"refused_roles": refused, "reason": "role_assignment_not_permitted"}
+            )
         audit.record(
             "role.assigned",
             company=request.company,
@@ -77,7 +89,7 @@ class MembershipViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet)
             membership=request.membership,
             entity_type="membership",
             entity_id=membership.pk,
-            new_values={"roles": data.validated_data["roles"]},
+            new_values={"assigned": assigned, "refused": refused},
             severity="warning",
             request=request,
         )
@@ -96,6 +108,19 @@ class InvitationCreateView(APIView):
     def post(self, request):
         data = InvitationCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        # An invitation must not be a back door around can_assign_role: the
+        # inviter can only pre-assign roles they are allowed to grant.
+        from apps.permissions.models import Role
+
+        for code in data.validated_data.get("roles", []):
+            role = (
+                Role.objects.filter(company=request.company, code=code).first()
+                or Role.objects.filter(company__isnull=True, code=code).first()
+            )
+            if not authz.can_invite_with_role(request.membership, role):
+                raise err.PermissionDenied(
+                    details={"role": code, "reason": "role_assignment_not_permitted"}
+                )
         invitation, _token = services.create_invitation(
             request.company,
             invited_by=request.user,

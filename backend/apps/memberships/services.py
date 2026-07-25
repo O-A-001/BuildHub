@@ -154,7 +154,31 @@ def accept_invitation(
         },
     )
     if created:
+        # Re-validate the pre-assigned roles against the INVITER's authority at
+        # accept time (defense in depth: invitations issued before the grant
+        # rules tightened, or an inviter whose permissions were since reduced,
+        # must not confer roles the inviter could not grant today).
+        from apps.permissions.models import Role
+        from apps.permissions.services import authz
+
+        inviter_membership = (
+            Membership.objects.filter(
+                company=invitation.company,
+                user=invitation.invited_by,
+                status=Membership.Status.ACTIVE,
+            ).first()
+            if invitation.invited_by_id
+            else None
+        )
         for role_code in invitation.intended_roles or ["employee"]:
+            role = (
+                Role.objects.filter(company=invitation.company, code=role_code).first()
+                or Role.objects.filter(company__isnull=True, code=role_code).first()
+            )
+            if role is None:
+                continue
+            if not authz.can_invite_with_role(inviter_membership, role):
+                continue
             try:
                 assign_role(membership, role_code, assigned_by=invitation.invited_by)
             except ValueError:

@@ -739,7 +739,20 @@ class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         )
         if building is None:
             raise err.NotFound()
-        project_id = payload.validated_data.get("project") or building.project_id
+        # The project is client-supplied: it must belong to this tenant AND to
+        # the selected building, otherwise a cross-tenant FK would be stored.
+        raw_project = payload.validated_data.get("project")
+        if raw_project:
+            project = Project.objects.for_company(request.company).filter(pk=raw_project).first()
+            if project is None:
+                raise err.NotFound()
+            if project.id != building.project_id:
+                raise err.HierarchyMismatch(
+                    "Building ба ин лоиҳа тааллуқ надорад.", details={"field": "project"}
+                )
+            project_id = project.id
+        else:
+            project_id = building.project_id
 
         content = upload.read()
         job = ImportJob.objects.create(
@@ -776,7 +789,13 @@ class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         job = self.get_object()
-        if job.status in (ImportJob.Status.COMPLETED, ImportJob.Status.CANCELLED):
+        # IMPORTING is also non-cancellable: the worker owns the job now and
+        # would race the cancel (its COMPLETED write would clobber CANCELLED).
+        if job.status in (
+            ImportJob.Status.COMPLETED,
+            ImportJob.Status.CANCELLED,
+            ImportJob.Status.IMPORTING,
+        ):
             raise err.Conflict(details={"status": job.status})
         job.status = ImportJob.Status.CANCELLED
         job.finished_at = timezone.now()
