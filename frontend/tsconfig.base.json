@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2021",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "incremental": true,
+    "baseUrl": ".",
+    "paths": {
+      "@buildhub/types": ["packages/types/src"],
+      "@buildhub/api-client": ["packages/api-client/src"],
+      "@buildhub/i18n": ["packages/i18n/src"],
+      "@buildhub/auth": ["packages/auth/src"],
+      "@buildhub/permissions": ["packages/permissions/src"],
+      "@buildhub/ui": ["packages/ui/src"]
+    }
+  }
+}

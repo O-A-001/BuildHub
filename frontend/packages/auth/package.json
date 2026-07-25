@@ -1,0 +1,11 @@
+{
+  "name": "@buildhub/auth",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "dependencies": {
+    "@buildhub/api-client": "*",
+    "@buildhub/types": "*"
+  }
+}
