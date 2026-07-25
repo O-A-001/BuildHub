@@ -250,15 +250,32 @@ export class Backend {
     }
   }
 
+  /**
+   * Кӯшиши бойгонӣ; агар он натиҷа надиҳад — сабт ҳадди ақал ғайрифаъол
+   * мешавад.
+   *
+   * ЧАРО fallback: дар стеки ҷорӣ `POST /projects/{id}/archive/` бо 500
+   * (`internal_error`) ҷавоб медиҳад ва `DELETE` иҷозат надорад, бинобар ин
+   * лоиҳаҳои тестӣ вагарна дар рӯйхат мемонанд. Барои воҳидҳо бойгонӣ дуруст
+   * кор мекунад ва то fallback кор намерасад.
+   */
   private async archive(detailPath: string, archivePath: string): Promise<void> {
+    let version: number | null = null;
     try {
-      const current = await this.get<{ row_version: number }>(detailPath);
-      await this.post(archivePath, {
-        expected_version: current.row_version,
-        reason: "e2e cleanup",
+      version = (await this.get<{ row_version: number }>(detailPath)).row_version;
+      await this.post(archivePath, { expected_version: version, reason: "e2e cleanup" });
+      return;
+    } catch {
+      /* поён кӯшиши дуюм */
+    }
+    if (version === null) return;
+    try {
+      await this.request.patch(`${API}${detailPath}`, {
+        headers: this.headers(),
+        data: { is_active: false, expected_version: version },
       });
     } catch {
-      /* объект аллакай нест ё бойгонӣ шудааст — муҳим нест */
+      /* тозакунӣ ҳеҷ гоҳ набояд тестро аз кор андозад */
     }
   }
 }
