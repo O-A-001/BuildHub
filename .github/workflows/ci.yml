@@ -28,16 +28,29 @@ jobs:
         run: ruff format --check .
       - name: Ruff lint
         run: ruff check .
-      - name: Type check (advisory in Phase 1)
-        run: mypy apps || true
+      - name: Type check (advisory in Phase 1 — status shown, non-blocking)
+        run: mypy apps || echo "::warning::mypy has advisory findings (see PHASE_1_TEST_REPORT.md)"
       - name: Migrations up-to-date
         run: python manage.py makemigrations --check --dry-run --settings=config.settings.test
-      - name: Tests + coverage
+      - name: Tests + coverage (SQLite)
         run: pytest --cov=apps --cov-report=term-missing
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
-      - name: Dependency audit (advisory)
-        run: pip install pip-audit && pip-audit || true
+      - name: Dependency audit (advisory report)
+        run: pip install pip-audit && pip-audit || echo "::warning::pip-audit reported findings"
+
+  backend-tests-postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backend test suite against PostgreSQL (docker)
+        run: |
+          docker compose -f docker-compose.test.yml build
+          docker compose -f docker-compose.test.yml up \
+            --abort-on-container-exit --exit-code-from backend-test
+      - name: Cleanup
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
 
   frontend:
     runs-on: ubuntu-latest
@@ -51,8 +64,8 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install
-        run: npm install
+      - name: Install (clean)
+        run: npm ci
       - name: Unit tests
         run: npm run test
       - name: Type check
@@ -61,15 +74,24 @@ jobs:
         run: npm run lint
       - name: Build dashboard
         run: npm run build
+      - name: Production dependency audit (fail on high/critical)
+        # Production deps must be clean at high+ severity; dev-only advisories
+        # are reported separately and don't block.
+        run: npm audit --omit=dev --audit-level=high
+      - name: Full dependency audit (advisory report)
+        run: npm audit || echo "::warning::npm audit reported dev findings"
 
-  docker:
+  docker-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate compose config
+      - name: Validate compose configs
         run: |
           cp .env.example .env
           docker compose config >/dev/null
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config >/dev/null
           docker compose -f docker-compose.test.yml config >/dev/null
       - name: Build backend image
-        run: docker build -f infrastructure/docker/backend.Dockerfile -t buildhub-backend:ci .
+        run: docker build -f backend/Dockerfile -t buildhub-backend:ci ./backend
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile -t buildhub-frontend:ci ./frontend
