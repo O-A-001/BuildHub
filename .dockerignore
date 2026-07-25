@@ -1,0 +1,23 @@
+# Root .dockerignore — used only if a build ever runs with context "." .
+# Per-service builds use ./backend and ./frontend contexts (each with its own
+# .dockerignore), so this is a safety net.
+.git/
+.github/
+archi/
+implementation-reports/
+**/.venv/
+**/venv/
+**/node_modules/
+**/.next/
+**/__pycache__/
+*.py[cod]
+**/db.sqlite3
+**/*.log
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
