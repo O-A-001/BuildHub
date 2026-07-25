@@ -38,7 +38,7 @@ export function useQueryState<K extends string>(
 
   const values = useMemo(() => {
     const params = new URLSearchParams(search);
-    const out = { ...defaultsRef.current };
+    const out: Record<K, string> = { ...defaultsRef.current };
     for (const key of Object.keys(defaultsRef.current) as K[]) {
       const raw = params.get(key);
       if (raw !== null) out[key] = raw;

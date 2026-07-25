@@ -134,6 +134,7 @@ export function Modal({
 
 /** Ҷадвали хатоҳои сатр (bulk/import) — қимати хом ҳамчун JSON нишон дода мешавад. */
 export function ErrorCell({ errors }: { errors: Record<string, unknown> | null }) {
-  if (!errors) return <span className="muted">—</span>;
+  const { t } = useUnitLocale();
+  if (!errors) return <span className="muted">{t("units.common.notSet")}</span>;
   return <span className="error">{JSON.stringify(errors)}</span>;
 }

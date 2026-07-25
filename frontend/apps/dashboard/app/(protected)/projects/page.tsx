@@ -1,126 +1,197 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+// Рӯйхати лоиҳаҳо: ҷустуҷӯ, филтри ҳолат, саҳифабандӣ ва ҳолат дар URL.
+//
+// Ҳама филтрҳо дар сатри дархост нигоҳ дошта мешаванд, бинобар ин истиноди
+// саҳифа ҳамон натиҷаро мекушояд ва тугмаи «бозгашт» кор мекунад.
+
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
-import type { Project } from "@buildhub/types";
-import { ApiClientError } from "@buildhub/api-client";
-import { errorMessage } from "@buildhub/i18n";
-import { useLocale } from "../../locale";
+import { formatDecimal } from "@buildhub/i18n";
+import { PROJECT_STATUSES, type Project } from "@buildhub/types";
+import Pagination from "../../components/Pagination";
+import { useT } from "../../components/i18nExtra";
+import { pageFromQuery, useQueryState } from "../../components/useQueryState";
+import { apiMessage, isNotFound } from "./_shared/errors";
+import { ErrorBox, Loading, PageHeader, TableEmpty } from "./_shared/state";
+import { StatusBadge } from "./_shared/status";
+
+const DEFAULTS = {
+  q: "",
+  status: "",
+  archived: "",
+  page: "1",
+  page_size: "25",
+} as const;
 
 export default function ProjectsPage() {
-  const { client, hasPermission } = useAuth();
-  const { t, locale } = useLocale();
-  const [rows, setRows] = useState<Project[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ name: "", code: "", project_type: "residential", city: "" });
-  const [saving, setSaving] = useState(false);
+  return (
+    <Suspense fallback={<Loading />}>
+      <ProjectsList />
+    </Suspense>
+  );
+}
 
+function ProjectsList() {
+  const { client, hasPermission } = useAuth();
+  const { t, locale } = useT();
+  const { values, setValues } = useQueryState(DEFAULTS);
+
+  const [rows, setRows] = useState<Project[]>([]);
+  const [count, setCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState(values.q);
+
+  const canView = hasPermission("project.view");
   const canCreate = hasPermission("project.create");
 
-  const load = useCallback(() => {
-    setLoading(true);
-    client
-      .projects()
-      .then((r) => setRows(r.results))
-      .catch((e) =>
-        setError(e instanceof ApiClientError ? errorMessage(locale, e.code, e.message) : "…")
-      )
-      .finally(() => setLoading(false));
-  }, [client, locale]);
+  const page = pageFromQuery(values.page);
+  const pageSize = pageFromQuery(values.page_size, 25);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    setSearch(values.q);
+  }, [values.q]);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const load = useCallback(async () => {
+    if (!canView) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     setError(null);
     try {
-      await client.createProject(form);
-      setForm({ name: "", code: "", project_type: "residential", city: "" });
-      load();
+      const result = await client.projects({
+        search: values.q || undefined,
+        status: values.status || undefined,
+        include_archived: values.archived === "1" ? "true" : undefined,
+        page,
+        page_size: pageSize,
+      });
+      setRows(result.results);
+      setCount(result.count);
     } catch (err) {
-      setError(err instanceof ApiClientError ? errorMessage(locale, err.code, err.message) : "…");
+      // Саҳифаи берун аз ҳудуд (масалан баъди ҳазф) — ба саҳифаи аввал.
+      if (isNotFound(err) && page > 1) {
+        setValues({ page: "1" });
+        return;
+      }
+      setError(apiMessage(locale, err));
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
-  };
+  }, [canView, client, locale, page, pageSize, setValues, values.archived, values.q, values.status]);
 
-  if (loading) return <div>{t("common.loading")}</div>;
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!canView) {
+    return (
+      <div className="stack">
+        <PageHeader title={t("nav.projects")} />
+        <ErrorBox message={t("error.permission_denied")} />
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
-      <h1>{t("nav.projects")}</h1>
-      {error && <div className="error">{error}</div>}
+      <PageHeader title={t("nav.projects")}>
+        {canCreate && <Link href="/projects/new">{t("dialog.createProjectTitle")}</Link>}
+      </PageHeader>
 
-      {canCreate && (
-        <form className="row" onSubmit={submit}>
-          <input
-            placeholder="Ном"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-            style={{ maxWidth: 220 }}
-          />
-          <input
-            placeholder="Код"
-            value={form.code}
-            onChange={(e) => setForm({ ...form, code: e.target.value })}
-            required
-            style={{ maxWidth: 120 }}
-          />
+      <form
+        className="row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setValues({ q: search, page: "1" });
+        }}
+      >
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("common.search")}
+          aria-label={t("common.search")}
+          style={{ maxWidth: 240 }}
+        />
+        <label className="row" style={{ gap: 6 }}>
+          <span className="muted">{t("field.status")}</span>
           <select
-            value={form.project_type}
-            onChange={(e) => setForm({ ...form, project_type: e.target.value })}
-            style={{ maxWidth: 160 }}
+            value={values.status}
+            onChange={(event) => setValues({ status: event.target.value, page: "1" })}
+            style={{ maxWidth: 200 }}
           >
-            <option value="residential">Истиқоматӣ</option>
-            <option value="commercial">Тиҷоратӣ</option>
-            <option value="mixed_use">Омехта</option>
+            <option value="">{t("common.all")}</option>
+            {PROJECT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {t(`projectStatus.${status}`)}
+              </option>
+            ))}
           </select>
+        </label>
+        <label className="row" style={{ gap: 6 }}>
           <input
-            placeholder="Шаҳр"
-            value={form.city}
-            onChange={(e) => setForm({ ...form, city: e.target.value })}
-            style={{ maxWidth: 160 }}
+            type="checkbox"
+            checked={values.archived === "1"}
+            onChange={(event) =>
+              setValues({ archived: event.target.checked ? "1" : "", page: "1" })
+            }
+            style={{ width: "auto" }}
           />
-          <button type="submit" disabled={saving}>
-            {t("common.save")}
-          </button>
-        </form>
+          <span className="muted">{t("filter.includeArchived")}</span>
+        </label>
+        <button type="submit">{t("common.apply")}</button>
+        <button type="button" onClick={() => setValues({ q: "", status: "", archived: "", page: "1" })}>
+          {t("common.reset")}
+        </button>
+      </form>
+
+      <ErrorBox message={error} onRetry={() => void load()} />
+
+      {loading ? (
+        <Loading />
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>{t("field.name")}</th>
+              <th>{t("field.code")}</th>
+              <th>{t("field.type")}</th>
+              <th>{t("field.city")}</th>
+              <th>{t("field.status")}</th>
+              <th>{t("count.buildings")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((project) => (
+              <tr key={project.id}>
+                <td>
+                  <Link href={`/projects/${project.id}`}>{project.name}</Link>
+                </td>
+                <td>{project.code}</td>
+                <td>{t(`projectType.${project.project_type}`)}</td>
+                <td>{project.city || "—"}</td>
+                <td>
+                  <StatusBadge kind="project" status={project.status} />
+                </td>
+                <td>{formatDecimal(locale, String(project.buildings_count), 0)}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <TableEmpty colSpan={6} />}
+          </tbody>
+        </table>
       )}
 
-      <table>
-        <thead>
-          <tr>
-            <th>Ном</th>
-            <th>Код</th>
-            <th>Навъ</th>
-            <th>Шаҳр</th>
-            <th>Ҳолат</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.id}>
-              <td>{p.name}</td>
-              <td>{p.code}</td>
-              <td>{p.project_type}</td>
-              <td>{p.city}</td>
-              <td>{p.status}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={5} className="muted">
-                —
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <Pagination
+        page={page}
+        pageSize={pageSize}
+        count={count}
+        disabled={loading}
+        onPageChange={(next) => setValues({ page: String(next) })}
+        onPageSizeChange={(size) => setValues({ page_size: String(size), page: "1" })}
+      />
     </div>
   );
 }

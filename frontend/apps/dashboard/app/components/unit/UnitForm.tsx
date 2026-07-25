@@ -104,7 +104,7 @@ const FIELD_LABELS: Record<NumericField, string> = {
   discount_percent: "field.discountValue",
 };
 
-function text(value: string | null | undefined): string {
+function text(value: string | number | null | undefined): string {
   return value === null || value === undefined ? "" : String(value);
 }
 

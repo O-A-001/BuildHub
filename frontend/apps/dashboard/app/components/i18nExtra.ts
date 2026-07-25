@@ -84,6 +84,7 @@ const tg: Dict = {
   "media.sortByOrder": "Аз рӯи тартиб",
   "media.sortByNewest": "Аввал навтарин",
   "media.noPreview": "Пешнамоиш дастрас нест",
+  "error.duplicate": "Сабт бо ин қимат аллакай вуҷуд дорад.",
   "document.confidential": "Махфӣ",
 };
 
@@ -147,6 +148,7 @@ const ru: Dict = {
   "media.sortByOrder": "По порядку",
   "media.sortByNewest": "Сначала новые",
   "media.noPreview": "Предпросмотр недоступен",
+  "error.duplicate": "Запись с таким значением уже существует.",
   "document.confidential": "Конфиденциально",
 };
 
@@ -210,6 +212,7 @@ const en: Dict = {
   "media.sortByOrder": "By order",
   "media.sortByNewest": "Newest first",
   "media.noPreview": "No preview available",
+  "error.duplicate": "A record with this value already exists.",
   "document.confidential": "Confidential",
 };
 
