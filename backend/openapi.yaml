@@ -1,0 +1,2381 @@
+openapi: 3.0.3
+info:
+  title: BuildHub API
+  version: 0.1.0
+  description: BuildHub — multi-tenant construction ERP SaaS. Phase 1 Foundation.
+paths:
+  /api/health/live/:
+    get:
+      operationId: api_health_live_retrieve
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/health/ready/:
+    get:
+      operationId: api_health_ready_retrieve
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/audit-events/:
+    get:
+      operationId: audit_events_list
+      description: Read-only, company-scoped audit log. There is no create/update/delete.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEventList'
+          description: ''
+  /api/v1/auth/2fa/confirm/:
+    post:
+      operationId: auth_2fa_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TOTPConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TOTPConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TOTPConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/2fa/disable/:
+    post:
+      operationId: auth_2fa_disable_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TOTPDisableRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TOTPDisableRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TOTPDisableRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/2fa/setup/:
+    post:
+      operationId: auth_2fa_setup_create
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/companies/:
+    get:
+      operationId: auth_companies_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/logout-all/:
+    post:
+      operationId: auth_logout_all_create
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/otp/request/:
+    post:
+      operationId: auth_otp_request_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OTPRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OTPRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OTPRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/otp/verify/:
+    post:
+      operationId: auth_otp_verify_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OTPVerifyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OTPVerifyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OTPVerifyRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/password/change/:
+    post:
+      operationId: auth_password_change_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/select-company/:
+    post:
+      operationId: auth_select_company_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelectCompanyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SelectCompanyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SelectCompanyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/branches/:
+    get:
+      operationId: branches_list
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - branches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBranchList'
+          description: ''
+    post:
+      operationId: branches_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      tags:
+      - branches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BranchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BranchRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+          description: ''
+  /api/v1/branches/{id}/:
+    get:
+      operationId: branches_retrieve
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this branch.
+        required: true
+      tags:
+      - branches
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+          description: ''
+    patch:
+      operationId: branches_partial_update
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this branch.
+        required: true
+      tags:
+      - branches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+          description: ''
+    delete:
+      operationId: branches_destroy
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this branch.
+        required: true
+      tags:
+      - branches
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/companies/current/:
+    get:
+      operationId: companies_current_retrieve
+      tags:
+      - companies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+    patch:
+      operationId: companies_current_partial_update
+      tags:
+      - companies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+  /api/v1/files/:
+    get:
+      operationId: files_list
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - files
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFileObjectList'
+          description: ''
+  /api/v1/files/{id}/:
+    get:
+      operationId: files_retrieve
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file object.
+        required: true
+      tags:
+      - files
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileObject'
+          description: ''
+    delete:
+      operationId: files_destroy
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file object.
+        required: true
+      tags:
+      - files
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/files/{id}/download-url/:
+    get:
+      operationId: files_download_url_retrieve
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this file object.
+        required: true
+      tags:
+      - files
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileObject'
+          description: ''
+  /api/v1/files/complete-upload/:
+    post:
+      operationId: files_complete_upload_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompleteUploadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompleteUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileObject'
+          description: ''
+  /api/v1/files/presign-upload/:
+    post:
+      operationId: files_presign_upload_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      tags:
+      - files
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresignUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PresignUploadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PresignUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileObject'
+          description: ''
+  /api/v1/health/live/:
+    get:
+      operationId: health_live_retrieve
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/health/ready/:
+    get:
+      operationId: health_ready_retrieve
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/invitations/:
+    post:
+      operationId: invitations_create
+      tags:
+      - memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+          description: ''
+  /api/v1/invitations/accept/:
+    post:
+      operationId: invitations_accept_create
+      tags:
+      - memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationAcceptRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationAcceptRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationAcceptRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          description: membership_id + company_id
+  /api/v1/memberships/:
+    get:
+      operationId: memberships_list
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - memberships
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMembershipList'
+          description: ''
+  /api/v1/memberships/{id}/:
+    get:
+      operationId: memberships_retrieve
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      tags:
+      - memberships
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/v1/memberships/{id}/activate/:
+    post:
+      operationId: memberships_activate_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      tags:
+      - memberships
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/v1/memberships/{id}/revoke/:
+    post:
+      operationId: memberships_revoke_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      tags:
+      - memberships
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/v1/memberships/{id}/roles/:
+    post:
+      operationId: memberships_roles_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      tags:
+      - memberships
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/v1/memberships/{id}/suspend/:
+    post:
+      operationId: memberships_suspend_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      tags:
+      - memberships
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/v1/notification-preferences/:
+    get:
+      operationId: notification_preferences_list
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificationPreference'
+          description: ''
+    patch:
+      operationId: notification_preferences_partial_update
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenceUpsertRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenceUpsertRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPreferenceUpsertRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreference'
+          description: ''
+  /api/v1/notifications/:
+    get:
+      operationId: notifications_list
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/notifications/{id}/:
+    get:
+      operationId: notifications_retrieve
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/notifications/{id}/read/:
+    post:
+      operationId: notifications_read_create
+      description: |-
+        Scope the queryset to ``request.company`` for tenant-owned models.
+
+        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
+        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
+        object therefore never appears in the queryset -> lookups return 404
+        (06-api/errors.md §14), not 403.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/permissions/:
+    get:
+      operationId: permissions_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - permissions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Permission'
+          description: ''
+  /api/v1/roles/:
+    get:
+      operationId: roles_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - roles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRoleList'
+          description: ''
+    post:
+      operationId: roles_create
+      tags:
+      - permissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RoleCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RoleCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+          description: ''
+  /api/v1/roles/{id}/:
+    get:
+      operationId: roles_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this role.
+        required: true
+      tags:
+      - roles
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+          description: ''
+    patch:
+      operationId: roles_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this role.
+        required: true
+      tags:
+      - permissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRoleUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+          description: ''
+  /api/v1/subscriptions/current/:
+    get:
+      operationId: subscriptions_current_retrieve
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+components:
+  schemas:
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_role:
+          type: string
+          readOnly: true
+        entity_type:
+          type: string
+          readOnly: true
+        entity_id:
+          type: string
+          readOnly: true
+        entity_label:
+          type: string
+          readOnly: true
+        old_values:
+          readOnly: true
+          nullable: true
+        new_values:
+          readOnly: true
+          nullable: true
+        reason:
+          type: string
+          readOnly: true
+        request_id:
+          type: string
+          readOnly: true
+        ip:
+          type: string
+          readOnly: true
+          nullable: true
+        severity:
+          allOf:
+          - $ref: '#/components/schemas/SeverityEnum'
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - actor_role
+      - category
+      - entity_id
+      - entity_label
+      - entity_type
+      - id
+      - ip
+      - new_values
+      - occurred_at
+      - old_values
+      - reason
+      - request_id
+      - severity
+      - source
+    Branch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        code:
+          type: string
+          maxLength: 32
+        address:
+          type: string
+          maxLength: 512
+        phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        timezone:
+          type: string
+          maxLength: 64
+        is_head_office:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/BranchStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - id
+      - name
+    BranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        address:
+          type: string
+          maxLength: 512
+        phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        timezone:
+          type: string
+          maxLength: 64
+        is_head_office:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/BranchStatusEnum'
+      required:
+      - code
+      - name
+    BranchStatusEnum:
+      enum:
+      - active
+      - inactive
+      type: string
+      description: |-
+        * `active` - Active
+        * `inactive` - Inactive
+    ChangePasswordRequest:
+      type: object
+      properties:
+        old_password:
+          type: string
+          minLength: 1
+        new_password:
+          type: string
+          minLength: 1
+      required:
+      - new_password
+      - old_password
+    Channel91eEnum:
+      enum:
+      - sms
+      - email
+      type: string
+      description: |-
+        * `sms` - sms
+        * `email` - email
+    Company:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        legal_name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CompanyStatusEnum'
+          readOnly: true
+        default_language:
+          type: string
+          maxLength: 2
+        timezone:
+          type: string
+          maxLength: 64
+        base_currency:
+          type: string
+          maxLength: 3
+        registration_number:
+          type: string
+          maxLength: 64
+        tax_number:
+          type: string
+          maxLength: 64
+        phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        website:
+          type: string
+          format: uri
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+      - status
+    CompanyStatusEnum:
+      enum:
+      - pending
+      - active
+      - suspended
+      - archived
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `active` - Active
+        * `suspended` - Suspended
+        * `archived` - Archived
+    CompleteUploadRequest:
+      type: object
+      properties:
+        file_id:
+          type: string
+          format: uuid
+        checksum:
+          type: string
+          default: ''
+      required:
+      - file_id
+    FileObject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        content_type:
+          type: string
+          readOnly: true
+        size:
+          type: integer
+          readOnly: true
+        checksum:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/FileObjectStatusEnum'
+          readOnly: true
+        is_private:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - category
+      - checksum
+      - completed_at
+      - content_type
+      - created_at
+      - id
+      - is_private
+      - original_filename
+      - size
+      - status
+    FileObjectStatusEnum:
+      enum:
+      - pending
+      - uploaded
+      - ready
+      - quarantined
+      - failed
+      - deleted
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `uploaded` - Uploaded
+        * `ready` - Ready
+        * `quarantined` - Quarantined
+        * `failed` - Failed
+        * `deleted` - Deleted
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/InvitationChannelEnum'
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        intended_roles:
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accepted_at
+      - channel
+      - created_at
+      - email
+      - expires_at
+      - id
+      - intended_roles
+      - phone
+      - status
+    InvitationAcceptRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+        first_name:
+          type: string
+          default: ''
+        last_name:
+          type: string
+          default: ''
+        password:
+          type: string
+      required:
+      - token
+    InvitationChannelEnum:
+      enum:
+      - email
+      - phone
+      type: string
+      description: |-
+        * `email` - Email
+        * `phone` - Phone
+    InvitationCreateChannelEnum:
+      enum:
+      - email
+      - phone
+      type: string
+      description: |-
+        * `email` - email
+        * `phone` - phone
+    InvitationCreateRequest:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/InvitationCreateChannelEnum'
+          default: email
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        ttl_hours:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 72
+    LoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+          description: email ё телефон
+        password:
+          type: string
+          minLength: 1
+        totp_code:
+          type: string
+      required:
+      - identifier
+      - password
+    Membership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          type: string
+          readOnly: true
+        branch:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MembershipStatusEnum'
+          readOnly: true
+        job_title:
+          type: string
+          readOnly: true
+        roles:
+          type: string
+          readOnly: true
+        joined_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        suspended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - branch
+      - created_at
+      - id
+      - job_title
+      - joined_at
+      - roles
+      - status
+      - suspended_at
+      - user
+    MembershipStatusEnum:
+      enum:
+      - invited
+      - active
+      - suspended
+      - left
+      - revoked
+      type: string
+      description: |-
+        * `invited` - Invited
+        * `active` - Active
+        * `suspended` - Suspended
+        * `left` - Left
+        * `revoked` - Revoked
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        body:
+          type: string
+          readOnly: true
+        data:
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/NotificationStatusEnum'
+          readOnly: true
+        is_read:
+          type: boolean
+          readOnly: true
+        read_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body
+      - created_at
+      - data
+      - id
+      - is_read
+      - read_at
+      - status
+      - title
+      - type
+    NotificationPreference:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        event_type:
+          type: string
+          maxLength: 80
+        in_app_enabled:
+          type: boolean
+        email_enabled:
+          type: boolean
+        sms_enabled:
+          type: boolean
+      required:
+      - event_type
+      - id
+    NotificationStatusEnum:
+      enum:
+      - unread
+      - read
+      type: string
+      description: |-
+        * `unread` - Unread
+        * `read` - Read
+    OTPRequestRequest:
+      type: object
+      properties:
+        purpose:
+          $ref: '#/components/schemas/PurposeEnum'
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/Channel91eEnum'
+          default: sms
+        target:
+          type: string
+          minLength: 1
+      required:
+      - purpose
+      - target
+    OTPVerifyRequest:
+      type: object
+      properties:
+        purpose:
+          $ref: '#/components/schemas/PurposeEnum'
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/Channel91eEnum'
+          default: sms
+        target:
+          type: string
+          minLength: 1
+        code:
+          type: string
+          minLength: 1
+      required:
+      - code
+      - purpose
+      - target
+    PaginatedAuditEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+    PaginatedBranchList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Branch'
+    PaginatedFileObjectList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileObject'
+    PaginatedMembershipList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    PaginatedRoleList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+    PatchedBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        address:
+          type: string
+          maxLength: 512
+        phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        timezone:
+          type: string
+          maxLength: 64
+        is_head_office:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/BranchStatusEnum'
+    PatchedCompanyUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        legal_name:
+          type: string
+          maxLength: 255
+        default_language:
+          type: string
+          minLength: 1
+          maxLength: 2
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        base_currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        registration_number:
+          type: string
+          maxLength: 64
+        tax_number:
+          type: string
+          maxLength: 64
+        phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        website:
+          type: string
+          format: uri
+          maxLength: 200
+    PatchedPreferenceUpsertRequest:
+      type: object
+      properties:
+        event_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        in_app_enabled:
+          type: boolean
+          default: true
+        email_enabled:
+          type: boolean
+          default: true
+        sms_enabled:
+          type: boolean
+          default: false
+    PatchedRoleUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+        is_active:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+    Permission:
+      type: object
+      properties:
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        module:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        risk_level:
+          allOf:
+          - $ref: '#/components/schemas/RiskLevelEnum'
+          readOnly: true
+      required:
+      - action
+      - code
+      - description
+      - module
+      - risk_level
+    PresignUploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content_type:
+          type: string
+          minLength: 1
+          maxLength: 120
+        size:
+          type: integer
+          minimum: 0
+        category:
+          type: string
+          minLength: 1
+          default: general
+          maxLength: 50
+        is_private:
+          type: boolean
+          default: true
+      required:
+      - content_type
+      - filename
+      - size
+    PurposeEnum:
+      enum:
+      - login
+      - phone_verification
+      - password_reset
+      - invitation
+      type: string
+      description: |-
+        * `login` - login
+        * `phone_verification` - phone_verification
+        * `password_reset` - password_reset
+        * `invitation` - invitation
+    RefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    RiskLevelEnum:
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - Low
+        * `medium` - Medium
+        * `high` - High
+        * `critical` - Critical
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 255
+        is_system:
+          type: boolean
+          readOnly: true
+        is_custom:
+          type: boolean
+        is_active:
+          type: boolean
+        company:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        permissions:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - company
+      - created_at
+      - id
+      - is_system
+      - name
+      - permissions
+    RoleCreateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          default: ''
+        permissions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - code
+      - name
+    SelectCompanyRequest:
+      type: object
+      properties:
+        company_id:
+          type: string
+          format: uuid
+      required:
+      - company_id
+    SeverityEnum:
+      enum:
+      - info
+      - notice
+      - warning
+      - critical
+      type: string
+      description: |-
+        * `info` - Info
+        * `notice` - Notice
+        * `warning` - Warning
+        * `critical` - Critical
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SubscriptionStatusEnum'
+          readOnly: true
+        starts_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        trial_ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        entitlements:
+          readOnly: true
+        limits:
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - ends_at
+      - entitlements
+      - id
+      - is_active
+      - limits
+      - plan_code
+      - starts_at
+      - status
+      - trial_ends_at
+    SubscriptionStatusEnum:
+      enum:
+      - trial
+      - active
+      - past_due
+      - suspended
+      - cancelled
+      type: string
+      description: |-
+        * `trial` - Trial
+        * `active` - Active
+        * `past_due` - Past due
+        * `suspended` - Suspended
+        * `cancelled` - Cancelled
+    TOTPConfirmRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+      required:
+      - code
+    TOTPDisableRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+      required:
+      - password
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
