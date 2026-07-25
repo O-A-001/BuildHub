@@ -14,7 +14,7 @@ from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
 
-from . import analytics, services
+from . import analytics, bulk, services
 from .models import Block, Building, Entrance, Floor, Unit, UnitType
 from .serializers import (
     BlockSerializer,
@@ -22,6 +22,8 @@ from .serializers import (
     BuildingListSerializer,
     BuildingSerializer,
     BuildingWriteSerializer,
+    BulkCreateSerializer,
+    BulkUpdateSerializer,
     ChangePriceSerializer,
     ChangeStatusSerializer,
     EntranceSerializer,
@@ -239,6 +241,8 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "change_price": "unit.change_price",
         "status_history": "unit_status_history.view",
         "price_history": "unit_price_history.view",
+        "bulk_create": "unit.bulk_create",
+        "bulk_update": "unit.bulk_update",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = [
@@ -387,6 +391,76 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         page = self.paginate_queryset(qs)
         serializer = UnitPriceHistorySerializer(page, many=True)
         return self.get_paginated_response(serializer.data)
+
+    @extend_schema(tags=["units"], request=BulkCreateSerializer, responses=None)
+    @action(detail=False, methods=["post"], url_path="bulk-create")
+    def bulk_create(self, request):
+        payload = BulkCreateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        commit = data["mode"] == "commit"
+        result = bulk.bulk_create_units(
+            request.company,
+            building_id=data.get("building"),
+            defaults=data.get("defaults") or {},
+            items=data["items"],
+            context=self.get_serializer_context(),
+            actor=request.user,
+            commit=commit,
+        )
+        if commit and result["valid"]:
+            self._record(
+                "bulk_created",
+                self._pseudo(result["created"]),
+                new={"created_count": result["created_count"]},
+                severity="notice",
+            )
+            return Response(result, status=201)
+        status_code = 422 if commit else 200
+        return Response(result, status=status_code)
+
+    @extend_schema(tags=["units"], request=BulkUpdateSerializer, responses=None)
+    @action(detail=False, methods=["post"], url_path="bulk-update")
+    def bulk_update(self, request):
+        from apps.permissions.services import authz
+
+        payload = BulkUpdateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        commit = data["mode"] == "commit"
+        result = bulk.bulk_update_units(
+            request.company,
+            unit_ids=[str(u) for u in data.get("unit_ids") or []],
+            filters=data.get("filters") or {},
+            changes=data["changes"],
+            actor=request.user,
+            commit=commit,
+            allow_status=authz.has_permission(request.membership, "unit.change_status"),
+            allow_price=authz.has_permission(request.membership, "unit.change_price"),
+        )
+        if commit and result["valid"]:
+            self._record(
+                "bulk_updated",
+                self._pseudo([]),
+                new={"updated": result["updated"], "changes": result["changes"]},
+                severity="notice",
+            )
+            return Response(result, status=200)
+        status_code = 422 if commit else 200
+        return Response(result, status=status_code)
+
+    class _PseudoEntity:
+        """Lightweight stand-in so _record can log a batch event without a row."""
+
+        def __init__(self, pk, label):
+            self.pk = pk
+            self._label = label
+
+        def __str__(self):
+            return self._label
+
+    def _pseudo(self, ids):
+        return self._PseudoEntity(pk=(ids[0] if ids else "-"), label=f"bulk:{len(ids)}")
 
 
 class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):

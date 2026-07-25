@@ -513,6 +513,27 @@ class ChangePriceSerializer(serializers.Serializer):
         return attrs
 
 
+class BulkCreateSerializer(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=["preview", "commit"], default="preview")
+    building = serializers.UUIDField(required=False, allow_null=True)
+    defaults = serializers.DictField(required=False, default=dict)
+    items = serializers.ListField(child=serializers.DictField(), allow_empty=False)
+
+
+class BulkUpdateSerializer(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=["preview", "commit"], default="preview")
+    unit_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list)
+    filters = serializers.DictField(required=False, default=dict)
+    changes = serializers.DictField()
+
+    def validate(self, attrs):
+        if not attrs.get("unit_ids") and not attrs.get("filters"):
+            raise serializers.ValidationError("unit_ids ё filters лозим аст.")
+        if not attrs.get("changes"):
+            raise serializers.ValidationError({"changes": "Ягон майдони тағйир нест."})
+        return attrs
+
+
 class UnitStatusHistorySerializer(serializers.ModelSerializer):
     class Meta:
         model = UnitStatusHistory
