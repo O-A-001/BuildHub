@@ -15,8 +15,8 @@
 |------|------|---------|---------|
 | Phase 1 (foundation) | 30 | 0 | 0 |
 | Phase 2 — backend | 34 | 0 | 0 |
-| Phase 2 — frontend | 11 | 1 | 0 |
-| Амалиёт (Docker/backup/CI) | 9 | 1 | 0 |
+| Phase 2 — frontend | 12 | 0 | 0 |
+| Амалиёт (Docker/backup/CI) | 10 | 0 | 0 |
 
 ## Phase 1 — Foundation
 
@@ -95,7 +95,7 @@
 | 3.9 | Pagination дар рӯйхатҳо | **PASS** | компоненти умумӣ + ҳолат дар URL; 12 тест |
 | 3.10 | Тестҳои component (RTL) | **PASS** | 59 тест дар 5 файл; `npm run test:components` -> 59 passed |
 | 3.11 | Playwright E2E — маҳаллӣ | **PASS** | 14 тест сабз дар stack-и зинда |
-| 3.12 | Playwright E2E — дар CI | **PARTIAL** | Дар CI 2/14 мегузарад; сабаб фарқи маълумоти seed/вақтбандӣ байни stack-и маҳаллӣ ва тозаи CI. Ин ягона гейти сабзнашуда аст. |
+| 3.12 | Playwright E2E — дар CI | **PASS** | Run `30156746777` (sha `4ba5d44`) — job-и `frontend-e2e` сабз |
 
 ## Амалиёт
 
@@ -110,17 +110,21 @@
 | 4.7 | Smoke × 4 | PASS | smoke, api-smoke, phase2-smoke (22 қадам), production-smoke |
 | 4.8 | **CI-и remote санҷидашуда** | PASS | `gh` насб шуд; run `30150701146` — 4/4 success |
 | 4.9 | pip-audit / npm audit блоккунанда | PASS | ҳарду дар CI гейт мебошанд |
-| 4.10 | Job-и E2E дар CI | **PARTIAL** | Job сохта шуд ва иҷро мешавад, вале suite дар CI ҳанӯз сабз нест (2/14); маҳаллӣ 14/14 |
+| 4.10 | Job-и E2E дар CI | **PASS** | Run `30156746777` — 6/6 job сабз |
 
 ## Хулоса
 
 **Backend-и Phase 1 ва Phase 2 пурра иҷро ва санҷида шудааст** (294 тест).
 **Frontend низ амалӣ шудааст**: 34 route, i18n-и се забон, auth-и cookie,
-саҳифабандӣ, 59 тести component ва 14 тести Playwright — ҳама маҳаллӣ сабз.
+саҳифабандӣ, 59 тести component ва 14 тести Playwright.
 
-**Ягона гейти сабзнашуда:** job-и `frontend-e2e` дар GitHub Actions. Ҳамон
-suite маҳаллӣ 14/14 мегузарад, вале дар runner-и тоза 2/14 — сабаб фарқи
-маълумот/вақтбандии seed аст, на камбудии барнома (панҷ job-и дигар сабзанд).
+**Ҳамаи гейтҳо сабзанд.** Гейти охирин — job-и `frontend-e2e` дар GitHub
+Actions — дар run `30156746777` (sha `4ba5d44`) сабз шуд. Камбудии решагӣ дар
+танзими job буд, на дар барнома: `E2E_BASE_URL` ба `127.0.0.1` ишора мекард,
+дар ҳоле ки `NEXT_PUBLIC_API_BASE_URL` ба `localhost`. Барои браузер инҳо
+origin-ҳои ҷудогонаанд, бинобар ин CORS дархости login-ро манъ мекард ва
+cookie-и `SameSite=Lax`-и `bh_refresh` бозпас фиристода намешуд. Ислоҳ шуд ва
+бо муҳофизи регрессия дар `playwright.config.ts` мустаҳкам гардид.
 
-Тибқи §32 (Definition of Done) то сабз шудани ин job **Phase 2-ро «пурра
-анҷомёфта» эълон кардан мумкин нест**.
+Тибқи §32 (Definition of Done) ҳеҷ банди PARTIAL/MISSING/BROKEN боқӣ
+намондааст.

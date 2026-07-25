@@ -1,4 +1,17 @@
-# Phase 1 + 2 — Requirements Matrix
+# Phase 1 + 2 — Requirements Matrix (SUPERSEDED — audit snapshot)
+
+> **This document is a historical snapshot of the audit pass, not the current
+> state.** It is kept for the audit trail. The authoritative matrix is
+> [`PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md`](PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md).
+>
+> Two rows below were resolved after this snapshot was written:
+>
+> - **1.18** — refresh tokens are no longer in `localStorage`. They now live in
+>   an HttpOnly `bh_refresh` cookie with double-submit CSRF; the access token is
+>   held in memory only. See `PHASE_1_2_SECURITY_FINAL_TJ.md`.
+> - **2H.7** — the dedicated `/units/[id]/history`, `/units/[id]/pricing`,
+>   media, document and bulk routes now exist (34 pages total). See
+>   `PHASE_1_2_FRONTEND_FINAL_TJ.md`.
 
 Status vocabulary: **PASS** (verified by file + test + command), **PARTIAL**,
 **MISSING**, **BROKEN**, **DEFERRED**, **N/A**. Nothing is marked PASS on the

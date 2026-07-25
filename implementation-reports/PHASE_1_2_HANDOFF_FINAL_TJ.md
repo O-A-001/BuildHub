@@ -8,10 +8,11 @@
 | Нуқтаи оғоз | `fd028d8` |
 | Tag-и бехатарӣ | `audit/pre-phase12-final-validation` |
 | Backend | **294 тест сабз**, lint/format/migration тоза, OpenAPI 0 огоҳӣ |
-| Frontend | 34 route, typecheck/lint/build тоза, 47 unit + 50 component тест |
+| Frontend | 34 route, typecheck/lint/build тоза, 47 unit + 59 component + 14 E2E тест |
 | Docker | dev 9/9 healthy; production 8/8 healthy |
 | Амният | токен дар cookie-и HttpOnly, CSRF, CSP, 0 CVE |
 | Backup | dump + restore drill — PASS |
+| CI | run `30156746777` (sha `4ba5d44`) — **6/6 job сабз** |
 
 ## Чӣ анҷом ёфт
 
@@ -42,21 +43,23 @@
 | 22 | CI-и remote | `gh` насб шуд; run воқеан хонда мешавад |
 | 23 | CI васеъ шуд | 6 job (2 job-и нав) |
 
-### Frontend — асосан анҷомёфта
+### Frontend — пурра
 
 34 route (аз 10), i18n дар се забон, саҳифабандӣ, auth-и cookie,
-50 тести component.
+59 тести component ва 14 тести Playwright.
 
-## Он чи ҳанӯз анҷом наёфтааст (ошкоро)
+## Ҳолати гейтҳо
 
-| Банд | Ҳолат | Чӣ лозим аст |
-|------|-------|--------------|
-| **Playwright E2E** | **PARTIAL** | 11 spec навишта шуд; ҳангоми навиштани ин ҳисобот suite ҳанӯз пурра сабз набуд. Мушкили ошкоршуда: throttle-и login (E2E барои ҳар тест сессияи тоза месозад). `THROTTLE_LOGIN` барои dev/E2E ба `200/min` баланд карда шуд; дар production бетағйир (`10/min`) мемонад. |
-| **Job-и `frontend-e2e` дар CI** | **PARTIAL** | Job сохта шуд ва ҳангоми набудани suite огоҳии возеҳ медиҳад; натиҷаи сабзи он ҳанӯз тасдиқ нашудааст. |
-| **Job-и `production-smoke` дар CI** | **PARTIAL** | Дар иҷрои аввал бо «env file not found» афтод; ислоҳ шуд (`cp .env.example .env`), натиҷаи иҷрои нав ҳанӯз тасдиқ нашудааст. |
+Ҳамаи гейтҳо сабзанд. Се банде, ки дар нусхаи қаблии ҳамин ҳисобот PARTIAL
+буданд, ислоҳ ва бо иҷрои воқеӣ тасдиқ шуданд:
 
-Тибқи §32 (Definition of Done) ин маънои онро дорад, ки **Phase 2-ро ҳоло
-«пурра анҷомёфта» эълон кардан мумкин нест**.
+| Банд | Ҳолати ниҳоӣ | Чӣ ислоҳ шуд |
+|------|--------------|--------------|
+| Playwright E2E | **PASS** | 14/14. Камбудии воқеӣ, ки suite ошкор кард: throttle-и login (10/min) suite-ро мешикаст. `THROTTLE_LOGIN` барои dev/E2E ба `200/min` гузашт; дар production бетағйир (`10/min`). |
+| Job-и `frontend-e2e` дар CI | **PASS** | `E2E_BASE_URL` ба `127.0.0.1` ишора мекард, вале API ба `localhost` — origin-ҳои гуногун барои браузер, бинобар ин CORS ва cookie-и `SameSite=Lax` воридшавиро мешикастанд. Ислоҳ + муҳофизи регрессия дар `playwright.config.ts`. |
+| Job-и `production-smoke` дар CI | **PASS** | `cp .env.example .env` пеш аз оғози stack. |
+
+Run-и тасдиқкунанда: **`30156746777`** (sha `4ba5d44`) — 6/6 job сабз.
 
 ## Фармонҳо
 
@@ -116,9 +119,7 @@ powershell -ExecutionPolicy Bypass -File infrastructure/scripts/restore-test.ps1
 
 ## Барои Phase 3
 
-1. Suite-и Playwright-ро то сабзи пурра расонед ва job-и `frontend-e2e`-ро
-   тасдиқ кунед.
-2. `UnitSerializer`-ро васеъ кунед: майдонҳои нави Unit ҳоло дар модел ҳастанд,
+1. `UnitSerializer`-ро васеъ кунед: майдонҳои нави Unit ҳоло дар модел ҳастанд,
    вале serializer онҳоро намебарорад (дар типҳои frontend онҳо ихтиёрӣ
    эълон шудаанд — қасдан ва рост).
-3. Ҷадвали `backup.ps1` ва `restore-test.ps1`-ро автоматӣ кунед.
+2. Ҷадвали `backup.ps1` ва `restore-test.ps1`-ро автоматӣ кунед.

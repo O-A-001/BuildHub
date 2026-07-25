@@ -73,12 +73,30 @@ npm run test        -> 47 сабз (api-client 21, i18n 26)
 npm run typecheck   -> exit 0 (ҳар 4 app)
 npm run lint        -> No ESLint warnings or errors
 npm run build       -> муваффақ, 20 саҳифаи статикӣ
-npm run test:components --workspace=@buildhub/dashboard -> 37/38 сабз
+npm run test:components -> 59/59 сабз
+npx playwright test     -> 14/14 сабз (маҳаллӣ ва дар CI)
 ```
 
-**Ошкоро:** як тести component (`projects/page.test.tsx`) ҳанӯз меафтад ва
-suite-и Playwright ҳанӯз иҷрои тасдиқшуда надорад. Инҳо дар матритса ҳамчун
-PARTIAL сабт шудаанд.
+Component: 59 тест дар 5 файл — Pagination, `useQueryState`, рӯйхати лоиҳаҳо
+ва объектҳо (loading / error / empty), ActionsPanel (амалҳо аз
+`allowed-actions` меоянд, на аз рӯйхати hardcode; сабаби ҳатмӣ submit-ро манъ
+мекунад; 409 `stale_version` паёми маҳаллисозидашуда нишон медиҳад),
+пинҳонкунӣ аз рӯи иҷозат.
+
+E2E: 14 тест дар 8 файл — воридшавӣ, барқарорсозии сессия аз cookie баъди
+навсозии саҳифа, хуруҷ ва бастани route-ҳо, рӯйхати лоиҳаҳо, сохтани лоиҳа,
+рӯйхати объектҳо бо саҳифабандӣ, кушодани объект, тағйири нарх, тағйири
+ҳолат, ихтилофи version ва иваз кардани забон.
+
+Ду камбудии ВОҚЕӢ, ки маҳз E2E ошкор кард:
+
+1. Throttle-и login (10/min) suite-ро мешикаст, зеро фикстура барои ҳар тест
+   сессияи тоза месозад. `THROTTLE_LOGIN` барои dev/E2E ба `200/min` гузашт;
+   дар production қимати бехатари `10/min` боқӣ мемонад.
+2. Дар CI `E2E_BASE_URL` ба `127.0.0.1` ишора мекард, вале API ба `localhost`
+   — origin-ҳои гуногун барои браузер, бинобар ин CORS ва cookie-и
+   `SameSite=Lax` воридшавиро мешикастанд. Ислоҳ + муҳофизи регрессия дар
+   `playwright.config.ts`.
 
 ## Smoke (stack-и зинда)
 
