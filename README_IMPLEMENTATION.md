@@ -2,7 +2,7 @@
 
 Ин ҳуҷҷат тарзи роҳандозӣ, ичро ва санҷиши **Phase 1 (Foundation)**-ро тавзеҳ медиҳад. Меъморӣ → [ARCHITECTURE_INDEX.md](archi/ARCHITECTURE_INDEX.md); ҳисоботи иҷро → [implementation-reports/](implementation-reports/).
 
-> **Ҳолат:** Phase 1 backend **runnable + tested** (57 backend tests сабз, tenant-isolation/RBAC/auth/audit фаъол). Frontend — dashboard-и коркунанда + 3 shell. Ин foundation аст; модулҳои бизнес (CRM/Unit/Booking/Contract/Payment) дар Phase 2+ сохта мешаванд.
+> **Ҳолат:** Phase 1 backend **runnable + tested** (57 backend tests сабз; Postgres-и Docker низ 57 passed). Frontend — dashboard-и коркунанда + 3 shell. **Docker stack воқеан build/up/smoke шуд** (ниг. [implementation-reports/DOCKER_SMOKE_TEST_REPORT.md](implementation-reports/DOCKER_SMOKE_TEST_REPORT.md)). Ин foundation аст; модулҳои бизнес дар Phase 2+.
 
 ## 1. Prerequisites
 
@@ -17,13 +17,15 @@ cp .env.example .env          # секретҳои воқеиро пур кун�
 docker compose up -d --build  # postgres, redis, minio, mailpit, backend, celery, beat, frontend, nginx
 ```
 
-Хидматҳо:
-- API: http://localhost:8000/api/v1/ · Docs (Swagger): http://localhost:8000/api/docs/
-- Dashboard: http://localhost:3000 · Через nginx: http://localhost:8080
-- MinIO console: http://localhost:9001 · Mailpit: http://localhost:8025
-- Health: http://localhost:8000/api/v1/health/live/ · `/ready/`
+Хидматҳо (host ports configurable дар `.env`; ҳама `127.0.0.1`):
+- API (мустақим): http://localhost:8001/api/v1/ · Swagger: http://localhost:8001/api/docs/
+- Дашборд: http://localhost:3001 · Тавассути nginx (API+UI): http://localhost:8081
+- MinIO console: http://localhost:9003 · Mailpit: http://localhost:8026
+- Health: http://localhost:8001/api/v1/health/live/ · `/ready/`
+- Smoke: `powershell -File infrastructure/scripts/smoke.ps1` ва `infrastructure/scripts/api-smoke.ps1`
+- Production overlay: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`
 
-Backend entrypoint худкор migrate + seed мекунад. Superuser:
+Backend entrypoint худкор migrate + seed (permissions/roles) мекунад. Demo tenant + superuser:
 
 ```bash
 docker compose exec backend python manage.py createsuperuser

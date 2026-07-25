@@ -45,7 +45,7 @@
 | Compose config | `docker compose config` | **OK** |
 | Test compose config | `docker compose -f docker-compose.test.yml config` | **OK** |
 
-> **Иҷронашуда (бо сабаб):** `docker compose up`/`docker build` (image pull/build) ва `docker compose -f docker-compose.test.yml up` дар ин муҳит иҷро **нашуданд** — образҳо build/pull-и шабакавӣ мехоҳанд ва вақт/захира талаб мекунанд. Compose-configҳо валидатсия шуданд; CI (`.github/workflows/ci.yml`) backend image build ва compose config-ро иҷро мекунад. Backend + frontend воқеан локалӣ иҷро ва тест шуданд (бе Docker).
+> **Навсозӣ (Docker audit/fix):** акнун `docker compose build` + `up -d` + smoke **воқеан иҷро шуданд** ва сабзанд — ниг. [DOCKER_SMOKE_TEST_REPORT.md](DOCKER_SMOKE_TEST_REPORT.md). Стеки Postgres-и `docker-compose.test.yml` низ **57 passed** дод (тестҳо ба ҷои SQLite бар PostgreSQL). Backend/frontend локалӣ низ кор мекунанд.
 
 ## 4. mypy findings (advisory — documented)
 

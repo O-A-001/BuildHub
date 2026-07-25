@@ -80,7 +80,8 @@ cd frontend && npm run test && npm run typecheck && npm run lint && npm run buil
 ```
 
 ## 9. Known limitations
-- `docker compose up`/image build дар муҳити ин implementation иҷро нашуд (CI-covered); локалӣ backend/frontend кор карданд.
+- Docker stack акнун воқеан build/up/smoke шуд (ниг. [DOCKER_SMOKE_TEST_REPORT.md](DOCKER_SMOKE_TEST_REPORT.md)); host ports: backend **8001**, frontend **3001**, nginx **8081**, MinIO **9002/9003**, Mailpit **8026/1026** (configurable, 127.0.0.1).
+- 1 build-time npm high (postcss дар Next 14) боқӣ — Next 16 breaking (deferred).
 - mypy 38 advisory finding (stub-strictness) — non-blocking.
 - Frontend: dashboard коркунанда; customer-portal/public-site/super-admin минималӣ; component tests Phase 2.
 - DB RLS, virus scan, PDF, payment/CRM/unit модулҳо — Phase 2+.

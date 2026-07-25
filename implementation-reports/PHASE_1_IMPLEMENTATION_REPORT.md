@@ -52,7 +52,7 @@ Backend `ruff check` — clean; `ruff format --check` — clean; `mypy` — 38 a
 `migrate` аз DB-и холӣ — OK; `makemigrations --check` — No changes detected.
 
 ## 11. Docker smoke test натиҷа
-`docker compose config` + `docker compose -f docker-compose.test.yml config` — **OK**. `docker compose up`/image build дар ин муҳит **иҷро нашуд** (сабаб: build/pull-и шабакавӣ); CI онро иҷро мекунад. Backend/frontend локалӣ (бе Docker) воқеан кор карданд.
+**Акнун воқеан build/up/smoke шуд** (баъд аз Docker audit/fix — ниг. [DOCKER_FIX_REPORT.md](DOCKER_FIX_REPORT.md), [DOCKER_SMOKE_TEST_REPORT.md](DOCKER_SMOKE_TEST_REPORT.md)): `docker compose build` PASS; `up -d` → 9/9 healthy; HTTP smoke 9/9; API/Celery/MinIO/WebSocket/restart smoke PASS; Postgres-backed `pytest` 57 passed. Configs (base/prod/tools/test) valid.
 
 ## 12. OpenAPI натиҷа
 `spectacular --validate` — exit 0; `openapi.yaml` сохта шуд. Огоҳиҳои introspection дар APIView-ҳои оддӣ (graceful fallback) — non-blocking.
