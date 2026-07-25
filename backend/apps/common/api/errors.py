@@ -1,0 +1,107 @@
+"""
+Error code registry (machine-readable ``code`` values).
+
+SOURCE OF TRUTH for the envelope shape is 06-api/errors.md. This module is the
+code registry referenced there; new codes are added here (the sanctioned "add
+to §6" mechanism). Phase-1 codes from the implementation brief are reconciled
+onto the registry (see implementation-reports/PHASE_1_ARCHITECTURE_REVIEW.md §5).
+"""
+
+from __future__ import annotations
+
+
+class ErrorCode:
+    # generic / transport
+    VALIDATION_ERROR = "validation_error"
+    PARSE_ERROR = "parse_error"
+    AUTHENTICATION_REQUIRED = "authentication_required"
+    PERMISSION_DENIED = "permission_denied"
+    NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
+    NOT_ACCEPTABLE = "not_acceptable"
+    CONFLICT = "conflict"
+    UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
+    RATE_LIMITED = "rate_limited"
+    INTERNAL_ERROR = "internal_error"
+    SERVICE_UNAVAILABLE = "service_unavailable"
+
+    # auth / tenant / membership
+    INVALID_CREDENTIALS = "invalid_credentials"
+    ACCOUNT_INACTIVE = "account_inactive"
+    COMPANY_REQUIRED = "company_required"
+    COMPANY_INACTIVE = "company_inactive"
+    MEMBERSHIP_REQUIRED = "membership_required"
+    MEMBERSHIP_INACTIVE = "membership_inactive"
+    SCOPE_DENIED = "scope_denied"
+    TENANT_MISMATCH = "tenant_mismatch"
+
+    # otp / mfa / tokens
+    OTP_INVALID = "otp_invalid"
+    OTP_EXPIRED = "otp_expired"
+    OTP_BLOCKED = "otp_blocked"
+    OTP_RATE_LIMITED = "otp_rate_limited"
+    MFA_REQUIRED = "mfa_required"
+    TOKEN_REFRESH_REUSE = "token_refresh_reuse"
+
+    # invitations
+    INVITATION_INVALID = "invitation_invalid"
+    INVITATION_EXPIRED = "invitation_expired"
+
+    # idempotency
+    IDEMPOTENCY_KEY_MISSING = "idempotency_key_missing"
+    IDEMPOTENCY_KEY_CONFLICT = "idempotency_key_conflict"
+    IDEMPOTENCY_IN_PROGRESS = "idempotency_in_progress"
+
+    # domain / business
+    BUSINESS_RULE_VIOLATION = "business_rule_violation"
+    INVALID_STATE_TRANSITION = "invalid_state_transition"
+    IMMUTABLE_RECORD = "immutable_record"
+
+    # files
+    FILE_NOT_FOUND = "file_not_found"
+    FILE_ACCESS_DENIED = "file_access_denied"
+    FILE_TOO_LARGE = "file_too_large"
+    FILE_TYPE_NOT_ALLOWED = "file_type_not_allowed"
+
+
+# Default HTTP status per code (used by AppError subclasses / handler fallback).
+DEFAULT_HTTP_STATUS = {
+    ErrorCode.VALIDATION_ERROR: 400,
+    ErrorCode.PARSE_ERROR: 400,
+    ErrorCode.AUTHENTICATION_REQUIRED: 401,
+    ErrorCode.PERMISSION_DENIED: 403,
+    ErrorCode.NOT_FOUND: 404,
+    ErrorCode.METHOD_NOT_ALLOWED: 405,
+    ErrorCode.NOT_ACCEPTABLE: 406,
+    ErrorCode.CONFLICT: 409,
+    ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
+    ErrorCode.RATE_LIMITED: 429,
+    ErrorCode.INTERNAL_ERROR: 500,
+    ErrorCode.SERVICE_UNAVAILABLE: 503,
+    ErrorCode.INVALID_CREDENTIALS: 401,
+    ErrorCode.ACCOUNT_INACTIVE: 403,
+    ErrorCode.COMPANY_REQUIRED: 400,
+    ErrorCode.COMPANY_INACTIVE: 403,
+    ErrorCode.MEMBERSHIP_REQUIRED: 403,
+    ErrorCode.MEMBERSHIP_INACTIVE: 403,
+    ErrorCode.SCOPE_DENIED: 403,
+    ErrorCode.TENANT_MISMATCH: 403,
+    ErrorCode.OTP_INVALID: 401,
+    ErrorCode.OTP_EXPIRED: 401,
+    ErrorCode.OTP_BLOCKED: 429,
+    ErrorCode.OTP_RATE_LIMITED: 429,
+    ErrorCode.MFA_REQUIRED: 401,
+    ErrorCode.TOKEN_REFRESH_REUSE: 401,
+    ErrorCode.INVITATION_INVALID: 400,
+    ErrorCode.INVITATION_EXPIRED: 409,
+    ErrorCode.IDEMPOTENCY_KEY_MISSING: 400,
+    ErrorCode.IDEMPOTENCY_KEY_CONFLICT: 409,
+    ErrorCode.IDEMPOTENCY_IN_PROGRESS: 409,
+    ErrorCode.BUSINESS_RULE_VIOLATION: 422,
+    ErrorCode.INVALID_STATE_TRANSITION: 409,
+    ErrorCode.IMMUTABLE_RECORD: 409,
+    ErrorCode.FILE_NOT_FOUND: 404,
+    ErrorCode.FILE_ACCESS_DENIED: 403,
+    ErrorCode.FILE_TOO_LARGE: 413,
+    ErrorCode.FILE_TYPE_NOT_ALLOWED: 415,
+}
