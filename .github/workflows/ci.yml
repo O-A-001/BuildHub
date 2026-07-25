@@ -112,6 +112,10 @@ jobs:
           docker compose ps
       - name: Seed demo data
         run: |
+          # `/health/ready/` метавонад пеш аз анҷоми migration ҷавоб диҳад,
+          # бинобар ин migrate-ро ошкоро иҷро мекунем — вагарна seed бо
+          # «relation permissions_permission does not exist» меафтад.
+          docker compose exec -T backend python manage.py migrate --noinput
           docker compose exec -T backend python manage.py seed_foundation --demo
           docker compose exec -T backend python manage.py seed_property_inventory --demo
       - name: Install frontend deps
