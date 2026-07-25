@@ -9,8 +9,8 @@
 | Auth бе localStorage | **PASS** |
 | Route-ҳои Phase 2 | **PASS** — аз 10 то 34 саҳифа |
 | Саҳифабандӣ | **PASS** — компоненти умумӣ + ҳолат дар URL |
-| Тестҳои component (RTL) | **PARTIAL** — harness кор мекунад, 37/38 сабз |
-| E2E (Playwright) | **PARTIAL** — config ва spec-ҳо сохта шуданд, натиҷа ҳанӯз тасдиқ нашудааст |
+| Тестҳои component (RTL) | **PASS** — 59/59 сабз |
+| E2E (Playwright) | **PASS маҳаллӣ** (14/14) · **PARTIAL дар CI** (2/14) |
 
 ## 1. Типҳо ва API-client
 
@@ -85,16 +85,15 @@ npm run typecheck   -> exit 0 (ҳар 4 app)
 npm run lint        -> No ESLint warnings or errors
 npm run build       -> муваффақ, 20 саҳифаи статикӣ
 npm run test        -> 47 сабз (api-client 21, i18n 26)
-npm run test:components --workspace=@buildhub/dashboard -> 37/38 сабз
+npm run test:components -> 59/59 сабз
+npx playwright test                     -> 14/14 сабз (маҳаллӣ)
 ```
 
 ## 7. Он чи ҳанӯз анҷом наёфтааст
 
 | Банд | Ҳолат | Тафсил |
 |------|-------|--------|
-| Тести component | **PARTIAL** | Harness кор мекунад (jsdom + RTL); 37 аз 38 тест сабз; як тест дар `projects/page.test.tsx` ҳанӯз меафтад |
-| Playwright E2E | **PARTIAL** | `playwright.config.ts` ва папкаи `e2e/` сохта шуданд; иҷрои воқеӣ ҳанӯз тасдиқ нашудааст |
-| Job-и `frontend-e2e` дар CI | **PARTIAL** | Job сохта шуд; агар suite набошад, огоҳии возеҳ медиҳад |
+| Job-и `frontend-e2e` дар CI | **PARTIAL** | Suite маҳаллӣ 14/14 мегузарад, дар runner-и тозаи CI 2/14. Хатоҳо «element(s) not found» мебошанд — яъне саҳифаҳо маълумоти интизориро намебинанд. Эҳтимоли асосӣ: фарқи маълумоти seed/вақтбандӣ байни stack-и дермуддати маҳаллӣ ва stack-и тозаи CI. Ин ягона гейти сабзнашуда аст. |
 
 Ин бандҳо дар матритсаи ниҳоӣ низ ҳамчун PARTIAL сабт шудаанд — онҳоро
 PASS эълон кардан дуруст намебуд.

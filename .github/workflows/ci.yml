@@ -124,7 +124,14 @@ jobs:
       - name: Playwright E2E
         working-directory: frontend
         env:
-          E2E_BASE_URL: http://127.0.0.1:8081
+          # ЭЗОҲ: маҳз `localhost`, на `127.0.0.1`. Барои браузер инҳо ду
+          # origin-и ҷудогонаанд. `NEXT_PUBLIC_API_BASE_URL` ба
+          # `http://localhost:8081/api/v1` ишора мекунад, бинобар ин саҳифа
+          # низ бояд аз ҳамон хост кушода шавад — вагарна login cross-origin
+          # мешавад, ба `CORS_ALLOWED_ORIGINS` намеафтад ва cookie-и
+          # `bh_refresh` ба хости бегона гузошта шуда, бозпас фиристода
+          # намешавад.
+          E2E_BASE_URL: http://localhost:8081
         run: |
           if [ -f playwright.config.ts ]; then
             npx playwright install --with-deps chromium

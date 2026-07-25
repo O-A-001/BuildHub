@@ -4,6 +4,9 @@
 // бинобар ин ин ҷо ягон `webServer` эълон намешавад: суроға аз `E2E_BASE_URL`
 // гирифта мешавад ва пешфарз ба стеки маҳаллии docker ишора мекунад.
 
+import fs from "node:fs";
+import path from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -18,6 +21,39 @@ import { defineConfig, devices } from "@playwright/test";
  * бо ҳамон host-е мувофиқ бошад, ки дар `NEXT_PUBLIC_API_BASE_URL` аст.
  */
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:8081";
+
+/**
+ * Муҳофиз аз регрессия: origin-и саҳифа бояд бо origin-и API мувофиқ бошад.
+ *
+ * Ин маҳз ҳамон камбудиест, ки job-и `frontend-e2e` дар CI-ро мешикаст:
+ * `E2E_BASE_URL` ба `127.0.0.1` ишора мекард, дар ҳоле ки
+ * `NEXT_PUBLIC_API_BASE_URL` ба `localhost` — ва 12 тест бо паёмҳои норавшани
+ * «element(s) not found» меафтоданд. Ин ҷо суст шикастан рад мешавад: агар
+ * origin-ҳо фарқ кунанд, suite ФАВРАН бо сабаби возеҳ меафтад.
+ */
+function assertSameOrigin(): void {
+  const envFile = path.resolve(__dirname, "..", ".env");
+  if (!fs.existsSync(envFile)) return;
+
+  const match = fs
+    .readFileSync(envFile, "utf8")
+    .match(/^\s*NEXT_PUBLIC_API_BASE_URL\s*=\s*(.+)$/m);
+  if (!match) return;
+
+  const apiOrigin = new URL(match[1].trim()).origin;
+  const pageOrigin = new URL(baseURL).origin;
+  if (apiOrigin !== pageOrigin) {
+    throw new Error(
+      `E2E_BASE_URL (${pageOrigin}) ба NEXT_PUBLIC_API_BASE_URL ` +
+        `(${apiOrigin}) мувофиқ нест. Барои браузер инҳо origin-ҳои ҷудогонаанд: ` +
+        `CORS дархостҳоро манъ мекунад ва cookie-и SameSite=Lax-и bh_refresh ` +
+        `фиристода намешавад, бинобар ин ҳар тести воридшуда меафтад. ` +
+        `Ҳарду бояд ҳамон host-ро истифода баранд.`,
+    );
+  }
+}
+
+assertSameOrigin();
 
 export default defineConfig({
   testDir: "./e2e",

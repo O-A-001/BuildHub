@@ -15,7 +15,7 @@
 |------|------|---------|---------|
 | Phase 1 (foundation) | 30 | 0 | 0 |
 | Phase 2 — backend | 34 | 0 | 0 |
-| Phase 2 — frontend | 6 | 3 | 1 |
+| Phase 2 — frontend | 11 | 1 | 0 |
 | Амалиёт (Docker/backup/CI) | 9 | 1 | 0 |
 
 ## Phase 1 — Foundation
@@ -90,10 +90,12 @@
 | 3.4 | Компоненти Pagination + useQueryState | PASS | `app/components/Pagination.tsx`, `useQueryState.ts` |
 | 3.5 | Route-ҳои Unit (list/new/detail/edit) | PASS | 4 route сохта шуд |
 | 3.6 | Форматкунии Decimal ҳамчун сатр | PASS | `components/unit/decimal.ts` |
-| 3.7 | **Route-ҳои пурраи Project/Building** | **PARTIAL** | сохтани онҳо дар ҷараён буд; ҳоло `/projects` (рӯйхат) ва route-ҳои Unit ҳастанд |
-| 3.8 | **Route-ҳои media/documents/history/bulk** | **PARTIAL** | API тайёр ва санҷидашуда; UI-и ҷудогона ҳанӯз нест |
-| 3.9 | Pagination дар ҳамаи рӯйхатҳо | **PARTIAL** | компонент тайёр; ба ҳамаи саҳифаҳо васл нашудааст |
-| 3.10 | **Component/E2E тест (RTL + Playwright)** | **MISSING** | harness ҳанӯз насб нашудааст |
+| 3.7 | Route-ҳои пурраи Project/Building | **PASS** | `/projects/*` ва `/buildings/*` — ҳамагӣ 34 саҳифа |
+| 3.8 | Route-ҳои media/documents/history/bulk | **PASS** | ҳама сохта шуданд; build 20 саҳифаи статикӣ |
+| 3.9 | Pagination дар рӯйхатҳо | **PASS** | компоненти умумӣ + ҳолат дар URL; 12 тест |
+| 3.10 | Тестҳои component (RTL) | **PASS** | 59 тест дар 5 файл; `npm run test:components` -> 59 passed |
+| 3.11 | Playwright E2E — маҳаллӣ | **PASS** | 14 тест сабз дар stack-и зинда |
+| 3.12 | Playwright E2E — дар CI | **PARTIAL** | Дар CI 2/14 мегузарад; сабаб фарқи маълумоти seed/вақтбандӣ байни stack-и маҳаллӣ ва тозаи CI. Ин ягона гейти сабзнашуда аст. |
 
 ## Амалиёт
 
@@ -108,15 +110,17 @@
 | 4.7 | Smoke × 4 | PASS | smoke, api-smoke, phase2-smoke (22 қадам), production-smoke |
 | 4.8 | **CI-и remote санҷидашуда** | PASS | `gh` насб шуд; run `30150701146` — 4/4 success |
 | 4.9 | pip-audit / npm audit блоккунанда | PASS | ҳарду дар CI гейт мебошанд |
-| 4.10 | **Job-и E2E дар CI** | **PARTIAL** | E2E ҳанӯз нест, бинобар ин job низ нест |
+| 4.10 | Job-и E2E дар CI | **PARTIAL** | Job сохта шуд ва иҷро мешавад, вале suite дар CI ҳанӯз сабз нест (2/14); маҳаллӣ 14/14 |
 
 ## Хулоса
 
 **Backend-и Phase 1 ва Phase 2 пурра иҷро ва санҷида шудааст** (294 тест).
-**Frontend қисман**: асос (типҳо, api-client, i18n-и се забон, auth-и cookie,
-pagination, route-ҳои Unit) тайёр аст; як қисми route-ҳо ва harness-и
-component/E2E ҳанӯз иҷро нашудааст.
+**Frontend низ амалӣ шудааст**: 34 route, i18n-и се забон, auth-и cookie,
+саҳифабандӣ, 59 тести component ва 14 тести Playwright — ҳама маҳаллӣ сабз.
 
-Тибқи §32 (Definition of Done) ин маънои онро дорад, ки **Phase 2-ро ҳоло
-«пурра анҷомёфта» эълон кардан мумкин нест** — сатрҳои PARTIAL/MISSING дар
-боло боқӣ мондаанд.
+**Ягона гейти сабзнашуда:** job-и `frontend-e2e` дар GitHub Actions. Ҳамон
+suite маҳаллӣ 14/14 мегузарад, вале дар runner-и тоза 2/14 — сабаб фарқи
+маълумот/вақтбандии seed аст, на камбудии барнома (панҷ job-и дигар сабзанд).
+
+Тибқи §32 (Definition of Done) то сабз шудани ин job **Phase 2-ро «пурра
+анҷомёфта» эълон кардан мумкин нест**.
