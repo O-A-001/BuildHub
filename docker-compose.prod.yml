@@ -1,0 +1,31 @@
+# Production-oriented overrides (structure only — NOT a full production deploy).
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Requires: strong secrets in .env, TLS termination at the edge, and a real SMTP.
+# production.py fails fast on dev/missing secrets and forces HSTS/secure cookies.
+services:
+  backend:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      RUN_MIGRATIONS: "1"
+      SEED_ON_START: "0"      # production seeding is an explicit deploy step
+      COLLECTSTATIC: "1"
+    restart: always
+
+  celery-worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      RUN_MIGRATIONS: "0"
+    restart: always
+
+  celery-beat:
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      RUN_MIGRATIONS: "0"
+    restart: always
+
+  # No host exposure for object storage / mail in production.
+  minio:
+    ports: []
+  mailpit:
+    ports: []

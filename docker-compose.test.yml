@@ -1,7 +1,10 @@
 name: buildhub-test
 
-# Runs the backend test suite against a throwaway Postgres.
-# Usage: docker compose -f docker-compose.test.yml up --build --abort-on-container-exit
+# Isolated CI/test stack: throwaway Postgres + backend `test` image running the
+# quality gate (ruff, format, migration check, pytest against PostgreSQL).
+# Usage:
+#   docker compose -f docker-compose.test.yml up --build --abort-on-container-exit \
+#     --exit-code-from backend-test
 services:
   postgres-test:
     image: postgres:16-alpine
@@ -9,26 +12,35 @@ services:
       POSTGRES_DB: buildhub_test
       POSTGRES_USER: buildhub
       POSTGRES_PASSWORD: buildhub
+    tmpfs:
+      - /var/lib/postgresql/data   # ephemeral — never touches real data volumes
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U buildhub"]
+      test: ["CMD-SHELL", "pg_isready -U buildhub -d buildhub_test"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 12
     networks: [test]
 
   backend-test:
     build:
-      context: .
-      dockerfile: infrastructure/docker/backend.Dockerfile
+      context: ./backend
+      dockerfile: Dockerfile
+      target: test
+    image: buildhub-backend:test
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.test
-    # The test settings use in-memory SQLite, so Postgres is only a parity check.
-    command: >
-      /bin/sh -c "pip install -r requirements/dev.txt &&
-      ruff check . &&
-      ruff format --check . &&
-      python manage.py makemigrations --check --dry-run &&
-      pytest --cov=apps --cov-report=term-missing"
+      DATABASE_URL: postgres://buildhub:buildhub@postgres-test:5432/buildhub_test
+      REDIS_URL: redis://localhost:6379/0   # unused (eager Celery, locmem cache)
+      DJANGO_SECRET_KEY: test-secret
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        ruff check .
+        ruff format --check .
+        python manage.py makemigrations --check --dry-run
+        pytest --cov=apps --cov-report=term-missing
     depends_on:
       postgres-test: {condition: service_healthy}
     networks: [test]

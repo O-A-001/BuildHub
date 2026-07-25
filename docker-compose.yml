@@ -1,5 +1,20 @@
 name: buildhub
 
+# Base stack = local development (HTTP, dev Django settings). Production overrides
+# live in docker-compose.prod.yml; extra host DB/Redis ports in docker-compose.tools.yml.
+#
+# Host ports bind to 127.0.0.1 and are configurable so BuildHub never collides
+# with other projects on the same machine (see .env / .env.example).
+
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  image: buildhub-backend:local
+  env_file: [.env]
+  restart: unless-stopped
+  networks: [internal]
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -10,135 +25,152 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-buildhub}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-buildhub} -d ${POSTGRES_DB:-buildhub}"]
       interval: 5s
       timeout: 3s
-      retries: 10
-    networks: [internal]
+      retries: 12
+    restart: unless-stopped
+    networks: [internal]  # no host port — use docker-compose.tools.yml if needed
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
     volumes:
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
-      retries: 10
-    networks: [internal]
+      retries: 12
+    restart: unless-stopped
+    networks: [internal]  # no host port
 
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:-buildhub}
       MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-buildhub-secret}
-    ports:
-      - "9000:9000"
-      - "9001:9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    networks: [internal]
+    ports:
+      - "127.0.0.1:${BUILDHUB_MINIO_API_PORT:-9002}:9000"
+      - "127.0.0.1:${BUILDHUB_MINIO_CONSOLE_PORT:-9003}:9001"
+    restart: unless-stopped
+    networks: [internal, public]
 
   minio-init:
-    image: minio/mc:latest
+    image: minio/mc:RELEASE.2024-10-08T09-37-26Z
     depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 ${S3_ACCESS_KEY:-buildhub} ${S3_SECRET_KEY:-buildhub-secret} &&
-      mc mb --ignore-existing local/${S3_BUCKET:-buildhub} &&
-      mc anonymous set none local/${S3_BUCKET:-buildhub} &&
-      echo 'bucket ready';
-      "
+      minio: {condition: service_started}
+    # Retry until MinIO answers, then create a private bucket (idempotent).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until mc alias set local http://minio:9000 "$${S3_ACCESS_KEY:-buildhub}" "$${S3_SECRET_KEY:-buildhub-secret}" >/dev/null 2>&1; do
+          echo "waiting for minio..."; sleep 2;
+        done
+        mc mb --ignore-existing local/"$${S3_BUCKET:-buildhub}"
+        mc anonymous set none local/"$${S3_BUCKET:-buildhub}"
+        echo "minio bucket ready"
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-buildhub}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-buildhub-secret}
+      S3_BUCKET: ${S3_BUCKET:-buildhub}
     networks: [internal]
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.20
     ports:
-      - "8025:8025"  # web UI
-      - "1025:1025"  # SMTP
-    networks: [internal]
+      - "127.0.0.1:${BUILDHUB_MAILPIT_UI_PORT:-8026}:8025"
+      - "127.0.0.1:${BUILDHUB_MAILPIT_SMTP_PORT:-1026}:1025"
+    restart: unless-stopped
+    networks: [internal, public]
 
   backend:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/backend.Dockerfile
-    env_file: [.env]
+    <<: *backend
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.production
-    entrypoint: ["bash", "/infrastructure/scripts/backend-entrypoint.sh"]
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
+      RUN_MIGRATIONS: "1"
+      SEED_ON_START: "1"
     command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
-    volumes:
-      - ./infrastructure/scripts:/infrastructure/scripts:ro
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
-      minio: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/live/"]
+      test:
+        - "CMD-SHELL"
+        - "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live/',timeout=3).status==200 else 1)\""
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 20s
     ports:
-      - "8000:8000"
-    networks: [internal]
+      - "127.0.0.1:${BUILDHUB_BACKEND_PORT:-8001}:8000"
+    networks: [internal, public]
 
   celery-worker:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/backend.Dockerfile
-    env_file: [.env]
+    <<: *backend
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
+      RUN_MIGRATIONS: "0"
     command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "default,notifications,files,maintenance"]
     depends_on:
-      redis: {condition: service_healthy}
-      postgres: {condition: service_healthy}
-    networks: [internal]
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 
   celery-beat:
-    build:
-      context: .
-      dockerfile: infrastructure/docker/backend.Dockerfile
-    env_file: [.env]
+    <<: *backend
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.production
-    command: ["celery", "-A", "config", "beat", "-l", "info"]
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
+      RUN_MIGRATIONS: "0"
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
     depends_on:
-      redis: {condition: service_healthy}
-      postgres: {condition: service_healthy}
-    networks: [internal]
+      backend: {condition: service_healthy}
 
   frontend-dashboard:
     build:
-      context: .
-      dockerfile: infrastructure/docker/frontend.Dockerfile
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BUILDHUB_NGINX_PORT:-8081}/api/v1}
+    image: buildhub-frontend:local
     environment:
-      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}
+      NODE_ENV: production
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BUILDHUB_NGINX_PORT:-8081}/api/v1}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     ports:
-      - "3000:3000"
-    depends_on:
-      - backend
-    networks: [internal]
+      - "127.0.0.1:${BUILDHUB_FRONTEND_PORT:-3001}:3000"
+    networks: [public]
 
   nginx:
     image: nginx:1.27-alpine
     volumes:
       - ./infrastructure/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
-      - "8080:80"
+      - "127.0.0.1:${BUILDHUB_NGINX_PORT:-8081}:80"
     depends_on:
-      - backend
-      - frontend-dashboard
-    networks: [internal]
+      backend: {condition: service_healthy}
+      frontend-dashboard: {condition: service_started}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    networks: [public, internal]
 
 volumes:
   postgres_data:
@@ -147,4 +179,6 @@ volumes:
 
 networks:
   internal:
+    internal: true   # DB/Redis/MinIO — no outbound internet, no host reach
+  public:
     driver: bridge
