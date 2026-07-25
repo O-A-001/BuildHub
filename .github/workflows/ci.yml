@@ -151,6 +151,11 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build and start the production-like stack
         run: |
+          # `docker-compose.yml` (anchor-и x-backend) `env_file: [.env]` дорад,
+          # бинобар ин ин файл бояд вуҷуд дошта бошад — вагарна Compose
+          # «env file not found» медиҳад. Секретҳои воқеӣ аз .env.prodtest
+          # меоянд, ки барои backend/celery env_file-ро иваз мекунад.
+          cp .env.example .env
           cat > .env.prodtest <<'ENVEOF'
           COMPOSE_PROFILES=
           DJANGO_SECRET_KEY=ci-prodtest-secret-key-0123456789abcdefghijklmnop
