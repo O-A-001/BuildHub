@@ -5,6 +5,7 @@ from .models import (
     Building,
     Entrance,
     Floor,
+    ImportJob,
     Unit,
     UnitPriceHistory,
     UnitStatusHistory,
@@ -78,6 +79,22 @@ class UnitPriceHistoryAdmin(admin.ModelAdmin):
     list_display = ["unit", "old_current_price", "new_current_price", "changed_by", "created_at"]
     raw_id_fields = ["company", "unit", "changed_by"]
     readonly_fields = ["id", "created_at", "updated_at"]
+
+
+@admin.register(ImportJob)
+class ImportJobAdmin(admin.ModelAdmin):
+    list_display = ["id", "kind", "status", "building", "total_rows", "created_rows", "created_at"]
+    list_filter = ["status", "kind"]
+    raw_id_fields = ["company", "project", "building", "created_by"]
+    readonly_fields = [
+        "id",
+        "row_results",
+        "header_errors",
+        "created_at",
+        "updated_at",
+        "started_at",
+        "finished_at",
+    ]
 
 
 @admin.register(UnitType)

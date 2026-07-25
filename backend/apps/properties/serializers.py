@@ -12,6 +12,7 @@ from .models import (
     Building,
     Entrance,
     Floor,
+    ImportJob,
     Unit,
     UnitPriceHistory,
     UnitStatusHistory,
@@ -567,3 +568,42 @@ class UnitPriceHistorySerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+# --- Import jobs (Phase 2F) --------------------------------------------------
+_IMPORT_LIST_FIELDS = [
+    "id",
+    "kind",
+    "project",
+    "building",
+    "original_filename",
+    "status",
+    "total_rows",
+    "valid_rows",
+    "error_rows",
+    "created_rows",
+    "created_by",
+    "created_at",
+    "started_at",
+    "finished_at",
+]
+
+
+class ImportJobListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ImportJob
+        fields = _IMPORT_LIST_FIELDS
+        read_only_fields = fields
+
+
+class ImportJobSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ImportJob
+        fields = [*_IMPORT_LIST_FIELDS, "content_type", "header_errors", "row_results"]
+        read_only_fields = fields
+
+
+class ImportUploadSerializer(serializers.Serializer):
+    file = serializers.FileField()
+    building = serializers.UUIDField()
+    project = serializers.UUIDField(required=False, allow_null=True)

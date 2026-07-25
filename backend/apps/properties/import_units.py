@@ -1,0 +1,251 @@
+"""CSV/XLSX unit import: parse, sanitize, validate, then create on confirm.
+
+Security: cell values destined for text fields are guarded against CSV formula
+injection (a leading =, +, -, @ is prefixed with a single quote) so a value like
+``=cmd`` can never execute when the data is later opened in a spreadsheet.
+Numeric fields are parsed by the serializer, so a formula there simply fails
+validation.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+from types import SimpleNamespace
+
+from django.conf import settings
+from django.utils import timezone
+
+
+def _company_context(company) -> dict:
+    """Minimal serializer context: tenant-scoped FK fields only read request.company.
+
+    Lets validation/creation run outside an HTTP request (e.g. a Celery task)
+    while keeping foreign keys scoped to the job's company.
+    """
+    return {"request": SimpleNamespace(company=company)}
+
+
+# Header (lowercased) -> Unit field. Building/project come from the job context.
+_TEXT_FIELDS = {"number", "code", "label", "orientation", "view", "currency"}
+_NUMERIC_FIELDS = {
+    "total_area",
+    "living_area",
+    "kitchen_area",
+    "balcony_area",
+    "ceiling_height",
+    "base_price",
+    "price_per_m2",
+    "discount_percent",
+    "rooms",
+    "bathrooms",
+    "floor_number",
+}
+_ALLOWED_COLUMNS = _TEXT_FIELDS | _NUMERIC_FIELDS | {"unit_type"}
+_REQUIRED_COLUMNS = {"number"}
+_DANGEROUS_PREFIXES = ("=", "+", "-", "@")
+
+
+def sanitize_cell(value: str) -> str:
+    """Neutralize CSV/Excel formula injection in a text value."""
+    if value and value[0] in _DANGEROUS_PREFIXES:
+        return "'" + value
+    return value
+
+
+def _limit() -> int:
+    return int(getattr(settings, "INVENTORY_BULK_LIMIT", 1000))
+
+
+def _cell_to_text(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _read_csv(file_bytes: bytes) -> tuple[list[str], list[dict]]:
+    text = file_bytes.decode("utf-8-sig", errors="replace")
+    reader = csv.DictReader(io.StringIO(text))
+    headers = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
+    rows = []
+    for raw in reader:
+        rows.append({(k or "").strip().lower(): _cell_to_text(v) for k, v in raw.items()})
+    return headers, rows
+
+
+def _read_xlsx(file_bytes: bytes) -> tuple[list[str], list[dict]]:
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
+    ws = wb.active
+    rows_iter = ws.iter_rows(values_only=True)
+    try:
+        header_row = next(rows_iter)
+    except StopIteration:
+        return [], []
+    headers = [_cell_to_text(h).lower() for h in header_row]
+    rows = []
+    for values in rows_iter:
+        if values is None or all(v is None for v in values):
+            continue
+        row = {headers[i]: _cell_to_text(v) for i, v in enumerate(values) if i < len(headers)}
+        rows.append(row)
+    wb.close()
+    return headers, rows
+
+
+def parse_rows(file_bytes: bytes, filename: str, content_type: str) -> tuple[list[str], list[dict]]:
+    name = (filename or "").lower()
+    is_xlsx = name.endswith(".xlsx") or "spreadsheetml" in (content_type or "")
+    return _read_xlsx(file_bytes) if is_xlsx else _read_csv(file_bytes)
+
+
+def _row_to_unit_data(row: dict, base: dict, company) -> tuple[dict, dict | None]:
+    """Map a parsed row to UnitWriteSerializer input. Returns (data, pre_errors)."""
+    from .models import UnitType
+
+    data = dict(base)
+    for column in _ALLOWED_COLUMNS:
+        value = row.get(column, "")
+        if value == "" or value is None:
+            continue
+        if column == "unit_type":
+            ut = (
+                UnitType.objects.filter(code=value)
+                .filter(company__in=[company, None])
+                .order_by("company")
+                .first()
+            )
+            if ut is None:
+                return data, {"unit_type": [f"Навъи '{value}' ёфт нашуд."]}
+            data["unit_type"] = str(ut.id)
+        elif column in _TEXT_FIELDS:
+            data[column] = sanitize_cell(value)
+        else:
+            data[column] = value
+    return data, None
+
+
+def validate_job(job, file_bytes: bytes) -> None:
+    """Parse + validate the uploaded file, populating the job (no units created)."""
+    from .models import ImportJob
+    from .serializers import UnitWriteSerializer
+
+    company = job.company
+    context = _company_context(company)
+    job.started_at = timezone.now()
+    headers, rows = parse_rows(file_bytes, job.original_filename, job.content_type)
+
+    header_errors: list[dict] = []
+    missing = _REQUIRED_COLUMNS - set(headers)
+    if missing:
+        header_errors.append({"error": "missing_required_columns", "columns": sorted(missing)})
+    if len(rows) > _limit():
+        header_errors.append({"error": "too_many_rows", "limit": _limit(), "rows": len(rows)})
+
+    if header_errors:
+        job.header_errors = header_errors
+        job.total_rows = len(rows)
+        job.status = ImportJob.Status.FAILED
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "header_errors",
+                "total_rows",
+                "status",
+                "started_at",
+                "finished_at",
+                "updated_at",
+            ]
+        )
+        return
+
+    base = {"building": str(job.building_id), "project": str(job.project_id)}
+    results: list[dict] = []
+    valid = 0
+    seen: set = set()
+    for index, row in enumerate(rows):
+        line = index + 2  # 1-based + header row
+        data, pre_error = _row_to_unit_data(row, base, company)
+        number = data.get("number")
+        if pre_error is not None:
+            results.append({"row": line, "valid": False, "errors": pre_error, "number": number})
+            continue
+        if number and number in seen:
+            results.append(
+                {
+                    "row": line,
+                    "valid": False,
+                    "errors": {"number": ["Дубликат дар дохили файл."]},
+                    "number": number,
+                }
+            )
+            continue
+        ser = UnitWriteSerializer(data=data, context=context)
+        try:
+            ok = ser.is_valid()
+            errors = None if ok else ser.errors
+        except Exception as exc:  # domain AppError from validate()
+            ok = False
+            errors = {"detail": getattr(exc, "message", str(exc))}
+        if ok:
+            valid += 1
+            if number:
+                seen.add(number)
+            results.append(
+                {"row": line, "valid": True, "errors": None, "number": number, "data": data}
+            )
+        else:
+            results.append({"row": line, "valid": False, "errors": errors, "number": number})
+
+    job.total_rows = len(rows)
+    job.valid_rows = valid
+    job.error_rows = len(rows) - valid
+    job.row_results = results
+    job.status = ImportJob.Status.VALIDATED
+    job.finished_at = timezone.now()
+    job.save(
+        update_fields=[
+            "total_rows",
+            "valid_rows",
+            "error_rows",
+            "row_results",
+            "status",
+            "started_at",
+            "finished_at",
+            "updated_at",
+        ]
+    )
+
+
+def create_from_job(job, *, actor) -> int:
+    """Create units from a validated job's valid rows. Returns rows created."""
+    from django.db import transaction
+
+    from .models import ImportJob
+    from .serializers import UnitWriteSerializer
+
+    context = _company_context(job.company)
+    created = 0
+    with transaction.atomic():
+        for result in job.row_results:
+            if not result.get("valid") or "data" not in result:
+                continue
+            ser = UnitWriteSerializer(data=result["data"], context=context)
+            if ser.is_valid():
+                ser.save(company=job.company, created_by=actor, updated_by=actor)
+                created += 1
+        job.created_rows = created
+        job.status = ImportJob.Status.COMPLETED
+        job.finished_at = timezone.now()
+        job.save(
+            update_fields=[
+                "created_rows",
+                "status",
+                "finished_at",
+                "updated_at",
+            ]
+        )
+    return created

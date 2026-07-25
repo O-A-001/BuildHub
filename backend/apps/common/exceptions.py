@@ -205,3 +205,15 @@ class BulkLimitExceeded(AppError):
     code = ErrorCode.BULK_LIMIT_EXCEEDED
     http_status = 422
     default_message = "Ҳадди амалиёти оммавӣ гузашт."
+
+
+class ImportInvalidFile(AppError):
+    code = ErrorCode.IMPORT_INVALID_FILE
+    http_status = 400
+    default_message = "Файли воридот нодуруст аст."
+
+
+class ImportNotReady(AppError):
+    code = ErrorCode.IMPORT_NOT_READY
+    http_status = 409
+    default_message = "Воридот барои тасдиқ омода нест."

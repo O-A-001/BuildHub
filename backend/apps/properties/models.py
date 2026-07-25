@@ -380,3 +380,52 @@ class UnitPriceHistory(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.unit_id}: {self.old_current_price}->{self.new_current_price}"
+
+
+class ImportJob(TenantOwnedModel):
+    """A CSV/XLSX unit-import job: parse+validate on upload, create on confirm.
+
+    ``row_results`` holds the per-row validation outcome and the cleaned data
+    (formula-injection sanitized), so confirm creates units without re-parsing.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        VALIDATED = "validated", "Validated"
+        IMPORTING = "importing", "Importing"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Kind(models.TextChoices):
+        UNITS = "units", "Units"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.UNITS)
+    project = models.ForeignKey(
+        "projects.Project", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    building = models.ForeignKey(
+        Building, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    original_filename = models.CharField(max_length=255, blank=True, default="")
+    content_type = models.CharField(max_length=128, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    total_rows = models.PositiveIntegerField(default=0)
+    valid_rows = models.PositiveIntegerField(default=0)
+    error_rows = models.PositiveIntegerField(default=0)
+    created_rows = models.PositiveIntegerField(default=0)
+    header_errors = models.JSONField(default=list, blank=True)
+    row_results = models.JSONField(default=list, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "properties_import_job"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["company", "status"])]
+
+    def __str__(self) -> str:
+        return f"import:{self.kind}:{self.status}:{self.id}"

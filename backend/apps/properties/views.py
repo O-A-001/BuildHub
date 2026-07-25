@@ -5,17 +5,19 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
 
-from . import analytics, bulk, services
-from .models import Block, Building, Entrance, Floor, Unit, UnitType
+from . import analytics, bulk, import_units, services, tasks
+from .models import Block, Building, Entrance, Floor, ImportJob, Unit, UnitType
 from .serializers import (
     BlockSerializer,
     BlockWriteSerializer,
@@ -30,6 +32,9 @@ from .serializers import (
     EntranceWriteSerializer,
     FloorSerializer,
     FloorWriteSerializer,
+    ImportJobListSerializer,
+    ImportJobSerializer,
+    ImportUploadSerializer,
     UnitListSerializer,
     UnitPriceHistorySerializer,
     UnitSerializer,
@@ -528,3 +533,105 @@ class InventoryStatsView(APIView):
         if obj is None:
             raise err.NotFound()
         return obj
+
+
+# Max upload size for an import file (5 MB) — capped rows also bound the work.
+_MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+
+class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """CSV/XLSX unit imports: upload validates, confirm creates (async)."""
+
+    queryset = ImportJob.objects.select_related("project", "building").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit_import.view",
+        "retrieve": "unit_import.view",
+        "create": "unit_import.create",
+        "confirm": "unit_import.confirm",
+        "cancel": "unit_import.cancel",
+    }
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    http_method_names = ["get", "post", "head", "options"]
+    filterset_fields = ["status", "kind", "building", "project"]
+    ordering = ["-created_at"]
+
+    def get_serializer_class(self):
+        return ImportJobListSerializer if self.action == "list" else ImportJobSerializer
+
+    def _audit(self, action_name, job, *, severity="info"):
+        audit.record(
+            f"unit_import.{action_name}",
+            company=self.request.company,
+            actor=self.request.user,
+            membership=self.request.membership,
+            entity_type="unit_import",
+            entity_id=job.pk,
+            entity_label=str(job)[:255],
+            severity=severity,
+            request=self.request,
+        )
+
+    def create(self, request, *args, **kwargs):
+        payload = ImportUploadSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        upload = payload.validated_data["file"]
+        name = upload.name or ""
+        if not (name.lower().endswith(".csv") or name.lower().endswith(".xlsx")):
+            raise err.ImportInvalidFile(details={"reason": "unsupported_extension"})
+        if upload.size and upload.size > _MAX_IMPORT_BYTES:
+            raise err.ImportInvalidFile(
+                details={"reason": "too_large", "max_bytes": _MAX_IMPORT_BYTES}
+            )
+
+        building = (
+            Building.objects.for_company(request.company)
+            .filter(pk=payload.validated_data["building"])
+            .first()
+        )
+        if building is None:
+            raise err.NotFound()
+        project_id = payload.validated_data.get("project") or building.project_id
+
+        content = upload.read()
+        job = ImportJob.objects.create(
+            company=request.company,
+            kind=ImportJob.Kind.UNITS,
+            building=building,
+            project_id=project_id,
+            original_filename=name[:255],
+            content_type=(getattr(upload, "content_type", "") or "")[:128],
+            created_by=request.user,
+            status=ImportJob.Status.PENDING,
+        )
+        import_units.validate_job(job, content)
+        job.refresh_from_db()
+        self._audit("created", job, severity="notice")
+        return Response(ImportJobSerializer(job).data, status=201)
+
+    @extend_schema(tags=["imports"], request=None, responses=ImportJobSerializer)
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        job = self.get_object()
+        if job.status != ImportJob.Status.VALIDATED:
+            raise err.ImportNotReady(details={"status": job.status})
+        if job.valid_rows == 0:
+            raise err.ImportNotReady(
+                "Ягон сатри дуруст барои воридот нест.", details={"reason": "no_valid_rows"}
+            )
+        tasks.import_units_from_job.delay(str(job.id), str(request.user.id))
+        job.refresh_from_db()
+        self._audit("confirmed", job, severity="notice")
+        return Response(ImportJobSerializer(job).data)
+
+    @extend_schema(tags=["imports"], request=None, responses=ImportJobSerializer)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        job = self.get_object()
+        if job.status in (ImportJob.Status.COMPLETED, ImportJob.Status.CANCELLED):
+            raise err.Conflict(details={"status": job.status})
+        job.status = ImportJob.Status.CANCELLED
+        job.finished_at = timezone.now()
+        job.save(update_fields=["status", "finished_at", "updated_at"])
+        self._audit("cancelled", job, severity="warning")
+        return Response(ImportJobSerializer(job).data)
