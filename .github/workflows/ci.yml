@@ -74,6 +74,15 @@ jobs:
         run: npm ci
       - name: Unit tests
         run: npm run test
+      - name: Component tests (React Testing Library)
+        # Агар harness ҳанӯз насб нашуда бошад, қадам сабз мемонад, вале
+        # набудани он ошкоро эълон мешавад — хато пинҳон карда намешавад.
+        run: |
+          if npm run --workspace=@buildhub/dashboard test:components --if-present 2>/dev/null | grep -q .; then
+            npm run --workspace=@buildhub/dashboard test:components
+          else
+            echo "::warning::component test harness not installed yet (test:components missing)"
+          fi
       - name: Type check
         run: npm run typecheck
       - name: Lint
@@ -86,6 +95,123 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Full dependency audit (advisory report)
         run: npm audit || echo "::warning::npm audit reported dev findings"
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start the stack
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          # Интизори омодагии edge (nginx -> backend + frontend).
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8081/api/v1/health/ready/ >/dev/null; then break; fi
+            sleep 5
+          done
+          docker compose ps
+      - name: Seed demo data
+        run: |
+          docker compose exec -T backend python manage.py seed_foundation --demo
+          docker compose exec -T backend python manage.py seed_property_inventory --demo
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+      - name: Playwright E2E
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8081
+        run: |
+          if [ -f playwright.config.ts ]; then
+            npx playwright install --with-deps chromium
+            npx playwright test --reporter=line
+          else
+            echo "::warning::Playwright suite not present yet (playwright.config.ts missing)"
+          fi
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+      - name: Cleanup
+        if: always()
+        # ЭЗОҲ: `down` бе `-v` — volume-ҳо нест карда намешаванд.
+        run: docker compose down
+
+  production-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and start the production-like stack
+        run: |
+          cat > .env.prodtest <<'ENVEOF'
+          COMPOSE_PROFILES=
+          DJANGO_SECRET_KEY=ci-prodtest-secret-key-0123456789abcdefghijklmnop
+          JWT_SIGNING_KEY=ci-prodtest-jwt-signing-key-0123456789abcdefghijklmn
+          TOTP_ENCRYPTION_KEY=ci-prodtest-totp-encryption-key-0123456789abcdefgh
+          DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,nginx,backend
+          DATABASE_URL=postgres://buildhub:buildhub@postgres:5432/buildhub
+          REDIS_URL=redis://redis:6379/0
+          POSTGRES_DB=buildhub
+          POSTGRES_USER=buildhub
+          POSTGRES_PASSWORD=buildhub
+          FILE_STORAGE_BACKEND=s3
+          S3_ENDPOINT_URL=http://minio:9000
+          S3_PUBLIC_ENDPOINT_URL=http://localhost:8091
+          S3_ACCESS_KEY=buildhub
+          S3_SECRET_KEY=buildhub-secret
+          S3_BUCKET=buildhub
+          EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend
+          NEXT_PUBLIC_API_BASE_URL=http://localhost:8091/api/v1
+          BUILDHUB_PRODTEST_PORT=8091
+          CORS_ALLOWED_ORIGINS=http://localhost:8091
+          ENVEOF
+          COMPOSE_PROFILES= docker compose -p buildhub-prodtest --env-file .env.prodtest             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml             up -d --build
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8091/api/v1/health/ready/ >/dev/null; then break; fi
+            sleep 5
+          done
+      - name: Services must be healthy
+        run: |
+          COMPOSE_PROFILES= docker compose -p buildhub-prodtest --env-file .env.prodtest             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml ps
+          # Ягон сервис набояд unhealthy бошад.
+          if COMPOSE_PROFILES= docker compose -p buildhub-prodtest --env-file .env.prodtest                -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml ps                | grep -i unhealthy; then
+            echo "::error::a production service is unhealthy"; exit 1
+          fi
+      - name: Production smoke (security headers, DEBUG off, 401, schema)
+        run: |
+          set -e
+          curl -sf http://127.0.0.1:8091/api/v1/health/live/ >/dev/null
+          curl -sf http://127.0.0.1:8091/login >/dev/null
+          headers=$(curl -sI http://127.0.0.1:8091/login)
+          for h in "X-Content-Type-Options" "X-Frame-Options" "Referrer-Policy" "Content-Security-Policy"; do
+            echo "$headers" | grep -qi "$h" || { echo "::error::missing header $h"; exit 1; }
+          done
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8091/api/v1/projects/)
+          [ "$code" = "401" ] || { echo "::error::protected API returned $code, expected 401"; exit 1; }
+          curl -sf http://127.0.0.1:8091/api/schema/ >/dev/null
+          echo "production smoke OK"
+      - name: Logs on failure
+        if: failure()
+        run: |
+          COMPOSE_PROFILES= docker compose -p buildhub-prodtest --env-file .env.prodtest             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml             logs --tail=200
+      - name: Cleanup
+        if: always()
+        run: |
+          COMPOSE_PROFILES= docker compose -p buildhub-prodtest --env-file .env.prodtest             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml down -v
+          rm -f .env.prodtest
 
   docker-build:
     runs-on: ubuntu-latest
