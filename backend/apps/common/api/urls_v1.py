@@ -14,4 +14,6 @@ urlpatterns = [
     path("", include("apps.notifications.urls")),
     path("", include("apps.projects.urls")),
     path("", include("apps.properties.urls")),
+    path("", include("apps.properties.feature_urls")),
+    path("", include("apps.properties.attachment_urls")),
 ]

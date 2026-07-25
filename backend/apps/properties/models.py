@@ -863,3 +863,9 @@ class UnitFeatureValue(TenantOwnedModel):
             UnitFeatureDefinition.ValueType.CHOICE: self.value_choice,
         }
         return mapping.get(self.feature.value_type)
+
+
+# Медиа/ҳуҷҷатҳои Лоиҳа ва Бино дар модули алоҳида таъриф шудаанд; импорт дар
+# охир аст, то Django онҳоро ҳангоми боркунии app бақайд гирад (вобастагии
+# даврӣ нест: attachment_models танҳо аз ин модул Building-ро мегирад).
+from .attachment_models import *  # noqa: E402,F403

@@ -20,6 +20,7 @@ from apps.files import services as file_services
 from apps.projects.models import Project
 
 from . import analytics, bulk, events, import_units, services, tasks
+from .feature_views import UnitFeaturesMixin
 from .models import (
     Block,
     Building,
@@ -252,7 +253,7 @@ class FloorViewSet(_StructureViewSet):
         )
 
 
-class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     audit_entity = "unit"
     detail_serializer_class = UnitSerializer
     queryset = Unit.objects.select_related(
