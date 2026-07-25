@@ -24,7 +24,11 @@ audit, unified error envelope, RBAC) — nothing there was duplicated.
 | 2J | Seed command, OpenAPI, Postgres run, smoke, docs | 3 |
 
 Backend: **130 tests**, green on SQLite and on **PostgreSQL** (Docker test stack,
-83% coverage). Frontend: vitest suites green, `tsc --noEmit` and `next lint` clean.
+83% coverage at the time of writing). Frontend: vitest suites green, `tsc --noEmit` and `next lint` clean.
+
+> **Superseded numbers:** a later audit pass added fixes and tests. Current
+> authoritative figures live in `PHASE_1_2_TEST_REPORT.md` (177 tests, 86%
+> coverage) and `PHASE_1_2_REQUIREMENTS_MATRIX.md`.
 
 ## Data model
 
@@ -119,7 +123,8 @@ tg/ru i18n.
   emit the usual "unable to guess serializer" notices).
 - **PostgreSQL**: `docker compose -f docker-compose.test.yml up --build
   --abort-on-container-exit --exit-code-from backend-test` → ruff, `ruff format
-  --check`, `makemigrations --check`, and **130 passed** on Postgres.
+  --check`, `makemigrations --check`, and **130 passed** on Postgres *(at the
+  time of writing; now 177 — see `PHASE_1_2_TEST_REPORT.md`)*.
 - Live smoke: `infrastructure/scripts/phase2-smoke.ps1`.
 
 ## How to run
