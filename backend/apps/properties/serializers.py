@@ -480,10 +480,26 @@ class UnitWriteSerializer(serializers.ModelSerializer):
                 number=number,
                 exclude_pk=inst.pk if inst else None,
             )
+        # Money/discount bounds are enforced here too — the dedicated
+        # change-price endpoint is not the only way a price enters the system.
+        for field in ("base_price", "price_per_m2"):
+            value = attrs.get(field)
+            if value is not None and value < 0:
+                raise serializers.ValidationError({field: "Нарх наметавонад манфӣ бошад."})
+        discount = attrs.get("discount_percent")
+        if discount is not None and (discount < 0 or discount > 100):
+            raise serializers.ValidationError(
+                {"discount_percent": "Тахфиф бояд дар ҳудуди 0..100 бошад."}
+            )
         return attrs
 
     def create(self, validated_data):
-        if validated_data.get("current_price") is None and validated_data.get("base_price"):
+        # `is not None` (not truthiness): a base_price of 0 is a real price and
+        # must still produce a current_price.
+        if (
+            validated_data.get("current_price") is None
+            and validated_data.get("base_price") is not None
+        ):
             validated_data["current_price"] = services.effective_price(
                 validated_data.get("base_price"), validated_data.get("discount_percent")
             )

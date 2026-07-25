@@ -165,3 +165,31 @@ def test_unit_optimistic_locking(make_company, auth_client):
     ok = client.patch(f"{URL}{uid}/", {"label": "Y", "expected_version": 1}, format="json")
     assert ok.status_code == 200
     assert client.get(f"{URL}{uid}/").json()["row_version"] == 2
+
+
+# --- audit hardening: price bounds on the ordinary create path --------------
+def test_create_rejects_negative_price(make_company, auth_client):
+    company, owner, _ = make_company("Acme", slug="acme")
+    building = _building(company)
+    client = auth_client(owner, company)
+    resp = _create(client, building, number="90", base_price="-1.00")
+    assert resp.status_code == 400
+    assert "base_price" in str(resp.json()["error"]["details"])
+
+
+def test_create_rejects_out_of_range_discount(make_company, auth_client):
+    company, owner, _ = make_company("Acme", slug="acme")
+    building = _building(company)
+    client = auth_client(owner, company)
+    resp = _create(client, building, number="91", discount_percent="150.00")
+    assert resp.status_code == 400
+
+
+def test_create_with_zero_base_price_sets_current_price(make_company, auth_client):
+    """base_price=0 is a real price: current_price must be 0.00, not null."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    building = _building(company)
+    client = auth_client(owner, company)
+    resp = _create(client, building, number="92", base_price="0.00")
+    assert resp.status_code == 201, resp.json()
+    assert Decimal(resp.json()["current_price"]) == Decimal("0.00")

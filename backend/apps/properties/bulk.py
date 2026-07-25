@@ -8,6 +8,8 @@ guards against runaway batches -> 422 bulk_limit_exceeded.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import transaction
 
@@ -115,6 +117,47 @@ def _apply_filters(qs, filters: dict):
     return qs.filter(**lookups) if lookups else qs
 
 
+def _validate_change_values(changes: dict) -> None:
+    """Coerce/validate raw client values BEFORE any DB work.
+
+    Without this, garbage like base_price="abc" reached Decimal() during the
+    commit loop and surfaced as a 500 — and preview happily reported it valid.
+    """
+    from decimal import InvalidOperation
+
+    from .models import Unit
+
+    for field in _PRICE_FIELDS:
+        if field not in changes or changes[field] is None:
+            continue
+        try:
+            value = Decimal(str(changes[field]))
+        except (InvalidOperation, ArithmeticError, TypeError, ValueError) as exc:
+            raise err.ValidationError(
+                "Қимати рақамӣ нодуруст аст.",
+                details={"field": field, "value": str(changes[field])},
+            ) from exc
+        if value < 0:
+            raise err.InvalidPrice(details={"field": field, "reason": "negative"})
+        if field == "discount_percent" and value > 100:
+            raise err.DiscountOutOfRange(details={"discount_percent": str(value)})
+        changes[field] = value
+
+    if "status" in changes and changes["status"] not in Unit.Status.values:
+        raise err.ValidationError(
+            "Ҳолати номаълум.", details={"field": "status", "value": str(changes["status"])}
+        )
+    if "is_active" in changes and not isinstance(changes["is_active"], bool):
+        raise err.ValidationError("is_active бояд boolean бошад.", details={"field": "is_active"})
+    if "sort_order" in changes:
+        try:
+            changes["sort_order"] = int(changes["sort_order"])
+        except (TypeError, ValueError) as exc:
+            raise err.ValidationError(
+                "sort_order бояд рақам бошад.", details={"field": "sort_order"}
+            ) from exc
+
+
 def bulk_update_units(
     company, *, unit_ids, filters, changes, actor, commit, allow_status, allow_price
 ):
@@ -129,6 +172,8 @@ def bulk_update_units(
     effective = {k: v for k, v in changes.items() if k != "reason"}
     if not effective:
         raise err.ValidationError("Ягон майдони тағйир нест.")
+
+    _validate_change_values(changes)
 
     status_change = "status" in changes
     price_change = bool(_PRICE_FIELDS & set(changes))

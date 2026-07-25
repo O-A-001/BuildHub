@@ -222,3 +222,61 @@ def test_bulk_update_price_recomputes(make_company, auth_client):
     unit.refresh_from_db()
     assert unit.current_price == Decimal("100000.00")  # 200000 * 50%
     assert unit.price_history.count() == 1
+
+
+# --- audit hardening: input validation before DB work -----------------------
+def test_bulk_update_rejects_garbage_price(make_company, auth_client):
+    """Non-numeric money must be a 400, not a 500 from Decimal() at commit."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    building = _building(company)
+    Unit.objects.create(company=company, project=building.project, building=building, number="1")
+    client = auth_client(owner, company)
+    resp = client.post(
+        UPDATE_URL,
+        {
+            "mode": "commit",
+            "filters": {"building": str(building.id)},
+            "changes": {"base_price": "abc"},
+        },
+        format="json",
+    )
+    assert resp.status_code == 400
+    assert resp.json()["error"]["details"]["field"] == "base_price"
+
+
+def test_bulk_update_rejects_negative_price_in_preview(make_company, auth_client):
+    company, owner, _ = make_company("Acme", slug="acme")
+    building = _building(company)
+    Unit.objects.create(company=company, project=building.project, building=building, number="1")
+    client = auth_client(owner, company)
+    resp = client.post(
+        UPDATE_URL,
+        {
+            "mode": "preview",
+            "filters": {"building": str(building.id)},
+            "changes": {"base_price": "-1.00"},
+        },
+        format="json",
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "invalid_price"
+
+
+def test_bulk_update_ignores_other_tenants_unit_ids(make_company, auth_client):
+    """unit_ids are scoped by for_company: a foreign id must match nothing."""
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, _owner_b, _ = make_company("Beta", slug="beta")
+    b_building = _building(company_b)
+    b_unit = Unit.objects.create(
+        company=company_b, project=b_building.project, building=b_building, number="9"
+    )
+    client_a = auth_client(owner_a, company_a)
+    resp = client_a.post(
+        UPDATE_URL,
+        {"mode": "commit", "unit_ids": [str(b_unit.id)], "changes": {"is_active": False}},
+        format="json",
+    )
+    assert resp.status_code == 200
+    assert resp.json()["matched"] == 0
+    b_unit.refresh_from_db()
+    assert b_unit.is_active is True  # untouched
