@@ -1,0 +1,49 @@
+"""WebSocket consumer for realtime notifications.
+
+Authorization: the connection must be authenticated (JWT via query string) AND
+carry a company context matching an active membership. Groups are per-user and
+tenant-scoped so no cross-tenant data can be pushed.
+"""
+
+from __future__ import annotations
+
+from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
+
+
+class NotificationConsumer(AsyncJsonWebsocketConsumer):
+    async def connect(self):
+        user = self.scope.get("user")
+        company_id = self.scope.get("company_id")
+        if user is None or not getattr(user, "is_authenticated", False):
+            await self.close(code=4401)
+            return
+        if not company_id or not await self._has_active_membership(user, company_id):
+            await self.close(code=4403)
+            return
+        self.user_group = f"user.{user.id}"
+        self.company_group = f"company.{company_id}"
+        await self.channel_layer.group_add(self.user_group, self.channel_name)
+        await self.channel_layer.group_add(self.company_group, self.channel_name)
+        await self.accept()
+        await self.send_json({"type": "connection.ready"})
+
+    async def disconnect(self, code):
+        for group in (getattr(self, "user_group", None), getattr(self, "company_group", None)):
+            if group:
+                await self.channel_layer.group_discard(group, self.channel_name)
+
+    async def receive_json(self, content, **kwargs):
+        if content.get("type") == "ping":
+            await self.send_json({"type": "pong"})
+
+    async def notify_message(self, event):
+        await self.send_json({"type": "notification", "data": event["payload"]})
+
+    @database_sync_to_async
+    def _has_active_membership(self, user, company_id) -> bool:
+        from apps.memberships.models import Membership
+
+        return Membership.objects.filter(
+            user=user, company_id=company_id, status=Membership.Status.ACTIVE
+        ).exists()
