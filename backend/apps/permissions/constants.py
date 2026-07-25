@@ -41,9 +41,117 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "low",
         "Идораи танзимоти огоҳинома",
     ),
+    # --- Property inventory (Phase 2) ---
+    ("project.view", "project", "view", "low", "Дидани лоиҳаҳо"),
+    ("project.create", "project", "create", "medium", "Сохтани лоиҳа"),
+    ("project.update", "project", "update", "medium", "Таҳрири лоиҳа"),
+    ("project.archive", "project", "archive", "high", "Бойгонии лоиҳа"),
+    ("project.restore", "project", "restore", "high", "Барқарори лоиҳа"),
+    ("building.view", "building", "view", "low", "Дидани биноҳо"),
+    ("building.create", "building", "create", "medium", "Сохтани бино"),
+    ("building.update", "building", "update", "medium", "Таҳрири бино"),
+    ("building.archive", "building", "archive", "high", "Бойгонии бино"),
+    ("building.restore", "building", "restore", "high", "Барқарори бино"),
+    ("block.view", "block", "view", "low", "Дидани блокҳо"),
+    ("block.manage", "block", "manage", "medium", "Идораи блокҳо"),
+    ("entrance.view", "entrance", "view", "low", "Дидани даромадгоҳҳо"),
+    ("entrance.manage", "entrance", "manage", "medium", "Идораи даромадгоҳҳо"),
+    ("floor.view", "floor", "view", "low", "Дидани ошёнаҳо"),
+    ("floor.manage", "floor", "manage", "medium", "Идораи ошёнаҳо"),
+    ("unit.view", "unit", "view", "low", "Дидани объектҳо"),
+    ("unit.create", "unit", "create", "medium", "Сохтани объект"),
+    ("unit.update", "unit", "update", "medium", "Таҳрири объект"),
+    ("unit.archive", "unit", "archive", "high", "Бойгонии объект"),
+    ("unit.restore", "unit", "restore", "high", "Барқарори объект"),
+    ("unit.change_status", "unit", "change_status", "high", "Тағйири ҳолати объект"),
+    ("unit.change_price", "unit", "change_price", "high", "Тағйири нархи объект"),
+    ("unit.bulk_create", "unit", "bulk_create", "high", "Сохтани оммавии объектҳо"),
+    ("unit.bulk_update", "unit", "bulk_update", "high", "Навсозии оммавии объектҳо"),
+    ("unit.export", "unit", "export", "medium", "Содироти объектҳо"),
+    ("unit_status_history.view", "unit_status_history", "view", "low", "Таърихи ҳолат"),
+    ("unit_price_history.view", "unit_price_history", "view", "medium", "Таърихи нарх"),
+    ("unit_media.view", "unit_media", "view", "low", "Дидани медиа"),
+    ("unit_media.upload", "unit_media", "upload", "medium", "Боркунии медиа"),
+    ("unit_media.delete", "unit_media", "delete", "medium", "Ҳазфи медиа"),
+    ("unit_document.view", "unit_document", "view", "low", "Дидани ҳуҷҷат"),
+    ("unit_document.upload", "unit_document", "upload", "medium", "Боркунии ҳуҷҷат"),
+    ("unit_document.delete", "unit_document", "delete", "medium", "Ҳазфи ҳуҷҷат"),
+    (
+        "unit_document.view_confidential",
+        "unit_document",
+        "view_confidential",
+        "high",
+        "Дидани ҳуҷҷати махфӣ",
+    ),
+    ("unit_import.view", "unit_import", "view", "low", "Дидани воридот"),
+    ("unit_import.create", "unit_import", "create", "medium", "Сохтани воридот"),
+    ("unit_import.confirm", "unit_import", "confirm", "high", "Тасдиқи воридот"),
+    ("unit_import.cancel", "unit_import", "cancel", "medium", "Бекоркунии воридот"),
+    ("inventory_stats.view", "inventory_stats", "view", "low", "Дидани омори инвентар"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
+
+# --- Phase 2 inventory permission groups ---
+_INVENTORY_VIEW = [
+    "project.view",
+    "building.view",
+    "block.view",
+    "entrance.view",
+    "floor.view",
+    "unit.view",
+    "unit_status_history.view",
+    "unit_media.view",
+    "unit_document.view",
+    "inventory_stats.view",
+]
+_INVENTORY_STRUCTURE = [
+    *_INVENTORY_VIEW,
+    "project.create",
+    "project.update",
+    "building.create",
+    "building.update",
+    "block.manage",
+    "entrance.manage",
+    "floor.manage",
+    "unit.create",
+    "unit.update",
+    "unit_media.upload",
+    "unit_document.upload",
+]
+_INVENTORY_SALES = [*_INVENTORY_VIEW, "unit.change_status", "unit_price_history.view"]
+_INVENTORY_FINANCE = [
+    *_INVENTORY_VIEW,
+    "unit.change_price",
+    "unit_price_history.view",
+    "unit.bulk_update",
+]
+_INVENTORY_FULL = list(
+    dict.fromkeys(
+        [
+            *_INVENTORY_STRUCTURE,
+            "project.archive",
+            "project.restore",
+            "building.archive",
+            "building.restore",
+            "unit.archive",
+            "unit.restore",
+            "unit.change_status",
+            "unit.change_price",
+            "unit.bulk_create",
+            "unit.bulk_update",
+            "unit.export",
+            "unit_price_history.view",
+            "unit_media.delete",
+            "unit_document.delete",
+            "unit_document.view_confidential",
+            "unit_import.view",
+            "unit_import.create",
+            "unit_import.confirm",
+            "unit_import.cancel",
+        ]
+    )
+)
 
 # Owner is granted ALL permissions (also short-circuited in authz).
 _MANAGER = [
@@ -108,6 +216,22 @@ _EMPLOYEE = [
     "notification.manage_preferences",
 ]
 _CONTRACTOR = ["company.view", "file.view", "notification.view"]
+
+
+def _merge(*groups: list[str]) -> list[str]:
+    out: list[str] = []
+    for group in groups:
+        out.extend(group)
+    return list(dict.fromkeys(out))
+
+
+# Extend Phase-1 roles with Phase-2 inventory permissions.
+_MANAGER = _merge(_MANAGER, _INVENTORY_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _INVENTORY_STRUCTURE)
+_SALES = _merge(_SALES, _INVENTORY_SALES)
+_ACCOUNTING = _merge(_ACCOUNTING, _INVENTORY_FINANCE)
+_EMPLOYEE = _merge(_EMPLOYEE, _INVENTORY_VIEW)
+_CONTRACTOR = _merge(_CONTRACTOR, ["project.view", "building.view", "unit.view"])
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, object]] = {

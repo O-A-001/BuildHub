@@ -1,0 +1,234 @@
+"""Building hierarchy: Building -> Block -> Entrance -> Floor, plus UnitType.
+
+Block/Entrance are optional (a building can hold floors/units directly). Floor
+uniqueness within (building, block, entrance) is enforced primarily in the
+service layer (dual-DB safe: SQLite locally, PostgreSQL in Docker) with a
+best-effort DB unique for the fully-populated case.
+"""
+
+from __future__ import annotations
+
+from django.db import models
+
+from apps.common.domain import InventoryModel
+from apps.common.models import (
+    TenantOwnedModel,
+    TimeStampedModel,
+    UUIDModel,
+    VersionedModel,
+)
+
+
+class Building(InventoryModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PLANNED = "planned", "Planned"
+        UNDER_CONSTRUCTION = "under_construction", "Under construction"
+        COMPLETED = "completed", "Completed"
+        COMMISSIONED = "commissioned", "Commissioned"
+        PAUSED = "paused", "Paused"
+        ARCHIVED = "archived", "Archived"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class ConstructionType(models.TextChoices):
+        MONOLITHIC = "monolithic", "Monolithic"
+        BRICK = "brick", "Brick"
+        PANEL = "panel", "Panel"
+        FRAME = "frame", "Frame"
+        MIXED = "mixed", "Mixed"
+        OTHER = "other", "Other"
+
+    project = models.ForeignKey(
+        "projects.Project", on_delete=models.CASCADE, related_name="buildings"
+    )
+    name = models.CharField(max_length=255)
+    code = models.CharField(max_length=32)
+    building_number = models.CharField(max_length=32, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    construction_type = models.CharField(
+        max_length=20, choices=ConstructionType.choices, blank=True, default=""
+    )
+    floors_above_ground = models.PositiveSmallIntegerField(default=0)
+    floors_below_ground = models.PositiveSmallIntegerField(default=0)
+    planned_completion_date = models.DateField(null=True, blank=True)
+    actual_completion_date = models.DateField(null=True, blank=True)
+    total_area = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    saleable_area = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    address = models.CharField(max_length=512, blank=True, default="")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    cover_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "properties_building"
+        ordering = ["project", "sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "code"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uq_building_project_code",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["company", "status"]),
+            models.Index(fields=["project", "status"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} [{self.code}]"
+
+
+class Block(InventoryModel):
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="blocks")
+    name = models.CharField(max_length=255)
+    code = models.CharField(max_length=32)
+    description = models.TextField(blank=True, default="")
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "properties_block"
+        ordering = ["building", "sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["building", "code"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uq_block_building_code",
+            )
+        ]
+        indexes = [models.Index(fields=["company", "building"])]
+
+    def __str__(self) -> str:
+        return f"{self.name} [{self.code}]"
+
+
+class Entrance(InventoryModel):
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="entrances")
+    block = models.ForeignKey(
+        Block, null=True, blank=True, on_delete=models.SET_NULL, related_name="entrances"
+    )
+    name = models.CharField(max_length=255, blank=True, default="")
+    code = models.CharField(max_length=32)
+    description = models.TextField(blank=True, default="")
+    min_floor = models.IntegerField(null=True, blank=True)
+    max_floor = models.IntegerField(null=True, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "properties_entrance"
+        ordering = ["building", "sort_order", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["building", "code"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uq_entrance_building_code",
+            )
+        ]
+        indexes = [models.Index(fields=["company", "building"])]
+
+    def __str__(self) -> str:
+        return f"entrance:{self.code}@{self.building_id}"
+
+
+class Floor(TenantOwnedModel, VersionedModel):
+    class FloorType(models.TextChoices):
+        BASEMENT = "basement", "Basement"
+        PARKING = "parking", "Parking"
+        TECHNICAL = "technical", "Technical"
+        GROUND = "ground", "Ground"
+        RESIDENTIAL = "residential", "Residential"
+        COMMERCIAL = "commercial", "Commercial"
+        PENTHOUSE = "penthouse", "Penthouse"
+        ROOF = "roof", "Roof"
+        OTHER = "other", "Other"
+
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="floors")
+    block = models.ForeignKey(
+        Block, null=True, blank=True, on_delete=models.SET_NULL, related_name="floors"
+    )
+    entrance = models.ForeignKey(
+        Entrance, null=True, blank=True, on_delete=models.SET_NULL, related_name="floors"
+    )
+    number = models.IntegerField()  # negative=basement, 0=ground, positive=up
+    label = models.CharField(max_length=32, blank=True, default="")
+    floor_type = models.CharField(
+        max_length=20, choices=FloorType.choices, default=FloorType.RESIDENTIAL
+    )
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "properties_floor"
+        ordering = ["building", "entrance", "number"]
+        constraints = [
+            # Best-effort DB uniqueness for the fully-populated case; the service
+            # layer is authoritative and also covers null block/entrance.
+            models.UniqueConstraint(
+                fields=["building", "entrance", "number"],
+                condition=models.Q(deleted_at__isnull=True, entrance__isnull=False),
+                name="uq_floor_building_entrance_number",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["company", "building"]),
+            models.Index(fields=["building", "entrance", "number"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"floor {self.number}@{self.building_id}"
+
+
+class UnitType(UUIDModel, TimeStampedModel):
+    """Company-scoped or global (company=NULL) unit type."""
+
+    class Category(models.TextChoices):
+        RESIDENTIAL = "residential", "Residential"
+        COMMERCIAL = "commercial", "Commercial"
+        PARKING = "parking", "Parking"
+        STORAGE = "storage", "Storage"
+        TECHNICAL = "technical", "Technical"
+        LAND = "land", "Land"
+        OTHER = "other", "Other"
+
+    company = models.ForeignKey(
+        "companies.Company",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="unit_types",
+    )
+    code = models.SlugField(max_length=40)
+    name = models.CharField(max_length=100)
+    category = models.CharField(
+        max_length=20, choices=Category.choices, default=Category.RESIDENTIAL
+    )
+    description = models.CharField(max_length=255, blank=True, default="")
+    icon = models.CharField(max_length=64, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "properties_unit_type"
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["code"],
+                condition=models.Q(company__isnull=True),
+                name="uq_unit_type_global_code",
+            ),
+            models.UniqueConstraint(
+                fields=["company", "code"],
+                condition=models.Q(company__isnull=False),
+                name="uq_unit_type_company_code",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        scope = "global" if self.company_id is None else str(self.company_id)
+        return f"{self.code}@{scope}"

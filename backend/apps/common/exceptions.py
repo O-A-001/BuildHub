@@ -162,3 +162,46 @@ class ServiceUnavailable(AppError):
     code = ErrorCode.SERVICE_UNAVAILABLE
     http_status = 503
     default_message = "Хизматрасонӣ дастнорас аст."
+
+
+# --- Property inventory (Phase 2) -------------------------------------------
+class HierarchyMismatch(AppError):
+    code = ErrorCode.HIERARCHY_MISMATCH
+    http_status = 400
+    default_message = "Иерархия мувофиқ нест."
+
+
+class CrossTenantReference(AppError):
+    code = ErrorCode.CROSS_TENANT_REFERENCE
+    http_status = 400
+    default_message = "Истинод ба ширкати дигар иҷозат нест."
+
+
+class DuplicateUnit(AppError):
+    code = ErrorCode.DUPLICATE_UNIT
+    http_status = 409
+    default_message = "Unit бо ин рақам аллакай вуҷуд дорад."
+
+
+class InvalidStatusTransition(AppError):
+    code = ErrorCode.INVALID_STATUS_TRANSITION
+    http_status = 409
+    default_message = "Гузариши ҳолат иҷозат дода намешавад."
+
+
+class InvalidPrice(AppError):
+    code = ErrorCode.INVALID_PRICE
+    http_status = 422
+    default_message = "Нарх нодуруст аст."
+
+
+class DiscountOutOfRange(AppError):
+    code = ErrorCode.DISCOUNT_OUT_OF_RANGE
+    http_status = 422
+    default_message = "Тахфиф аз ҳудуди иҷозатдодашуда берун аст."
+
+
+class BulkLimitExceeded(AppError):
+    code = ErrorCode.BULK_LIMIT_EXCEEDED
+    http_status = 422
+    default_message = "Ҳадди амалиёти оммавӣ гузашт."

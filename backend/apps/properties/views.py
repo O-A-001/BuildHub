@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+from django.db.models import Q
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.permissions_drf import HasPermission
+
+from .models import Block, Building, Entrance, Floor, UnitType
+from .serializers import (
+    BlockSerializer,
+    BlockWriteSerializer,
+    BuildingListSerializer,
+    BuildingSerializer,
+    BuildingWriteSerializer,
+    EntranceSerializer,
+    EntranceWriteSerializer,
+    FloorSerializer,
+    FloorWriteSerializer,
+    UnitTypeSerializer,
+    UnitTypeWriteSerializer,
+)
+
+
+class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+    audit_entity = "building"
+    detail_serializer_class = BuildingSerializer
+    queryset = Building.objects.select_related("project").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "building.view",
+        "retrieve": "building.view",
+        "create": "building.create",
+        "update": "building.update",
+        "partial_update": "building.update",
+        "archive": "building.archive",
+        "restore": "building.restore",
+    }
+    http_method_names = ["get", "post", "patch", "head", "options"]
+    filterset_fields = ["project", "status", "construction_type", "is_active"]
+    search_fields = ["name", "code", "building_number"]
+    ordering_fields = ["name", "code", "sort_order", "created_at"]
+    ordering = ["project", "sort_order", "name"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        include_archived = str(self.request.query_params.get("include_archived", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        if not include_archived and self.action == "list":
+            qs = qs.exclude(status=Building.Status.ARCHIVED)
+        return qs
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return BuildingListSerializer
+        if self.action in ("create", "update", "partial_update"):
+            return BuildingWriteSerializer
+        return BuildingSerializer
+
+    @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        building = self.get_object()
+        self.check_optimistic_version(building)
+        building.status = Building.Status.ARCHIVED
+        building.archived_at = timezone.now()
+        building.is_active = False
+        building.updated_by = request.user
+        building.row_version += 1
+        building.save(
+            update_fields=[
+                "status",
+                "archived_at",
+                "is_active",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        self._record("archived", building, severity="warning")
+        return Response(BuildingSerializer(building).data)
+
+    @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        building = self.get_object()
+        building.status = Building.Status.DRAFT
+        building.archived_at = None
+        building.is_active = True
+        building.updated_by = request.user
+        building.row_version += 1
+        building.save(
+            update_fields=[
+                "status",
+                "archived_at",
+                "is_active",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        self._record("restored", building, severity="notice")
+        return Response(BuildingSerializer(building).data)
+
+
+class _StructureViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+    """Shared config for Block/Entrance/Floor (soft-delete on destroy)."""
+
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(by=self.request.user)
+        self._record("archived", instance, severity="warning")
+
+
+class BlockViewSet(_StructureViewSet):
+    audit_entity = "block"
+    detail_serializer_class = BlockSerializer
+    queryset = Block.objects.select_related("building").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "block.view",
+        "retrieve": "block.view",
+        "create": "block.manage",
+        "update": "block.manage",
+        "partial_update": "block.manage",
+        "destroy": "block.manage",
+    }
+    filterset_fields = ["building", "is_active"]
+    search_fields = ["name", "code"]
+    ordering_fields = ["sort_order", "name", "created_at"]
+
+    def get_serializer_class(self):
+        return (
+            BlockWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else BlockSerializer
+        )
+
+
+class EntranceViewSet(_StructureViewSet):
+    audit_entity = "entrance"
+    detail_serializer_class = EntranceSerializer
+    queryset = Entrance.objects.select_related("building", "block").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "entrance.view",
+        "retrieve": "entrance.view",
+        "create": "entrance.manage",
+        "update": "entrance.manage",
+        "partial_update": "entrance.manage",
+        "destroy": "entrance.manage",
+    }
+    filterset_fields = ["building", "block", "is_active"]
+    search_fields = ["name", "code"]
+    ordering_fields = ["sort_order", "code", "created_at"]
+
+    def get_serializer_class(self):
+        return (
+            EntranceWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else EntranceSerializer
+        )
+
+
+class FloorViewSet(_StructureViewSet):
+    audit_entity = "floor"
+    detail_serializer_class = FloorSerializer
+    queryset = Floor.objects.select_related("building", "block", "entrance").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "floor.view",
+        "retrieve": "floor.view",
+        "create": "floor.manage",
+        "update": "floor.manage",
+        "partial_update": "floor.manage",
+        "destroy": "floor.manage",
+    }
+    filterset_fields = ["building", "block", "entrance", "floor_type", "is_active"]
+    ordering_fields = ["number", "sort_order", "created_at"]
+    ordering = ["building", "number"]
+
+    def get_serializer_class(self):
+        return (
+            FloorWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else FloorSerializer
+        )
+
+
+class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """Company-scoped + global unit types (company=NULL)."""
+
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit.view",
+        "retrieve": "unit.view",
+        "create": "unit.create",
+        "update": "unit.create",
+        "partial_update": "unit.create",
+        "destroy": "unit.create",
+    }
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    filterset_fields = ["category", "is_active"]
+    ordering_fields = ["sort_order", "name"]
+    ordering = ["sort_order", "name"]
+
+    def get_queryset(self):
+        # UnitType isn't a TenantOwnedModel; scope manually to global + company.
+        company = getattr(self.request, "company", None)
+        return UnitType.objects.filter(Q(company__isnull=True) | Q(company=company))
+
+    def get_serializer_class(self):
+        return (
+            UnitTypeWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else UnitTypeSerializer
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(company=self.request.company)
+
+    def perform_update(self, serializer):
+        # Global types can't be edited by a tenant.
+        if serializer.instance.company_id is None:
+            from apps.common import exceptions as err
+
+            raise err.PermissionDenied("Навъи глобалиро тағйир додан мумкин нест.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.company_id is None:
+            from apps.common import exceptions as err
+
+            raise err.PermissionDenied("Навъи глобалиро ҳазф кардан мумкин нест.")
+        instance.delete()

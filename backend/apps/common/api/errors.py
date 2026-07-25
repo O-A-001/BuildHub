@@ -63,6 +63,22 @@ class ErrorCode:
     FILE_TOO_LARGE = "file_too_large"
     FILE_TYPE_NOT_ALLOWED = "file_type_not_allowed"
 
+    # property inventory (Phase 2)
+    PROJECT_NOT_FOUND = "project_not_found"
+    BUILDING_NOT_FOUND = "building_not_found"
+    HIERARCHY_MISMATCH = "hierarchy_mismatch"
+    CROSS_TENANT_REFERENCE = "cross_tenant_reference"
+    DUPLICATE_UNIT = "duplicate_unit"
+    INVALID_STATUS_TRANSITION = "invalid_status_transition"
+    INVALID_PRICE = "invalid_price"
+    DISCOUNT_OUT_OF_RANGE = "discount_out_of_range"
+    BULK_LIMIT_EXCEEDED = "bulk_limit_exceeded"
+    IMPORT_INVALID_FILE = "import_invalid_file"
+    IMPORT_INVALID_HEADERS = "import_invalid_headers"
+    IMPORT_NOT_READY = "import_not_ready"
+    IMPORT_ALREADY_CONFIRMED = "import_already_confirmed"
+    MEDIA_UPLOAD_INVALID = "media_upload_invalid"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -104,4 +120,18 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.FILE_ACCESS_DENIED: 403,
     ErrorCode.FILE_TOO_LARGE: 413,
     ErrorCode.FILE_TYPE_NOT_ALLOWED: 415,
+    ErrorCode.PROJECT_NOT_FOUND: 404,
+    ErrorCode.BUILDING_NOT_FOUND: 404,
+    ErrorCode.HIERARCHY_MISMATCH: 400,
+    ErrorCode.CROSS_TENANT_REFERENCE: 400,
+    ErrorCode.DUPLICATE_UNIT: 409,
+    ErrorCode.INVALID_STATUS_TRANSITION: 409,
+    ErrorCode.INVALID_PRICE: 422,
+    ErrorCode.DISCOUNT_OUT_OF_RANGE: 422,
+    ErrorCode.BULK_LIMIT_EXCEEDED: 422,
+    ErrorCode.IMPORT_INVALID_FILE: 400,
+    ErrorCode.IMPORT_INVALID_HEADERS: 400,
+    ErrorCode.IMPORT_NOT_READY: 409,
+    ErrorCode.IMPORT_ALREADY_CONFIRMED: 409,
+    ErrorCode.MEDIA_UPLOAD_INVALID: 400,
 }
