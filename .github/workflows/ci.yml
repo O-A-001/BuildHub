@@ -75,14 +75,9 @@ jobs:
       - name: Unit tests
         run: npm run test
       - name: Component tests (React Testing Library)
-        # Агар harness ҳанӯз насб нашуда бошад, қадам сабз мемонад, вале
-        # набудани он ошкоро эълон мешавад — хато пинҳон карда намешавад.
-        run: |
-          if npm run --workspace=@buildhub/dashboard test:components --if-present 2>/dev/null | grep -q .; then
-            npm run --workspace=@buildhub/dashboard test:components
-          else
-            echo "::warning::component test harness not installed yet (test:components missing)"
-          fi
+        # `--if-present` танҳо script-и НАБУДАро мегузарад; агар он мавҷуд
+        # бошад ва тестҳо афтанд, қадам меафтад — хато пинҳон намешавад.
+        run: npm run --workspace=@buildhub/dashboard test:components --if-present
       - name: Type check
         run: npm run typecheck
       - name: Lint
