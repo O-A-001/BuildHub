@@ -115,10 +115,63 @@ try {
         -ContentType "multipart/form-data; boundary=$boundary" -Body $body
     Pass "import upload (status=$($job.status), valid=$($job.valid_rows))"
     if ($job.status -eq "validated" -and $job.valid_rows -gt 0) {
-        $done = Invoke-RestMethod -Uri "$base/unit-imports/$($job.id)/confirm/" -Method Post -Headers $h
-        Pass "import confirm (status=$($done.status), created=$($done.created_rows))"
+        Invoke-RestMethod -Uri "$base/unit-imports/$($job.id)/confirm/" -Method Post -Headers $h | Out-Null
+        # confirm only ENQUEUES a Celery task — poll until the worker finishes.
+        $done = $null
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 500
+            $done = Invoke-RestMethod -Uri "$base/unit-imports/$($job.id)/" -Headers $h -Method Get
+            if ($done.status -in @("completed", "failed", "cancelled")) { break }
+        }
+        if ($done.status -eq "completed" -and $done.created_rows -eq 2) {
+            Pass "import confirm (status=$($done.status), created=$($done.created_rows))"
+        } else {
+            Fail "import confirm did not complete (status=$($done.status), created=$($done.created_rows))"
+        }
     }
 } catch { Fail "import: $($_.Exception.Message)" }
+
+# --- histories --------------------------------------------------------------
+$sh = GetJson "status history" "$base/units/$($unit.id)/status-history/"
+if ($sh) {
+    if ($sh.count -ge 2) { Write-Host "        status history entries=$($sh.count)" }
+    else { Fail "status history should have >=2 entries, got $($sh.count)" }
+}
+$ph = GetJson "price history" "$base/units/$($unit.id)/price-history/"
+if ($ph -and $ph.count -lt 1) { Fail "price history is empty after a price change" }
+
+# --- optimistic locking (stale version must 409) ----------------------------
+try {
+    Invoke-RestMethod -Uri "$base/units/$($unit.id)/change-status/" -Method Post -Headers $hj `
+        -Body (@{ to_status = "booked"; expected_version = 1 } | ConvertTo-Json) | Out-Null
+    Fail "stale expected_version was accepted (expected 409)"
+} catch {
+    if ($_.Exception.Response.StatusCode.value__ -eq 409) { Pass "stale version -> 409 conflict" }
+    else { Fail "stale version: expected 409, got $($_.Exception.Response.StatusCode.value__)" }
+}
+
+# --- bulk preview + commit --------------------------------------------------
+$preview = PostJson "bulk-create preview" "$base/units/bulk-create/" @{
+    mode = "preview"; building = $building.id
+    items = @(@{ number = "301"; base_price = "111000.00" }, @{ number = "302"; base_price = "112000.00" })
+}
+if ($preview -and $preview.valid -ne $true) { Fail "bulk preview reported invalid rows" }
+$bulk = PostJson "bulk-create commit" "$base/units/bulk-create/" @{
+    mode = "commit"; building = $building.id
+    items = @(@{ number = "301"; base_price = "111000.00" }, @{ number = "302"; base_price = "112000.00" })
+}
+if ($bulk) {
+    if ($bulk.created_count -eq 2) { Write-Host "        bulk created=$($bulk.created_count)" }
+    else { Fail "bulk commit created $($bulk.created_count), expected 2" }
+}
+$bulkUpd = PostJson "bulk-update commit" "$base/units/bulk-update/" @{
+    mode = "commit"; filters = @{ building = $building.id }; changes = @{ sort_order = 5 }
+}
+if ($bulkUpd -and $bulkUpd.updated -lt 1) { Fail "bulk-update updated nothing" }
+
+# --- inventory stats reflect the new units ----------------------------------
+$stats2 = GetJson "inventory stats (after bulk)" "$base/inventory/stats/?building=$($building.id)"
+if ($stats2 -and $stats2.unit_count -lt 3) { Fail "stats did not pick up bulk-created units" }
 
 if ($fail -ne 0) { Write-Host "`nPHASE-2 SMOKE: FAIL"; exit 1 }
 Write-Host "`nPHASE-2 SMOKE: PASS"; exit 0
