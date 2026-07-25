@@ -33,6 +33,16 @@ const tg: Dict = {
   "error.rate_limited": "Хеле зиёд дархост; лутфан интизор шавед.",
   "error.validation_error": "Маълумот нодуруст аст.",
   "error.internal_error": "Хатои дохилӣ.",
+  "error.conflict": "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
+  "error.invalid_status_transition": "Ин тағйири ҳолат иҷозат дода намешавад.",
+  "error.duplicate_unit": "Объект бо ин рақам аллакай вуҷуд дорад.",
+  "error.hierarchy_mismatch": "Иерархия мувофиқ нест.",
+  "error.invalid_price": "Нарх нодуруст аст.",
+  "error.discount_out_of_range": "Тахфиф аз ҳудуди иҷозатдодашуда берун аст.",
+  "error.bulk_limit_exceeded": "Ҳадди амалиёти оммавӣ гузашт.",
+  "error.import_not_ready": "Воридот барои тасдиқ омода нест.",
+  "error.import_invalid_file": "Файли воридот нодуруст аст.",
+  "error.not_found": "Ёфт нашуд.",
 };
 
 const ru: Dict = {
@@ -61,6 +71,16 @@ const ru: Dict = {
   "error.rate_limited": "Слишком много запросов; подождите.",
   "error.validation_error": "Неверные данные.",
   "error.internal_error": "Внутренняя ошибка.",
+  "error.conflict": "Запись изменена другим пользователем. Обновите страницу.",
+  "error.invalid_status_transition": "Такой переход статуса запрещён.",
+  "error.duplicate_unit": "Объект с таким номером уже существует.",
+  "error.hierarchy_mismatch": "Несоответствие иерархии.",
+  "error.invalid_price": "Некорректная цена.",
+  "error.discount_out_of_range": "Скидка вне допустимого диапазона.",
+  "error.bulk_limit_exceeded": "Превышен лимит массовой операции.",
+  "error.import_not_ready": "Импорт не готов к подтверждению.",
+  "error.import_invalid_file": "Некорректный файл импорта.",
+  "error.not_found": "Не найдено.",
 };
 
 const DICTS: Record<Locale, Dict> = { tg, ru };

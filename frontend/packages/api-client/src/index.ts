@@ -61,6 +61,13 @@ export interface ClientOptions {
 export class ApiClient {
   constructor(private opts: ClientOptions) {}
 
+  /**
+   * In-flight refresh, shared by every concurrent 401. The backend rotates and
+   * blacklists refresh tokens, so parallel refreshes would invalidate each
+   * other and log the user out spuriously.
+   */
+  private refreshInFlight: Promise<boolean> | null = null;
+
   private async raw(path: string, init: RequestInit, retry = true): Promise<Response> {
     const { access } = this.opts.getTokens();
     const headers = new Headers(init.headers);
@@ -77,7 +84,16 @@ export class ApiClient {
     return res;
   }
 
-  private async tryRefresh(): Promise<boolean> {
+  private tryRefresh(): Promise<boolean> {
+    // Single-flight: concurrent callers await the same refresh.
+    if (this.refreshInFlight) return this.refreshInFlight;
+    this.refreshInFlight = this.doRefresh().finally(() => {
+      this.refreshInFlight = null;
+    });
+    return this.refreshInFlight;
+  }
+
+  private async doRefresh(): Promise<boolean> {
     const { refresh } = this.opts.getTokens();
     if (!refresh) return false;
     const res = await fetch(`${BASE}/auth/refresh/`, {
@@ -96,7 +112,29 @@ export class ApiClient {
 
   private async parse<T>(res: Response): Promise<T> {
     const text = await res.text();
-    const body = text ? JSON.parse(text) : null;
+    // A non-JSON body (proxy/gateway HTML, empty 502) must still surface as a
+    // typed ApiClientError rather than an opaque SyntaxError.
+    let body: any = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        if (!res.ok) {
+          throw new ApiClientError(res.status, {
+            code: "internal_error",
+            message: res.statusText || "Unexpected non-JSON response",
+            details: null,
+            request_id: res.headers.get("X-Request-ID") ?? "",
+          });
+        }
+        throw new ApiClientError(res.status, {
+          code: "internal_error",
+          message: "Malformed JSON response",
+          details: null,
+          request_id: res.headers.get("X-Request-ID") ?? "",
+        });
+      }
+    }
     if (!res.ok) {
       const err: ApiError = body?.error ?? {
         code: "internal_error",

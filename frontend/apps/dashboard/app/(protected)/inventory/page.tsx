@@ -31,6 +31,7 @@ export default function InventoryPage() {
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [buildingId, setBuildingId] = useState("");
   const [units, setUnits] = useState<Unit[]>([]);
+  const [unitTotal, setUnitTotal] = useState(0);
   const [board, setBoard] = useState<Chessboard | null>(null);
   const [stats, setStats] = useState<InventoryStats | null>(null);
   const [view, setView] = useState<"table" | "chess">("table");
@@ -50,9 +51,11 @@ export default function InventoryPage() {
   }, [client, fail]);
 
   useEffect(() => {
+    // Always clear the building selection when the project changes, otherwise
+    // the previous project's units/chessboard/stats stay on screen.
+    setBuildingId("");
     if (!projectId) {
       setBuildings([]);
-      setBuildingId("");
       return;
     }
     client.buildings({ project: projectId }).then((r) => setBuildings(r.results)).catch(fail);
@@ -61,13 +64,16 @@ export default function InventoryPage() {
   const loadBuilding = useCallback(
     (id: string) => {
       setError(null);
+      // page_size is capped server-side (200); keep the request within the cap
+      // and surface the total so a truncated table is never silently wrong.
       Promise.all([
-        client.units({ building: id, page_size: 500 }),
+        client.units({ building: id, page_size: 200 }),
         client.chessboard(id),
         client.inventoryStats({ building: id }),
       ])
         .then(([u, b, s]) => {
           setUnits(u.results);
+          setUnitTotal(u.count);
           setBoard(b);
           setStats(s);
         })
@@ -80,6 +86,7 @@ export default function InventoryPage() {
     if (buildingId) loadBuilding(buildingId);
     else {
       setUnits([]);
+      setUnitTotal(0);
       setBoard(null);
       setStats(null);
     }
@@ -161,6 +168,12 @@ export default function InventoryPage() {
       )}
 
       {buildingId && view === "chess" && board && <ChessboardView board={board} />}
+
+      {buildingId && view === "table" && unitTotal > units.length && (
+        <p className="muted">
+          {units.length} аз {unitTotal} объект нишон дода шуд (маҳдудияти саҳифа).
+        </p>
+      )}
 
       {buildingId && view === "table" && (
         <table>

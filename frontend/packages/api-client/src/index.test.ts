@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiClient, buildQuery } from "./index";
+import { ApiClient, ApiClientError, buildQuery } from "./index";
 
 describe("buildQuery", () => {
   it("returns empty string for no params", () => {
@@ -50,5 +50,44 @@ describe("ApiClient inventory endpoints", () => {
     const headers = calls[0].init?.headers as Headers;
     expect(headers.get("X-Company-ID")).toBe("c1");
     expect(headers.get("Authorization")).toBe("Bearer tok");
+  });
+});
+
+describe("ApiClient resilience (audit fixes)", () => {
+  it("single-flights concurrent refreshes after 401", async () => {
+    let refreshCalls = 0;
+    let unauthorized = true;
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes("/auth/refresh/")) {
+        refreshCalls += 1;
+        unauthorized = false;
+        return new Response(JSON.stringify({ access: "new", refresh: "new" }), { status: 200 });
+      }
+      if (unauthorized) return new Response(JSON.stringify({}), { status: 401 });
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    let tokens = { access: "old", refresh: "r1" };
+    const client = new ApiClient({
+      getTokens: () => tokens,
+      setTokens: (t) => {
+        tokens = t as typeof tokens;
+      },
+    });
+    // Three parallel calls all hit 401; only ONE refresh must be issued,
+    // otherwise rotation+blacklist would invalidate the others.
+    await Promise.all([client.projects(), client.buildings(), client.units()]);
+    expect(refreshCalls).toBe(1);
+  });
+
+  it("wraps a non-JSON error body in ApiClientError instead of SyntaxError", async () => {
+    global.fetch = vi.fn(
+      async () => new Response("<html>502 Bad Gateway</html>", { status: 502 })
+    ) as unknown as typeof fetch;
+    const client = new ApiClient({
+      getTokens: () => ({ access: "t", refresh: null }),
+      setTokens: () => {},
+    });
+    await expect(client.projects()).rejects.toBeInstanceOf(ApiClientError);
   });
 });

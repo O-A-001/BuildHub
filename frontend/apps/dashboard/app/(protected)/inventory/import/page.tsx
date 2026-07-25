@@ -39,7 +39,17 @@ function ImportInner() {
     setBusy(true);
     setError(null);
     try {
-      setJob(await client.confirmImport(job.id));
+      const dispatched = await client.confirmImport(job.id);
+      setJob(dispatched);
+      // Confirm only ENQUEUES a Celery task; poll until the worker finishes
+      // (with eager Celery it is already completed on the first read).
+      const terminal = ["completed", "failed", "cancelled"];
+      for (let i = 0; i < 30 && !terminal.includes(dispatched.status); i += 1) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const latest = await client.importJob(job.id);
+        setJob(latest);
+        if (terminal.includes(latest.status)) break;
+      }
     } catch (e) {
       fail(e);
     } finally {
