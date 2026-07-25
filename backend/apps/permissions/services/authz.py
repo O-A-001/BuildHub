@@ -22,10 +22,20 @@ def _active_role_codes(membership) -> set[str]:
     )
 
 
+def _active_system_role_codes(membership) -> set[str]:
+    """Codes of active SYSTEM roles only — the owner short-circuit must never
+    be triggerable by a company-created custom role that reuses the code."""
+    return set(
+        MembershipRole.objects.filter(
+            membership=membership, role__is_active=True, role__is_system=True
+        ).values_list("role__code", flat=True)
+    )
+
+
 def has_permission(membership, code: str) -> bool:
     if membership is None or not membership.is_active:
         return False
-    if OWNER_ROLE_CODE in _active_role_codes(membership):
+    if OWNER_ROLE_CODE in _active_system_role_codes(membership):
         return True
     return RolePermission.objects.filter(
         role__assignments__membership=membership,
@@ -43,7 +53,7 @@ def permission_codes(membership) -> list[str]:
     """All permission codes effectively granted to a membership (for the UI)."""
     if membership is None or not membership.is_active:
         return []
-    if OWNER_ROLE_CODE in _active_role_codes(membership):
+    if OWNER_ROLE_CODE in _active_system_role_codes(membership):
         from apps.permissions.constants import ALL_CODES
 
         return sorted(ALL_CODES)
@@ -88,13 +98,14 @@ def is_own_records_only(membership) -> bool:
 
 
 def is_owner(membership) -> bool:
-    return membership is not None and OWNER_ROLE_CODE in _active_role_codes(membership)
+    return membership is not None and OWNER_ROLE_CODE in _active_system_role_codes(membership)
 
 
 def active_owner_count(company) -> int:
     return (
         MembershipRole.objects.filter(
             role__code=OWNER_ROLE_CODE,
+            role__is_system=True,
             membership__company=company,
             membership__status="active",
             membership__deleted_at__isnull=True,
