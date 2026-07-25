@@ -1,0 +1,43 @@
+[project]
+name = "buildhub-backend"
+version = "0.1.0"
+description = "BuildHub — multi-tenant construction ERP SaaS (Phase 1 Foundation)"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "migrations", "*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ", "C4", "SIM", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # ambiguous unicode (Cyrillic content is intentional)
+    "RUF012",                        # mutable class default — DRF uses list/dict class attrs
+    "E501",                          # line length is owned by `ruff format`
+    "B905",                          # zip strict (py311 baseline)
+    "SIM105",                        # contextlib.suppress not always clearer
+    "SIM103",                        # explicit if/return can read clearer
+    "UP007", "UP038",                # PEP604 syntax preference, not required
+    "DJ012",                         # model inner-ordering is cosmetic
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "B011", "F841"]
+"**/tests/**" = ["S101", "B011", "F841"]
+"config/settings/*" = ["F403", "F405"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.mypy]
+python_version = "3.11"
+plugins = ["mypy_django_plugin.main"]
+ignore_missing_imports = true
+warn_unused_ignores = false
+disallow_untyped_defs = false
+check_untyped_defs = true
+exclude = ["migrations", ".venv"]
+
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
