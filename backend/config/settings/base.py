@@ -212,6 +212,12 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
     ],
 )
 
+# --- Cookie-ҳои аутентификатсия (refresh дар HttpOnly) ----------------------
+# `refresh` дар cookie-и HttpOnly нигоҳ дошта мешавад, бинобар ин браузер
+# бояд иҷозати фиристодани cookie-ро дошта бошад (CORS credentials).
+AUTH_COOKIE_SAMESITE = env("AUTH_COOKIE_SAMESITE", default="Lax")
+AUTH_COOKIE_DOMAIN = env("AUTH_COOKIE_DOMAIN", default="")
+
 # --- DRF --------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -277,7 +283,19 @@ TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
 
 # --- CORS / CSRF ------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
+# Cookie-и HttpOnly талаб мекунад, ки браузер credentials фиристад.
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "authorization",
+    "content-type",
+    "origin",
+    "user-agent",
+    "x-company-id",
+    "x-csrf-token",
+    "x-request-id",
+    "idempotency-key",
+]
 CSRF_TRUSTED_ORIGINS = env.list(
     "CSRF_TRUSTED_ORIGINS", default=["http://localhost:3000", "http://localhost:8000"]
 )

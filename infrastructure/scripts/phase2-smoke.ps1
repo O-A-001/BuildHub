@@ -1,4 +1,4 @@
-<#
+﻿<#
 BuildHub Phase-2 (Property Inventory) API smoke test — development only.
 
 Prereqs (demo tenant + inventory seeded):
@@ -84,14 +84,22 @@ $unit = PostJson "create unit" "$base/units/" @{
 if (-not $unit) { Write-Host "`nPHASE-2 SMOKE: FAIL"; exit 1 }
 
 # --- status transition (draft -> available -> reserved) ---------------------
-$s1 = PostJson "change-status draft->available" "$base/units/$($unit.id)/change-status/" @{ to_status = "available" }
+# `expected_version` ҳатмист (optimistic locking) — version-и ҷорӣ фиристода мешавад.
+$s1 = PostJson "change-status draft->available" "$base/units/$($unit.id)/change-status/" @{
+    to_status = "available"; expected_version = $unit.row_version
+}
 if ($s1) {
-    $s2 = PostJson "change-status available->reserved" "$base/units/$($unit.id)/change-status/" @{ to_status = "reserved" }
-    if ($s2) { Write-Host "        unit status=$($s2.status)" }
+    $s2 = PostJson "change-status available->reserved" "$base/units/$($unit.id)/change-status/" @{
+        to_status = "reserved"; expected_version = $s1.row_version
+    }
+    if ($s2) { Write-Host "        unit status=$($s2.status)"; $unit = $s2 }
 }
 
 # --- price change -----------------------------------------------------------
-$p = PostJson "change-price" "$base/units/$($unit.id)/change-price/" @{ base_price = "320000.00"; discount_percent = "5.00" }
+$p = PostJson "change-price" "$base/units/$($unit.id)/change-price/" @{
+    base_price = "320000.00"; discount_percent = "5.00"; expected_version = $unit.row_version
+}
+if ($p) { $unit = $p }
 if ($p) { Write-Host "        current_price=$($p.current_price)" }
 
 # --- chessboard + stats -----------------------------------------------------
@@ -143,7 +151,7 @@ if ($ph -and $ph.count -lt 1) { Fail "price history is empty after a price chang
 # --- optimistic locking (stale version must 409) ----------------------------
 try {
     Invoke-RestMethod -Uri "$base/units/$($unit.id)/change-status/" -Method Post -Headers $hj `
-        -Body (@{ to_status = "booked"; expected_version = 1 } | ConvertTo-Json) | Out-Null
+        -Body (@{ to_status = "booked"; expected_version = 99999 } | ConvertTo-Json) | Out-Null
     Fail "stale expected_version was accepted (expected 409)"
 } catch {
     if ($_.Exception.Response.StatusCode.value__ -eq 409) { Pass "stale version -> 409 conflict" }
@@ -168,6 +176,13 @@ $bulkUpd = PostJson "bulk-update commit" "$base/units/bulk-update/" @{
     mode = "commit"; filters = @{ building = $building.id }; changes = @{ sort_order = 5 }
 }
 if ($bulkUpd -and $bulkUpd.updated -lt 1) { Fail "bulk-update updated nothing" }
+
+# --- allowed actions (backend манбаи ҳақиқат) --------------------------------
+$actions = GetJson "allowed-actions" "$base/units/$($unit.id)/allowed-actions/"
+if ($actions) {
+    Write-Host "        actions=$($actions.actions -join ',') transitions=$($actions.allowed_status_transitions.Count)"
+    if (-not $actions.actions) { Fail "allowed-actions рӯйхати холӣ баргардонд" }
+}
 
 # --- inventory stats reflect the new units ----------------------------------
 $stats2 = GetJson "inventory stats (after bulk)" "$base/inventory/stats/?building=$($building.id)"

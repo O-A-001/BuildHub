@@ -9,10 +9,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.serializers import UserSerializer
+from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.permissions.services import authz
 
-from . import services
+from . import cookies, services
 from .serializers import (
     ChangePasswordSerializer,
     CompanyListResponseSerializer,
@@ -74,14 +75,19 @@ class LoginView(APIView):
             totp_code=data.validated_data.get("totp_code") or None,
             request=request,
         )
-        return Response(
+        # `refresh` акнун дар cookie-и HttpOnly меравад, на дар бадан:
+        # JavaScript ба он дастрасӣ надорад, бинобар ин XSS онро дузда
+        # наметавонад. `access` танҳо дар хотираи вкладка мемонад.
+        response = Response(
             {
                 "access": access,
-                "refresh": refresh,
                 "user": UserSerializer(user).data,
                 "companies": _companies_payload(user),
             }
         )
+        csrf_token = cookies.set_auth_cookies(response, refresh)
+        response.data["csrf_token"] = csrf_token
+        return response
 
 
 class RefreshView(APIView):
@@ -95,10 +101,20 @@ class RefreshView(APIView):
         responses={200: TokenPairResponseSerializer},
     )
     def post(self, request):
-        data = RefreshSerializer(data=request.data)
-        data.is_valid(raise_exception=True)
-        access, refresh = services.rotate_refresh(data.validated_data["refresh"], request=request)
-        return Response({"access": access, "refresh": refresh})
+        """Токенҳоро нав мекунад; refresh аз cookie гирифта мешавад.
+
+        Азбаски cookie-ро браузер худкор мефиристад, ин ҷо ҳимояи CSRF
+        (double-submit) ҳатмист.
+        """
+        cookies.enforce_csrf(request)
+        raw_refresh = cookies.read_refresh_token(request)
+        if not raw_refresh:
+            raise err.AuthenticationRequired("Refresh-токен ёфт нашуд.")
+        access, refresh = services.rotate_refresh(raw_refresh, request=request)
+        response = Response({"access": access})
+        csrf_token = cookies.set_auth_cookies(response, refresh)
+        response.data["csrf_token"] = csrf_token
+        return response
 
 
 class LogoutView(APIView):
@@ -111,10 +127,13 @@ class LogoutView(APIView):
         responses={204: None},
     )
     def post(self, request):
+        """Хуруҷ: сессия бекор ва cookie-ҳои аутентификатсия тоза мешаванд."""
         session_id = request.auth.get("session_id") if request.auth else None
         if session_id:
             services.logout(session_id, user=request.user, request=request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        cookies.clear_auth_cookies(response)
+        return response
 
 
 class LogoutAllView(APIView):
