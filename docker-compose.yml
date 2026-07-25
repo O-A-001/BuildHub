@@ -92,6 +92,9 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.20
+    # Танҳо барои муҳити development. Дар production ин сервис умуман сар
+    # намешавад (profile фаъол намегардад).
+    profiles: ["dev"]
     ports:
       - "127.0.0.1:${BUILDHUB_MAILPIT_UI_PORT:-8026}:8025"
       - "127.0.0.1:${BUILDHUB_MAILPIT_SMTP_PORT:-1026}:1025"

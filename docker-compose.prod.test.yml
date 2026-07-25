@@ -1,0 +1,66 @@
+# Санҷиши ЯКҶОЯИ production дар муҳити ҷудогона.
+#
+# Ҳадаф: исбот кардани он ки stack-и production воқеан бархоста, кор мекунад —
+# на танҳо `config` эътибор дорад. Порт, шабака ва volume-ҳои алоҳида истифода
+# мешаванд, бинобар ин stack-и development ламс намешавад.
+#
+# Истифода (аз docker-compose.prod.yml мерос мегирад):
+#   docker compose -p buildhub-prodtest \
+#     -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml \
+#     up -d
+#
+# ЭЗОҲ: MinIO console дар production дастрас нест; Mailpit тавассути profile
+# сар намешавад; DB/Redis порти host надоранд.
+
+services:
+  postgres:
+    # Volume-и алоҳида: маълумоти dev ҳеҷ гоҳ ламс намешавад.
+    volumes:
+      - prodtest_postgres:/var/lib/postgresql/data
+
+  redis:
+    volumes:
+      - prodtest_redis:/data
+
+  minio:
+    volumes:
+      - prodtest_minio:/data
+
+  backend:
+    # МУҲИМ: `env_file`-и сервис аз `--env-file` бартарӣ дорад, бинобар ин
+    # барои санҷиши production файли алоҳида лозим аст — вагарна secret-и dev
+    # бор мешавад ва guard-и production дуруст онро рад мекунад.
+    env_file: [.env.prodtest]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      RUN_MIGRATIONS: "1"
+      SEED_ON_START: "0"
+      COLLECTSTATIC: "1"
+      # Дар санҷиш TLS дар канор (edge) хотима намеёбад, бинобар ин
+      # redirect-и SSL хомӯш аст; cookie-ҳои secure ва HSTS санҷида мешаванд.
+      SECURE_SSL_REDIRECT: "False"
+
+  celery-worker:
+    env_file: [.env.prodtest]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      RUN_MIGRATIONS: "0"
+
+  celery-beat:
+    env_file: [.env.prodtest]
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      RUN_MIGRATIONS: "0"
+
+  nginx:
+    # Порти дигар, то бо stack-и development бархӯрд накунад.
+    # `!override` ҳатмист: Compose рӯйхати port-ҳоро MERGE мекунад (порти
+    # 8081-и файли асосӣ боқӣ мемонад ва бархӯрд мешавад), ва `!reset` онро
+    # тамоман нест мекунад. `!override` маҳз ивазкунӣ медиҳад.
+    ports: !override
+      - "127.0.0.1:${BUILDHUB_PRODTEST_PORT:-8091}:80"
+
+volumes:
+  prodtest_postgres:
+  prodtest_redis:
+  prodtest_minio:
