@@ -1,3 +1,4 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
@@ -5,6 +6,7 @@ from .views import (
     BuildingViewSet,
     EntranceViewSet,
     FloorViewSet,
+    InventoryStatsView,
     UnitTypeViewSet,
     UnitViewSet,
 )
@@ -17,4 +19,7 @@ router.register("floors", FloorViewSet, basename="floor")
 router.register("units", UnitViewSet, basename="unit")
 router.register("unit-types", UnitTypeViewSet, basename="unit-type")
 
-urlpatterns = [*router.urls]
+urlpatterns = [
+    path("inventory/stats/", InventoryStatsView.as_view(), name="inventory-stats"),
+    *router.urls,
+]

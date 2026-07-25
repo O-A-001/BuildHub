@@ -6,12 +6,15 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.projects.models import Project
 
-from . import services
+from . import analytics, services
 from .models import Block, Building, Entrance, Floor, Unit, UnitType
 from .serializers import (
     BlockSerializer,
@@ -48,6 +51,7 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "partial_update": "building.update",
         "archive": "building.archive",
         "restore": "building.restore",
+        "chessboard": "unit.view",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ["project", "status", "construction_type", "is_active"]
@@ -117,6 +121,18 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         )
         self._record("restored", building, severity="notice")
         return Response(BuildingSerializer(building).data)
+
+    @extend_schema(tags=["buildings"], responses=None)
+    @action(detail=True, methods=["get"])
+    def chessboard(self, request, pk=None):
+        building = self.get_object()
+        data = analytics.building_chessboard(
+            request.company,
+            building,
+            entrance_id=request.query_params.get("entrance") or None,
+            block_id=request.query_params.get("block") or None,
+        )
+        return Response(data)
 
 
 class _StructureViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -408,14 +424,33 @@ class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         # Global types can't be edited by a tenant.
         if serializer.instance.company_id is None:
-            from apps.common import exceptions as err
-
             raise err.PermissionDenied("Навъи глобалиро тағйир додан мумкин нест.")
         serializer.save()
 
     def perform_destroy(self, instance):
         if instance.company_id is None:
-            from apps.common import exceptions as err
-
             raise err.PermissionDenied("Навъи глобалиро ҳазф кардан мумкин нест.")
         instance.delete()
+
+
+class InventoryStatsView(APIView):
+    """Aggregate inventory metrics, optionally scoped by project or building."""
+
+    permission_classes = [HasPermission]
+    required_permission = "inventory_stats.view"
+
+    @extend_schema(tags=["inventory"], responses=None)
+    def get(self, request):
+        project = self._resolve(Project, request.query_params.get("project"), request.company)
+        building = self._resolve(Building, request.query_params.get("building"), request.company)
+        data = analytics.inventory_stats(request.company, project=project, building=building)
+        return Response(data)
+
+    @staticmethod
+    def _resolve(model, raw_id, company):
+        if not raw_id:
+            return None
+        obj = model.objects.for_company(company).filter(pk=raw_id).first()
+        if obj is None:
+            raise err.NotFound()
+        return obj
