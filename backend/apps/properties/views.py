@@ -11,6 +11,7 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 
+from . import services
 from .models import Block, Building, Entrance, Floor, Unit, UnitType
 from .serializers import (
     BlockSerializer,
@@ -18,12 +19,16 @@ from .serializers import (
     BuildingListSerializer,
     BuildingSerializer,
     BuildingWriteSerializer,
+    ChangePriceSerializer,
+    ChangeStatusSerializer,
     EntranceSerializer,
     EntranceWriteSerializer,
     FloorSerializer,
     FloorWriteSerializer,
     UnitListSerializer,
+    UnitPriceHistorySerializer,
     UnitSerializer,
+    UnitStatusHistorySerializer,
     UnitTypeSerializer,
     UnitTypeWriteSerializer,
     UnitWriteSerializer,
@@ -214,6 +219,10 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "partial_update": "unit.update",
         "archive": "unit.archive",
         "restore": "unit.restore",
+        "change_status": "unit.change_status",
+        "change_price": "unit.change_price",
+        "status_history": "unit_status_history.view",
+        "price_history": "unit_price_history.view",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = [
@@ -293,6 +302,75 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         )
         self._record("restored", unit, severity="notice")
         return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=ChangeStatusSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"], url_path="change-status")
+    def change_status(self, request, pk=None):
+        unit = self.get_object()
+        payload = ChangeStatusSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        self.check_optimistic_version(unit)
+        before = {"status": unit.status}
+        unit, _history = services.change_unit_status(
+            unit,
+            to_status=payload.validated_data["to_status"],
+            actor=request.user,
+            reason=payload.validated_data.get("reason", ""),
+        )
+        self._record(
+            "status_changed",
+            unit,
+            old=before,
+            new={"status": unit.status},
+            severity="notice",
+            reason=payload.validated_data.get("reason", ""),
+        )
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=ChangePriceSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"], url_path="change-price")
+    def change_price(self, request, pk=None):
+        unit = self.get_object()
+        payload = ChangePriceSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        self.check_optimistic_version(unit)
+        before = {"base_price": str(unit.base_price), "current_price": str(unit.current_price)}
+        data = payload.validated_data
+        unit, _history = services.change_unit_price(
+            unit,
+            base_price=data.get("base_price"),
+            price_per_m2=data.get("price_per_m2"),
+            discount_percent=data.get("discount_percent"),
+            actor=request.user,
+            reason=data.get("reason", ""),
+        )
+        self._record(
+            "price_changed",
+            unit,
+            old=before,
+            new={"base_price": str(unit.base_price), "current_price": str(unit.current_price)},
+            severity="notice",
+            reason=data.get("reason", ""),
+        )
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], responses=UnitStatusHistorySerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="status-history")
+    def status_history(self, request, pk=None):
+        unit = self.get_object()
+        qs = unit.status_history.for_company(request.company).order_by("-created_at")
+        page = self.paginate_queryset(qs)
+        serializer = UnitStatusHistorySerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @extend_schema(tags=["units"], responses=UnitPriceHistorySerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="price-history")
+    def price_history(self, request, pk=None):
+        unit = self.get_object()
+        qs = unit.price_history.for_company(request.company).order_by("-created_at")
+        page = self.paginate_queryset(qs)
+        serializer = UnitPriceHistorySerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
 
 
 class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):

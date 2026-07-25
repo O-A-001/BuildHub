@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from .models import Block, Building, Entrance, Floor, Unit, UnitType
+from .models import (
+    Block,
+    Building,
+    Entrance,
+    Floor,
+    Unit,
+    UnitPriceHistory,
+    UnitStatusHistory,
+    UnitType,
+)
 
 
 @admin.register(Building)
@@ -54,6 +63,21 @@ class UnitAdmin(admin.ModelAdmin):
         "updated_by",
     ]
     readonly_fields = ["id", "row_version", "created_at", "updated_at", "archived_at"]
+
+
+@admin.register(UnitStatusHistory)
+class UnitStatusHistoryAdmin(admin.ModelAdmin):
+    list_display = ["unit", "from_status", "to_status", "changed_by", "created_at"]
+    list_filter = ["to_status"]
+    raw_id_fields = ["company", "unit", "changed_by"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+
+
+@admin.register(UnitPriceHistory)
+class UnitPriceHistoryAdmin(admin.ModelAdmin):
+    list_display = ["unit", "old_current_price", "new_current_price", "changed_by", "created_at"]
+    raw_id_fields = ["company", "unit", "changed_by"]
+    readonly_fields = ["id", "created_at", "updated_at"]
 
 
 @admin.register(UnitType)

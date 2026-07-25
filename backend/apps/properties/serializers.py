@@ -7,7 +7,16 @@ from apps.common.serializers import TenantPrimaryKeyRelatedField
 from apps.projects.models import Project
 
 from . import services
-from .models import Block, Building, Entrance, Floor, Unit, UnitType
+from .models import (
+    Block,
+    Building,
+    Entrance,
+    Floor,
+    Unit,
+    UnitPriceHistory,
+    UnitStatusHistory,
+    UnitType,
+)
 
 
 def _company(context):
@@ -474,3 +483,66 @@ class UnitWriteSerializer(serializers.ModelSerializer):
                 validated_data.get("base_price"), validated_data.get("discount_percent")
             )
         return super().create(validated_data)
+
+
+# --- Unit status / price change (Phase 2C) ----------------------------------
+class ChangeStatusSerializer(serializers.Serializer):
+    to_status = serializers.ChoiceField(choices=Unit.Status.choices)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField(required=False)
+
+
+class ChangePriceSerializer(serializers.Serializer):
+    base_price = serializers.DecimalField(
+        max_digits=16, decimal_places=2, required=False, allow_null=True
+    )
+    price_per_m2 = serializers.DecimalField(
+        max_digits=14, decimal_places=2, required=False, allow_null=True
+    )
+    discount_percent = serializers.DecimalField(
+        max_digits=5, decimal_places=2, required=False, allow_null=True
+    )
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField(required=False)
+
+    def validate(self, attrs):
+        if all(attrs.get(f) is None for f in ("base_price", "price_per_m2", "discount_percent")):
+            raise serializers.ValidationError(
+                "Ҳадди ақал яке аз base_price, price_per_m2 ё discount_percent лозим аст."
+            )
+        return attrs
+
+
+class UnitStatusHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UnitStatusHistory
+        fields = [
+            "id",
+            "unit",
+            "from_status",
+            "to_status",
+            "reason",
+            "changed_by",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class UnitPriceHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UnitPriceHistory
+        fields = [
+            "id",
+            "unit",
+            "currency",
+            "old_base_price",
+            "new_base_price",
+            "old_current_price",
+            "new_current_price",
+            "price_per_m2",
+            "discount_percent",
+            "reason",
+            "changed_by",
+            "created_at",
+        ]
+        read_only_fields = fields

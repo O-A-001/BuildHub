@@ -120,3 +120,144 @@ def assert_unit_number_unique(company, *, building, number, exclude_pk=None) -> 
         raise err.DuplicateUnit(
             details={"reason": "duplicate", "field": "number", "number": number},
         )
+
+
+# --- Status transitions (Phase 2C) ------------------------------------------
+# Archive/unarchive go through the dedicated archive/restore endpoints, so
+# ``archived`` is never a change_status source or target here.
+def _status_transitions() -> dict[str, set[str]]:
+    from .models import Unit
+
+    s = Unit.Status
+    return {
+        s.DRAFT: {s.AVAILABLE, s.UNAVAILABLE, s.BLOCKED},
+        s.AVAILABLE: {s.RESERVED, s.BOOKED, s.BLOCKED, s.UNAVAILABLE},
+        s.RESERVED: {s.AVAILABLE, s.BOOKED, s.BLOCKED},
+        s.BOOKED: {s.SOLD, s.RESERVED, s.AVAILABLE},
+        s.SOLD: {s.AVAILABLE},
+        s.BLOCKED: {s.AVAILABLE, s.UNAVAILABLE},
+        s.UNAVAILABLE: {s.AVAILABLE, s.DRAFT},
+        s.ARCHIVED: set(),
+    }
+
+
+def allowed_status_targets(current: str) -> set[str]:
+    return _status_transitions().get(current, set())
+
+
+def change_unit_status(unit, *, to_status: str, actor=None, reason: str = ""):
+    """Transition a unit's status, appending a UnitStatusHistory row.
+
+    Raises InvalidStatusTransition (409) for a disallowed move (including a
+    no-op to the same status). Bumps row_version for optimistic concurrency.
+    """
+    from django.db import transaction
+
+    from .models import UnitStatusHistory
+
+    current = unit.status
+    if to_status not in allowed_status_targets(current):
+        raise err.InvalidStatusTransition(
+            details={
+                "from": current,
+                "to": to_status,
+                "allowed": sorted(allowed_status_targets(current)),
+            }
+        )
+    with transaction.atomic():
+        unit.status = to_status
+        unit.updated_by = actor
+        unit.row_version += 1
+        unit.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+        history = UnitStatusHistory.objects.create(
+            company=unit.company,
+            unit=unit,
+            from_status=current,
+            to_status=to_status,
+            reason=reason or "",
+            changed_by=actor,
+        )
+    return unit, history
+
+
+# --- Pricing (Phase 2C) -----------------------------------------------------
+def _validate_price(value, field: str):
+    if value is None:
+        return None
+    price = Decimal(value)
+    if price < 0:
+        raise err.InvalidPrice(details={"field": field, "reason": "negative"})
+    return price
+
+
+def change_unit_price(
+    unit,
+    *,
+    base_price=None,
+    price_per_m2=None,
+    discount_percent=None,
+    actor=None,
+    reason: str = "",
+):
+    """Change a unit's price, appending a UnitPriceHistory row.
+
+    At least one of base_price/price_per_m2/discount_percent must be provided.
+    Money stays Decimal; current_price is recomputed from base and discount.
+    """
+    from django.db import transaction
+
+    from .models import UnitPriceHistory
+
+    if base_price is None and price_per_m2 is None and discount_percent is None:
+        raise err.ValidationError(
+            "Ҳадди ақал як майдони нарх лозим аст.",
+            details={"fields": ["base_price", "price_per_m2", "discount_percent"]},
+        )
+
+    new_base = unit.base_price if base_price is None else _validate_price(base_price, "base_price")
+    new_ppm = (
+        unit.price_per_m2 if price_per_m2 is None else _validate_price(price_per_m2, "price_per_m2")
+    )
+    if discount_percent is None:
+        new_discount = unit.discount_percent or Decimal(0)
+    else:
+        new_discount = Decimal(discount_percent)
+    if new_discount < 0 or new_discount > 100:
+        raise err.DiscountOutOfRange(details={"discount_percent": str(new_discount)})
+
+    old_base = unit.base_price
+    old_current = unit.current_price
+    new_current = effective_price(new_base, new_discount)
+
+    with transaction.atomic():
+        unit.base_price = new_base
+        unit.price_per_m2 = new_ppm
+        unit.discount_percent = new_discount
+        unit.current_price = new_current
+        unit.updated_by = actor
+        unit.row_version += 1
+        unit.save(
+            update_fields=[
+                "base_price",
+                "price_per_m2",
+                "discount_percent",
+                "current_price",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        history = UnitPriceHistory.objects.create(
+            company=unit.company,
+            unit=unit,
+            currency=unit.currency,
+            old_base_price=old_base,
+            new_base_price=new_base,
+            old_current_price=old_current,
+            new_current_price=new_current,
+            price_per_m2=new_ppm,
+            discount_percent=new_discount,
+            reason=reason or "",
+            changed_by=actor,
+        )
+    return unit, history

@@ -8,6 +8,7 @@ best-effort DB unique for the fully-populated case.
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db import models
 
 from apps.common.domain import InventoryModel
@@ -328,3 +329,54 @@ class Unit(InventoryModel):
 
     def __str__(self) -> str:
         return f"unit {self.number}@{self.building_id}"
+
+
+class UnitStatusHistory(TenantOwnedModel):
+    """Append-only record of every unit status transition (Phase 2C)."""
+
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="status_history")
+    from_status = models.CharField(max_length=20, blank=True, default="")
+    to_status = models.CharField(max_length=20)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_unit_status_history"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["company", "unit"]),
+            models.Index(fields=["unit", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.unit_id}: {self.from_status}->{self.to_status}"
+
+
+class UnitPriceHistory(TenantOwnedModel):
+    """Append-only record of every unit price change (Phase 2C). Money is Decimal."""
+
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="price_history")
+    currency = models.CharField(max_length=3, default="TJS")
+    old_base_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    new_base_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    old_current_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    new_current_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    price_per_m2 = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_unit_price_history"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["company", "unit"]),
+            models.Index(fields=["unit", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.unit_id}: {self.old_current_price}->{self.new_current_price}"
