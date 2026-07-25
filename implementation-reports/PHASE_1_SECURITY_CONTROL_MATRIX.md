@@ -1,6 +1,6 @@
 # PHASE 1 — SECURITY CONTROL MATRIX
 
-> Санаи: 2026-07-25. Ин матрица таҳдидҳои [08-security/threat-model.md](../08-security/threat-model.md)-ро ба контроли воқеии код ва тест мепайвандад. Ҳолат: **Implemented** / **Partial** / **Deferred**.
+> Санаи: 2026-07-25. Ин матрица таҳдидҳои [08-security/threat-model.md](../archi/08-security/threat-model.md)-ро ба контроли воқеии код ва тест мепайвандад. Ҳолат: **Implemented** / **Partial** / **Deferred**.
 
 | # | Threat | Severity | Control | Code location | Test | Status | Remaining risk |
 |---|---|---|---|---|---|---|---|

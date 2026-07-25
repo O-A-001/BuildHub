@@ -1,6 +1,6 @@
 # BuildHub — Implementation Guide (Phase 1 Foundation)
 
-Ин ҳуҷҷат тарзи роҳандозӣ, ичро ва санҷиши **Phase 1 (Foundation)**-ро тавзеҳ медиҳад. Меъморӣ → [ARCHITECTURE_INDEX.md](ARCHITECTURE_INDEX.md); ҳисоботи иҷро → [implementation-reports/](implementation-reports/).
+Ин ҳуҷҷат тарзи роҳандозӣ, ичро ва санҷиши **Phase 1 (Foundation)**-ро тавзеҳ медиҳад. Меъморӣ → [ARCHITECTURE_INDEX.md](archi/ARCHITECTURE_INDEX.md); ҳисоботи иҷро → [implementation-reports/](implementation-reports/).
 
 > **Ҳолат:** Phase 1 backend **runnable + tested** (57 backend tests сабз, tenant-isolation/RBAC/auth/audit фаъол). Frontend — dashboard-и коркунанда + 3 shell. Ин foundation аст; модулҳои бизнес (CRM/Unit/Booking/Contract/Payment) дар Phase 2+ сохта мешаванд.
 

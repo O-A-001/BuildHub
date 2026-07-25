@@ -82,4 +82,4 @@ SQLite барои тест (dual-DB parity); User=staff бо email (customer por
 **Ҳа.** Foundation барои модулҳои бизнес омода аст: `TenantOwnedModel`, RBAC, audit, idempotency, error envelope, storage, events/WS ҳама ҷой доранд. Модели Property (Project→Unit) метавонад рост болои ин сохта шавад.
 
 ## 19. Қадами якуми Phase 2
-**Property inventory:** app-и `projects` + `properties` (Project→Building→Block→Entrance→Floor→Unit) ҳамчун `TenantOwnedModel` бо `VersionedModel` (optimistic lock барои нарх/статус), permission codes `project.*`/`unit.*` (илова ба `permissions/constants.py`), Chessboard read API + caching. Ниг. [12-roadmap/phase-2-properties.md](../12-roadmap/phase-2-properties.md).
+**Property inventory:** app-и `projects` + `properties` (Project→Building→Block→Entrance→Floor→Unit) ҳамчун `TenantOwnedModel` бо `VersionedModel` (optimistic lock барои нарх/статус), permission codes `project.*`/`unit.*` (илова ба `permissions/constants.py`), Chessboard read API + caching. Ниг. [12-roadmap/phase-2-properties.md](../archi/12-roadmap/phase-2-properties.md).

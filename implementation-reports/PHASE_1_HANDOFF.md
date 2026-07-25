@@ -89,7 +89,7 @@ cd frontend && npm run test && npm run typecheck && npm run lint && npm run buil
 ## 10. Rollback / recovery notes
 - Migrations forward-only; барои rollback-и dev: `manage.py migrate <app> <prev>` ё DB-ро аз нав созед (SQLite: `rm db.sqlite3 && migrate`).
 - Ҳеҷ секрет дар repo нест (`.gitignore`); `.env` локалист.
-- Backup/restore-и Postgres → [../10-infrastructure/backup-restore.md](../10-infrastructure/backup-restore.md) (сиёсат; drill дар ops phase).
+- Backup/restore-и Postgres → [../10-infrastructure/backup-restore.md](../archi/10-infrastructure/backup-restore.md) (сиёсат; drill дар ops phase).
 
 ## 11. Commit plan (амалишуда дар `feat/phase-1-foundation`)
 `chore: tooling` → `feat: config/settings` → `feat: common foundation` → `feat: custom user + auth` →

@@ -1,6 +1,6 @@
 # PHASE 1 — OPEN QUESTIONS (implementation-level)
 
-> Ин рӯйхати саволҳои кушоди **сатҳи implementation**-и Phase 1 аст. Саволҳои архитектурӣ → [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md).
+> Ин рӯйхати саволҳои кушоди **сатҳи implementation**-и Phase 1 аст. Саволҳои архитектурӣ → [../OPEN_QUESTIONS.md](../archi/OPEN_QUESTIONS.md).
 
 | ID | Савол | Таъсир | Тасмими муваққатӣ дар Phase 1 | Кӣ ҳал мекунад |
 |---|---|---|---|---|
@@ -18,4 +18,4 @@
 | Q-IMPL-03 | Frontend: кай ба npm workspaces + 4 app-и пурра гузарем? | frontend scope | dashboard коркунанда; 3 shell минималӣ; пурра дар Phase 2+ | Frontend |
 | Q-IMPL-04 | Refresh token дар localStorage vs httpOnly cookie? | XSS surface | Phase 1: localStorage (SPA); cookie-based бознигарӣ агар лозим | Security + Frontend |
 
-Ҳангоми ҳал: ба [../DECISIONS.md](../DECISIONS.md)/ADR кӯчонда, ин ҷо `answered` гузошта мешавад.
+Ҳангоми ҳал: ба [../DECISIONS.md](../archi/DECISIONS.md)/ADR кӯчонда, ин ҷо `answered` гузошта мешавад.
