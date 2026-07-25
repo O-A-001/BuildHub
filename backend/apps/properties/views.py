@@ -18,7 +18,7 @@ from apps.common.permissions_drf import HasPermission
 from apps.files import services as file_services
 from apps.projects.models import Project
 
-from . import analytics, bulk, import_units, services, tasks
+from . import analytics, bulk, events, import_units, services, tasks
 from .models import (
     Block,
     Building,
@@ -299,6 +299,22 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
             return UnitWriteSerializer
         return UnitSerializer
 
+    def _broadcast(self, event, unit, **extra):
+        events.broadcast_inventory(
+            self.request.company.id,
+            event,
+            {
+                "unit_id": str(unit.id),
+                "building_id": str(unit.building_id),
+                "status": unit.status,
+                **extra,
+            },
+        )
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        self._broadcast("unit.created", serializer.instance)
+
     @extend_schema(tags=["units"], request=None, responses=UnitSerializer)
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
@@ -366,6 +382,7 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
             severity="notice",
             reason=payload.validated_data.get("reason", ""),
         )
+        self._broadcast("unit.status_changed", unit, from_status=before["status"])
         return Response(UnitSerializer(unit).data)
 
     @extend_schema(tags=["units"], request=ChangePriceSerializer, responses=UnitSerializer)
@@ -392,6 +409,11 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
             new={"base_price": str(unit.base_price), "current_price": str(unit.current_price)},
             severity="notice",
             reason=data.get("reason", ""),
+        )
+        self._broadcast(
+            "unit.price_changed",
+            unit,
+            current_price=None if unit.current_price is None else str(unit.current_price),
         )
         return Response(UnitSerializer(unit).data)
 
@@ -436,6 +458,11 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
                 new={"created_count": result["created_count"]},
                 severity="notice",
             )
+            events.broadcast_inventory(
+                request.company.id,
+                "unit.bulk_changed",
+                {"op": "create", "count": result["created_count"]},
+            )
             return Response(result, status=201)
         status_code = 422 if commit else 200
         return Response(result, status=status_code)
@@ -465,6 +492,11 @@ class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
                 self._pseudo([]),
                 new={"updated": result["updated"], "changes": result["changes"]},
                 severity="notice",
+            )
+            events.broadcast_inventory(
+                request.company.id,
+                "unit.bulk_changed",
+                {"op": "update", "count": result["updated"]},
             )
             return Response(result, status=200)
         status_code = 422 if commit else 200
