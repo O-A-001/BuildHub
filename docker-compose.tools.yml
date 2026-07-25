@@ -1,0 +1,15 @@
+# Optional overlay exposing internal datastores to the host for local DB/Redis
+# tooling ONLY. Do not use in shared/untrusted environments.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.tools.yml up -d
+#
+# Note: these services live on the internal network; this overlay attaches them
+# to the public network so their published ports are reachable from 127.0.0.1.
+services:
+  postgres:
+    networks: [internal, public]
+    ports:
+      - "127.0.0.1:${BUILDHUB_POSTGRES_PORT:-5433}:5432"
+  redis:
+    networks: [internal, public]
+    ports:
+      - "127.0.0.1:${BUILDHUB_REDIS_PORT:-6380}:6379"

@@ -1,0 +1,224 @@
+"""Membership & invitation services (invite, accept, suspend, activate, revoke)."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.audit import services as audit
+from apps.common import exceptions as err
+from apps.common.utils import (
+    generate_token,
+    hash_token,
+    normalize_email,
+    normalize_phone,
+)
+from apps.permissions.services import assign_role, authz, create_default_scope
+
+from .models import Invitation, Membership
+
+
+@transaction.atomic
+def create_invitation(
+    company,
+    *,
+    invited_by,
+    channel: str = Invitation.Channel.EMAIL,
+    email: str = "",
+    phone: str = "",
+    roles: list[str] | None = None,
+    scopes: list[dict] | None = None,
+    ttl_hours: int = 72,
+    request=None,
+) -> tuple[Invitation, str]:
+    if channel == Invitation.Channel.EMAIL:
+        email = normalize_email(email)
+        target = email
+    else:
+        phone = normalize_phone(phone)
+        target = phone
+    if not target:
+        raise err.ValidationError(
+            "Даъватнома ба email ё телефон лозим аст.",
+            details=[{"field": "email", "code": "required", "message": "email ё phone лозим."}],
+        )
+
+    raw_token = generate_token(32)
+    try:
+        invitation = Invitation.objects.create(
+            company=company,
+            channel=channel,
+            email=email,
+            phone=phone,
+            target_normalized=target,
+            invited_by=invited_by,
+            token_hash=hash_token(raw_token),
+            intended_roles=roles or [],
+            intended_scopes=scopes or [],
+            expires_at=timezone.now() + timedelta(hours=ttl_hours),
+        )
+    except IntegrityError as exc:
+        raise err.Conflict(
+            "Даъватномаи фаъол барои ин гиранда аллакай вуҷуд дорад.",
+            code="invitation_invalid",
+            http_status=409,
+        ) from exc
+
+    audit.record(
+        "membership.invited",
+        company=company,
+        actor=invited_by,
+        entity_type="invitation",
+        entity_id=invitation.pk,
+        entity_label=target,
+        new_values={"roles": roles or [], "channel": channel},
+        severity="notice",
+        request=request,
+    )
+    _notify_invitation(invitation, raw_token)
+    return invitation, raw_token
+
+
+def _notify_invitation(invitation: Invitation, raw_token: str) -> None:
+    """Best-effort notification; never blocks invitation creation."""
+    try:
+        from apps.notifications.services import queue_email_invitation
+
+        queue_email_invitation(invitation, raw_token)
+    except Exception:  # pragma: no cover - notifications are non-critical here
+        pass
+
+
+@transaction.atomic
+def accept_invitation(
+    raw_token: str,
+    *,
+    user=None,
+    first_name: str = "",
+    last_name: str = "",
+    password: str | None = None,
+    request=None,
+) -> Membership:
+    from apps.accounts.models import User
+
+    invitation = (
+        Invitation.objects.select_for_update().filter(token_hash=hash_token(raw_token)).first()
+    )
+    if invitation is None:
+        raise err.AppError("Даъватнома нодуруст аст.", code="invitation_invalid", http_status=400)
+
+    if invitation.revoked_at is not None:
+        raise err.AppError(
+            "Даъватнома бекор карда шуд.", code="invitation_invalid", http_status=400
+        )
+
+    # Resolve the target user (existing or newly created from the invite target).
+    if user is None:
+        target_email = invitation.email or ""
+        if target_email:
+            user = User.objects.filter(email=normalize_email(target_email)).first()
+        if user is None and invitation.phone:
+            user = User.objects.filter(phone_normalized=normalize_phone(invitation.phone)).first()
+
+    # Idempotent: already accepted -> return the existing membership, no dup.
+    if invitation.accepted_at is not None:
+        membership = Membership.all_objects.filter(company=invitation.company, user=user).first()
+        if membership is not None:
+            return membership
+
+    if invitation.expires_at <= timezone.now():
+        raise err.AppError(
+            "Даъватнома муддаташ гузашт.", code="invitation_expired", http_status=409
+        )
+
+    if user is None:
+        if not invitation.email:
+            raise err.ValidationError("Барои сохтани корбар email лозим аст.")
+        user = User.objects.create_user(
+            email=invitation.email,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            phone=invitation.phone or "",
+        )
+
+    membership, created = Membership.objects.get_or_create(
+        company=invitation.company,
+        user=user,
+        defaults={
+            "status": Membership.Status.ACTIVE,
+            "joined_at": timezone.now(),
+            "invited_by": invitation.invited_by,
+        },
+    )
+    if created:
+        for role_code in invitation.intended_roles or ["employee"]:
+            try:
+                assign_role(membership, role_code, assigned_by=invitation.invited_by)
+            except ValueError:
+                continue
+        create_default_scope(membership, "company")
+
+    invitation.accepted_at = timezone.now()
+    invitation.save(update_fields=["accepted_at", "updated_at"])
+
+    audit.record(
+        "membership.accepted",
+        company=invitation.company,
+        actor=user,
+        membership=membership,
+        entity_type="membership",
+        entity_id=membership.pk,
+        new_values={"status": membership.status},
+        severity="notice",
+        request=request,
+    )
+    return membership
+
+
+def _set_membership_status(membership, status, *, by, action, request=None):
+    old = membership.status
+    membership.status = status
+    membership.suspended_at = timezone.now() if status == Membership.Status.SUSPENDED else None
+    membership.save(update_fields=["status", "suspended_at", "updated_at"])
+    audit.record(
+        action,
+        company=membership.company,
+        actor=by,
+        entity_type="membership",
+        entity_id=membership.pk,
+        old_values={"status": old},
+        new_values={"status": status},
+        severity="warning",
+        request=request,
+    )
+    return membership
+
+
+@transaction.atomic
+def suspend_membership(membership, *, by, request=None) -> Membership:
+    authz.protect_last_owner(membership)
+    return _set_membership_status(
+        membership,
+        Membership.Status.SUSPENDED,
+        by=by,
+        action="membership.suspended",
+        request=request,
+    )
+
+
+@transaction.atomic
+def activate_membership(membership, *, by, request=None) -> Membership:
+    return _set_membership_status(
+        membership, Membership.Status.ACTIVE, by=by, action="membership.activated", request=request
+    )
+
+
+@transaction.atomic
+def revoke_membership(membership, *, by, request=None) -> Membership:
+    authz.protect_last_owner(membership)
+    return _set_membership_status(
+        membership, Membership.Status.REVOKED, by=by, action="membership.revoked", request=request
+    )

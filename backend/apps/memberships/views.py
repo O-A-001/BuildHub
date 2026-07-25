@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.audit import services as audit
+from apps.common.idempotency import idempotent
+from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import assign_role, authz
+
+from . import services
+from .models import Membership
+from .serializers import (
+    AssignRolesSerializer,
+    InvitationAcceptSerializer,
+    InvitationCreateSerializer,
+    InvitationSerializer,
+    MembershipSerializer,
+)
+
+
+class MembershipViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
+    serializer_class = MembershipSerializer
+    queryset = Membership.objects.select_related("user", "branch").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "membership.view",
+        "retrieve": "membership.view",
+        "suspend": "membership.suspend",
+        "activate": "membership.update",
+        "revoke": "membership.revoke",
+        "roles": "role.assign",
+    }
+
+    @action(detail=True, methods=["post"])
+    def suspend(self, request, pk=None):
+        membership = self.get_object()
+        services.suspend_membership(membership, by=request.user, request=request)
+        return Response(MembershipSerializer(membership).data)
+
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        membership = self.get_object()
+        services.activate_membership(membership, by=request.user, request=request)
+        return Response(MembershipSerializer(membership).data)
+
+    @action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        membership = self.get_object()
+        services.revoke_membership(membership, by=request.user, request=request)
+        return Response(MembershipSerializer(membership).data)
+
+    @action(detail=True, methods=["post"])
+    def roles(self, request, pk=None):
+        membership = self.get_object()
+        data = AssignRolesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        from apps.permissions.models import Role
+
+        for code in data.validated_data["roles"]:
+            role = (
+                Role.objects.filter(company=request.company, code=code).first()
+                or Role.objects.filter(company__isnull=True, code=code).first()
+            )
+            if role is None or not authz.can_assign_role(request.membership, role):
+                continue
+            assign_role(membership, code, assigned_by=request.user)
+        audit.record(
+            "role.assigned",
+            company=request.company,
+            actor=request.user,
+            membership=request.membership,
+            entity_type="membership",
+            entity_id=membership.pk,
+            new_values={"roles": data.validated_data["roles"]},
+            severity="warning",
+            request=request,
+        )
+        return Response(MembershipSerializer(membership).data)
+
+
+class InvitationCreateView(APIView):
+    permission_classes = [HasPermission]
+    required_permission = "membership.invite"
+    throttle_scope = "invitation"
+
+    @extend_schema(
+        tags=["memberships"], request=InvitationCreateSerializer, responses=InvitationSerializer
+    )
+    @idempotent("invitation_create")
+    def post(self, request):
+        data = InvitationCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        invitation, _token = services.create_invitation(
+            request.company,
+            invited_by=request.user,
+            channel=data.validated_data["channel"],
+            email=data.validated_data.get("email", ""),
+            phone=data.validated_data.get("phone", ""),
+            roles=data.validated_data.get("roles", []),
+            ttl_hours=data.validated_data["ttl_hours"],
+            request=request,
+        )
+        return Response(InvitationSerializer(invitation).data, status=201)
+
+
+class InvitationAcceptView(APIView):
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_scope = "invitation"
+
+    @extend_schema(
+        tags=["memberships"],
+        request=InvitationAcceptSerializer,
+        responses={201: OpenApiResponse(description="membership_id + company_id")},
+    )
+    @idempotent("invitation_accept")
+    def post(self, request):
+        data = InvitationAcceptSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        membership = services.accept_invitation(
+            data.validated_data["token"],
+            first_name=data.validated_data.get("first_name", ""),
+            last_name=data.validated_data.get("last_name", ""),
+            password=data.validated_data.get("password") or None,
+            request=request,
+        )
+        return Response(
+            {"membership_id": str(membership.id), "company_id": str(membership.company_id)},
+            status=201,
+        )

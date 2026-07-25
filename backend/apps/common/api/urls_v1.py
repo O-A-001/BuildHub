@@ -1,0 +1,15 @@
+"""API v1 URL aggregation. Each domain app owns its own url module."""
+
+from django.urls import include, path
+
+urlpatterns = [
+    path("health/", include("apps.health.urls")),
+    path("auth/", include("apps.authentication.urls")),
+    path("", include("apps.companies.urls")),
+    path("", include("apps.subscriptions.urls")),
+    path("", include("apps.memberships.urls")),
+    path("", include("apps.permissions.urls")),
+    path("", include("apps.audit.urls")),
+    path("", include("apps.files.urls")),
+    path("", include("apps.notifications.urls")),
+]

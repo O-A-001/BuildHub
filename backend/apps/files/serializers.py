@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+from rest_framework import serializers
+
+from .models import FileObject
+
+
+class FileObjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FileObject
+        fields = [
+            "id",
+            "category",
+            "original_filename",
+            "content_type",
+            "size",
+            "checksum",
+            "status",
+            "is_private",
+            "created_at",
+            "completed_at",
+        ]
+        read_only_fields = fields
+
+
+class PresignUploadSerializer(serializers.Serializer):
+    filename = serializers.CharField(max_length=255)
+    content_type = serializers.CharField(max_length=120)
+    size = serializers.IntegerField(min_value=0)
+    category = serializers.CharField(max_length=50, required=False, default="general")
+    is_private = serializers.BooleanField(required=False, default=True)
+
+
+class CompleteUploadSerializer(serializers.Serializer):
+    file_id = serializers.UUIDField()
+    checksum = serializers.CharField(required=False, allow_blank=True, default="")

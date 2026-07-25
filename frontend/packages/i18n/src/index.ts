@@ -1,0 +1,75 @@
+// Minimal i18n for tg-TJ (default) and ru-RU. Error messages are keyed by the
+// backend error `code` (error.<code>) so backend text changes don't break the UI.
+
+export type Locale = "tg" | "ru";
+export const LOCALES: Locale[] = ["tg", "ru"];
+export const DEFAULT_LOCALE: Locale = "tg";
+
+type Dict = Record<string, string>;
+
+const tg: Dict = {
+  "app.title": "BuildHub",
+  "nav.dashboard": "Асосӣ",
+  "nav.members": "Аъзоён",
+  "nav.branches": "Филиалҳо",
+  "nav.roles": "Нақшҳо",
+  "nav.audit": "Аудит",
+  "nav.notifications": "Огоҳиномаҳо",
+  "nav.settings": "Танзимот",
+  "nav.security": "Амният",
+  "auth.login": "Ворид шудан",
+  "auth.email": "Почтаи электронӣ",
+  "auth.password": "Парол",
+  "auth.selectCompany": "Ширкатро интихоб кунед",
+  "auth.logout": "Баромад",
+  "common.loading": "Боркунӣ...",
+  "common.save": "Нигоҳ доштан",
+  "error.invalid_credentials": "Почта ё парол нодуруст аст.",
+  "error.authentication_required": "Аутентификатсия лозим аст.",
+  "error.permission_denied": "Иҷозат дода нашуд.",
+  "error.company_required": "Ширкатро интихоб кунед.",
+  "error.rate_limited": "Хеле зиёд дархост; лутфан интизор шавед.",
+  "error.validation_error": "Маълумот нодуруст аст.",
+  "error.internal_error": "Хатои дохилӣ.",
+};
+
+const ru: Dict = {
+  "app.title": "BuildHub",
+  "nav.dashboard": "Главная",
+  "nav.members": "Сотрудники",
+  "nav.branches": "Филиалы",
+  "nav.roles": "Роли",
+  "nav.audit": "Аудит",
+  "nav.notifications": "Уведомления",
+  "nav.settings": "Настройки",
+  "nav.security": "Безопасность",
+  "auth.login": "Войти",
+  "auth.email": "Эл. почта",
+  "auth.password": "Пароль",
+  "auth.selectCompany": "Выберите компанию",
+  "auth.logout": "Выход",
+  "common.loading": "Загрузка...",
+  "common.save": "Сохранить",
+  "error.invalid_credentials": "Неверная почта или пароль.",
+  "error.authentication_required": "Требуется аутентификация.",
+  "error.permission_denied": "Доступ запрещён.",
+  "error.company_required": "Выберите компанию.",
+  "error.rate_limited": "Слишком много запросов; подождите.",
+  "error.validation_error": "Неверные данные.",
+  "error.internal_error": "Внутренняя ошибка.",
+};
+
+const DICTS: Record<Locale, Dict> = { tg, ru };
+
+export function translate(locale: Locale, key: string): string {
+  return DICTS[locale][key] ?? DICTS[DEFAULT_LOCALE][key] ?? key;
+}
+
+export function errorMessage(locale: Locale, code: string, fallback?: string): string {
+  return (
+    DICTS[locale][`error.${code}`] ??
+    fallback ??
+    DICTS[locale]["error.internal_error"] ??
+    "Internal error."
+  );
+}

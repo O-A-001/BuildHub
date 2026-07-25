@@ -1,0 +1,24 @@
+# Exclude installed deps and build output — they are regenerated inside the image.
+# package-lock.json and all package.json files ARE kept (needed for npm ci).
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.turbo/
+out/
+dist/
+
+# Logs / local
+*.log
+npm_install*.log
+build.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# VCS / editor
+.git/
+.idea/
+.vscode/

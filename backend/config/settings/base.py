@@ -1,0 +1,317 @@
+"""
+Base settings for BuildHub backend.
+
+Environment-driven (12-factor). See .env.example. Values that are secret or
+environment-specific MUST come from the environment; safe dev defaults are
+provided so that `test` and `local` run without a populated .env.
+
+Source of truth: 04-architecture/multi-tenancy.md, 06-api/*, 08-security/*.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent  # backend/
+
+env = environ.Env()
+# Read .env if present (local dev). In CI/prod, real env vars take precedence.
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    env.read_env(str(_env_file))
+
+# --- Core -------------------------------------------------------------------
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-change-me-in-production")
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+
+# --- Applications -----------------------------------------------------------
+DJANGO_APPS = [
+    "daphne",  # ASGI server; must be before staticfiles for runserver
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+]
+
+THIRD_PARTY_APPS = [
+    "rest_framework",
+    "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
+    "django_filters",
+    "drf_spectacular",
+    "corsheaders",
+    "channels",
+]
+
+LOCAL_APPS = [
+    "apps.common",
+    "apps.accounts",
+    "apps.companies",
+    "apps.subscriptions",
+    "apps.memberships",
+    "apps.permissions",
+    "apps.audit",
+    "apps.authentication",
+    "apps.files",
+    "apps.notifications",
+    "apps.health",
+]
+
+INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
+
+# --- Middleware -------------------------------------------------------------
+MIDDLEWARE = [
+    "apps.common.middleware.RequestIDMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Tenant resolution runs after authentication so it can read request.user.
+    "apps.common.middleware.TenantMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+# --- Database ---------------------------------------------------------------
+# Default to Postgres via env; local/test settings may override to SQLite.
+DATABASES = {
+    "default": env.db(
+        "DATABASE_URL",
+        default="postgres://buildhub:buildhub@localhost:5432/buildhub",
+    )
+}
+DATABASES["default"].setdefault("CONN_MAX_AGE", env.int("DB_CONN_MAX_AGE", default=60))
+DATABASES["default"].setdefault("ATOMIC_REQUESTS", False)
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "accounts.User"
+
+# --- Password hashing & validation -----------------------------------------
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
+]
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": env.int("PASSWORD_MIN_LENGTH", default=10)},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# --- I18N / TZ (Assumptions A-006, A-007) -----------------------------------
+LANGUAGE_CODE = "tg"
+LANGUAGES = [("tg", "Тоҷикӣ"), ("ru", "Русский")]
+TIME_ZONE = env("DJANGO_TIME_ZONE", default="Asia/Dushanbe")
+USE_I18N = True
+USE_TZ = True  # store in UTC, present in local tz
+
+# --- Static / Media ---------------------------------------------------------
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# --- Redis / Cache / Channels ----------------------------------------------
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("CACHE_URL", default=REDIS_URL),
+        "KEY_PREFIX": "buildhub",
+    }
+}
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [env("CHANNELS_REDIS_URL", default=REDIS_URL)]},
+    }
+}
+
+# --- Celery -----------------------------------------------------------------
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default=REDIS_URL)
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=REDIS_URL)
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TASK_TIME_LIMIT = 300
+CELERY_TASK_SOFT_TIME_LIMIT = 240
+CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_TASK_QUEUES_NAMES = ["default", "notifications", "files", "maintenance"]
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+
+# --- Email (dev: Mailpit or console) ---------------------------------------
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@buildhub.local")
+
+# --- Object storage (S3 / MinIO) -------------------------------------------
+FILE_STORAGE_BACKEND = env("FILE_STORAGE_BACKEND", default="local")  # local|s3
+AWS_ACCESS_KEY_ID = env("S3_ACCESS_KEY", default="")
+AWS_SECRET_ACCESS_KEY = env("S3_SECRET_KEY", default="")
+AWS_STORAGE_BUCKET_NAME = env("S3_BUCKET", default="buildhub")
+AWS_S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", default="http://localhost:9000")
+AWS_S3_REGION_NAME = env("S3_REGION", default="us-east-1")
+AWS_S3_USE_SSL = env.bool("S3_USE_SSL", default=False)
+FILE_SIGNED_URL_TTL = env.int("FILE_SIGNED_URL_TTL", default=300)  # seconds
+FILE_MAX_UPLOAD_BYTES = env.int("FILE_MAX_UPLOAD_BYTES", default=26_214_400)  # 25 MiB
+FILE_ALLOWED_CONTENT_TYPES = env.list(
+    "FILE_ALLOWED_CONTENT_TYPES",
+    default=[
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel",
+        "text/csv",
+    ],
+)
+
+# --- DRF --------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "apps.authentication.auth_backends.CompanyJWTAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.DefaultPageNumberPagination",
+    "PAGE_SIZE": 25,
+    "DEFAULT_FILTER_BACKENDS": (
+        "django_filters.rest_framework.DjangoFilterBackend",
+        "rest_framework.filters.OrderingFilter",
+        "rest_framework.filters.SearchFilter",
+    ),
+    "EXCEPTION_HANDLER": "apps.common.api.exception_handler.buildhub_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    "DEFAULT_THROTTLE_RATES": {
+        "login": env("THROTTLE_LOGIN", default="10/min"),
+        "otp": env("THROTTLE_OTP", default="5/min"),
+        "invitation": env("THROTTLE_INVITATION", default="20/min"),
+        "default_write": env("THROTTLE_WRITE", default="120/min"),
+    },
+    "UNAUTHENTICATED_USER": None,
+}
+
+# --- SimpleJWT (ADR-007) ----------------------------------------------------
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=15)),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("JWT_REFRESH_DAYS", default=14)),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": False,
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": env("JWT_SIGNING_KEY", default=SECRET_KEY),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+    "TOKEN_TYPE_CLAIM": "token_type",
+}
+
+# --- OTP / TOTP (ADR-007, authentication-security) --------------------------
+OTP_CODE_LENGTH = env.int("OTP_CODE_LENGTH", default=6)
+OTP_TTL_SECONDS = env.int("OTP_TTL_SECONDS", default=300)
+OTP_MAX_ATTEMPTS = env.int("OTP_MAX_ATTEMPTS", default=5)
+OTP_RESEND_COOLDOWN_SECONDS = env.int("OTP_RESEND_COOLDOWN_SECONDS", default=60)
+OTP_EXPOSE_CODE = env.bool("OTP_EXPOSE_CODE", default=False)  # never True in prod
+SMS_ADAPTER = env("SMS_ADAPTER", default="apps.notifications.sms.ConsoleSmsAdapter")
+# Fernet key for encrypting TOTP secrets at rest. Dev default is NOT secure.
+TOTP_ENCRYPTION_KEY = env(
+    "TOTP_ENCRYPTION_KEY", default="dev-not-secret-32bytes-fernet-key-00000000000="
+)
+TOTP_ISSUER = env("TOTP_ISSUER", default="BuildHub")
+
+# --- Idempotency ------------------------------------------------------------
+IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
+
+# --- Tenant resolution (data-isolation) -------------------------------------
+# Trusting the X-Company-ID header is ONLY for dev/testing behind a trusted
+# boundary. In production this MUST be False (subdomain / authenticated context).
+TENANT_HEADER_TRUSTED = env.bool("TENANT_HEADER_TRUSTED", default=False)
+TENANT_HEADER = "X-Company-ID"
+TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
+
+# --- CORS / CSRF ------------------------------------------------------------
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
+CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = env.list(
+    "CSRF_TRUSTED_ORIGINS", default=["http://localhost:3000", "http://localhost:8000"]
+)
+
+# --- drf-spectacular --------------------------------------------------------
+SPECTACULAR_SETTINGS = {
+    "TITLE": "BuildHub API",
+    "DESCRIPTION": "BuildHub — multi-tenant construction ERP SaaS. Phase 1 Foundation.",
+    "VERSION": "0.1.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": "/api/v1",
+    "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {},
+}
+
+# --- Logging (structured JSON) ---------------------------------------------
+LOG_LEVEL = env("LOG_LEVEL", default="INFO")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "json": {"()": "apps.common.logging.JsonLogFormatter"},
+        "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
+    },
+    "filters": {"request_context": {"()": "apps.common.logging.RequestContextFilter"}},
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": env("LOG_FORMATTER", default="json"),
+            "filters": ["request_context"],
+        },
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "buildhub": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+    },
+}
+
+# --- Security defaults (tightened in production.py) --------------------------
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = False
