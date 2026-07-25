@@ -331,7 +331,30 @@ class Unit(InventoryModel):
         return f"unit {self.number}@{self.building_id}"
 
 
-class UnitStatusHistory(TenantOwnedModel):
+class _AppendOnlyModel(TenantOwnedModel):
+    """Base for append-only history rows: INSERT once, never UPDATE.
+
+    Instance-level deletes are also blocked; DB-level CASCADE (unit deletion)
+    still works because Django's collector deletes via queryset SQL.
+    """
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs) -> None:
+        if not self._state.adding:
+            from django.core.exceptions import ValidationError as DjangoValidationError
+
+            raise DjangoValidationError("History rows are append-only and cannot be modified.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):  # pragma: no cover - guarded path
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        raise DjangoValidationError("History rows are append-only and cannot be deleted.")
+
+
+class UnitStatusHistory(_AppendOnlyModel):
     """Append-only record of every unit status transition (Phase 2C)."""
 
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="status_history")
@@ -354,7 +377,7 @@ class UnitStatusHistory(TenantOwnedModel):
         return f"{self.unit_id}: {self.from_status}->{self.to_status}"
 
 
-class UnitPriceHistory(TenantOwnedModel):
+class UnitPriceHistory(_AppendOnlyModel):
     """Append-only record of every unit price change (Phase 2C). Money is Decimal."""
 
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="price_history")

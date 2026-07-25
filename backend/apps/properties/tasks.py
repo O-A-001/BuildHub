@@ -13,20 +13,24 @@ log = logging.getLogger("buildhub.tasks")
 def import_units_from_job(job_id: str, actor_id: str | None = None) -> int:
     """Create units from a validated ImportJob. Returns the number created."""
     from django.contrib.auth import get_user_model
+    from django.db import transaction
 
     from . import import_units
     from .models import ImportJob
 
-    job = ImportJob.objects.filter(id=job_id).first()
-    if job is None or job.status != ImportJob.Status.VALIDATED:
-        return 0
+    # Atomic claim: lock the row and flip VALIDATED -> IMPORTING in one
+    # transaction so a double-confirm (two enqueued tasks) can never both run
+    # and duplicate units — the loser sees IMPORTING and bails out.
+    with transaction.atomic():
+        job = ImportJob.objects.select_for_update().filter(id=job_id).first()
+        if job is None or job.status != ImportJob.Status.VALIDATED:
+            return 0
+        job.status = ImportJob.Status.IMPORTING
+        job.save(update_fields=["status", "updated_at"])
 
     actor = None
     if actor_id:
         actor = get_user_model().objects.filter(id=actor_id).first()
-
-    job.status = ImportJob.Status.IMPORTING
-    job.save(update_fields=["status", "updated_at"])
     try:
         created = import_units.create_from_job(job, actor=actor)
     except Exception:  # pragma: no cover - defensive
