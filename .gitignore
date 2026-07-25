@@ -37,5 +37,9 @@ Thumbs.db
 # --- Logs / scratch ---
 *.log
 
+# --- Backups (local DB recovery points; never committed) ---
+backups/*
+!backups/.gitkeep
+
 # --- Docker volumes (local) ---
 *.local
