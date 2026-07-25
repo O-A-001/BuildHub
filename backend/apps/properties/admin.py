@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Block, Building, Entrance, Floor, UnitType
+from .models import Block, Building, Entrance, Floor, Unit, UnitType
 
 
 @admin.register(Building)
@@ -34,6 +34,26 @@ class FloorAdmin(admin.ModelAdmin):
     list_filter = ["floor_type", "is_active"]
     raw_id_fields = ["company", "building", "block", "entrance"]
     readonly_fields = ["id", "row_version", "created_at", "updated_at"]
+
+
+@admin.register(Unit)
+class UnitAdmin(admin.ModelAdmin):
+    list_display = ["number", "building", "floor_number", "status", "current_price", "is_active"]
+    list_filter = ["status", "rooms", "is_active"]
+    search_fields = ["number", "code", "label"]
+    raw_id_fields = [
+        "company",
+        "project",
+        "building",
+        "block",
+        "entrance",
+        "floor",
+        "unit_type",
+        "cover_image",
+        "created_by",
+        "updated_by",
+    ]
+    readonly_fields = ["id", "row_version", "created_at", "updated_at", "archived_at"]
 
 
 @admin.register(UnitType)

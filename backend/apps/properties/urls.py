@@ -6,6 +6,7 @@ from .views import (
     EntranceViewSet,
     FloorViewSet,
     UnitTypeViewSet,
+    UnitViewSet,
 )
 
 router = DefaultRouter()
@@ -13,6 +14,7 @@ router.register("buildings", BuildingViewSet, basename="building")
 router.register("blocks", BlockViewSet, basename="block")
 router.register("entrances", EntranceViewSet, basename="entrance")
 router.register("floors", FloorViewSet, basename="floor")
+router.register("units", UnitViewSet, basename="unit")
 router.register("unit-types", UnitTypeViewSet, basename="unit-type")
 
 urlpatterns = [*router.urls]

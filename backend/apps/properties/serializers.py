@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from django.db.models import Q
 from rest_framework import serializers
 
 from apps.common.serializers import TenantPrimaryKeyRelatedField
 from apps.projects.models import Project
 
 from . import services
-from .models import Block, Building, Entrance, Floor, UnitType
+from .models import Block, Building, Entrance, Floor, Unit, UnitType
 
 
 def _company(context):
@@ -291,3 +292,185 @@ class UnitTypeWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = UnitType
         fields = ["code", "name", "category", "description", "icon", "is_active", "sort_order"]
+
+
+# --- Unit -------------------------------------------------------------------
+_UNIT_READ_ONLY = [
+    "id",
+    "status",
+    "current_price",
+    "archived_at",
+    "created_by",
+    "updated_by",
+    "created_at",
+    "updated_at",
+    "row_version",
+]
+
+# Price fields are settable at creation but frozen on update — changing them
+# requires the dedicated unit.change_price endpoint (Phase 2C).
+_UNIT_PRICE_FIELDS = ["currency", "price_per_m2", "base_price", "discount_percent"]
+
+
+class UnitListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Unit
+        fields = [
+            "id",
+            "project",
+            "building",
+            "block",
+            "entrance",
+            "floor",
+            "unit_type",
+            "number",
+            "label",
+            "status",
+            "rooms",
+            "floor_number",
+            "total_area",
+            "currency",
+            "base_price",
+            "current_price",
+            "is_active",
+            "archived_at",
+            "position",
+            "sort_order",
+            "row_version",
+        ]
+        read_only_fields = fields
+
+
+class UnitSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Unit
+        fields = [
+            "id",
+            "project",
+            "building",
+            "block",
+            "entrance",
+            "floor",
+            "unit_type",
+            "number",
+            "code",
+            "label",
+            "status",
+            "rooms",
+            "bathrooms",
+            "floor_number",
+            "total_area",
+            "living_area",
+            "kitchen_area",
+            "balcony_area",
+            "ceiling_height",
+            "orientation",
+            "view",
+            "currency",
+            "price_per_m2",
+            "base_price",
+            "discount_percent",
+            "current_price",
+            "cover_image",
+            "position",
+            "sort_order",
+            "is_active",
+            "archived_at",
+            "created_by",
+            "updated_by",
+            "created_at",
+            "updated_at",
+            "row_version",
+        ]
+        read_only_fields = _UNIT_READ_ONLY
+
+
+class UnitWriteSerializer(serializers.ModelSerializer):
+    project = TenantPrimaryKeyRelatedField(model=Project)
+    building = TenantPrimaryKeyRelatedField(model=Building)
+    block = TenantPrimaryKeyRelatedField(model=Block, required=False, allow_null=True)
+    entrance = TenantPrimaryKeyRelatedField(model=Entrance, required=False, allow_null=True)
+    floor = TenantPrimaryKeyRelatedField(model=Floor, required=False, allow_null=True)
+    unit_type = serializers.PrimaryKeyRelatedField(
+        queryset=UnitType.objects.all(), required=False, allow_null=True
+    )
+
+    class Meta:
+        model = Unit
+        fields = [
+            "project",
+            "building",
+            "block",
+            "entrance",
+            "floor",
+            "unit_type",
+            "number",
+            "code",
+            "label",
+            "rooms",
+            "bathrooms",
+            "floor_number",
+            "total_area",
+            "living_area",
+            "kitchen_area",
+            "balcony_area",
+            "ceiling_height",
+            "orientation",
+            "view",
+            *_UNIT_PRICE_FIELDS,
+            "position",
+            "sort_order",
+            "is_active",
+        ]
+        # Unit-number uniqueness is enforced in the service layer (domain 409).
+        validators: list = []
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Scope unit_type to global + this company.
+        company = _company(self.context)
+        self.fields["unit_type"].queryset = UnitType.objects.filter(
+            Q(company__isnull=True) | Q(company=company)
+        )
+        # On update, price fields are frozen (see unit.change_price, Phase 2C).
+        if self.instance is not None:
+            for name in _UNIT_PRICE_FIELDS:
+                self.fields[name].read_only = True
+
+    def validate(self, attrs):
+        company = _company(self.context)
+        inst = self.instance
+
+        def pick(field):
+            return attrs.get(field, getattr(inst, field, None))
+
+        project = pick("project")
+        building = pick("building")
+        block = pick("block")
+        entrance = pick("entrance")
+        floor = pick("floor")
+        if company and project and building:
+            services.validate_unit_parents(
+                company,
+                project=project,
+                building=building,
+                block=block,
+                entrance=entrance,
+                floor=floor,
+            )
+        number = pick("number")
+        if company and building and number is not None:
+            services.assert_unit_number_unique(
+                company,
+                building=building,
+                number=number,
+                exclude_pk=inst.pk if inst else None,
+            )
+        return attrs
+
+    def create(self, validated_data):
+        if validated_data.get("current_price") is None and validated_data.get("base_price"):
+            validated_data["current_price"] = services.effective_price(
+                validated_data.get("base_price"), validated_data.get("discount_percent")
+            )
+        return super().create(validated_data)

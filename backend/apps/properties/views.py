@@ -11,7 +11,7 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 
-from .models import Block, Building, Entrance, Floor, UnitType
+from .models import Block, Building, Entrance, Floor, Unit, UnitType
 from .serializers import (
     BlockSerializer,
     BlockWriteSerializer,
@@ -22,8 +22,11 @@ from .serializers import (
     EntranceWriteSerializer,
     FloorSerializer,
     FloorWriteSerializer,
+    UnitListSerializer,
+    UnitSerializer,
     UnitTypeSerializer,
     UnitTypeWriteSerializer,
+    UnitWriteSerializer,
 )
 
 
@@ -194,6 +197,102 @@ class FloorViewSet(_StructureViewSet):
             if self.action in ("create", "update", "partial_update")
             else FloorSerializer
         )
+
+
+class UnitViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+    audit_entity = "unit"
+    detail_serializer_class = UnitSerializer
+    queryset = Unit.objects.select_related(
+        "project", "building", "block", "entrance", "floor", "unit_type"
+    ).all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit.view",
+        "retrieve": "unit.view",
+        "create": "unit.create",
+        "update": "unit.update",
+        "partial_update": "unit.update",
+        "archive": "unit.archive",
+        "restore": "unit.restore",
+    }
+    http_method_names = ["get", "post", "patch", "head", "options"]
+    filterset_fields = [
+        "project",
+        "building",
+        "block",
+        "entrance",
+        "floor",
+        "unit_type",
+        "status",
+        "rooms",
+        "is_active",
+    ]
+    search_fields = ["number", "code", "label"]
+    ordering_fields = ["number", "floor_number", "position", "base_price", "created_at"]
+    ordering = ["building", "floor_number", "position", "number"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        include_archived = str(self.request.query_params.get("include_archived", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        if not include_archived and self.action == "list":
+            qs = qs.exclude(status=Unit.Status.ARCHIVED)
+        return qs
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return UnitListSerializer
+        if self.action in ("create", "update", "partial_update"):
+            return UnitWriteSerializer
+        return UnitSerializer
+
+    @extend_schema(tags=["units"], request=None, responses=UnitSerializer)
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        unit = self.get_object()
+        self.check_optimistic_version(unit)
+        unit.status = Unit.Status.ARCHIVED
+        unit.archived_at = timezone.now()
+        unit.is_active = False
+        unit.updated_by = request.user
+        unit.row_version += 1
+        unit.save(
+            update_fields=[
+                "status",
+                "archived_at",
+                "is_active",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        self._record("archived", unit, severity="warning")
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=None, responses=UnitSerializer)
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        unit = self.get_object()
+        unit.status = Unit.Status.DRAFT
+        unit.archived_at = None
+        unit.is_active = True
+        unit.updated_by = request.user
+        unit.row_version += 1
+        unit.save(
+            update_fields=[
+                "status",
+                "archived_at",
+                "is_active",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        self._record("restored", unit, severity="notice")
+        return Response(UnitSerializer(unit).data)
 
 
 class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):

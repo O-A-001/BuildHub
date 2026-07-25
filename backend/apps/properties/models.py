@@ -232,3 +232,99 @@ class UnitType(UUIDModel, TimeStampedModel):
     def __str__(self) -> str:
         scope = "global" if self.company_id is None else str(self.company_id)
         return f"{self.code}@{scope}"
+
+
+class Unit(InventoryModel):
+    """A sellable object (apartment, office, parking, storage, ...).
+
+    ``status`` and price fields are NOT mutable through the ordinary update
+    endpoint: status changes require ``unit.change_status`` and price changes
+    require ``unit.change_price`` (Phase 2C), each with its own history table.
+    Money is always Decimal and currency-tagged.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        AVAILABLE = "available", "Available"
+        RESERVED = "reserved", "Reserved"
+        BOOKED = "booked", "Booked"
+        SOLD = "sold", "Sold"
+        BLOCKED = "blocked", "Blocked"
+        UNAVAILABLE = "unavailable", "Unavailable"
+        ARCHIVED = "archived", "Archived"
+
+    #: statuses that count as "sellable inventory" for analytics/chessboard.
+    OPEN_STATUSES = (Status.AVAILABLE,)
+    SOLD_STATUSES = (Status.BOOKED, Status.SOLD)
+
+    project = models.ForeignKey("projects.Project", on_delete=models.CASCADE, related_name="units")
+    building = models.ForeignKey(Building, on_delete=models.CASCADE, related_name="units")
+    block = models.ForeignKey(
+        Block, null=True, blank=True, on_delete=models.SET_NULL, related_name="units"
+    )
+    entrance = models.ForeignKey(
+        Entrance, null=True, blank=True, on_delete=models.SET_NULL, related_name="units"
+    )
+    floor = models.ForeignKey(
+        Floor, null=True, blank=True, on_delete=models.SET_NULL, related_name="units"
+    )
+    unit_type = models.ForeignKey(
+        UnitType, null=True, blank=True, on_delete=models.SET_NULL, related_name="units"
+    )
+
+    number = models.CharField(max_length=32)
+    code = models.CharField(max_length=64, blank=True, default="")
+    label = models.CharField(max_length=128, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+
+    # --- geometry ---
+    rooms = models.PositiveSmallIntegerField(default=0)
+    bathrooms = models.PositiveSmallIntegerField(default=0)
+    floor_number = models.IntegerField(null=True, blank=True)
+    total_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    living_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    kitchen_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    balcony_area = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    ceiling_height = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    orientation = models.CharField(max_length=32, blank=True, default="")
+    view = models.CharField(max_length=64, blank=True, default="")
+
+    # --- pricing (Decimal only; history/service in Phase 2C) ---
+    currency = models.CharField(max_length=3, default="TJS")
+    price_per_m2 = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    base_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    discount_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    current_price = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+
+    # --- layout / chessboard ---
+    position = models.PositiveIntegerField(default=0)
+    sort_order = models.PositiveIntegerField(default=0)
+    cover_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "properties_unit"
+        ordering = ["building", "floor_number", "position", "number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["building", "number"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uq_unit_building_number",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_percent__gte=0) & models.Q(discount_percent__lte=100),
+                name="ck_unit_discount_range",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["company", "status"]),
+            models.Index(fields=["building", "status"]),
+            models.Index(fields=["project", "status"]),
+            models.Index(fields=["floor"]),
+            models.Index(fields=["building", "floor_number"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"unit {self.number}@{self.building_id}"
