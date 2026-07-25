@@ -8,6 +8,8 @@ from .views import (
     FloorViewSet,
     ImportJobViewSet,
     InventoryStatsView,
+    UnitDocumentViewSet,
+    UnitMediaViewSet,
     UnitTypeViewSet,
     UnitViewSet,
 )
@@ -20,6 +22,8 @@ router.register("floors", FloorViewSet, basename="floor")
 router.register("units", UnitViewSet, basename="unit")
 router.register("unit-types", UnitTypeViewSet, basename="unit-type")
 router.register("unit-imports", ImportJobViewSet, basename="unit-import")
+router.register("unit-media", UnitMediaViewSet, basename="unit-media")
+router.register("unit-documents", UnitDocumentViewSet, basename="unit-document")
 
 urlpatterns = [
     path("inventory/stats/", InventoryStatsView.as_view(), name="inventory-stats"),

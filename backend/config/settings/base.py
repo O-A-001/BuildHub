@@ -190,6 +190,11 @@ AWS_ACCESS_KEY_ID = env("S3_ACCESS_KEY", default="")
 AWS_SECRET_ACCESS_KEY = env("S3_SECRET_KEY", default="")
 AWS_STORAGE_BUCKET_NAME = env("S3_BUCKET", default="buildhub")
 AWS_S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", default="http://localhost:9000")
+# Browser-reachable endpoint used to SIGN client-facing (up/download) URLs. In
+# Docker the server talks to MinIO at the internal host (e.g. http://minio:9000),
+# but a presigned URL handed to the browser must be signed for a host the browser
+# can resolve. Defaults to the internal endpoint for single-host/local setups.
+AWS_S3_PUBLIC_ENDPOINT_URL = env("S3_PUBLIC_ENDPOINT_URL", default=AWS_S3_ENDPOINT_URL)
 AWS_S3_REGION_NAME = env("S3_REGION", default="us-east-1")
 AWS_S3_USE_SSL = env.bool("S3_USE_SSL", default=False)
 FILE_SIGNED_URL_TTL = env.int("FILE_SIGNED_URL_TTL", default=300)  # seconds

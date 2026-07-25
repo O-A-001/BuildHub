@@ -429,3 +429,69 @@ class ImportJob(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"import:{self.kind}:{self.status}:{self.id}"
+
+
+class UnitMedia(TenantOwnedModel):
+    """A photo/render/floorplan for a unit, backed by a FileObject."""
+
+    class Kind(models.TextChoices):
+        PHOTO = "photo", "Photo"
+        RENDER = "render", "Render"
+        FLOORPLAN = "floorplan", "Floor plan"
+        PANORAMA = "panorama", "Panorama"
+        VIDEO = "video", "Video"
+        OTHER = "other", "Other"
+
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="media")
+    file = models.ForeignKey("files.FileObject", on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.PHOTO)
+    title = models.CharField(max_length=255, blank=True, default="")
+    caption = models.CharField(max_length=512, blank=True, default="")
+    is_cover = models.BooleanField(default=False)
+    sort_order = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_unit_media"
+        ordering = ["unit", "sort_order", "created_at"]
+        indexes = [
+            models.Index(fields=["company", "unit"]),
+            models.Index(fields=["unit", "is_cover"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"media:{self.kind}@{self.unit_id}"
+
+
+class UnitDocument(TenantOwnedModel):
+    """A document (contract/plan/certificate) attached to a unit."""
+
+    class DocType(models.TextChoices):
+        CONTRACT = "contract", "Contract"
+        PLAN = "plan", "Plan"
+        PASSPORT = "passport", "Passport"
+        CERTIFICATE = "certificate", "Certificate"
+        LEGAL = "legal", "Legal"
+        OTHER = "other", "Other"
+
+    unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="documents")
+    file = models.ForeignKey("files.FileObject", on_delete=models.PROTECT, related_name="+")
+    doc_type = models.CharField(max_length=20, choices=DocType.choices, default=DocType.OTHER)
+    title = models.CharField(max_length=255, blank=True, default="")
+    is_confidential = models.BooleanField(default=False)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_unit_document"
+        ordering = ["unit", "-created_at"]
+        indexes = [
+            models.Index(fields=["company", "unit"]),
+            models.Index(fields=["unit", "doc_type"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"doc:{self.doc_type}@{self.unit_id}"

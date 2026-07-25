@@ -7,6 +7,8 @@ from .models import (
     Floor,
     ImportJob,
     Unit,
+    UnitDocument,
+    UnitMedia,
     UnitPriceHistory,
     UnitStatusHistory,
     UnitType,
@@ -95,6 +97,22 @@ class ImportJobAdmin(admin.ModelAdmin):
         "started_at",
         "finished_at",
     ]
+
+
+@admin.register(UnitMedia)
+class UnitMediaAdmin(admin.ModelAdmin):
+    list_display = ["id", "unit", "kind", "is_cover", "sort_order", "created_at"]
+    list_filter = ["kind", "is_cover"]
+    raw_id_fields = ["company", "unit", "file", "uploaded_by"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+
+
+@admin.register(UnitDocument)
+class UnitDocumentAdmin(admin.ModelAdmin):
+    list_display = ["id", "unit", "doc_type", "is_confidential", "created_at"]
+    list_filter = ["doc_type", "is_confidential"]
+    raw_id_fields = ["company", "unit", "file", "uploaded_by"]
+    readonly_fields = ["id", "created_at", "updated_at"]
 
 
 @admin.register(UnitType)

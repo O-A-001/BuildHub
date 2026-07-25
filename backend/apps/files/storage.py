@@ -47,12 +47,20 @@ class LocalFileStorage(FileStorage):
 
 
 class S3FileStorage(FileStorage):
-    def _client(self):
+    def _client(self, *, public: bool = False):
         import boto3
 
+        # Presigned URLs handed to a browser must be signed for the public
+        # endpoint (the SigV4 signature binds the Host); server-side calls use
+        # the internal endpoint.
+        endpoint = (
+            getattr(settings, "AWS_S3_PUBLIC_ENDPOINT_URL", None) or settings.AWS_S3_ENDPOINT_URL
+            if public
+            else settings.AWS_S3_ENDPOINT_URL
+        )
         return boto3.client(
             "s3",
-            endpoint_url=settings.AWS_S3_ENDPOINT_URL,
+            endpoint_url=endpoint,
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_S3_REGION_NAME,
@@ -60,7 +68,7 @@ class S3FileStorage(FileStorage):
         )
 
     def presign_upload(self, key: str, content_type: str) -> dict:
-        url = self._client().generate_presigned_url(
+        url = self._client(public=True).generate_presigned_url(
             "put_object",
             Params={
                 "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
@@ -77,7 +85,7 @@ class S3FileStorage(FileStorage):
         }
 
     def presign_download(self, key: str) -> str:
-        return self._client().generate_presigned_url(
+        return self._client(public=True).generate_presigned_url(
             "get_object",
             Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": key},
             ExpiresIn=settings.FILE_SIGNED_URL_TTL,

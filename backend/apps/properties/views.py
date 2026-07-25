@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -14,10 +15,21 @@ from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.files import services as file_services
 from apps.projects.models import Project
 
 from . import analytics, bulk, import_units, services, tasks
-from .models import Block, Building, Entrance, Floor, ImportJob, Unit, UnitType
+from .models import (
+    Block,
+    Building,
+    Entrance,
+    Floor,
+    ImportJob,
+    Unit,
+    UnitDocument,
+    UnitMedia,
+    UnitType,
+)
 from .serializers import (
     BlockSerializer,
     BlockWriteSerializer,
@@ -35,7 +47,11 @@ from .serializers import (
     ImportJobListSerializer,
     ImportJobSerializer,
     ImportUploadSerializer,
+    UnitDocumentSerializer,
+    UnitDocumentWriteSerializer,
     UnitListSerializer,
+    UnitMediaSerializer,
+    UnitMediaWriteSerializer,
     UnitPriceHistorySerializer,
     UnitSerializer,
     UnitStatusHistorySerializer,
@@ -510,6 +526,106 @@ class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         if instance.company_id is None:
             raise err.PermissionDenied("Навъи глобалиро ҳазф кардан мумкин нест.")
         instance.delete()
+
+
+class UnitMediaViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """Photos/renders/floorplans for a unit, backed by uploaded FileObjects."""
+
+    queryset = UnitMedia.objects.select_related("file", "unit").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit_media.view",
+        "retrieve": "unit_media.view",
+        "create": "unit_media.upload",
+        "destroy": "unit_media.delete",
+        "download": "unit_media.view",
+    }
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    filterset_fields = ["unit", "kind", "is_cover"]
+    ordering = ["unit", "sort_order"]
+
+    def get_serializer_class(self):
+        return UnitMediaWriteSerializer if self.action == "create" else UnitMediaSerializer
+
+    def perform_create(self, serializer):
+        media = serializer.save(company=self.request.company, uploaded_by=self.request.user)
+        if media.is_cover:
+            self._set_cover(media)
+
+    def _set_cover(self, media):
+        UnitMedia.objects.for_company(self.request.company).filter(unit=media.unit).exclude(
+            pk=media.pk
+        ).update(is_cover=False)
+        unit = media.unit
+        unit.cover_image_id = media.file_id
+        unit.updated_by = self.request.user
+        unit.save(update_fields=["cover_image", "updated_by", "updated_at"])
+
+    def create(self, request, *args, **kwargs):
+        write = self.get_serializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        self.perform_create(write)
+        return Response(UnitMediaSerializer(write.instance).data, status=201)
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(by=self.request.user)
+
+    @extend_schema(tags=["unit-media"], responses=None)
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        media = self.get_object()
+        url = file_services.download_url(media.file, actor=request.user, request=request)
+        return Response({"url": url, "expires_in": settings.FILE_SIGNED_URL_TTL})
+
+
+class UnitDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """Documents attached to a unit; confidential ones need extra permission."""
+
+    queryset = UnitDocument.objects.select_related("file", "unit").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit_document.view",
+        "retrieve": "unit_document.view",
+        "create": "unit_document.upload",
+        "destroy": "unit_document.delete",
+        "download": "unit_document.view",
+    }
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    filterset_fields = ["unit", "doc_type", "is_confidential"]
+    ordering = ["unit", "-created_at"]
+
+    def _can_see_confidential(self) -> bool:
+        from apps.permissions.services import authz
+
+        return authz.has_permission(self.request.membership, "unit_document.view_confidential")
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if not self._can_see_confidential():
+            qs = qs.filter(is_confidential=False)
+        return qs
+
+    def get_serializer_class(self):
+        return UnitDocumentWriteSerializer if self.action == "create" else UnitDocumentSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(company=self.request.company, uploaded_by=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        write = self.get_serializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        self.perform_create(write)
+        return Response(UnitDocumentSerializer(write.instance).data, status=201)
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(by=self.request.user)
+
+    @extend_schema(tags=["unit-documents"], responses=None)
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        document = self.get_object()  # queryset already hides confidential if not allowed
+        url = file_services.download_url(document.file, actor=request.user, request=request)
+        return Response({"url": url, "expires_in": settings.FILE_SIGNED_URL_TTL})
 
 
 class InventoryStatsView(APIView):

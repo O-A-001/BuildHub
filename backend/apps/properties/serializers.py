@@ -4,6 +4,8 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.files.models import FileObject
+from apps.files.storage import get_storage
 from apps.projects.models import Project
 
 from . import services
@@ -14,6 +16,8 @@ from .models import (
     Floor,
     ImportJob,
     Unit,
+    UnitDocument,
+    UnitMedia,
     UnitPriceHistory,
     UnitStatusHistory,
     UnitType,
@@ -607,3 +611,95 @@ class ImportUploadSerializer(serializers.Serializer):
     file = serializers.FileField()
     building = serializers.UUIDField()
     project = serializers.UUIDField(required=False, allow_null=True)
+
+
+# --- Unit media & documents (Phase 2G) --------------------------------------
+def _presigned_url(file_object) -> str | None:
+    if file_object is None:
+        return None
+    if file_object.status not in (FileObject.Status.READY, FileObject.Status.UPLOADED):
+        return None
+    return get_storage().presign_download(file_object.object_key)
+
+
+def _validate_ready_file(file_object):
+    if file_object.status not in (FileObject.Status.READY, FileObject.Status.UPLOADED):
+        raise serializers.ValidationError({"file": "Файл ҳанӯз омода нест."})
+    return file_object
+
+
+class UnitMediaSerializer(serializers.ModelSerializer):
+    original_filename = serializers.CharField(source="file.original_filename", read_only=True)
+    content_type = serializers.CharField(source="file.content_type", read_only=True)
+    size = serializers.IntegerField(source="file.size", read_only=True)
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UnitMedia
+        fields = [
+            "id",
+            "unit",
+            "file",
+            "kind",
+            "title",
+            "caption",
+            "is_cover",
+            "sort_order",
+            "original_filename",
+            "content_type",
+            "size",
+            "url",
+            "uploaded_by",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_url(self, obj) -> str | None:
+        return _presigned_url(obj.file)
+
+
+class UnitMediaWriteSerializer(serializers.ModelSerializer):
+    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    file = TenantPrimaryKeyRelatedField(model=FileObject)
+
+    class Meta:
+        model = UnitMedia
+        fields = ["unit", "file", "kind", "title", "caption", "is_cover", "sort_order"]
+
+    def validate_file(self, value):
+        return _validate_ready_file(value)
+
+
+class UnitDocumentSerializer(serializers.ModelSerializer):
+    original_filename = serializers.CharField(source="file.original_filename", read_only=True)
+    content_type = serializers.CharField(source="file.content_type", read_only=True)
+    size = serializers.IntegerField(source="file.size", read_only=True)
+
+    class Meta:
+        model = UnitDocument
+        fields = [
+            "id",
+            "unit",
+            "file",
+            "doc_type",
+            "title",
+            "is_confidential",
+            "original_filename",
+            "content_type",
+            "size",
+            "uploaded_by",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class UnitDocumentWriteSerializer(serializers.ModelSerializer):
+    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    file = TenantPrimaryKeyRelatedField(model=FileObject)
+
+    class Meta:
+        model = UnitDocument
+        fields = ["unit", "file", "doc_type", "title", "is_confidential"]
+
+    def validate_file(self, value):
+        return _validate_ready_file(value)
