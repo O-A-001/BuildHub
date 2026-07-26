@@ -12,9 +12,10 @@
 | Docker | dev 9/9 healthy; production 8/8 healthy |
 | Амният | токен дар cookie-и HttpOnly, CSRF, CSP, 0 CVE |
 | Backup | dump + restore drill — PASS |
-| CI-и `main` | run **`30198473057`** (sha `e3f03e7`) — **6/6 job сабз** |
-| Merge | `e3f03e7` дар `main` |
-| Tag | `phase-2-property-inventory-complete` → `e3f03e7` |
+| `main` HEAD | `8c9ce36afc50b3df2aad097d3c73cdb2d607493f` |
+| CI-и `main` | run **`30199109063`** — **6/6 job success** |
+| Tag | `phase-2-property-inventory-complete` → `8c9ce36` |
+| Merge commit (таърихӣ) | `e3f03e7` |
 
 ## Чӣ анҷом ёфт
 
@@ -48,7 +49,7 @@
 ### Frontend — пурра
 
 34 route (аз 10), i18n дар се забон, саҳифабандӣ, auth-и cookie,
-59 тести component ва 14 тести Playwright.
+123 тести component ва 28 тести Playwright.
 
 ## Ҳолати гейтҳо
 
@@ -61,8 +62,9 @@
 | Job-и `frontend-e2e` дар CI | **PASS** | `E2E_BASE_URL` ба `127.0.0.1` ишора мекард, вале API ба `localhost` — origin-ҳои гуногун барои браузер, бинобар ин CORS ва cookie-и `SameSite=Lax` воридшавиро мешикастанд. Ислоҳ + муҳофизи регрессия дар `playwright.config.ts`. |
 | Job-и `production-smoke` дар CI | **PASS** | `cp .env.example .env` пеш аз оғози stack. |
 
-Run-и тасдиқкунандаи ниҳоӣ: **`30198473057`** дар худи `main` (sha `e3f03e7`)
-— 6/6 job сабз. Тафсилот дар `PHASE_1_2_MAIN_MERGE_VALIDATION_TJ.md`.
+Run-и тасдиқкунандаи расмӣ: **`30199109063`** дар `main`
+(`headSha=8c9ce36`) — 6/6 job success. Таърихи расидан ба ин ҳолат дар
+[`PHASE_1_2_FINAL_CI_REPORT_TJ.md`](./PHASE_1_2_FINAL_CI_REPORT_TJ.md).
 
 ## Фармонҳо
 

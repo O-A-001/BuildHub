@@ -7,14 +7,15 @@
 «бояд кор кунад» далел нест.
 
 Фармонҳои санҷиш ва натиҷаҳои воқеӣ дар
-`PHASE_1_2_TEST_FINAL_TJ.md` ва `PHASE_1_2_CI_FINAL_TJ.md`.
+[`PHASE_1_2_FINAL_TEST_REPORT_TJ.md`](./PHASE_1_2_FINAL_TEST_REPORT_TJ.md) ва
+[`PHASE_1_2_FINAL_CI_REPORT_TJ.md`](./PHASE_1_2_FINAL_CI_REPORT_TJ.md).
 
 ## Хулосаи ҳолат
 
 | Соҳа | PASS | PARTIAL | MISSING |
 |------|------|---------|---------|
 | Phase 1 (foundation) | 30 | 0 | 0 |
-| Phase 2 — backend | 36 | 0 | 0 |
+| Phase 2 — backend | 24 | 0 | 0 |
 | Phase 2 — frontend | 15 | 0 | 0 |
 | Амалиёт (Docker/backup/CI) | 11 | 0 | 0 |
 
@@ -113,24 +114,28 @@
 | 4.5 | **Backup + restore drill** | **PASS** | dump 270 KB, checksum, 47 ҷадвал, 12 constraint, шумораҳо баробар |
 | 4.6 | Volume-и dev ламс нашуд | PASS | `down -v` ҳеҷ гоҳ истифода нашуд |
 | 4.7 | Smoke × 4 | PASS | smoke, api-smoke, phase2-smoke (22 қадам), production-smoke |
-| 4.8 | **CI-и remote санҷидашуда** | PASS | `gh` насб шуд; run `30150701146` — 4/4 success |
+| 4.8 | **CI-и remote санҷидашуда** | PASS | run `30199109063` дар `main` (sha `8c9ce36`) — 6/6 job success |
 | 4.9 | pip-audit / npm audit блоккунанда | PASS | ҳарду дар CI гейт мебошанд |
 | 4.10 | Job-и E2E дар CI | **PASS** | 6/6 job сабз |
 | 4.11 | **`mypy` тоза ва blocking дар CI** | **PASS** | `mypy apps` exit 0 (166 файл); қадами CI бе `\|\| echo`; гейт бо хатои қасдӣ санҷида шуд — `PHASE_1_2_MYPY_FINAL_TJ.md` |
 
 ## Хулоса
 
-**Backend-и Phase 1 ва Phase 2 пурра иҷро ва санҷида шудааст** (294 тест).
+**Backend-и Phase 1 ва Phase 2 пурра иҷро ва санҷида шудааст** (352 тест дар
+SQLite ва PostgreSQL, coverage 87%).
 **Frontend низ амалӣ шудааст**: 34 route, i18n-и се забон, auth-и cookie,
-саҳифабандӣ, 59 тести component ва 14 тести Playwright.
+саҳифабандӣ, 62 тести unit, 123 тести component ва 28 тести Playwright.
 
-**Ҳамаи гейтҳо сабзанд.** Гейти охирин — job-и `frontend-e2e` дар GitHub
-Actions — дар run `30156746777` (sha `4ba5d44`) сабз шуд. Камбудии решагӣ дар
-танзими job буд, на дар барнома: `E2E_BASE_URL` ба `127.0.0.1` ишора мекард,
-дар ҳоле ки `NEXT_PUBLIC_API_BASE_URL` ба `localhost`. Барои браузер инҳо
-origin-ҳои ҷудогонаанд, бинобар ин CORS дархости login-ро манъ мекард ва
-cookie-и `SameSite=Lax`-и `bh_refresh` бозпас фиристода намешуд. Ислоҳ шуд ва
-бо муҳофизи регрессия дар `playwright.config.ts` мустаҳкам гардид.
+**Ҳамаи гейтҳо сабзанд.** Ҳолати расмии тасдиқшуда:
 
-Тибқи §32 (Definition of Done) ҳеҷ банди PARTIAL/MISSING/BROKEN боқӣ
-намондааст.
+| | |
+|---|---|
+| `main` HEAD | `8c9ce36afc50b3df2aad097d3c73cdb2d607493f` |
+| CI run-и `main` | `30199109063` — **6/6 job success** |
+| Tag | `phase-2-property-inventory-complete` → `8c9ce36` |
+
+Тибқи меъёри анҷом ҳеҷ банди PARTIAL, MISSING ё BROKEN боқӣ намондааст:
+**80 банд, ҳамаашон PASS**.
+
+Таърихи расидан ба ин ҳолат — аз ҷумла панҷ камбудие, ки танҳо дар CI зоҳир
+мешуданд — дар [`PHASE_1_2_FINAL_CI_REPORT_TJ.md`](./PHASE_1_2_FINAL_CI_REPORT_TJ.md).

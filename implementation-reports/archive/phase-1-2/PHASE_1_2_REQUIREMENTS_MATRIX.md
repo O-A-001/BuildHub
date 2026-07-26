@@ -1,8 +1,16 @@
 # Phase 1 + 2 — Requirements Matrix (SUPERSEDED — audit snapshot)
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 > **This document is a historical snapshot of the audit pass, not the current
 > state.** It is kept for the audit trail. The authoritative matrix is
-> [`PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md`](PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md).
+> [`PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md`](../../PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md).
 >
 > Two rows below were resolved after this snapshot was written:
 >

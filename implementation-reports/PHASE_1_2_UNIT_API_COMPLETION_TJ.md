@@ -1,5 +1,8 @@
 # Phase 1 + 2 — Пайвасти пурраи майдонҳои `Unit` ба API
 
+> Ҳисоботи ёрирасон — маълумотнома аз рӯи майдонҳо. Ҳолати расмӣ:
+> [`PHASE_1_2_FINAL_SUMMARY_TJ.md`](./PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 Ин ҳуҷҷат барои **ҳар майдони модели `Unit`** қарори ошкоро сабт мекунад.
 Ҳеҷ майдон бе қарор намемонад.
 
@@ -160,20 +163,37 @@ typed-и онҳост. Ҳарду нигоҳ дошта шуданд, то API �
 
 ## 2. Ҷамъбаст
 
+Рақамҳо аз худи код гирифта шудаанд, на аз ҳисоб:
+
+```
+model concrete fields:      68   (58 дар худи `Unit` + 10 меросӣ)
+UnitSerializer (detail):    65   (14 read-only, 51 навишташаванда)
+UnitListSerializer:         32   (ҳамааш read-only)
+UnitWriteSerializer:        51   (6 майдони нарх ҳангоми update қулф мешаванд)
+```
+
 | Serializer | Майдон |
 |-----------|--------|
 | `UnitListSerializer` | 32 (сабук, бе матни дароз) |
-| `UnitSerializer` (detail) | 58 (пурра) |
-| `UnitWriteSerializer` | 45 mutable |
+| `UnitSerializer` (detail) | 65 (пурра) |
+| `UnitWriteSerializer` | 51, аз онҳо 45 дар update низ навишташаванда |
 
-Тақсимоти қарорҳо:
+Тақсимоти қарорҳо — ҷамъ бояд ба 68 барорад:
 
-| Қарор | Шумора |
-|-------|--------|
-| `EXPOSED_READ_WRITE` | 40 |
-| `EXPOSED_READ_ONLY` | 9 |
-| `MUTATED_BY_SPECIAL_ACTION` | 12 |
-| `INTERNAL_ONLY` | 1 |
+| Қарор | Шумора | Кадом майдонҳо |
+|-------|--------|----------------|
+| `EXPOSED_READ_WRITE` | 45 | домени озод: шиносоӣ, иерархия, ҳуҷраҳо, масоҳат, хусусиятҳо, фурӯш, қайдҳо, тартиб |
+| `MUTATED_BY_SPECIAL_ACTION` | 10 | 6 майдони нарх (ҳангоми сохтан қабул, ҳангоми update қулф) + `status`, `blocked_reason`, `price_locked_until`, `archived_at` |
+| `EXPOSED_READ_ONLY` | 10 | 3 ҳисобшуда (`discount_amount`, `final_price`, `current_price`) + 6 metadata (`id`, `created_by`, `updated_by`, `created_at`, `updated_at`, `row_version`) + `cover_image` |
+| `INTERNAL_ONLY` | 3 | `company`, `deleted_at`, `deleted_by` |
+| **Ҷамъ** | **68** | |
+
+Фармони тасдиқ:
+
+```powershell
+cd backend
+.venv\Scripts\python -c "import os,django; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings.test'); django.setup(); from apps.properties.serializers import UnitSerializer, UnitListSerializer, UnitWriteSerializer; from apps.properties.models import Unit; print(len(Unit._meta.concrete_fields), len(UnitSerializer.Meta.fields), len(UnitListSerializer.Meta.fields), len(UnitWriteSerializer.Meta.fields))"
+```
 
 ---
 

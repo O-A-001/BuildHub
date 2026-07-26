@@ -1,5 +1,13 @@
 # DOCKER SMOKE TEST REPORT
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 > Санаи: 2026-07-25. Ҳамаи натиҷаҳо аз иҷрои **воқеӣ** дар Docker (Windows host, Docker 29.5.3). Стек: `docker compose up -d` (project `buildhub`).
 
 ## 1. Build & up

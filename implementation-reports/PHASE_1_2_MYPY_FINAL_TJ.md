@@ -1,10 +1,13 @@
 # Phase 1 + 2 — `mypy`: аз advisory то blocking
 
+> Ҳисоботи ёрирасон. Ҳолати расмӣ:
+> [`PHASE_1_2_FINAL_SUMMARY_TJ.md`](./PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 ## Ҳолати аввалия ва ниҳоӣ
 
 | | Пеш | Баъд |
 |---|-----|------|
-| `mypy apps` | **82 хато дар 25 файл**, exit 1 | **Success**, 166 файл, **exit 0** |
+| `mypy apps` | **82 хато дар 25 файл**, exit 1 (164 файл санҷида мешуд) | **Success**, **166 файл**, **exit 0** |
 | Қадами CI | `mypy apps \|\| echo "::warning::..."` | `mypy apps` (blocking) |
 | `ignore_errors` | — | **нест** |
 | Override-и сатҳи модул | — | **нест** |

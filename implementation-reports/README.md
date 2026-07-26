@@ -1,0 +1,76 @@
+# BuildHub — ҳисоботҳои иҷро
+
+## Манбаи асосии ҳақиқат
+
+```
+PHASE_1_2_FINAL_SUMMARY_TJ.md
+```
+
+Агар ду ҳуҷҷат бо ҳам мухолиф бошанд, [ҳисоботи
+ниҳоӣ](./PHASE_1_2_FINAL_SUMMARY_TJ.md) ҳоким аст.
+
+## Ҳолати расмӣ
+
+```
+Phase 1:     CLOSED
+Phase 2:     CLOSED
+Phase 3:     оғоз нашудааст
+
+Main SHA:    8c9ce36afc50b3df2aad097d3c73cdb2d607493f
+CI run:      30199109063 — 6/6 PASS
+Tag:         phase-2-property-inventory-complete → 8c9ce36
+```
+
+## Ҳисоботҳои canonical
+
+| Файл | Мақсад | Кай хондан лозим | Далели асосӣ |
+|------|--------|------------------|--------------|
+| [`PHASE_1_2_FINAL_SUMMARY_TJ.md`](./PHASE_1_2_FINAL_SUMMARY_TJ.md) | Ҳолати расмии Phase 1 + 2 дар як ҳуҷҷат | Ҳамеша аввал | SHA, run, tag, ҳамаи рақамҳои гейт, 10 камбудии муҳимтарини ислоҳшуда |
+| [`PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md`](./PHASE_1_2_FINAL_REQUIREMENTS_MATRIX_TJ.md) | Матритсаи 80 банди талабот | Ҳангоми санҷиши acceptance ё пурсиши «оё X кор мекунад?» | Барои ҳар банд файл + тест + фармон |
+| [`PHASE_1_2_FINAL_TEST_REPORT_TJ.md`](./PHASE_1_2_FINAL_TEST_REPORT_TJ.md) | Ҳамаи гейтҳои сифат ва рақамҳои тест | Ҳангоми тағйири код ва санҷиши регрессия | 352 backend, 62 unit, 123 component, 28 E2E; пӯшиш; ҳудуди query |
+| [`PHASE_1_2_FINAL_SECURITY_REPORT_TJ.md`](./PHASE_1_2_FINAL_SECURITY_REPORT_TJ.md) | Контролҳои амниятӣ ва хатарҳои кушода | Пеш аз роҳандозӣ ва ҳангоми аудити амният | Cookie-и HttpOnly, CSRF, CSP, изолятсияи tenant, escalation, чор банди кушодаи hardening |
+| [`PHASE_1_2_FINAL_CI_REPORT_TJ.md`](./PHASE_1_2_FINAL_CI_REPORT_TJ.md) | Job-ҳои CI, run-и расмӣ, таърихи расидан ба сабз | Ҳангоми афтидани CI ё тағйири workflow | 6 job, ҳамаашон блоккунанда; панҷ камбудии «танҳо дар CI» бо усули ташхис |
+| [`PHASE_1_2_FINAL_PRODUCTION_REPORT_TJ.md`](./PHASE_1_2_FINAL_PRODUCTION_REPORT_TJ.md) | Stack-и production ва smoke | Пеш аз роҳандозӣ | 8/8 healthy, танҳо nginx кушода, сарлавҳаҳои амниятӣ |
+| [`PHASE_1_2_FINAL_BACKUP_RESTORE_TJ.md`](./PHASE_1_2_FINAL_BACKUP_RESTORE_TJ.md) | Drill-и backup ва барқарорсозӣ | Ҳангоми танзими сиёсати backup | Барқарорсозӣ ба PostgreSQL-и ҷудогона, баробарии шумораи сатрҳо |
+| [`PHASE_1_2_FINAL_HANDOFF_TJ.md`](./PHASE_1_2_FINAL_HANDOFF_TJ.md) | Фармонҳо ва нуктаҳои амалиётӣ | Ҳангоми оғози кор бо repository | Фармонҳои гейт, талаботи секрети production, огоҳиҳои амалиётӣ |
+| [`REPORT_AUDIT_MATRIX_TJ.md`](./REPORT_AUDIT_MATRIX_TJ.md) | Қарор барои ҳар файли ин папка | Ҳангоми ҷустуҷӯи ҳисоботи кӯҳна | Ҳолат, мушкил, қарор ва ҷойи ниҳоии ҳар 32 файли аслӣ |
+
+## Ҳисоботҳои ёрирасон
+
+Ин ду файл дар root мемонанд, зеро маълумотномаи ҶОРӢ ва муфассал доранд, ки
+ба ҳисоботи ниҳоӣ ғунҷонида намешавад. Онҳо superseded НЕСТАНД.
+
+| Файл | Чаро дар root мемонад |
+|------|----------------------|
+| [`PHASE_1_2_UNIT_API_COMPLETION_TJ.md`](./PHASE_1_2_UNIT_API_COMPLETION_TJ.md) | Ҷадвали қарор барои ҳар яке аз **68 майдони** модели `Unit` (`EXPOSED_READ_WRITE` / `EXPOSED_READ_ONLY` / `INTERNAL_ONLY` / `MUTATED_BY_SPECIAL_ACTION`). Ин маълумотномаест, ки ҳангоми ҳар тағйири serializer лозим мешавад |
+| [`PHASE_1_2_MYPY_FINAL_TJ.md`](./PHASE_1_2_MYPY_FINAL_TJ.md) | Тасниф ва ислоҳи 82 finding-и `mypy`, аз ҷумла асосноккунии чор `# type: ignore`-и боқимонда. Ҳангоми пайдо шудани хатои нави тип ин ҳуҷҷат қарорҳои қаблиро мефаҳмонад |
+
+## Архив
+
+```
+archive/phase-1-2/
+```
+
+23 ҳисоботи таърихӣ. Онҳо:
+
+- ҳолати ҷориро **нишон намедиҳанд**;
+- метавонанд рақами тест, commit ва CI run-и кӯҳна дошта бошанд;
+- **барои acceptance ё қарор истифода нашаванд**.
+
+Ҳар файли архив дар аввалаш огоҳии `> [!WARNING]` дорад, ки ба ҳисоботи ниҳоӣ
+ишора мекунад. Ҳеҷ файл нест карда нашудааст — ҳар кадоме далели таърихии
+ягона дорад (сабаби решагии камбудии дигар вуҷуднадошта, рақами «пеш аз ислоҳ»,
+асосноккунии қарори техникӣ).
+
+Рӯйхати гурӯҳбандишуда ва далели ягонаи ҳар файл дар
+[`archive/phase-1-2/README.md`](./archive/phase-1-2/README.md).
+
+## Қоидаи навсозӣ
+
+Ҳангоми тағйири ҳолати лоиҳа:
+
+1. Аввал [ҳисоботи ниҳоӣ](./PHASE_1_2_FINAL_SUMMARY_TJ.md)-ро нав кунед — SHA,
+   run, tag ва рақамҳои гейт танҳо дар як ҷо якҷоя ҳастанд.
+2. Сипас ҳисоботи мавзӯии дахлдорро.
+3. Ҳисоботи архивро нав накунед — онҳо сабти таърих мебошанд.
+4. Ҳисоботе, ки худро «final» ё «current» меномад, набояд дар архив бошад.

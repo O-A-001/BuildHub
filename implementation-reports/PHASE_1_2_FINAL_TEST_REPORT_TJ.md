@@ -31,10 +31,10 @@ PostgreSQL 16-и зудгузар дар `tmpfs`; volume-и dev/prod ламс н
 | `test_locking_and_reversal.py` | 28 | `expected_version` ҳатмӣ (400), қимати нодуруст (400), version-и кӯҳна (409 `stale_version`), дархости кӯҳна ҳеҷ майдонро тағйир намедиҳад, version танҳо ЯК бор зиёд мешавад, archive/restore-и такрорӣ 409, `sold → available` манъ, `cancelled` терминалӣ, сабаби ҳатмӣ, иҷозати иловагӣ барои бекор кардани booking, reverse-sale (4), allowed-actions (4), қулфи нарх, тахфифи фоизӣ ва собит |
 | `test_auth_cookies.py` | 8 | `refresh` дар бадан НЕСТ, cookie HttpOnly, CSRF-и double-submit (403 бе сарлавҳа ва бо сарлавҳаи нодуруст), 401 бе токен, logout cookie-ро тоза мекунад, reuse-detection |
 | `test_unit_features.py` | 29 | Ҳар навъи қимат, навъи нодуруст рад мешавад, `choice` берун аз рӯйхат, такрори (unit, feature), upsert, изолятсияи tenant, гейти иҷозат, таърифи глобалӣ |
-| `test_project_building_media.py` | ~20 | Боркунӣ + URL, cover сиблингҳоро паст мекунад, файли ноомода рад мешавад, гейти иҷозат, 404-и cross-tenant, ҳуҷҷати махфӣ |
-| `test_throttling.py` | — | 429 `rate_limit_exceeded`; маҳдудият per-company аст |
-| `test_audit_retention.py` | — | Бо нобаёнӣ хомӯш, dry-run, ҳодисаҳои ҳифзшуда нест намешаванд |
-| `test_openapi_schema.py` | — | Схема бо payload-и ВОҚЕӢ муқоиса мешавад (маҳз ҳамин тест номувофиқатии `refresh`/`csrf_token`-ро ошкор кард) |
+| `test_project_building_media.py` | 22 | Боркунӣ + URL, cover сиблингҳоро паст мекунад, файли ноомода рад мешавад, гейти иҷозат, 404-и cross-tenant, ҳуҷҷати махфӣ |
+| `test_throttling.py` | 11 | 429 `rate_limit_exceeded`; маҳдудият per-company аст |
+| `test_audit_retention.py` | 14 | Бо нобаёнӣ хомӯш, dry-run, ҳодисаҳои ҳифзшуда нест намешаванд |
+| `test_openapi_schema.py` | 5 | Схема бо payload-и ВОҚЕӢ муқоиса мешавад (маҳз ҳамин тест номувофиқатии `refresh`/`csrf_token`-ро ошкор кард) |
 
 ## Фарқияти рафтор, ки тестҳо мустаҳкам мекунанд
 

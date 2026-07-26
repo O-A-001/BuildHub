@@ -1,5 +1,13 @@
 # Phase 1 + 2 — Ду камбудии охирин (Discovery)
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 Нуқтаи оғоз: `af1a88d` дар `feat/phase-2-property-inventory`, CI run
 `30157188114` — 6/6 сабз. Working tree тоза, шоха аз `main` behind нест.
 

@@ -2,22 +2,27 @@
 
 Ин ҳуҷҷат тарзи роҳандозӣ, ичро ва санҷиши **Phase 1 (Foundation)**-ро тавзеҳ медиҳад. Меъморӣ → [ARCHITECTURE_INDEX.md](archi/ARCHITECTURE_INDEX.md); ҳисоботи иҷро → [implementation-reports/](implementation-reports/).
 
-> **Ҳолат (навшуда):** Phase 1 **ва** Phase 2 анҷом ёфта, аудит ва validation шудаанд.
-> **177 backend tests** сабз (ҳам SQLite, ҳам PostgreSQL-и Docker; coverage 86%),
-> frontend: 14 тест + typecheck/lint/build тоза, `npm audit --omit=dev --audit-level=high` → exit 0,
-> `pip-audit -r requirements/base.txt` → 0 осебпазирӣ. Docker: 9/9 healthy; smoke 3/3 PASS.
+> **Ҳолат:** Phase 1 **ва** Phase 2 расман баста шуданд.
 >
-> Ҳисоботи ҳоким (authoritative):
-> [PHASE_1_2_REQUIREMENTS_MATRIX.md](implementation-reports/PHASE_1_2_REQUIREMENTS_MATRIX.md) ·
-> [PHASE_1_FINAL_ACCEPTANCE.md](implementation-reports/PHASE_1_FINAL_ACCEPTANCE.md) ·
-> [PHASE_2_FINAL_ACCEPTANCE.md](implementation-reports/PHASE_2_FINAL_ACCEPTANCE.md) ·
-> [PHASE_1_2_GAP_FIX_REPORT.md](implementation-reports/PHASE_1_2_GAP_FIX_REPORT.md) ·
-> [PHASE_1_2_SECURITY_REVIEW.md](implementation-reports/PHASE_1_2_SECURITY_REVIEW.md) ·
-> [PHASE_1_2_TEST_REPORT.md](implementation-reports/PHASE_1_2_TEST_REPORT.md) ·
-> [PHASE_1_2_CI_REPORT.md](implementation-reports/PHASE_1_2_CI_REPORT.md) ·
-> [PHASE_1_2_HANDOFF.md](implementation-reports/PHASE_1_2_HANDOFF.md)
+> ```
+> Main SHA:  8c9ce36afc50b3df2aad097d3c73cdb2d607493f
+> CI run:    30199109063 — 6/6 PASS
+> Tag:       phase-2-property-inventory-complete → 8c9ce36
+> ```
 >
-> Рақамҳои кӯҳнаи поёнӣ (57 тест ва ғ.) ба ҳолати Phase 1 тааллуқ доранд.
+> Backend **352 тест** (SQLite ва PostgreSQL, coverage 87%), `mypy` блоккунанда;
+> frontend **62 unit + 123 component + 28 Playwright**, typecheck/lint/build тоза;
+> `pip-audit` ва `npm audit --omit=dev --audit-level=high` → 0 CVE.
+> Docker: dev 9/9 healthy, production-like 8/8 healthy; production smoke ва
+> drill-и backup/restore — PASS.
+>
+> **Манбаи асосии ҳақиқат:**
+> [implementation-reports/PHASE_1_2_FINAL_SUMMARY_TJ.md](implementation-reports/PHASE_1_2_FINAL_SUMMARY_TJ.md)
+>
+> Феҳристи ҳисоботҳо: [implementation-reports/README.md](implementation-reports/README.md)
+>
+> Рақамҳои поёнии ин ҳуҷҷат ба марҳалаи аввали Phase 1 тааллуқ доранд ва
+> ҳолати ҷориро нишон намедиҳанд.
 
 ## 1. Prerequisites
 
@@ -125,7 +130,7 @@ cd backend && .venv/Scripts/python -m pytest tests/test_tenant_isolation.py -v
 backend/    Django modular monolith (apps/*, config/*, tests/*)
 frontend/   Next.js monorepo (apps/dashboard + 3 shells, packages/*)
 infrastructure/  docker/, nginx/, scripts/
-implementation-reports/  Phase 1 review/implementation/security/test/handoff
+implementation-reports/  Ҳисоботҳои ниҳоии Phase 1+2 + archive/phase-1-2/
 ```
 
 Ниг. [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md), [infrastructure/README.md](infrastructure/README.md).

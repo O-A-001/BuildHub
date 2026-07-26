@@ -1,5 +1,13 @@
 # Phase 1 + 2 — Handoff
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 State of the codebase after the final audit, gap-fix and validation pass.
 
 ## Where things stand

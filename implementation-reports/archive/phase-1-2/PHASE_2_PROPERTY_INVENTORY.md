@@ -1,5 +1,13 @@
 # Phase 2 — Property Inventory
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 Production-oriented, tenant-safe, tested implementation of the property hierarchy
 **Company → Project → Building → Block → Entrance → Floor → Unit**, with pricing
 and status lifecycles, chessboard/analytics, bulk operations, CSV/XLSX import,

@@ -72,7 +72,7 @@ PASS  OpenAPI schema дастрас (212.3 KB)
 PRODUCTION SMOKE: PASS
 ```
 
-## Healthcheck-и пурра (§19)
+## Healthcheck-и пурра
 
 | Сервис | Санҷиш |
 |--------|--------|

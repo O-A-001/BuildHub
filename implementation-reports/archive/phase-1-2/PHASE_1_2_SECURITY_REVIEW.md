@@ -1,5 +1,13 @@
 # Phase 1 + 2 — Security Review
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 Scope: the whole application as it stands on `feat/phase-2-property-inventory`
 after the final audit. Every line below is backed by code, a test, or a command
 output — no claim is carried over from an earlier report.

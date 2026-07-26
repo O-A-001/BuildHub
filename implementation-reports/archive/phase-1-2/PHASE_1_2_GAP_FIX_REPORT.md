@@ -1,5 +1,13 @@
 # Phase 1 + 2 — Gap Fix Report
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 Audit performed on branch `feat/phase-2-property-inventory` starting at commit
 `6e3e633`. Nine parallel auditor agents read the actual code (not the reports)
 across tenant isolation, auth/security, RBAC wiring, Phase-2 domain logic,

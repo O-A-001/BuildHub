@@ -1,5 +1,13 @@
 # PHASE 2 — DISCOVERY (Property Inventory)
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 > Санаи: 2026-07-25 · Branch: `feat/phase-2-property-inventory` (аз `main` пас аз merge-и Phase 1). Ин ҳуҷҷат foundation-и мавҷударо сабт мекунад ва нақшаи implementation-и Phase 2-ро муайян мекунад. Ҳеҷ модел/utility такрор сохта намешавад — фақат foundation-и Phase 1 васеъ мешавад.
 
 ## 1. Base model-ҳои мавҷуда (`apps/common/models.py`) — истифода мешаванд

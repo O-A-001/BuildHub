@@ -1,5 +1,13 @@
 # Phase 1 + 2 — Кашфиёт ва нақшаи такмил (Discovery)
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 Ҳолати оғоз: шоха `feat/phase-2-property-inventory`, commit `fd028d8`,
 tag-и бехатарӣ `audit/pre-phase12-final-validation`.
 

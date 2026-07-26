@@ -1,5 +1,13 @@
 # PHASE 1 — IMPLEMENTATION REPORT
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 > Санаи: 2026-07-25. Branch: `feat/phase-1-foundation`. Ин ҳисоботи ниҳоии Phase 1 (Foundation) аст.
 
 ## 1. Чанд файл сохта/тағйир дода шуд
@@ -67,7 +75,7 @@ Backend `ruff check` — clean; `ruff format --check` — clean; `mypy` — 38 a
 Q-001,003,004,007,010,011,012,013,017 — ниг. [PHASE_1_OPEN_QUESTIONS.md](PHASE_1_OPEN_QUESTIONS.md).
 
 ## 15. Кадом assumption истифода шуд
-SQLite барои тест (dual-DB parity); User=staff бо email (customer portal Phase 2+); OTP console/dev adapter (SMS gateway кушод); TENANT_HEADER_TRUSTED танҳо dev/test. Ниг. [PHASE_1_ARCHITECTURE_REVIEW.md](PHASE_1_ARCHITECTURE_REVIEW.md) §3.
+SQLite барои тест (dual-DB parity); User=staff бо email (customer portal Phase 2+); OTP console/dev adapter (SMS gateway кушод); TENANT_HEADER_TRUSTED танҳо dev/test. Ниг. [PHASE_1_ARCHITECTURE_REVIEW.md](../../../archi/implementation-reports/PHASE_1_ARCHITECTURE_REVIEW.md) §3.
 
 ## 16. Чӣ кор карда натавонистам ва чаро
 - **Docker `up`/образ build** — дар ин муҳит иҷро нашуд (вақт/захира/шабака); compose config валидатсия шуд, CI build мекунад.
@@ -82,4 +90,4 @@ SQLite барои тест (dual-DB parity); User=staff бо email (customer por
 **Ҳа.** Foundation барои модулҳои бизнес омода аст: `TenantOwnedModel`, RBAC, audit, idempotency, error envelope, storage, events/WS ҳама ҷой доранд. Модели Property (Project→Unit) метавонад рост болои ин сохта шавад.
 
 ## 19. Қадами якуми Phase 2
-**Property inventory:** app-и `projects` + `properties` (Project→Building→Block→Entrance→Floor→Unit) ҳамчун `TenantOwnedModel` бо `VersionedModel` (optimistic lock барои нарх/статус), permission codes `project.*`/`unit.*` (илова ба `permissions/constants.py`), Chessboard read API + caching. Ниг. [12-roadmap/phase-2-properties.md](../archi/12-roadmap/phase-2-properties.md).
+**Property inventory:** app-и `projects` + `properties` (Project→Building→Block→Entrance→Floor→Unit) ҳамчун `TenantOwnedModel` бо `VersionedModel` (optimistic lock барои нарх/статус), permission codes `project.*`/`unit.*` (илова ба `permissions/constants.py`), Chessboard read API + caching. Ниг. [12-roadmap/phase-2-properties.md](../../../archi/12-roadmap/phase-2-properties.md).

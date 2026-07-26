@@ -10,7 +10,7 @@
 | CSRF | **PASS** — double-submit дар endpoint-и refresh |
 | CSP ва сарлавҳаҳо | **PASS** — 4 сарлавҳа дар production |
 | Изолятсияи tenant / IDOR | PASS |
-| Escalation-и RBAC | PASS (аудити қаблӣ) |
+| Escalation-и RBAC | **PASS** — `test_privilege_escalation.py` (6), `test_authz_unit.py` (11), `test_authz_hardening.py` |
 | Боркунии файл | PASS |
 | Маҳдудкунии суръат | **PASS** — scope-ҳои нав |
 | Осебпазирии вобастагиҳо | PASS — ҳарду экосистема тоза ва гейт-шуда |
@@ -98,6 +98,14 @@ Referrer-Policy: same-origin
 | Хатар | Дараҷа | Ҳолат |
 |-------|--------|-------|
 | Cookie-и `SameSite=Lax` (на `Strict`) | Паст | Қасдан: `Strict` ҷараёни бозгашт аз почтаро мешиканад; double-submit қабати дуюм аст |
-| E2E-и амниятӣ дар браузер | Паст | Дар §13 (harness) — қисман |
+| `no-new-privileges` ва `cap_drop: [ALL]` дар Compose нестанд | Паст | **Кушода.** Дар `docker-compose.yml` ва `docker-compose.prod.yml` санҷида шуд — ин директивҳо вуҷуд надоранд. Ҳарду тасвир аллакай non-root кор мекунанд ва datastore-ҳо дар шабакаи `internal` мебошанд, бинобар ин таъсир маҳдуд аст |
+| Rootfs-и `read_only` бо `tmpfs` | Паст | **Кушода.** Талаби роҳи навишташавандаи Celery beat (`/tmp/celerybeat-schedule`) ва кэши Next.js тафтиши алоҳида мехоҳад |
+| Сканкунии тасвир (Trivy) дар CI | Паст | **Кушода.** Ҳоло танҳо вобастагиҳо сканкунӣ мешаванд (`pip-audit`, `npm audit`), на қабатҳои тасвир |
+| TLS termination дар edge | Миёна | **Кушода** — вазифаи роҳандозии production; `SECURE_SSL_REDIRECT` дар `production.py` тайёр аст |
 
-**Хатари қабулшудаи `localStorage` дигар вуҷуд надорад.**
+**Хатари қабулшудаи `localStorage` дигар вуҷуд надорад** — токен дар cookie-и
+HttpOnly аст ва дар `localStorage` танҳо `bh.company` мемонад.
+
+E2E-и амниятӣ дар браузер дигар қисман нест: 28 тести Playwright, аз ҷумла
+барқарорсозии сессия аз cookie-и HttpOnly баъди навсозии саҳифа, хуруҷ ва
+бастани route-ҳои ҳифзшуда барои меҳмони беном.

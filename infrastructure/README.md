@@ -48,5 +48,10 @@ docker compose -f docker-compose.test.yml up --build --exit-code-from backend-te
 live in the repo (`.dockerignore` excludes `.env`; `.env.example` is placeholders). `production.py`
 fails fast on dev/missing secrets and forces HSTS/secure cookies + `TENANT_HEADER_TRUSTED=False`.
 
-Validation/security details: [../implementation-reports/DOCKER_FIX_REPORT.md](../implementation-reports/DOCKER_FIX_REPORT.md),
-[../implementation-reports/DOCKER_SECURITY_REVIEW.md](../implementation-reports/DOCKER_SECURITY_REVIEW.md).
+Validation/security details:
+[../implementation-reports/PHASE_1_2_FINAL_PRODUCTION_REPORT_TJ.md](../implementation-reports/PHASE_1_2_FINAL_PRODUCTION_REPORT_TJ.md) ва
+[../implementation-reports/PHASE_1_2_FINAL_SECURITY_REPORT_TJ.md](../implementation-reports/PHASE_1_2_FINAL_SECURITY_REPORT_TJ.md).
+
+Ҳисоботҳои таърихии Docker (аудити пеш аз ислоҳ, андозаи image, асосноккунии
+контролҳои ба таъхир гузошташуда) дар
+[../implementation-reports/archive/phase-1-2/](../implementation-reports/archive/phase-1-2/).

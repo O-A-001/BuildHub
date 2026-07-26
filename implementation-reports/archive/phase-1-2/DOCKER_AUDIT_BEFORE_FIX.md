@@ -1,5 +1,13 @@
 # DOCKER AUDIT — BEFORE FIX
 
+> [!WARNING]
+> **Ин ҳисобот ТАЪРИХӢ ва superseded аст.** Он ҳолати ҷории BuildHub-ро нишон
+> намедиҳад: рақами тест, commit, CI run ва даъвоҳои дохили он метавонанд
+> кӯҳна бошанд. Барои acceptance ё қарор истифода нашавад.
+>
+> Манбаи асосии ҳақиқат:
+> [`../../PHASE_1_2_FINAL_SUMMARY_TJ.md`](../../PHASE_1_2_FINAL_SUMMARY_TJ.md)
+
 > Санаи: 2026-07-25 · Branch: `feat/phase-1-foundation`. Ҳолати Docker пеш аз ислоҳ (аудити воқеӣ аз файлҳо ва `du`/`docker`).
 
 ## 1. Service-ҳои мавҷуда (docker-compose.yml)
