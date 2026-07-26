@@ -9,7 +9,7 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueSuffix } from "./support/backend";
 import { TG } from "./support/text";
-import { definitionValue, formReady, gotoProtected } from "./support/helpers";
+import { definitionValue, formReady, gotoProtected, saveAndOpen } from "./support/helpers";
 
 test.describe("unit edit", () => {
   test("saves the new domain fields and bumps the record version", async ({
@@ -33,9 +33,12 @@ test.describe("unit edit", () => {
     await authedPage.locator("#bh-unit-is_featured").selectOption("1");
     await authedPage.locator("#bh-unit-sales_note").fill("e2e: updated note");
 
-    await authedPage.getByRole("button", { name: TG.save }).click();
-
-    await authedPage.waitForURL(`**/units/${unit.id}`);
+    await saveAndOpen(
+      authedPage,
+      () => authedPage.getByRole("button", { name: TG.save }).click(),
+      `/units/${unit.id}/`,
+      `**/units/${unit.id}`
+    );
     await expect(definitionValue(authedPage, TG.internalCode)).toHaveText(internalCode);
     await expect(definitionValue(authedPage, TG.finishingType)).toHaveText(TG.finishingTurnkey);
     await expect(definitionValue(authedPage, TG.salesNote)).toHaveText("e2e: updated note");

@@ -5,7 +5,7 @@
 
 import { test, expect } from "./support/fixtures";
 import { TG } from "./support/text";
-import { definitionValue, expectMoney, gotoProtected } from "./support/helpers";
+import { definitionValue, expectMoney, gotoProtected, saveAndOpen } from "./support/helpers";
 
 test.describe("unit pricing", () => {
   test("changes the base price and shows the new value on the detail page", async ({
@@ -29,10 +29,13 @@ test.describe("unit pricing", () => {
     // Пешнамоиш ҳамон формулаи backend-ро истифода мебарад.
     await expectMoney(authedPage.locator(".card").filter({ hasText: TG.basePrice }).first(), newBase);
 
-    await authedPage.getByRole("button", { name: TG.save }).click();
-
     // Баъди муваффақият барнома ба тафсилот бармегардад.
-    await authedPage.waitForURL(`**/units/${unit.id}`);
+    await saveAndOpen(
+      authedPage,
+      () => authedPage.getByRole("button", { name: TG.save }).click(),
+      `/units/${unit.id}/change-price/`,
+      `**/units/${unit.id}`
+    );
     await expect(authedPage.getByRole("heading", { name: unit.number })).toBeVisible();
     await expectMoney(definitionValue(authedPage, TG.basePrice), newBase);
 
@@ -63,8 +66,12 @@ test.describe("unit pricing", () => {
       "360000"
     );
 
-    await authedPage.getByRole("button", { name: TG.save }).click();
-    await authedPage.waitForURL(`**/units/${unit.id}`);
+    await saveAndOpen(
+      authedPage,
+      () => authedPage.getByRole("button", { name: TG.save }).click(),
+      `/units/${unit.id}/change-price/`,
+      `**/units/${unit.id}`
+    );
 
     // Қимати намоён аз SERVER меояд, на аз ҳисоби frontend.
     const stored = await backend.unit(unit.id);
@@ -90,8 +97,12 @@ test.describe("unit pricing", () => {
     await authedPage.locator("#bh-price-area").selectOption("living");
     await authedPage.locator("#bh-price-reason").fill("e2e: per-m2 on living area");
 
-    await authedPage.getByRole("button", { name: TG.save }).click();
-    await authedPage.waitForURL(`**/units/${unit.id}`);
+    await saveAndOpen(
+      authedPage,
+      () => authedPage.getByRole("button", { name: TG.save }).click(),
+      `/units/${unit.id}/change-price/`,
+      `**/units/${unit.id}`
+    );
 
     // 8000 * 30.00 (масоҳати зист) = 240000 — ҳисоби SERVER.
     const stored = await backend.unit(unit.id);
