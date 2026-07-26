@@ -1,4 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type {
+  ChangeUnitPriceInput,
+  DecimalString,
+  Paginated,
+  UnitCreateInput,
+  UnitDetail,
+  UnitListFilters,
+  UnitListItem,
+  UnitUpdateInput,
+} from "@buildhub/types";
 import { ApiClient, ApiClientError, buildQuery } from "./index";
 
 describe("buildQuery", () => {
@@ -189,6 +199,330 @@ describe("optimistic locking (expected_version)", () => {
   it("keeps money as strings in the request body", async () => {
     await client.changeUnitPrice("u1", { base_price: "1234567.89", discount_type: "percent" }, 1);
     expect(body(calls[0]).base_price).toBe("1234567.89");
+  });
+
+  it("sends the Phase-2 change-price fields (pricing_area_type, price_locked_until)", async () => {
+    await client.changeUnitPrice("u1", {
+      price_per_m2: "6500.00",
+      pricing_area_type: "weighted",
+      price_locked_until: "2026-12-31T23:59:59Z",
+      discount_type: "fixed",
+      discount_value: "15000.00",
+      reason: "коррексияи бозор",
+      expected_version: 9,
+    });
+    expect(calls[0]?.url).toContain("/units/u1/change-price/");
+    expect(body(calls[0])).toEqual({
+      price_per_m2: "6500.00",
+      pricing_area_type: "weighted",
+      price_locked_until: "2026-12-31T23:59:59Z",
+      discount_type: "fixed",
+      discount_value: "15000.00",
+      reason: "коррексияи бозор",
+      expected_version: 9,
+    });
+  });
+
+  it("patches a unit from a price-free UnitUpdateInput and appends the version", async () => {
+    const patch: UnitUpdateInput = {
+      label: "Нав",
+      internal_code: "INT-7",
+      bedrooms: 2,
+      terrace_area: "6.25",
+      finishing_type: "turnkey",
+      view_type: "mountain",
+      is_public: true,
+      pricing_area_type: "weighted",
+      reservation_expires_at: "2026-09-01T10:00:00Z",
+    };
+    await client.updateUnit("u1", patch, 42);
+    expect(calls[0]?.init?.method).toBe("PATCH");
+    expect(body(calls[0])).toEqual({ ...patch, expected_version: 42 });
+  });
+});
+
+describe("unit create body (UnitCreateInput)", () => {
+  let calls: Call[];
+
+  beforeEach(() => {
+    calls = [];
+    stubFetch(calls, {});
+  });
+
+  const client = new ApiClient({
+    getTokens: () => ({ access: "tok", refresh: null }),
+    setTokens: () => {},
+  });
+
+  /** Бадани воқеӣ бо майдонҳои нави Phase 2 (шиносоӣ, геометрия, фурӯш, нарх). */
+  const input: UnitCreateInput = {
+    project: "p-1",
+    building: "b-1",
+    block: null,
+    entrance: null,
+    floor: null,
+    unit_type: null,
+    floor_number: 7,
+    number: "705",
+    code: "A-705",
+    label: "Панорама",
+    internal_code: "INT-705",
+    cadastral_number: "01-02-03",
+    external_reference: "CRM-705",
+    rooms: 3,
+    bedrooms: 2,
+    bathrooms: 1,
+    balconies_count: 1,
+    total_area: "84.30",
+    living_area: "45.10",
+    kitchen_area: "12.40",
+    balcony_area: "5.00",
+    terrace_area: "3.20",
+    commercial_area: null,
+    weighted_area: "81.80",
+    land_area: null,
+    ceiling_height: "3.05",
+    orientation: "south-west",
+    view: "дарё",
+    finishing_type: "turnkey",
+    condition: "new",
+    view_type: "river",
+    is_furnished: true,
+    is_corner: true,
+    is_duplex: false,
+    is_accessible: false,
+    is_featured: true,
+    is_public: true,
+    availability_date: "2026-10-01",
+    reservation_expires_at: "2026-11-01T09:00:00Z",
+    sales_note: "барои намоиш",
+    price_note: "нархи оғозӣ",
+    pricing_area_type: "weighted",
+    currency: "TJS",
+    price_per_m2: "7200.00",
+    base_price: "588960.00",
+    discount_type: "percent",
+    discount_value: "5.00",
+    discount_percent: "5.00",
+    position: 5,
+    sort_order: 5,
+    is_active: true,
+  };
+
+  it("posts the full create body to /units/ without a version", async () => {
+    await client.createUnit(input);
+    expect(calls[0]?.url).toContain("/units/");
+    expect(calls[0]?.init?.method).toBe("POST");
+    // Объекти нав ҳанӯз вуҷуд надорад — optimistic locking маъно надорад.
+    expect(body(calls[0])).toEqual(input);
+    expect(body(calls[0])).not.toHaveProperty("expected_version");
+  });
+
+  it("never sends server-computed or action-only fields", async () => {
+    await client.createUnit(input);
+    const sent = body(calls[0]);
+    for (const field of [
+      "id",
+      "status",
+      "blocked_reason",
+      "discount_amount",
+      "final_price",
+      "current_price",
+      "price_locked_until",
+      "archived_at",
+      "row_version",
+    ]) {
+      expect(sent).not.toHaveProperty(field);
+    }
+  });
+
+  it("keeps every decimal as a string — no float ever reaches the wire", async () => {
+    await client.createUnit(input);
+    const raw = String(calls[0]?.init?.body);
+    // Дар JSON-и хом Decimal бо нохунак меравад; сифрҳои охир нигоҳ дошта мешаванд.
+    expect(raw).toContain('"total_area":"84.30"');
+    expect(raw).toContain('"base_price":"588960.00"');
+    expect(raw).toContain('"discount_value":"5.00"');
+    const sent = body(calls[0]);
+    for (const field of [
+      "total_area",
+      "living_area",
+      "kitchen_area",
+      "balcony_area",
+      "terrace_area",
+      "weighted_area",
+      "ceiling_height",
+      "price_per_m2",
+      "base_price",
+      "discount_value",
+      "discount_percent",
+    ]) {
+      expect(typeof sent[field]).toBe("string");
+    }
+  });
+});
+
+describe("listUnits filters (UnitFilter)", () => {
+  let calls: Call[];
+
+  beforeEach(() => {
+    calls = [];
+    stubFetch(calls);
+  });
+
+  const client = new ApiClient({
+    getTokens: () => ({ access: "tok", refresh: null }),
+    setTokens: () => {},
+  });
+
+  it("forwards every UnitFilter option as a query parameter", async () => {
+    const filters: UnitListFilters = {
+      project: "p-1",
+      building: "b-1",
+      status: "available",
+      rooms: 3,
+      bedrooms: 2,
+      internal_code: "INT-705",
+      cadastral_number: "01-02-03",
+      finishing_type: "turnkey",
+      condition: "new",
+      view_type: "river",
+      pricing_area_type: "weighted",
+      is_featured: true,
+      is_public: true,
+      is_active: true,
+      min_area: "50.00",
+      max_area: "120.00",
+      min_price: "100000.00",
+      max_price: "900000.00",
+      availability_date_after: "2026-01-01",
+      availability_date_before: "2026-12-31",
+      reservation_expired: false,
+      search: "705",
+      ordering: "-final_price",
+      include_archived: true,
+      page: 2,
+      page_size: 50,
+    };
+    await client.listUnits(filters);
+    const url = String(calls[0]?.url);
+    expect(url).toContain("/units/?");
+    for (const [key, value] of Object.entries(filters)) {
+      expect(url).toContain(`${key}=${encodeURIComponent(String(value)).replace(/%20/g, "+")}`);
+    }
+  });
+
+  it("omits the query string entirely when no filter is given", async () => {
+    await client.listUnits();
+    expect(calls[0]?.url).toMatch(/\/units\/$/);
+  });
+
+  it("exposes the new explicit unit method names", async () => {
+    await client.getUnit("u1");
+    await client.getUnitAllowedActions("u1");
+    await client.getUnitStatusHistory("u1", { page: 2 });
+    await client.getUnitPriceHistory("u1", { page_size: 5 });
+    expect(calls[0]?.url).toContain("/units/u1/");
+    expect(calls[1]?.url).toContain("/units/u1/allowed-actions/");
+    expect(calls[2]?.url).toContain("/units/u1/status-history/?page=2");
+    expect(calls[3]?.url).toContain("/units/u1/price-history/?page_size=5");
+  });
+});
+
+describe("unit error envelope", () => {
+  const client = new ApiClient({
+    getTokens: () => ({ access: "tok", refresh: null }),
+    setTokens: () => {},
+  });
+
+  function stubError(status: number, payload: unknown): void {
+    global.fetch = vi.fn(
+      async () => new Response(JSON.stringify(payload), { status })
+    ) as unknown as typeof fetch;
+  }
+
+  it("raises stale_version (409) with the request id for a versioned update", async () => {
+    stubError(409, {
+      error: {
+        code: "stale_version",
+        message: "Объект аз ҷониби корбари дигар тағйир ёфт.",
+        details: { current_version: 12 },
+        request_id: "req-409",
+      },
+    });
+    const raised = await client.updateUnit("u1", { label: "x" }, 11).catch((err: unknown) => err);
+    expect(raised).toBeInstanceOf(ApiClientError);
+    expect(raised).toMatchObject({ code: "stale_version", status: 409, requestId: "req-409" });
+    expect((raised as ApiClientError).details).toEqual({ current_version: 12 });
+  });
+
+  it("raises stale_version (409) for change-price too", async () => {
+    stubError(409, {
+      error: { code: "stale_version", message: "stale", details: null, request_id: "req-price" },
+    });
+    await expect(
+      client.changeUnitPrice("u1", { base_price: "1.00", expected_version: 1 })
+    ).rejects.toMatchObject({ code: "stale_version", status: 409 });
+  });
+
+  it("keeps the field-level details of a 422 domain error", async () => {
+    stubError(422, {
+      error: {
+        code: "invalid_price",
+        message: "Нарх нодуруст аст.",
+        details: [
+          { field: "base_price", code: "negative", message: "Нарх манфӣ буда наметавонад." },
+        ],
+        request_id: "req-422",
+      },
+    });
+    const raised = (await client
+      .changeUnitPrice("u1", { base_price: "-1.00" }, 3)
+      .catch((err: unknown) => err)) as ApiClientError;
+    expect(raised.code).toBe("invalid_price");
+    expect(raised.status).toBe(422);
+    expect(raised.details).toEqual([
+      { field: "base_price", code: "negative", message: "Нарх манфӣ буда наметавонад." },
+    ]);
+  });
+});
+
+describe("unit typing contract", () => {
+  it("types the list response as UnitListItem and the detail response as UnitDetail", () => {
+    const client = new ApiClient({
+      getTokens: () => ({ access: "tok", refresh: null }),
+      setTokens: () => {},
+    });
+    expectTypeOf(client.listUnits).returns.resolves.toEqualTypeOf<Paginated<UnitListItem>>();
+    expectTypeOf(client.getUnit).returns.resolves.toEqualTypeOf<UnitDetail>();
+    expectTypeOf(client.createUnit).parameter(0).toEqualTypeOf<UnitCreateInput>();
+    expectTypeOf(client.updateUnit).parameter(1).toEqualTypeOf<UnitUpdateInput>();
+  });
+
+  it("never types a Decimal as a number and never hides a returned field behind `?`", () => {
+    expectTypeOf<UnitDetail["base_price"]>().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<UnitDetail["final_price"]>().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<UnitDetail["discount_value"]>().toEqualTypeOf<DecimalString>();
+    expectTypeOf<UnitListItem["total_area"]>().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<UnitListItem["final_price"]>().toEqualTypeOf<DecimalString | null>();
+    // `undefined` дар ҳеҷ як shape-и ҷавоб набояд пайдо шавад.
+    expectTypeOf<undefined>().not.toMatchTypeOf<UnitDetail["status"]>();
+    expectTypeOf<undefined>().not.toMatchTypeOf<UnitListItem["internal_code"]>();
+  });
+
+  it("forbids a versioned mutation without expected_version at the type level", () => {
+    // @ts-expect-error — `expected_version` дар `ChangeUnitPriceInput` ҳатмист.
+    const withoutVersion: ChangeUnitPriceInput = { base_price: "1000.00" };
+    expect(withoutVersion.base_price).toBe("1000.00");
+    expectTypeOf<ChangeUnitPriceInput["expected_version"]>().toEqualTypeOf<number>();
+  });
+
+  it("keeps price fields out of UnitUpdateInput", () => {
+    expectTypeOf<UnitUpdateInput>().not.toHaveProperty("base_price");
+    expectTypeOf<UnitUpdateInput>().not.toHaveProperty("price_per_m2");
+    expectTypeOf<UnitUpdateInput>().not.toHaveProperty("currency");
+    expectTypeOf<UnitUpdateInput>().not.toHaveProperty("discount_type");
+    expectTypeOf<UnitCreateInput>().toHaveProperty("base_price");
   });
 });
 

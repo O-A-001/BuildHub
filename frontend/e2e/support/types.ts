@@ -45,6 +45,38 @@ export interface UnitRow {
   row_version: number;
 }
 
+/**
+ * Ҷавоби `UnitSerializer` (detail) — майдонҳои иловагии Phase 2.
+ *
+ * Аз `UnitRow` ҷудо аст, зеро рӯйхат (`UnitListSerializer`) ин майдонҳоро
+ * бармегардонад: тестҳо набояд онҳоро дар сатри рӯйхат интизор шаванд.
+ */
+export interface UnitDetailRow extends UnitRow {
+  label: string;
+  internal_code: string;
+  cadastral_number: string;
+  external_reference: string;
+  rooms: number;
+  bedrooms: number;
+  total_area: string | null;
+  living_area: string | null;
+  terrace_area: string | null;
+  finishing_type: string;
+  condition: string;
+  view_type: string;
+  is_featured: boolean;
+  is_public: boolean;
+  sales_note: string;
+  price_note: string;
+  availability_date: string | null;
+  pricing_area_type: string;
+  price_per_m2: string | null;
+  discount_type: string;
+  discount_value: string;
+  discount_amount: string | null;
+  final_price: string | null;
+}
+
 export interface StatusTransition {
   to_status: string;
   requires_reason: boolean;

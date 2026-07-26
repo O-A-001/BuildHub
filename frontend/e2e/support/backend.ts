@@ -17,6 +17,7 @@ import type {
   LoginResponse,
   Paginated,
   ProjectRow,
+  UnitDetailRow,
   UnitRow,
 } from "./types";
 
@@ -187,8 +188,8 @@ export class Backend {
     return this.get<Paginated<UnitRow>>("/units/", params);
   }
 
-  unit(id: string): Promise<UnitRow> {
-    return this.get<UnitRow>(`/units/${id}/`);
+  unit(id: string): Promise<UnitDetailRow> {
+    return this.get<UnitDetailRow>(`/units/${id}/`);
   }
 
   allowedActions(id: string): Promise<AllowedActions> {
@@ -199,10 +200,12 @@ export class Backend {
    * Воҳиди тоза барои як тест месозад (ҳолати `draft`).
    * Лоиҳа ва бино аз як воҳиди мавҷуда гирифта мешаванд, то иерархия дуруст бошад.
    */
-  async createUnit(options: { basePrice?: string } = {}): Promise<UnitRow> {
+  async createUnit(
+    options: { basePrice?: string; extra?: Record<string, unknown> } = {}
+  ): Promise<UnitDetailRow> {
     const sample = (await this.units({ page_size: 1 })).results[0];
     if (!sample) throw new Error("demo data has no units to derive project/building from");
-    const created = await this.post<UnitRow>("/units/", {
+    const created = await this.post<UnitDetailRow>("/units/", {
       project: sample.project,
       building: sample.building,
       number: uniqueSuffix("E2E"),
@@ -211,15 +214,28 @@ export class Backend {
       total_area: "55.00",
       currency: "TJS",
       base_price: options.basePrice ?? "300000.00",
+      ...(options.extra ?? {}),
     });
     this.createdUnits.push(created.id);
     return created;
   }
 
+  /** Воҳидеро, ки тест тавассути UI сохт, барои тозакунӣ қайд мекунад. */
+  trackUnit(id: string): void {
+    this.createdUnits.push(id);
+  }
+
+  /** Лоиҳа ва бинои аввалини демо — барои формаи сохтани воҳид дар UI. */
+  async sampleScope(): Promise<{ project: string; building: string }> {
+    const sample = (await this.units({ page_size: 1 })).results[0];
+    if (!sample) throw new Error("demo data has no units to derive project/building from");
+    return { project: sample.project, building: sample.building };
+  }
+
   /** Версияи сабтро «аз паси UI» боло мебарад — барои санҷиши 409. */
-  async bumpUnitVersion(id: string): Promise<UnitRow> {
+  async bumpUnitVersion(id: string): Promise<UnitDetailRow> {
     const current = await this.unit(id);
-    return this.post<UnitRow>(`/units/${id}/change-price/`, {
+    return this.post<UnitDetailRow>(`/units/${id}/change-price/`, {
       base_price: current.base_price ?? "100000.00",
       reason: "e2e: concurrent edit",
       expected_version: current.row_version,
