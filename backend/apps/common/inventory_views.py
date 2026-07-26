@@ -9,8 +9,11 @@ because they depend on per-model status fields.
 
 from __future__ import annotations
 
+from typing import Any, ClassVar
+
 from django.db import transaction
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 
 from apps.audit import services as audit
 
@@ -23,7 +26,7 @@ class InventoryViewSetMixin(LockedVersionMixin, TenantScopedViewSetMixin):
     #: audit/entity slug, e.g. "project" -> emits "project.created" / "project.updated"
     audit_entity: str = "entity"
     #: serializer used to render create/update responses (falls back to write serializer)
-    detail_serializer_class = None
+    detail_serializer_class: ClassVar[type[BaseSerializer[Any]] | None] = None
 
     def _render(self, instance):
         cls = self.detail_serializer_class or self.get_serializer_class()

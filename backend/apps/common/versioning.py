@@ -14,15 +14,32 @@ transaction санҷид. Байни санҷиш ва навиштан race и�
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, Literal, overload
+
 from django.db import transaction
 
 from . import exceptions as err
+from .protocols import GenericViewProtocol
+
+if TYPE_CHECKING:
+    # Дар runtime синфи асосӣ ``object`` мемонад (ниг. ``apps/common/protocols.py``).
+    _ViewBase = GenericViewProtocol
+else:
+    _ViewBase = object
 
 #: Калидҳое, ки клиент метавонад version-и интизориро бо онҳо фиристад.
 VERSION_KEYS = ("expected_version", "row_version")
 
 
-def parse_expected_version(data, *, required: bool = True) -> int | None:
+@overload
+def parse_expected_version(data: Any, *, required: Literal[True] = ...) -> int: ...
+
+
+@overload
+def parse_expected_version(data: Any, *, required: bool) -> int | None: ...
+
+
+def parse_expected_version(data: Any, *, required: bool = True) -> int | None:
     """``expected_version``-ро аз payload мехонад ва тафтиш мекунад.
 
     Барои mutation-ҳо ҳатмист: набудани он 400 ``expected_version_required``,
@@ -74,13 +91,27 @@ def lock_and_check(model, *, pk, company, expected_version: int, entity_type: st
     return instance
 
 
-class LockedVersionMixin:
+class LockedVersionMixin(_ViewBase):
     """Барои viewset-ҳо: version-и ҳатмӣ + қулфи сатр дар як ҷо."""
 
     #: Барои кадом action-ҳо version ҳатмӣ нест (масалан GET-ҳо).
     version_exempt_actions: tuple[str, ...] = ()
+    #: Slug-и entity барои audit — синфи ниҳоӣ онро таъин мекунад.
+    audit_entity: str
+
+    @overload
+    def get_expected_version(self, *, required: Literal[True] = ...) -> int: ...
+
+    @overload
+    def get_expected_version(self, *, required: bool) -> int | None: ...
 
     def get_expected_version(self, *, required: bool = True) -> int | None:
+        """Version-и интизориро аз payload мегирад.
+
+        Ҳангоми ``required=True`` (пешфарз) ҳамеша ``int`` бармегардонад —
+        набудани калид хатои 400 медиҳад. Ин барои type checker муҳим аст:
+        ба ``lock_and_check`` ҳеҷ гоҳ ``None`` намерасад.
+        """
         return parse_expected_version(self.request.data, required=required)
 
     def locked_instance(self, *, expected_version: int | None = None):

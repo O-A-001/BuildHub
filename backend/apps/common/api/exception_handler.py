@@ -113,10 +113,15 @@ def buildhub_exception_handler(exc: Exception, context: dict) -> Response:
     if isinstance(exc, drf_exc.MethodNotAllowed):
         return _envelope(ErrorCode.METHOD_NOT_ALLOWED, str(exc.detail), None, request_id, 405)
     if isinstance(exc, drf_exc.Throttled):
-        details = {"retry_after": int(exc.wait) if exc.wait else None}
-        resp = _envelope(ErrorCode.RATE_LIMITED, "Аз ҳад зиёд дархост.", details, request_id, 429)
-        if exc.wait:
-            resp["Retry-After"] = str(int(exc.wait))
+        # Stub-и DRF майдони ``wait``-ро эълон намекунад, вале ``Throttled``
+        # онро дар ``__init__`` ҳамеша мегузорад — нокифоягии stub-и тарафи сеюм.
+        wait: float | None = exc.wait  # type: ignore[attr-defined]
+        throttle_details = {"retry_after": int(wait) if wait else None}
+        resp = _envelope(
+            ErrorCode.RATE_LIMITED, "Аз ҳад зиёд дархост.", throttle_details, request_id, 429
+        )
+        if wait:
+            resp["Retry-After"] = str(int(wait))
         return resp
 
     # Fallback: map status → generic code.

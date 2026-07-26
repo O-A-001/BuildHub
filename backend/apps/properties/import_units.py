@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import io
 from types import SimpleNamespace
+from typing import Any
 
 from django.conf import settings
 from django.utils import timezone
@@ -190,6 +191,8 @@ def validate_job(job, file_bytes: bytes) -> None:
             )
             continue
         ser = UnitWriteSerializer(data=data, context=context)
+        #: Хатоҳои сатр — ё аз serializer, ё аз хатои домении ``AppError``.
+        errors: dict[str, Any] | None
         try:
             ok = ser.is_valid()
             errors = None if ok else ser.errors
@@ -249,6 +252,8 @@ def create_from_job(job, *, actor) -> int:
             if not result.get("valid") or "data" not in result:
                 continue
             ser = UnitWriteSerializer(data=result["data"], context=context)
+            #: Хатоҳои сатр — ё аз serializer, ё аз хатои домении ``AppError``.
+            errors: dict[str, Any] | None
             try:
                 ok = ser.is_valid()
                 errors = None if ok else ser.errors

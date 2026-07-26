@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 import pyotp
 from django.conf import settings
@@ -26,6 +27,9 @@ from apps.common.utils.security import generate_numeric_code
 
 from .crypto import decrypt_secret, encrypt_secret
 from .models import OTPChallenge, TOTPDevice, UserSession
+
+if TYPE_CHECKING:
+    from apps.companies.models import Company
 
 User = get_user_model()
 
@@ -131,15 +135,19 @@ def rotate_refresh(raw_refresh: str, *, request=None) -> tuple[str, str]:
     from rest_framework_simplejwt.state import token_backend
 
     try:
-        payload = token_backend.decode(raw_refresh, verify=True)
+        # Stub-и simplejwt ``decode``-ро бо ``Token`` эълон мекунад, вале
+        # метод маҳз сатри рамзгузошташударо мегирад — stub-и нокифоя.
+        payload = token_backend.decode(raw_refresh, verify=True)  # type: ignore[arg-type]
     except (TokenBackendError, TokenError) as exc:
         raise err.AuthenticationRequired("Refresh token нодуруст.") from exc
 
-    session = UserSession.objects.filter(family_id=payload.get("family_id")).first()
+    family_id = payload.get("family_id")
+    session = UserSession.objects.filter(family_id=family_id).first() if family_id else None
     if session is None:
         raise err.AuthenticationRequired("Сессия ёфт нашуд.")
 
-    user = User.objects.filter(id=payload.get("user_id"), is_active=True).first()
+    user_id = payload.get("user_id")
+    user = User.objects.filter(id=user_id, is_active=True).first() if user_id else None
     if user is None:
         raise err.AuthenticationRequired()
 
@@ -163,7 +171,8 @@ def rotate_refresh(raw_refresh: str, *, request=None) -> tuple[str, str]:
 
     # Legitimate rotation: blacklist the presented (now-old) token, issue a new one.
     try:
-        RefreshToken(raw_refresh).blacklist()
+        # Ҳамон нокифоягии stub: constructor сатрро мегирад, на ``Token``.
+        RefreshToken(raw_refresh).blacklist()  # type: ignore[arg-type]
     except Exception:  # pragma: no cover - blacklist best effort
         pass
     new_refresh = RefreshToken.for_user(user)
@@ -178,7 +187,7 @@ def rotate_refresh(raw_refresh: str, *, request=None) -> tuple[str, str]:
 
 
 # --- company selection ------------------------------------------------------
-def select_company(user, company_id, *, session_id=None, request=None) -> tuple[str, object]:
+def select_company(user, company_id, *, session_id=None, request=None) -> tuple[str, Company]:
     from apps.companies.models import Company
     from apps.memberships.models import Membership
 

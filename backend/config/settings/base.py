@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import environ
 
@@ -313,7 +314,9 @@ SPECTACULAR_SETTINGS = {
 
 # --- Logging (structured JSON) ---------------------------------------------
 LOG_LEVEL = env("LOG_LEVEL", default="INFO")
-LOGGING = {
+# Сохтори dictConfig гуногунҷинс аст — эъломияи ошкоро лозим аст, то
+# танзимоти муҳитҳо (масалан ``LOGGING["root"]["level"]``) иваз шаванд.
+LOGGING: dict[str, Any] = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {

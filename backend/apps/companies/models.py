@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from django.db import models
 
 from apps.common.models import (
@@ -41,8 +43,8 @@ class Company(UUIDModel, TimeStampedModel, SoftDeleteModel):
     settings = models.JSONField(default=dict, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
 
-    objects = AliveManager()
-    all_objects = AllObjectsManager()
+    objects: ClassVar[AliveManager] = AliveManager()
+    all_objects: ClassVar[AllObjectsManager] = AllObjectsManager()
 
     class Meta:
         db_table = "companies_company"

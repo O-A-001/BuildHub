@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from django.contrib.auth import get_user_model
 from rest_framework import serializers, viewsets
 
@@ -29,7 +31,10 @@ class ConstructionStageWriteSerializer(ConstructionStageSerializer):
         if company is not None:
             from apps.memberships.models import Membership
 
-            self.fields["responsible_user"].queryset = get_user_model().objects.filter(
+            # ``queryset`` танҳо дар relational field вуҷуд дорад — эълони
+            # base-и DRF онро намедонад, бинобар ин навъ ошкоро гуфта мешавад.
+            field = cast(serializers.PrimaryKeyRelatedField, self.fields["responsible_user"])
+            field.queryset = get_user_model().objects.filter(
                 id__in=Membership.objects.filter(
                     company=company, status=Membership.Status.ACTIVE
                 ).values("user_id")

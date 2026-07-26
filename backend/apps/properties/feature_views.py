@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import TYPE_CHECKING, cast
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -32,9 +33,16 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.common.protocols import GenericViewProtocol
 from apps.common.serializers import TenantPrimaryKeyRelatedField
 
 from .models import Unit, UnitFeatureDefinition, UnitFeatureValue
+
+if TYPE_CHECKING:
+    # Дар runtime синфи асосӣ ``object`` мемонад (ниг. ``apps/common/protocols.py``).
+    _ViewBase = GenericViewProtocol
+else:
+    _ViewBase = object
 
 #: Иҷозатҳои модул (дар ``apps/permissions/constants.py`` аллакай сабт шудаанд).
 FEATURE_VIEW_PERMISSION = "unit_feature.view"
@@ -259,16 +267,17 @@ class UnitFeatureDefinitionWriteSerializer(serializers.ModelSerializer):
     def validate_code(self, value: str) -> str:
         """Код дар доираи ширкат ягона бошад (constraint-и база 500 намедиҳад)."""
         company = _request_company(self.context)
+        instance = cast("UnitFeatureDefinition | None", self.instance)
         queryset = UnitFeatureDefinition.objects.filter(company=company, code=value)
-        if self.instance is not None:
-            queryset = queryset.exclude(pk=self.instance.pk)
+        if instance is not None:
+            queryset = queryset.exclude(pk=instance.pk)
         if queryset.exists():
             raise serializers.ValidationError("Хусусият бо ин код аллакай мавҷуд аст.")
         return value
 
     def validate(self, attrs):
         """Барои навъи ``choice`` рӯйхати вариантҳо ҳатмист."""
-        instance = self.instance
+        instance = cast("UnitFeatureDefinition | None", self.instance)
         value_type = attrs.get(
             "value_type",
             instance.value_type if instance else UnitFeatureDefinition.ValueType.BOOLEAN,
@@ -520,7 +529,7 @@ class UnitFeatureValueViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return Response(UnitFeatureValueSerializer(instance).data, status=201 if created else 200)
 
 
-class UnitFeaturesMixin:
+class UnitFeaturesMixin(_ViewBase):
     """Amali ``features`` барои ``UnitViewSet`` (``/units/{id}/features/``).
 
     Ҳамчун mixin ҷудо нигоҳ дошта мешавад, то ``views.py``-и муштарак тағйир

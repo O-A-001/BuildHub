@@ -47,7 +47,9 @@ class Role(UUIDModel, TimeStampedModel):
     is_system = models.BooleanField(default=False)
     is_custom = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
-    permissions = models.ManyToManyField(Permission, through="RolePermission", related_name="roles")
+    permissions: models.ManyToManyField[Permission, RolePermission] = models.ManyToManyField(
+        Permission, through="RolePermission", related_name="roles"
+    )
 
     class Meta:
         db_table = "permissions_role"

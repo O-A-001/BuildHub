@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from rest_framework import serializers
 
 from .models import ConstructionStage, Project
@@ -109,11 +111,12 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         request = self.context.get("request")
         company = getattr(request, "company", None) if request else None
-        code = attrs.get("code") or getattr(self.instance, "code", None)
+        instance = cast("Project | None", self.instance)
+        code = attrs.get("code") or getattr(instance, "code", None)
         if company and code:
             qs = Project.objects.for_company(company).filter(code=code)
-            if self.instance is not None:
-                qs = qs.exclude(pk=self.instance.pk)
+            if instance is not None:
+                qs = qs.exclude(pk=instance.pk)
             if qs.exists():
                 raise serializers.ValidationError({"code": "Лоиҳа бо ин код аллакай вуҷуд дорад."})
         return attrs

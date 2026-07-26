@@ -19,6 +19,7 @@ review/tests.
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -43,51 +44,97 @@ class TimeStampedModel(models.Model):
 
 # --- Managers ---------------------------------------------------------------
 class SoftDeleteQuerySet(models.QuerySet):
-    def alive(self) -> SoftDeleteQuerySet:
+    def alive(self) -> Self:
         return self.filter(deleted_at__isnull=True)
 
-    def dead(self) -> SoftDeleteQuerySet:
+    def dead(self) -> Self:
         return self.filter(deleted_at__isnull=False)
 
 
 class TenantQuerySet(SoftDeleteQuerySet):
-    def for_company(self, company) -> TenantQuerySet:
+    def for_company(self, company) -> Self:
         return self.filter(company=company)
 
-    def for_company_id(self, company_id) -> TenantQuerySet:
+    def for_company_id(self, company_id) -> Self:
         return self.filter(company_id=company_id)
 
-    def active(self) -> TenantQuerySet:
+    def active(self) -> Self:
         return self.alive()
 
-    def visible(self) -> TenantQuerySet:
+    def visible(self) -> Self:
         return self.alive()
 
-    def owned_by_context(self, ctx) -> TenantQuerySet:
+    def owned_by_context(self, ctx) -> Self:
         if ctx is None or ctx.company_id is None:
             return self.none()
         return self.for_company_id(ctx.company_id).alive()
 
 
-class AliveManager(models.Manager.from_queryset(SoftDeleteQuerySet)):
+# ``Manager.from_queryset(...)`` синфро дар runtime месозад — mypy синфи
+# асосии динамикиро дастгирӣ намекунад (маҳдудияти маълуми худи mypy, на
+# хатои код). Барои type checker ҳамон қарордод ошкоро эълон мешавад: маҳз
+# ҳамон методҳое, ки ``from_queryset`` аз queryset ба manager мекӯчонад.
+if TYPE_CHECKING:
+
+    class _SoftDeleteManagerBase(models.Manager[Any]):
+        def get_queryset(self) -> SoftDeleteQuerySet: ...
+        def alive(self) -> SoftDeleteQuerySet: ...
+        def dead(self) -> SoftDeleteQuerySet: ...
+
+else:
+    _SoftDeleteManagerBase = models.Manager.from_queryset(SoftDeleteQuerySet)
+
+
+class AliveManager(_SoftDeleteManagerBase):
     """Default manager that hides soft-deleted rows."""
 
     def get_queryset(self) -> SoftDeleteQuerySet:
         return super().get_queryset().filter(deleted_at__isnull=True)
 
 
-class AllObjectsManager(models.Manager.from_queryset(SoftDeleteQuerySet)):
+class AllObjectsManager(_SoftDeleteManagerBase):
     """Includes soft-deleted rows (internal/recovery/admin only)."""
 
 
-class TenantManager(models.Manager.from_queryset(TenantQuerySet)):
-    """Default manager for tenant-owned models; hides soft-deleted rows."""
+# Manager-ҳои tenant аз manager-ҳои soft-delete мерос мегиранд (``cls`` дар
+# ``from_queryset`` синфи асосӣ мешавад), бинобар ин ``TenantManager`` воқеан
+# зернавъи ``AliveManager`` аст — ҳам дар runtime ва ҳам барои type checker.
+if TYPE_CHECKING:
 
-    def get_queryset(self) -> TenantQuerySet:
-        return super().get_queryset().filter(deleted_at__isnull=True)
+    class _TenantAliveManagerBase(AliveManager):
+        def get_queryset(self) -> TenantQuerySet: ...
+        def alive(self) -> TenantQuerySet: ...
+        def dead(self) -> TenantQuerySet: ...
+        def for_company(self, company: Any) -> TenantQuerySet: ...
+        def for_company_id(self, company_id: Any) -> TenantQuerySet: ...
+        def active(self) -> TenantQuerySet: ...
+        def visible(self) -> TenantQuerySet: ...
+        def owned_by_context(self, ctx: Any) -> TenantQuerySet: ...
+
+    class _TenantAllObjectsManagerBase(AllObjectsManager):
+        def get_queryset(self) -> TenantQuerySet: ...
+        def alive(self) -> TenantQuerySet: ...
+        def dead(self) -> TenantQuerySet: ...
+        def for_company(self, company: Any) -> TenantQuerySet: ...
+        def for_company_id(self, company_id: Any) -> TenantQuerySet: ...
+        def active(self) -> TenantQuerySet: ...
+        def visible(self) -> TenantQuerySet: ...
+        def owned_by_context(self, ctx: Any) -> TenantQuerySet: ...
+
+else:
+    _TenantAliveManagerBase = AliveManager.from_queryset(TenantQuerySet)
+    _TenantAllObjectsManagerBase = AllObjectsManager.from_queryset(TenantQuerySet)
 
 
-class TenantAllObjectsManager(models.Manager.from_queryset(TenantQuerySet)):
+class TenantManager(_TenantAliveManagerBase):
+    """Default manager for tenant-owned models; hides soft-deleted rows.
+
+    ``get_queryset`` аз ``AliveManager`` мерос мегирад — филтри
+    ``deleted_at__isnull=True`` маҳз дар як ҷо боқӣ мемонад.
+    """
+
+
+class TenantAllObjectsManager(_TenantAllObjectsManagerBase):
     """Tenant-aware manager that includes soft-deleted rows."""
 
 
@@ -102,8 +149,8 @@ class SoftDeleteModel(models.Model):
         related_name="+",
     )
 
-    objects = AliveManager()
-    all_objects = AllObjectsManager()
+    objects: ClassVar[AliveManager] = AliveManager()
+    all_objects: ClassVar[AllObjectsManager] = AllObjectsManager()
 
     class Meta:
         abstract = True
@@ -151,8 +198,12 @@ class TenantOwnedModel(UUIDModel, TimeStampedModel, SoftDeleteModel):
         db_index=True,
     )
 
-    objects = TenantManager()
-    all_objects = TenantAllObjectsManager()
+    objects: ClassVar[TenantManager] = TenantManager()
+    all_objects: ClassVar[TenantAllObjectsManager] = TenantAllObjectsManager()
+
+    #: ``company_id``-и аз база хондашуда — барои санҷиши тағйирнопазирии
+    #: tenant ҳангоми ``save()``. Майдони база НЕСТ, танҳо ҳолати объект.
+    _loaded_company_id: uuid.UUID | None = None
 
     class Meta:
         abstract = True
@@ -164,7 +215,7 @@ class TenantOwnedModel(UUIDModel, TimeStampedModel, SoftDeleteModel):
         return instance
 
     def save(self, *args, **kwargs) -> None:
-        loaded: object | None = getattr(self, "_loaded_company_id", None)
+        loaded = self._loaded_company_id
         if not self._state.adding and loaded is not None and self.company_id != loaded:
             raise DjangoValidationError({"company": "company is immutable after creation"})
         super().save(*args, **kwargs)

@@ -9,6 +9,7 @@ guards against runaway batches -> 422 bulk_limit_exceeded.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 from django.conf import settings
 from django.db import transaction
@@ -69,6 +70,8 @@ def bulk_create_units(company, *, building_id, defaults, items, context, actor, 
         # validate() may raise a domain AppError (DuplicateUnit/HierarchyMismatch)
         # which is_valid() does not trap — collect it as a per-item error instead
         # of letting it abort the whole batch.
+        #: Хатоҳои элемент — ё аз serializer, ё аз хатои домении ``AppError``.
+        errors: dict[str, Any] | None
         try:
             ok = ser.is_valid()
             errors = None if ok else ser.errors

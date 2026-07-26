@@ -28,8 +28,8 @@ jobs:
         run: ruff format --check .
       - name: Ruff lint
         run: ruff check .
-      - name: Type check (advisory in Phase 1 — status shown, non-blocking)
-        run: mypy apps || echo "::warning::mypy has advisory findings (see PHASE_1_TEST_REPORT.md)"
+      - name: Type check
+        run: mypy apps
       - name: Migrations up-to-date
         run: python manage.py makemigrations --check --dry-run --settings=config.settings.test
       - name: Tests + coverage (SQLite)
@@ -38,12 +38,9 @@ jobs:
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
       - name: Production dependency audit (fail on any known CVE)
         # Runtime deps must be clean, matching the frontend's blocking gate.
-        # Dev-only tooling is reported separately and does not block.
         run: |
           pip install pip-audit
           pip-audit -r requirements/base.txt
-      - name: Full dependency audit (advisory report)
-        run: pip-audit || echo "::warning::pip-audit reported dev-tooling findings"
 
   backend-tests-postgres:
     runs-on: ubuntu-latest
@@ -85,11 +82,7 @@ jobs:
       - name: Build dashboard
         run: npm run build
       - name: Production dependency audit (fail on high/critical)
-        # Production deps must be clean at high+ severity; dev-only advisories
-        # are reported separately and don't block.
         run: npm audit --omit=dev --audit-level=high
-      - name: Full dependency audit (advisory report)
-        run: npm audit || echo "::warning::npm audit reported dev findings"
 
   frontend-e2e:
     runs-on: ubuntu-latest

@@ -150,7 +150,8 @@ def cleanup_audit_events(
     if dry_run is None:
         dry_run = bool(getattr(settings, "AUDIT_RETENTION_DRY_RUN", False))
     retention_days = int(days) if days is not None else get_retention_days(company_id)
-    batch = int(batch_size or getattr(settings, "AUDIT_RETENTION_BATCH_SIZE", DEFAULT_BATCH_SIZE))
+    settings_batch: int = getattr(settings, "AUDIT_RETENTION_BATCH_SIZE", DEFAULT_BATCH_SIZE)
+    batch = int(batch_size or settings_batch)
 
     result: dict = {
         "enabled": enabled,

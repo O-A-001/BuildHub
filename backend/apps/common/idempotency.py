@@ -68,24 +68,26 @@ def idempotent(scope: str, *, required: bool = True):
                         expires_at=expires_at,
                     )
             except IntegrityError:
-                record = IdempotencyRecord.objects.filter(
+                # Сабти аллакай мавҷуд — тағйирёбандаи алоҳида, зеро он
+                # метавонад ``None`` бошад, вале ``record`` ҳамеша объект аст.
+                existing = IdempotencyRecord.objects.filter(
                     company=company, scope=scope, key=key
                 ).first()
-                if record is None:  # pragma: no cover - race lost then vanished
+                if existing is None:  # pragma: no cover - race lost then vanished
                     raise err.Conflict(code="idempotency_in_progress", http_status=409) from None
-                if record.request_hash != request_hash:
+                if existing.request_hash != request_hash:
                     raise err.Conflict(
                         "Ҳамон Idempotency-Key бо payload-и дигар.",
                         code="idempotency_key_conflict",
                         http_status=409,
                     ) from None
-                if record.status == IdempotencyRecord.Status.IN_PROGRESS:
+                if existing.status == IdempotencyRecord.Status.IN_PROGRESS:
                     raise err.Conflict(
                         "Дархост ҳоло дар коркард аст.",
                         code="idempotency_in_progress",
                         http_status=409,
                     ) from None
-                return Response(record.response_body, status=record.response_code)
+                return Response(existing.response_body, status=existing.response_code)
 
             # First time for this key: run the real handler and store the result.
             response = func(self, request, *args, **kwargs)

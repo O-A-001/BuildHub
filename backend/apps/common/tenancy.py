@@ -110,7 +110,9 @@ def resolve_request_tenant(request) -> None:
     ctx = TenantContext(
         company_id=str(company.pk),
         membership_id=str(request.membership.pk) if request.membership else None,
-        user_id=str(user.pk) if authenticated else None,
+        # ``authenticated`` танҳо вақте True аст, ки ``user`` мавҷуд бошад;
+        # санҷиши ошкоро барои type checker илова шудааст.
+        user_id=str(user.pk) if authenticated and user is not None else None,
         branch_id=str(request.branch.pk) if request.branch else None,
         request_id=getattr(request, "request_id", None),
         source=source or "unknown",
