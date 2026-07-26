@@ -21,6 +21,7 @@ from apps.projects.models import Project
 
 from . import analytics, bulk, events, import_units, services, tasks
 from .feature_views import UnitFeaturesMixin
+from .filters import UnitFilter
 from .models import (
     Block,
     Building,
@@ -278,19 +279,27 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
         "allowed_actions": "unit.view",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
-    filterset_fields = [
-        "project",
-        "building",
-        "block",
-        "entrance",
-        "floor",
-        "unit_type",
-        "status",
-        "rooms",
-        "is_active",
+    filterset_class = UnitFilter
+    search_fields = [
+        "number",
+        "code",
+        "label",
+        "internal_code",
+        "cadastral_number",
+        "external_reference",
     ]
-    search_fields = ["number", "code", "label"]
-    ordering_fields = ["number", "floor_number", "position", "base_price", "created_at"]
+    ordering_fields = [
+        "number",
+        "floor_number",
+        "position",
+        "total_area",
+        "price_per_m2",
+        "base_price",
+        "final_price",
+        "availability_date",
+        "created_at",
+        "updated_at",
+    ]
     ordering = ["building", "floor_number", "position", "number"]
 
     def get_queryset(self):
@@ -490,6 +499,9 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             discount_type=data.get("discount_type"),
             discount_value=data.get("discount_value"),
             discount_percent=data.get("discount_percent"),
+            pricing_area_type=data.get("pricing_area_type"),
+            price_locked_until=data.get("price_locked_until"),
+            can_lock_price=self._has_permission("unit.lock_price"),
             actor=request.user,
             reason=data.get("reason", ""),
         )

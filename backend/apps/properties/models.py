@@ -8,6 +8,8 @@ best-effort DB unique for the fully-populated case.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 
@@ -855,7 +857,9 @@ class UnitFeatureValue(TenantOwnedModel):
     @property
     def value(self):
         """Қимати воқеӣ мувофиқи навъи хусусият."""
-        mapping = {
+        # Калид ``str`` аст, зеро ``feature.value_type`` аз база ҳамчун сатри
+        # оддӣ меояд, на ҳамчун узви enum.
+        mapping: dict[str, str | int | Decimal | None] = {
             UnitFeatureDefinition.ValueType.BOOLEAN: self.value_boolean,
             UnitFeatureDefinition.ValueType.TEXT: self.value_text,
             UnitFeatureDefinition.ValueType.INTEGER: self.value_integer,

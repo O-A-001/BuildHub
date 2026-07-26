@@ -65,6 +65,7 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ("unit.restore", "unit", "restore", "high", "Барқарори объект"),
     ("unit.change_status", "unit", "change_status", "high", "Тағйири ҳолати объект"),
     ("unit.change_price", "unit", "change_price", "high", "Тағйири нархи объект"),
+    ("unit.lock_price", "unit", "lock_price", "high", "Гузоштани қулфи нархи объект"),
     ("unit.bulk_create", "unit", "bulk_create", "high", "Сохтани оммавии объектҳо"),
     ("unit.bulk_update", "unit", "bulk_update", "high", "Навсозии оммавии объектҳо"),
     ("unit.export", "unit", "export", "medium", "Содироти объектҳо"),
@@ -145,6 +146,7 @@ _INVENTORY_SALES = [*_INVENTORY_VIEW, "unit.change_status", "unit_price_history.
 _INVENTORY_FINANCE = [
     *_INVENTORY_VIEW,
     "unit.change_price",
+    "unit.lock_price",
     "unit_price_history.view",
     "unit.bulk_update",
 ]
@@ -160,6 +162,7 @@ _INVENTORY_FULL = list(
             "unit.restore",
             "unit.change_status",
             "unit.change_price",
+            "unit.lock_price",
             "unit.bulk_create",
             "unit.bulk_update",
             "unit.export",
@@ -260,7 +263,7 @@ _EMPLOYEE = _merge(_EMPLOYEE, _INVENTORY_VIEW)
 _CONTRACTOR = _merge(_CONTRACTOR, ["project.view", "building.view", "unit.view"])
 
 # role_code -> (display name, [permission codes] | "*" for all)
-ROLE_TEMPLATES: dict[str, tuple[str, object]] = {
+ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
     "director": ("Director", _MANAGER),
     "branch_manager": ("Branch Manager", _BRANCH_MANAGER),

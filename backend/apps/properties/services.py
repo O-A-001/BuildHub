@@ -138,6 +138,33 @@ def assert_unit_number_unique(company, *, building, number, exclude_pk=None) -> 
         )
 
 
+def validate_unit_identifiers(
+    company, *, internal_code=None, cadastral_number=None, exclude_pk=None
+) -> None:
+    """Ягонагии шиносаҳои соҳавии объектро дар доираи ширкат таъмин мекунад.
+
+    `internal_code` ва `cadastral_number` ихтиёрӣанд, вале агар дода шаванд,
+    набояд такрор шаванд. Қимати холӣ маҳдудият эҷод намекунад — вагарна ҳамаи
+    объектҳои бе рақами кадастрӣ бо ҳам ихтилоф мекарданд.
+    """
+    from .models import Unit
+
+    checks = (
+        ("internal_code", internal_code),
+        ("cadastral_number", cadastral_number),
+    )
+    for field, value in checks:
+        if value in (None, ""):
+            continue
+        qs = Unit.objects.for_company(company).filter(**{field: value})
+        if exclude_pk is not None:
+            qs = qs.exclude(pk=exclude_pk)
+        if qs.exists():
+            raise err.DuplicateUnit(
+                details={"reason": "duplicate", "field": field, field: value},
+            )
+
+
 # --- Status transitions ------------------------------------------------------
 # Матритсаи гузаришҳо. `archived` танҳо тавассути archive/restore иваз мешавад;
 # `sold` ва `cancelled` гузариши оддӣ надоранд — аз `sold` баргаштан танҳо
@@ -403,6 +430,45 @@ def validate_discount(discount_type: str, discount_value) -> Decimal:
     return value
 
 
+def resolve_pricing_area_values(
+    *,
+    pricing_area_type: str | None = None,
+    total_area=None,
+    living_area=None,
+    weighted_area=None,
+) -> Decimal | None:
+    """Масоҳати нархгузориро аз қиматҳои хом мегирад (объекти сабтшуда лозим нест).
+
+    Агар масоҳати интихобшуда холӣ бошад, ба `total_area` бармегардем — вагарна
+    интихоби `weighted` дар объекти бе масоҳати вазншуда нархро нест мекард.
+
+    Ҳам ҷараёни сохтан ва ҳам `change_unit_price` маҳз ҳаминро истифода
+    мебаранд, то ду ҷои гуногун ду натиҷаи гуногун надиҳанд.
+    """
+    from .models import PricingAreaType
+
+    # Калид ``str`` аст — навъи масоҳат аз payload ҳамчун сатри оддӣ меояд.
+    mapping: dict[str, Decimal | None] = {
+        PricingAreaType.TOTAL: total_area,
+        PricingAreaType.LIVING: living_area,
+        PricingAreaType.WEIGHTED: weighted_area,
+    }
+    area = mapping.get(pricing_area_type or PricingAreaType.TOTAL)
+    if area is None:
+        area = total_area
+    return area
+
+
+def resolve_pricing_area(unit, pricing_area_type: str | None) -> Decimal | None:
+    """Масоҳатеро бармегардонад, ки барои ҳисоби нархи ин объект истифода мешавад."""
+    return resolve_pricing_area_values(
+        pricing_area_type=pricing_area_type,
+        total_area=unit.total_area,
+        living_area=unit.living_area,
+        weighted_area=unit.weighted_area,
+    )
+
+
 def change_unit_price(
     unit,
     *,
@@ -412,6 +478,9 @@ def change_unit_price(
     discount_type=None,
     discount_value=None,
     discount_percent=None,
+    pricing_area_type=None,
+    price_locked_until=None,
+    can_lock_price: bool = False,
     actor=None,
     reason: str = "",
     source: str = "manual",
@@ -432,11 +501,26 @@ def change_unit_price(
 
     from .models import Unit, UnitPriceHistory
 
-    provided = [base_price, price_per_m2, discount_type, discount_value, discount_percent]
+    provided = [
+        base_price,
+        price_per_m2,
+        discount_type,
+        discount_value,
+        discount_percent,
+        pricing_area_type,
+        price_locked_until,
+    ]
     if all(v is None for v in provided):
         raise err.ValidationError(
             "Ҳадди ақал як майдони нарх лозим аст.",
             details={"fields": ["base_price", "price_per_m2", "discount_type", "discount_value"]},
+        )
+
+    # Қулфи нарх танҳо бо иҷозати алоҳида гузошта ё бардошта мешавад.
+    if price_locked_until is not None and not can_lock_price:
+        raise err.PermissionDenied(
+            "Барои гузоштани қулфи нарх иҷозати `unit.lock_price` лозим аст.",
+            details={"required_permission": "unit.lock_price"},
         )
 
     # Мутобиқати рӯйхати кӯҳна: discount_percent -> (percent, value).
@@ -453,8 +537,10 @@ def change_unit_price(
             entity_type="unit",
         )
 
-        # Қулфи нарх: то ин сана тағйир додан мумкин нест.
-        if locked.price_locked_until is not None:
+        # Қулфи нарх: то ин сана тағйир додан мумкин нест. Истиснои ягона —
+        # соҳиби `unit.lock_price`, ки маҳз худи қулфро идора мекунад (вагарна
+        # қулфи хато гузошташуда абадӣ мемонд).
+        if locked.price_locked_until is not None and price_locked_until is None:
             from django.utils import timezone as _tz
 
             if locked.price_locked_until > _tz.now():
@@ -466,14 +552,26 @@ def change_unit_price(
                     },
                 )
 
-        new_base = (
-            locked.base_price if base_price is None else _validate_price(base_price, "base_price")
-        )
+        new_area_type = locked.pricing_area_type if pricing_area_type is None else pricing_area_type
         new_ppm = (
             locked.price_per_m2
             if price_per_m2 is None
             else _validate_price(price_per_m2, "price_per_m2")
         )
+        if base_price is not None:
+            new_base = _validate_price(base_price, "base_price")
+        elif price_per_m2 is not None or pricing_area_type is not None:
+            # `base_price` ошкоро дода нашуд, вале нархи як метр ё навъи масоҳат
+            # тағйир ёфт — server худаш аз нав ҳисоб мекунад, то frontend ҳеҷ гоҳ
+            # манбаи ҳақиқат барои нархи ниҳоӣ набошад.
+            area = resolve_pricing_area(locked, new_area_type)
+            new_base = (
+                (new_ppm * area).quantize(Decimal("0.01"))
+                if new_ppm is not None and area is not None
+                else locked.base_price
+            )
+        else:
+            new_base = locked.base_price
         new_type = locked.discount_type if discount_type is None else discount_type
         new_value = locked.discount_value if discount_value is None else Decimal(discount_value)
         new_value = validate_discount(new_type, new_value)
@@ -494,6 +592,7 @@ def change_unit_price(
         version_before = locked.row_version
         locked.base_price = new_base
         locked.price_per_m2 = new_ppm
+        locked.pricing_area_type = new_area_type
         locked.discount_type = new_type
         locked.discount_value = new_value
         locked.discount_amount = new_amount
@@ -501,18 +600,22 @@ def change_unit_price(
         # Майдонҳои таърихӣ ҳамоҳанг нигоҳ дошта мешаванд.
         locked.current_price = new_final
         locked.discount_percent = new_value if new_type == "percent" else _ZERO
+        if price_locked_until is not None:
+            locked.price_locked_until = price_locked_until
         locked.updated_by = actor
         locked.row_version += 1
         locked.save(
             update_fields=[
                 "base_price",
                 "price_per_m2",
+                "pricing_area_type",
                 "discount_type",
                 "discount_value",
                 "discount_amount",
                 "final_price",
                 "current_price",
                 "discount_percent",
+                "price_locked_until",
                 "updated_by",
                 "row_version",
                 "updated_at",

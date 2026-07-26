@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from decimal import ROUND_HALF_UP, Decimal
+from typing import cast
+
 from django.db.models import Q
 from rest_framework import serializers
 
@@ -16,6 +19,7 @@ from .models import (
     Entrance,
     Floor,
     ImportJob,
+    PricingAreaType,
     Unit,
     UnitDocument,
     UnitMedia,
@@ -123,14 +127,15 @@ class BuildingWriteSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         company = _company(self.context)
-        project = attrs.get("project") or getattr(self.instance, "project", None)
+        instance = cast("Building | None", self.instance)
+        project = attrs.get("project") or getattr(instance, "project", None)
         if company and project:
             services.validate_building_parent(company, project=project)
-        code = attrs.get("code") or getattr(self.instance, "code", None)
+        code = attrs.get("code") or getattr(instance, "code", None)
         if project and code:
             qs = Building.objects.for_company(company).filter(project=project, code=code)
-            if self.instance is not None:
-                qs = qs.exclude(pk=self.instance.pk)
+            if instance is not None:
+                qs = qs.exclude(pk=instance.pk)
             if qs.exists():
                 raise serializers.ValidationError({"code": "Бино бо ин код аллакай вуҷуд дорад."})
         return attrs
@@ -266,10 +271,11 @@ class FloorWriteSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         company = _company(self.context)
-        building = attrs.get("building") or getattr(self.instance, "building", None)
-        block = attrs.get("block", getattr(self.instance, "block", None))
-        entrance = attrs.get("entrance", getattr(self.instance, "entrance", None))
-        number = attrs.get("number", getattr(self.instance, "number", None))
+        instance = cast("Floor | None", self.instance)
+        building = attrs.get("building") or getattr(instance, "building", None)
+        block = attrs.get("block", getattr(instance, "block", None))
+        entrance = attrs.get("entrance", getattr(instance, "entrance", None))
+        number = attrs.get("number", getattr(instance, "number", None))
         if company and building:
             services.validate_floor_parents(
                 company, building=building, block=block, entrance=entrance
@@ -279,7 +285,7 @@ class FloorWriteSerializer(serializers.ModelSerializer):
                 building=building,
                 entrance=entrance,
                 number=number,
-                exclude_pk=self.instance.pk if self.instance else None,
+                exclude_pk=instance.pk if instance else None,
             )
         return attrs
 
@@ -310,11 +316,28 @@ class UnitTypeWriteSerializer(serializers.ModelSerializer):
 
 
 # --- Unit -------------------------------------------------------------------
-_UNIT_READ_ONLY = [
-    "id",
+# Ҳар майдони модели `Unit` дар яке аз ин рӯйхатҳо қарори ошкоро дорад —
+# матритсаи пурра дар `PHASE_1_2_UNIT_API_COMPLETION_TJ.md`.
+
+#: Майдонҳое, ки танҳо аз action-и махсус тағйир меёбанд (`change_status`,
+#: `change_price`, `archive`/`restore`). Дар `PATCH`-и оддӣ read-only мемонанд.
+_UNIT_ACTION_ONLY = [
     "status",
-    "current_price",
+    "blocked_reason",
+    "price_locked_until",
     "archived_at",
+]
+
+#: Майдонҳои аз ҷониби server ҳисобшаванда. Frontend ҳеҷ гоҳ манбаи ҳақиқат нест.
+_UNIT_COMPUTED = [
+    "discount_amount",
+    "final_price",
+    "current_price",
+]
+
+#: Metadata-и танҳохондашаванда.
+_UNIT_AUDIT = [
+    "id",
     "created_by",
     "updated_by",
     "created_at",
@@ -322,12 +345,28 @@ _UNIT_READ_ONLY = [
     "row_version",
 ]
 
-# Price fields are settable at creation but frozen on update — changing them
-# requires the dedicated unit.change_price endpoint (Phase 2C).
-_UNIT_PRICE_FIELDS = ["currency", "price_per_m2", "base_price", "discount_percent"]
+_UNIT_READ_ONLY = [*_UNIT_AUDIT, *_UNIT_ACTION_ONLY, *_UNIT_COMPUTED]
+
+# Майдонҳои нарх ҳангоми сохтан гузошта мешаванд, вале ҳангоми навсозӣ қулф
+# мешаванд — тағйири онҳо танҳо аз `unit.change_price` мегузарад (Phase 2C).
+_UNIT_PRICE_FIELDS = [
+    "currency",
+    "price_per_m2",
+    "base_price",
+    "discount_type",
+    "discount_value",
+    "discount_percent",
+]
 
 
 class UnitListSerializer(serializers.ModelSerializer):
+    """Намуди сабуки объект барои ҷадвал ва филтр.
+
+    Қасдан матни дароз (`sales_note`, `price_note`, `cadastral_number`) ва
+    майдонҳои камистифодаи геометрӣ дохил карда намешаванд — рӯйхат бояд сабук
+    бошад ва N+1 эҷод накунад.
+    """
+
     class Meta:
         model = Unit
         fields = [
@@ -340,13 +379,24 @@ class UnitListSerializer(serializers.ModelSerializer):
             "unit_type",
             "number",
             "label",
+            "internal_code",
             "status",
             "rooms",
+            "bedrooms",
             "floor_number",
             "total_area",
+            "finishing_type",
+            "view_type",
             "currency",
+            "price_per_m2",
             "base_price",
+            "discount_amount",
+            "final_price",
             "current_price",
+            "is_featured",
+            "is_public",
+            "availability_date",
+            "reservation_expires_at",
             "is_active",
             "archived_at",
             "position",
@@ -357,38 +407,84 @@ class UnitListSerializer(serializers.ModelSerializer):
 
 
 class UnitSerializer(serializers.ModelSerializer):
+    """Маълумоти пурраи объектро барои саҳифаи detail бармегардонад.
+
+    Ҳамаи майдонҳои домении модел дохил мешаванд. Иерархия ҳамчун ID боқӣ
+    мемонад (номҳо аз endpoint-ҳои худи Project/Building гирифта мешаванд), то
+    ин serializer N+1 эҷод накунад.
+    """
+
     class Meta:
         model = Unit
         fields = [
+            # Шиносоӣ
             "id",
+            "number",
+            "code",
+            "label",
+            "internal_code",
+            "cadastral_number",
+            "external_reference",
+            # Иерархия
             "project",
             "building",
             "block",
             "entrance",
             "floor",
             "unit_type",
-            "number",
-            "code",
-            "label",
-            "status",
-            "rooms",
-            "bathrooms",
             "floor_number",
+            # Ҳолат
+            "status",
+            "blocked_reason",
+            # Ҳуҷраҳо
+            "rooms",
+            "bedrooms",
+            "bathrooms",
+            "balconies_count",
+            # Масоҳат
             "total_area",
             "living_area",
             "kitchen_area",
             "balcony_area",
+            "terrace_area",
+            "commercial_area",
+            "weighted_area",
+            "land_area",
             "ceiling_height",
+            # Хусусиятҳо
             "orientation",
             "view",
+            "finishing_type",
+            "condition",
+            "view_type",
+            "is_furnished",
+            "is_corner",
+            "is_duplex",
+            "is_accessible",
+            "is_featured",
+            "is_public",
+            # Фурӯш ва дастрасӣ
+            "availability_date",
+            "reservation_expires_at",
+            "sales_note",
+            # Нархгузорӣ
             "currency",
+            "pricing_area_type",
             "price_per_m2",
             "base_price",
+            "discount_type",
+            "discount_value",
             "discount_percent",
+            "discount_amount",
+            "final_price",
             "current_price",
+            "price_locked_until",
+            "price_note",
+            # Медиа ва тартиб
             "cover_image",
             "position",
             "sort_order",
+            # Metadata
             "is_active",
             "archived_at",
             "created_by",
@@ -397,7 +493,7 @@ class UnitSerializer(serializers.ModelSerializer):
             "updated_at",
             "row_version",
         ]
-        read_only_fields = _UNIT_READ_ONLY
+        read_only_fields = [*_UNIT_READ_ONLY, "cover_image"]
 
 
 class UnitWriteSerializer(serializers.ModelSerializer):
@@ -413,26 +509,57 @@ class UnitWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
         fields = [
+            # Иерархия
             "project",
             "building",
             "block",
             "entrance",
             "floor",
             "unit_type",
+            "floor_number",
+            # Шиносоӣ
             "number",
             "code",
             "label",
+            "internal_code",
+            "cadastral_number",
+            "external_reference",
+            # Ҳуҷраҳо
             "rooms",
+            "bedrooms",
             "bathrooms",
-            "floor_number",
+            "balconies_count",
+            # Масоҳат
             "total_area",
             "living_area",
             "kitchen_area",
             "balcony_area",
+            "terrace_area",
+            "commercial_area",
+            "weighted_area",
+            "land_area",
             "ceiling_height",
+            # Хусусиятҳо
             "orientation",
             "view",
+            "finishing_type",
+            "condition",
+            "view_type",
+            "is_furnished",
+            "is_corner",
+            "is_duplex",
+            "is_accessible",
+            "is_featured",
+            "is_public",
+            # Фурӯш ва дастрасӣ
+            "availability_date",
+            "reservation_expires_at",
+            "sales_note",
+            "price_note",
+            "pricing_area_type",
+            # Нарх (танҳо ҳангоми сохтан)
             *_UNIT_PRICE_FIELDS,
+            # Тартиб
             "position",
             "sort_order",
             "is_active",
@@ -444,9 +571,13 @@ class UnitWriteSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         # Scope unit_type to global + this company.
         company = _company(self.context)
-        self.fields["unit_type"].queryset = UnitType.objects.filter(
-            Q(company__isnull=True) | Q(company=company)
-        )
+        unit_type_field = self.fields["unit_type"]
+        # `queryset` танҳо дар relational field вуҷуд дорад — эълони base-и DRF
+        # онро намедонад, бинобар ин ин ҷо ошкоро санҷида мешавад.
+        if isinstance(unit_type_field, serializers.RelatedField):
+            unit_type_field.queryset = UnitType.objects.filter(
+                Q(company__isnull=True) | Q(company=company)
+            )
         # On update, price fields are frozen (see unit.change_price, Phase 2C).
         if self.instance is not None:
             for name in _UNIT_PRICE_FIELDS:
@@ -454,7 +585,7 @@ class UnitWriteSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         company = _company(self.context)
-        inst = self.instance
+        inst = cast("Unit | None", self.instance)
 
         def pick(field):
             return attrs.get(field, getattr(inst, field, None))
@@ -481,6 +612,12 @@ class UnitWriteSerializer(serializers.ModelSerializer):
                 number=number,
                 exclude_pk=inst.pk if inst else None,
             )
+        services.validate_unit_identifiers(
+            company,
+            internal_code=attrs.get("internal_code"),
+            cadastral_number=attrs.get("cadastral_number"),
+            exclude_pk=inst.pk if inst else None,
+        )
         # Money/discount bounds are enforced here too — the dedicated
         # change-price endpoint is not the only way a price enters the system.
         for field in ("base_price", "price_per_m2"):
@@ -492,18 +629,146 @@ class UnitWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"discount_percent": "Тахфиф бояд дар ҳудуди 0..100 бошад."}
             )
+        if attrs.get("discount_type") == DiscountType.PERCENT:
+            value = attrs.get("discount_value")
+            if value is not None and (value < 0 or value > 100):
+                raise serializers.ValidationError(
+                    {"discount_value": "Тахфифи фоизӣ бояд дар ҳудуди 0..100 бошад."}
+                )
+        elif attrs.get("discount_value") is not None and attrs["discount_value"] < 0:
+            raise serializers.ValidationError({"discount_value": "Тахфиф наметавонад манфӣ бошад."})
+        self._validate_areas(attrs, pick)
+        self._validate_rooms(attrs, pick)
+        self._validate_reservation(attrs)
         return attrs
 
+    def _validate_areas(self, attrs, pick):
+        """Масоҳатҳо манфӣ набошанд ва ҷамъи қисмҳо аз масоҳати умумӣ зиёд нашавад."""
+        area_fields = (
+            "total_area",
+            "living_area",
+            "kitchen_area",
+            "balcony_area",
+            "terrace_area",
+            "commercial_area",
+            "weighted_area",
+            "land_area",
+            "ceiling_height",
+        )
+        for field in area_fields:
+            value = attrs.get(field)
+            if value is not None and value < 0:
+                raise serializers.ValidationError({field: "Қимат наметавонад манфӣ бошад."})
+
+        total = pick("total_area")
+        if total is None:
+            return
+        # Масоҳати зист ва ошхона ҷузъи масоҳати умуманд — балкон ва терраса
+        # аксаран берун ҳисоб мешаванд, бинобар ин онҳо ин ҷо санҷида намешаванд.
+        for field in ("living_area", "kitchen_area"):
+            value = attrs.get(field)
+            if value is not None and value > total:
+                raise serializers.ValidationError(
+                    {field: "Аз масоҳати умумӣ зиёд буда наметавонад."}
+                )
+        living = pick("living_area")
+        kitchen = pick("kitchen_area")
+        if living is not None and kitchen is not None and living + kitchen > total:
+            raise serializers.ValidationError(
+                {"living_area": "Ҷамъи масоҳати зист ва ошхона аз масоҳати умумӣ зиёд аст."}
+            )
+
+    def _validate_rooms(self, attrs, pick):
+        """Хобгоҳ аз шумораи умумии ҳуҷраҳо зиёд буда наметавонад."""
+        rooms = pick("rooms")
+        bedrooms = attrs.get("bedrooms", pick("bedrooms"))
+        if rooms is not None and bedrooms is not None and bedrooms > rooms:
+            raise serializers.ValidationError(
+                {"bedrooms": "Шумораи хобгоҳ аз шумораи умумии ҳуҷраҳо зиёд аст."}
+            )
+
+    def _validate_reservation(self, attrs):
+        """Санаи анҷоми бронь дар гузашта буда наметавонад."""
+        expires_at = attrs.get("reservation_expires_at")
+        if expires_at is None:
+            return
+        from django.utils import timezone
+
+        if expires_at <= timezone.now():
+            raise serializers.ValidationError(
+                {"reservation_expires_at": "Санаи анҷоми бронь бояд дар оянда бошад."}
+            )
+
+    @staticmethod
+    def _normalize_discount(validated_data) -> None:
+        """Тахфифро ба як шакли ягона меорад ва инвариантро нигоҳ медорад.
+
+        `discount_percent` майдони таърихист. Агар танҳо он дода шавад, ба
+        `discount_type=percent` + `discount_value` табдил меёбад — вагарна
+        объект бо `discount_type="none"`, вале бо маблағи тахфифи ғайрисифр
+        сабт мешуд ва тағйири навбатии нарх тахфифро хомӯшона мебурд.
+
+        Баръакс, агар навъи тахфиф `percent` бошад, `discount_percent` баробари
+        `discount_value` нигоҳ дошта мешавад — маҳз ҳамин инвариантро
+        `services.change_unit_price` низ таъмин мекунад.
+        """
+        legacy_percent = validated_data.get("discount_percent")
+        if (
+            legacy_percent
+            and validated_data.get("discount_type") is None
+            and validated_data.get("discount_value") is None
+        ):
+            validated_data["discount_type"] = DiscountType.PERCENT
+            validated_data["discount_value"] = legacy_percent
+
+        discount_type = validated_data.get("discount_type")
+        if discount_type == DiscountType.PERCENT:
+            validated_data["discount_percent"] = validated_data.get("discount_value") or Decimal(0)
+        elif discount_type is not None:
+            validated_data["discount_percent"] = Decimal(0)
+
+    @staticmethod
+    def _resolve_base_price(validated_data) -> None:
+        """Агар нархи асосӣ дода нашавад, онро аз нархи як метр ҳисоб мекунад.
+
+        Ҳамон қоидаи `services.change_unit_price` — вагарна объекти навсохта бо
+        `price_per_m2` умуман бе нархи ниҳоӣ мемонд ва ба филтри нарх намеафтод.
+        """
+        if validated_data.get("base_price") is not None:
+            return
+        price_per_m2 = validated_data.get("price_per_m2")
+        if price_per_m2 is None:
+            return
+        area = services.resolve_pricing_area_values(
+            pricing_area_type=validated_data.get("pricing_area_type"),
+            total_area=validated_data.get("total_area"),
+            living_area=validated_data.get("living_area"),
+            weighted_area=validated_data.get("weighted_area"),
+        )
+        if area is None:
+            return
+        validated_data["base_price"] = (Decimal(price_per_m2) * Decimal(area)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+
     def create(self, validated_data):
+        self._normalize_discount(validated_data)
+        self._resolve_base_price(validated_data)
         # `is not None` (not truthiness): a base_price of 0 is a real price and
         # must still produce a current_price.
-        if (
-            validated_data.get("current_price") is None
-            and validated_data.get("base_price") is not None
-        ):
-            validated_data["current_price"] = services.effective_price(
-                validated_data.get("base_price"), validated_data.get("discount_percent")
+        base_price = validated_data.get("base_price")
+        if base_price is not None:
+            discount_type = validated_data.get("discount_type") or DiscountType.NONE
+            discount_value = validated_data.get("discount_value")
+            # Майдонҳои ҳисобшаванда ҳамеша дар server ҳисоб мешаванд —
+            # ҳатто ҳангоми сохтан.
+            validated_data["discount_amount"] = services.compute_discount_amount(
+                base_price, discount_type, discount_value
             )
+            validated_data["final_price"] = services.compute_final_price(
+                base_price, discount_type, discount_value
+            )
+            validated_data["current_price"] = validated_data["final_price"]
         return super().create(validated_data)
 
 
@@ -563,6 +828,11 @@ class ChangePriceSerializer(serializers.Serializer):
     discount_percent = serializers.DecimalField(
         max_digits=5, decimal_places=2, required=False, allow_null=True
     )
+    pricing_area_type = serializers.ChoiceField(
+        choices=PricingAreaType.choices, required=False, allow_null=True
+    )
+    #: Танҳо бо иҷозати `unit.lock_price` қабул мешавад — санҷиш дар service.
+    price_locked_until = serializers.DateTimeField(required=False, allow_null=True)
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     expected_version = serializers.IntegerField()
 
@@ -573,11 +843,16 @@ class ChangePriceSerializer(serializers.Serializer):
             "discount_type",
             "discount_value",
             "discount_percent",
+            "pricing_area_type",
+            "price_locked_until",
         )
         if all(attrs.get(f) is None for f in fields):
             raise serializers.ValidationError(
                 "Ҳадди ақал як майдони нарх лозим аст (base_price, price_per_m2 ё тахфиф)."
             )
+        # ЭЗОҲ: нархи манфӣ ин ҷо санҷида НАМЕШАВАД. Онро `services.change_unit_price`
+        # ҳамчун хатои домении `InvalidPrice` (422) бо тафсилот бармегардонад —
+        # такрори он ин ҷо ҷавобро ба 400-и камтар маълумотнок табдил медиҳад.
         return attrs
 
 
@@ -603,6 +878,8 @@ class BulkUpdateSerializer(serializers.Serializer):
 
 
 class UnitStatusHistorySerializer(serializers.ModelSerializer):
+    """Сатри таърихи ҳолат бо контексти пурраи аудит."""
+
     class Meta:
         model = UnitStatusHistory
         fields = [
@@ -611,6 +888,11 @@ class UnitStatusHistorySerializer(serializers.ModelSerializer):
             "from_status",
             "to_status",
             "reason",
+            "source",
+            "metadata",
+            "actor_role",
+            "version_before",
+            "version_after",
             "changed_by",
             "created_at",
         ]
@@ -618,19 +900,40 @@ class UnitStatusHistorySerializer(serializers.ModelSerializer):
 
 
 class UnitPriceHistorySerializer(serializers.ModelSerializer):
+    """Сатри таърихи нарх бо ҳамаи ҷуфтҳои old/new.
+
+    UI-и таърих бе ин ҷуфтҳо наметавонад нишон диҳад, ки маҳз чӣ тағйир ёфт —
+    бинобар ин ҳамаашон бароварда мешаванд.
+    """
+
     class Meta:
         model = UnitPriceHistory
         fields = [
             "id",
             "unit",
             "currency",
+            "old_price_per_m2",
+            "new_price_per_m2",
             "old_base_price",
             "new_base_price",
+            "old_discount_type",
+            "new_discount_type",
+            "old_discount_value",
+            "new_discount_value",
+            "old_discount_amount",
+            "new_discount_amount",
+            "old_final_price",
+            "new_final_price",
             "old_current_price",
             "new_current_price",
             "price_per_m2",
             "discount_percent",
             "reason",
+            "source",
+            "metadata",
+            "actor_role",
+            "version_before",
+            "version_after",
             "changed_by",
             "created_at",
         ]
