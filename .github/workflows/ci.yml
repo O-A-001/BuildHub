@@ -145,6 +145,9 @@ jobs:
           path: |
             frontend/e2e/.report/
             frontend/e2e/.artifacts/
+          # Роҳҳо бо нуқта сар мешаванд; бе ин байрақ `upload-artifact` онҳоро
+          # ҳамчун пинҳон сарфи назар мекунад ва «No files were found» медиҳад.
+          include-hidden-files: true
           if-no-files-found: warn
       - name: Stack logs on failure
         if: failure()

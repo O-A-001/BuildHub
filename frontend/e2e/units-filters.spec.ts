@@ -7,7 +7,7 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueSuffix } from "./support/backend";
 import { TG } from "./support/text";
-import { filtersReady, gotoProtected } from "./support/helpers";
+import { applyFilter, filtersReady, gotoProtected } from "./support/helpers";
 
 /** Бахши «Филтрҳои иловагӣ» пӯшида аст — аввал онро мекушоем. */
 async function openMoreFilters(page: Parameters<typeof gotoProtected>[0]): Promise<void> {
@@ -52,17 +52,29 @@ test.describe("units list filters", () => {
 
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
-    await authedPage.locator("#bh-internal-code").fill(internalCode);
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-internal-code").fill(internalCode),
+      `internal_code=${internalCode}`
+    );
     await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
 
     // Ҳадди поёнӣ аз масоҳати воҳид зиёдтар — натиҷа холӣ мешавад.
-    await authedPage.locator("#bh-min-area").fill("500");
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-min-area").fill("500"),
+      "min_area=500"
+    );
     await expect(authedPage.getByText(TG.noResults)).toBeVisible();
     await expect(authedPage).toHaveURL(/min_area=500/);
 
     // Ҳадди воқеӣ — воҳид боз пайдо мешавад.
-    await authedPage.locator("#bh-min-area").fill("90");
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-min-area").fill("90"),
+      "min_area=90"
+    );
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
   });
 
@@ -74,19 +86,35 @@ test.describe("units list filters", () => {
 
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
-    await authedPage.locator("#bh-internal-code").fill(internalCode);
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-internal-code").fill(internalCode),
+      `internal_code=${internalCode}`
+    );
     await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
 
-    await authedPage.locator("#bh-featured").selectOption("true");
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-featured").selectOption("true"),
+      "is_featured=true"
+    );
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
     await expect(authedPage).toHaveURL(/is_featured=true/);
 
     // Ороиши дигар — воҳид намемонад.
-    await authedPage.locator("#bh-finishing").selectOption("rough");
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-finishing").selectOption("rough"),
+      "finishing_type=rough"
+    );
     await expect(authedPage.getByText(TG.noResults)).toBeVisible();
 
-    await authedPage.locator("#bh-finishing").selectOption("turnkey");
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-finishing").selectOption("turnkey"),
+      "finishing_type=turnkey"
+    );
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
   });
 
@@ -96,7 +124,11 @@ test.describe("units list filters", () => {
 
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
-    await authedPage.locator("#bh-internal-code").fill(internalCode);
+    await applyFilter(
+      authedPage,
+      () => authedPage.locator("#bh-internal-code").fill(internalCode),
+      `internal_code=${internalCode}`
+    );
     await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
 

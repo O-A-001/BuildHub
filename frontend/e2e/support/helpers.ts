@@ -133,3 +133,27 @@ export async function formReady(page: Page): Promise<void> {
 export async function filtersReady(page: Page): Promise<void> {
   await expect(page.locator('details[data-hydrated="true"]')).toBeVisible();
 }
+
+/**
+ * Филтрро мегузорад ва то ҶАВОБИ ВОҚЕИИ API интизор мешавад.
+ *
+ * Чаро на танҳо `toHaveCount`: гузоштани филтр `router.replace` меорад, ки дар
+ * App Router навигатсияи RSC аст. Сатри суроға фавран нав мешавад, вале
+ * `useSearchParams` — ва бо он дархости рӯйхат — танҳо баъди анҷоми ҳамон
+ * навигатсия. Дар runner-и сербор ин фосила калон мешавад ва санҷиш рӯйхати
+ * КӮҲНАРО мебинад.
+ *
+ * Ин ҷо ба ҷои тахмини вақт худи дархости филтршуда интизор мешавад — санҷиш
+ * дақиқ мегардад ва ҳангоми нокомӣ маълум аст, ки дархост умуман нарафтааст.
+ */
+export async function applyFilter(
+  page: Page,
+  action: () => Promise<void>,
+  paramFragment: string
+): Promise<void> {
+  const answered = page.waitForResponse(
+    (r) => r.url().includes("/api/v1/units/") && r.url().includes(paramFragment) && r.ok()
+  );
+  await action();
+  await answered;
+}
