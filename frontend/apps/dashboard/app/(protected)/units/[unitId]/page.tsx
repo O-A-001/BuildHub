@@ -13,6 +13,8 @@ import type {
   UnitDocument,
   UnitFeatureValue,
   UnitMedia,
+  UnitPriceHistory,
+  UnitStatusHistory,
 } from "@buildhub/types";
 import { ActionsPanel } from "../../../components/unit/ActionsPanel";
 import { useApiError } from "../../../components/unit/useApiError";
@@ -32,6 +34,8 @@ export default function UnitDetailPage() {
   const [features, setFeatures] = useState<UnitFeatureValue[]>([]);
   const [media, setMedia] = useState<UnitMedia[]>([]);
   const [documents, setDocuments] = useState<UnitDocument[]>([]);
+  const [statusHistory, setStatusHistory] = useState<UnitStatusHistory[]>([]);
+  const [priceHistory, setPriceHistory] = useState<UnitPriceHistory[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
@@ -56,6 +60,15 @@ export default function UnitDetailPage() {
     client
       .unitDocuments({ unit: unitId, page_size: 12 })
       .then((page) => setDocuments(page.results))
+      .catch(() => undefined);
+    // Танҳо чанд сабти охирин — таърихи пурра дар саҳифаи алоҳида аст.
+    client
+      .unitStatusHistory(unitId, { page_size: 5 })
+      .then((page) => setStatusHistory(page.results))
+      .catch(() => undefined);
+    client
+      .unitPriceHistory(unitId, { page_size: 5 })
+      .then((page) => setPriceHistory(page.results))
       .catch(() => undefined);
   }, [client, unitId, fail, setError]);
 
@@ -89,6 +102,9 @@ export default function UnitDetailPage() {
     if (typeof value === "boolean") return value ? t("common.yes") : t("common.no");
     return String(value);
   };
+  const reservationExpired =
+    unit.reservation_expires_at !== null &&
+    new Date(unit.reservation_expires_at).getTime() < Date.now();
 
   return (
     <div className="stack">
@@ -234,6 +250,15 @@ export default function UnitDetailPage() {
         <DefinitionGrid
           rows={[
             [t("field.status"), statusLabel(locale, unit.status)],
+            [t("field.salesNote"), unit.sales_note || dash],
+            [t("field.blockedReason"), unit.blocked_reason || dash],
+          ]}
+        />
+      </Section>
+
+      <Section title={t("units.detail.availability")}>
+        <DefinitionGrid
+          rows={[
             [
               t("field.availabilityDate"),
               unit.availability_date ? formatDate(locale, unit.availability_date) : dash,
@@ -244,10 +269,13 @@ export default function UnitDetailPage() {
                 ? formatDateTime(locale, unit.reservation_expires_at)
                 : dash,
             ],
-            [t("field.salesNote"), unit.sales_note || dash],
-            [t("field.blockedReason"), unit.blocked_reason || dash],
           ]}
         />
+        {reservationExpired && (
+          <p className="error" style={{ margin: 0 }}>
+            {t("units.detail.reservationExpired")}
+          </p>
+        )}
       </Section>
 
       <Section title={t("units.detail.openMedia")}>
@@ -282,6 +310,47 @@ export default function UnitDetailPage() {
             ))}
           </ul>
         )}
+      </Section>
+
+      <Section title={t("units.detail.recentStatusHistory")}>
+        {statusHistory.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>
+            {t("common.empty")}
+          </p>
+        ) : (
+          <ul>
+            {statusHistory.map((item) => (
+              <li key={item.id}>
+                {formatDateTime(locale, item.created_at)} ·{" "}
+                {item.from_status ? statusLabel(locale, item.from_status) : dash} →{" "}
+                {statusLabel(locale, item.to_status)} · {t(`source.${item.source}`)}
+                {item.reason ? ` · ${item.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link href={`/units/${unit.id}/history?tab=status`}>
+          {t("units.detail.showAllHistory")}
+        </Link>
+      </Section>
+
+      <Section title={t("units.detail.recentPriceHistory")}>
+        {priceHistory.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>
+            {t("common.empty")}
+          </p>
+        ) : (
+          <ul>
+            {priceHistory.map((item) => (
+              <li key={item.id}>
+                {formatDateTime(locale, item.created_at)} · {money(item.old_final_price)} →{" "}
+                {money(item.new_final_price)} · {t(`source.${item.source}`)}
+                {item.reason ? ` · ${item.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link href={`/units/${unit.id}/history?tab=price`}>{t("units.detail.showAllHistory")}</Link>
       </Section>
 
       <Section title={t("units.detail.system")}>

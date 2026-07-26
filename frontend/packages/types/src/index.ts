@@ -6,6 +6,10 @@
 //
 // Майдонҳое, ки бо `?` нишон дода шудаанд, дар serializer-и РӮЙХАТ намеоянд ва
 // танҳо дар ҷавоби detail (retrieve/create/update) мавҷуданд.
+//
+// ИСТИСНО: типҳои `Unit*` (ниг. поён) ба ҳар serializer алоҳида мувофиқанд —
+// он ҷо `?` танҳо дар баданҳои НАВИШТАН вомехӯрад, зеро ҳар ду ҷавоб
+// (`UnitListItem`, `UnitDetail`) ҳамаи майдонҳои худро ҳамеша бармегардонанд.
 
 /** UUID-и объект (сатр). */
 export type UUID = string;
@@ -530,15 +534,24 @@ export interface UnitTypeWriteBody {
 }
 
 // --- Unit --------------------------------------------------------------------
+// Ҳар shape ба як serializer-и мушаххаси backend мувофиқ аст ва маҳз ҳамон
+// маҷмӯи майдонҳоро дорад:
+//
+//   UnitListItem  <- UnitListSerializer   (GET /units/)
+//   UnitDetail    <- UnitSerializer       (GET/POST/PATCH /units/{id}/)
+//   UnitCreateInput / UnitUpdateInput <- UnitWriteSerializer
+//
+// ҚОИДА: майдоне, ки API ҲАМЕША бармегардонад, ихтиёрӣ (`?`) НЕСТ. Набудани
+// қимат ҳамчун `| null` ифода мешавад, на ҳамчун набудани калид — вагарна UI
+// «ҳанӯз бор нашуд»-ро аз «холӣ» фарқ карда наметавонад.
+
 /**
- * Объекти фурӯшшаванда.
+ * Сатри рӯйхати объектҳо (`GET /units/`) — маҳз 32 майдони `UnitListSerializer`.
  *
- * Майдонҳои ҳатмӣ = майдонҳои `UnitListSerializer`; боқимонда танҳо дар
- * ҷавоби detail меоянд, бинобар ин ихтиёрӣ (`?`) мебошанд.
- * `status` ва нархҳо тавассути `update` тағйир намеёбанд — барои онҳо
- * `change-status` / `change-price` истифода мешаванд.
+ * Матни дароз (`sales_note`, `price_note`, `cadastral_number`) ва геометрияи
+ * пурра қасдан нестанд — барои онҳо `UnitDetail` гирифта мешавад.
  */
-export interface Unit {
+export interface UnitListItem {
   id: UUID;
   project: UUID;
   building: UUID;
@@ -548,42 +561,178 @@ export interface Unit {
   unit_type: UUID | null;
   number: string;
   label: string;
+  internal_code: string;
   status: UnitStatus;
   rooms: number;
+  bedrooms: number;
   floor_number: number | null;
   total_area: DecimalString | null;
+  finishing_type: FinishingType | "";
+  view_type: ViewType | "";
   currency: string;
+  price_per_m2: DecimalString | null;
   base_price: DecimalString | null;
+  discount_amount: DecimalString | null;
+  /** Нархи ниҳоӣ баъди тахфиф — маҳз ҳаминро харидор мебинад. */
+  final_price: DecimalString | null;
   current_price: DecimalString | null;
+  is_featured: boolean;
+  is_public: boolean;
+  availability_date: ISODate | null;
+  reservation_expires_at: ISODateTime | null;
   is_active: boolean;
   archived_at: ISODateTime | null;
   position: number;
   sort_order: number;
   row_version: number;
+}
 
-  // --- шиносоӣ (detail) ---
+/**
+ * Ҷавоби пурраи объект (`UnitSerializer`).
+ *
+ * `status`, `blocked_reason`, `price_locked_until`, `archived_at` ва майдонҳои
+ * ҳисобшаванда (`discount_amount`, `final_price`, `current_price`) дар backend
+ * read-only мебошанд — онҳо танҳо тавассути amalҳои махсус (`change-status`,
+ * `change-price`, `archive`/`restore`) тағйир меёбанд.
+ */
+export interface UnitDetail {
+  // --- шиносоӣ ---
+  id: UUID;
+  number: string;
+  code: string;
+  label: string;
+  /** Рамзи дохилии ширкат (аз рақами оммавӣ фарқ мекунад). */
+  internal_code: string;
+  cadastral_number: string;
+  /** Истиноди системаи берунӣ (CRM/1C ва ғ.). */
+  external_reference: string;
+
+  // --- иерархия ---
+  project: UUID;
+  building: UUID;
+  block: UUID | null;
+  entrance: UUID | null;
+  floor: UUID | null;
+  unit_type: UUID | null;
+  floor_number: number | null;
+
+  // --- ҳолат ---
+  status: UnitStatus;
+  blocked_reason: string;
+
+  // --- ҳуҷраҳо ---
+  rooms: number;
+  bedrooms: number;
+  bathrooms: number;
+  balconies_count: number;
+
+  // --- масоҳат ---
+  total_area: DecimalString | null;
+  living_area: DecimalString | null;
+  kitchen_area: DecimalString | null;
+  balcony_area: DecimalString | null;
+  terrace_area: DecimalString | null;
+  commercial_area: DecimalString | null;
+  /** Масоҳати вазндор (балкон бо коэффитсиент) — барои нархгузорӣ. */
+  weighted_area: DecimalString | null;
+  land_area: DecimalString | null;
+  ceiling_height: DecimalString | null;
+
+  // --- хусусиятҳо ---
+  orientation: string;
+  view: string;
+  finishing_type: FinishingType | "";
+  condition: UnitCondition | "";
+  view_type: ViewType | "";
+  is_furnished: boolean;
+  is_corner: boolean;
+  is_duplex: boolean;
+  is_accessible: boolean;
+  is_featured: boolean;
+  /** Дар каталоги оммавӣ нишон дода шавад? */
+  is_public: boolean;
+
+  // --- фурӯш ва дастрасӣ ---
+  availability_date: ISODate | null;
+  reservation_expires_at: ISODateTime | null;
+  sales_note: string;
+
+  // --- нархгузорӣ ---
+  currency: string;
+  pricing_area_type: PricingAreaType;
+  price_per_m2: DecimalString | null;
+  base_price: DecimalString | null;
+  discount_type: DiscountType;
+  discount_value: DecimalString;
+  /** Майдони таърихӣ — баробари `discount_value` вақте discount_type=percent. */
+  discount_percent: DecimalString;
+  discount_amount: DecimalString | null;
+  /** Нархи ниҳоӣ баъди тахфиф (манбаи ҳақиқат барои фурӯш). */
+  final_price: DecimalString | null;
+  current_price: DecimalString | null;
+  /** То ин сана нархро тағйир додан мумкин нест. */
+  price_locked_until: ISODateTime | null;
+  price_note: string;
+
+  // --- медиа ва тартиб ---
+  cover_image: UUID | null;
+  position: number;
+  sort_order: number;
+
+  // --- metadata ---
+  is_active: boolean;
+  archived_at: ISODateTime | null;
+  created_by: UUID | null;
+  updated_by: UUID | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  row_version: number;
+}
+
+/** Номи кӯҳнаи `UnitDetail` — барои мутобиқати коди мавҷуда нигоҳ дошта шуд. */
+export type Unit = UnitDetail;
+
+/**
+ * Майдонҳои `UnitWriteSerializer`, ки ҲАМ ҳангоми сохтан ва ҲАМ ҳангоми
+ * навсозӣ қабул мешаванд (яъне ҳама ғайр аз нарх).
+ *
+ * `status` ва `blocked_reason` дар ин ҷо ҚАСДАН нестанд — онҳо танҳо аз
+ * `change-status` / `archive` мегузаранд.
+ */
+export interface UnitWriteFields {
+  // --- иерархия ---
+  project?: UUID;
+  building?: UUID;
+  block?: UUID | null;
+  entrance?: UUID | null;
+  floor?: UUID | null;
+  unit_type?: UUID | null;
+  floor_number?: number | null;
+  // --- шиносоӣ ---
+  number?: string;
   code?: string;
+  label?: string;
   internal_code?: string;
   cadastral_number?: string;
   external_reference?: string;
-
-  // --- геометрия (detail) ---
+  // --- ҳуҷраҳо ---
+  rooms?: number;
   bedrooms?: number;
   bathrooms?: number;
   balconies_count?: number;
+  // --- масоҳат ---
+  total_area?: DecimalString | null;
   living_area?: DecimalString | null;
   kitchen_area?: DecimalString | null;
   balcony_area?: DecimalString | null;
   terrace_area?: DecimalString | null;
   commercial_area?: DecimalString | null;
-  /** Масоҳати вазндор (балкон бо коэффитсиент) — барои нархгузорӣ. */
   weighted_area?: DecimalString | null;
   land_area?: DecimalString | null;
   ceiling_height?: DecimalString | null;
+  // --- хусусиятҳо ---
   orientation?: string;
   view?: string;
-
-  // --- хусусиятҳо (detail) ---
   finishing_type?: FinishingType | "";
   condition?: UnitCondition | "";
   view_type?: ViewType | "";
@@ -592,93 +741,49 @@ export interface Unit {
   is_duplex?: boolean;
   is_accessible?: boolean;
   is_featured?: boolean;
-  /** Дар каталоги оммавӣ нишон дода шавад? */
   is_public?: boolean;
-
-  // --- фурӯш (detail) ---
+  // --- фурӯш ва дастрасӣ ---
   availability_date?: ISODate | null;
+  /** Бояд дар оянда бошад — вагарна backend 400 бармегардонад. */
   reservation_expires_at?: ISODateTime | null;
   sales_note?: string;
-  blocked_reason?: string;
-  /** То ин сана нархро тағйир додан мумкин нест. */
-  price_locked_until?: ISODateTime | null;
   price_note?: string;
-
-  // --- нархгузорӣ (detail) ---
-  price_per_m2?: DecimalString | null;
-  discount_type?: DiscountType;
-  discount_value?: DecimalString;
-  discount_amount?: DecimalString | null;
-  /** Майдони таърихӣ — баробари `discount_value` вақте discount_type=percent. */
-  discount_percent?: DecimalString;
-  /** Нархи ниҳоӣ баъди тахфиф (манбаи ҳақиқат барои фурӯш). */
-  final_price?: DecimalString | null;
+  /** Кадом масоҳат ба `price_per_m2` зарб мешавад. */
   pricing_area_type?: PricingAreaType;
-
-  // --- дигар (detail) ---
-  cover_image?: UUID | null;
-  created_by?: UUID | null;
-  updated_by?: UUID | null;
-  created_at?: ISODateTime;
-  updated_at?: ISODateTime;
-}
-
-/** Маҷмӯи майдонҳое, ки `GET /units/` бармегардонад. */
-export type UnitListItem = Pick<
-  Unit,
-  | "id"
-  | "project"
-  | "building"
-  | "block"
-  | "entrance"
-  | "floor"
-  | "unit_type"
-  | "number"
-  | "label"
-  | "status"
-  | "rooms"
-  | "floor_number"
-  | "total_area"
-  | "currency"
-  | "base_price"
-  | "current_price"
-  | "is_active"
-  | "archived_at"
-  | "position"
-  | "sort_order"
-  | "row_version"
->;
-
-export interface UnitWriteBody {
-  project?: UUID;
-  building?: UUID;
-  block?: UUID | null;
-  entrance?: UUID | null;
-  floor?: UUID | null;
-  unit_type?: UUID | null;
-  number?: string;
-  code?: string;
-  label?: string;
-  rooms?: number;
-  bathrooms?: number;
-  floor_number?: number | null;
-  total_area?: DecimalString | null;
-  living_area?: DecimalString | null;
-  kitchen_area?: DecimalString | null;
-  balcony_area?: DecimalString | null;
-  ceiling_height?: DecimalString | null;
-  orientation?: string;
-  view?: string;
-  /** Танҳо ҳангоми СОХТАН — баъдан `change-price` лозим аст. */
-  currency?: string;
-  price_per_m2?: DecimalString | null;
-  base_price?: DecimalString | null;
-  discount_percent?: DecimalString | null;
+  // --- тартиб ---
   position?: number;
   sort_order?: number;
   is_active?: boolean;
 }
 
+/**
+ * Майдонҳои нарх — танҳо ҳангоми СОХТАН қабул мешаванд. Ҳангоми навсозӣ онҳо
+ * дар serializer read-only мешаванд, бинобар ин дар `UnitUpdateInput` нестанд.
+ */
+export interface UnitPriceCreateFields {
+  currency?: string;
+  price_per_m2?: DecimalString | null;
+  base_price?: DecimalString | null;
+  discount_type?: DiscountType;
+  discount_value?: DecimalString | null;
+  /** Майдони таърихӣ — баробари `discount_type="percent"`. */
+  discount_percent?: DecimalString | null;
+}
+
+/** Бадани `POST /units/`. `project`, `building` ва `number` ҳатмӣ мебошанд. */
+export interface UnitCreateInput extends UnitWriteFields, UnitPriceCreateFields {
+  project: UUID;
+  building: UUID;
+  number: string;
+}
+
+/** Бадани `PATCH /units/{id}/` — БЕ майдонҳои нарх (онҳо read-only мешаванд). */
+export type UnitUpdateInput = UnitWriteFields;
+
+/** Номи кӯҳна — ба `UnitCreateInput` ишора мекунад. */
+export type UnitWriteBody = UnitCreateInput;
+
+/** Майдонҳои `ChangePriceSerializer` бе `expected_version`. */
 export interface UnitChangePriceBody {
   base_price?: DecimalString | null;
   price_per_m2?: DecimalString | null;
@@ -686,7 +791,16 @@ export interface UnitChangePriceBody {
   discount_value?: DecimalString | null;
   /** Майдони таърихӣ — баробари `discount_type="percent"`. */
   discount_percent?: DecimalString | null;
+  /** Агар танҳо ин дода шавад, server `base_price`-ро худаш аз масоҳат ҳисоб мекунад. */
+  pricing_area_type?: PricingAreaType | null;
+  /** Танҳо бо иҷозати `unit.lock_price` — вагарна 403. */
+  price_locked_until?: ISODateTime | null;
   reason?: string;
+}
+
+/** Бадани пурраи `POST /units/{id}/change-price/` — версия ҲАТМИСТ. */
+export interface ChangeUnitPriceInput extends UnitChangePriceBody {
+  expected_version: number;
 }
 
 export interface UnitReverseSaleBody {
@@ -696,6 +810,91 @@ export interface UnitReverseSaleBody {
   cancellation_reference?: string;
   approved_by?: string;
 }
+
+/** Бадани пурраи `POST /units/{id}/reverse-sale/`. */
+export interface ReverseUnitSaleInput extends UnitReverseSaleBody {
+  expected_version: number;
+}
+
+/** Бадани пурраи `POST /units/{id}/change-status/`. */
+export interface ChangeUnitStatusInput {
+  to_status: UnitStatus;
+  reason?: string;
+  expected_version: number;
+}
+
+/** Бадани пурраи `POST /units/{id}/archive/` ва `.../restore/`. */
+export interface UnitArchiveInput {
+  reason?: string;
+  expected_version: number;
+}
+
+/** Майдонҳое, ки `ordering` -и `UnitViewSet` қабул мекунад. */
+export type UnitOrderingField =
+  | "number"
+  | "floor_number"
+  | "position"
+  | "total_area"
+  | "price_per_m2"
+  | "base_price"
+  | "final_price"
+  | "availability_date"
+  | "created_at"
+  | "updated_at";
+
+/** `-` = тартиби камшаванда (айнан мисли DRF). */
+export type UnitOrdering = UnitOrderingField | `-${UnitOrderingField}`;
+
+/**
+ * Параметрҳои `GET /units/` — маҳз он чизе, ки `UnitFilter` ва `UnitViewSet`
+ * дар backend қабул мекунанд. Ҳеҷ параметри бегона ба сервер намеравад.
+ *
+ * `type` (на `interface`) қасдан аст: танҳо type alias ба `QueryParams`
+ * (`Record<string, ...>`) додашаванда мешавад.
+ */
+export type UnitListFilters = {
+  // --- баробарӣ ---
+  project?: UUID;
+  building?: UUID;
+  block?: UUID;
+  entrance?: UUID;
+  floor?: UUID;
+  unit_type?: UUID;
+  status?: UnitStatus;
+  rooms?: number;
+  bedrooms?: number;
+  internal_code?: string;
+  cadastral_number?: string;
+  finishing_type?: FinishingType;
+  condition?: UnitCondition;
+  view_type?: ViewType;
+  pricing_area_type?: PricingAreaType;
+  is_featured?: boolean;
+  is_public?: boolean;
+  is_furnished?: boolean;
+  is_corner?: boolean;
+  is_duplex?: boolean;
+  is_accessible?: boolean;
+  is_active?: boolean;
+  availability_date?: ISODate;
+  // --- диапазонҳо (Decimal ҳамчун сатр меравад) ---
+  min_area?: DecimalString;
+  max_area?: DecimalString;
+  /** Аз рӯи `final_price` филтр мешавад — на аз рӯи `base_price`. */
+  min_price?: DecimalString;
+  max_price?: DecimalString;
+  availability_date_after?: ISODate;
+  availability_date_before?: ISODate;
+  /** `true` = танҳо онҳое, ки мӯҳлати броншон гузашт. */
+  reservation_expired?: boolean;
+  // --- ҷустуҷӯ, тартиб, саҳифабандӣ ---
+  search?: string;
+  ordering?: UnitOrdering;
+  /** Пешфарз объектҳои бойгонишуда дар рӯйхат нестанд. */
+  include_archived?: boolean;
+  page?: number;
+  page_size?: number;
+};
 
 // --- Amalҳои иҷозатдодашуда (манбаи ҳақиқат барои UI) -----------------------
 export interface AllowedStatusTransition {

@@ -3,22 +3,41 @@
 // Рӯйхати воҳидҳо — саҳифабандии СЕРВЕРӢ (`page`/`page_size`), филтрҳо ва
 // тартиб дар URL нигоҳ дошта мешаванд.
 //
-// ДИҚҚАТ: backend барои воҳидҳо танҳо филтрҳои дақиқро дастгирӣ мекунад
-// (project/building/block/entrance/floor/unit_type/status/rooms/is_active).
-// Масоҳат, нарх ва хусусиятҳо дар API филтр намешаванд, бинобар ин онҳо
-// ҳамчун филтрҳои МАҲАЛЛӢ дар саҳифаи боршуда татбиқ мешаванд ва корбар дар
-// бораи ин огоҳ карда мешавад — ҳеҷ параметри бемаънӣ ба сервер намеравад.
+// Ҳамаи филтрҳои `UnitFilter`-и backend аз ин ҷо мераванд: масоҳат, нарх,
+// ороиш, манзара, нишонаҳо, санаи дастрасӣ ва мӯҳлати гузаштаи захира. Танҳо
+// хусусиятҳои иловагӣ (`unit-feature-values`) филтри API надоранд — онҳо
+// ҳамчун филтри МАҲАЛЛӢ дар саҳифаи боршуда татбиқ мешаванд ва корбар дар
+// бораи ин огоҳ карда мешавад.
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
-import type { QueryParams } from "@buildhub/api-client";
-import { formatDecimal, formatMoney, statusLabel } from "@buildhub/i18n";
-import type { UnitFeatureDefinition, UnitFeatureValue, UnitListItem } from "@buildhub/types";
-import { UNIT_STATUSES } from "@buildhub/types";
+import {
+  formatDate,
+  formatDateTime,
+  formatDecimal,
+  formatMoney,
+  statusLabel,
+} from "@buildhub/i18n";
+import type {
+  Building,
+  FinishingType,
+  UnitCondition,
+  UnitFeatureDefinition,
+  UnitFeatureValue,
+  UnitListFilters,
+  UnitListItem,
+  UnitOrdering,
+  ViewType,
+} from "@buildhub/types";
+import {
+  FINISHING_TYPES,
+  UNIT_CONDITIONS,
+  UNIT_STATUSES,
+  VIEW_TYPES,
+} from "@buildhub/types";
 import Pagination from "../../components/Pagination";
 import { useQueryState } from "../../components/unit/useQueryState";
-import { compareDecimal, normalizeDecimalInput } from "../../components/unit/decimal";
 import { useApiError } from "../../components/unit/useApiError";
 import { useHierarchy } from "../../components/unit/useHierarchy";
 import { useUnitLocale } from "../../components/unit/unitI18n";
@@ -26,7 +45,7 @@ import { LabeledField, StatusBadge } from "../../components/unit/ui";
 import { saveSelection } from "../../components/unit/selection";
 
 /** `ordering_fields` -и backend, ки дар ҷадвал сутун доранд. */
-const SORTABLE = ["number", "floor_number", "position", "base_price"] as const;
+const SORTABLE = ["number", "floor_number", "total_area", "final_price"] as const;
 
 const DEFAULTS = {
   page: 1,
@@ -41,42 +60,103 @@ const DEFAULTS = {
   unit_type: "",
   status: "",
   rooms: "",
+  bedrooms: "",
+  internal_code: "",
+  finishing_type: "",
+  condition: "",
+  view_type: "",
+  is_featured: "",
+  is_public: "",
   is_active: "",
   include_archived: "",
   min_area: "",
   max_area: "",
   min_price: "",
   max_price: "",
+  availability_date_after: "",
+  availability_date_before: "",
+  reservation_expired: "",
   feature: "",
   feature_value: "",
 };
 
 type UnitsQuery = typeof DEFAULTS;
 
-/** Филтрҳое, ки backend дар ҳақиқат дастгирӣ мекунад. */
-function serverParams(query: UnitsQuery): QueryParams {
-  return {
-    page: query.page,
-    page_size: query.page_size,
-    search: query.search || undefined,
-    ordering: query.ordering || undefined,
-    project: query.project || undefined,
-    building: query.building || undefined,
-    block: query.block || undefined,
-    entrance: query.entrance || undefined,
-    floor: query.floor || undefined,
-    unit_type: query.unit_type || undefined,
-    status: query.status || undefined,
-    rooms: query.rooms || undefined,
-    is_active: query.is_active || undefined,
-    include_archived: query.include_archived || undefined,
-  };
+/** `"true"`/`"false"` -> boolean; ҳар чизи дигар = филтр гузошта нашуд. */
+function boolFilter(raw: string): boolean | undefined {
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  return undefined;
 }
 
-function hasLocalFilters(query: UnitsQuery): boolean {
-  return Boolean(
-    query.min_area || query.max_area || query.min_price || query.max_price || query.feature
-  );
+/** Адади бутуни мусбат ё `undefined` (сатри нодуруст ба сервер намеравад). */
+function intFilter(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (trimmed === "" || !/^\d+$/.test(trimmed)) return undefined;
+  return Number(trimmed);
+}
+
+/** Сатри Decimal ё `undefined` — қимати нодуруст ба сервер намеравад. */
+function decimalFilter(raw: string): string | undefined {
+  const trimmed = raw.trim().replace(",", ".");
+  if (trimmed === "" || !/^\d+(\.\d+)?$/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+/**
+ * Филтрҳои ТИПНОК барои `GET /units/`.
+ *
+ * Ҳар калид маҳз ҳамонест, ки `UnitFilter` дар backend қабул мекунад —
+ * калиди бегона ҳанӯз дар вақти компилятсия хато медиҳад.
+ */
+function serverFilters(query: UnitsQuery): UnitListFilters {
+  const filters: UnitListFilters = { page: query.page, page_size: query.page_size };
+
+  if (query.search) filters.search = query.search;
+  if (query.ordering) filters.ordering = query.ordering as UnitOrdering;
+  if (query.project) filters.project = query.project;
+  if (query.building) filters.building = query.building;
+  if (query.block) filters.block = query.block;
+  if (query.entrance) filters.entrance = query.entrance;
+  if (query.floor) filters.floor = query.floor;
+  if (query.unit_type) filters.unit_type = query.unit_type;
+  if (query.status) filters.status = query.status as UnitListFilters["status"];
+  if (query.internal_code) filters.internal_code = query.internal_code;
+  if (query.finishing_type) filters.finishing_type = query.finishing_type as FinishingType;
+  if (query.condition) filters.condition = query.condition as UnitCondition;
+  if (query.view_type) filters.view_type = query.view_type as ViewType;
+
+  const rooms = intFilter(query.rooms);
+  if (rooms !== undefined) filters.rooms = rooms;
+  const bedrooms = intFilter(query.bedrooms);
+  if (bedrooms !== undefined) filters.bedrooms = bedrooms;
+
+  const minArea = decimalFilter(query.min_area);
+  if (minArea !== undefined) filters.min_area = minArea;
+  const maxArea = decimalFilter(query.max_area);
+  if (maxArea !== undefined) filters.max_area = maxArea;
+  const minPrice = decimalFilter(query.min_price);
+  if (minPrice !== undefined) filters.min_price = minPrice;
+  const maxPrice = decimalFilter(query.max_price);
+  if (maxPrice !== undefined) filters.max_price = maxPrice;
+
+  if (query.availability_date_after) filters.availability_date_after = query.availability_date_after;
+  if (query.availability_date_before) {
+    filters.availability_date_before = query.availability_date_before;
+  }
+
+  const featured = boolFilter(query.is_featured);
+  if (featured !== undefined) filters.is_featured = featured;
+  const isPublic = boolFilter(query.is_public);
+  if (isPublic !== undefined) filters.is_public = isPublic;
+  const active = boolFilter(query.is_active);
+  if (active !== undefined) filters.is_active = active;
+  const expired = boolFilter(query.reservation_expired);
+  if (expired !== undefined) filters.reservation_expired = expired;
+  const archived = boolFilter(query.include_archived);
+  if (archived !== undefined) filters.include_archived = archived;
+
+  return filters;
 }
 
 function UnitsInner() {
@@ -92,6 +172,7 @@ function UnitsInner() {
   const [features, setFeatures] = useState<UnitFeatureDefinition[]>([]);
   const [featureValues, setFeatureValues] = useState<UnitFeatureValue[]>([]);
   const [featuresLoaded, setFeaturesLoaded] = useState(false);
+  const [allBuildings, setAllBuildings] = useState<Building[]>([]);
 
   const hierarchy = useHierarchy(query.project, query.building);
   const canCreate = hasPermission("unit.create");
@@ -103,7 +184,7 @@ function UnitsInner() {
     setLoading(true);
     setError(null);
     client
-      .units(serverParams(query))
+      .listUnits(serverFilters(query))
       .then((page) => {
         setRows(page.results);
         setTotal(page.count);
@@ -112,7 +193,7 @@ function UnitsInner() {
       .finally(() => setLoading(false));
     // `query` объекти нав дар ҳар render аст — вобастагӣ ба майдонҳои он.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, JSON.stringify(serverParams(query))]);
+  }, [client, JSON.stringify(serverFilters(query))]);
 
   useEffect(() => {
     load();
@@ -122,6 +203,12 @@ function UnitsInner() {
     client
       .unitFeatureDefinitions({ is_filterable: true, is_active: true, page_size: 200 })
       .then((page) => setFeatures(page.results))
+      .catch(() => undefined);
+    // Барои сутуни «Ҷойгиршавӣ» ҳамаи биноҳо лозиманд, на танҳо биноҳои
+    // лоиҳаи филтршуда.
+    client
+      .buildings({ page_size: 200 })
+      .then((page) => setAllBuildings(page.results))
       .catch(() => undefined);
   }, [client]);
 
@@ -166,27 +253,31 @@ function UnitsInner() {
     return map;
   }, [featureValues]);
 
-  const visible = useMemo(() => {
-    const minArea = normalizeDecimalInput(query.min_area);
-    const maxArea = normalizeDecimalInput(query.max_area);
-    const minPrice = normalizeDecimalInput(query.min_price);
-    const maxPrice = normalizeDecimalInput(query.max_price);
-    const wanted = query.feature_value.trim().toLowerCase();
+  const projectNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of hierarchy.projects) map.set(item.id, item.name);
+    return map;
+  }, [hierarchy.projects]);
 
+  const buildingNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of allBuildings) map.set(item.id, item.name);
+    for (const item of hierarchy.buildings) map.set(item.id, item.name);
+    return map;
+  }, [allBuildings, hierarchy.buildings]);
+
+  // Танҳо хусусиятҳо филтри API надоранд — ҳамааш дигар аз сервер меояд.
+  const visible = useMemo(() => {
+    const wanted = query.feature_value.trim().toLowerCase();
+    if (!query.feature) return rows;
     return rows.filter((row) => {
-      if (minArea && (compareDecimal(row.total_area, minArea) ?? -1) < 0) return false;
-      if (maxArea && (compareDecimal(row.total_area, maxArea) ?? 1) > 0) return false;
-      const price = row.current_price ?? row.base_price;
-      if (minPrice && (compareDecimal(price, minPrice) ?? -1) < 0) return false;
-      if (maxPrice && (compareDecimal(price, maxPrice) ?? 1) > 0) return false;
-      if (query.feature && featuresLoaded) {
-        const value = featureByUnit.get(row.id);
-        if (value === undefined) return false;
-        if (wanted && value.toLowerCase() !== wanted) return false;
-      }
+      if (!featuresLoaded) return true;
+      const value = featureByUnit.get(row.id);
+      if (value === undefined) return false;
+      if (wanted && value.toLowerCase() !== wanted) return false;
       return true;
     });
-  }, [rows, query, featureByUnit, featuresLoaded]);
+  }, [rows, query.feature, query.feature_value, featureByUnit, featuresLoaded]);
 
   const hidden = rows.length - visible.length;
   const allChecked = visible.length > 0 && visible.every((row) => selected.includes(row.id));
@@ -213,6 +304,10 @@ function UnitsInner() {
   const importHref = query.building
     ? `/units/import?project=${query.project}&building=${query.building}`
     : "/units/import";
+
+  const dash = t("units.common.notSet");
+  const expired = (value: string | null): boolean =>
+    value !== null && new Date(value).getTime() < Date.now();
 
   return (
     <div className="stack">
@@ -396,17 +491,96 @@ function UnitsInner() {
       </div>
 
       <details>
-        <summary className="muted">{t("units.list.localFilters")}</summary>
+        <summary className="muted">{t("units.list.moreFilters")}</summary>
         <p className="muted" style={{ fontSize: 12 }}>
-          {t("units.list.localFiltersHint")}
+          {t("units.list.moreFiltersHint")}
         </p>
         <div className="row" style={{ alignItems: "flex-start" }}>
+          <LabeledField label={t("field.bedrooms")} htmlFor="bh-bedrooms">
+            <input
+              id="bh-bedrooms"
+              value={query.bedrooms}
+              inputMode="numeric"
+              onChange={(e) => setQuery({ bedrooms: e.target.value, page: 1 })}
+            />
+          </LabeledField>
+          <LabeledField label={t("field.internalCode")} htmlFor="bh-internal-code">
+            <input
+              id="bh-internal-code"
+              value={query.internal_code}
+              onChange={(e) => setQuery({ internal_code: e.target.value, page: 1 })}
+            />
+          </LabeledField>
+          <LabeledField label={t("field.finishingType")} htmlFor="bh-finishing">
+            <select
+              id="bh-finishing"
+              value={query.finishing_type}
+              onChange={(e) => setQuery({ finishing_type: e.target.value, page: 1 })}
+            >
+              <option value="">{t("common.all")}</option>
+              {FINISHING_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {t(`finishing.${item}`)}
+                </option>
+              ))}
+            </select>
+          </LabeledField>
+          <LabeledField label={t("field.condition")} htmlFor="bh-condition">
+            <select
+              id="bh-condition"
+              value={query.condition}
+              onChange={(e) => setQuery({ condition: e.target.value, page: 1 })}
+            >
+              <option value="">{t("common.all")}</option>
+              {UNIT_CONDITIONS.map((item) => (
+                <option key={item} value={item}>
+                  {t(`condition.${item}`)}
+                </option>
+              ))}
+            </select>
+          </LabeledField>
+          <LabeledField label={t("field.viewType")} htmlFor="bh-view-type">
+            <select
+              id="bh-view-type"
+              value={query.view_type}
+              onChange={(e) => setQuery({ view_type: e.target.value, page: 1 })}
+            >
+              <option value="">{t("common.all")}</option>
+              {VIEW_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {t(`viewType.${item}`)}
+                </option>
+              ))}
+            </select>
+          </LabeledField>
+          <LabeledField label={t("field.isFeatured")} htmlFor="bh-featured">
+            <select
+              id="bh-featured"
+              value={query.is_featured}
+              onChange={(e) => setQuery({ is_featured: e.target.value, page: 1 })}
+            >
+              <option value="">{t("common.all")}</option>
+              <option value="true">{t("common.yes")}</option>
+              <option value="false">{t("common.no")}</option>
+            </select>
+          </LabeledField>
+          <LabeledField label={t("field.isPublic")} htmlFor="bh-public">
+            <select
+              id="bh-public"
+              value={query.is_public}
+              onChange={(e) => setQuery({ is_public: e.target.value, page: 1 })}
+            >
+              <option value="">{t("common.all")}</option>
+              <option value="true">{t("common.yes")}</option>
+              <option value="false">{t("common.no")}</option>
+            </select>
+          </LabeledField>
           <LabeledField label={t("units.list.minArea")} htmlFor="bh-min-area">
             <input
               id="bh-min-area"
               value={query.min_area}
               inputMode="decimal"
-              onChange={(e) => setQuery({ min_area: e.target.value })}
+              onChange={(e) => setQuery({ min_area: e.target.value, page: 1 })}
             />
           </LabeledField>
           <LabeledField label={t("units.list.maxArea")} htmlFor="bh-max-area">
@@ -414,7 +588,7 @@ function UnitsInner() {
               id="bh-max-area"
               value={query.max_area}
               inputMode="decimal"
-              onChange={(e) => setQuery({ max_area: e.target.value })}
+              onChange={(e) => setQuery({ max_area: e.target.value, page: 1 })}
             />
           </LabeledField>
           <LabeledField label={t("units.list.minPrice")} htmlFor="bh-min-price">
@@ -422,7 +596,7 @@ function UnitsInner() {
               id="bh-min-price"
               value={query.min_price}
               inputMode="decimal"
-              onChange={(e) => setQuery({ min_price: e.target.value })}
+              onChange={(e) => setQuery({ min_price: e.target.value, page: 1 })}
             />
           </LabeledField>
           <LabeledField label={t("units.list.maxPrice")} htmlFor="bh-max-price">
@@ -430,9 +604,45 @@ function UnitsInner() {
               id="bh-max-price"
               value={query.max_price}
               inputMode="decimal"
-              onChange={(e) => setQuery({ max_price: e.target.value })}
+              onChange={(e) => setQuery({ max_price: e.target.value, page: 1 })}
             />
           </LabeledField>
+          <LabeledField label={t("units.list.availabilityFrom")} htmlFor="bh-availability-after">
+            <input
+              id="bh-availability-after"
+              type="date"
+              value={query.availability_date_after}
+              onChange={(e) => setQuery({ availability_date_after: e.target.value, page: 1 })}
+            />
+          </LabeledField>
+          <LabeledField label={t("units.list.availabilityTo")} htmlFor="bh-availability-before">
+            <input
+              id="bh-availability-before"
+              type="date"
+              value={query.availability_date_before}
+              onChange={(e) => setQuery({ availability_date_before: e.target.value, page: 1 })}
+            />
+          </LabeledField>
+          <LabeledField label={t("units.list.reservationExpired")} htmlFor="bh-reservation-expired">
+            <select
+              id="bh-reservation-expired"
+              value={query.reservation_expired}
+              onChange={(e) => setQuery({ reservation_expired: e.target.value, page: 1 })}
+            >
+              <option value="">{t("common.all")}</option>
+              <option value="true">{t("common.yes")}</option>
+              <option value="false">{t("common.no")}</option>
+            </select>
+          </LabeledField>
+        </div>
+      </details>
+
+      <details>
+        <summary className="muted">{t("units.list.localFilters")}</summary>
+        <p className="muted" style={{ fontSize: 12 }}>
+          {t("units.list.localFiltersHint")}
+        </p>
+        <div className="row" style={{ alignItems: "flex-start" }}>
           <LabeledField label={t("units.list.feature")} htmlFor="bh-feature">
             <select
               id="bh-feature"
@@ -480,7 +690,7 @@ function UnitsInner() {
             </button>
           </>
         )}
-        {hasLocalFilters(query) && hidden > 0 && (
+        {query.feature && hidden > 0 && (
           <span className="muted">
             {t("units.list.hiddenLocally")}: {hidden}
           </span>
@@ -502,30 +712,37 @@ function UnitsInner() {
                   style={{ width: 16 }}
                 />
               </th>
-              <SortHeader field="number" label={t("field.number")} ordering={query.ordering} onSort={sort} />
-              <th>{t("field.label")}</th>
+              <SortHeader
+                field="number"
+                label={t("field.number")}
+                ordering={query.ordering}
+                onSort={sort}
+              />
+              <th>{t("field.internalCode")}</th>
+              <th>{t("units.list.location")}</th>
               <SortHeader
                 field="floor_number"
                 label={t("field.floorNumber")}
                 ordering={query.ordering}
                 onSort={sort}
               />
+              <th>{t("field.rooms")}</th>
               <SortHeader
-                field="position"
-                label={t("field.position")}
+                field="total_area"
+                label={t("field.totalArea")}
+                ordering={query.ordering}
+                onSort={sort}
+              />
+              <th>{t("field.finishingType")}</th>
+              <SortHeader
+                field="final_price"
+                label={t("field.finalPrice")}
                 ordering={query.ordering}
                 onSort={sort}
               />
               <th>{t("field.status")}</th>
-              <th>{t("field.rooms")}</th>
-              <th>{t("field.totalArea")}</th>
-              <SortHeader
-                field="base_price"
-                label={t("field.basePrice")}
-                ordering={query.ordering}
-                onSort={sort}
-              />
-              <th>{t("field.currentPrice")}</th>
+              <th>{t("units.list.flags")}</th>
+              <th>{t("field.reservationExpiresAt")}</th>
               <th />
             </tr>
           </thead>
@@ -544,16 +761,33 @@ function UnitsInner() {
                 <td>
                   <Link href={`/units/${row.id}`}>{row.number}</Link>
                 </td>
-                <td>{row.label || t("units.common.notSet")}</td>
-                <td>{row.floor_number ?? t("units.common.notSet")}</td>
-                <td>{row.position}</td>
+                <td>{row.internal_code || dash}</td>
+                <td>
+                  {projectNames.get(row.project) ?? dash}
+                  {" / "}
+                  {buildingNames.get(row.building) ?? dash}
+                </td>
+                <td>{row.floor_number ?? dash}</td>
+                <td>{row.rooms}</td>
+                <td>{row.total_area ? formatDecimal(locale, row.total_area, 2) : dash}</td>
+                <td>{row.finishing_type ? t(`finishing.${row.finishing_type}`) : dash}</td>
+                <td>{row.final_price ? formatMoney(locale, row.final_price, row.currency) : dash}</td>
                 <td>
                   <StatusBadge status={row.status} />
                 </td>
-                <td>{row.rooms}</td>
-                <td>{formatDecimal(locale, row.total_area, 2)}</td>
-                <td>{formatMoney(locale, row.base_price, row.currency)}</td>
-                <td>{formatMoney(locale, row.current_price, row.currency)}</td>
+                <td>
+                  {row.is_featured ? t("units.flag.featured") : ""}
+                  {row.is_featured && row.is_public ? " · " : ""}
+                  {row.is_public ? t("units.flag.public") : ""}
+                  {!row.is_featured && !row.is_public ? dash : ""}
+                </td>
+                <td className={expired(row.reservation_expires_at) ? "error" : undefined}>
+                  {row.reservation_expires_at
+                    ? formatDateTime(locale, row.reservation_expires_at)
+                    : row.availability_date
+                      ? formatDate(locale, row.availability_date)
+                      : dash}
+                </td>
                 <td>
                   <Link href={`/units/${row.id}`}>{t("common.view")}</Link>
                 </td>
@@ -561,7 +795,7 @@ function UnitsInner() {
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={11} className="muted">
+                <td colSpan={13} className="muted">
                   {t("common.noResults")}
                 </td>
               </tr>

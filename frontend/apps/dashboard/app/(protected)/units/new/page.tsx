@@ -7,7 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
-import type { UnitWriteBody } from "@buildhub/types";
+import type { UnitCreateInput } from "@buildhub/types";
 import { UnitForm } from "../../../components/unit/UnitForm";
 import { useApiError } from "../../../components/unit/useApiError";
 import { useUnitLocale } from "../../../components/unit/unitI18n";
@@ -23,7 +23,7 @@ export default function NewUnitPage() {
     return <div className="error">{t("error.permission_denied")}</div>;
   }
 
-  const submit = async (body: UnitWriteBody) => {
+  const submit = async (body: UnitCreateInput) => {
     if (busy) return;
     setBusy(true);
     setError(null);

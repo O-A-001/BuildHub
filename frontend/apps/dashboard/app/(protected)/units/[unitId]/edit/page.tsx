@@ -2,13 +2,14 @@
 
 // Таҳрири воҳид. `PATCH /units/{id}/` ҳатман `expected_version` мефиристад
 // (api-client инро худаш замима мекунад); ҳангоми 409 паёми маҳаллисозишуда
-// нишон дода мешавад ва маълумот аз нав гирифта мешавад.
+// нишон дода мешавад, маълумот аз нав гирифта мешавад ва ба корбар возеҳ
+// пешниҳод мешавад, ки тағйироти худро такрор дохил кунад.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
-import type { Unit, UnitWriteBody } from "@buildhub/types";
+import type { Unit, UnitCreateInput } from "@buildhub/types";
 import { UnitForm } from "../../../../components/unit/UnitForm";
 import { useApiError } from "../../../../components/unit/useApiError";
 import { useRouteId } from "../../../../components/unit/useRouteId";
@@ -23,6 +24,7 @@ export default function EditUnitPage() {
   const [unit, setUnit] = useState<Unit | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState(false);
 
   const load = useCallback(() => {
     if (!unitId) return;
@@ -38,16 +40,20 @@ export default function EditUnitPage() {
     load();
   }, [load]);
 
-  const submit = async (body: UnitWriteBody) => {
+  const submit = async (body: UnitCreateInput) => {
     if (busy || !unit) return;
     setBusy(true);
     setError(null);
+    setStale(false);
     try {
       await client.updateUnit(unit.id, body, unit.row_version);
       router.push(`/units/${unit.id}`);
     } catch (raised) {
       // `fail` барои 409 `true` бармегардонад — он гоҳ сабти нав гирифта мешавад.
-      if (fail(raised)) load();
+      if (fail(raised)) {
+        setStale(true);
+        load();
+      }
       setBusy(false);
     }
   };
@@ -67,6 +73,14 @@ export default function EditUnitPage() {
         <Link href={`/units/${unit.id}`}>{t("common.back")}</Link>
       </div>
       {error && <div className="error">{error}</div>}
+      {stale && (
+        <div className="row">
+          <span className="muted">{t("units.form.staleReloaded")}</span>
+          <button type="button" onClick={load} disabled={busy}>
+            {t("units.form.reload")}
+          </button>
+        </div>
+      )}
       <UnitForm
         key={unit.row_version}
         mode="edit"

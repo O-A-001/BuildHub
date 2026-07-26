@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@buildhub/types": ["../types/src"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

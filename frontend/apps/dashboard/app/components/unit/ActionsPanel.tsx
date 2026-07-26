@@ -162,7 +162,9 @@ export function StatusChangeDialog({
   const { t, locale } = useUnitLocale();
   const { error, setError, fail } = useApiError();
   const first = transitions[0];
-  const [target, setTarget] = useState<string>(initialTarget ?? first?.to_status ?? "");
+  // `""` = ҳанӯз чизе интихоб нашуд; арзиши воқеӣ ҳамеша аз `transitions` меояд,
+  // бинобар ин cast бехатар аст ва `changeUnitStatus` `UnitStatus`-и typed мегирад.
+  const [target, setTarget] = useState<UnitStatus | "">(initialTarget ?? first?.to_status ?? "");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -197,7 +199,7 @@ export function StatusChangeDialog({
           <select
             id="bh-status-target"
             value={target}
-            onChange={(e) => setTarget(e.target.value)}
+            onChange={(e) => setTarget(e.target.value as UnitStatus)}
             required
           >
             {transitions.map((item) => (

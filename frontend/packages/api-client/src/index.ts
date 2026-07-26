@@ -30,11 +30,15 @@ import type {
   FloorWriteBody,
   UnitType,
   UnitTypeWriteBody,
-  Unit,
+  UnitDetail,
   UnitListItem,
-  UnitWriteBody,
+  UnitListFilters,
+  UnitCreateInput,
+  UnitUpdateInput,
   UnitChangePriceBody,
+  ChangeUnitPriceInput,
   UnitReverseSaleBody,
+  UnitStatus,
   UnitStatusHistory,
   UnitPriceHistory,
   AllowedActions,
@@ -435,27 +439,45 @@ export class ApiClient {
   }
 
   // --- units ----------------------------------------------------------------
+  /**
+   * Рӯйхати объектҳо бо ҳамаи филтрҳои `UnitFilter`.
+   *
+   * `options` typed аст — калиди нодуруст ё қимати нодурусти enum ҳанӯз дар
+   * вақти компилятсия хато медиҳад, на ҳамчун параметри хомӯшона нодидагирифта.
+   */
+  listUnits(options: UnitListFilters = {}): Promise<Paginated<UnitListItem>> {
+    return this.getList<UnitListItem>("/units/", options);
+  }
+  /** Номи кӯҳна; `QueryParams`-и хом мегирад. */
   units(params?: QueryParams): Promise<Paginated<UnitListItem>> {
     return this.getList<UnitListItem>("/units/", params);
   }
-  unit(id: UUID): Promise<Unit> {
-    return this.getOne<Unit>(`/units/${id}/`);
+  getUnit(id: UUID): Promise<UnitDetail> {
+    return this.getOne<UnitDetail>(`/units/${id}/`);
   }
-  createUnit(body: UnitWriteBody): Promise<Unit> {
-    return this.post<Unit>("/units/", body);
+  /** Номи кӯҳнаи `getUnit`. */
+  unit(id: UUID): Promise<UnitDetail> {
+    return this.getUnit(id);
   }
-  updateUnit(id: UUID, body: UnitWriteBody, expectedVersion: number): Promise<Unit> {
-    return this.patch<Unit>(`/units/${id}/`, this.withVersion(body, expectedVersion));
+  createUnit(body: UnitCreateInput): Promise<UnitDetail> {
+    return this.post<UnitDetail>("/units/", body);
+  }
+  /**
+   * Навсозии оддӣ. Майдонҳои нарх ин ҷо ҚАБУЛ НАМЕШАВАНД (`UnitUpdateInput`) —
+   * барои онҳо `changeUnitPrice` истифода мешавад.
+   */
+  updateUnit(id: UUID, body: UnitUpdateInput, expectedVersion: number): Promise<UnitDetail> {
+    return this.patch<UnitDetail>(`/units/${id}/`, this.withVersion(body, expectedVersion));
   }
 
-  /** Гузариши ҳолат — мақсад бояд аз `allowedActions` гирифта шавад. */
+  /** Гузариши ҳолат — мақсад бояд аз `getUnitAllowedActions` гирифта шавад. */
   changeUnitStatus(
     id: UUID,
-    to_status: string,
+    to_status: UnitStatus,
     expectedVersion: number,
     reason = ""
-  ): Promise<Unit> {
-    return this.post<Unit>(
+  ): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
       `/units/${id}/change-status/`,
       this.withVersion({ to_status, reason }, expectedVersion)
     );
@@ -463,51 +485,78 @@ export class ApiClient {
 
   /**
    * Тағйири нарх. `expected_version` метавонад дар бадан ё ҳамчун аргументи
-   * сеюм дода шавад — вале ҲАТМИСТ (overload-ҳо инро кафолат медиҳанд).
+   * сеюм дода шавад — вале ҲАТМИСТ (overload-ҳо инро кафолат медиҳанд):
+   * ягон роҳи typed-и даъват кардани ин метод бе версия вуҷуд надорад.
    */
+  changeUnitPrice(id: UUID, body: ChangeUnitPriceInput): Promise<UnitDetail>;
   changeUnitPrice(
     id: UUID,
-    body: UnitChangePriceBody & { expected_version: number }
-  ): Promise<Unit>;
-  changeUnitPrice(id: UUID, body: UnitChangePriceBody, expectedVersion: number): Promise<Unit>;
+    body: UnitChangePriceBody,
+    expectedVersion: number
+  ): Promise<UnitDetail>;
   changeUnitPrice(
     id: UUID,
     body: UnitChangePriceBody & { expected_version?: number },
     expectedVersion?: number
-  ): Promise<Unit> {
+  ): Promise<UnitDetail> {
     // Агар ҳарду холӣ бошанд (танҳо аз JS имконпазир), калид фиристода
     // намешавад ва backend хатои дурусти `expected_version_required` медиҳад.
     const version = expectedVersion ?? body.expected_version;
-    return this.post<Unit>(`/units/${id}/change-price/`, { ...body, expected_version: version });
+    return this.post<UnitDetail>(`/units/${id}/change-price/`, {
+      ...body,
+      expected_version: version,
+    });
   }
 
   /** Бекор кардани фурӯш (sold -> available) — сабаб ҳатмист. */
-  reverseUnitSale(id: UUID, body: UnitReverseSaleBody, expectedVersion: number): Promise<Unit> {
-    return this.post<Unit>(
+  reverseUnitSale(
+    id: UUID,
+    body: UnitReverseSaleBody,
+    expectedVersion: number
+  ): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
       `/units/${id}/reverse-sale/`,
       this.withVersion({ ...body }, expectedVersion)
     );
   }
 
-  archiveUnit(id: UUID, expectedVersion: number, reason = ""): Promise<Unit> {
-    return this.post<Unit>(`/units/${id}/archive/`, this.withVersion({ reason }, expectedVersion));
+  archiveUnit(id: UUID, expectedVersion: number, reason = ""): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
+      `/units/${id}/archive/`,
+      this.withVersion({ reason }, expectedVersion)
+    );
   }
 
-  restoreUnit(id: UUID, expectedVersion: number, reason = ""): Promise<Unit> {
-    return this.post<Unit>(`/units/${id}/restore/`, this.withVersion({ reason }, expectedVersion));
+  restoreUnit(id: UUID, expectedVersion: number, reason = ""): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
+      `/units/${id}/restore/`,
+      this.withVersion({ reason }, expectedVersion)
+    );
   }
 
   /** Манбаи ягонаи ҳақиқат барои тугмаҳо ва гузаришҳои ҳолат. */
-  allowedActions(id: UUID): Promise<AllowedActions> {
+  getUnitAllowedActions(id: UUID): Promise<AllowedActions> {
     return this.getOne<AllowedActions>(`/units/${id}/allowed-actions/`);
   }
-
-  unitStatusHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitStatusHistory>> {
-    return this.getList<UnitStatusHistory>(`/units/${id}/status-history/`, params);
+  /** Номи кӯҳнаи `getUnitAllowedActions`. */
+  allowedActions(id: UUID): Promise<AllowedActions> {
+    return this.getUnitAllowedActions(id);
   }
 
-  unitPriceHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitPriceHistory>> {
+  getUnitStatusHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitStatusHistory>> {
+    return this.getList<UnitStatusHistory>(`/units/${id}/status-history/`, params);
+  }
+  /** Номи кӯҳнаи `getUnitStatusHistory`. */
+  unitStatusHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitStatusHistory>> {
+    return this.getUnitStatusHistory(id, params);
+  }
+
+  getUnitPriceHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitPriceHistory>> {
     return this.getList<UnitPriceHistory>(`/units/${id}/price-history/`, params);
+  }
+  /** Номи кӯҳнаи `getUnitPriceHistory`. */
+  unitPriceHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitPriceHistory>> {
+    return this.getUnitPriceHistory(id, params);
   }
 
   /** `mode: "preview"` танҳо тафтиш мекунад, `"commit"` менависад. */

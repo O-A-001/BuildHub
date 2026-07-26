@@ -26,7 +26,7 @@ const tg = {
   "units.list.includeArchived": "Бо бойгонӣ",
   "units.list.localFilters": "Филтрҳои маҳаллӣ",
   "units.list.localFiltersHint":
-    "Масоҳат, нарх ва хусусиятҳо дар API филтр намешаванд — онҳо танҳо дар саҳифаи боршуда татбиқ мешаванд.",
+    "Хусусиятҳои иловагӣ дар API филтр намешаванд — онҳо танҳо дар саҳифаи боршуда татбиқ мешаванд.",
   "units.list.minArea": "Масоҳат аз",
   "units.list.maxArea": "Масоҳат то",
   "units.list.minPrice": "Нарх аз",
@@ -39,6 +39,18 @@ const tg = {
   "units.list.sortHint": "Барои тартиб сарлавҳаро зер кунед",
   "units.list.selectAll": "Ҳамаро интихоб кардан",
   "units.list.needBuildingForImport": "Барои воридот бинои мушаххас лозим аст.",
+  "units.list.moreFilters": "Филтрҳои иловагӣ",
+  "units.list.moreFiltersHint":
+    "Ин филтрҳо ба API мераванд — натиҷа аз тамоми пойгоҳ филтр мешавад, на танҳо аз саҳифаи ҷорӣ.",
+  "units.list.location": "Ҷойгиршавӣ",
+  "units.list.flags": "Нишонаҳо",
+  "units.list.reservationExpired": "Мӯҳлати захира гузашт",
+  "units.list.availabilityFrom": "Дастрасӣ аз",
+  "units.list.availabilityTo": "Дастрасӣ то",
+
+  // --- нишонаҳои кӯтоҳи рӯйхат ---
+  "units.flag.featured": "Тавсияшуда",
+  "units.flag.public": "Оммавӣ",
 
   // --- тафсилот ---
   "units.detail.identity": "Шиносоӣ",
@@ -56,6 +68,11 @@ const tg = {
   "units.detail.openMedia": "Медиа",
   "units.detail.openDocuments": "Ҳуҷҷатҳо",
   "units.detail.openPricing": "Тағйири нарх",
+  "units.detail.availability": "Дастрасӣ ва бронь",
+  "units.detail.recentStatusHistory": "Тағйироти охирини ҳолат",
+  "units.detail.recentPriceHistory": "Тағйироти охирини нарх",
+  "units.detail.showAllHistory": "Ҳамаи таърих",
+  "units.detail.reservationExpired": "Мӯҳлати захира гузаштааст",
 
   // --- панели амалҳо ---
   "units.actions.title": "Амалҳои дастрас",
@@ -71,6 +88,20 @@ const tg = {
   "units.form.pricingCreateOnly":
     "Нарх танҳо ҳангоми сохтан гузошта мешавад; баъдан саҳифаи «Тағйири нарх» истифода шавад.",
   "units.form.requiredHint": "Майдонҳои бо * ҳатмӣ мебошанд.",
+  "units.form.basics": "Маълумоти асосӣ",
+  "units.form.hierarchy": "Иерархия",
+  "units.form.areasRooms": "Масоҳат ва ҳуҷраҳо",
+  "units.form.sales": "Фурӯш ва дастрасӣ",
+  "units.form.notes": "Қайдҳо",
+  "units.form.staleReloaded":
+    "Маълумот аз нав гирифта шуд. Тағйироти худро аз нав дохил карда, такрор нигоҳ доред.",
+  "units.form.reload": "Маълумотро аз нав гирифтан",
+  "units.form.error.negative": "Қимат манфӣ буда наметавонад",
+  "units.form.error.areaTooLarge": "Аз масоҳати умумӣ зиёд буда наметавонад",
+  "units.form.error.areaSum":
+    "Ҷамъи масоҳати зист ва ошхона аз масоҳати умумӣ зиёд буда наметавонад",
+  "units.form.error.bedrooms": "Шумораи хобгоҳҳо аз шумораи ҳуҷраҳо зиёд буда наметавонад",
+  "units.form.error.reservationPast": "Мӯҳлати захира бояд дар оянда бошад",
 
   // --- нархгузорӣ ---
   "units.pricing.current": "Қиматҳои ҷорӣ",
@@ -79,6 +110,13 @@ const tg = {
   "units.pricing.keepCurrent": "Холӣ монад — қимати ҷорӣ нигоҳ дошта мешавад.",
   "units.pricing.formula": "Нархи ниҳоӣ = нархи асосӣ − тахфиф",
   "units.pricing.locked": "Нархи ин воҳид то санаи муайян қулф аст.",
+  "units.pricing.previewHint":
+    "Пешнамоиш танҳо тахминист — қимати ниҳоиро сервер ҳисоб мекунад ва баъди нигоҳдорӣ аз ҷавоби он гирифта мешавад.",
+  "units.pricing.lockHint": "Барои гузоштани қулф иҷозати 'unit.lock_price' лозим аст.",
+  "units.pricing.lockDenied": "Барои қулфи нарх иҷозат надоред.",
+  "units.pricing.recentHistory": "Тағйироти охирини нарх",
+  "units.pricing.areaHint":
+    "Агар нарх барои 1 м² дода шавад, вале нархи асосӣ не — сервер онро аз ҳамин масоҳат ҳисоб мекунад.",
 
   // --- таърих ---
   "units.history.statusTab": "Таърихи ҳолат",
@@ -169,7 +207,7 @@ const ru: UnitDict = {
   "units.list.includeArchived": "С архивом",
   "units.list.localFilters": "Локальные фильтры",
   "units.list.localFiltersHint":
-    "Площадь, цена и характеристики не фильтруются в API — они применяются только к загруженной странице.",
+    "Дополнительные характеристики не фильтруются в API — они применяются только к загруженной странице.",
   "units.list.minArea": "Площадь от",
   "units.list.maxArea": "Площадь до",
   "units.list.minPrice": "Цена от",
@@ -182,6 +220,17 @@ const ru: UnitDict = {
   "units.list.sortHint": "Нажмите на заголовок для сортировки",
   "units.list.selectAll": "Выбрать все",
   "units.list.needBuildingForImport": "Для импорта требуется конкретное здание.",
+  "units.list.moreFilters": "Дополнительные фильтры",
+  "units.list.moreFiltersHint":
+    "Эти фильтры уходят в API — результат фильтруется по всей базе, а не только по текущей странице.",
+  "units.list.location": "Расположение",
+  "units.list.flags": "Признаки",
+  "units.list.reservationExpired": "Резерв просрочен",
+  "units.list.availabilityFrom": "Доступность с",
+  "units.list.availabilityTo": "Доступность по",
+
+  "units.flag.featured": "Рекомендуемая",
+  "units.flag.public": "Публичная",
 
   "units.detail.identity": "Идентификация",
   "units.detail.hierarchy": "Иерархия",
@@ -198,6 +247,11 @@ const ru: UnitDict = {
   "units.detail.openMedia": "Медиа",
   "units.detail.openDocuments": "Документы",
   "units.detail.openPricing": "Изменить цену",
+  "units.detail.availability": "Доступность и бронь",
+  "units.detail.recentStatusHistory": "Последние изменения статуса",
+  "units.detail.recentPriceHistory": "Последние изменения цены",
+  "units.detail.showAllHistory": "Вся история",
+  "units.detail.reservationExpired": "Срок брони истёк",
 
   "units.actions.title": "Доступные действия",
   "units.actions.none": "Нет доступных действий",
@@ -211,6 +265,19 @@ const ru: UnitDict = {
   "units.form.pricingCreateOnly":
     "Цена задаётся только при создании; далее используйте страницу «Изменение цены».",
   "units.form.requiredHint": "Поля со звёздочкой обязательны.",
+  "units.form.basics": "Основные данные",
+  "units.form.hierarchy": "Иерархия",
+  "units.form.areasRooms": "Площади и комнаты",
+  "units.form.sales": "Продажи и доступность",
+  "units.form.notes": "Заметки",
+  "units.form.staleReloaded":
+    "Данные перезагружены. Внесите изменения заново и сохраните ещё раз.",
+  "units.form.reload": "Обновить данные",
+  "units.form.error.negative": "Значение не может быть отрицательным",
+  "units.form.error.areaTooLarge": "Не может превышать общую площадь",
+  "units.form.error.areaSum": "Сумма жилой площади и кухни не может превышать общую площадь",
+  "units.form.error.bedrooms": "Спален не может быть больше, чем комнат",
+  "units.form.error.reservationPast": "Срок брони должен быть в будущем",
 
   "units.pricing.current": "Текущие значения",
   "units.pricing.new": "Новые значения",
@@ -218,6 +285,13 @@ const ru: UnitDict = {
   "units.pricing.keepCurrent": "Пустое поле — текущее значение сохраняется.",
   "units.pricing.formula": "Итоговая цена = базовая цена − скидка",
   "units.pricing.locked": "Цена этого помещения заблокирована до указанной даты.",
+  "units.pricing.previewHint":
+    "Предпросмотр — только оценка: итоговое значение считает сервер, и после сохранения оно берётся из его ответа.",
+  "units.pricing.lockHint": "Для установки блокировки нужно право 'unit.lock_price'.",
+  "units.pricing.lockDenied": "У вас нет права блокировать цену.",
+  "units.pricing.recentHistory": "Последние изменения цены",
+  "units.pricing.areaHint":
+    "Если задана цена за 1 м², но не базовая цена — сервер рассчитает её по этой площади.",
 
   "units.history.statusTab": "История статусов",
   "units.history.priceTab": "История цен",
@@ -298,7 +372,7 @@ const en: UnitDict = {
   "units.list.includeArchived": "Include archived",
   "units.list.localFilters": "Local filters",
   "units.list.localFiltersHint":
-    "Area, price and features are not filterable in the API — they apply to the loaded page only.",
+    "Additional features are not filterable in the API — they apply to the loaded page only.",
   "units.list.minArea": "Area from",
   "units.list.maxArea": "Area to",
   "units.list.minPrice": "Price from",
@@ -311,6 +385,17 @@ const en: UnitDict = {
   "units.list.sortHint": "Click a column header to sort",
   "units.list.selectAll": "Select all",
   "units.list.needBuildingForImport": "Import requires a specific building.",
+  "units.list.moreFilters": "More filters",
+  "units.list.moreFiltersHint":
+    "These filters go to the API — the result is filtered across the whole database, not just the loaded page.",
+  "units.list.location": "Location",
+  "units.list.flags": "Flags",
+  "units.list.reservationExpired": "Reservation expired",
+  "units.list.availabilityFrom": "Available from",
+  "units.list.availabilityTo": "Available until",
+
+  "units.flag.featured": "Featured",
+  "units.flag.public": "Public",
 
   "units.detail.identity": "Identity",
   "units.detail.hierarchy": "Hierarchy",
@@ -327,6 +412,11 @@ const en: UnitDict = {
   "units.detail.openMedia": "Media",
   "units.detail.openDocuments": "Documents",
   "units.detail.openPricing": "Change price",
+  "units.detail.availability": "Availability and reservation",
+  "units.detail.recentStatusHistory": "Recent status changes",
+  "units.detail.recentPriceHistory": "Recent price changes",
+  "units.detail.showAllHistory": "Full history",
+  "units.detail.reservationExpired": "The reservation has expired",
 
   "units.actions.title": "Available actions",
   "units.actions.none": "No actions available",
@@ -340,6 +430,18 @@ const en: UnitDict = {
   "units.form.pricingCreateOnly":
     "Price is set on creation only; afterwards use the Change price page.",
   "units.form.requiredHint": "Fields marked with * are required.",
+  "units.form.basics": "Basic information",
+  "units.form.hierarchy": "Hierarchy",
+  "units.form.areasRooms": "Areas and rooms",
+  "units.form.sales": "Sales and availability",
+  "units.form.notes": "Notes",
+  "units.form.staleReloaded": "The data was reloaded. Re-apply your changes and save again.",
+  "units.form.reload": "Reload the data",
+  "units.form.error.negative": "The value cannot be negative",
+  "units.form.error.areaTooLarge": "Cannot exceed the total area",
+  "units.form.error.areaSum": "Living area plus kitchen area cannot exceed the total area",
+  "units.form.error.bedrooms": "There cannot be more bedrooms than rooms",
+  "units.form.error.reservationPast": "The reservation expiry must be in the future",
 
   "units.pricing.current": "Current values",
   "units.pricing.new": "New values",
@@ -347,6 +449,13 @@ const en: UnitDict = {
   "units.pricing.keepCurrent": "Leave empty to keep the current value.",
   "units.pricing.formula": "Final price = base price − discount",
   "units.pricing.locked": "The price of this unit is locked until a set date.",
+  "units.pricing.previewHint":
+    "The preview is an estimate only — the server computes the final value and it is taken from its response after saving.",
+  "units.pricing.lockHint": "Setting a lock requires the 'unit.lock_price' permission.",
+  "units.pricing.lockDenied": "You are not allowed to lock the price.",
+  "units.pricing.recentHistory": "Recent price changes",
+  "units.pricing.areaHint":
+    "If a price per m² is given without a base price, the server computes the base price from this area.",
 
   "units.history.statusTab": "Status history",
   "units.history.priceTab": "Price history",
@@ -416,6 +525,14 @@ const en: UnitDict = {
 };
 
 const UNIT_DICTS: Record<Locale, UnitDict> = { tg, ru, en };
+
+/**
+ * Ҳамаи калидҳои луғати модул дар як забон (барои тест ва абзорҳо).
+ * Ҳар се забон бояд АЙНАН ҳамон маҷмӯаро дошта бошанд.
+ */
+export function unitLocaleKeys(locale: Locale): string[] {
+  return Object.keys(UNIT_DICTS[locale]);
+}
 
 /** Аввал луғати муштарак, баъд луғати модул, баъд худи калид. */
 export function unitTranslate(locale: Locale, key: string): string {

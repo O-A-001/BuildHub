@@ -1,21 +1,31 @@
 "use client";
 
-// Тағйири нарх. Пешнамоиш АЙНАН ҳамон формулаи backend-ро истифода мебарад
-// (`services.compute_discount_amount` / `compute_final_price`):
+// Тағйири нарх.
+//
+// МАНБАИ ҲАҚИҚАТ — SERVER. Пешнамоиши маҳаллӣ ҳамон формулаи backend-ро такрор
+// мекунад (`services.compute_discount_amount` / `compute_final_price`):
 //
 //   percent -> amount = base * value / 100
 //   fixed   -> amount = min(value, base)
 //   final   = max(base - amount, 0)
 //
-// Ҳисоб дар BigInt иҷро мешавад — ҳеҷ `parseFloat`.
+// вале он танҳо ТАХМИН аст: баъди муваффақият ҳамаи қиматҳои нишондодашуда аз
+// ҶАВОБИ server гирифта мешаванд ва таърих аз нав бор мешавад. Ҳисоб дар BigInt
+// иҷро мешавад — ҳеҷ `parseFloat`.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
-import { formatMoney } from "@buildhub/i18n";
-import type { DiscountType, Unit, UnitChangePriceBody } from "@buildhub/types";
-import { DISCOUNT_TYPES } from "@buildhub/types";
+import { formatDateTime, formatMoney } from "@buildhub/i18n";
+import type {
+  DiscountType,
+  PricingAreaType,
+  Unit,
+  UnitChangePriceBody,
+  UnitPriceHistory,
+} from "@buildhub/types";
+import { DISCOUNT_TYPES, PRICING_AREA_TYPES } from "@buildhub/types";
 import {
   computeDiscountAmount,
   computeFinalPrice,
@@ -26,6 +36,15 @@ import { useRouteId } from "../../../../components/unit/useRouteId";
 import { useUnitLocale } from "../../../../components/unit/unitI18n";
 import { DefinitionGrid, LabeledField, Section } from "../../../../components/unit/ui";
 
+/** Қимати `datetime-local` -> ISO. `null` = холӣ, `undefined` = сана нодуруст. */
+function fromDateTimeInput(value: string): string | null | undefined {
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+}
+
 export default function UnitPricingPage() {
   const unitId = useRouteId("unitId");
   const { client, hasPermission } = useAuth();
@@ -34,13 +53,18 @@ export default function UnitPricingPage() {
   const { error, setError, fail } = useApiError();
 
   const [unit, setUnit] = useState<Unit | null>(null);
+  const [history, setHistory] = useState<UnitPriceHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [basePrice, setBasePrice] = useState("");
   const [pricePerM2, setPricePerM2] = useState("");
+  const [pricingArea, setPricingArea] = useState<PricingAreaType | "">("");
   const [discountType, setDiscountType] = useState<DiscountType | "">("");
   const [discountValue, setDiscountValue] = useState("");
+  const [priceLock, setPriceLock] = useState("");
   const [reason, setReason] = useState("");
+
+  const canLockPrice = hasPermission("unit.lock_price");
 
   const load = useCallback(() => {
     if (!unitId) return;
@@ -50,6 +74,10 @@ export default function UnitPricingPage() {
       .then(setUnit)
       .catch(fail)
       .finally(() => setLoading(false));
+    client
+      .unitPriceHistory(unitId, { page_size: 5 })
+      .then((page) => setHistory(page.results))
+      .catch(() => undefined);
   }, [client, unitId, fail]);
 
   useEffect(() => {
@@ -74,6 +102,7 @@ export default function UnitPricingPage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    // Муҳофизат аз пешниҳоди дукарата.
     if (busy || !unit) return;
 
     const body: UnitChangePriceBody = { reason: reason.trim() };
@@ -96,6 +125,23 @@ export default function UnitPricingPage() {
       body.discount_type = discountType;
       touched = true;
     }
+    if (pricingArea !== "") {
+      body.pricing_area_type = pricingArea;
+      touched = true;
+    }
+    if (priceLock.trim() !== "") {
+      if (!canLockPrice) {
+        setError(t("units.pricing.lockDenied"));
+        return;
+      }
+      const parsedLock = fromDateTimeInput(priceLock);
+      if (parsedLock === undefined) {
+        setError(`${t("error.validation_error")} — ${t("field.priceLockedUntil")}`);
+        return;
+      }
+      body.price_locked_until = parsedLock;
+      touched = true;
+    }
     if (!touched) {
       setError(t("error.validation_error"));
       return;
@@ -104,7 +150,16 @@ export default function UnitPricingPage() {
     setBusy(true);
     setError(null);
     try {
-      await client.changeUnitPrice(unit.id, body, unit.row_version);
+      // `expected_version` ҳатмист — api-client онро аз аргументи сеюм мегирад.
+      const updated = await client.changeUnitPrice(unit.id, body, unit.row_version);
+      // Қиматҳои нишондодашуда аз ҶАВОБИ server, на аз пешнамоиши маҳаллӣ.
+      setUnit(updated);
+      setBasePrice("");
+      setPricePerM2("");
+      setPricingArea("");
+      setDiscountType("");
+      setDiscountValue("");
+      setPriceLock("");
       router.push(`/units/${unit.id}`);
     } catch (raised) {
       if (fail(raised)) load();
@@ -139,11 +194,18 @@ export default function UnitPricingPage() {
           rows={[
             [t("field.currency"), unit.currency],
             [t("field.pricePerM2"), money(unit.price_per_m2)],
+            [t("field.pricingAreaType"), t(`pricingArea.${unit.pricing_area_type}`)],
             [t("field.basePrice"), money(unit.base_price)],
             [t("field.discountType"), t(`discount.${unit.discount_type ?? "none"}`)],
             [t("field.discountValue"), unit.discount_value ?? dash],
             [t("field.discountAmount"), money(unit.discount_amount)],
             [t("field.finalPrice"), money(unit.final_price)],
+            [t("field.currentPrice"), money(unit.current_price)],
+            [
+              t("field.priceLockedUntil"),
+              unit.price_locked_until ? formatDateTime(locale, unit.price_locked_until) : dash,
+            ],
+            [t("units.detail.rowVersion"), String(unit.row_version)],
           ]}
         />
       </Section>
@@ -162,6 +224,24 @@ export default function UnitPricingPage() {
                 inputMode="decimal"
                 onChange={(e) => setPricePerM2(e.target.value)}
               />
+            </LabeledField>
+            <LabeledField
+              label={t("field.pricingAreaType")}
+              htmlFor="bh-price-area"
+              hint={t("units.pricing.areaHint")}
+            >
+              <select
+                id="bh-price-area"
+                value={pricingArea}
+                onChange={(e) => setPricingArea(e.target.value as PricingAreaType | "")}
+              >
+                <option value="">{t("units.pricing.keepCurrent")}</option>
+                {PRICING_AREA_TYPES.map((item) => (
+                  <option key={item} value={item}>
+                    {t(`pricingArea.${item}`)}
+                  </option>
+                ))}
+              </select>
             </LabeledField>
             <LabeledField
               label={t("field.basePrice")}
@@ -197,6 +277,19 @@ export default function UnitPricingPage() {
                 onChange={(e) => setDiscountValue(e.target.value)}
               />
             </LabeledField>
+            <LabeledField
+              label={t("field.priceLockedUntil")}
+              htmlFor="bh-price-lock"
+              hint={canLockPrice ? t("units.pricing.lockHint") : t("units.pricing.lockDenied")}
+            >
+              <input
+                id="bh-price-lock"
+                type="datetime-local"
+                value={priceLock}
+                disabled={!canLockPrice}
+                onChange={(e) => setPriceLock(e.target.value)}
+              />
+            </LabeledField>
             <LabeledField label={t("dialog.reasonLabel")} htmlFor="bh-price-reason">
               <input
                 id="bh-price-reason"
@@ -211,6 +304,9 @@ export default function UnitPricingPage() {
         <Section title={t("units.pricing.preview")}>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {t("units.pricing.formula")}
+          </p>
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            {t("units.pricing.previewHint")}
           </p>
           <div className="cards">
             <div className="card">
@@ -241,6 +337,25 @@ export default function UnitPricingPage() {
           </button>
         </div>
       </form>
+
+      <Section title={t("units.pricing.recentHistory")}>
+        {history.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>
+            {t("common.empty")}
+          </p>
+        ) : (
+          <ul>
+            {history.map((item) => (
+              <li key={item.id}>
+                {formatDateTime(locale, item.created_at)} · {money(item.old_final_price)} →{" "}
+                {money(item.new_final_price)} · {t(`source.${item.source}`)}
+                {item.reason ? ` · ${item.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link href={`/units/${unit.id}/history?tab=price`}>{t("units.history.priceTab")}</Link>
+      </Section>
     </div>
   );
 }
