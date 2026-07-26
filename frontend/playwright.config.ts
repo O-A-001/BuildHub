@@ -63,8 +63,11 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  timeout: process.env.CI ? 90_000 : 60_000,
+  // Дар CI ҳамаи 9 контейнер, Chromium ва тестҳо дар як runner-и дуядрагӣ кор
+  // мекунанд, бинобар ин дархости аввалини филтр метавонад аз ҳадди маҳаллӣ
+  // дертар ҷавоб диҳад. Ин интизориро дароз мекунад, на assertion-ро суст.
+  expect: { timeout: process.env.CI ? 30_000 : 15_000 },
   reporter: [
     ["list"],
     ["html", { outputFolder: "e2e/.report", open: "never" }],

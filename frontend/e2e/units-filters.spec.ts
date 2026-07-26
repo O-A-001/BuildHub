@@ -31,6 +31,10 @@ test.describe("units list filters", () => {
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
     await authedPage.locator("#bh-internal-code").fill(internalCode);
+    // Аввал тасдиқи он ки филтр ВОҚЕАН сабт шуд (таъсири client), баъд натиҷаи
+    // server. Ин ду сабаби гуногуни нокомиро ҷудо мекунад: «воридкарда гум шуд»
+    // ва «server дер ҷавоб дод».
+    await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
 
     const rows = authedPage.locator("table tbody tr");
     await expect(rows).toHaveCount(1);
@@ -49,6 +53,7 @@ test.describe("units list filters", () => {
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
     await authedPage.locator("#bh-internal-code").fill(internalCode);
+    await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
 
     // Ҳадди поёнӣ аз масоҳати воҳид зиёдтар — натиҷа холӣ мешавад.
@@ -70,6 +75,7 @@ test.describe("units list filters", () => {
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
     await authedPage.locator("#bh-internal-code").fill(internalCode);
+    await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
 
     await authedPage.locator("#bh-featured").selectOption("true");
@@ -91,6 +97,7 @@ test.describe("units list filters", () => {
     await gotoProtected(authedPage, "/units");
     await openMoreFilters(authedPage);
     await authedPage.locator("#bh-internal-code").fill(internalCode);
+    await expect(authedPage).toHaveURL(new RegExp(`internal_code=${internalCode}`));
     await expect(authedPage.locator("table tbody tr")).toHaveCount(1);
 
     await authedPage.getByRole("button", { name: "Тоза кардан" }).click();
