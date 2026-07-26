@@ -105,6 +105,104 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ("unit_import.confirm", "unit_import", "confirm", "high", "Тасдиқи воридот"),
     ("unit_import.cancel", "unit_import", "cancel", "medium", "Бекоркунии воридот"),
     ("inventory_stats.view", "inventory_stats", "view", "low", "Дидани омори инвентар"),
+    # --- CRM ва банди объект (Phase 2 CRM) ---
+    ("crm_contact.view", "crm_contact", "view", "low", "Дидани контактҳо"),
+    ("crm_contact.create", "crm_contact", "create", "medium", "Сохтани контакт"),
+    ("crm_contact.update", "crm_contact", "update", "medium", "Таҳрири контакт"),
+    ("crm_contact.archive", "crm_contact", "archive", "high", "Бойгонии контакт"),
+    ("crm_contact.restore", "crm_contact", "restore", "high", "Барқарори контакт"),
+    ("crm_contact.merge", "crm_contact", "merge", "high", "Муттаҳидсозии контактҳо"),
+    (
+        "crm_contact.view_sensitive",
+        "crm_contact",
+        "view_sensitive",
+        "high",
+        "Дидани маълумоти ҳассоси контакт",
+    ),
+    ("crm_contact.export", "crm_contact", "export", "high", "Содироти контактҳо"),
+    ("crm_lead.view", "crm_lead", "view", "low", "Дидани lead-ҳо"),
+    ("crm_lead.create", "crm_lead", "create", "medium", "Сохтани lead"),
+    ("crm_lead.update", "crm_lead", "update", "medium", "Таҳрири lead"),
+    ("crm_lead.assign", "crm_lead", "assign", "medium", "Таъини масъули lead"),
+    ("crm_lead.change_status", "crm_lead", "change_status", "medium", "Тағйири ҳолати lead"),
+    ("crm_lead.reopen", "crm_lead", "reopen", "high", "Аз нав кушодани lead"),
+    ("crm_lead.import", "crm_lead", "import", "high", "Воридоти lead-ҳо"),
+    ("crm_lead.export", "crm_lead", "export", "high", "Содироти lead-ҳо"),
+    ("crm_opportunity.view", "crm_opportunity", "view", "low", "Дидани deal-ҳо"),
+    ("crm_opportunity.create", "crm_opportunity", "create", "medium", "Сохтани deal"),
+    ("crm_opportunity.update", "crm_opportunity", "update", "medium", "Таҳрири deal"),
+    ("crm_opportunity.assign", "crm_opportunity", "assign", "medium", "Таъини масъули deal"),
+    (
+        "crm_opportunity.change_stage",
+        "crm_opportunity",
+        "change_stage",
+        "medium",
+        "Тағйири марҳилаи deal",
+    ),
+    ("crm_opportunity.mark_won", "crm_opportunity", "mark_won", "high", "Хотимаи deal — бурд"),
+    ("crm_opportunity.mark_lost", "crm_opportunity", "mark_lost", "high", "Хотимаи deal — бохт"),
+    ("crm_opportunity.archive", "crm_opportunity", "archive", "high", "Бойгонии deal"),
+    ("crm_activity.view", "crm_activity", "view", "low", "Дидани фаъолиятҳо"),
+    ("crm_activity.create", "crm_activity", "create", "medium", "Сохтани фаъолият"),
+    ("crm_activity.update", "crm_activity", "update", "medium", "Таҳрири фаъолият"),
+    ("crm_activity.complete", "crm_activity", "complete", "medium", "Хотимаи фаъолият"),
+    ("crm_activity.cancel", "crm_activity", "cancel", "medium", "Бекоркунии фаъолият"),
+    (
+        "crm_activity.view_private",
+        "crm_activity",
+        "view_private",
+        "high",
+        "Дидани фаъолияти шахсӣ",
+    ),
+    ("crm_showing.view", "crm_showing", "view", "low", "Дидани намоишҳо"),
+    ("crm_showing.create", "crm_showing", "create", "medium", "Сохтани намоиш"),
+    ("crm_showing.update", "crm_showing", "update", "medium", "Таҳрири намоиш"),
+    ("crm_showing.cancel", "crm_showing", "cancel", "medium", "Бекоркунии намоиш"),
+    ("crm_unit_interest.view", "crm_unit_interest", "view", "low", "Дидани таваҷҷуҳи объект"),
+    (
+        "crm_unit_interest.manage",
+        "crm_unit_interest",
+        "manage",
+        "medium",
+        "Идораи таваҷҷуҳи объект",
+    ),
+    ("crm_dictionary.view", "crm_dictionary", "view", "low", "Дидани луғатҳои CRM"),
+    ("crm_dictionary.manage", "crm_dictionary", "manage", "high", "Идораи луғатҳои CRM"),
+    ("crm_team.view", "crm_team", "view", "low", "Дидани дастаҳои фурӯш"),
+    ("crm_team.manage", "crm_team", "manage", "high", "Идораи дастаҳои фурӯш"),
+    ("reservation.view", "reservation", "view", "low", "Дидани бандҳо"),
+    ("reservation.create_hold", "reservation", "create_hold", "medium", "Сохтани банди муваққатӣ"),
+    ("reservation.confirm", "reservation", "confirm", "high", "Тасдиқи банд"),
+    ("reservation.cancel", "reservation", "cancel", "high", "Бекоркунии банд"),
+    ("reservation.release", "reservation", "release", "high", "Озодкунии банд"),
+    ("reservation.extend", "reservation", "extend", "medium", "Дарозкунии мӯҳлати банд"),
+    (
+        "reservation.override_conflict",
+        "reservation",
+        "override_conflict",
+        "high",
+        "Убури низои банди объект",
+    ),
+    ("reservation.export", "reservation", "export", "high", "Содироти бандҳо"),
+    ("crm_analytics.view", "crm_analytics", "view", "low", "Дидани таҳлили шахсии CRM"),
+    ("crm_analytics.view_team", "crm_analytics", "view_team", "medium", "Дидани таҳлили даста"),
+    (
+        "crm_analytics.view_company",
+        "crm_analytics",
+        "view_company",
+        "high",
+        "Дидани таҳлили тамоми ширкат",
+    ),
+    ("crm_attachment.view", "crm_attachment", "view", "low", "Дидани замимаҳои CRM"),
+    ("crm_attachment.upload", "crm_attachment", "upload", "medium", "Боркунии замимаи CRM"),
+    ("crm_attachment.delete", "crm_attachment", "delete", "medium", "Ҳазфи замимаи CRM"),
+    (
+        "crm_attachment.view_confidential",
+        "crm_attachment",
+        "view_confidential",
+        "high",
+        "Дидани замимаи махфии CRM",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -178,6 +276,92 @@ _INVENTORY_FULL = list(
             "project_media.delete",
             "project_document.delete",
             "project_document.view_confidential",
+        ]
+    )
+)
+
+# --- Phase 2 CRM / reservation permission groups ---
+# Гурӯҳҳо зинанизомӣ сохта шудаанд: VIEW -> AGENT -> MANAGER -> FULL. Ҳар зина
+# зинаи поинро пурра дар бар мегирад, бинобар ин иҷозати «фаромӯшшуда» пайдо
+# намешавад ва ҷои санҷиш як ҷост.
+_CRM_VIEW = [
+    "crm_contact.view",
+    "crm_lead.view",
+    "crm_opportunity.view",
+    "crm_activity.view",
+    "crm_showing.view",
+    "crm_unit_interest.view",
+    "crm_dictionary.view",
+    "crm_team.view",
+    "reservation.view",
+    "crm_analytics.view",
+    "crm_attachment.view",
+]
+# Агенти фурӯш: контакт/lead/deal/фаъолият месозад ва таҳрир мекунад, банди
+# МУВАҚҚАТӢ (soft hold) мегузорад — вале тасдиқи банд, убури низоъ, таъини
+# масъул ва хотимаи deal ба ӯ дода НАМЕШАВАД (эскалатсия набошад).
+_CRM_AGENT = [
+    *_CRM_VIEW,
+    "crm_contact.create",
+    "crm_contact.update",
+    "crm_lead.create",
+    "crm_lead.update",
+    "crm_lead.change_status",
+    "crm_opportunity.create",
+    "crm_opportunity.update",
+    "crm_activity.create",
+    "crm_activity.update",
+    "crm_activity.complete",
+    "crm_activity.cancel",
+    "crm_showing.create",
+    "crm_showing.update",
+    "crm_showing.cancel",
+    "crm_unit_interest.manage",
+    "reservation.create_hold",
+    "crm_attachment.upload",
+]
+# Идоракунандаи фурӯш: илова ба агент — таъини масъул, ҳаракати марҳила,
+# хотимаи deal ва идораи давраи ҳаёти банд (тасдиқ/бекор/озод/дарозкунӣ).
+_CRM_MANAGER = list(
+    dict.fromkeys(
+        [
+            *_CRM_AGENT,
+            "crm_contact.merge",
+            "crm_lead.assign",
+            "crm_lead.reopen",
+            "crm_opportunity.assign",
+            "crm_opportunity.change_stage",
+            "crm_opportunity.mark_won",
+            "crm_opportunity.mark_lost",
+            "crm_opportunity.archive",
+            "reservation.confirm",
+            "reservation.cancel",
+            "reservation.release",
+            "reservation.extend",
+            "crm_analytics.view_team",
+        ]
+    )
+)
+# Соҳиби пурраи CRM: илова ба идоракунанда — убури низои банд, маълумоти
+# ҳассос, содирот/воридот, луғатҳо, дастаҳо ва таҳлили тамоми ширкат.
+_CRM_FULL = list(
+    dict.fromkeys(
+        [
+            *_CRM_MANAGER,
+            "crm_contact.archive",
+            "crm_contact.restore",
+            "crm_contact.view_sensitive",
+            "crm_contact.export",
+            "crm_lead.import",
+            "crm_lead.export",
+            "crm_activity.view_private",
+            "reservation.override_conflict",
+            "reservation.export",
+            "crm_dictionary.manage",
+            "crm_team.manage",
+            "crm_analytics.view_company",
+            "crm_attachment.delete",
+            "crm_attachment.view_confidential",
         ]
     )
 )
@@ -262,13 +446,27 @@ _ACCOUNTING = _merge(_ACCOUNTING, _INVENTORY_FINANCE)
 _EMPLOYEE = _merge(_EMPLOYEE, _INVENTORY_VIEW)
 _CONTRACTOR = _merge(_CONTRACTOR, ["project.view", "building.view", "unit.view"])
 
+# Extend roles with Phase-2 CRM/reservation permissions.
+# Тартиб муҳим аст: рӯйхатҳои нав аз ҳолати ПЕШИНАИ ``_BRANCH_MANAGER``/
+# ``_SALES`` сохта мешаванд, то нақшҳои ғайрифурӯш (project_manager, hr_manager,
+# procurement_manager ва ғ.) танҳо ҳуқуқи ДИДАН гиранд ва тасодуфан
+# ``reservation.confirm`` нагиранд.
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER, _CRM_MANAGER)
+_SALES_MANAGER = _merge(_SALES, _CRM_MANAGER)
+_SALES_AGENT = _merge(_SALES, _CRM_AGENT)
+_MANAGER = _merge(_MANAGER, _CRM_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _CRM_VIEW)
+_SALES = _merge(_SALES, _CRM_VIEW)
+_ACCOUNTING = _merge(_ACCOUNTING, _CRM_VIEW)
+
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
     "director": ("Director", _MANAGER),
-    "branch_manager": ("Branch Manager", _BRANCH_MANAGER),
+    "branch_manager": ("Branch Manager", _BRANCH_MANAGER_CRM),
     "sales_director": ("Sales Director", _MANAGER),
-    "sales_manager": ("Sales Manager", _SALES),
+    "sales_manager": ("Sales Manager", _SALES_MANAGER),
+    "sales_agent": ("Sales Agent", _SALES_AGENT),
     "project_manager": ("Project Manager", _BRANCH_MANAGER),
     "engineer": ("Engineer", _EMPLOYEE),
     "foreman": ("Foreman", _EMPLOYEE),
