@@ -7,7 +7,7 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueSuffix } from "./support/backend";
 import { TG } from "./support/text";
-import { definitionValue, formReady, gotoProtected } from "./support/helpers";
+import { definitionValue, formReady, gotoProtected, saveAndOpen } from "./support/helpers";
 
 const UNIT_DETAIL_PATH = /\/units\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
@@ -73,9 +73,12 @@ test.describe("unit create", () => {
     await authedPage.locator("#bh-unit-sales_note").fill("e2e: corner unit");
     await authedPage.locator("#bh-unit-price_note").fill("e2e: launch price");
 
-    await authedPage.getByRole("button", { name: TG.save }).click();
-
-    await authedPage.waitForURL(UNIT_DETAIL_PATH);
+    await saveAndOpen(
+      authedPage,
+      () => authedPage.getByRole("button", { name: TG.save }).click(),
+      "/api/v1/units/",
+      UNIT_DETAIL_PATH
+    );
     const created = UNIT_DETAIL_PATH.exec(new URL(authedPage.url()).pathname)?.[1];
     expect(created, "the detail URL must contain the new unit id").toBeTruthy();
     if (!created) return;

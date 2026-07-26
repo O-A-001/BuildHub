@@ -157,3 +157,31 @@ export async function applyFilter(
   await action();
   await answered;
 }
+
+/**
+ * Формаро нигоҳ медорад ва то ҶАВОБИ mutation, баъд то навигатсия интизор мешавад.
+ *
+ * Чаро на танҳо `waitForURL`: агар танҳо суроға интизор шавад, ҳар нокомӣ як
+ * хатои якхела медиҳад — «timeout» — ва фарқ кардан номумкин мешавад, ки
+ * дархост нарафт, дархост афтод, ё навигатсияи RSC дар runner-и сербор дер
+ * кашид. Ин ҷо аввал ҷавоби воқеии API тасдиқ мешавад.
+ */
+export async function saveAndOpen(
+  page: Page,
+  save: () => Promise<void>,
+  apiPathFragment: string,
+  targetUrl: string
+): Promise<void> {
+  const answered = page.waitForResponse(
+    (r) => r.url().includes(apiPathFragment) && r.request().method() !== "GET"
+  );
+  await save();
+  const response = await answered;
+  // Хатои API бояд ҳамчун хатои API дида шавад, на ҳамчун timeout-и навигатсия.
+  if (!response.ok()) {
+    throw new Error(
+      `Нигоҳдорӣ бо ${response.status()} афтод: ${await response.text()}`
+    );
+  }
+  await page.waitForURL(targetUrl);
+}

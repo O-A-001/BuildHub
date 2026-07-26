@@ -77,8 +77,11 @@ export default defineConfig({
     baseURL,
     // Cookie-и `bh_refresh` `SameSite=Lax` аст ва аз болои http кор мекунад.
     ignoreHTTPSErrors: true,
-    actionTimeout: 20_000,
-    navigationTimeout: 30_000,
+    actionTimeout: process.env.CI ? 30_000 : 20_000,
+    // Навигатсияи App Router барои route-и нав payload-и RSC мегирад. Дар
+    // runner-и дуядрагӣ, ки дар он 9 контейнер ва Chromium якҷоя кор мекунанд,
+    // ин метавонад аз ҳадди маҳаллӣ хеле дертар анҷом ёбад.
+    navigationTimeout: process.env.CI ? 60_000 : 30_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
