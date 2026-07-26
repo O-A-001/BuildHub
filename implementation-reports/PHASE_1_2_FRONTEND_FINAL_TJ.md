@@ -9,7 +9,7 @@
 | Auth бе localStorage | **PASS** |
 | Route-ҳои Phase 2 | **PASS** — аз 10 то 34 саҳифа |
 | Саҳифабандӣ | **PASS** — компоненти умумӣ + ҳолат дар URL |
-| Тестҳои component (RTL) | **PASS** — 122/122 сабз |
+| Тестҳои component (RTL) | **PASS** — 123/123 сабз |
 | E2E (Playwright) | **PASS** — 28/28 маҳаллӣ ва дар CI |
 
 ## 1. Типҳо ва API-client
@@ -87,7 +87,7 @@ npm run typecheck   -> exit 0 (ҳар 4 app)
 npm run lint        -> No ESLint warnings or errors
 npm run build       -> муваффақ, 20 саҳифаи статикӣ
 npm run test        -> 62 сабз (api-client 36, i18n 26)
-npm run test:components -> 122/122 сабз
+npm run test:components -> 123/123 сабз
 npx playwright test                     -> 28/28 сабз (маҳаллӣ ва дар CI)
 ```
 

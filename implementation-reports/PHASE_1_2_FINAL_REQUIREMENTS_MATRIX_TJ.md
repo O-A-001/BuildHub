@@ -15,7 +15,7 @@
 |------|------|---------|---------|
 | Phase 1 (foundation) | 30 | 0 | 0 |
 | Phase 2 — backend | 36 | 0 | 0 |
-| Phase 2 — frontend | 14 | 0 | 0 |
+| Phase 2 — frontend | 15 | 0 | 0 |
 | Амалиёт (Docker/backup/CI) | 11 | 0 | 0 |
 
 ## Phase 1 — Foundation
@@ -95,11 +95,12 @@
 | 3.7 | Route-ҳои пурраи Project/Building | **PASS** | `/projects/*` ва `/buildings/*` — ҳамагӣ 34 саҳифа |
 | 3.8 | Route-ҳои media/documents/history/bulk | **PASS** | ҳама сохта шуданд; build 20 саҳифаи статикӣ |
 | 3.9 | Pagination дар рӯйхатҳо | **PASS** | компоненти умумӣ + ҳолат дар URL; 12 тест |
-| 3.10 | Тестҳои component (RTL) | **PASS** | 122 тест дар 10 файл; `npm run test:components` -> 122 passed |
+| 3.10 | Тестҳои component (RTL) | **PASS** | 123 тест дар 10 файл; `npm run test:components` -> 123 passed |
 | 3.11 | Playwright E2E — маҳаллӣ | **PASS** | 28 тест сабз дар stack-и зинда |
 | 3.12 | Playwright E2E — дар CI | **PASS** | job-и `frontend-e2e` сабз; 28 тест |
 | 3.13 | **Типҳо бо API-и воқеӣ мувофиқанд** | **PASS** | `UnitListItem`/`UnitDetail`/`UnitCreateInput`/`UnitUpdateInput`; майдони ҳамешагӣ дигар ихтиёрӣ нест |
-| 3.14 | **UI ҳамаи майдонҳои навро дастгирӣ мекунад** | **PASS** | форма бо 7 бахш, detail, филтрҳои server-side, pricing; 122 тести component |
+| 3.14 | **UI ҳамаи майдонҳои навро дастгирӣ мекунад** | **PASS** | форма бо 7 бахш, detail, филтрҳои server-side, pricing; 123 тести component |
+| 3.15 | **Ҷавоби кӯҳна натиҷаи навро намешӯяд** | **PASS** | `requestSeq` дар `load()`; тести регрессия, ки бе ислоҳ меафтад |
 
 ## Амалиёт
 

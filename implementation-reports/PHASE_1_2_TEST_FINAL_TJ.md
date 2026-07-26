@@ -73,11 +73,11 @@ npm run test        -> 62 сабз (api-client 36, i18n 26)
 npm run typecheck   -> exit 0 (ҳар 4 app)
 npm run lint        -> No ESLint warnings or errors
 npm run build       -> муваффақ, 20 саҳифаи статикӣ
-npm run test:components -> 122/122 сабз
+npm run test:components -> 123/123 сабз
 npx playwright test     -> 28/28 сабз (маҳаллӣ ва дар CI)
 ```
 
-Component: 122 тест дар 10 файл — Pagination, `useQueryState`, рӯйхати лоиҳаҳо
+Component: 123 тест дар 10 файл — Pagination, `useQueryState`, рӯйхати лоиҳаҳо
 ва объектҳо (loading / error / empty), ActionsPanel (амалҳо аз
 `allowed-actions` меоянд, на аз рӯйхати hardcode; сабаби ҳатмӣ submit-ро манъ
 мекунад; 409 `stale_version` паёми маҳаллисозидашуда нишон медиҳад),
