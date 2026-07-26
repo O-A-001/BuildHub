@@ -7,7 +7,7 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueSuffix } from "./support/backend";
 import { TG } from "./support/text";
-import { definitionValue, gotoProtected } from "./support/helpers";
+import { definitionValue, formReady, gotoProtected } from "./support/helpers";
 
 const UNIT_DETAIL_PATH = /\/units\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
@@ -25,6 +25,7 @@ test.describe("unit create", () => {
 
     await gotoProtected(authedPage, "/units/new");
     await expect(authedPage.getByRole("heading", { name: TG.newUnitTitle })).toBeVisible();
+    await formReady(authedPage);
 
     // Ҳамаи ҳафт бахши форма мавҷуданд.
     for (const section of [
@@ -124,6 +125,7 @@ test.describe("unit create", () => {
     const before = (await backend.units({ page_size: 1 })).count;
 
     await gotoProtected(authedPage, "/units/new");
+    await formReady(authedPage);
     await authedPage.locator("#bh-unit-number").fill(uniqueSuffix("BAD"));
     await authedPage.locator("#bh-unit-project").selectOption(scope.project);
     await expect(

@@ -137,10 +137,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
+          # ЭЗОҲ: роҳҳо бояд бо `playwright.config.ts` мувофиқ бошанд —
+          # `outputDir: e2e/.artifacts` ва html-и `e2e/.report`. Роҳҳои
+          # пешфарзи Playwright (`test-results/`, `playwright-report/`) ин ҷо
+          # ҳеҷ гоҳ вуҷуд надоштанд, бинобар ин ҳангоми нокомӣ ягон artifact
+          # захира намешуд ва ташхис танҳо аз рӯи лог мерафт.
           path: |
-            frontend/playwright-report/
-            frontend/test-results/
-          if-no-files-found: ignore
+            frontend/e2e/.report/
+            frontend/e2e/.artifacts/
+          if-no-files-found: warn
       - name: Stack logs on failure
         if: failure()
         run: docker compose logs --tail=200

@@ -87,3 +87,18 @@ export async function uiLogin(
     }
   }
 }
+
+/**
+ * Интизори hydration-и формаи воҳид.
+ *
+ * Markup-и server пеш аз пайвастшавии React ҳам намоён ва «пахшшаванда» аст,
+ * бинобар ин `click` метавонад ба тугмаи ҳанӯз бе handler афтад ва хомӯшона
+ * гум шавад. Дар мошини зуд ин ҳеҷ гоҳ дида намешавад; дар runner-и сусти CI
+ * маҳз ҳамин race тестро бо timeout-и `waitForURL` меафтонд.
+ *
+ * `UnitForm` баъди hydration `data-hydrated="true"` мегузорад — ин ҷо ҳамон
+ * аломат интизор мешавад.
+ */
+export async function formReady(page: Page): Promise<void> {
+  await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
+}

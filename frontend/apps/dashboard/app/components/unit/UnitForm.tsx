@@ -13,7 +13,7 @@
 // Ҳамаи қиматҳои Decimal ҳамчун САТР нигоҳ дошта мешаванд — ҳеҷ `parseFloat`.
 // Тафтиши маҳаллӣ танҳо барои UX аст; манбаи ҳақиқат ҳамеша backend мемонад.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type {
   DiscountType,
@@ -308,6 +308,13 @@ export interface UnitFormProps {
 export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }: UnitFormProps) {
   const { t } = useUnitLocale();
   const [state, setState] = useState<FormState>(() => (initial ? fromUnit(initial) : EMPTY));
+
+  // Markup-и server пеш аз hydration ҳам намоён аст, вале ҳанӯз ягон
+  // event handler надорад. Бе аломати ошкор автоматика метавонад тугмаро пеш
+  // аз пайвастшавии React пахш кунад ва пахш беэътибор монад. `useEffect`
+  // танҳо баъди hydration иҷро мешавад, бинобар ин ин атрибут онро нишон медиҳад.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const hierarchy = useHierarchy(state.project, state.building);
   const isEdit = mode === "edit";
 
@@ -552,7 +559,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
   );
 
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit} data-hydrated={hydrated ? "true" : "false"}>
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
         {t("units.form.requiredHint")}
       </p>

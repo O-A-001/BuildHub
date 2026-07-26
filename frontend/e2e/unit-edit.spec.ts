@@ -9,7 +9,7 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueSuffix } from "./support/backend";
 import { TG } from "./support/text";
-import { definitionValue, gotoProtected } from "./support/helpers";
+import { definitionValue, formReady, gotoProtected } from "./support/helpers";
 
 test.describe("unit edit", () => {
   test("saves the new domain fields and bumps the record version", async ({
@@ -23,6 +23,7 @@ test.describe("unit edit", () => {
     await expect(
       authedPage.getByRole("heading", { name: new RegExp(TG.editUnitTitle) })
     ).toBeVisible();
+    await formReady(authedPage);
 
     await authedPage.locator("#bh-unit-label").fill("e2e label");
     await authedPage.locator("#bh-unit-internal_code").fill(internalCode);
@@ -59,6 +60,7 @@ test.describe("unit edit", () => {
     const unit = await backend.createUnit();
 
     await gotoProtected(authedPage, `/units/${unit.id}/edit`);
+    await formReady(authedPage);
 
     await expect(authedPage.locator("#bh-unit-base_price")).toBeDisabled();
     await expect(authedPage.locator("#bh-unit-price_per_m2")).toBeDisabled();
