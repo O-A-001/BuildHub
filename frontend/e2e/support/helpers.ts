@@ -53,6 +53,26 @@ export async function waitForShell(page: Page): Promise<void> {
 export async function gotoProtected(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await waitForShell(page);
+  await pageInteractive(page);
+}
+
+/**
+ * Интизори омодагии саҳифа ба таъсири мутақобила.
+ *
+ * Markup-и server пеш аз hydration ҳам намоён, пуршаванда ва пахшшаванда аст,
+ * вале ҳанӯз ягон event handler надорад: пахш гум мешавад ва воридкарда бе
+ * таъсир мемонад. Дар мошини зуд ин ҳеҷ гоҳ дида намешавад, дар runner-и суст
+ * тестро бетартибона меафтонад.
+ *
+ * Саҳифаҳои интерактивӣ дар унсури калидии худ `data-hydrated` мегузоранд
+ * (`useEffect` танҳо баъди hydration иҷро мешавад). Агар саҳифа чунин аломат
+ * надошта бошад, интизорӣ ГУЗАРОНИДА мешавад — ин ёридиҳанда набояд саҳифаҳои
+ * танҳохондашавандаро суст кунад.
+ */
+export async function pageInteractive(page: Page): Promise<void> {
+  const marker = page.locator("[data-hydrated]");
+  if ((await marker.count()) === 0) return;
+  await expect(marker.first()).toHaveAttribute("data-hydrated", "true");
 }
 
 /**
@@ -101,4 +121,15 @@ export async function uiLogin(
  */
 export async function formReady(page: Page): Promise<void> {
   await expect(page.locator('form[data-hydrated="true"]')).toBeVisible();
+}
+
+/**
+ * Интизори hydration-и панели филтрҳои саҳифаи рӯйхат.
+ *
+ * Панел дар `<details>` аст ва бе JS кушода мешавад, бинобар ин майдонҳои он
+ * пеш аз пайвастшавии React ҳам намоён ва пуршавандаанд — вале `onChange`
+ * ҳанӯз нест ва воридкарда бе таъсир мемонад: рӯйхат филтрнашуда мемонад.
+ */
+export async function filtersReady(page: Page): Promise<void> {
+  await expect(page.locator('details[data-hydrated="true"]')).toBeVisible();
 }

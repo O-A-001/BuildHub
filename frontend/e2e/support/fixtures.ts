@@ -65,6 +65,15 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   authedPage: async ({ page, session }, use) => {
     // `session` аллакай cookie ва localStorage-ро омода кардааст.
     void session;
+    // Режими «runner-и суст»: `E2E_CPU_THROTTLE=20` CPU-и браузерро суст
+    // мекунад ва race-ҳои hydration-ро, ки дар мошини зуд ҳеҷ гоҳ дида
+    // намешаванд, ошкор мегардонад. Дар CI ин ҳолат табиатан рух медиҳад,
+    // бинобар ин онро маҳаллӣ такрор кардан мумкин бошад.
+    const rate = Number(process.env.E2E_CPU_THROTTLE ?? "0");
+    if (rate > 1) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+    }
     await use(page);
   },
 });

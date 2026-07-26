@@ -7,10 +7,13 @@
 import { test, expect } from "./support/fixtures";
 import { uniqueSuffix } from "./support/backend";
 import { TG } from "./support/text";
-import { gotoProtected } from "./support/helpers";
+import { filtersReady, gotoProtected } from "./support/helpers";
 
 /** Бахши «Филтрҳои иловагӣ» пӯшида аст — аввал онро мекушоем. */
 async function openMoreFilters(page: Parameters<typeof gotoProtected>[0]): Promise<void> {
+  // Аввал hydration, баъд кушодан: `<details>` бе JS низ кушода мешавад ва
+  // майдони намоён ҳанӯз маънои майдони кории филтрро надорад.
+  await filtersReady(page);
   await page.getByText(TG.moreFilters, { exact: true }).click();
   await expect(page.locator("#bh-internal-code")).toBeVisible();
 }

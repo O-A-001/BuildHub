@@ -174,6 +174,13 @@ function UnitsInner() {
   const [featuresLoaded, setFeaturesLoaded] = useState(false);
   const [allBuildings, setAllBuildings] = useState<Building[]>([]);
 
+  // Панели «Филтрҳои иловагӣ» дар `<details>` аст ва бе JS кушода мешавад,
+  // бинобар ин майдонҳои он пеш аз hydration ҳам намоён ва пуршавандаанд —
+  // вале `onChange` ҳанӯз пайваст нашудааст ва воридкарда бе таъсир мемонад.
+  // Ин аломат ба автоматика имкон медиҳад лаҳзаи омодагиро дақиқ интизор шавад.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+
   const hierarchy = useHierarchy(query.project, query.building);
   const canCreate = hasPermission("unit.create");
   const canBulkCreate = hasPermission("unit.bulk_create");
@@ -490,7 +497,7 @@ function UnitsInner() {
         </LabeledField>
       </div>
 
-      <details>
+      <details data-hydrated={hydrated ? "true" : "false"}>
         <summary className="muted">{t("units.list.moreFilters")}</summary>
         <p className="muted" style={{ fontSize: 12 }}>
           {t("units.list.moreFiltersHint")}

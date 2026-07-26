@@ -53,6 +53,10 @@ export default function UnitPricingPage() {
   const { error, setError, fail } = useApiError();
 
   const [unit, setUnit] = useState<Unit | null>(null);
+  // Аломати hydration барои автоматика: markup-и server пеш аз пайвастшавии
+  // React ҳам пахшшаванда аст, вале handler надорад.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [history, setHistory] = useState<UnitPriceHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -210,7 +214,7 @@ export default function UnitPricingPage() {
         />
       </Section>
 
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" onSubmit={submit} data-hydrated={hydrated ? "true" : "false"}>
         <Section title={t("units.pricing.new")}>
           <div className="row" style={{ alignItems: "flex-start" }}>
             <LabeledField
