@@ -40,6 +40,11 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
     async def notify_message(self, event):
         await self.send_json({"type": "notification", "data": event["payload"]})
 
+    async def inventory_event(self, event):
+        # Company-scoped inventory change (unit created / status / price / bulk /
+        # import) so open dashboards can refresh live.
+        await self.send_json({"type": "inventory", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership

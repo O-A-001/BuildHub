@@ -49,7 +49,9 @@ class NotificationPreferenceView(APIView):
     required_permissions = {"GET": "notification.view", "PATCH": "notification.manage_preferences"}
 
     def get_required_permission(self, request):
-        return self.required_permissions.get(request.method)
+        # HEAD must enforce the same permission as GET (DRF routes HEAD->get).
+        method = "GET" if request.method == "HEAD" else request.method
+        return self.required_permissions.get(method)
 
     @extend_schema(tags=["notifications"], responses=NotificationPreferenceSerializer(many=True))
     def get(self, request):

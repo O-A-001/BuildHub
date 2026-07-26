@@ -8,6 +8,7 @@ Phase 2+ and intentionally not modelled here (03-domains/accounts-memberships.md
 from __future__ import annotations
 
 import uuid
+from typing import ClassVar
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
@@ -17,7 +18,7 @@ from django.utils import timezone
 from apps.common.utils import normalize_email, normalize_phone
 
 
-class UserManager(models.Manager):
+class UserManager(models.Manager["User"]):
     use_in_migrations = True
 
     def _create(self, email: str, password: str | None, **extra):
@@ -75,7 +76,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = UserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS: list[str] = []
+    REQUIRED_FIELDS: ClassVar[list[str]] = []
 
     class Meta:
         db_table = "accounts_user"

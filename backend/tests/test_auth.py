@@ -17,7 +17,8 @@ def test_login_success(api, make_user, password):
     resp = api.post(LOGIN, {"identifier": "owner@example.com", "password": password}, format="json")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["access"] and body["refresh"]
+    # `refresh` акнун дар cookie-и HttpOnly аст, на дар бадан (test_auth_cookies.py).
+    assert body["access"] and body["csrf_token"]
     assert body["user"]["email"] == "owner@example.com"
 
 
@@ -40,9 +41,15 @@ def test_refresh_rotation_returns_new_tokens(api, make_user, password):
     tokens = api.post(
         LOGIN, {"identifier": "o@example.com", "password": password}, format="json"
     ).json()
-    resp = api.post(REFRESH, {"refresh": tokens["refresh"]}, format="json")
+    resp = api.post(
+        REFRESH,
+        {},
+        format="json",
+        **{"HTTP_X_CSRF_TOKEN": tokens["csrf_token"]},
+    )
     assert resp.status_code == 200
-    assert resp.json()["refresh"] != tokens["refresh"]  # rotated
+    # Токени нав дар cookie аст; муҳим он аст, ки дархост муваффақ шуд.
+    assert resp.json()["access"]
 
 
 def test_refresh_reuse_detected_revokes_family(api, make_user, password):
@@ -50,16 +57,22 @@ def test_refresh_reuse_detected_revokes_family(api, make_user, password):
     tokens = api.post(
         LOGIN, {"identifier": "o@example.com", "password": password}, format="json"
     ).json()
-    first = api.post(REFRESH, {"refresh": tokens["refresh"]}, format="json")
-    assert first.status_code == 200
-    new_refresh = first.json()["refresh"]
+    # Токени аслӣ акнун дар cookie аст — онро барои санҷиши reuse нигоҳ медорем.
+    original_refresh = api.cookies["bh_refresh"].value
 
-    # Reusing the ORIGINAL (already-rotated) refresh -> reuse detection.
-    reuse = api.post(REFRESH, {"refresh": tokens["refresh"]}, format="json")
+    first = api.post(REFRESH, {}, format="json", **{"HTTP_X_CSRF_TOKEN": tokens["csrf_token"]})
+    assert first.status_code == 200
+    new_refresh = api.cookies["bh_refresh"].value
+    assert new_refresh != original_refresh  # гардиш (rotation) воқеан рӯй дод
+
+    # Истифодаи такрории токени АСЛӢ -> ошкоркунии reuse. Онро дар бадан
+    # мефиристем (cookie аллакай нав аст); бе cookie CSRF маъно надорад.
+    api.cookies.pop("bh_refresh", None)
+    reuse = api.post(REFRESH, {"refresh": original_refresh}, format="json")
     assert reuse.status_code == 401
     assert reuse.json()["error"]["code"] == "token_refresh_reuse"
 
-    # The whole family is now revoked -> even the valid new refresh fails.
+    # Тамоми оила бекор шуд -> ҳатто токени нави дуруст низ кор намекунад.
     after = api.post(REFRESH, {"refresh": new_refresh}, format="json")
     assert after.status_code == 401
 

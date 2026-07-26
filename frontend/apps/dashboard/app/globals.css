@@ -30,4 +30,27 @@ th { color: var(--muted); font-weight: 600; }
 .error { color: #b91c1c; font-size: 13px; }
 .nav { display: flex; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #fff; flex-wrap: wrap; }
 .muted { color: var(--muted); }
+button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
+button:disabled { opacity: 0.5; cursor: default; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: #fff; min-width: 130px; }
+.card .k { color: var(--muted); font-size: 12px; }
+.card .v { font-size: 20px; font-weight: 600; margin-top: 4px; }
+/* Chessboard */
+.floor-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.floor-label { width: 44px; color: var(--muted); font-size: 12px; text-align: right; }
+.cells { display: flex; gap: 6px; flex-wrap: wrap; }
+.cell { min-width: 56px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; text-align: center; color: #fff; }
+.cell .num { font-weight: 600; }
+.cell .px { opacity: 0.9; }
+.st-draft { background: #94a3b8; }
+.st-available { background: #16a34a; }
+.st-reserved { background: #f59e0b; }
+.st-booked { background: #2563eb; }
+.st-sold { background: #dc2626; }
+.st-blocked { background: #7c3aed; }
+.st-unavailable { background: #475569; }
+.st-archived { background: #cbd5e1; color: #0f172a; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 @media (max-width: 640px) { .container { padding: 16px 12px; } }

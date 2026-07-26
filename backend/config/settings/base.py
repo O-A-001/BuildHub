@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import environ
 
@@ -61,6 +62,8 @@ LOCAL_APPS = [
     "apps.files",
     "apps.notifications",
     "apps.health",
+    "apps.projects",
+    "apps.properties",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -188,6 +191,11 @@ AWS_ACCESS_KEY_ID = env("S3_ACCESS_KEY", default="")
 AWS_SECRET_ACCESS_KEY = env("S3_SECRET_KEY", default="")
 AWS_STORAGE_BUCKET_NAME = env("S3_BUCKET", default="buildhub")
 AWS_S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", default="http://localhost:9000")
+# Browser-reachable endpoint used to SIGN client-facing (up/download) URLs. In
+# Docker the server talks to MinIO at the internal host (e.g. http://minio:9000),
+# but a presigned URL handed to the browser must be signed for a host the browser
+# can resolve. Defaults to the internal endpoint for single-host/local setups.
+AWS_S3_PUBLIC_ENDPOINT_URL = env("S3_PUBLIC_ENDPOINT_URL", default=AWS_S3_ENDPOINT_URL)
 AWS_S3_REGION_NAME = env("S3_REGION", default="us-east-1")
 AWS_S3_USE_SSL = env.bool("S3_USE_SSL", default=False)
 FILE_SIGNED_URL_TTL = env.int("FILE_SIGNED_URL_TTL", default=300)  # seconds
@@ -204,6 +212,12 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
         "text/csv",
     ],
 )
+
+# --- Cookie-ҳои аутентификатсия (refresh дар HttpOnly) ----------------------
+# `refresh` дар cookie-и HttpOnly нигоҳ дошта мешавад, бинобар ин браузер
+# бояд иҷозати фиристодани cookie-ро дошта бошад (CORS credentials).
+AUTH_COOKIE_SAMESITE = env("AUTH_COOKIE_SAMESITE", default="Lax")
+AUTH_COOKIE_DOMAIN = env("AUTH_COOKIE_DOMAIN", default="")
 
 # --- DRF --------------------------------------------------------------------
 REST_FRAMEWORK = {
@@ -270,7 +284,19 @@ TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
 
 # --- CORS / CSRF ------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
+# Cookie-и HttpOnly талаб мекунад, ки браузер credentials фиристад.
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "authorization",
+    "content-type",
+    "origin",
+    "user-agent",
+    "x-company-id",
+    "x-csrf-token",
+    "x-request-id",
+    "idempotency-key",
+]
 CSRF_TRUSTED_ORIGINS = env.list(
     "CSRF_TRUSTED_ORIGINS", default=["http://localhost:3000", "http://localhost:8000"]
 )
@@ -288,7 +314,9 @@ SPECTACULAR_SETTINGS = {
 
 # --- Logging (structured JSON) ---------------------------------------------
 LOG_LEVEL = env("LOG_LEVEL", default="INFO")
-LOGGING = {
+# Сохтори dictConfig гуногунҷинс аст — эъломияи ошкоро лозим аст, то
+# танзимоти муҳитҳо (масалан ``LOGGING["root"]["level"]``) иваз шаванд.
+LOGGING: dict[str, Any] = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {

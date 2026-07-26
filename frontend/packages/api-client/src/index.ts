@@ -1,5 +1,13 @@
 // Thin API client. Parses the unified error envelope (06-api/errors.md),
 // surfaces the request_id, and performs a one-shot refresh on 401.
+//
+// ҚОИДАҲО:
+// * ҳар дархости mutation ҳатман `expected_version` мефиристад — бе он backend
+//   400 `expected_version_required` ва бо version-и кӯҳна 409 `stale_version`
+//   бармегардонад;
+// * ҳар метод-рӯйхат параметрҳои саҳифабандиро (`page`, `page_size`) қабул
+//   мекунад ва `Paginated<T>` бармегардонад;
+// * гузаришҳои ҳолат ҳеҷ гоҳ дар frontend ҳисоб намешаванд — `allowedActions`.
 
 import type {
   ApiError,
@@ -9,7 +17,66 @@ import type {
   Membership,
   AuditEvent,
   Paginated,
+  Project,
+  ProjectSummary,
+  ProjectWriteBody,
+  Building,
+  BuildingWriteBody,
+  Block,
+  BlockWriteBody,
+  Entrance,
+  EntranceWriteBody,
+  Floor,
+  FloorWriteBody,
+  UnitType,
+  UnitTypeWriteBody,
+  UnitDetail,
+  UnitListItem,
+  UnitListFilters,
+  UnitCreateInput,
+  UnitUpdateInput,
+  UnitChangePriceBody,
+  ChangeUnitPriceInput,
+  UnitReverseSaleBody,
+  UnitStatus,
+  UnitStatusHistory,
+  UnitPriceHistory,
+  AllowedActions,
+  UnitFeatureDefinition,
+  UnitFeatureDefinitionWriteBody,
+  UnitFeatureValue,
+  UnitFeatureValueWriteBody,
+  FeatureValue,
+  ProjectMedia,
+  ProjectDocument,
+  BuildingMedia,
+  BuildingDocument,
+  UnitMedia,
+  UnitDocument,
+  MediaWriteBody,
+  DocumentWriteBody,
+  DownloadUrl,
+  BulkCreateBody,
+  BulkCreateResult,
+  BulkUpdateBody,
+  BulkUpdateResult,
+  Chessboard,
+  InventoryStats,
+  ImportJob,
+  UUID,
 } from "@buildhub/types";
+
+export type QueryParams = Record<string, string | number | boolean | undefined | null>;
+
+export function buildQuery(params?: QueryParams): string {
+  if (!params) return "";
+  const usp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") usp.set(key, String(value));
+  }
+  const qs = usp.toString();
+  return qs ? `?${qs}` : "";
+}
 
 const BASE =
   (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE_URL) ||
@@ -38,10 +105,23 @@ export interface ClientOptions {
   getTokens: () => Tokens;
   setTokens: (t: Tokens) => void;
   companyId?: () => string | null;
+  /**
+   * Қимати CSRF барои сарлавҳаи `X-CSRF-Token`. Азбаски `refresh` дар cookie
+   * аст, браузер онро худкор мефиристад — бинобар ин ҳимояи double-submit
+   * ҳатмист.
+   */
+  csrfToken?: () => string | null;
 }
 
 export class ApiClient {
   constructor(private opts: ClientOptions) {}
+
+  /**
+   * In-flight refresh, shared by every concurrent 401. The backend rotates and
+   * blacklists refresh tokens, so parallel refreshes would invalidate each
+   * other and log the user out spuriously.
+   */
+  private refreshInFlight: Promise<boolean> | null = null;
 
   private async raw(path: string, init: RequestInit, retry = true): Promise<Response> {
     const { access } = this.opts.getTokens();
@@ -51,37 +131,96 @@ export class ApiClient {
     const companyId = this.opts.companyId?.();
     if (companyId) headers.set("X-Company-ID", companyId);
 
-    const res = await fetch(`${BASE}${path}`, { ...init, headers });
-    if (res.status === 401 && retry && this.opts.getTokens().refresh) {
+    const csrf = this.opts.csrfToken?.();
+    if (csrf) headers.set("X-CSRF-Token", csrf);
+
+    // `credentials: "include"` ҳатмист: cookie-и HttpOnly-и refresh бе он
+    // фиристода намешавад.
+    const res = await fetch(`${BASE}${path}`, { ...init, headers, credentials: "include" });
+    if (res.status === 401 && retry) {
+      // Cookie-и refresh барои JS ноаён аст, бинобар ин мо намедонем, ки он
+      // ҳаст ё не — кӯшиши refresh мекунем ва натиҷаро мебинем.
       const refreshed = await this.tryRefresh();
       if (refreshed) return this.raw(path, init, false);
     }
     return res;
   }
 
-  private async tryRefresh(): Promise<boolean> {
-    const { refresh } = this.opts.getTokens();
-    if (!refresh) return false;
+  private tryRefresh(): Promise<boolean> {
+    // Single-flight: concurrent callers await the same refresh.
+    if (this.refreshInFlight) return this.refreshInFlight;
+    this.refreshInFlight = this.doRefresh().finally(() => {
+      this.refreshInFlight = null;
+    });
+    return this.refreshInFlight;
+  }
+
+  private async doRefresh(): Promise<boolean> {
+    // Токени refresh дар cookie-и HttpOnly аст — онро браузер мефиристад,
+    // бинобар ин дар бадан ҳеҷ чиз лозим нест.
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const csrf = this.opts.csrfToken?.();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+
     const res = await fetch(`${BASE}/auth/refresh/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh }),
+      headers,
+      credentials: "include",
+      body: JSON.stringify({}),
     });
     if (!res.ok) {
       this.opts.setTokens({ access: null, refresh: null });
       return false;
     }
-    const data = (await res.json()) as { access: string; refresh: string };
-    this.opts.setTokens({ access: data.access, refresh: data.refresh });
+    const data = (await res.json()) as { access: string };
+    this.opts.setTokens({ access: data.access, refresh: null });
     return true;
   }
 
-  private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await this.raw(path, init);
+  /**
+   * Сессияро аз cookie-и refresh барқарор мекунад (ҳангоми боркунии саҳифа).
+   * Токени нави дастрасӣ ва қимати CSRF-ро бармегардонад.
+   */
+  refreshSession(): Promise<{ access: string; csrf_token?: string }> {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const csrf = this.opts.csrfToken?.();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    return fetch(`${BASE}/auth/refresh/`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify({}),
+    }).then((res) => this.parse<{ access: string; csrf_token?: string }>(res));
+  }
+
+  private async parse<T>(res: Response): Promise<T> {
     const text = await res.text();
-    const body = text ? JSON.parse(text) : null;
+    // A non-JSON body (proxy/gateway HTML, empty 502) must still surface as a
+    // typed ApiClientError rather than an opaque SyntaxError.
+    let body: unknown = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        if (!res.ok) {
+          throw new ApiClientError(res.status, {
+            code: "internal_error",
+            message: res.statusText || "Unexpected non-JSON response",
+            details: null,
+            request_id: res.headers.get("X-Request-ID") ?? "",
+          });
+        }
+        throw new ApiClientError(res.status, {
+          code: "internal_error",
+          message: "Malformed JSON response",
+          details: null,
+          request_id: res.headers.get("X-Request-ID") ?? "",
+        });
+      }
+    }
     if (!res.ok) {
-      const err: ApiError = body?.error ?? {
+      const envelope = body as { error?: ApiError } | null;
+      const err: ApiError = envelope?.error ?? {
         code: "internal_error",
         message: res.statusText,
         details: null,
@@ -90,6 +229,64 @@ export class ApiClient {
       throw new ApiClientError(res.status, err);
     }
     return body as T;
+  }
+
+  private async json<T>(path: string, init: RequestInit = {}): Promise<T> {
+    return this.parse<T>(await this.raw(path, init));
+  }
+
+  // Multipart upload — the browser sets the multipart boundary, so no JSON
+  // Content-Type here. Used for file imports.
+  private async upload<T>(path: string, form: FormData): Promise<T> {
+    const { access } = this.opts.getTokens();
+    const headers = new Headers();
+    if (access) headers.set("Authorization", `Bearer ${access}`);
+    const companyId = this.opts.companyId?.();
+    if (companyId) headers.set("X-Company-ID", companyId);
+    const csrf = this.opts.csrfToken?.();
+    if (csrf) headers.set("X-CSRF-Token", csrf);
+    const res = await fetch(`${BASE}${path}`, {
+      method: "POST",
+      headers,
+      body: form,
+      credentials: "include",
+    });
+    return this.parse<T>(res);
+  }
+
+  // --- helper-ҳои дохилӣ (CRUD-и якхела) ------------------------------------
+  private getList<T>(path: string, params?: QueryParams): Promise<Paginated<T>> {
+    return this.json<Paginated<T>>(`${path}${buildQuery(params)}`);
+  }
+
+  private getOne<T>(path: string, params?: QueryParams): Promise<T> {
+    return this.json<T>(`${path}${buildQuery(params)}`);
+  }
+
+  private post<T>(path: string, body?: unknown): Promise<T> {
+    return this.json<T>(path, {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+    });
+  }
+
+  private patch<T>(path: string, body: unknown): Promise<T> {
+    return this.json<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+  }
+
+  private remove(path: string): Promise<void> {
+    return this.json<void>(path, { method: "DELETE" });
+  }
+
+  /**
+   * Ҳар mutation-и объекти versioned бояд `expected_version` дошта бошад.
+   * Онро дар як ҷо мегузорем, то ягон метод фаромӯш накунад.
+   */
+  private withVersion<T extends object>(
+    body: T,
+    expectedVersion: number
+  ): T & { expected_version: number } {
+    return { ...body, expected_version: expectedVersion };
   }
 
   // --- auth ---
@@ -102,7 +299,9 @@ export class ApiClient {
   me(): Promise<MeResponse> {
     return this.json("/auth/me/");
   }
-  selectCompany(company_id: string): Promise<{ access: string; company: { id: string; name: string } }> {
+  selectCompany(
+    company_id: string
+  ): Promise<{ access: string; company: { id: string; name: string } }> {
     return this.json("/auth/select-company/", {
       method: "POST",
       body: JSON.stringify({ company_id }),
@@ -113,13 +312,419 @@ export class ApiClient {
   }
 
   // --- resources ---
-  branches(): Promise<Paginated<Branch>> {
-    return this.json("/branches/");
+  branches(params?: QueryParams): Promise<Paginated<Branch>> {
+    return this.getList<Branch>("/branches/", params);
   }
-  memberships(): Promise<Paginated<Membership>> {
-    return this.json("/memberships/");
+  memberships(params?: QueryParams): Promise<Paginated<Membership>> {
+    return this.getList<Membership>("/memberships/", params);
   }
-  auditEvents(): Promise<Paginated<AuditEvent>> {
-    return this.json("/audit-events/");
+  auditEvents(params?: QueryParams): Promise<Paginated<AuditEvent>> {
+    return this.getList<AuditEvent>("/audit-events/", params);
+  }
+
+  // --- projects -------------------------------------------------------------
+  projects(params?: QueryParams): Promise<Paginated<Project>> {
+    return this.getList<Project>("/projects/", params);
+  }
+  project(id: UUID): Promise<Project> {
+    return this.getOne<Project>(`/projects/${id}/`);
+  }
+  createProject(body: ProjectWriteBody): Promise<Project> {
+    return this.post<Project>("/projects/", body);
+  }
+  updateProject(id: UUID, body: ProjectWriteBody, expectedVersion: number): Promise<Project> {
+    return this.patch<Project>(`/projects/${id}/`, this.withVersion(body, expectedVersion));
+  }
+  archiveProject(id: UUID, expectedVersion: number): Promise<Project> {
+    return this.post<Project>(`/projects/${id}/archive/`, this.withVersion({}, expectedVersion));
+  }
+  restoreProject(id: UUID, expectedVersion: number): Promise<Project> {
+    return this.post<Project>(`/projects/${id}/restore/`, this.withVersion({}, expectedVersion));
+  }
+  projectSummary(id: UUID): Promise<ProjectSummary> {
+    return this.getOne<ProjectSummary>(`/projects/${id}/summary/`);
+  }
+
+  // --- buildings ------------------------------------------------------------
+  // ЭЗОҲ: бино `DELETE` надорад — ба ҷои он `archiveBuilding` истифода мешавад.
+  buildings(params?: QueryParams): Promise<Paginated<Building>> {
+    return this.getList<Building>("/buildings/", params);
+  }
+  building(id: UUID): Promise<Building> {
+    return this.getOne<Building>(`/buildings/${id}/`);
+  }
+  createBuilding(body: BuildingWriteBody): Promise<Building> {
+    return this.post<Building>("/buildings/", body);
+  }
+  updateBuilding(id: UUID, body: BuildingWriteBody, expectedVersion: number): Promise<Building> {
+    return this.patch<Building>(`/buildings/${id}/`, this.withVersion(body, expectedVersion));
+  }
+  archiveBuilding(id: UUID, expectedVersion: number): Promise<Building> {
+    return this.post<Building>(`/buildings/${id}/archive/`, this.withVersion({}, expectedVersion));
+  }
+  restoreBuilding(id: UUID, expectedVersion: number): Promise<Building> {
+    return this.post<Building>(`/buildings/${id}/restore/`, this.withVersion({}, expectedVersion));
+  }
+  chessboard(buildingId: UUID, params?: QueryParams): Promise<Chessboard> {
+    return this.getOne<Chessboard>(`/buildings/${buildingId}/chessboard/`, params);
+  }
+
+  // --- blocks ---------------------------------------------------------------
+  blocks(params?: QueryParams): Promise<Paginated<Block>> {
+    return this.getList<Block>("/blocks/", params);
+  }
+  block(id: UUID): Promise<Block> {
+    return this.getOne<Block>(`/blocks/${id}/`);
+  }
+  createBlock(body: BlockWriteBody): Promise<Block> {
+    return this.post<Block>("/blocks/", body);
+  }
+  updateBlock(id: UUID, body: BlockWriteBody, expectedVersion: number): Promise<Block> {
+    return this.patch<Block>(`/blocks/${id}/`, this.withVersion(body, expectedVersion));
+  }
+  deleteBlock(id: UUID): Promise<void> {
+    return this.remove(`/blocks/${id}/`);
+  }
+
+  // --- entrances ------------------------------------------------------------
+  entrances(params?: QueryParams): Promise<Paginated<Entrance>> {
+    return this.getList<Entrance>("/entrances/", params);
+  }
+  entrance(id: UUID): Promise<Entrance> {
+    return this.getOne<Entrance>(`/entrances/${id}/`);
+  }
+  createEntrance(body: EntranceWriteBody): Promise<Entrance> {
+    return this.post<Entrance>("/entrances/", body);
+  }
+  updateEntrance(id: UUID, body: EntranceWriteBody, expectedVersion: number): Promise<Entrance> {
+    return this.patch<Entrance>(`/entrances/${id}/`, this.withVersion(body, expectedVersion));
+  }
+  deleteEntrance(id: UUID): Promise<void> {
+    return this.remove(`/entrances/${id}/`);
+  }
+
+  // --- floors ---------------------------------------------------------------
+  floors(params?: QueryParams): Promise<Paginated<Floor>> {
+    return this.getList<Floor>("/floors/", params);
+  }
+  floor(id: UUID): Promise<Floor> {
+    return this.getOne<Floor>(`/floors/${id}/`);
+  }
+  createFloor(body: FloorWriteBody): Promise<Floor> {
+    return this.post<Floor>("/floors/", body);
+  }
+  updateFloor(id: UUID, body: FloorWriteBody, expectedVersion: number): Promise<Floor> {
+    return this.patch<Floor>(`/floors/${id}/`, this.withVersion(body, expectedVersion));
+  }
+  deleteFloor(id: UUID): Promise<void> {
+    return this.remove(`/floors/${id}/`);
+  }
+
+  // --- unit types -----------------------------------------------------------
+  // `UnitType` майдони `row_version` надорад — mutation-и он version намехоҳад.
+  unitTypes(params?: QueryParams): Promise<Paginated<UnitType>> {
+    return this.getList<UnitType>("/unit-types/", params);
+  }
+  unitType(id: UUID): Promise<UnitType> {
+    return this.getOne<UnitType>(`/unit-types/${id}/`);
+  }
+  createUnitType(body: UnitTypeWriteBody): Promise<UnitType> {
+    return this.post<UnitType>("/unit-types/", body);
+  }
+  updateUnitType(id: UUID, body: UnitTypeWriteBody): Promise<UnitType> {
+    return this.patch<UnitType>(`/unit-types/${id}/`, { ...body });
+  }
+  deleteUnitType(id: UUID): Promise<void> {
+    return this.remove(`/unit-types/${id}/`);
+  }
+
+  // --- units ----------------------------------------------------------------
+  /**
+   * Рӯйхати объектҳо бо ҳамаи филтрҳои `UnitFilter`.
+   *
+   * `options` typed аст — калиди нодуруст ё қимати нодурусти enum ҳанӯз дар
+   * вақти компилятсия хато медиҳад, на ҳамчун параметри хомӯшона нодидагирифта.
+   */
+  listUnits(options: UnitListFilters = {}): Promise<Paginated<UnitListItem>> {
+    return this.getList<UnitListItem>("/units/", options);
+  }
+  /** Номи кӯҳна; `QueryParams`-и хом мегирад. */
+  units(params?: QueryParams): Promise<Paginated<UnitListItem>> {
+    return this.getList<UnitListItem>("/units/", params);
+  }
+  getUnit(id: UUID): Promise<UnitDetail> {
+    return this.getOne<UnitDetail>(`/units/${id}/`);
+  }
+  /** Номи кӯҳнаи `getUnit`. */
+  unit(id: UUID): Promise<UnitDetail> {
+    return this.getUnit(id);
+  }
+  createUnit(body: UnitCreateInput): Promise<UnitDetail> {
+    return this.post<UnitDetail>("/units/", body);
+  }
+  /**
+   * Навсозии оддӣ. Майдонҳои нарх ин ҷо ҚАБУЛ НАМЕШАВАНД (`UnitUpdateInput`) —
+   * барои онҳо `changeUnitPrice` истифода мешавад.
+   */
+  updateUnit(id: UUID, body: UnitUpdateInput, expectedVersion: number): Promise<UnitDetail> {
+    return this.patch<UnitDetail>(`/units/${id}/`, this.withVersion(body, expectedVersion));
+  }
+
+  /** Гузариши ҳолат — мақсад бояд аз `getUnitAllowedActions` гирифта шавад. */
+  changeUnitStatus(
+    id: UUID,
+    to_status: UnitStatus,
+    expectedVersion: number,
+    reason = ""
+  ): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
+      `/units/${id}/change-status/`,
+      this.withVersion({ to_status, reason }, expectedVersion)
+    );
+  }
+
+  /**
+   * Тағйири нарх. `expected_version` метавонад дар бадан ё ҳамчун аргументи
+   * сеюм дода шавад — вале ҲАТМИСТ (overload-ҳо инро кафолат медиҳанд):
+   * ягон роҳи typed-и даъват кардани ин метод бе версия вуҷуд надорад.
+   */
+  changeUnitPrice(id: UUID, body: ChangeUnitPriceInput): Promise<UnitDetail>;
+  changeUnitPrice(
+    id: UUID,
+    body: UnitChangePriceBody,
+    expectedVersion: number
+  ): Promise<UnitDetail>;
+  changeUnitPrice(
+    id: UUID,
+    body: UnitChangePriceBody & { expected_version?: number },
+    expectedVersion?: number
+  ): Promise<UnitDetail> {
+    // Агар ҳарду холӣ бошанд (танҳо аз JS имконпазир), калид фиристода
+    // намешавад ва backend хатои дурусти `expected_version_required` медиҳад.
+    const version = expectedVersion ?? body.expected_version;
+    return this.post<UnitDetail>(`/units/${id}/change-price/`, {
+      ...body,
+      expected_version: version,
+    });
+  }
+
+  /** Бекор кардани фурӯш (sold -> available) — сабаб ҳатмист. */
+  reverseUnitSale(
+    id: UUID,
+    body: UnitReverseSaleBody,
+    expectedVersion: number
+  ): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
+      `/units/${id}/reverse-sale/`,
+      this.withVersion({ ...body }, expectedVersion)
+    );
+  }
+
+  archiveUnit(id: UUID, expectedVersion: number, reason = ""): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
+      `/units/${id}/archive/`,
+      this.withVersion({ reason }, expectedVersion)
+    );
+  }
+
+  restoreUnit(id: UUID, expectedVersion: number, reason = ""): Promise<UnitDetail> {
+    return this.post<UnitDetail>(
+      `/units/${id}/restore/`,
+      this.withVersion({ reason }, expectedVersion)
+    );
+  }
+
+  /** Манбаи ягонаи ҳақиқат барои тугмаҳо ва гузаришҳои ҳолат. */
+  getUnitAllowedActions(id: UUID): Promise<AllowedActions> {
+    return this.getOne<AllowedActions>(`/units/${id}/allowed-actions/`);
+  }
+  /** Номи кӯҳнаи `getUnitAllowedActions`. */
+  allowedActions(id: UUID): Promise<AllowedActions> {
+    return this.getUnitAllowedActions(id);
+  }
+
+  getUnitStatusHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitStatusHistory>> {
+    return this.getList<UnitStatusHistory>(`/units/${id}/status-history/`, params);
+  }
+  /** Номи кӯҳнаи `getUnitStatusHistory`. */
+  unitStatusHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitStatusHistory>> {
+    return this.getUnitStatusHistory(id, params);
+  }
+
+  getUnitPriceHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitPriceHistory>> {
+    return this.getList<UnitPriceHistory>(`/units/${id}/price-history/`, params);
+  }
+  /** Номи кӯҳнаи `getUnitPriceHistory`. */
+  unitPriceHistory(id: UUID, params?: QueryParams): Promise<Paginated<UnitPriceHistory>> {
+    return this.getUnitPriceHistory(id, params);
+  }
+
+  /** `mode: "preview"` танҳо тафтиш мекунад, `"commit"` менависад. */
+  bulkCreateUnits(body: BulkCreateBody): Promise<BulkCreateResult> {
+    return this.post<BulkCreateResult>("/units/bulk-create/", { ...body });
+  }
+
+  bulkUpdateUnits(body: BulkUpdateBody): Promise<BulkUpdateResult> {
+    return this.post<BulkUpdateResult>("/units/bulk-update/", { ...body });
+  }
+
+  // --- unit features --------------------------------------------------------
+  unitFeatureDefinitions(params?: QueryParams): Promise<Paginated<UnitFeatureDefinition>> {
+    return this.getList<UnitFeatureDefinition>("/unit-features/", params);
+  }
+  unitFeatureDefinition(id: UUID): Promise<UnitFeatureDefinition> {
+    return this.getOne<UnitFeatureDefinition>(`/unit-features/${id}/`);
+  }
+  createUnitFeatureDefinition(
+    body: UnitFeatureDefinitionWriteBody
+  ): Promise<UnitFeatureDefinition> {
+    return this.post<UnitFeatureDefinition>("/unit-features/", body);
+  }
+  updateUnitFeatureDefinition(
+    id: UUID,
+    body: UnitFeatureDefinitionWriteBody
+  ): Promise<UnitFeatureDefinition> {
+    return this.patch<UnitFeatureDefinition>(`/unit-features/${id}/`, { ...body });
+  }
+  deleteUnitFeatureDefinition(id: UUID): Promise<void> {
+    return this.remove(`/unit-features/${id}/`);
+  }
+
+  unitFeatureValues(params?: QueryParams): Promise<Paginated<UnitFeatureValue>> {
+    return this.getList<UnitFeatureValue>("/unit-feature-values/", params);
+  }
+  unitFeatureValue(id: UUID): Promise<UnitFeatureValue> {
+    return this.getOne<UnitFeatureValue>(`/unit-feature-values/${id}/`);
+  }
+  createUnitFeatureValue(body: UnitFeatureValueWriteBody): Promise<UnitFeatureValue> {
+    return this.post<UnitFeatureValue>("/unit-feature-values/", { ...body });
+  }
+  updateUnitFeatureValue(
+    id: UUID,
+    body: Partial<UnitFeatureValueWriteBody>
+  ): Promise<UnitFeatureValue> {
+    return this.patch<UnitFeatureValue>(`/unit-feature-values/${id}/`, { ...body });
+  }
+  /** Месозад ё навсозӣ мекунад (як қимат барои ҳар ҷуфти unit+feature). */
+  upsertUnitFeatureValue(body: UnitFeatureValueWriteBody): Promise<UnitFeatureValue> {
+    return this.patch<UnitFeatureValue>("/unit-feature-values/upsert/", { ...body });
+  }
+  deleteUnitFeatureValue(id: UUID): Promise<void> {
+    return this.remove(`/unit-feature-values/${id}/`);
+  }
+
+  /** Ҳамаи қиматҳои хусусияти як объект (массиви оддӣ, бе саҳифабандӣ). */
+  unitFeatures(unitId: UUID): Promise<UnitFeatureValue[]> {
+    return this.getOne<UnitFeatureValue[]>(`/units/${unitId}/features/`);
+  }
+  setUnitFeature(unitId: UUID, feature: UUID, value: FeatureValue): Promise<UnitFeatureValue> {
+    return this.post<UnitFeatureValue>(`/units/${unitId}/features/`, { feature, value });
+  }
+
+  // --- media & documents: project ------------------------------------------
+  projectMedia(params?: QueryParams): Promise<Paginated<ProjectMedia>> {
+    return this.getList<ProjectMedia>("/project-media/", params);
+  }
+  createProjectMedia(body: MediaWriteBody & { project: UUID }): Promise<ProjectMedia> {
+    return this.post<ProjectMedia>("/project-media/", { ...body });
+  }
+  deleteProjectMedia(id: UUID): Promise<void> {
+    return this.remove(`/project-media/${id}/`);
+  }
+  projectMediaDownload(id: UUID): Promise<DownloadUrl> {
+    return this.getOne<DownloadUrl>(`/project-media/${id}/download/`);
+  }
+
+  projectDocuments(params?: QueryParams): Promise<Paginated<ProjectDocument>> {
+    return this.getList<ProjectDocument>("/project-documents/", params);
+  }
+  createProjectDocument(body: DocumentWriteBody & { project: UUID }): Promise<ProjectDocument> {
+    return this.post<ProjectDocument>("/project-documents/", { ...body });
+  }
+  deleteProjectDocument(id: UUID): Promise<void> {
+    return this.remove(`/project-documents/${id}/`);
+  }
+  projectDocumentDownload(id: UUID): Promise<DownloadUrl> {
+    return this.getOne<DownloadUrl>(`/project-documents/${id}/download/`);
+  }
+
+  // --- media & documents: building -----------------------------------------
+  buildingMedia(params?: QueryParams): Promise<Paginated<BuildingMedia>> {
+    return this.getList<BuildingMedia>("/building-media/", params);
+  }
+  createBuildingMedia(body: MediaWriteBody & { building: UUID }): Promise<BuildingMedia> {
+    return this.post<BuildingMedia>("/building-media/", { ...body });
+  }
+  deleteBuildingMedia(id: UUID): Promise<void> {
+    return this.remove(`/building-media/${id}/`);
+  }
+  buildingMediaDownload(id: UUID): Promise<DownloadUrl> {
+    return this.getOne<DownloadUrl>(`/building-media/${id}/download/`);
+  }
+
+  buildingDocuments(params?: QueryParams): Promise<Paginated<BuildingDocument>> {
+    return this.getList<BuildingDocument>("/building-documents/", params);
+  }
+  createBuildingDocument(body: DocumentWriteBody & { building: UUID }): Promise<BuildingDocument> {
+    return this.post<BuildingDocument>("/building-documents/", { ...body });
+  }
+  deleteBuildingDocument(id: UUID): Promise<void> {
+    return this.remove(`/building-documents/${id}/`);
+  }
+  buildingDocumentDownload(id: UUID): Promise<DownloadUrl> {
+    return this.getOne<DownloadUrl>(`/building-documents/${id}/download/`);
+  }
+
+  // --- media & documents: unit ---------------------------------------------
+  unitMedia(params?: QueryParams): Promise<Paginated<UnitMedia>> {
+    return this.getList<UnitMedia>("/unit-media/", params);
+  }
+  createUnitMedia(body: MediaWriteBody & { unit: UUID }): Promise<UnitMedia> {
+    return this.post<UnitMedia>("/unit-media/", { ...body });
+  }
+  deleteUnitMedia(id: UUID): Promise<void> {
+    return this.remove(`/unit-media/${id}/`);
+  }
+  unitMediaDownload(id: UUID): Promise<DownloadUrl> {
+    return this.getOne<DownloadUrl>(`/unit-media/${id}/download/`);
+  }
+
+  unitDocuments(params?: QueryParams): Promise<Paginated<UnitDocument>> {
+    return this.getList<UnitDocument>("/unit-documents/", params);
+  }
+  createUnitDocument(body: DocumentWriteBody & { unit: UUID }): Promise<UnitDocument> {
+    return this.post<UnitDocument>("/unit-documents/", { ...body });
+  }
+  deleteUnitDocument(id: UUID): Promise<void> {
+    return this.remove(`/unit-documents/${id}/`);
+  }
+  unitDocumentDownload(id: UUID): Promise<DownloadUrl> {
+    return this.getOne<DownloadUrl>(`/unit-documents/${id}/download/`);
+  }
+
+  // --- inventory analytics --------------------------------------------------
+  inventoryStats(params?: QueryParams): Promise<InventoryStats> {
+    return this.getOne<InventoryStats>("/inventory/stats/", params);
+  }
+
+  // --- imports --------------------------------------------------------------
+  importJobs(params?: QueryParams): Promise<Paginated<ImportJob>> {
+    return this.getList<ImportJob>("/unit-imports/", params);
+  }
+  importJob(id: UUID): Promise<ImportJob> {
+    return this.getOne<ImportJob>(`/unit-imports/${id}/`);
+  }
+  uploadImport(buildingId: UUID, file: File, projectId?: UUID): Promise<ImportJob> {
+    const form = new FormData();
+    form.set("building", buildingId);
+    if (projectId) form.set("project", projectId);
+    form.set("file", file);
+    return this.upload<ImportJob>("/unit-imports/", form);
+  }
+  confirmImport(id: UUID): Promise<ImportJob> {
+    return this.post<ImportJob>(`/unit-imports/${id}/confirm/`);
+  }
+  cancelImport(id: UUID): Promise<ImportJob> {
+    return this.post<ImportJob>(`/unit-imports/${id}/cancel/`);
   }
 }

@@ -19,7 +19,9 @@ class CurrentCompanyView(APIView):
     required_permissions = {"GET": "company.view", "PATCH": "company.manage_settings"}
 
     def get_required_permission(self, request):
-        return self.required_permissions.get(request.method)
+        # HEAD must enforce the same permission as GET (DRF routes HEAD->get).
+        method = "GET" if request.method == "HEAD" else request.method
+        return self.required_permissions.get(method)
 
     @extend_schema(tags=["companies"], responses=CompanySerializer)
     def get(self, request):

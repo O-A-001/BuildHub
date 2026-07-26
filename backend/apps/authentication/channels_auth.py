@@ -23,7 +23,9 @@ def _get_user_and_company(token_str: str):
     from apps.accounts.models import User
 
     try:
-        token = AccessToken(token_str)
+        # Stub-и simplejwt аргументи аввалро ``Token`` эълон мекунад, вале
+        # constructor-и воқеӣ маҳз сатри рамзгузошташударо мегирад.
+        token = AccessToken(token_str)  # type: ignore[arg-type]
     except TokenError:
         return AnonymousUser(), None
     user = User.objects.filter(id=token.get("user_id"), is_active=True).first()

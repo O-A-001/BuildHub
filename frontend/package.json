@@ -12,15 +12,19 @@
     "start": "npm run start --workspace=@buildhub/dashboard",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:components": "npm run test:components --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "devDependencies": {
-    "typescript": "5.6.3",
+    "@playwright/test": "^1.62.0",
     "@types/node": "20.14.10",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
     "eslint": "8.57.0",
     "prettier": "3.3.3",
+    "typescript": "5.6.3",
     "vitest": "2.1.8"
   },
   "overrides": {

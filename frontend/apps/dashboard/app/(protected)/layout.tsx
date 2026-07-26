@@ -21,6 +21,8 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   const nav: Array<[string, string, string | null]> = [
     ["/dashboard", t("nav.dashboard"), null],
+    ["/projects", t("nav.projects"), "project.view"],
+    ["/inventory", t("nav.inventory"), "unit.view"],
     ["/members", t("nav.members"), "membership.view"],
     ["/branches", t("nav.branches"), "branch.view"],
     ["/audit", t("nav.audit"), "audit.view"],

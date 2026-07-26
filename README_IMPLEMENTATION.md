@@ -2,7 +2,22 @@
 
 Ин ҳуҷҷат тарзи роҳандозӣ, ичро ва санҷиши **Phase 1 (Foundation)**-ро тавзеҳ медиҳад. Меъморӣ → [ARCHITECTURE_INDEX.md](archi/ARCHITECTURE_INDEX.md); ҳисоботи иҷро → [implementation-reports/](implementation-reports/).
 
-> **Ҳолат:** Phase 1 backend **runnable + tested** (57 backend tests сабз; Postgres-и Docker низ 57 passed). Frontend — dashboard-и коркунанда + 3 shell. **Docker stack воқеан build/up/smoke шуд** (ниг. [implementation-reports/DOCKER_SMOKE_TEST_REPORT.md](implementation-reports/DOCKER_SMOKE_TEST_REPORT.md)). Ин foundation аст; модулҳои бизнес дар Phase 2+.
+> **Ҳолат (навшуда):** Phase 1 **ва** Phase 2 анҷом ёфта, аудит ва validation шудаанд.
+> **177 backend tests** сабз (ҳам SQLite, ҳам PostgreSQL-и Docker; coverage 86%),
+> frontend: 14 тест + typecheck/lint/build тоза, `npm audit --omit=dev --audit-level=high` → exit 0,
+> `pip-audit -r requirements/base.txt` → 0 осебпазирӣ. Docker: 9/9 healthy; smoke 3/3 PASS.
+>
+> Ҳисоботи ҳоким (authoritative):
+> [PHASE_1_2_REQUIREMENTS_MATRIX.md](implementation-reports/PHASE_1_2_REQUIREMENTS_MATRIX.md) ·
+> [PHASE_1_FINAL_ACCEPTANCE.md](implementation-reports/PHASE_1_FINAL_ACCEPTANCE.md) ·
+> [PHASE_2_FINAL_ACCEPTANCE.md](implementation-reports/PHASE_2_FINAL_ACCEPTANCE.md) ·
+> [PHASE_1_2_GAP_FIX_REPORT.md](implementation-reports/PHASE_1_2_GAP_FIX_REPORT.md) ·
+> [PHASE_1_2_SECURITY_REVIEW.md](implementation-reports/PHASE_1_2_SECURITY_REVIEW.md) ·
+> [PHASE_1_2_TEST_REPORT.md](implementation-reports/PHASE_1_2_TEST_REPORT.md) ·
+> [PHASE_1_2_CI_REPORT.md](implementation-reports/PHASE_1_2_CI_REPORT.md) ·
+> [PHASE_1_2_HANDOFF.md](implementation-reports/PHASE_1_2_HANDOFF.md)
+>
+> Рақамҳои кӯҳнаи поёнӣ (57 тест ва ғ.) ба ҳолати Phase 1 тааллуқ доранд.
 
 ## 1. Prerequisites
 

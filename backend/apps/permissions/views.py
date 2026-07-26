@@ -62,6 +62,16 @@ class RoleViewSet(
     def create(self, request):
         data = RoleCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        # System template codes are reserved: a custom role named e.g. "owner"
+        # must never exist (authz also requires is_system for the owner
+        # short-circuit — this is defense in depth).
+        from apps.permissions.constants import ROLE_TEMPLATES
+
+        if data.validated_data["code"] in ROLE_TEMPLATES:
+            raise err.ValidationError(
+                "Ин код барои нақшҳои системавӣ ҳифз шудааст.",
+                details={"code": data.validated_data["code"], "reason": "reserved_system_code"},
+            )
         if Role.objects.filter(company=request.company, code=data.validated_data["code"]).exists():
             raise err.Conflict("Нақш бо ин код аллакай вуҷуд дорад.")
         role = Role.objects.create(

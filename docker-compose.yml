@@ -56,6 +56,13 @@ services:
     ports:
       - "127.0.0.1:${BUILDHUB_MINIO_API_PORT:-9002}:9000"
       - "127.0.0.1:${BUILDHUB_MINIO_CONSOLE_PORT:-9003}:9001"
+    # Тасвири minio `curl`/`wget` надорад, вале худи binary health-probe дорад.
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
     restart: unless-stopped
     networks: [internal, public]
 
@@ -67,7 +74,11 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        set -e
+        tries=0
         until mc alias set local http://minio:9000 "$${S3_ACCESS_KEY:-buildhub}" "$${S3_SECRET_KEY:-buildhub-secret}" >/dev/null 2>&1; do
+          tries=$$((tries+1));
+          if [ "$$tries" -ge 30 ]; then echo "minio unreachable after 60s"; exit 1; fi
           echo "waiting for minio..."; sleep 2;
         done
         mc mb --ignore-existing local/"$${S3_BUCKET:-buildhub}"
@@ -81,6 +92,9 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.20
+    # Танҳо барои муҳити development. Дар production ин сервис умуман сар
+    # намешавад (profile фаъол намегардад).
+    profiles: ["dev"]
     ports:
       - "127.0.0.1:${BUILDHUB_MAILPIT_UI_PORT:-8026}:8025"
       - "127.0.0.1:${BUILDHUB_MAILPIT_SMTP_PORT:-1026}:1025"
@@ -131,6 +145,20 @@ services:
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
       RUN_MIGRATIONS: "0"
     command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    # Санҷиши воқеӣ: файли schedule вуҷуд дорад ВА дар 5 дақиқаи охир навсозӣ
+    # шудааст — яъне beat танҳо зинда нест, балки кор карда истодааст.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import os,time,sys;
+          p='/tmp/celerybeat-schedule';
+          f=p if os.path.exists(p) else (p+'.db' if os.path.exists(p+'.db') else None);
+          sys.exit(0 if f and (time.time()-os.path.getmtime(f)) < 300 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     depends_on:
       backend: {condition: service_healthy}
 

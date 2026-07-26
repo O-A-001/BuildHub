@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.accounts.serializers import UserSerializer
+
 
 class LoginSerializer(serializers.Serializer):
     identifier = serializers.CharField(help_text="email ё телефон")
@@ -42,3 +44,123 @@ class OTPRequestSerializer(serializers.Serializer):
 
 class OTPVerifySerializer(OTPRequestSerializer):
     code = serializers.CharField()
+
+
+# ---------------------------------------------------------------------------
+# Сериализаторҳои ҷавоб (response) — ТАНҲО барои ҳуҷҷатнигории OpenAPI.
+# Онҳо дар вақти иҷро (runtime) истифода намешаванд ва шакли payload-и
+# мавҷударо тағйир намедиҳанд; вазифаашон бартараф кардани огоҳии
+# drf-spectacular "unable to guess serializer" барои APIView-ҳо мебошад.
+# ---------------------------------------------------------------------------
+
+
+class AuthCompanyBriefSerializer(serializers.Serializer):
+    """Маълумоти мухтасари ширкат дар рӯйхати аъзогиҳои корбар."""
+
+    id = serializers.UUIDField(help_text="ID-и ширкат")
+    name = serializers.CharField(help_text="Номи ширкат")
+    slug = serializers.CharField(help_text="Slug-и ширкат")
+    membership_id = serializers.UUIDField(help_text="ID-и аъзогии корбар дар ин ширкат")
+    job_title = serializers.CharField(allow_blank=True, help_text="Вазифаи корбар дар ин ширкат")
+
+
+class LoginResponseSerializer(serializers.Serializer):
+    """Ҷавоби муваффақи воридшавӣ.
+
+    ЭЗОҲ: `refresh` дар ин ҷо НЕСТ — он дар cookie-и HttpOnly (`bh_refresh`)
+    фиристода мешавад, то JavaScript (ва бинобар ин XSS) ба он дастрасӣ
+    надошта бошад. Ба ҷои он `csrf_token` бармегардад, ки клиент онро дар
+    сарлавҳаи `X-CSRF-Token` бармегардонад.
+    """
+
+    access = serializers.CharField(help_text="Токени дастрасӣ (кӯтоҳмуддат)")
+    csrf_token = serializers.CharField(
+        help_text="Қимати CSRF барои сарлавҳаи X-CSRF-Token (double-submit)"
+    )
+    user = UserSerializer(help_text="Профили корбари воридшуда")
+    companies = AuthCompanyBriefSerializer(
+        many=True, help_text="Ширкатҳое, ки корбар дар онҳо аъзогии фаъол дорад"
+    )
+
+
+class TokenPairResponseSerializer(serializers.Serializer):
+    """Натиҷаи гардиши (rotation) токен.
+
+    Токени нави refresh дар cookie-и HttpOnly гузошта мешавад, на дар бадан.
+    """
+
+    access = serializers.CharField(help_text="Токени нави дастрасӣ")
+    csrf_token = serializers.CharField(help_text="Қимати нави CSRF")
+
+
+class LogoutAllResponseSerializer(serializers.Serializer):
+    """Натиҷаи хуруҷ аз ҳамаи сессияҳо."""
+
+    revoked = serializers.IntegerField(help_text="Шумораи сессияҳои бекоршуда")
+
+
+class MeResponseSerializer(serializers.Serializer):
+    """Контексти ҷории корбар: профил, ширкати фаъол ва иҷозатҳо."""
+
+    user = UserSerializer(help_text="Профили корбари ҷорӣ")
+    current_company_id = serializers.UUIDField(
+        allow_null=True, help_text="ID-и ширкати интихобшуда дар сессияи ҷорӣ"
+    )
+    permissions = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="Рамзҳои иҷозатҳо дар доираи ширкати ҷорӣ",
+    )
+    companies = AuthCompanyBriefSerializer(many=True, help_text="Ширкатҳои дастраси корбар")
+
+
+class CompanyListResponseSerializer(serializers.Serializer):
+    """Рӯйхати ширкатҳое, ки корбар ба онҳо дастрасӣ дорад."""
+
+    results = AuthCompanyBriefSerializer(many=True)
+
+
+class SelectedCompanySerializer(serializers.Serializer):
+    """Ширкати интихобшуда (танҳо id ва ном)."""
+
+    id = serializers.UUIDField(help_text="ID-и ширкат")
+    name = serializers.CharField(help_text="Номи ширкат")
+
+
+class SelectCompanyResponseSerializer(serializers.Serializer):
+    """Ҷавоби интихоби ширкат: токени нави дастрасӣ бо контексти ширкат."""
+
+    access = serializers.CharField(help_text="Токени дастрасӣ бо company_id-и нав")
+    company = SelectedCompanySerializer(help_text="Ширкати интихобшуда")
+
+
+class DetailResponseSerializer(serializers.Serializer):
+    """Ҷавоби оддии матнӣ (паём барои корбар)."""
+
+    detail = serializers.CharField(help_text="Паёми натиҷа")
+
+
+class TOTPSetupResponseSerializer(serializers.Serializer):
+    """Маълумоти оғози танзими 2FA (TOTP)."""
+
+    secret = serializers.CharField(help_text="Калиди махфии TOTP (base32)")
+    provisioning_uri = serializers.CharField(
+        help_text="otpauth:// URI барои сканкунӣ дар барномаи authenticator"
+    )
+
+
+class TOTPConfirmResponseSerializer(serializers.Serializer):
+    """Рамзҳои барқарорсозӣ, ки пас аз тасдиқи TOTP як маротиба нишон дода мешаванд."""
+
+    recovery_codes = serializers.ListField(
+        child=serializers.CharField(), help_text="Рамзҳои якдафъаинаи барқарорсозӣ"
+    )
+
+
+class OTPRequestResponseSerializer(serializers.Serializer):
+    """Ҷавоби дархости OTP; `debug_code` танҳо дар режими dev/test бармегардад."""
+
+    detail = serializers.CharField(help_text="Паёми натиҷа")
+    debug_code = serializers.CharField(
+        required=False,
+        help_text="Рамзи OTP — танҳо ҳангоми фаъол будани OTP_EXPOSE_CODE (dev/test)",
+    )

@@ -117,8 +117,24 @@ class Conflict(AppError):
     default_message = "Ихтилоф."
 
 
+class ExpectedVersionRequired(AppError):
+    """Version-и интизорӣ (``expected_version``) барои mutation ҳатмист."""
+
+    code = ErrorCode.EXPECTED_VERSION_REQUIRED
+    http_status = 400
+    default_message = "Майдони expected_version ҳатмист."
+
+
+class InvalidExpectedVersion(AppError):
+    """``expected_version`` бояд integer-и ғайриманфӣ бошад."""
+
+    code = ErrorCode.INVALID_EXPECTED_VERSION
+    http_status = 400
+    default_message = "Қимати expected_version нодуруст аст."
+
+
 class StaleVersion(Conflict):
-    """Optimistic-lock failure -> conflict with reason row_version_mismatch."""
+    """Version кӯҳна аст — сабтро корбари дигар тағйир додааст."""
 
     def __init__(
         self,
@@ -129,11 +145,14 @@ class StaleVersion(Conflict):
         current: int | None = None,
     ) -> None:
         super().__init__(
-            "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
+            "Маълумот аз ҷониби корбари дигар тағйир ёфтааст.",
+            code=ErrorCode.STALE_VERSION,
             details={
                 "reason": "row_version_mismatch",
                 "entity_type": entity_type,
                 "entity_id": str(entity_id),
+                "expected_version": expected,
+                "current_version": current,
                 "expected_row_version": expected,
                 "current_row_version": current,
             },
@@ -162,3 +181,58 @@ class ServiceUnavailable(AppError):
     code = ErrorCode.SERVICE_UNAVAILABLE
     http_status = 503
     default_message = "Хизматрасонӣ дастнорас аст."
+
+
+# --- Property inventory (Phase 2) -------------------------------------------
+class HierarchyMismatch(AppError):
+    code = ErrorCode.HIERARCHY_MISMATCH
+    http_status = 400
+    default_message = "Иерархия мувофиқ нест."
+
+
+class CrossTenantReference(AppError):
+    code = ErrorCode.CROSS_TENANT_REFERENCE
+    http_status = 400
+    default_message = "Истинод ба ширкати дигар иҷозат нест."
+
+
+class DuplicateUnit(AppError):
+    code = ErrorCode.DUPLICATE_UNIT
+    http_status = 409
+    default_message = "Unit бо ин рақам аллакай вуҷуд дорад."
+
+
+class InvalidStatusTransition(AppError):
+    code = ErrorCode.INVALID_STATUS_TRANSITION
+    http_status = 409
+    default_message = "Гузариши ҳолат иҷозат дода намешавад."
+
+
+class InvalidPrice(AppError):
+    code = ErrorCode.INVALID_PRICE
+    http_status = 422
+    default_message = "Нарх нодуруст аст."
+
+
+class DiscountOutOfRange(AppError):
+    code = ErrorCode.DISCOUNT_OUT_OF_RANGE
+    http_status = 422
+    default_message = "Тахфиф аз ҳудуди иҷозатдодашуда берун аст."
+
+
+class BulkLimitExceeded(AppError):
+    code = ErrorCode.BULK_LIMIT_EXCEEDED
+    http_status = 422
+    default_message = "Ҳадди амалиёти оммавӣ гузашт."
+
+
+class ImportInvalidFile(AppError):
+    code = ErrorCode.IMPORT_INVALID_FILE
+    http_status = 400
+    default_message = "Файли воридот нодуруст аст."
+
+
+class ImportNotReady(AppError):
+    code = ErrorCode.IMPORT_NOT_READY
+    http_status = 409
+    default_message = "Воридот барои тасдиқ омода нест."

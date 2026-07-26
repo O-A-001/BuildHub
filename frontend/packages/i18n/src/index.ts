@@ -1,14 +1,35 @@
-// Minimal i18n for tg-TJ (default) and ru-RU. Error messages are keyed by the
-// backend error `code` (error.<code>) so backend text changes don't break the UI.
+// i18n барои се забон: tg (пешфарз), ru, en.
+//
+// Хатоҳо бо `code`-и backend калид мешаванд (`error.<code>`), то тағйири матни
+// backend UI-ро вайрон накунад. ҲАМАИ матнҳои корбар бояд аз ин ҷо гиранд —
+// дар компонентҳо матни сахткодшуда мамнӯъ аст.
+//
+// Ҳар се луғат бояд АЙНАН ҳамон маҷмӯи калидҳоро дошта бошанд; тест
+// (`i18n.test.ts`) инро месанҷад.
 
-export type Locale = "tg" | "ru";
-export const LOCALES: Locale[] = ["tg", "ru"];
+export type Locale = "tg" | "ru" | "en";
+export const LOCALES: Locale[] = ["tg", "ru", "en"];
 export const DEFAULT_LOCALE: Locale = "tg";
 
 type Dict = Record<string, string>;
 
+/**
+ * Ҳолатҳои кӯҳнаи backend -> ҳолати нав.
+ * (Модел `LEGACY_STATUS_ALIASES` дорад: `unavailable` -> `not_for_sale`.)
+ */
+const LEGACY_STATUS_ALIASES: Record<string, string> = { unavailable: "not_for_sale" };
+
+/**
+ * Тег барои `Intl`. Барои `tg` конвенсияи `ru-RU` истифода мешавад: ICU дар
+ * ҳама муҳитҳо маълумоти `tg-TJ` надорад, ва дар Тоҷикистон ҷудокунандаи
+ * ҳазорҳо фосила ва ҷудокунандаи касрӣ вергул аст — ҳамон тавре ки дар ru.
+ */
+const INTL_LOCALE: Record<Locale, string> = { tg: "ru-RU", ru: "ru-RU", en: "en-US" };
+
 const tg: Dict = {
   "app.title": "BuildHub",
+
+  // --- навигатсия ---
   "nav.dashboard": "Асосӣ",
   "nav.members": "Аъзоён",
   "nav.branches": "Филиалҳо",
@@ -17,24 +38,443 @@ const tg: Dict = {
   "nav.notifications": "Огоҳиномаҳо",
   "nav.settings": "Танзимот",
   "nav.security": "Амният",
+  "nav.projects": "Лоиҳаҳо",
+  "nav.buildings": "Биноҳо",
+  "nav.inventory": "Объектҳо",
+  "nav.units": "Воҳидҳо",
+  "nav.chessboard": "Ҷадвали шоҳмотӣ",
+  "nav.imports": "Воридот",
+  "nav.features": "Хусусиятҳо",
+  "nav.media": "Медиа",
+  "nav.documents": "Ҳуҷҷатҳо",
+  "nav.reports": "Ҳисоботҳо",
+  "nav.history": "Таърих",
+
+  // --- аутентификатсия ---
   "auth.login": "Ворид шудан",
   "auth.email": "Почтаи электронӣ",
   "auth.password": "Парол",
   "auth.selectCompany": "Ширкатро интихоб кунед",
   "auth.logout": "Баромад",
-  "common.loading": "Боркунӣ...",
+
+  // --- амалҳои умумӣ ---
   "common.save": "Нигоҳ доштан",
-  "error.invalid_credentials": "Почта ё парол нодуруст аст.",
-  "error.authentication_required": "Аутентификатсия лозим аст.",
-  "error.permission_denied": "Иҷозат дода нашуд.",
-  "error.company_required": "Ширкатро интихоб кунед.",
-  "error.rate_limited": "Хеле зиёд дархост; лутфан интизор шавед.",
+  "common.cancel": "Бекор кардан",
+  "common.create": "Сохтан",
+  "common.edit": "Таҳрир",
+  "common.delete": "Ҳазф",
+  "common.archive": "Ба бойгонӣ",
+  "common.restore": "Барқарор кардан",
+  "common.confirm": "Тасдиқ",
+  "common.back": "Бозгашт",
+  "common.search": "Ҷустуҷӯ",
+  "common.filter": "Филтр",
+  "common.clear": "Тоза кардан",
+  "common.loading": "Боркунӣ...",
+  "common.empty": "Маълумот нест",
+  "common.next": "Баъдӣ",
+  "common.previous": "Қаблӣ",
+  "common.page": "Саҳифа",
+  "common.of": "аз",
+  "common.showing": "Нишон дода шуд",
+  "common.yes": "Ҳа",
+  "common.no": "Не",
+  "common.all": "Ҳама",
+  "common.none": "Ҳеҷ",
+  "common.actions": "Амалҳо",
+  "common.close": "Пӯшидан",
+  "common.refresh": "Навсозӣ",
+  "common.reset": "Аз нав",
+  "common.apply": "Татбиқ",
+  "common.download": "Боргирӣ",
+  "common.upload": "Боркунӣ",
+  "common.select": "Интихоб кунед",
+  "common.required": "Ҳатмӣ",
+  "common.optional": "Ихтиёрӣ",
+  "common.total": "Ҳамагӣ",
+  "common.details": "Тафсилот",
+  "common.add": "Илова",
+  "common.remove": "Хориҷ кардан",
+  "common.view": "Дидан",
+  "common.export": "Содирот",
+  "common.preview": "Пешнамоиш",
+  "common.retry": "Такрор",
+  "common.saving": "Нигоҳ дошта истодааст...",
+  "common.deleting": "Ҳазф шуда истодааст...",
+  "common.noResults": "Натиҷа ёфт нашуд",
+  "common.unknownError": "Хатои номаълум",
+
+  // --- ҳолати объект ---
+  "status.draft": "Лоиҳа",
+  "status.available": "Дастрас",
+  "status.reserved": "Захира",
+  "status.booked": "Брон",
+  "status.sold": "Фурӯхта шуд",
+  "status.blocked": "Баста",
+  "status.not_for_sale": "Барои фурӯш нест",
+  "status.cancelled": "Бекоршуда",
+  "status.archived": "Дар бойгонӣ",
+
+  // --- ҳолати лоиҳа ---
+  "projectStatus.draft": "Лоиҳа",
+  "projectStatus.planned": "Ба нақша гирифташуда",
+  "projectStatus.active": "Фаъол",
+  "projectStatus.paused": "Таваққуф",
+  "projectStatus.completed": "Анҷомёфта",
+  "projectStatus.archived": "Дар бойгонӣ",
+  "projectStatus.cancelled": "Бекоршуда",
+
+  // --- навъи лоиҳа ---
+  "projectType.residential": "Истиқоматӣ",
+  "projectType.commercial": "Тиҷоратӣ",
+  "projectType.mixed_use": "Омехта",
+  "projectType.industrial": "Саноатӣ",
+  "projectType.renovation": "Таъмир",
+  "projectType.other": "Дигар",
+
+  // --- ҳолати бино ---
+  "buildingStatus.draft": "Лоиҳа",
+  "buildingStatus.planned": "Ба нақша гирифташуда",
+  "buildingStatus.under_construction": "Дар сохтмон",
+  "buildingStatus.completed": "Сохта шуд",
+  "buildingStatus.commissioned": "Ба истифода дода шуд",
+  "buildingStatus.paused": "Таваққуф",
+  "buildingStatus.archived": "Дар бойгонӣ",
+  "buildingStatus.cancelled": "Бекоршуда",
+
+  // --- навъи сохтмон ---
+  "constructionType.monolithic": "Монолитӣ",
+  "constructionType.brick": "Хиштӣ",
+  "constructionType.panel": "Панелӣ",
+  "constructionType.frame": "Каркасӣ",
+  "constructionType.mixed": "Омехта",
+  "constructionType.other": "Дигар",
+
+  // --- навъи ошёна ---
+  "floorType.basement": "Таҳхона",
+  "floorType.parking": "Таваққуфгоҳ",
+  "floorType.technical": "Техникӣ",
+  "floorType.ground": "Ошёнаи замин",
+  "floorType.residential": "Истиқоматӣ",
+  "floorType.commercial": "Тиҷоратӣ",
+  "floorType.penthouse": "Пентхаус",
+  "floorType.roof": "Бом",
+  "floorType.other": "Дигар",
+
+  // --- категорияи навъи объект ---
+  "unitCategory.residential": "Истиқоматӣ",
+  "unitCategory.commercial": "Тиҷоратӣ",
+  "unitCategory.parking": "Таваққуфгоҳ",
+  "unitCategory.storage": "Анбор",
+  "unitCategory.technical": "Техникӣ",
+  "unitCategory.land": "Замин",
+  "unitCategory.other": "Дигар",
+
+  // --- ороиш (отделка) ---
+  "finishing.none": "Бе ороиш",
+  "finishing.rough": "Ороиши дағал",
+  "finishing.pre_finished": "Пеш аз ороиш",
+  "finishing.finished": "Ороишшуда",
+  "finishing.turnkey": "Калид ба даст",
+  "finishing.designer": "Ороиши дизайнерӣ",
+
+  // --- ҳолати техникӣ ---
+  "condition.under_construction": "Дар сохтмон",
+  "condition.new": "Нав",
+  "condition.good": "Хуб",
+  "condition.needs_repair": "Таъмир лозим",
+
+  // --- манзара ---
+  "viewType.street": "Ба кӯча",
+  "viewType.courtyard": "Ба ҳавлӣ",
+  "viewType.park": "Ба боғ",
+  "viewType.mountain": "Ба кӯҳ",
+  "viewType.river": "Ба дарё",
+  "viewType.city": "Ба шаҳр",
+  "viewType.mixed": "Омехта",
+
+  // --- навъи тахфиф ---
+  "discount.none": "Бе тахфиф",
+  "discount.percent": "Фоизӣ",
+  "discount.fixed": "Маблағи собит",
+
+  // --- масоҳати нархгузорӣ ---
+  "pricingArea.total": "Масоҳати умумӣ",
+  "pricingArea.living": "Масоҳати зист",
+  "pricingArea.weighted": "Масоҳати вазндор",
+
+  // --- навъи медиаи объект ---
+  "mediaKind.photo": "Сурат",
+  "mediaKind.render": "Рендер",
+  "mediaKind.floorplan": "Нақшаи ошёна",
+  "mediaKind.panorama": "Панорама",
+  "mediaKind.video": "Видео",
+  "mediaKind.other": "Дигар",
+
+  // --- навъи медиаи лоиҳа/бино ---
+  "attachmentKind.cover": "Сурати асосӣ",
+  "attachmentKind.gallery": "Галерея",
+  "attachmentKind.rendering": "Рендер",
+  "attachmentKind.floor_plan": "Нақшаи ошёна",
+  "attachmentKind.master_plan": "Мастер-план",
+  "attachmentKind.construction_photo": "Сурати сохтмон",
+  "attachmentKind.video": "Видео",
+  "attachmentKind.panorama": "Панорама",
+  "attachmentKind.other": "Дигар",
+
+  // --- навъи ҳуҷҷати объект ---
+  "docType.contract": "Шартнома",
+  "docType.plan": "Нақша",
+  "docType.passport": "Паспорт",
+  "docType.certificate": "Сертификат",
+  "docType.legal": "Ҳуқуқӣ",
+  "docType.other": "Дигар",
+
+  // --- навъи ҳуҷҷати лоиҳа/бино ---
+  "attachmentDocType.project_plan": "Нақшаи лоиҳа",
+  "attachmentDocType.building_permit": "Иҷозати сохтмон",
+  "attachmentDocType.cadastral": "Ҳуҷҷати кадастрӣ",
+  "attachmentDocType.technical_passport": "Паспорти техникӣ",
+  "attachmentDocType.floor_plan": "Нақшаи ошёна",
+  "attachmentDocType.contract_template": "Шаблони шартнома",
+  "attachmentDocType.sales_brochure": "Буклети фурӯш",
+  "attachmentDocType.certificate": "Сертификат",
+  "attachmentDocType.legal": "Ҳуқуқӣ",
+  "attachmentDocType.other": "Дигар",
+
+  // --- манбаи тағйирот дар таърих ---
+  "source.manual": "Дастӣ",
+  "source.bulk_update": "Тағйири оммавӣ",
+  "source.import": "Воридот",
+  "source.campaign": "Кампания",
+  "source.market_adjustment": "Танзими бозор",
+  "source.correction": "Ислоҳ",
+  "source.system": "Система",
+  "source.reverse_sale": "Бекор кардани фурӯш",
+
+  // --- навъи қимати хусусият ---
+  "valueType.boolean": "Ҳа/Не",
+  "valueType.text": "Матн",
+  "valueType.integer": "Адади бутун",
+  "valueType.decimal": "Адади касрӣ",
+  "valueType.choice": "Интихоб",
+
+  // --- ҳолати воридот ---
+  "importStatus.pending": "Дар навбат",
+  "importStatus.validated": "Тафтишшуда",
+  "importStatus.importing": "Дар ҷараён",
+  "importStatus.completed": "Анҷомёфта",
+  "importStatus.failed": "Хато",
+  "importStatus.cancelled": "Бекоршуда",
+
+  // --- амалҳо аз allowed-actions ---
+  "action.view": "Дидан",
+  "action.update": "Таҳрир",
+  "action.change_status": "Тағйири ҳолат",
+  "action.change_price": "Тағйири нарх",
+  "action.archive": "Ба бойгонӣ",
+  "action.restore": "Барқарор кардан",
+  "action.reverse_sale": "Бекор кардани фурӯш",
+  "action.reserve": "Захира кардан",
+  "action.book": "Брон кардан",
+  "action.block": "Бастан",
+
+  // --- номи майдонҳо ---
+  "field.name": "Ном",
+  "field.code": "Код",
+  "field.number": "Рақам",
+  "field.label": "Нишона",
+  "field.status": "Ҳолат",
+  "field.project": "Лоиҳа",
+  "field.building": "Бино",
+  "field.block": "Блок",
+  "field.entrance": "Даромадгоҳ",
+  "field.floor": "Ошёна",
+  "field.unitType": "Навъи объект",
+  "field.rooms": "Ҳуҷраҳо",
+  "field.bedrooms": "Хобгоҳҳо",
+  "field.bathrooms": "Ҳаммомҳо",
+  "field.balconies": "Балконҳо",
+  "field.floorNumber": "Рақами ошёна",
+  "field.totalArea": "Масоҳати умумӣ",
+  "field.livingArea": "Масоҳати зист",
+  "field.kitchenArea": "Масоҳати ошхона",
+  "field.balconyArea": "Масоҳати балкон",
+  "field.terraceArea": "Масоҳати террас",
+  "field.commercialArea": "Масоҳати тиҷоратӣ",
+  "field.weightedArea": "Масоҳати вазндор",
+  "field.landArea": "Масоҳати замин",
+  "field.ceilingHeight": "Баландии шифт",
+  "field.orientation": "Самт",
+  "field.view": "Манзара",
+  "field.currency": "Асъор",
+  "field.pricePerM2": "Нарх барои 1 м²",
+  "field.basePrice": "Нархи асосӣ",
+  "field.discountType": "Навъи тахфиф",
+  "field.discountValue": "Қимати тахфиф",
+  "field.discountAmount": "Маблағи тахфиф",
+  "field.finalPrice": "Нархи ниҳоӣ",
+  "field.currentPrice": "Нархи ҷорӣ",
+  "field.pricingAreaType": "Масоҳати нархгузорӣ",
+  "field.finishingType": "Ороиш",
+  "field.condition": "Ҳолати техникӣ",
+  "field.viewType": "Навъи манзара",
+  "field.isFurnished": "Бо мебел",
+  "field.isCorner": "Кунҷӣ",
+  "field.isDuplex": "Дуошёна",
+  "field.isAccessible": "Дастрас барои маъюбон",
+  "field.isFeatured": "Тавсияшуда",
+  "field.isPublic": "Дар каталоги оммавӣ",
+  "field.availabilityDate": "Санаи дастрасӣ",
+  "field.reservationExpiresAt": "Мӯҳлати захира",
+  "field.salesNote": "Эзоҳи фурӯш",
+  "field.blockedReason": "Сабаби бастан",
+  "field.priceLockedUntil": "Нарх қулф то",
+  "field.priceNote": "Эзоҳи нарх",
+  "field.internalCode": "Коди дохилӣ",
+  "field.cadastralNumber": "Рақами кадастрӣ",
+  "field.externalReference": "Истиноди берунӣ",
+  "field.city": "Шаҳр",
+  "field.address": "Суроға",
+  "field.description": "Тавсиф",
+  "field.reason": "Сабаб",
+  "field.createdAt": "Санаи сохтан",
+  "field.updatedAt": "Санаи навсозӣ",
+  "field.archivedAt": "Санаи бойгонӣ",
+  "field.sortOrder": "Тартиб",
+  "field.position": "Мавқеъ",
+  "field.isActive": "Фаъол",
+  "field.type": "Навъ",
+  "field.category": "Категория",
+  "field.title": "Сарлавҳа",
+  "field.file": "Файл",
+  "field.value": "Қимат",
+  "field.feature": "Хусусият",
+
+  // --- диалогҳо ---
+  "dialog.confirmTitle": "Тасдиқи амал",
+  "dialog.confirmDelete": "Дар ҳақиқат ҳазф кунем?",
+  "dialog.confirmArchive": "Дар ҳақиқат ба бойгонӣ барем?",
+  "dialog.confirmRestore": "Аз бойгонӣ барқарор кунем?",
+  "dialog.changeStatusTitle": "Тағйири ҳолат",
+  "dialog.changePriceTitle": "Тағйири нарх",
+  "dialog.reverseSaleTitle": "Бекор кардани фурӯш",
+  "dialog.createUnitTitle": "Объекти нав",
+  "dialog.editUnitTitle": "Таҳрири объект",
+  "dialog.createProjectTitle": "Лоиҳаи нав",
+  "dialog.editProjectTitle": "Таҳрири лоиҳа",
+  "dialog.createBuildingTitle": "Бинои нав",
+  "dialog.editBuildingTitle": "Таҳрири бино",
+  "dialog.importTitle": "Воридоти CSV/Excel",
+  "dialog.bulkCreateTitle": "Сохтани оммавӣ",
+  "dialog.bulkUpdateTitle": "Тағйири оммавӣ",
+  "dialog.featureTitle": "Хусусияти объект",
+  "dialog.uploadMediaTitle": "Боркунии медиа",
+  "dialog.uploadDocumentTitle": "Боркунии ҳуҷҷат",
+  "dialog.reasonLabel": "Сабаб",
+  "dialog.reasonRequired": "Барои ин амал сабаб ҳатмист.",
+  "dialog.newStatusLabel": "Ҳолати нав",
+  "dialog.newPriceLabel": "Нархи нав",
+  "dialog.discountLabel": "Тахфиф",
+  "dialog.unsavedChanges": "Тағйироти нигоҳ дошта нашуда мавҷуд аст.",
+
+  // --- паёмҳои муваффақият ---
+  "success.saved": "Нигоҳ дошта шуд.",
+  "success.created": "Сохта шуд.",
+  "success.updated": "Навсозӣ шуд.",
+  "success.deleted": "Ҳазф шуд.",
+  "success.archived": "Ба бойгонӣ бурда шуд.",
+  "success.restored": "Барқарор карда шуд.",
+  "success.statusChanged": "Ҳолат тағйир ёфт.",
+  "success.priceChanged": "Нарх тағйир ёфт.",
+  "success.saleReversed": "Фурӯш бекор карда шуд.",
+  "success.imported": "Воридот анҷом ёфт.",
+  "success.uploaded": "Файл бор карда шуд.",
+  "success.bulkCreated": "Объектҳо сохта шуданд.",
+  "success.bulkUpdated": "Объектҳо навсозӣ шуданд.",
+  "success.featureSaved": "Хусусият нигоҳ дошта шуд.",
+
+  // --- омори объектҳо ---
+  "inventory.units": "Объектҳо",
+  "inventory.available": "Дастрас",
+  "inventory.reserved": "Захира",
+  "inventory.sold": "Фурӯхта шуд",
+  "inventory.totalValue": "Арзиши умумӣ",
+  "inventory.totalArea": "Масоҳати умумӣ",
+  "inventory.sellThrough": "Фурӯш (%)",
+  "inventory.avgPricePerM2": "Нархи миёна барои 1 м²",
+
+  // --- воридот ---
+  "import.upload": "Файлро бор кунед",
+  "import.confirm": "Тасдиқи воридот",
+  "import.cancel": "Бекор кардани воридот",
+  "import.file": "Файл (CSV/XLSX)",
+  "import.status": "Ҳолати воридот",
+  "import.totalRows": "Ҳамагӣ сатрҳо",
+  "import.validRows": "Сатрҳои дуруст",
+  "import.errorRows": "Сатрҳои хатогӣ",
+  "import.createdRows": "Сохта шуд",
+  "import.headerErrors": "Хатоҳои сарлавҳа",
+
+  // --- хатоҳо (бо `code`-и backend) ---
   "error.validation_error": "Маълумот нодуруст аст.",
+  "error.parse_error": "Дархост хонда нашуд.",
+  "error.authentication_required": "Аутентификатсия лозим аст.",
+  "error.invalid_credentials": "Почта ё парол нодуруст аст.",
+  "error.account_inactive": "Ҳисоб фаъол нест.",
+  "error.permission_denied": "Иҷозат дода нашуд.",
+  "error.scope_denied": "Доираи дастрасӣ иҷозат намедиҳад.",
+  "error.company_required": "Ширкатро интихоб кунед.",
+  "error.company_inactive": "Ширкат фаъол нест.",
+  "error.membership_required": "Узвият дар ин ширкат лозим аст.",
+  "error.membership_inactive": "Узвият фаъол нест.",
+  "error.tenant_mismatch": "Ресурс ба ширкати дигар тааллуқ дорад.",
+  "error.not_found": "Ёфт нашуд.",
+  "error.method_not_allowed": "Ин амал дастгирӣ намешавад.",
+  "error.conflict": "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
+  "error.stale_version": "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
+  "error.expected_version_required": "Версияи интизорӣ фиристода нашуд. Саҳифаро нав кунед.",
+  "error.invalid_expected_version": "Версияи интизорӣ нодуруст аст.",
+  "error.immutable_record": "Сабт тағйирнопазир аст.",
+  "error.business_rule_violation": "Қоидаи бизнес вайрон шуд.",
+  "error.invalid_state_transition": "Ин тағйири ҳолат иҷозат дода намешавад.",
+  "error.invalid_status_transition": "Ин тағйири ҳолат иҷозат дода намешавад.",
+  "error.duplicate_unit": "Объект бо ин рақам аллакай вуҷуд дорад.",
+  "error.hierarchy_mismatch": "Иерархия мувофиқ нест.",
+  "error.cross_tenant_reference": "Истинод ба ширкати дигар иҷозат нест.",
+  "error.project_not_found": "Лоиҳа ёфт нашуд.",
+  "error.building_not_found": "Бино ёфт нашуд.",
+  "error.invalid_price": "Нарх нодуруст аст.",
+  "error.discount_out_of_range": "Тахфиф аз ҳудуди иҷозатдодашуда берун аст.",
+  "error.bulk_limit_exceeded": "Ҳадди амалиёти оммавӣ гузашт.",
+  "error.import_invalid_file": "Файли воридот нодуруст аст.",
+  "error.import_invalid_headers": "Сарлавҳаҳои файл нодурустанд.",
+  "error.import_not_ready": "Воридот барои тасдиқ омода нест.",
+  "error.import_already_confirmed": "Воридот аллакай тасдиқ шудааст.",
+  "error.media_upload_invalid": "Боркунии файл нодуруст аст.",
+  "error.file_not_found": "Файл ёфт нашуд.",
+  "error.file_access_denied": "Дастрасӣ ба файл манъ аст.",
+  "error.file_too_large": "Ҳаҷми файл аз ҳад зиёд аст.",
+  "error.file_type_not_allowed": "Ин навъи файл иҷозат дода намешавад.",
+  "error.unsupported_media_type": "Формати дархост дастгирӣ намешавад.",
+  "error.rate_limited": "Хеле зиёд дархост; лутфан интизор шавед.",
+  "error.rate_limit_exceeded": "Хеле зиёд дархост; лутфан интизор шавед.",
+  "error.mfa_required": "Тасдиқи дуқадама лозим аст.",
+  "error.otp_invalid": "Рамзи яквақта нодуруст аст.",
+  "error.otp_expired": "Мӯҳлати рамз гузашт.",
+  "error.otp_blocked": "Рамз баста шуд; баъдтар кӯшиш кунед.",
+  "error.otp_rate_limited": "Хеле зиёд кӯшиш; баъдтар такрор кунед.",
+  "error.token_refresh_reuse": "Сессия бекор шуд. Аз нав ворид шавед.",
+  "error.invitation_invalid": "Даъватнома нодуруст аст.",
+  "error.invitation_expired": "Мӯҳлати даъватнома гузашт.",
+  "error.service_unavailable": "Хизматрасонӣ дастнорас аст.",
+  "error.network_error": "Пайвасти шабака нест.",
   "error.internal_error": "Хатои дохилӣ.",
 };
 
 const ru: Dict = {
   "app.title": "BuildHub",
+
   "nav.dashboard": "Главная",
   "nav.members": "Сотрудники",
   "nav.branches": "Филиалы",
@@ -43,23 +483,830 @@ const ru: Dict = {
   "nav.notifications": "Уведомления",
   "nav.settings": "Настройки",
   "nav.security": "Безопасность",
+  "nav.projects": "Проекты",
+  "nav.buildings": "Здания",
+  "nav.inventory": "Объекты",
+  "nav.units": "Помещения",
+  "nav.chessboard": "Шахматка",
+  "nav.imports": "Импорт",
+  "nav.features": "Характеристики",
+  "nav.media": "Медиа",
+  "nav.documents": "Документы",
+  "nav.reports": "Отчёты",
+  "nav.history": "История",
+
   "auth.login": "Войти",
   "auth.email": "Эл. почта",
   "auth.password": "Пароль",
   "auth.selectCompany": "Выберите компанию",
   "auth.logout": "Выход",
-  "common.loading": "Загрузка...",
+
   "common.save": "Сохранить",
-  "error.invalid_credentials": "Неверная почта или пароль.",
-  "error.authentication_required": "Требуется аутентификация.",
-  "error.permission_denied": "Доступ запрещён.",
-  "error.company_required": "Выберите компанию.",
-  "error.rate_limited": "Слишком много запросов; подождите.",
+  "common.cancel": "Отмена",
+  "common.create": "Создать",
+  "common.edit": "Изменить",
+  "common.delete": "Удалить",
+  "common.archive": "В архив",
+  "common.restore": "Восстановить",
+  "common.confirm": "Подтвердить",
+  "common.back": "Назад",
+  "common.search": "Поиск",
+  "common.filter": "Фильтр",
+  "common.clear": "Очистить",
+  "common.loading": "Загрузка...",
+  "common.empty": "Нет данных",
+  "common.next": "Вперёд",
+  "common.previous": "Назад",
+  "common.page": "Страница",
+  "common.of": "из",
+  "common.showing": "Показано",
+  "common.yes": "Да",
+  "common.no": "Нет",
+  "common.all": "Все",
+  "common.none": "Нет",
+  "common.actions": "Действия",
+  "common.close": "Закрыть",
+  "common.refresh": "Обновить",
+  "common.reset": "Сбросить",
+  "common.apply": "Применить",
+  "common.download": "Скачать",
+  "common.upload": "Загрузить",
+  "common.select": "Выберите",
+  "common.required": "Обязательно",
+  "common.optional": "Необязательно",
+  "common.total": "Всего",
+  "common.details": "Подробности",
+  "common.add": "Добавить",
+  "common.remove": "Убрать",
+  "common.view": "Просмотр",
+  "common.export": "Экспорт",
+  "common.preview": "Предпросмотр",
+  "common.retry": "Повторить",
+  "common.saving": "Сохранение...",
+  "common.deleting": "Удаление...",
+  "common.noResults": "Ничего не найдено",
+  "common.unknownError": "Неизвестная ошибка",
+
+  "status.draft": "Черновик",
+  "status.available": "Свободен",
+  "status.reserved": "Резерв",
+  "status.booked": "Бронь",
+  "status.sold": "Продан",
+  "status.blocked": "Заблокирован",
+  "status.not_for_sale": "Не для продажи",
+  "status.cancelled": "Отменён",
+  "status.archived": "В архиве",
+
+  "projectStatus.draft": "Черновик",
+  "projectStatus.planned": "Запланирован",
+  "projectStatus.active": "Активный",
+  "projectStatus.paused": "Приостановлен",
+  "projectStatus.completed": "Завершён",
+  "projectStatus.archived": "В архиве",
+  "projectStatus.cancelled": "Отменён",
+
+  "projectType.residential": "Жилой",
+  "projectType.commercial": "Коммерческий",
+  "projectType.mixed_use": "Смешанный",
+  "projectType.industrial": "Промышленный",
+  "projectType.renovation": "Реновация",
+  "projectType.other": "Другое",
+
+  "buildingStatus.draft": "Черновик",
+  "buildingStatus.planned": "Запланировано",
+  "buildingStatus.under_construction": "Строится",
+  "buildingStatus.completed": "Построено",
+  "buildingStatus.commissioned": "Сдано в эксплуатацию",
+  "buildingStatus.paused": "Приостановлено",
+  "buildingStatus.archived": "В архиве",
+  "buildingStatus.cancelled": "Отменено",
+
+  "constructionType.monolithic": "Монолит",
+  "constructionType.brick": "Кирпич",
+  "constructionType.panel": "Панель",
+  "constructionType.frame": "Каркас",
+  "constructionType.mixed": "Смешанный",
+  "constructionType.other": "Другое",
+
+  "floorType.basement": "Подвал",
+  "floorType.parking": "Паркинг",
+  "floorType.technical": "Технический",
+  "floorType.ground": "Первый этаж",
+  "floorType.residential": "Жилой",
+  "floorType.commercial": "Коммерческий",
+  "floorType.penthouse": "Пентхаус",
+  "floorType.roof": "Кровля",
+  "floorType.other": "Другое",
+
+  "unitCategory.residential": "Жилое",
+  "unitCategory.commercial": "Коммерческое",
+  "unitCategory.parking": "Паркинг",
+  "unitCategory.storage": "Кладовая",
+  "unitCategory.technical": "Техническое",
+  "unitCategory.land": "Земля",
+  "unitCategory.other": "Другое",
+
+  "finishing.none": "Без отделки",
+  "finishing.rough": "Черновая отделка",
+  "finishing.pre_finished": "Предчистовая",
+  "finishing.finished": "С отделкой",
+  "finishing.turnkey": "Под ключ",
+  "finishing.designer": "Дизайнерская",
+
+  "condition.under_construction": "Строится",
+  "condition.new": "Новое",
+  "condition.good": "Хорошее",
+  "condition.needs_repair": "Требует ремонта",
+
+  "viewType.street": "На улицу",
+  "viewType.courtyard": "Во двор",
+  "viewType.park": "На парк",
+  "viewType.mountain": "На горы",
+  "viewType.river": "На реку",
+  "viewType.city": "На город",
+  "viewType.mixed": "Смешанный",
+
+  "discount.none": "Без скидки",
+  "discount.percent": "Процент",
+  "discount.fixed": "Фиксированная сумма",
+
+  "pricingArea.total": "Общая площадь",
+  "pricingArea.living": "Жилая площадь",
+  "pricingArea.weighted": "Взвешенная площадь",
+
+  "mediaKind.photo": "Фото",
+  "mediaKind.render": "Рендер",
+  "mediaKind.floorplan": "Планировка",
+  "mediaKind.panorama": "Панорама",
+  "mediaKind.video": "Видео",
+  "mediaKind.other": "Другое",
+
+  "attachmentKind.cover": "Обложка",
+  "attachmentKind.gallery": "Галерея",
+  "attachmentKind.rendering": "Рендер",
+  "attachmentKind.floor_plan": "Планировка",
+  "attachmentKind.master_plan": "Мастер-план",
+  "attachmentKind.construction_photo": "Фото стройки",
+  "attachmentKind.video": "Видео",
+  "attachmentKind.panorama": "Панорама",
+  "attachmentKind.other": "Другое",
+
+  "docType.contract": "Договор",
+  "docType.plan": "План",
+  "docType.passport": "Паспорт",
+  "docType.certificate": "Сертификат",
+  "docType.legal": "Юридический",
+  "docType.other": "Другое",
+
+  "attachmentDocType.project_plan": "План проекта",
+  "attachmentDocType.building_permit": "Разрешение на строительство",
+  "attachmentDocType.cadastral": "Кадастровый документ",
+  "attachmentDocType.technical_passport": "Технический паспорт",
+  "attachmentDocType.floor_plan": "Поэтажный план",
+  "attachmentDocType.contract_template": "Шаблон договора",
+  "attachmentDocType.sales_brochure": "Буклет продаж",
+  "attachmentDocType.certificate": "Сертификат",
+  "attachmentDocType.legal": "Юридический",
+  "attachmentDocType.other": "Другое",
+
+  "source.manual": "Вручную",
+  "source.bulk_update": "Массовое изменение",
+  "source.import": "Импорт",
+  "source.campaign": "Кампания",
+  "source.market_adjustment": "Корректировка рынка",
+  "source.correction": "Исправление",
+  "source.system": "Система",
+  "source.reverse_sale": "Отмена продажи",
+
+  "valueType.boolean": "Да/Нет",
+  "valueType.text": "Текст",
+  "valueType.integer": "Целое число",
+  "valueType.decimal": "Дробное число",
+  "valueType.choice": "Выбор",
+
+  "importStatus.pending": "В очереди",
+  "importStatus.validated": "Проверен",
+  "importStatus.importing": "Импортируется",
+  "importStatus.completed": "Завершён",
+  "importStatus.failed": "Ошибка",
+  "importStatus.cancelled": "Отменён",
+
+  "action.view": "Просмотр",
+  "action.update": "Изменить",
+  "action.change_status": "Изменить статус",
+  "action.change_price": "Изменить цену",
+  "action.archive": "В архив",
+  "action.restore": "Восстановить",
+  "action.reverse_sale": "Отменить продажу",
+  "action.reserve": "Зарезервировать",
+  "action.book": "Забронировать",
+  "action.block": "Заблокировать",
+
+  "field.name": "Название",
+  "field.code": "Код",
+  "field.number": "Номер",
+  "field.label": "Метка",
+  "field.status": "Статус",
+  "field.project": "Проект",
+  "field.building": "Здание",
+  "field.block": "Блок",
+  "field.entrance": "Подъезд",
+  "field.floor": "Этаж",
+  "field.unitType": "Тип объекта",
+  "field.rooms": "Комнаты",
+  "field.bedrooms": "Спальни",
+  "field.bathrooms": "Санузлы",
+  "field.balconies": "Балконы",
+  "field.floorNumber": "Номер этажа",
+  "field.totalArea": "Общая площадь",
+  "field.livingArea": "Жилая площадь",
+  "field.kitchenArea": "Площадь кухни",
+  "field.balconyArea": "Площадь балкона",
+  "field.terraceArea": "Площадь террасы",
+  "field.commercialArea": "Коммерческая площадь",
+  "field.weightedArea": "Взвешенная площадь",
+  "field.landArea": "Площадь участка",
+  "field.ceilingHeight": "Высота потолка",
+  "field.orientation": "Ориентация",
+  "field.view": "Вид",
+  "field.currency": "Валюта",
+  "field.pricePerM2": "Цена за 1 м²",
+  "field.basePrice": "Базовая цена",
+  "field.discountType": "Тип скидки",
+  "field.discountValue": "Значение скидки",
+  "field.discountAmount": "Сумма скидки",
+  "field.finalPrice": "Итоговая цена",
+  "field.currentPrice": "Текущая цена",
+  "field.pricingAreaType": "Площадь для расчёта",
+  "field.finishingType": "Отделка",
+  "field.condition": "Состояние",
+  "field.viewType": "Тип вида",
+  "field.isFurnished": "С мебелью",
+  "field.isCorner": "Угловая",
+  "field.isDuplex": "Двухуровневая",
+  "field.isAccessible": "Доступная среда",
+  "field.isFeatured": "Рекомендуемая",
+  "field.isPublic": "В публичном каталоге",
+  "field.availabilityDate": "Дата доступности",
+  "field.reservationExpiresAt": "Резерв действует до",
+  "field.salesNote": "Заметка продаж",
+  "field.blockedReason": "Причина блокировки",
+  "field.priceLockedUntil": "Цена зафиксирована до",
+  "field.priceNote": "Заметка к цене",
+  "field.internalCode": "Внутренний код",
+  "field.cadastralNumber": "Кадастровый номер",
+  "field.externalReference": "Внешняя ссылка",
+  "field.city": "Город",
+  "field.address": "Адрес",
+  "field.description": "Описание",
+  "field.reason": "Причина",
+  "field.createdAt": "Создано",
+  "field.updatedAt": "Обновлено",
+  "field.archivedAt": "Архивировано",
+  "field.sortOrder": "Порядок",
+  "field.position": "Позиция",
+  "field.isActive": "Активно",
+  "field.type": "Тип",
+  "field.category": "Категория",
+  "field.title": "Заголовок",
+  "field.file": "Файл",
+  "field.value": "Значение",
+  "field.feature": "Характеристика",
+
+  "dialog.confirmTitle": "Подтверждение",
+  "dialog.confirmDelete": "Действительно удалить?",
+  "dialog.confirmArchive": "Действительно отправить в архив?",
+  "dialog.confirmRestore": "Восстановить из архива?",
+  "dialog.changeStatusTitle": "Изменение статуса",
+  "dialog.changePriceTitle": "Изменение цены",
+  "dialog.reverseSaleTitle": "Отмена продажи",
+  "dialog.createUnitTitle": "Новый объект",
+  "dialog.editUnitTitle": "Редактирование объекта",
+  "dialog.createProjectTitle": "Новый проект",
+  "dialog.editProjectTitle": "Редактирование проекта",
+  "dialog.createBuildingTitle": "Новое здание",
+  "dialog.editBuildingTitle": "Редактирование здания",
+  "dialog.importTitle": "Импорт CSV/Excel",
+  "dialog.bulkCreateTitle": "Массовое создание",
+  "dialog.bulkUpdateTitle": "Массовое изменение",
+  "dialog.featureTitle": "Характеристика объекта",
+  "dialog.uploadMediaTitle": "Загрузка медиа",
+  "dialog.uploadDocumentTitle": "Загрузка документа",
+  "dialog.reasonLabel": "Причина",
+  "dialog.reasonRequired": "Для этого действия требуется причина.",
+  "dialog.newStatusLabel": "Новый статус",
+  "dialog.newPriceLabel": "Новая цена",
+  "dialog.discountLabel": "Скидка",
+  "dialog.unsavedChanges": "Есть несохранённые изменения.",
+
+  "success.saved": "Сохранено.",
+  "success.created": "Создано.",
+  "success.updated": "Обновлено.",
+  "success.deleted": "Удалено.",
+  "success.archived": "Отправлено в архив.",
+  "success.restored": "Восстановлено.",
+  "success.statusChanged": "Статус изменён.",
+  "success.priceChanged": "Цена изменена.",
+  "success.saleReversed": "Продажа отменена.",
+  "success.imported": "Импорт завершён.",
+  "success.uploaded": "Файл загружен.",
+  "success.bulkCreated": "Объекты созданы.",
+  "success.bulkUpdated": "Объекты обновлены.",
+  "success.featureSaved": "Характеристика сохранена.",
+
+  "inventory.units": "Объекты",
+  "inventory.available": "Свободно",
+  "inventory.reserved": "Резерв",
+  "inventory.sold": "Продано",
+  "inventory.totalValue": "Общая стоимость",
+  "inventory.totalArea": "Общая площадь",
+  "inventory.sellThrough": "Продажи (%)",
+  "inventory.avgPricePerM2": "Средняя цена за 1 м²",
+
+  "import.upload": "Загрузите файл",
+  "import.confirm": "Подтвердить импорт",
+  "import.cancel": "Отменить импорт",
+  "import.file": "Файл (CSV/XLSX)",
+  "import.status": "Статус импорта",
+  "import.totalRows": "Всего строк",
+  "import.validRows": "Корректных строк",
+  "import.errorRows": "Строк с ошибками",
+  "import.createdRows": "Создано",
+  "import.headerErrors": "Ошибки заголовков",
+
   "error.validation_error": "Неверные данные.",
+  "error.parse_error": "Не удалось прочитать запрос.",
+  "error.authentication_required": "Требуется аутентификация.",
+  "error.invalid_credentials": "Неверная почта или пароль.",
+  "error.account_inactive": "Учётная запись неактивна.",
+  "error.permission_denied": "Доступ запрещён.",
+  "error.scope_denied": "Область доступа не позволяет.",
+  "error.company_required": "Выберите компанию.",
+  "error.company_inactive": "Компания неактивна.",
+  "error.membership_required": "Требуется членство в компании.",
+  "error.membership_inactive": "Членство неактивно.",
+  "error.tenant_mismatch": "Ресурс принадлежит другой компании.",
+  "error.not_found": "Не найдено.",
+  "error.method_not_allowed": "Действие не поддерживается.",
+  "error.conflict": "Запись изменена другим пользователем. Обновите страницу.",
+  "error.stale_version": "Запись изменена другим пользователем. Обновите страницу.",
+  "error.expected_version_required": "Не передана ожидаемая версия. Обновите страницу.",
+  "error.invalid_expected_version": "Некорректная ожидаемая версия.",
+  "error.immutable_record": "Запись неизменяема.",
+  "error.business_rule_violation": "Нарушено бизнес-правило.",
+  "error.invalid_state_transition": "Такой переход статуса запрещён.",
+  "error.invalid_status_transition": "Такой переход статуса запрещён.",
+  "error.duplicate_unit": "Объект с таким номером уже существует.",
+  "error.hierarchy_mismatch": "Несоответствие иерархии.",
+  "error.cross_tenant_reference": "Ссылка на другую компанию запрещена.",
+  "error.project_not_found": "Проект не найден.",
+  "error.building_not_found": "Здание не найдено.",
+  "error.invalid_price": "Некорректная цена.",
+  "error.discount_out_of_range": "Скидка вне допустимого диапазона.",
+  "error.bulk_limit_exceeded": "Превышен лимит массовой операции.",
+  "error.import_invalid_file": "Некорректный файл импорта.",
+  "error.import_invalid_headers": "Некорректные заголовки файла.",
+  "error.import_not_ready": "Импорт не готов к подтверждению.",
+  "error.import_already_confirmed": "Импорт уже подтверждён.",
+  "error.media_upload_invalid": "Некорректная загрузка файла.",
+  "error.file_not_found": "Файл не найден.",
+  "error.file_access_denied": "Доступ к файлу запрещён.",
+  "error.file_too_large": "Файл слишком большой.",
+  "error.file_type_not_allowed": "Такой тип файла запрещён.",
+  "error.unsupported_media_type": "Формат запроса не поддерживается.",
+  "error.rate_limited": "Слишком много запросов; подождите.",
+  "error.rate_limit_exceeded": "Слишком много запросов; подождите.",
+  "error.mfa_required": "Требуется двухфакторное подтверждение.",
+  "error.otp_invalid": "Неверный одноразовый код.",
+  "error.otp_expired": "Срок действия кода истёк.",
+  "error.otp_blocked": "Код заблокирован; попробуйте позже.",
+  "error.otp_rate_limited": "Слишком много попыток; повторите позже.",
+  "error.token_refresh_reuse": "Сессия аннулирована. Войдите заново.",
+  "error.invitation_invalid": "Приглашение недействительно.",
+  "error.invitation_expired": "Срок приглашения истёк.",
+  "error.service_unavailable": "Сервис недоступен.",
+  "error.network_error": "Нет соединения с сетью.",
   "error.internal_error": "Внутренняя ошибка.",
 };
 
-const DICTS: Record<Locale, Dict> = { tg, ru };
+const en: Dict = {
+  "app.title": "BuildHub",
+
+  "nav.dashboard": "Dashboard",
+  "nav.members": "Members",
+  "nav.branches": "Branches",
+  "nav.roles": "Roles",
+  "nav.audit": "Audit",
+  "nav.notifications": "Notifications",
+  "nav.settings": "Settings",
+  "nav.security": "Security",
+  "nav.projects": "Projects",
+  "nav.buildings": "Buildings",
+  "nav.inventory": "Inventory",
+  "nav.units": "Units",
+  "nav.chessboard": "Chessboard",
+  "nav.imports": "Imports",
+  "nav.features": "Features",
+  "nav.media": "Media",
+  "nav.documents": "Documents",
+  "nav.reports": "Reports",
+  "nav.history": "History",
+
+  "auth.login": "Sign in",
+  "auth.email": "Email",
+  "auth.password": "Password",
+  "auth.selectCompany": "Select a company",
+  "auth.logout": "Sign out",
+
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "common.create": "Create",
+  "common.edit": "Edit",
+  "common.delete": "Delete",
+  "common.archive": "Archive",
+  "common.restore": "Restore",
+  "common.confirm": "Confirm",
+  "common.back": "Back",
+  "common.search": "Search",
+  "common.filter": "Filter",
+  "common.clear": "Clear",
+  "common.loading": "Loading...",
+  "common.empty": "No data",
+  "common.next": "Next",
+  "common.previous": "Previous",
+  "common.page": "Page",
+  "common.of": "of",
+  "common.showing": "Showing",
+  "common.yes": "Yes",
+  "common.no": "No",
+  "common.all": "All",
+  "common.none": "None",
+  "common.actions": "Actions",
+  "common.close": "Close",
+  "common.refresh": "Refresh",
+  "common.reset": "Reset",
+  "common.apply": "Apply",
+  "common.download": "Download",
+  "common.upload": "Upload",
+  "common.select": "Select",
+  "common.required": "Required",
+  "common.optional": "Optional",
+  "common.total": "Total",
+  "common.details": "Details",
+  "common.add": "Add",
+  "common.remove": "Remove",
+  "common.view": "View",
+  "common.export": "Export",
+  "common.preview": "Preview",
+  "common.retry": "Retry",
+  "common.saving": "Saving...",
+  "common.deleting": "Deleting...",
+  "common.noResults": "No results found",
+  "common.unknownError": "Unknown error",
+
+  "status.draft": "Draft",
+  "status.available": "Available",
+  "status.reserved": "Reserved",
+  "status.booked": "Booked",
+  "status.sold": "Sold",
+  "status.blocked": "Blocked",
+  "status.not_for_sale": "Not for sale",
+  "status.cancelled": "Cancelled",
+  "status.archived": "Archived",
+
+  "projectStatus.draft": "Draft",
+  "projectStatus.planned": "Planned",
+  "projectStatus.active": "Active",
+  "projectStatus.paused": "Paused",
+  "projectStatus.completed": "Completed",
+  "projectStatus.archived": "Archived",
+  "projectStatus.cancelled": "Cancelled",
+
+  "projectType.residential": "Residential",
+  "projectType.commercial": "Commercial",
+  "projectType.mixed_use": "Mixed use",
+  "projectType.industrial": "Industrial",
+  "projectType.renovation": "Renovation",
+  "projectType.other": "Other",
+
+  "buildingStatus.draft": "Draft",
+  "buildingStatus.planned": "Planned",
+  "buildingStatus.under_construction": "Under construction",
+  "buildingStatus.completed": "Completed",
+  "buildingStatus.commissioned": "Commissioned",
+  "buildingStatus.paused": "Paused",
+  "buildingStatus.archived": "Archived",
+  "buildingStatus.cancelled": "Cancelled",
+
+  "constructionType.monolithic": "Monolithic",
+  "constructionType.brick": "Brick",
+  "constructionType.panel": "Panel",
+  "constructionType.frame": "Frame",
+  "constructionType.mixed": "Mixed",
+  "constructionType.other": "Other",
+
+  "floorType.basement": "Basement",
+  "floorType.parking": "Parking",
+  "floorType.technical": "Technical",
+  "floorType.ground": "Ground floor",
+  "floorType.residential": "Residential",
+  "floorType.commercial": "Commercial",
+  "floorType.penthouse": "Penthouse",
+  "floorType.roof": "Roof",
+  "floorType.other": "Other",
+
+  "unitCategory.residential": "Residential",
+  "unitCategory.commercial": "Commercial",
+  "unitCategory.parking": "Parking",
+  "unitCategory.storage": "Storage",
+  "unitCategory.technical": "Technical",
+  "unitCategory.land": "Land",
+  "unitCategory.other": "Other",
+
+  "finishing.none": "No finishing",
+  "finishing.rough": "Rough finishing",
+  "finishing.pre_finished": "Pre-finished",
+  "finishing.finished": "Finished",
+  "finishing.turnkey": "Turnkey",
+  "finishing.designer": "Designer",
+
+  "condition.under_construction": "Under construction",
+  "condition.new": "New",
+  "condition.good": "Good",
+  "condition.needs_repair": "Needs repair",
+
+  "viewType.street": "Street view",
+  "viewType.courtyard": "Courtyard view",
+  "viewType.park": "Park view",
+  "viewType.mountain": "Mountain view",
+  "viewType.river": "River view",
+  "viewType.city": "City view",
+  "viewType.mixed": "Mixed view",
+
+  "discount.none": "No discount",
+  "discount.percent": "Percent",
+  "discount.fixed": "Fixed amount",
+
+  "pricingArea.total": "Total area",
+  "pricingArea.living": "Living area",
+  "pricingArea.weighted": "Weighted area",
+
+  "mediaKind.photo": "Photo",
+  "mediaKind.render": "Render",
+  "mediaKind.floorplan": "Floor plan",
+  "mediaKind.panorama": "Panorama",
+  "mediaKind.video": "Video",
+  "mediaKind.other": "Other",
+
+  "attachmentKind.cover": "Cover",
+  "attachmentKind.gallery": "Gallery",
+  "attachmentKind.rendering": "Rendering",
+  "attachmentKind.floor_plan": "Floor plan",
+  "attachmentKind.master_plan": "Master plan",
+  "attachmentKind.construction_photo": "Construction photo",
+  "attachmentKind.video": "Video",
+  "attachmentKind.panorama": "Panorama",
+  "attachmentKind.other": "Other",
+
+  "docType.contract": "Contract",
+  "docType.plan": "Plan",
+  "docType.passport": "Passport",
+  "docType.certificate": "Certificate",
+  "docType.legal": "Legal",
+  "docType.other": "Other",
+
+  "attachmentDocType.project_plan": "Project plan",
+  "attachmentDocType.building_permit": "Building permit",
+  "attachmentDocType.cadastral": "Cadastral document",
+  "attachmentDocType.technical_passport": "Technical passport",
+  "attachmentDocType.floor_plan": "Floor plan",
+  "attachmentDocType.contract_template": "Contract template",
+  "attachmentDocType.sales_brochure": "Sales brochure",
+  "attachmentDocType.certificate": "Certificate",
+  "attachmentDocType.legal": "Legal",
+  "attachmentDocType.other": "Other",
+
+  "source.manual": "Manual",
+  "source.bulk_update": "Bulk update",
+  "source.import": "Import",
+  "source.campaign": "Campaign",
+  "source.market_adjustment": "Market adjustment",
+  "source.correction": "Correction",
+  "source.system": "System",
+  "source.reverse_sale": "Reverse sale",
+
+  "valueType.boolean": "Yes/No",
+  "valueType.text": "Text",
+  "valueType.integer": "Integer",
+  "valueType.decimal": "Decimal",
+  "valueType.choice": "Choice",
+
+  "importStatus.pending": "Pending",
+  "importStatus.validated": "Validated",
+  "importStatus.importing": "Importing",
+  "importStatus.completed": "Completed",
+  "importStatus.failed": "Failed",
+  "importStatus.cancelled": "Cancelled",
+
+  "action.view": "View",
+  "action.update": "Edit",
+  "action.change_status": "Change status",
+  "action.change_price": "Change price",
+  "action.archive": "Archive",
+  "action.restore": "Restore",
+  "action.reverse_sale": "Reverse sale",
+  "action.reserve": "Reserve",
+  "action.book": "Book",
+  "action.block": "Block",
+
+  "field.name": "Name",
+  "field.code": "Code",
+  "field.number": "Number",
+  "field.label": "Label",
+  "field.status": "Status",
+  "field.project": "Project",
+  "field.building": "Building",
+  "field.block": "Block",
+  "field.entrance": "Entrance",
+  "field.floor": "Floor",
+  "field.unitType": "Unit type",
+  "field.rooms": "Rooms",
+  "field.bedrooms": "Bedrooms",
+  "field.bathrooms": "Bathrooms",
+  "field.balconies": "Balconies",
+  "field.floorNumber": "Floor number",
+  "field.totalArea": "Total area",
+  "field.livingArea": "Living area",
+  "field.kitchenArea": "Kitchen area",
+  "field.balconyArea": "Balcony area",
+  "field.terraceArea": "Terrace area",
+  "field.commercialArea": "Commercial area",
+  "field.weightedArea": "Weighted area",
+  "field.landArea": "Land area",
+  "field.ceilingHeight": "Ceiling height",
+  "field.orientation": "Orientation",
+  "field.view": "View",
+  "field.currency": "Currency",
+  "field.pricePerM2": "Price per m²",
+  "field.basePrice": "Base price",
+  "field.discountType": "Discount type",
+  "field.discountValue": "Discount value",
+  "field.discountAmount": "Discount amount",
+  "field.finalPrice": "Final price",
+  "field.currentPrice": "Current price",
+  "field.pricingAreaType": "Pricing area",
+  "field.finishingType": "Finishing",
+  "field.condition": "Condition",
+  "field.viewType": "View type",
+  "field.isFurnished": "Furnished",
+  "field.isCorner": "Corner",
+  "field.isDuplex": "Duplex",
+  "field.isAccessible": "Accessible",
+  "field.isFeatured": "Featured",
+  "field.isPublic": "In public catalog",
+  "field.availabilityDate": "Availability date",
+  "field.reservationExpiresAt": "Reservation expires",
+  "field.salesNote": "Sales note",
+  "field.blockedReason": "Blocking reason",
+  "field.priceLockedUntil": "Price locked until",
+  "field.priceNote": "Price note",
+  "field.internalCode": "Internal code",
+  "field.cadastralNumber": "Cadastral number",
+  "field.externalReference": "External reference",
+  "field.city": "City",
+  "field.address": "Address",
+  "field.description": "Description",
+  "field.reason": "Reason",
+  "field.createdAt": "Created at",
+  "field.updatedAt": "Updated at",
+  "field.archivedAt": "Archived at",
+  "field.sortOrder": "Sort order",
+  "field.position": "Position",
+  "field.isActive": "Active",
+  "field.type": "Type",
+  "field.category": "Category",
+  "field.title": "Title",
+  "field.file": "File",
+  "field.value": "Value",
+  "field.feature": "Feature",
+
+  "dialog.confirmTitle": "Confirm action",
+  "dialog.confirmDelete": "Really delete this?",
+  "dialog.confirmArchive": "Really move to archive?",
+  "dialog.confirmRestore": "Restore from archive?",
+  "dialog.changeStatusTitle": "Change status",
+  "dialog.changePriceTitle": "Change price",
+  "dialog.reverseSaleTitle": "Reverse sale",
+  "dialog.createUnitTitle": "New unit",
+  "dialog.editUnitTitle": "Edit unit",
+  "dialog.createProjectTitle": "New project",
+  "dialog.editProjectTitle": "Edit project",
+  "dialog.createBuildingTitle": "New building",
+  "dialog.editBuildingTitle": "Edit building",
+  "dialog.importTitle": "CSV/Excel import",
+  "dialog.bulkCreateTitle": "Bulk create",
+  "dialog.bulkUpdateTitle": "Bulk update",
+  "dialog.featureTitle": "Unit feature",
+  "dialog.uploadMediaTitle": "Upload media",
+  "dialog.uploadDocumentTitle": "Upload document",
+  "dialog.reasonLabel": "Reason",
+  "dialog.reasonRequired": "This action requires a reason.",
+  "dialog.newStatusLabel": "New status",
+  "dialog.newPriceLabel": "New price",
+  "dialog.discountLabel": "Discount",
+  "dialog.unsavedChanges": "You have unsaved changes.",
+
+  "success.saved": "Saved.",
+  "success.created": "Created.",
+  "success.updated": "Updated.",
+  "success.deleted": "Deleted.",
+  "success.archived": "Moved to archive.",
+  "success.restored": "Restored.",
+  "success.statusChanged": "Status changed.",
+  "success.priceChanged": "Price changed.",
+  "success.saleReversed": "Sale reversed.",
+  "success.imported": "Import completed.",
+  "success.uploaded": "File uploaded.",
+  "success.bulkCreated": "Units created.",
+  "success.bulkUpdated": "Units updated.",
+  "success.featureSaved": "Feature saved.",
+
+  "inventory.units": "Units",
+  "inventory.available": "Available",
+  "inventory.reserved": "Reserved",
+  "inventory.sold": "Sold",
+  "inventory.totalValue": "Total value",
+  "inventory.totalArea": "Total area",
+  "inventory.sellThrough": "Sell-through (%)",
+  "inventory.avgPricePerM2": "Average price per m²",
+
+  "import.upload": "Upload a file",
+  "import.confirm": "Confirm import",
+  "import.cancel": "Cancel import",
+  "import.file": "File (CSV/XLSX)",
+  "import.status": "Import status",
+  "import.totalRows": "Total rows",
+  "import.validRows": "Valid rows",
+  "import.errorRows": "Rows with errors",
+  "import.createdRows": "Created",
+  "import.headerErrors": "Header errors",
+
+  "error.validation_error": "Invalid data.",
+  "error.parse_error": "The request could not be read.",
+  "error.authentication_required": "Authentication required.",
+  "error.invalid_credentials": "Invalid email or password.",
+  "error.account_inactive": "The account is inactive.",
+  "error.permission_denied": "Permission denied.",
+  "error.scope_denied": "Your access scope does not allow this.",
+  "error.company_required": "Select a company.",
+  "error.company_inactive": "The company is inactive.",
+  "error.membership_required": "Membership in this company is required.",
+  "error.membership_inactive": "The membership is inactive.",
+  "error.tenant_mismatch": "The resource belongs to another company.",
+  "error.not_found": "Not found.",
+  "error.method_not_allowed": "This action is not supported.",
+  "error.conflict": "The record was changed by another user. Refresh the page.",
+  "error.stale_version": "The record was changed by another user. Refresh the page.",
+  "error.expected_version_required": "The expected version was not sent. Refresh the page.",
+  "error.invalid_expected_version": "The expected version is invalid.",
+  "error.immutable_record": "The record is immutable.",
+  "error.business_rule_violation": "A business rule was violated.",
+  "error.invalid_state_transition": "This status transition is not allowed.",
+  "error.invalid_status_transition": "This status transition is not allowed.",
+  "error.duplicate_unit": "A unit with this number already exists.",
+  "error.hierarchy_mismatch": "The hierarchy does not match.",
+  "error.cross_tenant_reference": "References to another company are not allowed.",
+  "error.project_not_found": "Project not found.",
+  "error.building_not_found": "Building not found.",
+  "error.invalid_price": "Invalid price.",
+  "error.discount_out_of_range": "The discount is out of the allowed range.",
+  "error.bulk_limit_exceeded": "The bulk operation limit was exceeded.",
+  "error.import_invalid_file": "Invalid import file.",
+  "error.import_invalid_headers": "Invalid file headers.",
+  "error.import_not_ready": "The import is not ready to be confirmed.",
+  "error.import_already_confirmed": "The import was already confirmed.",
+  "error.media_upload_invalid": "Invalid file upload.",
+  "error.file_not_found": "File not found.",
+  "error.file_access_denied": "Access to the file is denied.",
+  "error.file_too_large": "The file is too large.",
+  "error.file_type_not_allowed": "This file type is not allowed.",
+  "error.unsupported_media_type": "The request format is not supported.",
+  "error.rate_limited": "Too many requests; please wait.",
+  "error.rate_limit_exceeded": "Too many requests; please wait.",
+  "error.mfa_required": "Two-factor confirmation is required.",
+  "error.otp_invalid": "Invalid one-time code.",
+  "error.otp_expired": "The code has expired.",
+  "error.otp_blocked": "The code is blocked; try again later.",
+  "error.otp_rate_limited": "Too many attempts; try again later.",
+  "error.token_refresh_reuse": "The session was revoked. Sign in again.",
+  "error.invitation_invalid": "The invitation is invalid.",
+  "error.invitation_expired": "The invitation has expired.",
+  "error.service_unavailable": "The service is unavailable.",
+  "error.network_error": "No network connection.",
+  "error.internal_error": "Internal error.",
+};
+
+const DICTS: Record<Locale, Dict> = { tg, ru, en };
 
 export function translate(locale: Locale, key: string): string {
   return DICTS[locale][key] ?? DICTS[DEFAULT_LOCALE][key] ?? key;
@@ -72,4 +1319,149 @@ export function errorMessage(locale: Locale, code: string, fallback?: string): s
     DICTS[locale]["error.internal_error"] ??
     "Internal error."
   );
+}
+
+/** Ҳамаи калидҳои як забон (барои тест ва абзорҳо). */
+export function localeKeys(locale: Locale): string[] {
+  return Object.keys(DICTS[locale]);
+}
+
+/** Оё калид дар ин забон тарҷума дорад? */
+export function hasTranslation(locale: Locale, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(DICTS[locale], key);
+}
+
+/**
+ * Номи ҳолати объект. Ҳолати кӯҳнаи `unavailable` ба `not_for_sale` мутобиқ
+ * карда мешавад. Агар ҳолат номаълум бошад, худи рамз бармегардад.
+ */
+export function statusLabel(locale: Locale, status: string): string {
+  const normalized = LEGACY_STATUS_ALIASES[status] ?? status;
+  const key = `status.${normalized}`;
+  const label = translate(locale, key);
+  return label === key ? normalized : label;
+}
+
+interface ParsedDecimal {
+  negative: boolean;
+  int: bigint;
+  frac: string;
+}
+
+/**
+ * Сатри Decimal-ро бе `parseFloat` таҳлил мекунад ва то `digits` рақами касрӣ
+ * (нимҳо ба боло) мудаввар мекунад. `null` = сатр рақам нест.
+ *
+ * BigInt истифода мешавад, то дақиқии маблағҳои калон гум нашавад.
+ */
+const DECIMAL_PATTERN = /^\s*([+-])?(\d+)(?:[.,](\d+))?\s*$/;
+
+/** Оё сатр умуман рақами Decimal аст? (бе табдил ба `number`). */
+export function isDecimalString(value: string | null | undefined): boolean {
+  return typeof value === "string" && DECIMAL_PATTERN.test(value);
+}
+
+function parseDecimalString(raw: string, digits: number): ParsedDecimal | null {
+  const match = DECIMAL_PATTERN.exec(raw);
+  if (!match) return null;
+
+  const negative = match[1] === "-";
+  const intPart = match[2] ?? "0";
+  const fracPart = match[3] ?? "";
+
+  let int = BigInt(intPart);
+  let frac: string;
+
+  if (fracPart.length <= digits) {
+    frac = fracPart.padEnd(digits, "0");
+  } else {
+    const kept = fracPart.slice(0, digits);
+    const nextDigit = Number(fracPart.charAt(digits));
+    let value = kept === "" ? 0n : BigInt(kept);
+    if (nextDigit >= 5) value += 1n;
+    const limit = 10n ** BigInt(digits);
+    if (value >= limit) {
+      value -= limit;
+      int += 1n;
+    }
+    frac = digits === 0 ? "" : value.toString().padStart(digits, "0");
+  }
+  return { negative, int, frac };
+}
+
+/** Ҷудокунандаи касрии забон (аз ICU, на сахткодшуда). */
+function decimalSeparator(locale: Locale): string {
+  const parts = new Intl.NumberFormat(INTL_LOCALE[locale]).formatToParts(1.1);
+  return parts.find((part) => part.type === "decimal")?.value ?? ".";
+}
+
+/**
+ * Формати рақами Decimal-и сатрӣ БАРОИ НАМОИШ.
+ *
+ * Қимат ҳеҷ гоҳ ба `number` табдил намеёбад — гурӯҳбандии ҳазорҳо тавассути
+ * `Intl` танҳо ба қисми бутун (BigInt) татбиқ мешавад, қисми касрӣ ҳамчун сатр
+ * мемонад. Ҳамин тавр дақиқӣ гум намешавад.
+ */
+export function formatDecimal(
+  locale: Locale,
+  value: string | null | undefined,
+  digits = 2
+): string {
+  if (value === null || value === undefined || value === "") return "";
+  const parsed = parseDecimalString(value, digits);
+  if (parsed === null) return value;
+
+  const grouped = new Intl.NumberFormat(INTL_LOCALE[locale], {
+    useGrouping: true,
+    maximumFractionDigits: 0,
+  }).format(parsed.int);
+
+  const zero = parsed.int === 0n && !/[1-9]/.test(parsed.frac);
+  const sign = parsed.negative && !zero ? "-" : "";
+  const fraction = digits > 0 ? `${decimalSeparator(locale)}${parsed.frac}` : "";
+  return `${sign}${grouped}${fraction}`;
+}
+
+/**
+ * Формати пул: қимат ҳамеша Decimal-и СТРИНГ аст ва ҳамеша бо 2 рақами касрӣ
+ * нишон дода мешавад. Асъор ҳамчун рамз баъди рақам меояд (TJS/USD/EUR ...).
+ *
+ * Агар қимат рақам набошад, худи сатр бе асъор бармегардад — то маълумоти
+ * вайрон ҳамчун маблағи қонунӣ нишон дода нашавад.
+ */
+export function formatMoney(
+  locale: Locale,
+  value: string | null | undefined,
+  currency: string
+): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (!isDecimalString(value)) return value;
+  const amount = formatDecimal(locale, value, 2);
+  return currency ? `${amount} ${currency}` : amount;
+}
+
+/** Сана барои намоиш (бе вақт). Қимати нодуруст ҳамон тавр бармегардад. */
+export function formatDate(locale: Locale, iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+/** Сана ва вақт барои намоиш (масалан дар ҷадвали таърих). */
+export function formatDateTime(locale: Locale, iso: string | null | undefined): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }

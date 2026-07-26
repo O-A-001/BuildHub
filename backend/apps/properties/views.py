@@ -1,0 +1,1009 @@
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.audit import services as audit
+from apps.common import exceptions as err
+from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.permissions_drf import HasPermission
+from apps.files import services as file_services
+from apps.projects.models import Project
+
+from . import analytics, bulk, events, import_units, services, tasks
+from .feature_views import UnitFeaturesMixin
+from .filters import UnitFilter
+from .models import (
+    Block,
+    Building,
+    Entrance,
+    Floor,
+    ImportJob,
+    Unit,
+    UnitDocument,
+    UnitMedia,
+    UnitStatusHistory,
+    UnitType,
+)
+from .serializers import (
+    ArchiveSerializer,
+    BlockSerializer,
+    BlockWriteSerializer,
+    BuildingListSerializer,
+    BuildingSerializer,
+    BuildingWriteSerializer,
+    BulkCreateSerializer,
+    BulkUpdateSerializer,
+    ChangePriceSerializer,
+    ChangeStatusSerializer,
+    EntranceSerializer,
+    EntranceWriteSerializer,
+    FloorSerializer,
+    FloorWriteSerializer,
+    ImportJobListSerializer,
+    ImportJobSerializer,
+    ImportUploadSerializer,
+    RestoreSerializer,
+    ReverseSaleSerializer,
+    UnitDocumentSerializer,
+    UnitDocumentWriteSerializer,
+    UnitListSerializer,
+    UnitMediaSerializer,
+    UnitMediaWriteSerializer,
+    UnitPriceHistorySerializer,
+    UnitSerializer,
+    UnitStatusHistorySerializer,
+    UnitTypeSerializer,
+    UnitTypeWriteSerializer,
+    UnitWriteSerializer,
+)
+
+
+class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+    audit_entity = "building"
+    detail_serializer_class = BuildingSerializer
+    queryset = Building.objects.select_related("project").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "building.view",
+        "retrieve": "building.view",
+        "create": "building.create",
+        "update": "building.update",
+        "partial_update": "building.update",
+        "archive": "building.archive",
+        "restore": "building.restore",
+        "chessboard": "unit.view",
+    }
+    http_method_names = ["get", "post", "patch", "head", "options"]
+    filterset_fields = ["project", "status", "construction_type", "is_active"]
+    search_fields = ["name", "code", "building_number"]
+    ordering_fields = ["name", "code", "sort_order", "created_at"]
+    ordering = ["project", "sort_order", "name"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        include_archived = str(self.request.query_params.get("include_archived", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        if not include_archived and self.action == "list":
+            qs = qs.exclude(status=Building.Status.ARCHIVED)
+        return qs
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return BuildingListSerializer
+        if self.action in ("create", "update", "partial_update"):
+            return BuildingWriteSerializer
+        return BuildingSerializer
+
+    @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        """Биноро ба бойгонӣ мебарад — version ҳатмӣ ва сатр қулф мешавад."""
+        expected = self.get_expected_version()
+        building = self.locked_instance(expected_version=expected)
+
+        building.status = Building.Status.ARCHIVED
+        building.archived_at = timezone.now()
+        building.is_active = False
+        building.updated_by = request.user
+        building.row_version += 1
+        building.save(
+            update_fields=[
+                "status",
+                "archived_at",
+                "is_active",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        self._record("archived", building, severity="warning")
+        return Response(BuildingSerializer(building).data)
+
+    @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        """Биноро аз бойгонӣ бармегардонад — version ҳатмист."""
+        expected = self.get_expected_version()
+        building = self.locked_instance(expected_version=expected)
+        building.status = Building.Status.DRAFT
+        building.archived_at = None
+        building.is_active = True
+        building.updated_by = request.user
+        building.row_version += 1
+        building.save(
+            update_fields=[
+                "status",
+                "archived_at",
+                "is_active",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        self._record("restored", building, severity="notice")
+        return Response(BuildingSerializer(building).data)
+
+    @extend_schema(tags=["buildings"], responses=None)
+    @action(detail=True, methods=["get"])
+    def chessboard(self, request, pk=None):
+        building = self.get_object()
+        data = analytics.building_chessboard(
+            request.company,
+            building,
+            entrance_id=request.query_params.get("entrance") or None,
+            block_id=request.query_params.get("block") or None,
+        )
+        return Response(data)
+
+
+class _StructureViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+    """Shared config for Block/Entrance/Floor (soft-delete on destroy)."""
+
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(by=self.request.user)
+        self._record("archived", instance, severity="warning")
+
+
+class BlockViewSet(_StructureViewSet):
+    audit_entity = "block"
+    detail_serializer_class = BlockSerializer
+    queryset = Block.objects.select_related("building").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "block.view",
+        "retrieve": "block.view",
+        "create": "block.manage",
+        "update": "block.manage",
+        "partial_update": "block.manage",
+        "destroy": "block.manage",
+    }
+    filterset_fields = ["building", "is_active"]
+    search_fields = ["name", "code"]
+    ordering_fields = ["sort_order", "name", "created_at"]
+
+    def get_serializer_class(self):
+        return (
+            BlockWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else BlockSerializer
+        )
+
+
+class EntranceViewSet(_StructureViewSet):
+    audit_entity = "entrance"
+    detail_serializer_class = EntranceSerializer
+    queryset = Entrance.objects.select_related("building", "block").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "entrance.view",
+        "retrieve": "entrance.view",
+        "create": "entrance.manage",
+        "update": "entrance.manage",
+        "partial_update": "entrance.manage",
+        "destroy": "entrance.manage",
+    }
+    filterset_fields = ["building", "block", "is_active"]
+    search_fields = ["name", "code"]
+    ordering_fields = ["sort_order", "code", "created_at"]
+
+    def get_serializer_class(self):
+        return (
+            EntranceWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else EntranceSerializer
+        )
+
+
+class FloorViewSet(_StructureViewSet):
+    audit_entity = "floor"
+    detail_serializer_class = FloorSerializer
+    queryset = Floor.objects.select_related("building", "block", "entrance").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "floor.view",
+        "retrieve": "floor.view",
+        "create": "floor.manage",
+        "update": "floor.manage",
+        "partial_update": "floor.manage",
+        "destroy": "floor.manage",
+    }
+    filterset_fields = ["building", "block", "entrance", "floor_type", "is_active"]
+    ordering_fields = ["number", "sort_order", "created_at"]
+    ordering = ["building", "number"]
+
+    def get_serializer_class(self):
+        return (
+            FloorWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else FloorSerializer
+        )
+
+
+class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+    audit_entity = "unit"
+    detail_serializer_class = UnitSerializer
+    queryset = Unit.objects.select_related(
+        "project", "building", "block", "entrance", "floor", "unit_type"
+    ).all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit.view",
+        "retrieve": "unit.view",
+        "create": "unit.create",
+        "update": "unit.update",
+        "partial_update": "unit.update",
+        "archive": "unit.archive",
+        "restore": "unit.restore",
+        "change_status": "unit.change_status",
+        "change_price": "unit.change_price",
+        "status_history": "unit_status_history.view",
+        "price_history": "unit_price_history.view",
+        "bulk_create": "unit.bulk_create",
+        "bulk_update": "unit.bulk_update",
+        "reverse_sale": "unit.reverse_sale",
+        "allowed_actions": "unit.view",
+    }
+    http_method_names = ["get", "post", "patch", "head", "options"]
+    filterset_class = UnitFilter
+    search_fields = [
+        "number",
+        "code",
+        "label",
+        "internal_code",
+        "cadastral_number",
+        "external_reference",
+    ]
+    ordering_fields = [
+        "number",
+        "floor_number",
+        "position",
+        "total_area",
+        "price_per_m2",
+        "base_price",
+        "final_price",
+        "availability_date",
+        "created_at",
+        "updated_at",
+    ]
+    ordering = ["building", "floor_number", "position", "number"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        include_archived = str(self.request.query_params.get("include_archived", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        if not include_archived and self.action == "list":
+            qs = qs.exclude(status=Unit.Status.ARCHIVED)
+        return qs
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return UnitListSerializer
+        if self.action in ("create", "update", "partial_update"):
+            return UnitWriteSerializer
+        return UnitSerializer
+
+    def _broadcast(self, event, unit, **extra):
+        events.broadcast_inventory(
+            self.request.company.id,
+            event,
+            {
+                "unit_id": str(unit.id),
+                "building_id": str(unit.building_id),
+                "status": unit.status,
+                **extra,
+            },
+        )
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        self._broadcast("unit.created", serializer.instance)
+
+    @extend_schema(tags=["units"], request=ArchiveSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        """Объектро ба бойгонӣ мебарад — бо version-и ҳатмӣ, қулф ва сабаб."""
+        payload = ArchiveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        reason = payload.validated_data.get("reason", "")
+        expected = self.get_expected_version()
+
+        with transaction.atomic():
+            unit = self.locked_instance(expected_version=expected)
+            if unit.status == Unit.Status.ARCHIVED:
+                raise err.Conflict(
+                    "Объект аллакай дар бойгонӣ аст.",
+                    details={"status": unit.status, "reason": "already_archived"},
+                )
+            previous_status = unit.status
+            version_before = unit.row_version
+            unit.status = Unit.Status.ARCHIVED
+            unit.archived_at = timezone.now()
+            unit.is_active = False
+            unit.updated_by = request.user
+            unit.row_version += 1
+            unit.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
+            UnitStatusHistory.objects.create(
+                company=unit.company,
+                unit=unit,
+                from_status=previous_status,
+                to_status=Unit.Status.ARCHIVED,
+                reason=reason,
+                source=UnitStatusHistory.Source.MANUAL,
+                metadata={"previous_status": previous_status},
+                version_before=version_before,
+                version_after=unit.row_version,
+                changed_by=request.user,
+            )
+        self._record("archived", unit, severity="warning", reason=reason)
+        self._broadcast("unit.archived", unit)
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=RestoreSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        """Объектро аз бойгонӣ бармегардонад.
+
+        Ҳолати пешина аз таърих гирифта мешавад; агар он дастрас набошад ё
+        барои барқарорсозӣ мувофиқ набошад, ба `draft` бармегардад.
+        """
+        payload = RestoreSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        reason = payload.validated_data.get("reason", "")
+        expected = self.get_expected_version()
+
+        with transaction.atomic():
+            unit = self.locked_instance(expected_version=expected)
+            if unit.status != Unit.Status.ARCHIVED:
+                raise err.Conflict(
+                    "Танҳо объекти бойгонишударо барқарор кардан мумкин аст.",
+                    details={"status": unit.status, "reason": "not_archived"},
+                )
+            last_archive = (
+                UnitStatusHistory.objects.filter(unit=unit, to_status=Unit.Status.ARCHIVED)
+                .order_by("-created_at")
+                .first()
+            )
+            previous = (
+                (last_archive.metadata or {}).get("previous_status") if last_archive else None
+            )
+            restorable = {
+                Unit.Status.DRAFT,
+                Unit.Status.AVAILABLE,
+                Unit.Status.BLOCKED,
+                Unit.Status.NOT_FOR_SALE,
+            }
+            target = previous if previous in restorable else Unit.Status.DRAFT
+
+            version_before = unit.row_version
+            unit.status = target
+            unit.archived_at = None
+            unit.is_active = True
+            unit.updated_by = request.user
+            unit.row_version += 1
+            unit.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
+            UnitStatusHistory.objects.create(
+                company=unit.company,
+                unit=unit,
+                from_status=Unit.Status.ARCHIVED,
+                to_status=target,
+                reason=reason,
+                source=UnitStatusHistory.Source.MANUAL,
+                metadata={"restored_to": target},
+                version_before=version_before,
+                version_after=unit.row_version,
+                changed_by=request.user,
+            )
+        self._record("restored", unit, severity="notice", reason=reason)
+        self._broadcast("unit.restored", unit)
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=ChangeStatusSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"], url_path="change-status")
+    def change_status(self, request, pk=None):
+        """Ҳолати объектро тағйир медиҳад (version ҳатмӣ, қулф дар service)."""
+        unit = self.get_object()
+        payload = ChangeStatusSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        expected = self.get_expected_version()
+        before = {"status": unit.status}
+        unit, _history = services.change_unit_status(
+            unit,
+            to_status=payload.validated_data["to_status"],
+            expected_version=expected,
+            actor=request.user,
+            reason=payload.validated_data.get("reason", ""),
+            has_permission=self._has_permission,
+        )
+        self._record(
+            "status_changed",
+            unit,
+            old=before,
+            new={"status": unit.status},
+            severity="notice",
+            reason=payload.validated_data.get("reason", ""),
+        )
+        self._broadcast("unit.status_changed", unit, from_status=before["status"])
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=ChangePriceSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"], url_path="change-price")
+    def change_price(self, request, pk=None):
+        """Нархи объектро тағйир медиҳад (version ҳатмӣ, қулф дар service)."""
+        unit = self.get_object()
+        payload = ChangePriceSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        expected = self.get_expected_version()
+        before = {"base_price": str(unit.base_price), "current_price": str(unit.current_price)}
+        data = payload.validated_data
+        unit, _history = services.change_unit_price(
+            unit,
+            expected_version=expected,
+            base_price=data.get("base_price"),
+            price_per_m2=data.get("price_per_m2"),
+            discount_type=data.get("discount_type"),
+            discount_value=data.get("discount_value"),
+            discount_percent=data.get("discount_percent"),
+            pricing_area_type=data.get("pricing_area_type"),
+            price_locked_until=data.get("price_locked_until"),
+            can_lock_price=self._has_permission("unit.lock_price"),
+            actor=request.user,
+            reason=data.get("reason", ""),
+        )
+        self._record(
+            "price_changed",
+            unit,
+            old=before,
+            new={"base_price": str(unit.base_price), "current_price": str(unit.current_price)},
+            severity="notice",
+            reason=data.get("reason", ""),
+        )
+        self._broadcast(
+            "unit.price_changed",
+            unit,
+            current_price=None if unit.current_price is None else str(unit.current_price),
+        )
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], request=ReverseSaleSerializer, responses=UnitSerializer)
+    @action(detail=True, methods=["post"], url_path="reverse-sale")
+    def reverse_sale(self, request, pk=None):
+        """Фурӯшро бекор мекунад (sold -> available) — иҷозати алоҳида лозим.
+
+        `change-status` гузариши sold -> available-ро иҷозат намедиҳад; ин
+        ягона роҳи қонунист ва ҳатман сабаб ва истинод талаб мекунад.
+        """
+        unit = self.get_object()
+        payload = ReverseSaleSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        expected = self.get_expected_version()
+        reference = {
+            key: data[key]
+            for key in ("contract_id", "cancellation_reference", "approved_by")
+            if data.get(key)
+        }
+        before = {"status": unit.status}
+        unit, _history = services.reverse_unit_sale(
+            unit,
+            expected_version=expected,
+            reason=data["reason"],
+            actor=request.user,
+            reference=reference,
+        )
+        self._record(
+            "sale_reversed",
+            unit,
+            old=before,
+            new={"status": unit.status, "reference": reference},
+            severity="warning",
+            reason=data["reason"],
+        )
+        self._broadcast("unit.sale_reversed", unit, from_status=before["status"])
+        return Response(UnitSerializer(unit).data)
+
+    @extend_schema(tags=["units"], responses=None)
+    @action(detail=True, methods=["get"], url_path="allowed-actions")
+    def allowed_actions(self, request, pk=None):
+        """Амалҳо ва гузаришҳои иҷозатдодашуда барои ин объект.
+
+        Frontend бояд танҳо ҳаминро истифода барад — рӯйхати ҳолатҳо ҳеҷ гоҳ
+        дар frontend hardcode нашавад. Backend манбаи ҳақиқат мемонад.
+        """
+        unit = self.get_object()
+        return Response(self._allowed_actions_payload(unit))
+
+    def _has_permission(self, code: str) -> bool:
+        """Иҷозати корбари ҷориро месанҷад (барои service-ҳо)."""
+        from apps.permissions.services import authz
+
+        return authz.has_permission(self.request.membership, code)
+
+    def _allowed_actions_payload(self, unit) -> dict:
+        """Амалҳои имконпазирро аз ҳолат + иҷозат + қулфи нарх ҳисоб мекунад."""
+        from django.utils import timezone as _tz
+
+        has = self._has_permission
+        archived = unit.status == Unit.Status.ARCHIVED
+        price_locked = bool(
+            unit.price_locked_until is not None and unit.price_locked_until > _tz.now()
+        )
+
+        actions = ["view"]
+        if not archived and has("unit.update"):
+            actions.append("update")
+        if not archived and not price_locked and has("unit.change_price"):
+            actions.append("change_price")
+        if not archived and has("unit.archive"):
+            actions.append("archive")
+        if archived and has("unit.restore"):
+            actions.append("restore")
+        if unit.status == Unit.Status.SOLD and has("unit.reverse_sale"):
+            actions.append("reverse_sale")
+
+        transitions = []
+        if not archived and has("unit.change_status"):
+            for item in services.allowed_transitions_detail(unit.status):
+                required = item["required_permission"]
+                if required and not has(required):
+                    continue
+                transitions.append(item)
+                # Амали кӯтоҳ барои ҳолатҳои маъмул.
+                shortcut = {
+                    Unit.Status.RESERVED: "reserve",
+                    Unit.Status.BOOKED: "book",
+                    Unit.Status.BLOCKED: "block",
+                }.get(item["to_status"])
+                if shortcut:
+                    actions.append(shortcut)
+
+        return {
+            "unit_id": str(unit.id),
+            "status": unit.status,
+            "row_version": unit.row_version,
+            "price_locked": price_locked,
+            "actions": actions,
+            "allowed_status_transitions": transitions,
+        }
+
+    @extend_schema(tags=["units"], responses=UnitStatusHistorySerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="status-history")
+    def status_history(self, request, pk=None):
+        unit = self.get_object()
+        qs = unit.status_history.for_company(request.company).order_by("-created_at")
+        page = self.paginate_queryset(qs)
+        serializer = UnitStatusHistorySerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @extend_schema(tags=["units"], responses=UnitPriceHistorySerializer(many=True))
+    @action(detail=True, methods=["get"], url_path="price-history")
+    def price_history(self, request, pk=None):
+        unit = self.get_object()
+        qs = unit.price_history.for_company(request.company).order_by("-created_at")
+        page = self.paginate_queryset(qs)
+        serializer = UnitPriceHistorySerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @extend_schema(tags=["units"], request=BulkCreateSerializer, responses=None)
+    @action(detail=False, methods=["post"], url_path="bulk-create")
+    def bulk_create(self, request):
+        payload = BulkCreateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        commit = data["mode"] == "commit"
+        result = bulk.bulk_create_units(
+            request.company,
+            building_id=data.get("building"),
+            defaults=data.get("defaults") or {},
+            items=data["items"],
+            context=self.get_serializer_context(),
+            actor=request.user,
+            commit=commit,
+        )
+        if commit and result["valid"]:
+            self._record(
+                "bulk_created",
+                self._pseudo(result["created"]),
+                new={"created_count": result["created_count"]},
+                severity="notice",
+            )
+            events.broadcast_inventory(
+                request.company.id,
+                "unit.bulk_changed",
+                {"op": "create", "count": result["created_count"]},
+            )
+            return Response(result, status=201)
+        status_code = 422 if commit else 200
+        return Response(result, status=status_code)
+
+    @extend_schema(tags=["units"], request=BulkUpdateSerializer, responses=None)
+    @action(detail=False, methods=["post"], url_path="bulk-update")
+    def bulk_update(self, request):
+        from apps.permissions.services import authz
+
+        payload = BulkUpdateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        commit = data["mode"] == "commit"
+        result = bulk.bulk_update_units(
+            request.company,
+            unit_ids=[str(u) for u in data.get("unit_ids") or []],
+            filters=data.get("filters") or {},
+            changes=data["changes"],
+            actor=request.user,
+            commit=commit,
+            allow_status=authz.has_permission(request.membership, "unit.change_status"),
+            allow_price=authz.has_permission(request.membership, "unit.change_price"),
+            has_permission=self._has_permission,
+        )
+        if commit and result["valid"]:
+            self._record(
+                "bulk_updated",
+                self._pseudo([]),
+                new={"updated": result["updated"], "changes": result["changes"]},
+                severity="notice",
+            )
+            events.broadcast_inventory(
+                request.company.id,
+                "unit.bulk_changed",
+                {"op": "update", "count": result["updated"]},
+            )
+            return Response(result, status=200)
+        status_code = 422 if commit else 200
+        return Response(result, status=status_code)
+
+    class _PseudoEntity:
+        """Lightweight stand-in so _record can log a batch event without a row."""
+
+        def __init__(self, pk, label):
+            self.pk = pk
+            self._label = label
+
+        def __str__(self):
+            return self._label
+
+    def _pseudo(self, ids):
+        return self._PseudoEntity(pk=(ids[0] if ids else "-"), label=f"bulk:{len(ids)}")
+
+
+class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """Company-scoped + global unit types (company=NULL)."""
+
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit.view",
+        "retrieve": "unit.view",
+        "create": "unit.create",
+        "update": "unit.create",
+        "partial_update": "unit.create",
+        "destroy": "unit.create",
+    }
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    filterset_fields = ["category", "is_active"]
+    ordering_fields = ["sort_order", "name"]
+    ordering = ["sort_order", "name"]
+
+    def get_queryset(self):
+        # UnitType isn't a TenantOwnedModel; scope manually to global + company.
+        company = getattr(self.request, "company", None)
+        return UnitType.objects.filter(Q(company__isnull=True) | Q(company=company))
+
+    def get_serializer_class(self):
+        return (
+            UnitTypeWriteSerializer
+            if self.action in ("create", "update", "partial_update")
+            else UnitTypeSerializer
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(company=self.request.company)
+
+    def perform_update(self, serializer):
+        # Global types can't be edited by a tenant.
+        if serializer.instance.company_id is None:
+            raise err.PermissionDenied("Навъи глобалиро тағйир додан мумкин нест.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.company_id is None:
+            raise err.PermissionDenied("Навъи глобалиро ҳазф кардан мумкин нест.")
+        instance.delete()
+
+
+class UnitMediaViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """Photos/renders/floorplans for a unit, backed by uploaded FileObjects."""
+
+    queryset = UnitMedia.objects.select_related("file", "unit").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit_media.view",
+        "retrieve": "unit_media.view",
+        "create": "unit_media.upload",
+        "destroy": "unit_media.delete",
+        "download": "unit_media.view",
+    }
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    filterset_fields = ["unit", "kind", "is_cover"]
+    ordering = ["unit", "sort_order"]
+
+    def get_serializer_class(self):
+        return UnitMediaWriteSerializer if self.action == "create" else UnitMediaSerializer
+
+    def perform_create(self, serializer):
+        media = serializer.save(company=self.request.company, uploaded_by=self.request.user)
+        if media.is_cover:
+            self._set_cover(media)
+
+    def _set_cover(self, media):
+        UnitMedia.objects.for_company(self.request.company).filter(unit=media.unit).exclude(
+            pk=media.pk
+        ).update(is_cover=False)
+        unit = media.unit
+        unit.cover_image_id = media.file_id
+        unit.updated_by = self.request.user
+        unit.save(update_fields=["cover_image", "updated_by", "updated_at"])
+
+    def create(self, request, *args, **kwargs):
+        write = self.get_serializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        self.perform_create(write)
+        return Response(UnitMediaSerializer(write.instance).data, status=201)
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(by=self.request.user)
+
+    @extend_schema(tags=["unit-media"], responses=None)
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        media = self.get_object()
+        url = file_services.download_url(media.file, actor=request.user, request=request)
+        return Response({"url": url, "expires_in": settings.FILE_SIGNED_URL_TTL})
+
+
+class UnitDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """Documents attached to a unit; confidential ones need extra permission."""
+
+    queryset = UnitDocument.objects.select_related("file", "unit").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit_document.view",
+        "retrieve": "unit_document.view",
+        "create": "unit_document.upload",
+        "destroy": "unit_document.delete",
+        "download": "unit_document.view",
+    }
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    filterset_fields = ["unit", "doc_type", "is_confidential"]
+    ordering = ["unit", "-created_at"]
+
+    def _can_see_confidential(self) -> bool:
+        from apps.permissions.services import authz
+
+        return authz.has_permission(self.request.membership, "unit_document.view_confidential")
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if not self._can_see_confidential():
+            qs = qs.filter(is_confidential=False)
+        return qs
+
+    def get_serializer_class(self):
+        return UnitDocumentWriteSerializer if self.action == "create" else UnitDocumentSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(company=self.request.company, uploaded_by=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        write = self.get_serializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        self.perform_create(write)
+        return Response(UnitDocumentSerializer(write.instance).data, status=201)
+
+    def perform_destroy(self, instance):
+        instance.soft_delete(by=self.request.user)
+
+    @extend_schema(tags=["unit-documents"], responses=None)
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        document = self.get_object()  # queryset already hides confidential if not allowed
+        url = file_services.download_url(document.file, actor=request.user, request=request)
+        return Response({"url": url, "expires_in": settings.FILE_SIGNED_URL_TTL})
+
+
+class InventoryStatsView(APIView):
+    """Aggregate inventory metrics, optionally scoped by project or building."""
+
+    permission_classes = [HasPermission]
+    required_permission = "inventory_stats.view"
+
+    @extend_schema(tags=["inventory"], responses=None)
+    def get(self, request):
+        project = self._resolve(Project, request.query_params.get("project"), request.company)
+        building = self._resolve(Building, request.query_params.get("building"), request.company)
+        data = analytics.inventory_stats(request.company, project=project, building=building)
+        return Response(data)
+
+    @staticmethod
+    def _resolve(model, raw_id, company):
+        if not raw_id:
+            return None
+        obj = model.objects.for_company(company).filter(pk=raw_id).first()
+        if obj is None:
+            raise err.NotFound()
+        return obj
+
+
+# Max upload size for an import file (5 MB) — capped rows also bound the work.
+_MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+
+class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    """CSV/XLSX unit imports: upload validates, confirm creates (async)."""
+
+    queryset = ImportJob.objects.select_related("project", "building").all()
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": "unit_import.view",
+        "retrieve": "unit_import.view",
+        "create": "unit_import.create",
+        "confirm": "unit_import.confirm",
+        "cancel": "unit_import.cancel",
+    }
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    http_method_names = ["get", "post", "head", "options"]
+    filterset_fields = ["status", "kind", "building", "project"]
+    ordering = ["-created_at"]
+
+    def get_serializer_class(self):
+        return ImportJobListSerializer if self.action == "list" else ImportJobSerializer
+
+    def _audit(self, action_name, job, *, severity="info"):
+        audit.record(
+            f"unit_import.{action_name}",
+            company=self.request.company,
+            actor=self.request.user,
+            membership=self.request.membership,
+            entity_type="unit_import",
+            entity_id=job.pk,
+            entity_label=str(job)[:255],
+            severity=severity,
+            request=self.request,
+        )
+
+    def create(self, request, *args, **kwargs):
+        payload = ImportUploadSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        upload = payload.validated_data["file"]
+        name = upload.name or ""
+        if not (name.lower().endswith(".csv") or name.lower().endswith(".xlsx")):
+            raise err.ImportInvalidFile(details={"reason": "unsupported_extension"})
+        if upload.size and upload.size > _MAX_IMPORT_BYTES:
+            raise err.ImportInvalidFile(
+                details={"reason": "too_large", "max_bytes": _MAX_IMPORT_BYTES}
+            )
+
+        building = (
+            Building.objects.for_company(request.company)
+            .filter(pk=payload.validated_data["building"])
+            .first()
+        )
+        if building is None:
+            raise err.NotFound()
+        # The project is client-supplied: it must belong to this tenant AND to
+        # the selected building, otherwise a cross-tenant FK would be stored.
+        raw_project = payload.validated_data.get("project")
+        if raw_project:
+            project = Project.objects.for_company(request.company).filter(pk=raw_project).first()
+            if project is None:
+                raise err.NotFound()
+            if project.id != building.project_id:
+                raise err.HierarchyMismatch(
+                    "Building ба ин лоиҳа тааллуқ надорад.", details={"field": "project"}
+                )
+            project_id = project.id
+        else:
+            project_id = building.project_id
+
+        content = upload.read()
+        job = ImportJob.objects.create(
+            company=request.company,
+            kind=ImportJob.Kind.UNITS,
+            building=building,
+            project_id=project_id,
+            original_filename=name[:255],
+            content_type=(getattr(upload, "content_type", "") or "")[:128],
+            created_by=request.user,
+            status=ImportJob.Status.PENDING,
+        )
+        import_units.validate_job(job, content)
+        job.refresh_from_db()
+        self._audit("created", job, severity="notice")
+        return Response(ImportJobSerializer(job).data, status=201)
+
+    @extend_schema(tags=["imports"], request=None, responses=ImportJobSerializer)
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        job = self.get_object()
+        if job.status != ImportJob.Status.VALIDATED:
+            raise err.ImportNotReady(details={"status": job.status})
+        if job.valid_rows == 0:
+            raise err.ImportNotReady(
+                "Ягон сатри дуруст барои воридот нест.", details={"reason": "no_valid_rows"}
+            )
+        tasks.import_units_from_job.delay(str(job.id), str(request.user.id))
+        job.refresh_from_db()
+        self._audit("confirmed", job, severity="notice")
+        return Response(ImportJobSerializer(job).data)
+
+    @extend_schema(tags=["imports"], request=None, responses=ImportJobSerializer)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        job = self.get_object()
+        # IMPORTING is also non-cancellable: the worker owns the job now and
+        # would race the cancel (its COMPLETED write would clobber CANCELLED).
+        if job.status in (
+            ImportJob.Status.COMPLETED,
+            ImportJob.Status.CANCELLED,
+            ImportJob.Status.IMPORTING,
+        ):
+            raise err.Conflict(details={"status": job.status})
+        job.status = ImportJob.Status.CANCELLED
+        job.finished_at = timezone.now()
+        job.save(update_fields=["status", "finished_at", "updated_at"])
+        self._audit("cancelled", job, severity="warning")
+        return Response(ImportJobSerializer(job).data)

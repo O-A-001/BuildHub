@@ -10,6 +10,7 @@ services:
       RUN_MIGRATIONS: "1"
       SEED_ON_START: "0"      # production seeding is an explicit deploy step
       COLLECTSTATIC: "1"
+    ports: !reset []          # reachable only through nginx
     restart: always
 
   celery-worker:
@@ -24,8 +25,14 @@ services:
       RUN_MIGRATIONS: "0"
     restart: always
 
-  # No host exposure for object storage / mail in production.
+  # No host exposure in production — only nginx faces the host.
+  # NOTE: `ports: []` does NOT work: Compose MERGES port lists, so the base
+  # file's published ports survived and MinIO/Mailpit/backend/frontend stayed
+  # reachable from the host. `!reset` (Compose spec 2.24+) actually clears them.
+  frontend-dashboard:
+    ports: !reset []          # reachable only through nginx
+    restart: always
   minio:
-    ports: []
+    ports: !reset []
   mailpit:
-    ports: []
+    ports: !reset []
