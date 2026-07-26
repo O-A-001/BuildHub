@@ -380,3 +380,56 @@ describe("UnitsPage permission gating", () => {
     for (const code of GATED_PERMISSIONS) expect(asked).toContain(code);
   });
 });
+
+describe("UnitsPage out-of-order responses", () => {
+  beforeEach(() => {
+    resetNavigation("/units");
+  });
+
+  afterEach(() => {
+    auth.state = null;
+  });
+
+  it("keeps the newest result when an older request answers last", async () => {
+    // Ин камбудии ВОҚЕӢ буд ва маҳз он job-и `frontend-e2e`-ро мешикаст: агар
+    // корбар филтрро зуд гузорад, дархости кӯҳнаи филтрнашуда метавонад ДЕРТАР
+    // аз дархости филтршуда ҷавоб диҳад ва ҷадвалро бо маълумоти ба филтр
+    // НОМУВОФИҚ пур кунад.
+    const first = deferred<Paginated<UnitListItem>>();
+    const second = deferred<Paginated<UnitListItem>>();
+    const calls: UnitListFilters[] = [];
+    const listUnits = vi.fn((filters: UnitListFilters) => {
+      calls.push(filters);
+      return calls.length === 1 ? first.promise : second.promise;
+    });
+    setup(listUnits);
+
+    renderWithLocale(<UnitsPage />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+
+    // Филтр гузошта мешавад — дархости дуюм оғоз меёбад.
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Масоҳат аз"), "45");
+    await waitFor(() => expect(calls.length).toBeGreaterThan(1));
+
+    // Дархости НАВ аввал ҷавоб медиҳад...
+    await act(async () => {
+      second.resolve(paginated([makeUnitListItem({ number: "NEW-1" })]));
+    });
+    expect(await screen.findByText("NEW-1")).toBeInTheDocument();
+
+    // ...ва баъд дархости КӮҲНА. Он набояд натиҷаро иваз кунад.
+    await act(async () => {
+      first.resolve(
+        paginated([
+          makeUnitListItem({ number: "OLD-1" }),
+          makeUnitListItem({ number: "OLD-2" }),
+        ])
+      );
+    });
+
+    expect(screen.getByText("NEW-1")).toBeInTheDocument();
+    expect(screen.queryByText("OLD-1")).not.toBeInTheDocument();
+    expect(screen.queryByText("OLD-2")).not.toBeInTheDocument();
+  });
+});

@@ -9,7 +9,7 @@
 // ҳамчун филтри МАҲАЛЛӢ дар саҳифаи боршуда татбиқ мешаванд ва корбар дар
 // бораи ин огоҳ карда мешавад.
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import {
@@ -187,17 +187,32 @@ function UnitsInner() {
   const canBulkUpdate = hasPermission("unit.bulk_update");
   const canImport = hasPermission("unit_import.create");
 
+  // Рақами дархости охирин. Ҷавобҳо метавонанд БЕТАРТИБ баргарданд: агар
+  // корбар филтрро зуд иваз кунад, дархости кӯҳнаи вазнин метавонад дертар аз
+  // дархости нав ҷавоб диҳад ва натиҷаи дурустро бишӯяд — ҷадвал маълумоти ба
+  // филтр номувофиқ нишон медод. Танҳо ҷавоби дархости ОХИРИН қабул мешавад.
+  const requestSeq = useRef(0);
+
   const load = useCallback(() => {
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
     setLoading(true);
     setError(null);
     client
       .listUnits(serverFilters(query))
       .then((page) => {
+        if (requestSeq.current !== seq) return;
         setRows(page.results);
         setTotal(page.count);
       })
-      .catch(fail)
-      .finally(() => setLoading(false));
+      .catch((raised) => {
+        if (requestSeq.current !== seq) return;
+        fail(raised);
+      })
+      .finally(() => {
+        if (requestSeq.current !== seq) return;
+        setLoading(false);
+      });
     // `query` объекти нав дар ҳар render аст — вобастагӣ ба майдонҳои он.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, JSON.stringify(serverFilters(query))]);
