@@ -83,6 +83,29 @@ class ErrorCode:
     IMPORT_ALREADY_CONFIRMED = "import_already_confirmed"
     MEDIA_UPLOAD_INVALID = "media_upload_invalid"
 
+    # CRM — контактҳо (Phase 2 CRM)
+    DUPLICATE_CONTACT = "duplicate_contact"
+    CONTACT_MERGE_CONFLICT = "contact_merge_conflict"
+
+    # CRM: lead ва opportunity (Phase 3)
+    #: Гузариши ҳолати lead ба матритсаи иҷозатдодашуда мувофиқ нест.
+    INVALID_LEAD_TRANSITION = "invalid_lead_transition"
+    #: Lead аллакай ба deal табдил ёфтааст — амали такрорӣ ҳолатро тағйир намедиҳад.
+    LEAD_ALREADY_CONVERTED = "lead_already_converted"
+    #: Ҳаракати марҳилаи deal иҷозат дода намешавад (масалан deal хотима ёфтааст).
+    INVALID_DEAL_STAGE_TRANSITION = "invalid_deal_stage_transition"
+    #: Марҳилаи ҳадаф талаботи худро дорад ва онҳо ҳанӯз иҷро нашудаанд.
+    MISSING_STAGE_REQUIREMENTS = "missing_stage_requirements"
+
+    # банди объект (Phase 3 — reservations)
+    UNIT_NOT_AVAILABLE = "unit_not_available"
+    UNIT_ALREADY_RESERVED = "unit_already_reserved"
+    RESERVATION_EXPIRED = "reservation_expired"
+    RESERVATION_CONFLICT = "reservation_conflict"
+    RESERVATION_NOT_ACTIVE = "reservation_not_active"
+    RESERVATION_ALREADY_CONFIRMED = "reservation_already_confirmed"
+    INVALID_HOLD_DURATION = "invalid_hold_duration"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -141,4 +164,26 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.IMPORT_NOT_READY: 409,
     ErrorCode.IMPORT_ALREADY_CONFIRMED: 409,
     ErrorCode.MEDIA_UPLOAD_INVALID: 400,
+    # Контакти такрорӣ 409 аст, на 400: дархост худ дуруст аст, вале ҳолати
+    # ҷории база (контакти мавҷуда бо ҳамон телефон/email) онро қабул
+    # намекунад — клиент бояд ё контакти мавҷударо кушояд, ё `force` фиристад.
+    ErrorCode.DUPLICATE_CONTACT: 409,
+    ErrorCode.CONTACT_MERGE_CONFLICT: 409,
+    # Гузаришҳои манъшуда 409-анд (дархост дуруст, вале ҳолати ҷорӣ онро қабул
+    # намекунад), вале `missing_stage_requirements` 422 аст: дархост дуруст ва
+    # гузариш иҷозатдодашуда мебуд, танҳо шартҳои бизнес ҳанӯз иҷро нашудаанд.
+    ErrorCode.INVALID_LEAD_TRANSITION: 409,
+    ErrorCode.LEAD_ALREADY_CONVERTED: 409,
+    ErrorCode.INVALID_DEAL_STAGE_TRANSITION: 409,
+    ErrorCode.MISSING_STAGE_REQUIREMENTS: 422,
+    # Ҳамаи низоъҳои банд 409-анд: дархост дуруст аст, вале ҳолати ҷории
+    # сервер онро қабул карда наметавонад — клиент бояд аз нав хонда, қарор
+    # барорад. Танҳо мӯҳлати нодуруст 400 аст, зеро он хатои худи payload аст.
+    ErrorCode.UNIT_NOT_AVAILABLE: 409,
+    ErrorCode.UNIT_ALREADY_RESERVED: 409,
+    ErrorCode.RESERVATION_EXPIRED: 409,
+    ErrorCode.RESERVATION_CONFLICT: 409,
+    ErrorCode.RESERVATION_NOT_ACTIVE: 409,
+    ErrorCode.RESERVATION_ALREADY_CONFIRMED: 409,
+    ErrorCode.INVALID_HOLD_DURATION: 400,
 }

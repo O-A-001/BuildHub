@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # backend/
 
@@ -178,6 +179,37 @@ CELERY_TASK_QUEUES_NAMES = ["default", "notifications", "files", "maintenance"]
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 
+# Ҷадвали корҳои даврӣ (Celery Beat) — манбаи ЯГОНАИ ҳақиқат.
+# ``config/celery.py`` онро тавассути ``config_from_object`` мехонад ва дигар
+# нусхаи дуюми ҷадвал надорад; вагарна task-и нав ба settings илова мешуду дар
+# худи app хомӯшона гум мешуд.
+CELERY_BEAT_SCHEDULE = {
+    "cleanup-expired-otp": {
+        "task": "apps.authentication.tasks.cleanup_expired_otp",
+        "schedule": crontab(minute="*/15"),
+        "options": {"queue": "maintenance"},
+    },
+    "cleanup-expired-invitations": {
+        "task": "apps.memberships.tasks.cleanup_expired_invitations",
+        "schedule": crontab(minute="0", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "cleanup-idempotency-records": {
+        "task": "apps.common.tasks.cleanup_idempotency_records",
+        "schedule": crontab(minute="30", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # Мӯҳлати банди объектҳо. Ҳар 5 дақиқа кофӣ аст: мӯҳлат бо соат ҳисоб
+    # мешавад, бинобар ин таъхири то 5 дақиқа зарар надорад, вале объект дер
+    # намонда ба бозор бармегардад. Task идемпотент аст — такрори иҷро (ё ду
+    # worker-и ҳамзамон) як бандро ду бор коркард намекунад.
+    "reservations-expire-holds": {
+        "task": "apps.reservations.tasks.expire_reservations",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "maintenance"},
+    },
+}
+
 # --- Email (dev: Mailpit or console) ---------------------------------------
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
@@ -242,6 +274,14 @@ REST_FRAMEWORK = {
         "otp": env("THROTTLE_OTP", default="5/min"),
         "invitation": env("THROTTLE_INVITATION", default="20/min"),
         "default_write": env("THROTTLE_WRITE", default="120/min"),
+        # --- CRM ва банди объект (Phase 3) ---
+        # Номҳо бо ``apps.common.throttling.ThrottleScope`` як хеланд. Scope-и
+        # дар ин ҷо набуда маҳдудият НАМЕдиҳад (танҳо огоҳӣ дар log), бинобар
+        # ин ҳар scope-и нав ҳатман ҳамин ҷо илова мешавад.
+        "crm_read": env("THROTTLE_CRM_READ", default="240/min"),
+        "crm_write": env("THROTTLE_CRM_WRITE", default="120/min"),
+        "crm_reservation_create": env("THROTTLE_RESERVATION_CREATE", default="30/min"),
+        "crm_reservation_confirm": env("THROTTLE_RESERVATION_CONFIRM", default="30/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -276,6 +316,18 @@ TOTP_ISSUER = env("TOTP_ISSUER", default="BuildHub")
 
 # --- Idempotency ------------------------------------------------------------
 IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
+
+# --- Банди объект (reservations, Phase 3) ------------------------------------
+# Мӯҳлати банд қоидаи бизнес аст, на константаи код: ширкатҳо онро вобаста ба
+# бозор танзим мекунанд, бинобар ин аз муҳит хонда мешавад.
+#: Мӯҳлати пешфарзи банди муваққатӣ (soft hold), соат.
+RESERVATION_DEFAULT_HOLD_HOURS = env.int("RESERVATION_DEFAULT_HOLD_HOURS", default=48)
+#: Ҳадди УМУМИИ мӯҳлати як банд (аз оғоз то мӯҳлати ниҳоӣ), соат. Дарозкунӣ
+#: наметавонад аз ин ҳад гузарад — вагарна «муваққатӣ» будани банд маъно
+#: намемонад ва объект абадӣ аз бозор берун мешавад.
+RESERVATION_MAX_HOLD_HOURS = env.int("RESERVATION_MAX_HOLD_HOURS", default=168)
+#: Андозаи батчи корбарии task-и мӯҳлатгузашта (як иҷро чанд бандро гирад).
+RESERVATION_EXPIRY_BATCH_SIZE = env.int("RESERVATION_EXPIRY_BATCH_SIZE", default=100)
 
 # --- Tenant resolution (data-isolation) -------------------------------------
 # Trusting the X-Company-ID header is ONLY for dev/testing behind a trusted

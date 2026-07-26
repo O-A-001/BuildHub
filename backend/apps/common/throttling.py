@@ -54,6 +54,18 @@ class ThrottleScope:
     MEDIA_PRESIGN = "media_presign"
     DOCUMENT_UPLOAD = "document_upload"
 
+    # --- CRM ва банди объект (Phase 3) ---
+    #: Хондани маълумоти CRM/банд — ҳадди фарох, вале ҳамоно маҳдуд, то як
+    #: скрипт тамоми базаи муштариёнро дар як дақиқа кашида набарорад.
+    CRM_READ = "crm_read"
+    #: Ҳар навиштани оддии CRM/банд (навсозӣ, дарозкунӣ, бекоркунӣ).
+    CRM_WRITE = "crm_write"
+    #: Сохтани банди нав — ин ҷо ҳадди сахттар аст, зеро ҳар дархост объекти
+    #: воқеиро аз бозор мегирад ва такрори бесамар зарари бизнесӣ дорад.
+    CRM_RESERVATION_CREATE = "crm_reservation_create"
+    #: Тасдиқи банд — амали баландхатар (объект ба `booked` мегузарад).
+    CRM_RESERVATION_CONFIRM = "crm_reservation_confirm"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -69,6 +81,33 @@ INVENTORY_SCOPES: tuple[str, ...] = (
     ThrottleScope.MEDIA_PRESIGN,
     ThrottleScope.DOCUMENT_UPLOAD,
 )
+
+#: Scope-ҳои CRM ва банди объект (Phase 3).
+CRM_SCOPES: tuple[str, ...] = (
+    ThrottleScope.CRM_READ,
+    ThrottleScope.CRM_WRITE,
+    ThrottleScope.CRM_RESERVATION_CREATE,
+    ThrottleScope.CRM_RESERVATION_CONFIRM,
+)
+
+#: Харитаи тайёри scope барои ``ReservationViewSet``.
+#:
+#: Ҳар action ошкоро номбар шудааст: калиди набуда маънои «бе маҳдудият»-ро
+#: дорад, бинобар ин рӯйхати пурра дар як ҷо нигоҳ дошта мешавад ва action-и нав
+#: фаромӯш намешавад.
+RESERVATION_THROTTLE_SCOPES: dict[str, str] = {
+    "list": ThrottleScope.CRM_READ,
+    "retrieve": ThrottleScope.CRM_READ,
+    "history": ThrottleScope.CRM_READ,
+    "allowed_actions": ThrottleScope.CRM_READ,
+    "create": ThrottleScope.CRM_RESERVATION_CREATE,
+    "holds": ThrottleScope.CRM_RESERVATION_CREATE,
+    "confirm": ThrottleScope.CRM_RESERVATION_CONFIRM,
+    "extend": ThrottleScope.CRM_WRITE,
+    "cancel": ThrottleScope.CRM_WRITE,
+    "release": ThrottleScope.CRM_WRITE,
+    "default": ThrottleScope.CRM_WRITE,
+}
 
 
 class BaseScopedRateThrottle(ScopedRateThrottle):

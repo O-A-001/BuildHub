@@ -1442,6 +1442,1523 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/crm/contacts/:
+    get:
+      operationId: crm_contacts_list
+      description: CRUD + бойгонӣ/барқарорсозӣ + муттаҳидсозӣ + дубликатҳо.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: city
+        schema:
+          type: string
+      - in: query
+        name: contact_type
+        schema:
+          type: string
+          enum:
+          - company
+          - person
+        description: |-
+          * `person` - Person
+          * `company` - Company
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_blacklisted
+        schema:
+          type: boolean
+      - in: query
+        name: is_vip
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: preferred_language
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+          - tg
+        description: |-
+          * `tg` - Tajik
+          * `ru` - Russian
+          * `en` - English
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContactListList'
+          description: ''
+    post:
+      operationId: crm_contacts_create
+      description: Контакти нав — нормализатсия ва санҷиши дубликат дар service.
+      tags:
+      - crm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactWrite'
+          description: ''
+  /api/v1/crm/contacts/{id}/:
+    get:
+      operationId: crm_contacts_retrieve
+      description: CRUD + бойгонӣ/барқарорсозӣ + муттаҳидсозӣ + дубликатҳо.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm contact.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+          description: ''
+    patch:
+      operationId: crm_contacts_partial_update
+      description: CRUD + бойгонӣ/барқарорсозӣ + муттаҳидсозӣ + дубликатҳо.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm contact.
+        required: true
+      tags:
+      - crm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedContactWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedContactWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedContactWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactWrite'
+          description: ''
+  /api/v1/crm/contacts/{id}/archive/:
+    post:
+      operationId: crm_contacts_archive_create
+      description: Контактро ба бойгонӣ мебарад (soft) — version ҳатмист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm contact.
+        required: true
+      tags:
+      - crm-contacts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactArchiveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactArchiveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactArchiveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+          description: ''
+  /api/v1/crm/contacts/{id}/duplicates/:
+    get:
+      operationId: crm_contacts_duplicates_list
+      description: Контактҳои эҳтимолан такрории ҳамин контактро бармегардонад.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: city
+        schema:
+          type: string
+      - in: query
+        name: contact_type
+        schema:
+          type: string
+          enum:
+          - company
+          - person
+        description: |-
+          * `person` - Person
+          * `company` - Company
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm contact.
+        required: true
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_blacklisted
+        schema:
+          type: boolean
+      - in: query
+        name: is_vip
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: preferred_language
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+          - tg
+        description: |-
+          * `tg` - Tajik
+          * `ru` - Russian
+          * `en` - English
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - crm-contacts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContactListList'
+          description: ''
+  /api/v1/crm/contacts/{id}/merge/:
+    post:
+      operationId: crm_contacts_merge_create
+      description: |-
+        Контакти манбаъро ба ҳамин контакт (ҳадаф) муттаҳид мекунад.
+
+        Аудит дар дохили худи transaction-и service навишта мешавад (он ҷо
+        old/new-и ҳарду сатр дастрас аст), бинобар ин ин ҷо такрор намешавад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm contact.
+        required: true
+      tags:
+      - crm-contacts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactMergeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactMergeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactMergeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+          description: ''
+  /api/v1/crm/contacts/{id}/restore/:
+    post:
+      operationId: crm_contacts_restore_create
+      description: Контактро аз бойгонӣ бармегардонад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm contact.
+        required: true
+      tags:
+      - crm-contacts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactRestoreRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactRestoreRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactRestoreRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+          description: ''
+  /api/v1/crm/leads/:
+    get:
+      operationId: crm_leads_list
+      description: 'Lead: сохтан, таҳрир, гузариши ҳолат, таъин, конверсия ва таърих.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: budget_max
+        schema:
+          type: number
+      - in: query
+        name: budget_min
+        schema:
+          type: number
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: financing_type
+        schema:
+          type: string
+          enum:
+          - cash
+          - installment
+          - mortgage
+          - unknown
+        description: |-
+          * `cash` - Cash
+          * `installment` - Installment
+          * `mortgage` - Mortgage
+          * `unknown` - Unknown
+      - in: query
+        name: next_follow_up_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: next_follow_up_before
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: preferred_project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: preferred_unit_type
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: purchase_timeline
+        schema:
+          type: string
+          enum:
+          - 1_3_months
+          - 3_6_months
+          - 6_12_months
+          - immediate
+          - over_year
+          - unknown
+        description: |-
+          * `immediate` - Immediate
+          * `1_3_months` - 1-3 months
+          * `3_6_months` - 3-6 months
+          * `6_12_months` - 6-12 months
+          * `over_year` - Over a year
+          * `unknown` - Unknown
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - archived
+          - assigned
+          - contacted
+          - converted
+          - lost
+          - new
+          - qualified
+          - unqualified
+        description: |-
+          * `new` - New
+          * `assigned` - Assigned
+          * `contacted` - Contacted
+          * `qualified` - Qualified
+          * `unqualified` - Unqualified
+          * `converted` - Converted
+          * `lost` - Lost
+          * `archived` - Archived
+      - in: query
+        name: team
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: temperature
+        schema:
+          type: string
+          enum:
+          - cold
+          - hot
+          - warm
+        description: |-
+          * `cold` - Cold
+          * `warm` - Warm
+          * `hot` - Hot
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeadListList'
+          description: ''
+    post:
+      operationId: crm_leads_create
+      description: 'Lead: сохтан, таҳрир, гузариши ҳолат, таъин, конверсия ва таърих.'
+      tags:
+      - crm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeadWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeadWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadWrite'
+          description: ''
+  /api/v1/crm/leads/{id}/:
+    get:
+      operationId: crm_leads_retrieve
+      description: 'Lead: сохтан, таҳрир, гузариши ҳолат, таъин, конверсия ва таърих.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+    patch:
+      operationId: crm_leads_partial_update
+      description: 'Lead: сохтан, таҳрир, гузариши ҳолат, таъин, конверсия ва таърих.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLeadWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLeadWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLeadWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadWrite'
+          description: ''
+  /api/v1/crm/leads/{id}/allowed-actions/:
+    get:
+      operationId: crm_leads_allowed_actions_retrieve
+      description: Амалҳои имконпазир — frontend бояд маҳз ҳаминро истифода барад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm-leads
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/crm/leads/{id}/assign/:
+    post:
+      operationId: crm_leads_assign_create
+      description: Таъини масъул — узвияти фаъол дар service тафтиш мешавад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm-leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignLeadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignLeadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignLeadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/crm/leads/{id}/change-status/:
+    post:
+      operationId: crm_leads_change_status_create
+      description: Гузариши ҳолат — матритса ва қулф дар қабати service.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm-leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeLeadStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangeLeadStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangeLeadStatusRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/crm/leads/{id}/convert/:
+    post:
+      operationId: crm_leads_convert_create
+      description: |-
+        Конверсия ба deal — ИДЕМПОТЕНТ.
+
+        Дархости такрорӣ ҳамон deal-ро бо ``201`` не, балки ``200`` бармегардонад
+        ва deal-и дуюм намесозад: клиенти дубора пахшкарда набояд ду deal гирад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm-leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertLeadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConvertLeadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConvertLeadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/crm/leads/{id}/history/:
+    get:
+      operationId: crm_leads_history_list
+      description: 'Lead: сохтан, таҳрир, гузариши ҳолат, таъин, конверсия ва таърих.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: budget_max
+        schema:
+          type: number
+      - in: query
+        name: budget_min
+        schema:
+          type: number
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: financing_type
+        schema:
+          type: string
+          enum:
+          - cash
+          - installment
+          - mortgage
+          - unknown
+        description: |-
+          * `cash` - Cash
+          * `installment` - Installment
+          * `mortgage` - Mortgage
+          * `unknown` - Unknown
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      - in: query
+        name: next_follow_up_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: next_follow_up_before
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: preferred_project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: preferred_unit_type
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: purchase_timeline
+        schema:
+          type: string
+          enum:
+          - 1_3_months
+          - 3_6_months
+          - 6_12_months
+          - immediate
+          - over_year
+          - unknown
+        description: |-
+          * `immediate` - Immediate
+          * `1_3_months` - 1-3 months
+          * `3_6_months` - 3-6 months
+          * `6_12_months` - 6-12 months
+          * `over_year` - Over a year
+          * `unknown` - Unknown
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - archived
+          - assigned
+          - contacted
+          - converted
+          - lost
+          - new
+          - qualified
+          - unqualified
+        description: |-
+          * `new` - New
+          * `assigned` - Assigned
+          * `contacted` - Contacted
+          * `qualified` - Qualified
+          * `unqualified` - Unqualified
+          * `converted` - Converted
+          * `lost` - Lost
+          * `archived` - Archived
+      - in: query
+        name: team
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: temperature
+        schema:
+          type: string
+          enum:
+          - cold
+          - hot
+          - warm
+        description: |-
+          * `cold` - Cold
+          * `warm` - Warm
+          * `hot` - Hot
+      tags:
+      - crm-leads
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeadStatusHistoryList'
+          description: ''
+  /api/v1/crm/leads/{id}/reopen/:
+    post:
+      operationId: crm_leads_reopen_create
+      description: Аз нав кушодани lead-и гумшуда — иҷозати алоҳида ва сабаби ҳатмӣ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm-leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenLeadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReopenLeadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReopenLeadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/crm/opportunities/:
+    get:
+      operationId: crm_opportunities_list
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: expected_close_after
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: expected_close_before
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: primary_project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: primary_unit
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: stale
+        schema:
+          type: boolean
+      - in: query
+        name: stale_days
+        schema:
+          type: number
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - archived
+          - cancelled
+          - lost
+          - open
+          - won
+        description: |-
+          * `open` - Open
+          * `won` - Won
+          * `lost` - Lost
+          * `cancelled` - Cancelled
+          * `archived` - Archived
+      - in: query
+        name: value_max
+        schema:
+          type: number
+      - in: query
+        name: value_min
+        schema:
+          type: number
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOpportunityListList'
+          description: ''
+    post:
+      operationId: crm_opportunities_create
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      tags:
+      - crm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpportunityWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpportunityWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunityWrite'
+          description: ''
+  /api/v1/crm/opportunities/{id}/:
+    get:
+      operationId: crm_opportunities_retrieve
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+          description: ''
+    patch:
+      operationId: crm_opportunities_partial_update
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOpportunityWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOpportunityWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOpportunityWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunityWrite'
+          description: ''
+  /api/v1/crm/opportunities/{id}/allowed-actions/:
+    get:
+      operationId: crm_opportunities_allowed_actions_retrieve
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm-opportunities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/crm/opportunities/{id}/assign/:
+    post:
+      operationId: crm_opportunities_assign_create
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm-opportunities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignOpportunityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignOpportunityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignOpportunityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/crm/opportunities/{id}/change-stage/:
+    post:
+      operationId: crm_opportunities_change_stage_create
+      description: Ҳаракати марҳила — талаботи марҳила дар service санҷида мешавад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm-opportunities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeStageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangeStageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangeStageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/crm/opportunities/{id}/history/:
+    get:
+      operationId: crm_opportunities_history_list
+      description: 'Opportunity (deal): марҳилаҳо, таъин, mark-won/mark-lost ва таърих.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: expected_close_after
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: expected_close_before
+        schema:
+          type: string
+          format: date
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: primary_project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: primary_unit
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: stale
+        schema:
+          type: boolean
+      - in: query
+        name: stale_days
+        schema:
+          type: number
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - archived
+          - cancelled
+          - lost
+          - open
+          - won
+        description: |-
+          * `open` - Open
+          * `won` - Won
+          * `lost` - Lost
+          * `cancelled` - Cancelled
+          * `archived` - Archived
+      - in: query
+        name: value_max
+        schema:
+          type: number
+      - in: query
+        name: value_min
+        schema:
+          type: number
+      tags:
+      - crm-opportunities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOpportunityStageHistoryList'
+          description: ''
+  /api/v1/crm/opportunities/{id}/mark-lost/:
+    post:
+      operationId: crm_opportunities_mark_lost_create
+      description: Қайди бохт — ``reason`` ВА ``lost_reason`` ҳатмиянд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm-opportunities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkLostRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkLostRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkLostRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/crm/opportunities/{id}/mark-won/:
+    post:
+      operationId: crm_opportunities_mark_won_create
+      description: Қайди бурд — ``reason`` ВА ``external_reference`` ҳатмиянд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this opportunity.
+        required: true
+      tags:
+      - crm-opportunities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkWonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkWonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkWonRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+          description: ''
   /api/v1/entrances/:
     get:
       operationId: entrances_list
@@ -2988,6 +4505,544 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/reservations/:
+    get:
+      operationId: reservations_list
+      description: 'Бандҳои объект: рӯйхат, банди нав, тасдиқ, дарозкунӣ, бекоркунӣ,
+        озодкунӣ.'
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: boolean
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deposit_status
+        schema:
+          type: string
+          enum:
+          - externally_confirmed
+          - not_required
+          - pending
+          - waived
+        description: |-
+          * `not_required` - Not required
+          * `pending` - Pending
+          * `externally_confirmed` - Externally confirmed
+          * `waived` - Waived
+      - in: query
+        name: expires_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: expires_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reservation_type
+        schema:
+          type: string
+          enum:
+          - confirmed_reservation
+          - soft_hold
+        description: |-
+          * `soft_hold` - Soft hold
+          * `confirmed_reservation` - Confirmed reservation
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - confirmed
+          - converted_to_contract
+          - draft
+          - expired
+          - pending
+          - released
+        description: |-
+          * `draft` - Draft
+          * `pending` - Pending
+          * `active` - Active
+          * `confirmed` - Confirmed
+          * `expired` - Expired
+          * `cancelled` - Cancelled
+          * `released` - Released
+          * `converted_to_contract` - Converted to contract
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReservationListList'
+          description: ''
+    post:
+      operationId: reservations_create
+      description: Банди муваққатӣ месозад (роҳи RESTful-и ``holds``).
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/{id}/:
+    get:
+      operationId: reservations_retrieve
+      description: 'Бандҳои объект: рӯйхат, банди нав, тасдиқ, дарозкунӣ, бекоркунӣ,
+        озодкунӣ.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/{id}/allowed-actions/:
+    get:
+      operationId: reservations_allowed_actions_retrieve
+      description: Амалҳои имконпазир барои ин банд ва ин корбар.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllowedActions'
+          description: ''
+  /api/v1/reservations/{id}/cancel/:
+    post:
+      operationId: reservations_cancel_create
+      description: Бандро бекор мекунад — сабаб ҳатмист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerminateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TerminateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TerminateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/{id}/confirm/:
+    post:
+      operationId: reservations_confirm_create
+      description: Бандро тасдиқ мекунад; такрори дархост идемпотент аст.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/{id}/extend/:
+    post:
+      operationId: reservations_extend_create
+      description: Мӯҳлати банди фаъолро дароз мекунад (дар доираи ҳадди умумӣ).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtendRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExtendRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExtendRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/{id}/history/:
+    get:
+      operationId: reservations_history_list
+      description: Таърихи append-only-и гузаришҳои ҳолати банд.
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: boolean
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deposit_status
+        schema:
+          type: string
+          enum:
+          - externally_confirmed
+          - not_required
+          - pending
+          - waived
+        description: |-
+          * `not_required` - Not required
+          * `pending` - Pending
+          * `externally_confirmed` - Externally confirmed
+          * `waived` - Waived
+      - in: query
+        name: expires_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: expires_before
+        schema:
+          type: string
+          format: date-time
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reservation_type
+        schema:
+          type: string
+          enum:
+          - confirmed_reservation
+          - soft_hold
+        description: |-
+          * `soft_hold` - Soft hold
+          * `confirmed_reservation` - Confirmed reservation
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - confirmed
+          - converted_to_contract
+          - draft
+          - expired
+          - pending
+          - released
+        description: |-
+          * `draft` - Draft
+          * `pending` - Pending
+          * `active` - Active
+          * `confirmed` - Confirmed
+          * `expired` - Expired
+          * `cancelled` - Cancelled
+          * `released` - Released
+          * `converted_to_contract` - Converted to contract
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReservationStatusHistoryList'
+          description: ''
+  /api/v1/reservations/{id}/release/:
+    post:
+      operationId: reservations_release_create
+      description: Бандро озод мекунад — сабаб ҳатмист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerminateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TerminateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TerminateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/holds/:
+    post:
+      operationId: reservations_holds_create
+      description: Банди муваққатӣ (soft hold) месозад — номи ошкорои амал.
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HoldCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
           description: ''
   /api/v1/roles/:
     get:
@@ -5717,6 +7772,55 @@ paths:
           description: No response body
 components:
   schemas:
+    AllowedActionItem:
+      type: object
+      description: Як амали иҷозатдодашуда бо талаботи он.
+      properties:
+        action:
+          type: string
+        requires_reason:
+          type: boolean
+        required_permission:
+          type: string
+      required:
+      - action
+      - required_permission
+      - requires_reason
+    AllowedActions:
+      type: object
+      description: Ҷавоби ``allowed-actions`` — сарчашмаи ягонаи қоидаҳо барои frontend.
+      properties:
+        reservation_id:
+          type: string
+        status:
+          type: string
+        row_version:
+          type: integer
+        hold_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_expired:
+          type: boolean
+        is_active_hold:
+          type: boolean
+        actions:
+          type: array
+          items:
+            type: string
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedActionItem'
+      required:
+      - actions
+      - allowed_actions
+      - hold_expires_at
+      - is_active_hold
+      - is_expired
+      - reservation_id
+      - row_version
+      - status
     ArchiveRequest:
       type: object
       description: Дархости бойгонӣ — сабаб тавсия дода мешавад, version ҳатмист.
@@ -5728,6 +7832,43 @@ components:
         expected_version:
           type: integer
       required:
+      - expected_version
+    AssignLeadRequest:
+      type: object
+      description: |-
+        Узвияти ``assigned_to`` дар қабати service тафтиш мешавад.
+
+        Queryset-и корбарон ин ҷо маҳдуд намешавад: маҳдуд кардани он ID-и
+        корбарони ширкати дигарро ба хатои «вуҷуд надорад» табдил медод, ҳол он ки
+        қарордод ``cross_tenant_reference``-и ошкорро талаб мекунад.
+      properties:
+        assigned_to:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - assigned_to
+      - expected_version
+    AssignOpportunityRequest:
+      type: object
+      description: Ҳамон қарордоди ``AssignLeadSerializer``.
+      properties:
+        assigned_to:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - assigned_to
       - expected_version
     AuditEvent:
       type: object
@@ -6629,6 +8770,21 @@ components:
         * `technical` - Technical
         * `land` - Land
         * `other` - Other
+    ChangeLeadStatusRequest:
+      type: object
+      description: '``expected_version`` ҳатмист — optimistic locking.'
+      properties:
+        to_status:
+          $ref: '#/components/schemas/ToStatus5f5Enum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - to_status
     ChangePasswordRequest:
       type: object
       properties:
@@ -6687,13 +8843,28 @@ components:
           type: integer
       required:
       - expected_version
+    ChangeStageRequest:
+      type: object
+      properties:
+        to_stage:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - to_stage
     ChangeStatusRequest:
       type: object
       description: Дархости тағйири ҳолат. `expected_version` ҳатмист (optimistic
         locking).
       properties:
         to_status:
-          $ref: '#/components/schemas/ToStatusEnum'
+          $ref: '#/components/schemas/ToStatus034Enum'
         reason:
           type: string
           default: ''
@@ -6813,6 +8984,28 @@ components:
         * `new` - New
         * `good` - Good
         * `needs_repair` - Needs repair
+    ConfirmRequest:
+      type: object
+      description: |-
+        Дархости тасдиқи банд.
+
+        ``expected_unit_version`` ихтиёрист: агар дода шавад, тасдиқ инчунин
+        кафолат медиҳад, ки объект (нарх/ҳолат) баъди дидани клиент тағйир
+        наёфтааст.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_unit_version:
+          type: integer
+          minimum: 0
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     ConstructionStage:
       type: object
       properties:
@@ -7015,6 +9208,590 @@ components:
         * `frame` - Frame
         * `mixed` - Mixed
         * `other` - Other
+    ContactArchiveRequest:
+      type: object
+      description: Дархости бойгонӣ — version ҳатмист, сабаб тавсия мешавад.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+    ContactDetail:
+      type: object
+      description: Контакти пурра; чор майдони ҳассос танҳо бо иҷозат ошкор мешаванд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact_type:
+          allOf:
+          - $ref: '#/components/schemas/ContactTypeEnum'
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        middle_name:
+          type: string
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        organization_name:
+          type: string
+          readOnly: true
+        tax_id:
+          type: string
+          readOnly: true
+        registration_number:
+          type: string
+          readOnly: true
+        primary_phone:
+          type: string
+          readOnly: true
+        secondary_phone:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          readOnly: true
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/PreferredLanguage114Enum'
+          readOnly: true
+        country:
+          type: string
+          readOnly: true
+        region:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        district:
+          type: string
+          readOnly: true
+        address:
+          type: string
+          readOnly: true
+        birth_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        gender:
+          allOf:
+          - $ref: '#/components/schemas/GenderEnum'
+          readOnly: true
+        document_reference:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        marketing_consent:
+          type: boolean
+          readOnly: true
+        personal_data_consent:
+          type: boolean
+          readOnly: true
+        consent_source:
+          type: string
+          readOnly: true
+        consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_vip:
+          type: boolean
+          readOnly: true
+        is_blacklisted:
+          type: boolean
+          readOnly: true
+        blacklist_reason:
+          type: string
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_active:
+          type: boolean
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        sensitive_masked:
+          type: boolean
+          readOnly: true
+      required:
+      - address
+      - archived_at
+      - assigned_to
+      - birth_date
+      - blacklist_reason
+      - city
+      - consent_at
+      - consent_source
+      - contact_type
+      - country
+      - created_at
+      - created_by
+      - display_name
+      - district
+      - document_reference
+      - email
+      - first_name
+      - gender
+      - id
+      - is_active
+      - is_blacklisted
+      - is_vip
+      - last_name
+      - marketing_consent
+      - middle_name
+      - notes
+      - organization_name
+      - personal_data_consent
+      - preferred_language
+      - primary_phone
+      - region
+      - registration_number
+      - row_version
+      - secondary_phone
+      - sensitive_masked
+      - tax_id
+      - updated_at
+      - updated_by
+    ContactList:
+      type: object
+      description: Рӯйхати контактҳо — ҳамеша бо маълумоти ҳассоси ниқобшуда.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact_type:
+          allOf:
+          - $ref: '#/components/schemas/ContactTypeEnum'
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        organization_name:
+          type: string
+          readOnly: true
+        primary_phone:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          readOnly: true
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/PreferredLanguage114Enum'
+          readOnly: true
+        country:
+          type: string
+          readOnly: true
+        region:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_vip:
+          type: boolean
+          readOnly: true
+        is_blacklisted:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - assigned_to
+      - city
+      - contact_type
+      - country
+      - created_at
+      - display_name
+      - email
+      - first_name
+      - id
+      - is_active
+      - is_blacklisted
+      - is_vip
+      - last_name
+      - organization_name
+      - preferred_language
+      - primary_phone
+      - region
+      - row_version
+      - updated_at
+    ContactMergeRequest:
+      type: object
+      description: |-
+        Дархости муттаҳидсозӣ.
+
+        Ҳарду version ҳатмист: муттаҳидсозӣ ДУ сатрро тағйир медиҳад, бинобар ин
+        клиент бояд тасдиқ кунад, ки ҳардуяшро дар ҳолати ҷорӣ дидааст. Сабаб низ
+        ҳатмист — ин амали бебозгашт барои корбар аст ва журнал бояд «чаро»-ро
+        дошта бошад.
+      properties:
+        source_id:
+          type: string
+          format: uuid
+        expected_version:
+          type: integer
+        expected_source_version:
+          type: integer
+        field_choices:
+          type: object
+          additionalProperties:
+            enum:
+            - target
+            - source
+            type: string
+            description: |-
+              * `target` - target
+              * `source` - source
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - expected_source_version
+      - expected_version
+      - reason
+      - source_id
+    ContactRestoreRequest:
+      type: object
+      description: Дархости барқарорсозӣ аз бойгонӣ.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+    ContactTypeEnum:
+      enum:
+      - person
+      - company
+      type: string
+      description: |-
+        * `person` - Person
+        * `company` - Company
+    ContactWrite:
+      type: object
+      description: |-
+        Сохтан ва навсозии контакт.
+
+        ``force`` майдони модел нест — он қарори корбарро мебарад («ман медонам,
+        ки дубликат аст, ба ҳар ҳол созед») ва дар ``validate`` аз ``attrs``
+        бардошта мешавад, то ба ``Model(**validated_data)`` наафтад.
+      properties:
+        contact_type:
+          $ref: '#/components/schemas/ContactTypeEnum'
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        middle_name:
+          type: string
+          maxLength: 100
+        display_name:
+          type: string
+          maxLength: 255
+        organization_name:
+          type: string
+          maxLength: 255
+        tax_id:
+          type: string
+          maxLength: 64
+        registration_number:
+          type: string
+          maxLength: 64
+        primary_phone:
+          type: string
+          maxLength: 32
+        secondary_phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        preferred_language:
+          $ref: '#/components/schemas/PreferredLanguage114Enum'
+        country:
+          type: string
+          maxLength: 100
+        region:
+          type: string
+          maxLength: 100
+        city:
+          type: string
+          maxLength: 100
+        district:
+          type: string
+          maxLength: 100
+        address:
+          type: string
+          maxLength: 512
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        gender:
+          $ref: '#/components/schemas/GenderEnum'
+        document_reference:
+          type: string
+          maxLength: 128
+        notes:
+          type: string
+        marketing_consent:
+          type: boolean
+        personal_data_consent:
+          type: boolean
+        consent_source:
+          type: string
+          maxLength: 64
+        consent_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_vip:
+          type: boolean
+        is_blacklisted:
+          type: boolean
+        blacklist_reason:
+          type: string
+          maxLength: 255
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        is_active:
+          type: boolean
+    ContactWriteRequest:
+      type: object
+      description: |-
+        Сохтан ва навсозии контакт.
+
+        ``force`` майдони модел нест — он қарори корбарро мебарад («ман медонам,
+        ки дубликат аст, ба ҳар ҳол созед») ва дар ``validate`` аз ``attrs``
+        бардошта мешавад, то ба ``Model(**validated_data)`` наафтад.
+      properties:
+        contact_type:
+          $ref: '#/components/schemas/ContactTypeEnum'
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        middle_name:
+          type: string
+          maxLength: 100
+        display_name:
+          type: string
+          maxLength: 255
+        organization_name:
+          type: string
+          maxLength: 255
+        tax_id:
+          type: string
+          maxLength: 64
+        registration_number:
+          type: string
+          maxLength: 64
+        primary_phone:
+          type: string
+          maxLength: 32
+        secondary_phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        preferred_language:
+          $ref: '#/components/schemas/PreferredLanguage114Enum'
+        country:
+          type: string
+          maxLength: 100
+        region:
+          type: string
+          maxLength: 100
+        city:
+          type: string
+          maxLength: 100
+        district:
+          type: string
+          maxLength: 100
+        address:
+          type: string
+          maxLength: 512
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        gender:
+          $ref: '#/components/schemas/GenderEnum'
+        document_reference:
+          type: string
+          maxLength: 128
+        notes:
+          type: string
+        marketing_consent:
+          type: boolean
+        personal_data_consent:
+          type: boolean
+        consent_source:
+          type: string
+          maxLength: 64
+        consent_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_vip:
+          type: boolean
+        is_blacklisted:
+          type: boolean
+        blacklist_reason:
+          type: string
+          maxLength: 255
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        is_active:
+          type: boolean
+        force:
+          type: boolean
+          writeOnly: true
+          default: false
+    ConvertLeadRequest:
+      type: object
+      description: Конверсия ба deal. Ҳамаи майдонҳо ихтиёрӣанд — пешфарзҳо аз худи
+        lead.
+      properties:
+        title:
+          type: string
+          default: ''
+          maxLength: 255
+        estimated_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        expected_close_date:
+          type: string
+          format: date
+          nullable: true
+        probability_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+        sales_team:
+          type: string
+          format: uuid
+          nullable: true
+        primary_project:
+          type: string
+          format: uuid
+          nullable: true
+        primary_unit:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+    DepositStatusEnum:
+      enum:
+      - not_required
+      - pending
+      - externally_confirmed
+      - waived
+      type: string
+      description: |-
+        * `not_required` - Not required
+        * `pending` - Pending
+        * `externally_confirmed` - Externally confirmed
+        * `waived` - Waived
     DetailResponse:
       type: object
       description: Ҷавоби оддии матнӣ (паём барои корбар).
@@ -7220,6 +9997,23 @@ components:
       required:
       - building
       - code
+    ExtendRequest:
+      type: object
+      description: Дархости дарозкунии мӯҳлат.
+      properties:
+        hours:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - hours
     FileObject:
       type: object
       properties:
@@ -7285,6 +10079,18 @@ components:
         * `quarantined` - Quarantined
         * `failed` - Failed
         * `deleted` - Deleted
+    FinancingTypeEnum:
+      enum:
+      - cash
+      - installment
+      - mortgage
+      - unknown
+      type: string
+      description: |-
+        * `cash` - Cash
+        * `installment` - Installment
+        * `mortgage` - Mortgage
+        * `unknown` - Unknown
     FinishingTypeEnum:
       enum:
       - none
@@ -7446,6 +10252,67 @@ components:
       required:
       - building
       - number
+    GenderEnum:
+      enum:
+      - male
+      - female
+      - unspecified
+      type: string
+      description: |-
+        * `male` - Male
+        * `female` - Female
+        * `unspecified` - Unspecified
+    HoldCreateRequest:
+      type: object
+      description: |-
+        Дархости банди муваққатӣ.
+
+        ``expected_version`` ин ҷо version-и ОБЪЕКТ аст (на банд): банд ҳанӯз вуҷуд
+        надорад, вале объект метавонист дар зери пои клиент тағйир ёбад (нарх ё
+        ҳолат). Ҳарду номи калид қабул мешавад, то API бо боқимондаи система як хел
+        бошад.
+      properties:
+        unit:
+          type: string
+          format: uuid
+        contact:
+          type: string
+          format: uuid
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        duration_hours:
+          type: integer
+          minimum: 1
+          nullable: true
+        comment:
+          type: string
+          default: ''
+          maxLength: 512
+        internal_note:
+          type: string
+          default: ''
+          maxLength: 512
+        deposit_required:
+          type: boolean
+          default: false
+        deposit_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - contact
+      - expected_version
+      - unit
     ImportJob:
       type: object
       properties:
@@ -7747,6 +10614,575 @@ components:
         * `video` - Video
         * `panorama` - Panorama
         * `other` - Other
+    Lead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        source:
+          type: string
+          format: uuid
+          nullable: true
+        source_detail:
+          type: string
+          maxLength: 255
+        campaign_reference:
+          type: string
+          maxLength: 128
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status5f5Enum'
+          readOnly: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        temperature:
+          $ref: '#/components/schemas/TemperatureEnum'
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_budget_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        estimated_budget_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        currency:
+          type: string
+          maxLength: 3
+        preferred_project:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_unit_type:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_rooms_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_rooms_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_area_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_area_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_floor_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_floor_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_location:
+          type: string
+          maxLength: 255
+        preferred_features: {}
+        purchase_timeline:
+          $ref: '#/components/schemas/PurchaseTimelineEnum'
+        financing_type:
+          $ref: '#/components/schemas/FinancingTypeEnum'
+        first_contact_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_contact_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_follow_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        qualified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        converted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        lost_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        lost_reason:
+          type: string
+          format: uuid
+          nullable: true
+        lost_comment:
+          type: string
+          maxLength: 512
+        score:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - contact
+      - converted_at
+      - created_at
+      - created_by
+      - id
+      - lost_at
+      - qualified_at
+      - row_version
+      - status
+      - updated_at
+      - updated_by
+    LeadList:
+      type: object
+      description: Намуди сабук барои ҷадвал — матни дароз ва талаботи муфассал нест.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        source:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status5f5Enum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          readOnly: true
+        temperature:
+          allOf:
+          - $ref: '#/components/schemas/TemperatureEnum'
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        team:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        estimated_budget_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        estimated_budget_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        currency:
+          type: string
+          readOnly: true
+        preferred_project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        next_follow_up_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        score:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - assigned_to
+      - contact
+      - created_at
+      - currency
+      - estimated_budget_max
+      - estimated_budget_min
+      - id
+      - next_follow_up_at
+      - preferred_project
+      - priority
+      - row_version
+      - score
+      - source
+      - status
+      - team
+      - temperature
+      - title
+    LeadStatusHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        version_before:
+          type: integer
+          readOnly: true
+          nullable: true
+        version_after:
+          type: integer
+          readOnly: true
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_role
+      - changed_by
+      - created_at
+      - from_status
+      - id
+      - lead
+      - metadata
+      - reason
+      - source
+      - to_status
+      - version_after
+      - version_before
+    LeadWrite:
+      type: object
+      description: Сохтан ва таҳрири lead. ``status`` дар ин ҷо УМУМАН нест.
+      properties:
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        source:
+          type: string
+          format: uuid
+          nullable: true
+        source_detail:
+          type: string
+          maxLength: 255
+        campaign_reference:
+          type: string
+          maxLength: 128
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        temperature:
+          $ref: '#/components/schemas/TemperatureEnum'
+        team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_budget_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        estimated_budget_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        currency:
+          type: string
+          maxLength: 3
+        preferred_project:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_unit_type:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_rooms_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_rooms_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_area_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_area_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_floor_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_floor_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_location:
+          type: string
+          maxLength: 255
+        preferred_features: {}
+        purchase_timeline:
+          $ref: '#/components/schemas/PurchaseTimelineEnum'
+        financing_type:
+          $ref: '#/components/schemas/FinancingTypeEnum'
+        next_follow_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        score:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+      - contact
+    LeadWriteRequest:
+      type: object
+      description: Сохтан ва таҳрири lead. ``status`` дар ин ҷо УМУМАН нест.
+      properties:
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        source:
+          type: string
+          format: uuid
+          nullable: true
+        source_detail:
+          type: string
+          maxLength: 255
+        campaign_reference:
+          type: string
+          maxLength: 128
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        temperature:
+          $ref: '#/components/schemas/TemperatureEnum'
+        team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_budget_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        estimated_budget_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        preferred_project:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_unit_type:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_rooms_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_rooms_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_area_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_area_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_floor_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_floor_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_location:
+          type: string
+          maxLength: 255
+        preferred_features: {}
+        purchase_timeline:
+          $ref: '#/components/schemas/PurchaseTimelineEnum'
+        financing_type:
+          $ref: '#/components/schemas/FinancingTypeEnum'
+        next_follow_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        score:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+      - contact
     LoginRequest:
       type: object
       properties:
@@ -7801,6 +11237,49 @@ components:
           description: Шумораи сессияҳои бекоршуда
       required:
       - revoked
+    MarkLostRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        lost_reason:
+          type: string
+          format: uuid
+        lost_comment:
+          type: string
+          default: ''
+          maxLength: 512
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - lost_reason
+      - reason
+    MarkWonRequest:
+      type: object
+      description: |-
+        Ҳам ``reason`` ва ҳам ``external_reference`` ҳатмиянд.
+
+        Сабаб дар ``services_opportunities.mark_won`` муфассал шарҳ дода шудааст:
+        дар Phase 3 шартнома/пардохт нест, бинобар ин истиноди берунӣ ягона исботи
+        бурд аст.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        external_reference:
+          type: string
+          minLength: 1
+          maxLength: 128
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - external_reference
+      - reason
     MeResponse:
       type: object
       description: 'Контексти ҷории корбар: профил, ширкати фаъол ва иҷозатҳо.'
@@ -8020,6 +11499,485 @@ components:
       - code
       - purpose
       - target
+    Opportunity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        stage:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status7e8Enum'
+          readOnly: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        sales_team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        expected_close_date:
+          type: string
+          format: date
+          nullable: true
+        probability_percent:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        weighted_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        currency:
+          type: string
+          maxLength: 3
+        primary_project:
+          type: string
+          format: uuid
+          nullable: true
+        primary_unit:
+          type: string
+          format: uuid
+          nullable: true
+        offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        discount_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        final_offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        next_action:
+          type: string
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
+        won_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        lost_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        lost_reason:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lost_comment:
+          type: string
+          readOnly: true
+        external_reference:
+          type: string
+          readOnly: true
+        stage_entered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - contact
+      - created_at
+      - created_by
+      - external_reference
+      - id
+      - lead
+      - lost_at
+      - lost_comment
+      - lost_reason
+      - row_version
+      - stage
+      - stage_entered_at
+      - status
+      - updated_at
+      - updated_by
+      - weighted_value
+      - won_at
+    OpportunityList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        stage:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status7e8Enum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        sales_team:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        estimated_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        weighted_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        probability_percent:
+          type: integer
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        expected_close_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        primary_project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        primary_unit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        stage_entered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - assigned_to
+      - contact
+      - created_at
+      - currency
+      - estimated_value
+      - expected_close_date
+      - id
+      - lead
+      - primary_project
+      - primary_unit
+      - priority
+      - probability_percent
+      - row_version
+      - sales_team
+      - stage
+      - stage_entered_at
+      - status
+      - title
+      - weighted_value
+    OpportunityStageHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+        from_stage:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        to_stage:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        version_before:
+          type: integer
+          readOnly: true
+          nullable: true
+        version_after:
+          type: integer
+          readOnly: true
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_role
+      - changed_by
+      - created_at
+      - from_stage
+      - from_status
+      - id
+      - metadata
+      - opportunity
+      - reason
+      - source
+      - to_stage
+      - to_status
+      - version_after
+      - version_before
+    OpportunityWrite:
+      type: object
+      description: '``stage`` ва ``status`` дар ин ҷо нестанд — ниг. docstring-и модул.'
+      properties:
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        sales_team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        expected_close_date:
+          type: string
+          format: date
+          nullable: true
+        probability_percent:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        currency:
+          type: string
+          maxLength: 3
+        primary_project:
+          type: string
+          format: uuid
+          nullable: true
+        primary_unit:
+          type: string
+          format: uuid
+          nullable: true
+        offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        discount_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        final_offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        next_action:
+          type: string
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - contact
+    OpportunityWriteRequest:
+      type: object
+      description: '``stage`` ва ``status`` дар ин ҷо нестанд — ниг. docstring-и модул.'
+      properties:
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        sales_team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        expected_close_date:
+          type: string
+          format: date
+          nullable: true
+        probability_percent:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        primary_project:
+          type: string
+          format: uuid
+          nullable: true
+        primary_unit:
+          type: string
+          format: uuid
+          nullable: true
+        offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        discount_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        final_offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        next_action:
+          type: string
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - contact
     PaginatedAuditEventList:
       type: object
       required:
@@ -8181,6 +12139,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConstructionStage'
+    PaginatedContactListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactList'
     PaginatedEntranceList:
       type: object
       required:
@@ -8273,6 +12254,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ImportJobList'
+    PaginatedLeadListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadList'
+    PaginatedLeadStatusHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadStatusHistory'
     PaginatedMembershipList:
       type: object
       required:
@@ -8319,6 +12346,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+    PaginatedOpportunityListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpportunityList'
+    PaginatedOpportunityStageHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpportunityStageHistory'
     PaginatedProjectDocumentList:
       type: object
       required:
@@ -8388,6 +12461,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectMedia'
+    PaginatedReservationListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservationList'
+    PaginatedReservationStatusHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservationStatusHistory'
     PaginatedRoleList:
       type: object
       required:
@@ -8803,6 +12922,104 @@ components:
           type: string
           format: uuid
           nullable: true
+    PatchedContactWriteRequest:
+      type: object
+      description: |-
+        Сохтан ва навсозии контакт.
+
+        ``force`` майдони модел нест — он қарори корбарро мебарад («ман медонам,
+        ки дубликат аст, ба ҳар ҳол созед») ва дар ``validate`` аз ``attrs``
+        бардошта мешавад, то ба ``Model(**validated_data)`` наафтад.
+      properties:
+        contact_type:
+          $ref: '#/components/schemas/ContactTypeEnum'
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        middle_name:
+          type: string
+          maxLength: 100
+        display_name:
+          type: string
+          maxLength: 255
+        organization_name:
+          type: string
+          maxLength: 255
+        tax_id:
+          type: string
+          maxLength: 64
+        registration_number:
+          type: string
+          maxLength: 64
+        primary_phone:
+          type: string
+          maxLength: 32
+        secondary_phone:
+          type: string
+          maxLength: 32
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        preferred_language:
+          $ref: '#/components/schemas/PreferredLanguage114Enum'
+        country:
+          type: string
+          maxLength: 100
+        region:
+          type: string
+          maxLength: 100
+        city:
+          type: string
+          maxLength: 100
+        district:
+          type: string
+          maxLength: 100
+        address:
+          type: string
+          maxLength: 512
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+        gender:
+          $ref: '#/components/schemas/GenderEnum'
+        document_reference:
+          type: string
+          maxLength: 128
+        notes:
+          type: string
+        marketing_consent:
+          type: boolean
+        personal_data_consent:
+          type: boolean
+        consent_source:
+          type: string
+          maxLength: 64
+        consent_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_vip:
+          type: boolean
+        is_blacklisted:
+          type: boolean
+        blacklist_reason:
+          type: string
+          maxLength: 255
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        is_active:
+          type: boolean
+        force:
+          type: boolean
+          writeOnly: true
+          default: false
     PatchedEntranceWriteRequest:
       type: object
       properties:
@@ -8872,6 +13089,186 @@ components:
           format: int64
         is_active:
           type: boolean
+    PatchedLeadWriteRequest:
+      type: object
+      description: Сохтан ва таҳрири lead. ``status`` дар ин ҷо УМУМАН нест.
+      properties:
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        source:
+          type: string
+          format: uuid
+          nullable: true
+        source_detail:
+          type: string
+          maxLength: 255
+        campaign_reference:
+          type: string
+          maxLength: 128
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        temperature:
+          $ref: '#/components/schemas/TemperatureEnum'
+        team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_budget_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        estimated_budget_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        preferred_project:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_unit_type:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_rooms_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_rooms_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        preferred_area_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_area_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_price_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        preferred_floor_min:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_floor_max:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        preferred_location:
+          type: string
+          maxLength: 255
+        preferred_features: {}
+        purchase_timeline:
+          $ref: '#/components/schemas/PurchaseTimelineEnum'
+        financing_type:
+          $ref: '#/components/schemas/FinancingTypeEnum'
+        next_follow_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        score:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+    PatchedOpportunityWriteRequest:
+      type: object
+      description: '``stage`` ва ``status`` дар ин ҷо нестанд — ниг. docstring-и модул.'
+      properties:
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        sales_team:
+          type: string
+          format: uuid
+          nullable: true
+        estimated_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        expected_close_date:
+          type: string
+          format: date
+          nullable: true
+        probability_percent:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        primary_project:
+          type: string
+          format: uuid
+          nullable: true
+        primary_unit:
+          type: string
+          format: uuid
+          nullable: true
+        offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        discount_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        final_offered_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        next_action:
+          type: string
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
     PatchedPreferenceUpsertRequest:
       type: object
       properties:
@@ -9285,14 +13682,16 @@ components:
       - description
       - module
       - risk_level
-    PreferredLanguageEnum:
+    PreferredLanguage114Enum:
       enum:
       - tg
       - ru
+      - en
       type: string
       description: |-
-        * `tg` - Тоҷикӣ
-        * `ru` - Русский
+        * `tg` - Tajik
+        * `ru` - Russian
+        * `en` - English
     PresignUploadRequest:
       type: object
       properties:
@@ -9329,6 +13728,18 @@ components:
         * `total` - Total area
         * `living` - Living area
         * `weighted` - Weighted area
+    PriorityEnum:
+      enum:
+      - low
+      - normal
+      - high
+      - urgent
+      type: string
+      description: |-
+        * `low` - Low
+        * `normal` - Normal
+        * `high` - High
+        * `urgent` - Urgent
     Project:
       type: object
       properties:
@@ -9928,6 +14339,22 @@ components:
       required:
       - code
       - name
+    PurchaseTimelineEnum:
+      enum:
+      - immediate
+      - 1_3_months
+      - 3_6_months
+      - 6_12_months
+      - over_year
+      - unknown
+      type: string
+      description: |-
+        * `immediate` - Immediate
+        * `1_3_months` - 1-3 months
+        * `3_6_months` - 3-6 months
+        * `6_12_months` - 6-12 months
+        * `over_year` - Over a year
+        * `unknown` - Unknown
     PurposeEnum:
       enum:
       - login
@@ -9948,6 +14375,363 @@ components:
           minLength: 1
       required:
       - refresh
+    ReopenLeadRequest:
+      type: object
+      description: Аз нав кушодани lead-и гумшуда — сабаб ҲАТМист.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - reason
+    Reservation:
+      type: object
+      description: Намоиши пурраи банд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reservation_number:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status0b0Enum'
+          readOnly: true
+        reservation_type:
+          allOf:
+          - $ref: '#/components/schemas/ReservationTypeEnum'
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        hold_started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        hold_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        expired_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        released_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        currency:
+          type: string
+          readOnly: true
+        base_price_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        discount_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        final_price_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        price_snapshot:
+          readOnly: true
+        deposit_required:
+          type: boolean
+          readOnly: true
+        deposit_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        deposit_status:
+          allOf:
+          - $ref: '#/components/schemas/DepositStatusEnum'
+          readOnly: true
+        customer_comment:
+          type: string
+          readOnly: true
+        internal_note:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        expected_unit_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - approved_by
+      - assigned_to
+      - base_price_snapshot
+      - cancelled_at
+      - confirmed_at
+      - contact
+      - created_at
+      - created_by
+      - currency
+      - customer_comment
+      - deposit_amount
+      - deposit_required
+      - deposit_status
+      - discount_snapshot
+      - expected_unit_version
+      - expired_at
+      - final_price_snapshot
+      - hold_expires_at
+      - hold_started_at
+      - id
+      - internal_note
+      - lead
+      - opportunity
+      - price_snapshot
+      - reason
+      - released_at
+      - reservation_number
+      - reservation_type
+      - row_version
+      - status
+      - unit
+      - updated_at
+      - updated_by
+    ReservationList:
+      type: object
+      description: Сатри рӯйхат — сабук, бе snapshot-и пурраи нарх.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reservation_number:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status0b0Enum'
+          readOnly: true
+        reservation_type:
+          allOf:
+          - $ref: '#/components/schemas/ReservationTypeEnum'
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        hold_started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        hold_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        currency:
+          type: string
+          readOnly: true
+        final_price_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - assigned_to
+      - confirmed_at
+      - contact
+      - created_at
+      - currency
+      - final_price_snapshot
+      - hold_expires_at
+      - hold_started_at
+      - id
+      - lead
+      - opportunity
+      - reservation_number
+      - reservation_type
+      - row_version
+      - status
+      - unit
+      - updated_at
+    ReservationStatusHistory:
+      type: object
+      description: Сатри таърихи банд бо контексти пурраи аудит.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reservation:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        version_before:
+          type: integer
+          readOnly: true
+          nullable: true
+        version_after:
+          type: integer
+          readOnly: true
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_role
+      - changed_by
+      - created_at
+      - from_status
+      - id
+      - metadata
+      - reason
+      - reservation
+      - source
+      - to_status
+      - version_after
+      - version_before
+    ReservationTypeEnum:
+      enum:
+      - soft_hold
+      - confirmed_reservation
+      type: string
+      description: |-
+        * `soft_hold` - Soft hold
+        * `confirmed_reservation` - Confirmed reservation
     RestoreRequest:
       type: object
       description: Дархости барқарорсозӣ аз бойгонӣ.
@@ -10112,7 +14896,25 @@ components:
         * `notice` - Notice
         * `warning` - Warning
         * `critical` - Critical
-    SourceEnum:
+    SourceA57Enum:
+      enum:
+      - manual
+      - api
+      - import
+      - automation
+      - bulk_update
+      - conversion
+      - system
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `api` - API
+        * `import` - Import
+        * `automation` - Automation
+        * `bulk_update` - Bulk update
+        * `conversion` - Conversion
+        * `system` - System
+    SourceDa7Enum:
       enum:
       - manual
       - bulk_update
@@ -10154,6 +14956,26 @@ components:
         * `not_for_sale` - Not for sale
         * `cancelled` - Cancelled
         * `archived` - Archived
+    Status0b0Enum:
+      enum:
+      - draft
+      - pending
+      - active
+      - confirmed
+      - expired
+      - cancelled
+      - released
+      - converted_to_contract
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `pending` - Pending
+        * `active` - Active
+        * `confirmed` - Confirmed
+        * `expired` - Expired
+        * `cancelled` - Cancelled
+        * `released` - Released
+        * `converted_to_contract` - Converted to contract
     Status154Enum:
       enum:
       - pending
@@ -10208,6 +15030,40 @@ components:
         * `completed` - Completed
         * `archived` - Archived
         * `cancelled` - Cancelled
+    Status5f5Enum:
+      enum:
+      - new
+      - assigned
+      - contacted
+      - qualified
+      - unqualified
+      - converted
+      - lost
+      - archived
+      type: string
+      description: |-
+        * `new` - New
+        * `assigned` - Assigned
+        * `contacted` - Contacted
+        * `qualified` - Qualified
+        * `unqualified` - Unqualified
+        * `converted` - Converted
+        * `lost` - Lost
+        * `archived` - Archived
+    Status7e8Enum:
+      enum:
+      - open
+      - won
+      - lost
+      - cancelled
+      - archived
+      type: string
+      description: |-
+        * `open` - Open
+        * `won` - Won
+        * `lost` - Lost
+        * `cancelled` - Cancelled
+        * `archived` - Archived
     StatusFa9Enum:
       enum:
       - planned
@@ -10328,7 +15184,36 @@ components:
       required:
       - provisioning_uri
       - secret
-    ToStatusEnum:
+    TemperatureEnum:
+      enum:
+      - cold
+      - warm
+      - hot
+      type: string
+      description: |-
+        * `cold` - Cold
+        * `warm` - Warm
+        * `hot` - Hot
+    TerminateRequest:
+      type: object
+      description: |-
+        Дархости бекоркунӣ/озодкунӣ — сабаб ҲАТМист.
+
+        Сабаб маҷбурист, зеро ҳарду амал объектро ба бозор бармегардонанд ва баъдан
+        савол ҳатман пайдо мешавад: «чаро банди муштарӣ бекор шуд?». Ҷавоб бояд дар
+        таърих бошад, на дар хотираи касе.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
+    ToStatus034Enum:
       enum:
       - draft
       - available
@@ -10349,6 +15234,26 @@ components:
         * `blocked` - Blocked
         * `not_for_sale` - Not for sale
         * `cancelled` - Cancelled
+        * `archived` - Archived
+    ToStatus5f5Enum:
+      enum:
+      - new
+      - assigned
+      - contacted
+      - qualified
+      - unqualified
+      - converted
+      - lost
+      - archived
+      type: string
+      description: |-
+        * `new` - New
+        * `assigned` - Assigned
+        * `contacted` - Contacted
+        * `qualified` - Qualified
+        * `unqualified` - Unqualified
+        * `converted` - Converted
+        * `lost` - Lost
         * `archived` - Archived
     TokenPairResponse:
       type: object
@@ -11411,7 +16316,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceEnum'
+          - $ref: '#/components/schemas/SourceDa7Enum'
           readOnly: true
         metadata:
           readOnly: true
@@ -11486,7 +16391,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceEnum'
+          - $ref: '#/components/schemas/SourceDa7Enum'
           readOnly: true
         metadata:
           readOnly: true
@@ -12050,7 +16955,7 @@ components:
           readOnly: true
         preferred_language:
           allOf:
-          - $ref: '#/components/schemas/PreferredLanguageEnum'
+          - $ref: '#/components/schemas/UserPreferredLanguageEnum'
           readOnly: true
         timezone:
           type: string
@@ -12092,6 +16997,14 @@ components:
       - phone_verified_at
       - preferred_language
       - timezone
+    UserPreferredLanguageEnum:
+      enum:
+      - tg
+      - ru
+      type: string
+      description: |-
+        * `tg` - Тоҷикӣ
+        * `ru` - Русский
     ValueTypeEnum:
       enum:
       - boolean

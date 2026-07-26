@@ -16,4 +16,8 @@ urlpatterns = [
     path("", include("apps.properties.urls")),
     path("", include("apps.properties.feature_urls")),
     path("", include("apps.properties.attachment_urls")),
+    # CRM: router-ҳои зердоменҳо худашон префикси `crm/`-ро доранд.
+    path("", include("apps.crm.urls")),
+    # Банди объект — router бо префикси холӣ, бинобар ин префикс маҳз ин ҷост.
+    path("reservations/", include("apps.reservations.urls")),
 ]

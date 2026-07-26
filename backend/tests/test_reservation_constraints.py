@@ -72,9 +72,8 @@ def test_second_active_reservation_on_same_unit_is_rejected(company, unit, statu
     contact = _contact(company)
     _reservation(company, contact, unit, number=f"RES-A-{status}", status=status)
 
-    with pytest.raises(IntegrityError):
-        with transaction.atomic():
-            _reservation(company, contact, unit, number=f"RES-B-{status}", status=status)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _reservation(company, contact, unit, number=f"RES-B-{status}", status=status)
 
 
 def test_reservation_released_frees_the_unit(company, unit):
@@ -117,11 +116,8 @@ def test_reservation_number_is_unique_per_company(company, unit):
     contact = _contact(company)
     _reservation(company, contact, unit, number="RES-DUP", status=Reservation.Status.ACTIVE)
 
-    with pytest.raises(IntegrityError):
-        with transaction.atomic():
-            _reservation(
-                company, contact, unit, number="RES-DUP", status=Reservation.Status.CANCELLED
-            )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        _reservation(company, contact, unit, number="RES-DUP", status=Reservation.Status.CANCELLED)
 
 
 def test_hold_window_must_be_forward(company, unit):
@@ -129,15 +125,14 @@ def test_hold_window_must_be_forward(company, unit):
     contact = _contact(company)
     now = timezone.now()
 
-    with pytest.raises(IntegrityError):
-        with transaction.atomic():
-            Reservation.objects.create(
-                company=company,
-                reservation_number="RES-BADWINDOW",
-                contact=contact,
-                unit=unit,
-                status=Reservation.Status.ACTIVE,
-                reservation_type=Reservation.ReservationType.SOFT_HOLD,
-                hold_started_at=now,
-                hold_expires_at=now - timedelta(hours=1),
-            )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Reservation.objects.create(
+            company=company,
+            reservation_number="RES-BADWINDOW",
+            contact=contact,
+            unit=unit,
+            status=Reservation.Status.ACTIVE,
+            reservation_type=Reservation.ReservationType.SOFT_HOLD,
+            hold_started_at=now,
+            hold_expires_at=now - timedelta(hours=1),
+        )
