@@ -20,11 +20,13 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.common.throttling import LEAD_THROTTLE_SCOPES, CompanyScopedRateThrottle
 from apps.common.utils import safe_json
 
-from . import services_leads, services_opportunities
+from . import matching, services_leads, services_opportunities
 from .filters_leads import LeadFilter, OpportunityFilter
 from .models import CRMHistorySource, Lead, LeadStatusHistory, Opportunity
 from .serializers_leads import (
@@ -44,6 +46,10 @@ from .serializers_leads import (
     OpportunityStageHistorySerializer,
     OpportunityWriteSerializer,
     ReopenLeadSerializer,
+)
+from .serializers_matching import (
+    MatchUnitsRequestSerializer,
+    MatchUnitsResponseSerializer,
 )
 
 
@@ -79,6 +85,9 @@ class LeadViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
         "contact", "source", "team", "assigned_to", "preferred_project"
     ).all()
     permission_classes = [HasPermission]
+    #: Танҳо ``match_units`` маҳдуд мешавад — ниг. ``LEAD_THROTTLE_SCOPES``.
+    throttle_classes = [CompanyScopedRateThrottle]
+    throttle_scope_map = LEAD_THROTTLE_SCOPES
     #: ҲАР action калид дорад — калиди набуда = бе санҷиши иҷозат.
     required_permissions = {
         "list": "crm_lead.view",
@@ -92,6 +101,10 @@ class LeadViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
         "reopen": services_leads.REOPEN_PERMISSION,
         "allowed_actions": "crm_lead.view",
         "history": "crm_lead.view",
+        # ``match_units`` ДУ иҷозат мехоҳад: ``crm_lead.view`` ин ҷо санҷида
+        # мешавад, ``unit.view`` бошад дар дохили худи action — ``HasPermission``
+        # барои як action танҳо як код дастгирӣ мекунад.
+        "match_units": matching.VIEW_PERMISSION,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_class = LeadFilter
@@ -221,6 +234,49 @@ class LeadViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
             actor_role=self._actor_role(),
         )
         return Response(LeadSerializer(lead).data)
+
+    @extend_schema(
+        tags=["crm-leads"],
+        request=MatchUnitsRequestSerializer,
+        responses=MatchUnitsResponseSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="match-units")
+    def match_units(self, request, pk=None):
+        """Объектҳои мувофиқи ин lead-ро бо хол ва шарҳ бармегардонад.
+
+        Ҳеҷ чиз тағйир намеёбад — ин амали ХОНИШ аст, бинобар ин
+        ``expected_version`` талаб карда намешавад. Тамоми мантиқ дар
+        ``apps.crm.matching`` аст; view танҳо иҷозат, payload ва render.
+
+        ``unit.view`` маҳз ин ҷо санҷида мешавад ва ПЕШ аз хондани lead:
+        натиҷа маълумоти инвентарро (нарх, масоҳат, ҳолат) ошкор мекунад,
+        бинобар ин корбари дорои ``crm_lead.view``-и танҳо набояд онро бинад.
+        """
+        if not self._has_permission(matching.UNIT_VIEW_PERMISSION):
+            raise err.PermissionDenied(
+                details={"required_permission": matching.UNIT_VIEW_PERMISSION}
+            )
+        lead = self.get_object()
+        payload = MatchUnitsRequestSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        page = matching.match_units(
+            lead=lead,
+            company=request.company,
+            has_permission=self._has_permission,
+            project=data.get("project"),
+            building=data.get("building"),
+            statuses=data.get("statuses"),
+            limit=data.get("limit"),
+            page=data.get("page"),
+            page_size=data.get("page_size"),
+            weights=data.get("weights"),
+        )
+        return Response(
+            MatchUnitsResponseSerializer(page, context=self.get_serializer_context()).data
+        )
 
     @extend_schema(tags=["crm-leads"], responses=None)
     @action(detail=True, methods=["get"], url_path="allowed-actions")

@@ -2394,6 +2394,49 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLeadStatusHistoryList'
           description: ''
+  /api/v1/crm/leads/{id}/match-units/:
+    post:
+      operationId: crm_leads_match_units_create
+      description: |-
+        Объектҳои мувофиқи ин lead-ро бо хол ва шарҳ бармегардонад.
+
+        Ҳеҷ чиз тағйир намеёбад — ин амали ХОНИШ аст, бинобар ин
+        ``expected_version`` талаб карда намешавад. Тамоми мантиқ дар
+        ``apps.crm.matching`` аст; view танҳо иҷозат, payload ва render.
+
+        ``unit.view`` маҳз ин ҷо санҷида мешавад ва ПЕШ аз хондани lead:
+        натиҷа маълумоти инвентарро (нарх, масоҳат, ҳолат) ошкор мекунад,
+        бинобар ин корбари дорои ``crm_lead.view``-и танҳо набояд онро бинад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - crm-leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchUnitsRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MatchUnitsRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MatchUnitsRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchUnitsResponse'
+          description: ''
   /api/v1/crm/leads/{id}/reopen/:
     post:
       operationId: crm_leads_reopen_create
@@ -2958,6 +3001,433 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/crm/unit-interests/:
+    get:
+      operationId: crm_unit_interests_list
+      description: 'Таваҷҷуҳ ба объект: рӯйхат, сохтан, таҳрир, объекти асосӣ, рад/барқарор.'
+      parameters:
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: interest_level
+        schema:
+          type: string
+          enum:
+          - interested
+          - preferred
+          - rejected
+          - shortlisted
+          - viewed
+        description: |-
+          * `viewed` - Viewed
+          * `interested` - Interested
+          * `shortlisted` - Shortlisted
+          * `preferred` - Preferred
+          * `rejected` - Rejected
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_primary
+        schema:
+          type: boolean
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUnitInterestListList'
+          description: ''
+    post:
+      operationId: crm_unit_interests_create
+      description: |-
+        Таваҷҷуҳи нав — snapshot-и нарх/объект маҳз дар ҳамин лаҳза сабт мешавад.
+
+        Ҷавоб ба ғайр аз худи сатр ``warnings``-ро низ дар бар мегирад: сиёсати
+        ҳолати объект баъзе ҳолатҳоро (``reserved``/``booked``/``blocked`` ва бо
+        ``force`` — ``sold``/``cancelled``) иҷозат медиҳад, вале агент бояд
+        бидонад, ки интихоб кафолати дастрасӣ надорад.
+      tags:
+      - crm-unit-interests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnitInterestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UnitInterestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UnitInterestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterestCreated'
+          description: ''
+  /api/v1/crm/unit-interests/{id}/:
+    get:
+      operationId: crm_unit_interests_retrieve
+      description: 'Таваҷҷуҳ ба объект: рӯйхат, сохтан, таҳрир, объекти асосӣ, рад/барқарор.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterest'
+          description: ''
+    patch:
+      operationId: crm_unit_interests_partial_update
+      description: |-
+        Навсозии оддӣ: танҳо ``interest_level``/``note``/``quoted_price``/``source``.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод, ва он snapshot-ҳои тағйирнопазирро ба payload-и
+        клиент мекашид.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      tags:
+      - crm-unit-interests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitInterestUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitInterestUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitInterestUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterest'
+          description: ''
+  /api/v1/crm/unit-interests/{id}/allowed-actions/:
+    get:
+      operationId: crm_unit_interests_allowed_actions_retrieve
+      description: Амалҳои имконпазир — frontend бояд МАҲЗ ҳаминро истифода барад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      tags:
+      - crm-unit-interests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterestAllowedActions'
+          description: ''
+  /api/v1/crm/unit-interests/{id}/history/:
+    get:
+      operationId: crm_unit_interests_history_list
+      description: Таърихи append-only-и тағйироти таваҷҷуҳ.
+      parameters:
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      - in: query
+        name: interest_level
+        schema:
+          type: string
+          enum:
+          - interested
+          - preferred
+          - rejected
+          - shortlisted
+          - viewed
+        description: |-
+          * `viewed` - Viewed
+          * `interested` - Interested
+          * `shortlisted` - Shortlisted
+          * `preferred` - Preferred
+          * `rejected` - Rejected
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_primary
+        schema:
+          type: boolean
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-unit-interests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUnitInterestHistoryList'
+          description: ''
+  /api/v1/crm/unit-interests/{id}/make-primary/:
+    post:
+      operationId: crm_unit_interests_make_primary_create
+      description: Ин объектро асосии deal мекунад — примариҳои кӯҳна атомӣ хомӯш
+        мешавад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      tags:
+      - crm-unit-interests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MakePrimaryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MakePrimaryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MakePrimaryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterest'
+          description: ''
+  /api/v1/crm/unit-interests/{id}/reject/:
+    post:
+      operationId: crm_unit_interests_reject_create
+      description: Таваҷҷуҳро рад мекунад (soft) — сабаб ҲАТМист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      tags:
+      - crm-unit-interests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectInterestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RejectInterestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RejectInterestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterest'
+          description: ''
+  /api/v1/crm/unit-interests/{id}/restore/:
+    post:
+      operationId: crm_unit_interests_restore_create
+      description: Таваҷҷуҳи радшударо бармегардонад; ``is_primary`` барнамегардад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this unit interest.
+        required: true
+      tags:
+      - crm-unit-interests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreInterestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestoreInterestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestoreInterestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitInterest'
           description: ''
   /api/v1/entrances/:
     get:
@@ -8864,7 +9334,7 @@ components:
         locking).
       properties:
         to_status:
-          $ref: '#/components/schemas/ToStatus034Enum'
+          $ref: '#/components/schemas/StatusesEnum'
         reason:
           type: string
           default: ''
@@ -10471,6 +10941,20 @@ components:
       - status
       - total_rows
       - valid_rows
+    InterestLevelEnum:
+      enum:
+      - viewed
+      - interested
+      - shortlisted
+      - preferred
+      - rejected
+      type: string
+      description: |-
+        * `viewed` - Viewed
+        * `interested` - Interested
+        * `shortlisted` - Shortlisted
+        * `preferred` - Preferred
+        * `rejected` - Rejected
     Invitation:
       type: object
       properties:
@@ -11237,6 +11721,19 @@ components:
           description: Шумораи сессияҳои бекоршуда
       required:
       - revoked
+    MakePrimaryRequest:
+      type: object
+      description: Дархости «объекти асосӣ» — сабаб ихтиёрӣ.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     MarkLostRequest:
       type: object
       properties:
@@ -11280,6 +11777,120 @@ components:
       - expected_version
       - external_reference
       - reason
+    MatchReason:
+      type: object
+      description: |-
+        Сабаб: коди устувор + параметрҳо + матни тайёри тоҷикӣ.
+
+        Ҳам ``code`` ва ҳам ``message`` дода мешаванд: frontend метавонад аз рӯи
+        код тарҷумаи худро гирад, вале то он даме ки тарҷума нест, матни сервер
+        намоиш дода мешавад — ҳеҷ гоҳ сатри холӣ.
+      properties:
+        code:
+          type: string
+        params:
+          type: object
+          additionalProperties: {}
+        message:
+          type: string
+      required:
+      - code
+      - message
+      - params
+    MatchUnitsRequestRequest:
+      type: object
+      description: |-
+        Дархости matching — ҲАМАИ майдонҳо ихтиёрӣанд.
+
+        Танҳои ``statuses``: рӯйхат аз ҳолатҳои воқеии ``Unit`` бошад, вагарна
+        хатои имлои клиент хомӯшона ба «ҳеҷ натиҷа» табдил меёфт. Вале ҳолатҳои
+        манъшуда (``sold``/``cancelled``/``archived``) ин ҷо РАД карда намешаванд —
+        онҳо дар қабати домен хомӯшона филтр мешаванд (ниг.
+        ``matching.FORBIDDEN_STATUSES``).
+      properties:
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        building:
+          type: string
+          format: uuid
+          nullable: true
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusesEnum'
+          nullable: true
+          maxItems: 9
+        limit:
+          type: integer
+          maximum: 500
+          minimum: 1
+          nullable: true
+        page:
+          type: integer
+          minimum: 1
+          nullable: true
+        page_size:
+          type: integer
+          maximum: 200
+          minimum: 1
+          nullable: true
+        weights:
+          type: object
+          additionalProperties: {}
+          nullable: true
+    MatchUnitsResponse:
+      type: object
+      description: Саҳифаи натиҷа. ``count`` шумораи ПУРРАи мувофиқатҳост, на саҳифа.
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        num_pages:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchedUnit'
+      required:
+      - count
+      - num_pages
+      - page
+      - page_size
+      - results
+    MatchedUnit:
+      type: object
+      description: Як сатри натиҷа. ``unit`` бо намуди сабуки рӯйхат дода мешавад.
+      properties:
+        unit:
+          $ref: '#/components/schemas/UnitList'
+        score:
+          type: integer
+          maximum: 100
+          minimum: 0
+        matched_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchReason'
+        mismatched_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchReason'
+        can_create_interest:
+          type: boolean
+        can_create_hold:
+          type: boolean
+      required:
+      - can_create_hold
+      - can_create_interest
+      - matched_reasons
+      - mismatched_reasons
+      - score
+      - unit
     MeResponse:
       type: object
       description: 'Контексти ҷории корбар: профил, ширкати фаъол ва иҷозатҳо.'
@@ -12599,6 +13210,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UnitFeatureValue'
+    PaginatedUnitInterestHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitInterestHistory'
+    PaginatedUnitInterestListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitInterestList'
     PaginatedUnitListList:
       type: object
       required:
@@ -13432,6 +14089,31 @@ components:
           type: string
           format: uuid
         value: {}
+    PatchedUnitInterestUpdateRequest:
+      type: object
+      description: |-
+        Дархости навсозии оддӣ.
+
+        Ҳеҷ майдон ``default`` НАДОРАД ва ин муҳим аст: ``PATCH``-и бо танҳо
+        ``note`` набояд ``interest_level``-ро ба қимати пешфарз баргардонад. Майдони
+        нафиристодашуда умуман дар ``validated_data`` пайдо намешавад ва ба service
+        намерасад.
+      properties:
+        interest_level:
+          $ref: '#/components/schemas/InterestLevelEnum'
+        note:
+          type: string
+          maxLength: 512
+        quoted_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        source:
+          $ref: '#/components/schemas/SourceA57Enum'
+        expected_version:
+          type: integer
+          minimum: 0
     PatchedUnitTypeWriteRequest:
       type: object
       properties:
@@ -14375,6 +15057,25 @@ components:
           minLength: 1
       required:
       - refresh
+    RejectInterestRequest:
+      type: object
+      description: |-
+        Дархости рад — сабаб ҲАТМист (``allow_blank=False``).
+
+        Бе сабаб ҳисоботи «чаро муштарӣ ин объектро интихоб накард» ба рақами холӣ
+        табдил меёбад, бинобар ин талабот дар ҳарду қабат такрор мешавад: ин ҷо 400-и
+        майдон, дар service бошад ``validation_error``-и домен.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     ReopenLeadRequest:
       type: object
       description: Аз нав кушодани lead-и гумшуда — сабаб ҲАТМист.
@@ -14732,6 +15433,19 @@ components:
       description: |-
         * `soft_hold` - Soft hold
         * `confirmed_reservation` - Confirmed reservation
+    RestoreInterestRequest:
+      type: object
+      description: Дархости барқарорсозӣ — сабаб ихтиёрӣ.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     RestoreRequest:
       type: object
       description: Дархости барқарорсозӣ аз бойгонӣ.
@@ -14934,28 +15648,6 @@ components:
         * `correction` - Correction
         * `system` - System
         * `reverse_sale` - Reverse sale
-    Status034Enum:
-      enum:
-      - draft
-      - available
-      - reserved
-      - booked
-      - sold
-      - blocked
-      - not_for_sale
-      - cancelled
-      - archived
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `available` - Available
-        * `reserved` - Reserved
-        * `booked` - Booked
-        * `sold` - Sold
-        * `blocked` - Blocked
-        * `not_for_sale` - Not for sale
-        * `cancelled` - Cancelled
-        * `archived` - Archived
     Status0b0Enum:
       enum:
       - draft
@@ -15078,6 +15770,28 @@ components:
         * `completed` - Completed
         * `delayed` - Delayed
         * `cancelled` - Cancelled
+    StatusesEnum:
+      enum:
+      - draft
+      - available
+      - reserved
+      - booked
+      - sold
+      - blocked
+      - not_for_sale
+      - cancelled
+      - archived
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `available` - Available
+        * `reserved` - Reserved
+        * `booked` - Booked
+        * `sold` - Sold
+        * `blocked` - Blocked
+        * `not_for_sale` - Not for sale
+        * `cancelled` - Cancelled
+        * `archived` - Archived
     Subscription:
       type: object
       properties:
@@ -15213,28 +15927,6 @@ components:
       required:
       - expected_version
       - reason
-    ToStatus034Enum:
-      enum:
-      - draft
-      - available
-      - reserved
-      - booked
-      - sold
-      - blocked
-      - not_for_sale
-      - cancelled
-      - archived
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `available` - Available
-        * `reserved` - Reserved
-        * `booked` - Booked
-        * `sold` - Sold
-        * `blocked` - Blocked
-        * `not_for_sale` - Not for sale
-        * `cancelled` - Cancelled
-        * `archived` - Archived
     ToStatus5f5Enum:
       enum:
       - new
@@ -15332,7 +16024,7 @@ components:
           nullable: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status034Enum'
+          - $ref: '#/components/schemas/StatusesEnum'
           readOnly: true
         blocked_reason:
           type: string
@@ -15904,6 +16596,371 @@ components:
       - feature
       - unit
       - value
+    UnitInterest:
+      type: object
+      description: Намоиши пурраи таваҷҷуҳ. Ҳама чиз read-only — ниг. docstring-и
+        модул.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        interest_level:
+          allOf:
+          - $ref: '#/components/schemas/InterestLevelEnum'
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        quoted_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        quoted_currency:
+          type: string
+          readOnly: true
+        price_snapshot:
+          readOnly: true
+        unit_snapshot:
+          readOnly: true
+        is_primary:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        rejected_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - contact
+      - created_at
+      - created_by
+      - id
+      - interest_level
+      - is_active
+      - is_primary
+      - lead
+      - note
+      - opportunity
+      - price_snapshot
+      - quoted_currency
+      - quoted_price
+      - rejected_at
+      - rejection_reason
+      - row_version
+      - source
+      - unit
+      - unit_snapshot
+      - updated_at
+    UnitInterestAllowedActions:
+      type: object
+      description: Ҷавоби ``allowed-actions`` — манбаи ягонаи қоидаҳо барои frontend.
+      properties:
+        unit_interest_id:
+          type: string
+        interest_level:
+          type: string
+        is_primary:
+          type: boolean
+        is_active:
+          type: boolean
+        row_version:
+          type: integer
+        actions:
+          type: array
+          items:
+            type: string
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedActionItem'
+      required:
+      - actions
+      - allowed_actions
+      - interest_level
+      - is_active
+      - is_primary
+      - row_version
+      - unit_interest_id
+    UnitInterestCreateRequest:
+      type: object
+      description: |-
+        Дархости сохтани таваҷҷуҳ.
+
+        ``expected_version`` дар ин ҷо НЕСТ: сатр ҳанӯз вуҷуд надорад ва optimistic
+        locking чизе барои муқоиса надорад. Ҳимояи рақобат аз ду ҷои дигар меояд:
+        қулфи сатри ``Unit`` дар service ва constraint-и ``uq_unit_interest_opp_unit``
+        дар сатҳи база.
+      properties:
+        contact:
+          type: string
+          format: uuid
+        unit:
+          type: string
+          format: uuid
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        interest_level:
+          allOf:
+          - $ref: '#/components/schemas/InterestLevelEnum'
+          default: interested
+        note:
+          type: string
+          default: ''
+          maxLength: 512
+        quoted_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          default: manual
+        force:
+          type: boolean
+          default: false
+      required:
+      - contact
+      - unit
+    UnitInterestCreated:
+      type: object
+      description: Ҷавоби ``POST`` — худи сатр + огоҳиҳои сиёсати ҳолати объект.
+      properties:
+        unit_interest:
+          $ref: '#/components/schemas/UnitInterest'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitInterestWarning'
+      required:
+      - unit_interest
+      - warnings
+    UnitInterestHistory:
+      type: object
+      description: Сатри таърихи append-only бо контексти пурраи аудит.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_interest:
+          type: string
+          format: uuid
+          readOnly: true
+        from_level:
+          type: string
+          readOnly: true
+        to_level:
+          type: string
+          readOnly: true
+        from_is_primary:
+          type: boolean
+          readOnly: true
+          nullable: true
+        to_is_primary:
+          type: boolean
+          readOnly: true
+          nullable: true
+        reason:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        version_before:
+          type: integer
+          readOnly: true
+          nullable: true
+        version_after:
+          type: integer
+          readOnly: true
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_role
+      - changed_by
+      - created_at
+      - from_is_primary
+      - from_level
+      - id
+      - metadata
+      - reason
+      - source
+      - to_is_primary
+      - to_level
+      - unit_interest
+      - version_after
+      - version_before
+    UnitInterestList:
+      type: object
+      description: |-
+        Сатри рӯйхат — сабук, вале бо контексти барои ҷадвал зарурӣ.
+
+        ``unit_number``/``contact_name``/``project`` аз сатрҳои алоқаманд гирифта
+        мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
+        вагарна ҳар сатри саҳифа ду дархости иловагӣ медод (N+1). Ҳудуди шумораи
+        дархост бо тест муҳофизат мешавад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        contact_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+        interest_level:
+          allOf:
+          - $ref: '#/components/schemas/InterestLevelEnum'
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceA57Enum'
+          readOnly: true
+        quoted_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        quoted_currency:
+          type: string
+          readOnly: true
+        is_primary:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - contact
+      - contact_name
+      - created_at
+      - id
+      - interest_level
+      - is_active
+      - is_primary
+      - lead
+      - opportunity
+      - project
+      - quoted_currency
+      - quoted_price
+      - row_version
+      - source
+      - unit
+      - unit_number
+    UnitInterestWarning:
+      type: object
+      description: Огоҳии сиёсати ҳолати объект (амал иҷро шуд, вале бо шарт).
+      properties:
+        code:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+      - status
     UnitList:
       type: object
       description: |-
@@ -15956,7 +17013,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status034Enum'
+          - $ref: '#/components/schemas/StatusesEnum'
           readOnly: true
         rooms:
           type: integer

@@ -1027,6 +1027,45 @@ class UnitInterest(TenantOwnedModel, VersionedModel):
         return f"interest:{self.unit_id}:{self.interest_level}"
 
 
+class UnitInterestHistory(_CRMHistoryModel):
+    """Сабти тағйирнопазири ҳар тағйири таваҷҷуҳ ба объект.
+
+    Ҳамон базаи append-only-и ``LeadStatusHistory`` ва
+    ``OpportunityStageHistory`` истифода мешавад, бинобар ин ``reason``,
+    ``source``, ``metadata``, ``actor_role``, ``changed_by`` ва
+    ``version_before``/``version_after`` дар ҳамаи ҷадвалҳои таърихи CRM як
+    хеланд ва ҳисоботи муштарак онҳоро якхела мехонад.
+
+    ``from_level``/``to_level`` номҳои домении ҳамин ҷадваланд. Майдонҳои
+    умумии меросии ``from_status``/``to_status`` низ ҳамон қиматҳоро мегиранд:
+    ҳисоботи «тамоми таърихи CRM» бо як номи майдон кор мекунад ва дар бораи
+    сохти ҳар ҷадвал донистан лозим намешавад.
+
+    ``from_is_primary``/``to_is_primary`` метавонанд ``NULL`` бошанд: дар сатри
+    аввал (лаҳзаи сохтани таваҷҷуҳ) ҳолати «пеш аз» умуман вуҷуд надорад ва
+    навиштани ``False`` маълумоти бардурӯғ медод.
+    """
+
+    unit_interest = models.ForeignKey(
+        UnitInterest, on_delete=models.CASCADE, related_name="history"
+    )
+    from_level = models.CharField(max_length=20, blank=True, default="")
+    to_level = models.CharField(max_length=20, blank=True, default="")
+    from_is_primary = models.BooleanField(null=True, blank=True)
+    to_is_primary = models.BooleanField(null=True, blank=True)
+
+    class Meta(_CRMHistoryModel.Meta):
+        db_table = "crm_unit_interest_history"
+        indexes = [
+            models.Index(fields=["company", "unit_interest"]),
+            models.Index(fields=["unit_interest", "created_at"]),
+            models.Index(fields=["company", "source"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.unit_interest_id}: {self.from_level}->{self.to_level}"
+
+
 # --- Фаъолият, ёддошт, намоиш ------------------------------------------------
 class CRMActivity(TenantOwnedModel, VersionedModel):
     """Фаъолият: занг, вохӯрӣ, вазифа, ёддиҳонӣ ва ғ.

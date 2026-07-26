@@ -96,6 +96,8 @@ class ErrorCode:
     INVALID_DEAL_STAGE_TRANSITION = "invalid_deal_stage_transition"
     #: Марҳилаи ҳадаф талаботи худро дорад ва онҳо ҳанӯз иҷро нашудаанд.
     MISSING_STAGE_REQUIREMENTS = "missing_stage_requirements"
+    #: Дар як deal ҳамон объект аллакай таваҷҷуҳи ФАЪОЛ дорад.
+    DUPLICATE_UNIT_INTEREST = "duplicate_unit_interest"
 
     # банди объект (Phase 3 — reservations)
     UNIT_NOT_AVAILABLE = "unit_not_available"
@@ -176,6 +178,10 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.LEAD_ALREADY_CONVERTED: 409,
     ErrorCode.INVALID_DEAL_STAGE_TRANSITION: 409,
     ErrorCode.MISSING_STAGE_REQUIREMENTS: 422,
+    # Такрори таваҷҷуҳ 409 аст, на 400: худи дархост дуруст аст — танҳо ҳолати
+    # ҷории база (сатри фаъоли мавҷуда) онро қабул намекунад ва клиент бояд ё
+    # сатри мавҷударо кушояд, ё аввал онро рад кунад.
+    ErrorCode.DUPLICATE_UNIT_INTEREST: 409,
     # Ҳамаи низоъҳои банд 409-анд: дархост дуруст аст, вале ҳолати ҷории
     # сервер онро қабул карда наметавонад — клиент бояд аз нав хонда, қарор
     # барорад. Танҳо мӯҳлати нодуруст 400 аст, зеро он хатои худи payload аст.

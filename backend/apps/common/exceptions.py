@@ -309,6 +309,21 @@ class MissingStageRequirements(AppError):
     default_message = "Талаботи ин марҳила иҷро нашудааст."
 
 
+class DuplicateUnitInterest(AppError):
+    """Дар ҳамин deal ҳамин объект аллакай таваҷҷуҳи ФАЪОЛ дорад.
+
+    Ин хато ду манбаъ дорад ва ҳарду ҳатмист: санҷиши ошкорои қабати service
+    (паёми фаҳмо бо ID-и сатри мавҷуда) ва ``IntegrityError``-и constraint-и
+    ``uq_unit_interest_opp_unit``. Дуюмаш ҳимояи охирин аст — маҳз ӯ ду
+    transaction-и ҳамзамонро, ки ҳарду «дубликат нест»-ро диданд, аз ҳам ҷудо
+    мекунад. Дар ҳарду ҳолат клиент ҳамон як коди 409-ро мебинад, на 500.
+    """
+
+    code = ErrorCode.DUPLICATE_UNIT_INTEREST
+    http_status = 409
+    default_message = "Барои ин deal ин объект аллакай таваҷҷуҳи фаъол дорад."
+
+
 # --- Банди объект (Phase 3 — reservations) ----------------------------------
 class UnitNotAvailable(AppError):
     """Ҳолати ҷории объект гузоштани банди навро иҷозат намедиҳад.

@@ -282,6 +282,9 @@ REST_FRAMEWORK = {
         "crm_write": env("THROTTLE_CRM_WRITE", default="120/min"),
         "crm_reservation_create": env("THROTTLE_RESERVATION_CREATE", default="30/min"),
         "crm_reservation_confirm": env("THROTTLE_RESERVATION_CONFIRM", default="30/min"),
+        # Matching аз хониши оддӣ гаронтар аст (даҳҳо объект + холгузорӣ дар
+        # Python), бинобар ин ҳадди он аз ``crm_read`` сахттар аст.
+        "crm_matching": env("THROTTLE_CRM_MATCHING", default="60/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }

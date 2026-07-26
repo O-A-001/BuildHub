@@ -65,6 +65,10 @@ class ThrottleScope:
     CRM_RESERVATION_CREATE = "crm_reservation_create"
     #: Тасдиқи банд — амали баландхатар (объект ба `booked` мегузарад).
     CRM_RESERVATION_CONFIRM = "crm_reservation_confirm"
+    #: Matching-и объектҳо: як дархост даҳҳо объектро мехонад ва дар Python хол
+    #: мегузорад, бинобар ин аз хониши оддии CRM гаронтар аст ва ҳадди худро
+    #: дорад — вагарна як скрипт метавонист бо такрори он CPU-и APIро банд кунад.
+    CRM_MATCHING = "crm_matching"
 
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
@@ -88,6 +92,7 @@ CRM_SCOPES: tuple[str, ...] = (
     ThrottleScope.CRM_WRITE,
     ThrottleScope.CRM_RESERVATION_CREATE,
     ThrottleScope.CRM_RESERVATION_CONFIRM,
+    ThrottleScope.CRM_MATCHING,
 )
 
 #: Харитаи тайёри scope барои ``ReservationViewSet``.
@@ -108,6 +113,14 @@ RESERVATION_THROTTLE_SCOPES: dict[str, str] = {
     "release": ThrottleScope.CRM_WRITE,
     "default": ThrottleScope.CRM_WRITE,
 }
+
+#: Харитаи scope барои ``LeadViewSet`` — ТАНҲО ``match_units``.
+#:
+#: Ин ҷо қасдан калиди ``"default"`` НЕСТ. Калиди набуда маънои «бе
+#: маҳдудият»-ро дорад, бинобар ин action-ҳои мавҷудаи lead (``list``,
+#: ``change_status``, ``convert``, ...) маҳз ҳамон рафтори пештараи худро нигоҳ
+#: медоранд ва илова кардани matching ҳеҷ чизи кориро намешиканад.
+LEAD_THROTTLE_SCOPES: dict[str, str] = {"match_units": ThrottleScope.CRM_MATCHING}
 
 
 class BaseScopedRateThrottle(ScopedRateThrottle):
