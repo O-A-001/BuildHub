@@ -8,10 +8,10 @@
 
 ```
 $ cd backend && .venv/Scripts/python -m pytest -q
-294 passed, 0 failed, 0 skipped
+352 passed, 0 failed, 0 skipped
 ```
 
-Афзоиш дар ҳамин ҷаласа: **177 → 294** (117 тести нав).
+Афзоиш: **177 → 294 → 352** (175 тести нав).
 
 ### PostgreSQL (ҳокимӣ)
 
@@ -69,21 +69,21 @@ PostgreSQL 16-и зудгузар дар `tmpfs`; volume-и dev/prod ламс н
 ## Frontend
 
 ```
-npm run test        -> 47 сабз (api-client 21, i18n 26)
+npm run test        -> 62 сабз (api-client 36, i18n 26)
 npm run typecheck   -> exit 0 (ҳар 4 app)
 npm run lint        -> No ESLint warnings or errors
 npm run build       -> муваффақ, 20 саҳифаи статикӣ
-npm run test:components -> 59/59 сабз
-npx playwright test     -> 14/14 сабз (маҳаллӣ ва дар CI)
+npm run test:components -> 122/122 сабз
+npx playwright test     -> 28/28 сабз (маҳаллӣ ва дар CI)
 ```
 
-Component: 59 тест дар 5 файл — Pagination, `useQueryState`, рӯйхати лоиҳаҳо
+Component: 122 тест дар 10 файл — Pagination, `useQueryState`, рӯйхати лоиҳаҳо
 ва объектҳо (loading / error / empty), ActionsPanel (амалҳо аз
 `allowed-actions` меоянд, на аз рӯйхати hardcode; сабаби ҳатмӣ submit-ро манъ
 мекунад; 409 `stale_version` паёми маҳаллисозидашуда нишон медиҳад),
 пинҳонкунӣ аз рӯи иҷозат.
 
-E2E: 14 тест дар 8 файл — воридшавӣ, барқарорсозии сессия аз cookie баъди
+E2E: 28 тест дар 12 файл — воридшавӣ, барқарорсозии сессия аз cookie баъди
 навсозии саҳифа, хуруҷ ва бастани route-ҳо, рӯйхати лоиҳаҳо, сохтани лоиҳа,
 рӯйхати объектҳо бо саҳифабандӣ, кушодани объект, тағйири нарх, тағйири
 ҳолат, ихтилофи version ва иваз кардани забон.

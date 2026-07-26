@@ -9,8 +9,8 @@
 | Auth бе localStorage | **PASS** |
 | Route-ҳои Phase 2 | **PASS** — аз 10 то 34 саҳифа |
 | Саҳифабандӣ | **PASS** — компоненти умумӣ + ҳолат дар URL |
-| Тестҳои component (RTL) | **PASS** — 59/59 сабз |
-| E2E (Playwright) | **PASS** — 14/14 маҳаллӣ ва дар CI |
+| Тестҳои component (RTL) | **PASS** — 122/122 сабз |
+| E2E (Playwright) | **PASS** — 28/28 маҳаллӣ ва дар CI |
 
 ## 1. Типҳо ва API-client
 
@@ -20,9 +20,11 @@ Project, Building, Block, Entrance, Floor, UnitType, Unit (бо ҳамаи ~30
 `version_before/after`), UnitFeatureDefinition/Value, медиа ва ҳуҷҷатҳои ҳар
 се сатҳ, ImportJob, Chessboard, InventoryStats ва **AllowedActions**.
 
-Нуктаи муҳими дурустӣ: майдонҳое, ки backend ҳанӯз дар `UnitSerializer`
-намебарорад, ҳамчун **ихтиёрӣ (`?`)** тавсиф шудаанд — ин имрӯз рост аст ва
-баъди васеъ кардани serializer низ кор мекунад.
+Типҳо бо API-и ВОҚЕӢ мувофиқанд: ба ҷои як interface-и калон типҳои
+ҷудогона мувофиқи shape-и ҳар endpoint — `UnitListItem`, `UnitDetail`,
+`UnitCreateInput`, `UnitUpdateInput` (бе майдонҳои нарх) ва
+`ChangeUnitPriceInput`. Майдоне, ки API ҳамеша бармегардонад, дигар ихтиёрӣ
+нест; nullable ҳамчун `T | null` эълон шудааст, на бо `?`.
 
 `@buildhub/api-client`: методҳо барои ҳар endpoint; ҳар mutation
 `expected_version` мефиристад; ҳар рӯйхат `page`/`page_size` мегирад ва
@@ -84,9 +86,9 @@ Project, Building, Block, Entrance, Floor, UnitType, Unit (бо ҳамаи ~30
 npm run typecheck   -> exit 0 (ҳар 4 app)
 npm run lint        -> No ESLint warnings or errors
 npm run build       -> муваффақ, 20 саҳифаи статикӣ
-npm run test        -> 47 сабз (api-client 21, i18n 26)
-npm run test:components -> 59/59 сабз
-npx playwright test                     -> 14/14 сабз (маҳаллӣ)
+npm run test        -> 62 сабз (api-client 36, i18n 26)
+npm run test:components -> 122/122 сабз
+npx playwright test                     -> 28/28 сабз (маҳаллӣ ва дар CI)
 ```
 
 ## 7. Камбудии охирин ва ислоҳи он
@@ -109,7 +111,15 @@ Job-и `frontend-e2e` дар CI бо 12 нокомии «element(s) not found» 
 **Муҳофиз аз регрессия:** `playwright.config.ts` origin-и `E2E_BASE_URL`-ро бо
 origin-и `NEXT_PUBLIC_API_BASE_URL`-и `.env` муқоиса мекунад ва ҳангоми
 номувофиқатӣ suite-ро фавран бо сабаби возеҳ меафтонад — на бо даҳҳо нокомии
-норавшан. Санҷида шуд: бо `127.0.0.1` хатои возеҳ медиҳад, бо `localhost` ҳар
-14 тест мегузарад.
+норавшан. Санҷида шуд: бо `127.0.0.1` хатои возеҳ медиҳад, бо `localhost` ҳамаи
+тестҳо мегузаранд.
 
 Натиҷа: run `30156746777` — **6/6 job сабз**.
+
+## 8. Пайвасти пурраи майдонҳои Unit
+
+Типҳо, API client ва UI бо ҳамаи майдонҳои домении `Unit` пайваст шуданд —
+тафсилот дар `PHASE_1_2_UNIT_API_COMPLETION_TJ.md`. Мухтасар: форма ба 7 бахши
+i18n тақсим шуд, филтрҳои рӯйхат ба server кӯчиданд, detail бахши
+дастрасӣ/бронь гирифт ва саҳифаи pricing нархи ниҳоиро аз ҷавоби server
+мегирад, на аз ҳисоби маҳаллӣ.

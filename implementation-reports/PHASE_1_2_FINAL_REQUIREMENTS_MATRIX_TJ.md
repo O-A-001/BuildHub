@@ -14,9 +14,9 @@
 | Соҳа | PASS | PARTIAL | MISSING |
 |------|------|---------|---------|
 | Phase 1 (foundation) | 30 | 0 | 0 |
-| Phase 2 — backend | 34 | 0 | 0 |
-| Phase 2 — frontend | 12 | 0 | 0 |
-| Амалиёт (Docker/backup/CI) | 10 | 0 | 0 |
+| Phase 2 — backend | 36 | 0 | 0 |
+| Phase 2 — frontend | 14 | 0 | 0 |
+| Амалиёт (Docker/backup/CI) | 11 | 0 | 0 |
 
 ## Phase 1 — Foundation
 
@@ -79,12 +79,14 @@
 | 2.20 | Нигоҳдории audit | PASS | `apps/audit/retention.py`; `test_audit_retention.py` | `cf7c4e4` |
 | 2.21 | OpenAPI бе огоҳӣ | PASS | шумораи «unable to guess» = **0**, exit 0 | `cf7c4e4` |
 | 2.22 | Seed-и demo | PASS | `seed_property_inventory --demo` | — |
+| 2.23 | **Ҳамаи 58 майдони `Unit` дар API** | **PASS** | матритсаи майдонҳо дар `PHASE_1_2_UNIT_API_COMPLETION_TJ.md`; 58 тест дар `test_unit_api_completion.py` | `03601c3` |
+| 2.24 | **Филтр, ҷустуҷӯ ва тартиб бо майдонҳои нав** | **PASS** | `apps/properties/filters.py::UnitFilter`; тестҳои филтр ва ҷустуҷӯ | `03601c3` |
 
 ## Phase 2 — Frontend
 
 | # | Талабот | Ҳолат | Далел |
 |---|---------|-------|-------|
-| 3.1 | Типҳо ва api-client барои ҳамаи endpoint-ҳо | PASS | `packages/types` (1000+ сатр), `packages/api-client`; 21 тест |
+| 3.1 | Типҳо ва api-client барои ҳамаи endpoint-ҳо | PASS | `packages/types`, `packages/api-client`; 36 тест |
 | 3.2 | **i18n се забон (tg/ru/en)** | PASS | `packages/i18n`; 26 тест (ҳар се забон ҳамаи калидҳоро доранд) |
 | 3.3 | Auth бо cookie, бе localStorage | PASS | `packages/auth`; санҷиши stack-и зинда |
 | 3.4 | Компоненти Pagination + useQueryState | PASS | `app/components/Pagination.tsx`, `useQueryState.ts` |
@@ -93,9 +95,11 @@
 | 3.7 | Route-ҳои пурраи Project/Building | **PASS** | `/projects/*` ва `/buildings/*` — ҳамагӣ 34 саҳифа |
 | 3.8 | Route-ҳои media/documents/history/bulk | **PASS** | ҳама сохта шуданд; build 20 саҳифаи статикӣ |
 | 3.9 | Pagination дар рӯйхатҳо | **PASS** | компоненти умумӣ + ҳолат дар URL; 12 тест |
-| 3.10 | Тестҳои component (RTL) | **PASS** | 59 тест дар 5 файл; `npm run test:components` -> 59 passed |
-| 3.11 | Playwright E2E — маҳаллӣ | **PASS** | 14 тест сабз дар stack-и зинда |
-| 3.12 | Playwright E2E — дар CI | **PASS** | Run `30156746777` (sha `4ba5d44`) — job-и `frontend-e2e` сабз |
+| 3.10 | Тестҳои component (RTL) | **PASS** | 122 тест дар 10 файл; `npm run test:components` -> 122 passed |
+| 3.11 | Playwright E2E — маҳаллӣ | **PASS** | 28 тест сабз дар stack-и зинда |
+| 3.12 | Playwright E2E — дар CI | **PASS** | job-и `frontend-e2e` сабз; 28 тест |
+| 3.13 | **Типҳо бо API-и воқеӣ мувофиқанд** | **PASS** | `UnitListItem`/`UnitDetail`/`UnitCreateInput`/`UnitUpdateInput`; майдони ҳамешагӣ дигар ихтиёрӣ нест |
+| 3.14 | **UI ҳамаи майдонҳои навро дастгирӣ мекунад** | **PASS** | форма бо 7 бахш, detail, филтрҳои server-side, pricing; 122 тести component |
 
 ## Амалиёт
 
@@ -110,7 +114,8 @@
 | 4.7 | Smoke × 4 | PASS | smoke, api-smoke, phase2-smoke (22 қадам), production-smoke |
 | 4.8 | **CI-и remote санҷидашуда** | PASS | `gh` насб шуд; run `30150701146` — 4/4 success |
 | 4.9 | pip-audit / npm audit блоккунанда | PASS | ҳарду дар CI гейт мебошанд |
-| 4.10 | Job-и E2E дар CI | **PASS** | Run `30156746777` — 6/6 job сабз |
+| 4.10 | Job-и E2E дар CI | **PASS** | 6/6 job сабз |
+| 4.11 | **`mypy` тоза ва blocking дар CI** | **PASS** | `mypy apps` exit 0 (166 файл); қадами CI бе `\|\| echo`; гейт бо хатои қасдӣ санҷида шуд — `PHASE_1_2_MYPY_FINAL_TJ.md` |
 
 ## Хулоса
 

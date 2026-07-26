@@ -7,8 +7,8 @@
 | Шоха | `feat/phase-2-property-inventory` |
 | Нуқтаи оғоз | `fd028d8` |
 | Tag-и бехатарӣ | `audit/pre-phase12-final-validation` |
-| Backend | **294 тест сабз**, lint/format/migration тоза, OpenAPI 0 огоҳӣ |
-| Frontend | 34 route, typecheck/lint/build тоза, 47 unit + 59 component + 14 E2E тест |
+| Backend | **352 тест сабз**, coverage 87%, lint/format/migration/**mypy** тоза, OpenAPI 0 огоҳӣ |
+| Frontend | 34 route, typecheck/lint/build тоза, 62 unit + 122 component + 28 E2E тест |
 | Docker | dev 9/9 healthy; production 8/8 healthy |
 | Амният | токен дар cookie-и HttpOnly, CSRF, CSP, 0 CVE |
 | Backup | dump + restore drill — PASS |
@@ -119,7 +119,6 @@ powershell -ExecutionPolicy Bypass -File infrastructure/scripts/restore-test.ps1
 
 ## Барои Phase 3
 
-1. `UnitSerializer`-ро васеъ кунед: майдонҳои нави Unit ҳоло дар модел ҳастанд,
-   вале serializer онҳоро намебарорад (дар типҳои frontend онҳо ихтиёрӣ
-   эълон шудаанд — қасдан ва рост).
-2. Ҷадвали `backup.ps1` ва `restore-test.ps1`-ро автоматӣ кунед.
+1. Ҷадвали `backup.ps1` ва `restore-test.ps1`-ро автоматӣ кунед.
+2. Индекси базаро зери филтрҳои нави `UnitFilter` дар ҳаҷми воқеии маълумот
+   чен кунед — ҳоло индекси зиёдатӣ қасдан илова нашудааст.
