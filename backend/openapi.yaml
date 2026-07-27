@@ -1442,6 +1442,511 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/crm/activities/:
+    get:
+      operationId: crm_activities_list
+      description: 'Фаъолият: рӯйхат, сохтан, таҳрир, хотима, бекоркунӣ, азнавтаъинкунӣ.'
+      parameters:
+      - in: query
+        name: activity_type
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: is_private
+        schema:
+          type: boolean
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: scheduled_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: scheduled_before
+        schema:
+          type: string
+          format: date-time
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - in_progress
+          - missed
+          - planned
+        description: |-
+          * `planned` - Planned
+          * `in_progress` - In progress
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `missed` - Missed
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedActivityListList'
+          description: ''
+    post:
+      operationId: crm_activities_create
+      description: Фаъолияти нав — ҳамеша дар ҳолати ``planned``.
+      tags:
+      - crm-activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+  /api/v1/crm/activities/{id}/:
+    get:
+      operationId: crm_activities_retrieve
+      description: 'Фаъолият: рӯйхат, сохтан, таҳрир, хотима, бекоркунӣ, азнавтаъинкунӣ.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+    patch:
+      operationId: crm_activities_partial_update
+      description: |-
+        Навсозии оддӣ — ``status``/``outcome`` дар payload УМУМАН нестанд.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод ва он майдонҳои танҳо аз action тағйирёбандаро ба
+        payload-и клиент мекашид.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm-activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedActivityUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedActivityUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedActivityUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+  /api/v1/crm/activities/{id}/allowed-actions/:
+    get:
+      operationId: crm_activities_allowed_actions_retrieve
+      description: Амалҳои имконпазир — frontend бояд МАҲЗ ҳаминро истифода барад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm-activities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityAllowedActions'
+          description: ''
+  /api/v1/crm/activities/{id}/cancel/:
+    post:
+      operationId: crm_activities_cancel_create
+      description: Бекоркунии фаъолият — ``reason`` ҲАТМист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm-activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelActivityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelActivityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelActivityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+  /api/v1/crm/activities/{id}/complete/:
+    post:
+      operationId: crm_activities_complete_create
+      description: Хотимаи фаъолият — ``outcome`` ҲАТМист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm-activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteActivityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompleteActivityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompleteActivityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+  /api/v1/crm/activities/{id}/history/:
+    get:
+      operationId: crm_activities_history_list
+      description: Таърихи append-only-и гузаришҳои фаъолият.
+      parameters:
+      - in: query
+        name: activity_type
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      - in: query
+        name: is_private
+        schema:
+          type: boolean
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: scheduled_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: scheduled_before
+        schema:
+          type: string
+          format: date-time
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - in_progress
+          - missed
+          - planned
+        description: |-
+          * `planned` - Planned
+          * `in_progress` - In progress
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `missed` - Missed
+      tags:
+      - crm-activities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedActivityHistoryList'
+          description: ''
+  /api/v1/crm/activities/{id}/reopen/:
+    post:
+      operationId: crm_activities_reopen_create
+      description: Аз нав кушодани фаъолияти хотимаёфта — иҷозати алоҳида ва сабаби
+        ҳатмӣ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm-activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenActivityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReopenActivityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReopenActivityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
+  /api/v1/crm/activities/{id}/reschedule/:
+    post:
+      operationId: crm_activities_reschedule_create
+      description: Азнавтаъинкунии вақт; ``missed`` дар ҳамин амал ба ``planned``
+        бармегардад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm activity.
+        required: true
+      tags:
+      - crm-activities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleActivityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RescheduleActivityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RescheduleActivityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+          description: ''
   /api/v1/crm/contacts/:
     get:
       operationId: crm_contacts_list
@@ -2472,6 +2977,244 @@ paths:
               schema:
                 $ref: '#/components/schemas/Lead'
           description: ''
+  /api/v1/crm/notes/:
+    get:
+      operationId: crm_notes_list
+      description: |-
+        Ёддошт: рӯйхат, сохтан, ревизия ва бойгонӣ.
+
+        ``PATCH`` низ вуҷуд НАДОРАД (на танҳо ``DELETE``): ёддошт append-only аст ва
+        таҳрир ҳамеша сатри нав месозад — ``POST {id}/revise/``.
+      parameters:
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_by
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_current
+        schema:
+          type: boolean
+      - in: query
+        name: is_private
+        schema:
+          type: boolean
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: supersedes
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNoteListList'
+          description: ''
+    post:
+      operationId: crm_notes_create
+      description: Ёддошти нав — сатри аввали занҷир.
+      tags:
+      - crm-notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/v1/crm/notes/{id}/:
+    get:
+      operationId: crm_notes_retrieve
+      description: |-
+        Ёддошт: рӯйхат, сохтан, ревизия ва бойгонӣ.
+
+        ``PATCH`` низ вуҷуд НАДОРАД (на танҳо ``DELETE``): ёддошт append-only аст ва
+        таҳрир ҳамеша сатри нав месозад — ``POST {id}/revise/``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm note.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/v1/crm/notes/{id}/allowed-actions/:
+    get:
+      operationId: crm_notes_allowed_actions_retrieve
+      description: Амалҳои имконпазир барои ин ёддошт.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm note.
+        required: true
+      tags:
+      - crm-notes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoteAllowedActions'
+          description: ''
+  /api/v1/crm/notes/{id}/archive/:
+    post:
+      operationId: crm_notes_archive_create
+      description: Бойгонии SOFT — сатр дар база мемонад, вале аз рӯйхат мебарояд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm note.
+        required: true
+      tags:
+      - crm-notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveNoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ArchiveNoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ArchiveNoteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/v1/crm/notes/{id}/revise/:
+    post:
+      operationId: crm_notes_revise_create
+      description: |-
+        Ревизияи нав — сатри кӯҳна ``is_current=False`` мешавад.
+
+        Ҷавоб сатри НАВ аст (бо ``id``-и нав ва ``supersedes``-и пур): клиент
+        бояд фавран ба ревизияи ҷорӣ гузарад, вагарна дархости навбатии ӯ
+        ``note_not_current`` мегирифт.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm note.
+        required: true
+      tags:
+      - crm-notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviseNoteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReviseNoteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReviseNoteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
   /api/v1/crm/opportunities/:
     get:
       operationId: crm_opportunities_list
@@ -3001,6 +3744,82 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/crm/timeline/:
+    get:
+      operationId: crm_timeline_list
+      description: |-
+        Лентаи рӯйдодҳо — тартиби детерминистӣ ва ``count``-и дуруст.
+
+        Иҷрокунандагон танҳо барои САҲИФАИ ҷорӣ ҳал мешаванд, на барои тамоми
+        лента: сатрҳои берун аз саҳифа ба ҳар ҳол render намешаванд, ва ин
+        дархости ``IN``-ро ба андозаи саҳифа маҳдуд мекунад.
+      parameters:
+      - in: query
+        name: actor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: event_type
+        schema:
+          type: string
+          maxLength: 64
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Рақами саҳифа (саҳифабандии стандартии лоиҳа).
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: Андозаи саҳифа (ҳадди боло аз танзимоти лоиҳа).
+      - in: query
+        name: reservation
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-timeline
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTimelineEventList'
           description: ''
   /api/v1/crm/unit-interests/:
     get:
@@ -8242,6 +9061,454 @@ paths:
           description: No response body
 components:
   schemas:
+    Activity:
+      type: object
+      description: |-
+        Намоиши пурраи фаъолият. Ҳама чиз read-only — навиштан аз service меравад.
+
+        ``is_overdue`` майдони ҲИСОБШАВАНДА аст ва дар база НЕСТ: он функсияи вақти
+        ҷорӣ аст (``status`` кушода ВА ``scheduled_end < now``). Майдони сабтшуда дар
+        лаҳзаи гузаштани соат дурӯғ мешуд ва барои рост нигоҳ доштанаш job-и даврӣ
+        бояд ҳар сатрро UPDATE мекард. Дар база танҳо ``overdue_marked_at`` мемонад
+        ва он маънои дигар дорад — идемпотентии ОГОҲИНОМА (ниг. docstring-и
+        ``apps.crm.services_activities``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        activity_type:
+          type: string
+          format: uuid
+          readOnly: true
+        subject:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status9d5Enum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        scheduled_start:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        outcome:
+          type: string
+          readOnly: true
+        next_action:
+          type: string
+          readOnly: true
+        next_action_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        location:
+          type: string
+          readOnly: true
+        meeting_link:
+          type: string
+          format: uri
+          readOnly: true
+        external_reference:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+          readOnly: true
+        reminder_sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        overdue_marked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+      required:
+      - activity_type
+      - assigned_to
+      - cancelled_at
+      - completed_at
+      - contact
+      - created_at
+      - created_by
+      - description
+      - external_reference
+      - id
+      - is_overdue
+      - is_private
+      - lead
+      - location
+      - meeting_link
+      - next_action
+      - next_action_at
+      - opportunity
+      - outcome
+      - overdue_marked_at
+      - priority
+      - reminder_sent_at
+      - reservation_id
+      - row_version
+      - scheduled_end
+      - scheduled_start
+      - status
+      - subject
+      - updated_at
+    ActivityAllowedActions:
+      type: object
+      description: Ҷавоби ``allowed-actions`` — манбаи ягонаи қоидаҳо барои frontend.
+      properties:
+        activity_id:
+          type: string
+        status:
+          type: string
+        is_overdue:
+          type: boolean
+        row_version:
+          type: integer
+        actions:
+          type: array
+          items:
+            type: string
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedActionItem'
+        allowed_status_transitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityTransition'
+      required:
+      - actions
+      - activity_id
+      - allowed_actions
+      - allowed_status_transitions
+      - is_overdue
+      - row_version
+      - status
+    ActivityCreateRequest:
+      type: object
+      description: |-
+        Дархости сохтани фаъолият.
+
+        ``status`` НЕСТ: фаъолият ҳамеша аз ``planned`` сар мешавад. ``outcome`` низ
+        нест — он танҳо аз ``complete`` мегузарад, вагарна касе метавонист фаъолияти
+        «аллакай иҷрошуда»-ро як зарба созад.
+
+        ``expected_version`` низ нест: сатр ҳанӯз вуҷуд надорад ва optimistic
+        locking чизе барои муқоиса надорад.
+      properties:
+        activity_type:
+          type: string
+          format: uuid
+        contact:
+          type: string
+          format: uuid
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          nullable: true
+        subject:
+          type: string
+          default: ''
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          default: normal
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        scheduled_start:
+          type: string
+          format: date-time
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          default: ''
+          maxLength: 255
+        meeting_link:
+          type: string
+          format: uri
+          default: ''
+          maxLength: 512
+        external_reference:
+          type: string
+          default: ''
+          maxLength: 128
+        next_action:
+          type: string
+          default: ''
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_private:
+          type: boolean
+          default: false
+        allow_overlap:
+          type: boolean
+          default: false
+      required:
+      - activity_type
+    ActivityHistory:
+      type: object
+      description: Сатри таърихи append-only бо контексти пурраи аудит.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        activity:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceB43Enum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        version_before:
+          type: integer
+          readOnly: true
+          nullable: true
+        version_after:
+          type: integer
+          readOnly: true
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - activity
+      - actor_role
+      - changed_by
+      - created_at
+      - from_status
+      - id
+      - metadata
+      - reason
+      - source
+      - to_status
+      - version_after
+      - version_before
+    ActivityList:
+      type: object
+      description: |-
+        Сатри рӯйхат — сабук, вале бо контексти барои ҷадвал зарурӣ.
+
+        ``activity_type_code``/``contact_name`` аз сатрҳои алоқаманд гирифта
+        мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
+        вагарна ҳар сатри саҳифа дархостҳои иловагӣ медод (N+1). Ҳудуди шумораи
+        дархост бо тест муҳофизат мешавад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        activity_type:
+          type: string
+          format: uuid
+          readOnly: true
+        activity_type_code:
+          type: string
+          readOnly: true
+        subject:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status9d5Enum'
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contact_name:
+          type: string
+          readOnly: true
+          default: ''
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        scheduled_start:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_private:
+          type: boolean
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - activity_type
+      - activity_type_code
+      - assigned_to
+      - contact
+      - contact_name
+      - created_at
+      - id
+      - is_overdue
+      - is_private
+      - lead
+      - opportunity
+      - priority
+      - row_version
+      - scheduled_end
+      - scheduled_start
+      - status
+      - subject
+    ActivityTransition:
+      type: object
+      description: Гузариши дастрас бо талаботи сабаб/натиҷа.
+      properties:
+        to_status:
+          type: string
+        requires_reason:
+          type: boolean
+        requires_outcome:
+          type: boolean
+      required:
+      - requires_outcome
+      - requires_reason
+      - to_status
     AllowedActionItem:
       type: object
       description: Як амали иҷозатдодашуда бо талаботи он.
@@ -8291,6 +9558,19 @@ components:
       - reservation_id
       - row_version
       - status
+    ArchiveNoteRequest:
+      type: object
+      description: Дархости бойгонӣ (soft delete) — сабаб ихтиёрӣ.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     ArchiveRequest:
       type: object
       description: Дархости бойгонӣ — сабаб тавсия дода мешавад, version ҳатмист.
@@ -9222,6 +10502,20 @@ components:
           additionalProperties: {}
       required:
       - changes
+    CancelActivityRequest:
+      type: object
+      description: Дархости бекоркунӣ — ``reason`` ҲАТМист.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     CategoryEnum:
       enum:
       - residential
@@ -9431,6 +10725,37 @@ components:
         * `active` - Active
         * `suspended` - Suspended
         * `archived` - Archived
+    CompleteActivityRequest:
+      type: object
+      description: |-
+        Дархости хотима — ``outcome`` ҲАТМист (``allow_blank=False``).
+
+        Талабот дар ҳарду қабат такрор мешавад: ин ҷо 400-и майдон, дар service
+        бошад ``validation_error``-и домен. Сабаб: service метавонад аз job ё
+        import низ даъват шавад, ки аз ин serializer намегузарад.
+      properties:
+        outcome:
+          type: string
+          minLength: 1
+          maxLength: 512
+        next_action:
+          type: string
+          default: ''
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - outcome
     CompleteUploadRequest:
       type: object
       properties:
@@ -11405,7 +12730,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           readOnly: true
         metadata:
           readOnly: true
@@ -11990,6 +13315,222 @@ components:
       description: |-
         * `preview` - preview
         * `commit` - commit
+    Note:
+      type: object
+      description: Намоиши пурраи ёддошт — матни пурра ТАНҲО дар ин ҷо.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        body:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+          readOnly: true
+        supersedes:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_current:
+          type: boolean
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - body
+      - contact
+      - created_at
+      - created_by
+      - id
+      - is_current
+      - is_private
+      - lead
+      - opportunity
+      - reservation_id
+      - row_version
+      - supersedes
+      - updated_at
+      - updated_by
+    NoteAllowedActions:
+      type: object
+      description: Ҷавоби ``allowed-actions``-и ёддошт.
+      properties:
+        note_id:
+          type: string
+        is_current:
+          type: boolean
+        is_private:
+          type: boolean
+        row_version:
+          type: integer
+        actions:
+          type: array
+          items:
+            type: string
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedActionItem'
+      required:
+      - actions
+      - allowed_actions
+      - is_current
+      - is_private
+      - note_id
+      - row_version
+    NoteCreateRequest:
+      type: object
+      description: |-
+        Дархости сохтани ёддошт.
+
+        ``is_current``/``supersedes`` дар ин ҷо НЕСТАНД: занҷири ревизия танҳо аз
+        ``revise`` сохта мешавад, вагарна клиент метавонист сатри «ҷорӣ»-и сохтаро
+        дар мобайни занҷир ҷойгир кунад ва таърихи ёддоштро дурӯғ кунад.
+      properties:
+        body:
+          type: string
+          minLength: 1
+        contact:
+          type: string
+          format: uuid
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          nullable: true
+        is_private:
+          type: boolean
+          default: false
+      required:
+      - body
+    NoteList:
+      type: object
+      description: |-
+        Сатри рӯйхат — танҳо ПЕШНАМОИШИ матн (120 аломати аввал).
+
+        Чаро матни пурра дар рӯйхат нест:
+
+        * ёддошти CRM қариб ҳамеша маълумоти шахсии муштариро дар бар мегирад
+          (ном, телефон, шартҳои созиш), ва як дархости рӯйхат даҳҳо сатрро якбора
+          берун мебарорад — яъне содироти оммавии он маълумот бо як GET;
+        * дидани матни пурра бояд амали ОШКОРО бошад: дархости ``detail`` ба як
+          ёддошти мушаххас дахл дорад ва дар журнал ҳамчун ҳамон як сатр мемонад;
+        * ҷадвали UI ҳамагӣ як сатри пешнамоиш нишон медиҳад — фиристодани матни
+          пурра барои он танҳо трафики беҳуда мебуд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        body_preview:
+          type: string
+          readOnly: true
+        is_private:
+          type: boolean
+          readOnly: true
+        is_current:
+          type: boolean
+          readOnly: true
+        supersedes:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - body_preview
+      - contact
+      - created_at
+      - created_by
+      - id
+      - is_current
+      - is_private
+      - lead
+      - opportunity
+      - reservation_id
+      - row_version
+      - supersedes
     Notification:
       type: object
       properties:
@@ -12409,7 +13950,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           readOnly: true
         metadata:
           readOnly: true
@@ -12589,6 +14130,52 @@ components:
           nullable: true
       required:
       - contact
+    PaginatedActivityHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityHistory'
+    PaginatedActivityListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityList'
     PaginatedAuditEventList:
       type: object
       required:
@@ -12934,6 +14521,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Membership'
+    PaginatedNoteListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/NoteList'
     PaginatedNotificationList:
       type: object
       required:
@@ -13141,6 +14751,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Role'
+    PaginatedTimelineEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineEvent'
     PaginatedUnitDocumentList:
       type: object
       required:
@@ -13371,6 +15004,63 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UnitType'
+    PatchedActivityUpdateRequest:
+      type: object
+      description: |-
+        Дархости навсозии оддӣ — БЕ ``status`` ва БЕ ``outcome``.
+
+        Ҳеҷ майдон ``default`` НАДОРАД ва ин муҳим аст: ``PATCH``-и бо танҳо
+        ``subject`` набояд ``priority``-ро ба қимати пешфарз баргардонад. Майдони
+        нафиристодашуда умуман дар ``validated_data`` пайдо намешавад ва ба service
+        намерасад.
+      properties:
+        activity_type:
+          type: string
+          format: uuid
+        subject:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        scheduled_start:
+          type: string
+          format: date-time
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          maxLength: 255
+        meeting_link:
+          type: string
+          format: uri
+          maxLength: 512
+        external_reference:
+          type: string
+          maxLength: 128
+        next_action:
+          type: string
+          maxLength: 255
+        next_action_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_private:
+          type: boolean
+        allow_overlap:
+          type: boolean
+          default: false
+        expected_version:
+          type: integer
+          minimum: 0
     PatchedBlockWriteRequest:
       type: object
       properties:
@@ -14110,7 +15800,7 @@ components:
           pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
           nullable: true
         source:
-          $ref: '#/components/schemas/SourceA57Enum'
+          $ref: '#/components/schemas/SourceB43Enum'
         expected_version:
           type: integer
           minimum: 0
@@ -15076,6 +16766,21 @@ components:
       required:
       - expected_version
       - reason
+    ReopenActivityRequest:
+      type: object
+      description: Дархости аз нав кушодан — ``reason`` ҲАТМист ва иҷозати алоҳида
+        лозим.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     ReopenLeadRequest:
       type: object
       description: Аз нав кушодани lead-и гумшуда — сабаб ҲАТМист.
@@ -15089,6 +16794,30 @@ components:
       required:
       - expected_version
       - reason
+    RescheduleActivityRequest:
+      type: object
+      description: Дархости азнавтаъинкунии вақт — ҳарду вақт ҲАТМианд.
+      properties:
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        allow_overlap:
+          type: boolean
+          default: false
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - scheduled_end
+      - scheduled_start
     Reservation:
       type: object
       description: Намоиши пурраи банд.
@@ -15388,7 +17117,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           readOnly: true
         metadata:
           readOnly: true
@@ -15483,6 +17212,29 @@ components:
       required:
       - expected_version
       - reason
+    ReviseNoteRequest:
+      type: object
+      description: |-
+        Дархости ревизия — матни НАВ ҳатмист.
+
+        Пайвандҳо дар ин ҷо нестанд: ревизия ҳамон пайвандҳои сатри кӯҳнаро мерос
+        мегирад (ниг. ``services_notes.revise_note``).
+      properties:
+        body:
+          type: string
+          minLength: 1
+        is_private:
+          type: boolean
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - body
+      - expected_version
     RiskLevelEnum:
       enum:
       - low
@@ -15610,7 +17362,7 @@ components:
         * `notice` - Notice
         * `warning` - Warning
         * `critical` - Critical
-    SourceA57Enum:
+    SourceB43Enum:
       enum:
       - manual
       - api
@@ -15618,6 +17370,7 @@ components:
       - automation
       - bulk_update
       - conversion
+      - showing
       - system
       type: string
       description: |-
@@ -15627,6 +17380,7 @@ components:
         * `automation` - Automation
         * `bulk_update` - Bulk update
         * `conversion` - Conversion
+        * `showing` - Showing
         * `system` - System
     SourceDa7Enum:
       enum:
@@ -15756,6 +17510,20 @@ components:
         * `lost` - Lost
         * `cancelled` - Cancelled
         * `archived` - Archived
+    Status9d5Enum:
+      enum:
+      - planned
+      - in_progress
+      - completed
+      - cancelled
+      - missed
+      type: string
+      description: |-
+        * `planned` - Planned
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+        * `missed` - Missed
     StatusFa9Enum:
       enum:
       - planned
@@ -15927,6 +17695,77 @@ components:
       required:
       - expected_version
       - reason
+    TimelineActor:
+      type: object
+      description: Иҷрокунандаи рӯйдод — ё объект, ё ``null`` (рӯйдоди системавӣ).
+      properties:
+        id:
+          type: string
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+      required:
+      - display_name
+      - id
+    TimelineEvent:
+      type: object
+      description: |-
+        Як сатри лента — шакли ЯГОНА барои ҳамаи сарчашмаҳо.
+
+        ``event_type`` калиди мошинист ва ҳеҷ гоҳ тарҷума намешавад; ``summary``
+        матни ТАЙЁРи тоҷикист. Ҳарду ҳатманд: бе ``event_type`` frontend матнро
+        тарҷума карда наметавонад, бе ``summary`` ҳар клиенти нав (mobile, экспорт,
+        огоҳинома) маҷбур мешуд луғати худро созад ва онҳо аз ҳам мемонданд.
+      properties:
+        event_type:
+          type: string
+          readOnly: true
+        occurred_at:
+          type: string
+          format: date-time
+          readOnly: true
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/TimelineActor'
+          nullable: true
+          readOnly: true
+        subject:
+          allOf:
+          - $ref: '#/components/schemas/TimelineSubject'
+          readOnly: true
+        summary:
+          type: string
+          readOnly: true
+        metadata:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - actor
+      - event_type
+      - metadata
+      - occurred_at
+      - subject
+      - summary
+    TimelineSubject:
+      type: object
+      description: |-
+        Объекти рӯйдод: навъ + ID.
+
+        ``type`` қарордоди УСТУВОР аст (``contact``, ``lead``, ``opportunity``,
+        ``unit_interest``, ``activity``, ``note``, ``showing``, ``reservation``) —
+        frontend аз рӯи он истиноди дурустро месозад.
+      properties:
+        type:
+          type: string
+          readOnly: true
+        id:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - type
     ToStatus5f5Enum:
       enum:
       - new
@@ -16629,7 +18468,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           readOnly: true
         note:
           type: string
@@ -16767,7 +18606,7 @@ components:
           nullable: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           default: manual
         force:
           type: boolean
@@ -16819,7 +18658,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           readOnly: true
         metadata:
           readOnly: true
@@ -16906,7 +18745,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceA57Enum'
+          - $ref: '#/components/schemas/SourceB43Enum'
           readOnly: true
         quoted_price:
           type: string

@@ -56,6 +56,12 @@ class CRMHistorySource(models.TextChoices):
     AUTOMATION = "automation", "Automation"
     BULK_UPDATE = "bulk_update", "Bulk update"
     CONVERSION = "conversion", "Conversion"
+    #: Сатр ҳамчун ТАЪСИРИ ПАҲЛӮИИ намоиши объект пайдо шуд (на дасти агент).
+    #:
+    #: Ин қимат ҷудо аст, зеро ҳисоботи «таваҷҷуҳ аз куҷо меояд» бояд байни
+    #: интихоби бошууронаи агент ва сабти худкори ҷараёни намоиш фарқ гузорад:
+    #: бе он ҳар намоиш оморро ҳамчун «интихоби дастӣ» варам мекард.
+    SHOWING = "showing", "Showing"
     SYSTEM = "system", "System"
 
 
@@ -1169,8 +1175,51 @@ class CRMActivity(TenantOwnedModel, VersionedModel):
         return self.subject or f"activity:{self.id}"
 
 
+class CRMActivityHistory(_CRMHistoryModel):
+    """Сабти тағйирнопазири ҳар гузариши ҳолати фаъолият.
+
+    Ҳамон базаи append-only-и ``LeadStatusHistory``/``OpportunityStageHistory``
+    истифода мешавад, бинобар ин ``from_status``/``to_status``, ``reason``,
+    ``source``, ``metadata``, ``actor_role``, ``changed_by`` ва
+    ``version_before``/``version_after`` дар ҳамаи ҷадвалҳои таърихи CRM як
+    хеланд ва ҳисоботи муштарак онҳоро бо ЯК номи майдон мехонад.
+
+    Ҷадвали ҷудогона (на майдони ``metadata``-и худи фаъолият) лозим аст, зеро
+    ``CRMActivity`` сатри ТАҒЙИРЁБАНДА аст: ҳар навсозӣ ҳолати пешинаро пахш
+    мекунад, ҳол он ки «кай ва чаро вохӯрӣ бекор шуд» маҳз он маълумотест, ки
+    баъдтар дар баҳс лозим мешавад.
+    """
+
+    activity = models.ForeignKey(CRMActivity, on_delete=models.CASCADE, related_name="history")
+
+    class Meta(_CRMHistoryModel.Meta):
+        db_table = "crm_activity_history"
+        indexes = [
+            models.Index(fields=["company", "activity"]),
+            models.Index(fields=["activity", "created_at"]),
+            models.Index(fields=["company", "source"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.activity_id}: {self.from_status}->{self.to_status}"
+
+
 class CRMNote(TenantOwnedModel, VersionedModel):
-    """Ёддошти матнӣ дар бораи контакт, lead, deal ё reservation."""
+    """Ёддошти матнӣ дар бораи контакт, lead, deal ё reservation — APPEND-ONLY.
+
+    Ёддошт ҲЕҶ ГОҲ дар ҷои худ таҳрир намешавад. Таҳрир сатри НАВ месозад, ки
+    бо ``supersedes`` ба сатри кӯҳна ишора мекунад, ва сатри кӯҳна
+    ``is_current=False`` мешавад. Сабаб: ёддошти CRM далели муошират аст
+    («ба муштарӣ ваъда додем, ки нарх намеафзояд»); агар матнро ҷои худ иваз
+    кардан мумкин мебуд, ҳар баҳс бо мизоҷ ба «калимаи ман бар зидди калимаи ту»
+    табдил меёфт. Занҷири ревизияҳо кӣ, кай ва чиро навишт нигоҳ медорад.
+
+    ``is_current`` парчами сатри ОХИРИНи занҷир аст. Дар сатҳи база бо
+    ``uq_crm_note_current_revision`` муҳофизат мешавад: як сатр наметавонад ду
+    вориси ҷорӣ дошта бошад, яъне ду дархости ҳамзамони ``revise`` шохаи дуюм
+    сохта наметавонанд — дуюмаш бо ``IntegrityError`` рад мешавад. Constraint
+    қисмист (``deleted_at IS NULL``), то бойгонии soft ҷои занҷирро озод кунад.
+    """
 
     # ``CRMContact`` аллакай майдони матнии ``notes`` дорад, бинобар ин номи
     # баръакс ``crm_notes`` аст — вагарна бархӯрди ном (fields.E302) мешавад.
@@ -1187,6 +1236,17 @@ class CRMNote(TenantOwnedModel, VersionedModel):
     reservation_id = models.UUIDField(null=True, blank=True, db_index=True)
     body = models.TextField()
     is_private = models.BooleanField(default=False)
+    #: Сатри кӯҳнае, ки ин ревизия онро иваз мекунад (``NULL`` — сатри аввал).
+    #:
+    #: ``SET_NULL``, на ``PROTECT``: ёддоштҳо ба контакт/lead/deal бо ``CASCADE``
+    #: баста шудаанд, бинобар ин ҳангоми нест шудани контакт тамоми занҷир дар
+    #: як амал нест мешавад — бо ``PROTECT`` ҳамон амал бо ``ProtectedError``
+    #: меафтод. Дар кори муқаррарӣ сатр ҳеҷ гоҳ ҳазфи сахт намешавад.
+    supersedes = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="revisions"
+    )
+    #: Оё ин сатр ревизияи ОХИРИНи занҷир аст — ниг. docstring-и синф.
+    is_current = models.BooleanField(default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -1206,12 +1266,23 @@ class CRMNote(TenantOwnedModel, VersionedModel):
                     | models.Q(reservation_id__isnull=False)
                 ),
                 name="ck_crm_note_has_link",
-            )
+            ),
+            # Дар як занҷир танҳо ЯК сатри ҷорӣ: як сатри кӯҳна наметавонад ду
+            # вориси ``is_current`` дошта бошад. Ин ҳимояи охирини рақобат аст —
+            # ду ``revise``-и ҳамзамон шохаи дуюм сохта наметавонанд.
+            models.UniqueConstraint(
+                fields=["supersedes"],
+                condition=models.Q(
+                    deleted_at__isnull=True, is_current=True, supersedes__isnull=False
+                ),
+                name="uq_crm_note_current_revision",
+            ),
         ]
         indexes = [
             models.Index(fields=["company", "contact"]),
             models.Index(fields=["company", "lead"]),
             models.Index(fields=["company", "opportunity"]),
+            models.Index(fields=["company", "is_current"]),
         ]
 
     def __str__(self) -> str:
@@ -1274,3 +1345,32 @@ class PropertyShowing(TenantOwnedModel, VersionedModel):
 
     def __str__(self) -> str:
         return f"showing:{self.unit_id}@{self.scheduled_start:%Y-%m-%d %H:%M}"
+
+
+class ShowingStatusHistory(_CRMHistoryModel):
+    """Сабти тағйирнопазири ҳар гузариши ҳолати намоиш.
+
+    Ҳамон базаи append-only-и ``LeadStatusHistory``/``CRMActivityHistory``
+    истифода мешавад, бинобар ин ``from_status``/``to_status``, ``reason``,
+    ``source``, ``metadata``, ``actor_role``, ``changed_by`` ва
+    ``version_before``/``version_after`` дар ҳамаи ҷадвалҳои таърихи CRM як
+    хеланд ва ҳисоботи муштарак онҳоро бо ЯК номи майдон мехонад.
+
+    Ҷадвали ҷудогона (на майдони ``metadata``-и худи намоиш) лозим аст, зеро
+    ``PropertyShowing`` сатри ТАҒЙИРЁБАНДА аст: ҳар навсозӣ вақти пешинаро пахш
+    мекунад, ҳол он ки маҳз «кай ва чанд бор вохӯрӣ кӯчид ва чаро мизоҷ наомад»
+    маълумотест, ки талаботи марҳилаи deal ва баҳси баъдӣ ба он такя мекунад.
+    """
+
+    showing = models.ForeignKey(PropertyShowing, on_delete=models.CASCADE, related_name="history")
+
+    class Meta(_CRMHistoryModel.Meta):
+        db_table = "crm_showing_status_history"
+        indexes = [
+            models.Index(fields=["company", "showing"]),
+            models.Index(fields=["showing", "created_at"]),
+            models.Index(fields=["company", "source"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.showing_id}: {self.from_status}->{self.to_status}"

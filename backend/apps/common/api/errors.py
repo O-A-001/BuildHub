@@ -99,6 +99,14 @@ class ErrorCode:
     #: Дар як deal ҳамон объект аллакай таваҷҷуҳи ФАЪОЛ дорад.
     DUPLICATE_UNIT_INTEREST = "duplicate_unit_interest"
 
+    # CRM: фаъолият ва ёддошт (Phase 3)
+    #: Гузариши ҳолати фаъолият ба матритсаи иҷозатдодашуда мувофиқ нест.
+    INVALID_ACTIVITY_TRANSITION = "invalid_activity_transition"
+    #: Вақти нави фаъолият бо фаъолияти дигари ҳамон иҷрокунанда мепайвандад.
+    ACTIVITY_SCHEDULE_CONFLICT = "activity_schedule_conflict"
+    #: Ревизия танҳо аз сатри ҶОРИИ занҷири ёддошт сохта мешавад.
+    NOTE_NOT_CURRENT = "note_not_current"
+
     # банди объект (Phase 3 — reservations)
     UNIT_NOT_AVAILABLE = "unit_not_available"
     UNIT_ALREADY_RESERVED = "unit_already_reserved"
@@ -182,6 +190,13 @@ DEFAULT_HTTP_STATUS = {
     # ҷории база (сатри фаъоли мавҷуда) онро қабул намекунад ва клиент бояд ё
     # сатри мавҷударо кушояд, ё аввал онро рад кунад.
     ErrorCode.DUPLICATE_UNIT_INTEREST: 409,
+    # Гузариши манъшуда ва бархӯрди ҷадвал 409-анд: дархост дуруст аст, вале
+    # ҳолати ҷории сервер онро қабул намекунад. `note_not_current` бошад 400
+    # аст — он хатои худи ДАРХОСТ аст: клиент ID-и сатри кӯҳнаро фиристодааст ва
+    # бояд ба сатри ҷорӣ гузарад, на амалро такрор кунад.
+    ErrorCode.INVALID_ACTIVITY_TRANSITION: 409,
+    ErrorCode.ACTIVITY_SCHEDULE_CONFLICT: 409,
+    ErrorCode.NOTE_NOT_CURRENT: 400,
     # Ҳамаи низоъҳои банд 409-анд: дархост дуруст аст, вале ҳолати ҷории
     # сервер онро қабул карда наметавонад — клиент бояд аз нав хонда, қарор
     # барорад. Танҳо мӯҳлати нодуруст 400 аст, зеро он хатои худи payload аст.

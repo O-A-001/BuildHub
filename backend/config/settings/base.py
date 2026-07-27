@@ -208,6 +208,28 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="*/5"),
         "options": {"queue": "maintenance"},
     },
+    # Ёддиҳонии CRM. Ҳар 5 дақиқа — ҳамон қадами фосилаи ``scanned``: агар
+    # камтар-камтар мешуд, ёддиҳонӣ метавонист аз фосилаи худ берун монад ва
+    # умуман фиристода нашавад. Task-ҳо ба навбати ``notifications`` мераванд,
+    # то кори вазнини хидматӣ навбати огоҳиномаро банд накунад.
+    "crm-activity-reminders": {
+        "task": "apps.crm.tasks.send_activity_reminders",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "notifications"},
+    },
+    "crm-showing-reminders": {
+        "task": "apps.crm.tasks.send_showing_reminders",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "notifications"},
+    },
+    # Тамғаи «мӯҳлат гузашт» таъхирро осон таҳаммул мекунад (он ҳолати
+    # фаъолиятро тағйир намедиҳад), бинобар ин ҳар 15 дақиқа кофӣ аст ва
+    # база бесабаб сканкунӣ намешавад.
+    "crm-activities-overdue": {
+        "task": "apps.crm.tasks.mark_overdue_activities",
+        "schedule": crontab(minute="*/15"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -331,6 +353,17 @@ RESERVATION_DEFAULT_HOLD_HOURS = env.int("RESERVATION_DEFAULT_HOLD_HOURS", defau
 RESERVATION_MAX_HOLD_HOURS = env.int("RESERVATION_MAX_HOLD_HOURS", default=168)
 #: Андозаи батчи корбарии task-и мӯҳлатгузашта (як иҷро чанд бандро гирад).
 RESERVATION_EXPIRY_BATCH_SIZE = env.int("RESERVATION_EXPIRY_BATCH_SIZE", default=100)
+
+# --- Ёддиҳонии CRM (activity / showing, Phase 3) -----------------------------
+# Ин ҳам қоидаи бизнес аст, на константаи код: як ширкат мехоҳад агент як соат
+# пеш огоҳ шавад, дигаре — 15 дақиқа пеш.
+#: Чанд дақиқа ПЕШ аз оғози фаъолият/намоиш ёддиҳонӣ фиристода шавад.
+CRM_REMINDER_LEAD_MINUTES = env.int("CRM_REMINDER_LEAD_MINUTES", default=60)
+#: Андозаи батчи як иҷрои task-и ёддиҳонӣ.
+CRM_REMINDER_BATCH_SIZE = env.int("CRM_REMINDER_BATCH_SIZE", default=100)
+#: Андозаи батчи як иҷрои task-и «мӯҳлат гузашт» (аз ёддиҳонӣ калонтар, зеро
+#: он огоҳинома ба ҳар сатр талаб намекунад ва арзонтар аст).
+CRM_OVERDUE_BATCH_SIZE = env.int("CRM_OVERDUE_BATCH_SIZE", default=200)
 
 # --- Tenant resolution (data-isolation) -------------------------------------
 # Trusting the X-Company-ID header is ONLY for dev/testing behind a trusted
