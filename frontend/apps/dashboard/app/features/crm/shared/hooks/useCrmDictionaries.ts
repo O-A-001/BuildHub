@@ -124,8 +124,13 @@ async function loadDictionaries(client: ApiClient): Promise<CrmDictionaryData> {
     lostReasons,
     activityTypes,
     salesTeams,
-    enums: enums.enums,
-    statuses: statuses.statuses,
+    // `?? {}` — муҳофиз, на эҳтиёткории зиёдатӣ: агар proxy ё gateway бадани
+    // нопурра баргардонад, `enums`/`statuses` `undefined` мешаванд ва
+    // `resolveCrmLabel` ҳангоми ҳар render бо TypeError меафтад — яъне тамоми
+    // саҳифа сафед мешавад. Ҳоло дар чунин ҳолат матни fallback нишон дода
+    // мешавад ва барнома кор мекунад.
+    enums: enums.enums ?? {},
+    statuses: statuses.statuses ?? {},
   };
 }
 

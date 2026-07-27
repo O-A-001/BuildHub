@@ -62,6 +62,16 @@ export interface AuthState {
   logout: () => Promise<void>;
   hasPermission: (code: string) => boolean;
   refreshMe: () => Promise<void>;
+  /**
+   * Токени ҷории дастрасӣ, ё `null` агар сессия набошад.
+   *
+   * ЧАРО ин лозим аст: handshake-и WebSocket сарлавҳаи `Authorization` қабул
+   * намекунад — браузер ба ҳеҷ ваҷҳ онро намегузорад. Backend токенро аз
+   * `?token=` мехонад (`apps/authentication/channels_auth.py`). Ин ягона
+   * ҷойест, ки токен аз хотираи модул берун меравад; он ҲЕҶ ГОҲ ба
+   * localStorage навишта намешавад — ин қоидаи амниятӣ бетағйир мемонад.
+   */
+  accessToken: () => string | null;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -174,6 +184,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     hasPermission,
     refreshMe,
+    accessToken: () => accessTokenInMemory,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -47,6 +47,7 @@ import {
   CrmLoadingState,
   crmColors,
 } from "../../features/crm/shared/components";
+import { configureCrmRealtime } from "../../features/crm/shared/hooks";
 
 const SHELL_STYLE_ELEMENT_ID = "crm-shell-styles";
 
@@ -87,7 +88,7 @@ function useCrmShellStyles(): void {
 }
 
 export default function CrmLayout({ children }: { children: ReactNode }) {
-  const { hasPermission } = useAuth();
+  const { hasPermission, accessToken } = useAuth();
   const { t } = useLocale();
   const pathname = usePathname();
   const navId = useId();
@@ -99,6 +100,15 @@ export default function CrmLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => setHydrated(true), []);
+
+  // Realtime танҳо пас аз hydration ва танҳо дар қабати CRM танзим мешавад:
+  // токен маҳз дар браузер дастрас аст, ва берун аз CRM ба он ниёз нест.
+  // Ҳангоми баромадан танзимот бекор мешавад, то socket бо токени кӯҳна
+  // дубора пайваст нашавад.
+  useEffect(() => {
+    configureCrmRealtime({ getToken: () => accessToken() });
+    return () => configureCrmRealtime(null);
+  }, [accessToken]);
 
   // Баъди гузариш менюи мобилӣ бояд пӯшида шавад — вагарна мазмуни нав дар
   // зери менюи кушода мемонад ва корбар фикр мекунад, ки чизе нашуд.
