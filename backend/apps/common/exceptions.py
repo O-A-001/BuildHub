@@ -381,7 +381,7 @@ class UnitNotAvailable(AppError):
     default_message = "Объект барои банд дастрас нест."
 
 
-class UnitAlreadyReserved(AppError):
+class UnitAlreadyReserved(Conflict):
     """Объект аллакай банди фаъол дорад — инварианти «як объект, як банд».
 
     Ин хато ду манбаъ дорад: санҷиши ошкорои қабати service ва
@@ -402,8 +402,15 @@ class ReservationExpired(AppError):
     default_message = "Мӯҳлати банд гузаштааст."
 
 
-class ReservationConflict(AppError):
-    """Низои умумии банд (масалан дарозкунӣ аз ҳадди иҷозатдодашуда берун)."""
+class ReservationConflict(Conflict):
+    """Низои умумии банд (масалан дарозкунӣ аз ҳадди иҷозатдодашуда берун).
+
+    Зерсинфи ``Conflict`` аст, на ``AppError``. Ин муҳим аст: ҳамон ҳолати
+    воқеӣ вобаста ба база хатои гуногун медиҳад. Дар SQLite паёми
+    ``IntegrityError`` номи constraint-ро НАДОРАД, бинобар ин mapper ба
+    ``Conflict``-и умумӣ мефарояд; дар PostgreSQL ном ҳаст ва синфи мушаххас
+    бармегардад. Агар иерархия ҳамвор бошад, ``except Conflict`` дар як база
+    кор мекунад ва дар дигаре не."""
 
     code = ErrorCode.RESERVATION_CONFLICT
     http_status = 409
