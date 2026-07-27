@@ -239,6 +239,22 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="45", hour="*/1"),
         "options": {"queue": "maintenance"},
     },
+    # Job-ҳои воридоти CRM, ки то confirm нарасидаанд (uploaded/validating/
+    # ready) ва аз CRM_IMPORT_JOB_TTL_HOURS кӯҳнатаранд -> expired. Ҳар соат
+    # кофист: TTL бо соат ҳисоб мешавад ва таъхири то як соат зарар надорад.
+    # Task идемпотент аст — сатри аллакай expired дигар номзад нест.
+    "crm-imports-expire-stale": {
+        "task": "apps.crm.tasks_imports.expire_stale_import_jobs",
+        "schedule": crontab(minute="15", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # Содироти мӯҳлатгузашта: job expired мешавад ва файли натиҷа нест мегардад,
+    # то нусхаи содиротӣ аз мӯҳлаташ дарозтар дар нигоҳдорӣ намонад.
+    "crm-exports-cleanup-expired": {
+        "task": "apps.crm.tasks_exports.cleanup_expired_exports",
+        "schedule": crontab(minute="30", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -398,6 +414,23 @@ CRM_ATTACHMENT_MAX_MB = env.int("CRM_ATTACHMENT_MAX_MB", default=25)
 #: Пас аз чанд СОАТ боркунии нотамом (файли pending, ки ҳеҷ гоҳ complete
 #: нашуд) «ятим» ҳисоб мешавад ва task-и тозакунӣ онро бо файлаш нест мекунад.
 CRM_ATTACHMENT_PENDING_TTL_HOURS = env.int("CRM_ATTACHMENT_PENDING_TTL_HOURS", default=24)
+
+# --- Воридоти CRM (contacts/leads, Phase 3E2) --------------------------------
+# Ҳудудҳо қоидаи муҳитанд, на константаи код — ширкати калон метавонад ҳадди
+# сатрҳоро боло барад, муҳити хурд бошад онро танг мекунад.
+#: Ҳадди шумораи САТРҲОи як файли воридот.
+CRM_IMPORT_MAX_ROWS = env.int("CRM_IMPORT_MAX_ROWS", default=5000)
+#: Ҳадди андозаи файли воридот, байт (пешфарз 10 МиБ).
+CRM_IMPORT_MAX_BYTES = env.int("CRM_IMPORT_MAX_BYTES", default=10_485_760)
+#: Ҳадди шумораи СУТУНҲО — файли «паҳн» аломати нодурустӣ ё ҳамла аст.
+CRM_IMPORT_MAX_COLUMNS = env.int("CRM_IMPORT_MAX_COLUMNS", default=60)
+#: Муҳофизи zip-bomb: ҳадди ҳаҷми УМУМИИ кушодашудаи архиви XLSX, байт.
+CRM_IMPORT_MAX_UNCOMPRESSED_BYTES = env.int("CRM_IMPORT_MAX_UNCOMPRESSED_BYTES", default=52_428_800)
+#: Андозаи batch-и коркард: ҳар batch atomic аст ва checkpoint-и худро дорад.
+CRM_IMPORT_BATCH_SIZE = env.int("CRM_IMPORT_BATCH_SIZE", default=200)
+#: Пас аз чанд СОАТ job-и то confirm нарасида (uploaded/validating/ready)
+#: «партофташуда» ҳисоб мешавад ва task-и даврӣ онро expired мекунад.
+CRM_IMPORT_JOB_TTL_HOURS = env.int("CRM_IMPORT_JOB_TTL_HOURS", default=48)
 
 # --- Маълумоти demo (seed_sales_crm) ----------------------------------------
 # ``seed_sales_crm --reset-demo`` сатрҳои маркердори demo-ро ҶИСМОНӢ нест

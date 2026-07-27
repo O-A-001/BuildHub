@@ -565,3 +565,14 @@ def cleanup_orphan_uploads(
             extra={"event": "crm_attachment.orphan_cleanup", **result},
         )
     return result
+
+
+# --- сабти task-ҳои модулҳои иловагӣ -----------------------------------------
+# Autodiscovery-и Celery танҳо `tasks.py`-ро дар ҳар app меёбад. Task-ҳои
+# `tasks_imports.py` ва `tasks_exports.py` бе ин import-ҳо дар worker сабт
+# НАМЕШАВАНД: web онҳоро `.delay()` карда метавонад (ном ба паём меравад),
+# вале worker бо `KeyError` рад мекунад — ва ин танҳо дар runtime-и воқеӣ
+# зоҳир мешавад, на дар тестҳо. Маҳз ҳамин ҳолат бо `process_crm_import` дар
+# stack-и зинда рух дод.
+from . import tasks_exports as _tasks_exports  # noqa: E402, F401
+from . import tasks_imports as _tasks_imports  # noqa: E402, F401

@@ -120,6 +120,10 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Дидани маълумоти ҳассоси контакт",
     ),
     ("crm_contact.export", "crm_contact", "export", "high", "Содироти контактҳо"),
+    # Воридоти оммавии контактҳо аз CSV/XLSX (Phase 3E2). Хатари БАЛАНД: як
+    # файл метавонад ҳазорҳо сабтро созад ё (бо стратегияи update/merge)
+    # тағйир диҳад, бинобар ин он дар як зина бо export аст (_CRM_FULL).
+    ("crm_contact.import", "crm_contact", "import", "high", "Воридоти контактҳо"),
     ("crm_lead.view", "crm_lead", "view", "low", "Дидани lead-ҳо"),
     ("crm_lead.create", "crm_lead", "create", "medium", "Сохтани lead"),
     ("crm_lead.update", "crm_lead", "update", "medium", "Таҳрири lead"),
@@ -475,6 +479,7 @@ _CRM_FULL = list(
             "crm_contact.restore",
             "crm_contact.view_sensitive",
             "crm_contact.export",
+            "crm_contact.import",
             "crm_lead.import",
             "crm_lead.export",
             "crm_activity.view_private",

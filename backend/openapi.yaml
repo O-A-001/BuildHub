@@ -3398,6 +3398,410 @@ paths:
               schema:
                 $ref: '#/components/schemas/DealStageUpdate'
           description: ''
+  /api/v1/crm/exports/:
+    get:
+      operationId: crm_exports_list
+      description: 'Содироти CRM: сохтани job, ҳолат, рӯйхати худӣ, download-url.'
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - csv
+          - xlsx
+        description: |-
+          * `csv` - CSV
+          * `xlsx` - XLSX
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - completed
+          - expired
+          - failed
+          - pending
+          - processing
+        description: |-
+          * `pending` - Pending
+          * `processing` - Processing
+          * `completed` - Completed
+          * `failed` - Failed
+          * `expired` - Expired
+      - in: query
+        name: target
+        schema:
+          type: string
+          enum:
+          - activities
+          - contacts
+          - leads
+          - opportunities
+          - reservations
+          - showings
+        description: |-
+          * `contacts` - Contacts
+          * `leads` - Leads
+          * `opportunities` - Opportunities
+          * `activities` - Activities
+          * `showings` - Showings
+          * `reservations` - Reservations
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCRMExportJobList'
+          description: ''
+    post:
+      operationId: crm_exports_create
+      description: Job-и содирот месозад ва онро ба навбати ``files`` мефиристад.
+      tags:
+      - crm-exports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMExportJobCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMExportJobCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMExportJobCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMExportJob'
+          description: ''
+  /api/v1/crm/exports/{id}/:
+    get:
+      operationId: crm_exports_retrieve
+      description: 'Содироти CRM: сохтани job, ҳолат, рӯйхати худӣ, download-url.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm export job.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMExportJob'
+          description: ''
+  /api/v1/crm/exports/{id}/download-url/:
+    post:
+      operationId: crm_exports_download_url_create
+      description: URL-и имзошудаи кӯтоҳумр; баъди ``expires_at`` — 410 бо коди возеҳ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm export job.
+        required: true
+      tags:
+      - crm-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMExportDownloadUrl'
+          description: ''
+  /api/v1/crm/imports/:
+    get:
+      operationId: crm_imports_list
+      description: 'Воридоти CRM: upload -> preview -> confirm -> progress/errors.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - completed_with_errors
+          - expired
+          - failed
+          - processing
+          - ready
+          - uploaded
+          - validating
+        description: |-
+          * `uploaded` - Uploaded
+          * `validating` - Validating
+          * `ready` - Ready
+          * `processing` - Processing
+          * `completed` - Completed
+          * `completed_with_errors` - Completed with errors
+          * `failed` - Failed
+          * `cancelled` - Cancelled
+          * `expired` - Expired
+      - in: query
+        name: target
+        schema:
+          type: string
+          enum:
+          - contacts
+          - leads
+        description: |-
+          * `contacts` - Contacts
+          * `leads` - Leads
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCRMImportJobListList'
+          description: ''
+    post:
+      operationId: crm_imports_create
+      description: Файлро қабул мекунад (multipart) ва job-и ``uploaded`` месозад.
+      tags:
+      - crm-imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMImportUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMImportUploadRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMImportUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMImportJob'
+          description: ''
+  /api/v1/crm/imports/{id}/:
+    get:
+      operationId: crm_imports_retrieve
+      description: 'Воридоти CRM: upload -> preview -> confirm -> progress/errors.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm import job.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMImportJob'
+          description: ''
+  /api/v1/crm/imports/{id}/cancel/:
+    post:
+      operationId: crm_imports_cancel_create
+      description: Бекоркунӣ — танҳо то оғози коркард (processing 409 медиҳад).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm import job.
+        required: true
+      tags:
+      - crm-imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMImportCancelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMImportCancelRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMImportCancelRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMImportJob'
+          description: ''
+  /api/v1/crm/imports/{id}/confirm/:
+    post:
+      operationId: crm_imports_confirm_create
+      description: Mapping + стратегияи дубликат -> task-и Celery (навбати files).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm import job.
+        required: true
+      tags:
+      - crm-imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMImportConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMImportConfirmRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMImportConfirmRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMImportJob'
+          description: ''
+  /api/v1/crm/imports/{id}/errors/:
+    get:
+      operationId: crm_imports_errors_retrieve
+      description: URL-и имзошудаи кӯтоҳумри файли CSV-и хатоҳо.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm import job.
+        required: true
+      tags:
+      - crm-imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMImportErrorsUrl'
+          description: ''
+  /api/v1/crm/imports/{id}/preview/:
+    post:
+      operationId: crm_imports_preview_create
+      description: 10 сатри аввал + таҳлили дубликат + пешниҳоди mapping -> ``ready``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm import job.
+        required: true
+      tags:
+      - crm-imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMImportPreviewRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMImportPreviewRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMImportPreviewRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMImportJob'
+          description: ''
   /api/v1/crm/lead-sources/:
     get:
       operationId: crm_lead_sources_list
@@ -13348,6 +13752,366 @@ components:
       - content_type
       - filename
       - size
+    CRMExportDownloadUrl:
+      type: object
+      description: Ҷавоби ``download-url`` — URL-и имзошудаи кӯтоҳумр.
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - url
+    CRMExportJob:
+      type: object
+      description: 'Намоиши job: ҳолат + метаданни БЕХАТАРи файли натиҷа (бе роҳи
+        хом).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/Target45fEnum'
+          readOnly: true
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          readOnly: true
+        filters:
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CRMExportJobStatusEnum'
+          readOnly: true
+        row_count:
+          type: integer
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error_note:
+          type: string
+          readOnly: true
+        result_filename:
+          type: string
+          nullable: true
+          readOnly: true
+        result_size:
+          type: integer
+          nullable: true
+          readOnly: true
+        result_content_type:
+          type: string
+          nullable: true
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - error_note
+      - expires_at
+      - filters
+      - format
+      - id
+      - result_content_type
+      - result_filename
+      - result_size
+      - row_count
+      - row_version
+      - status
+      - target
+      - updated_at
+    CRMExportJobCreateRequest:
+      type: object
+      description: 'Дархости содироти нав: target + format + филтрҳои домен.'
+      properties:
+        target:
+          $ref: '#/components/schemas/Target45fEnum'
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
+        filters: {}
+      required:
+      - target
+    CRMExportJobStatusEnum:
+      enum:
+      - pending
+      - processing
+      - completed
+      - failed
+      - expired
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `processing` - Processing
+        * `completed` - Completed
+        * `failed` - Failed
+        * `expired` - Expired
+    CRMImportCancelRequest:
+      type: object
+      description: 'Payload-и cancel: сабаби ихтиёрӣ.'
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    CRMImportConfirmRequest:
+      type: object
+      description: 'Payload-и confirm: mapping-и ниҳоӣ + стратегияи дубликат.'
+      properties:
+        column_mapping:
+          nullable: true
+        duplicate_strategy:
+          allOf:
+          - $ref: '#/components/schemas/DuplicateStrategyEnum'
+          default: skip
+    CRMImportErrorsUrl:
+      type: object
+      description: 'Ҷавоби endpoint-и errors: URL-и кӯтоҳумр.'
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - url
+    CRMImportJob:
+      type: object
+      description: Тафсилот — бо preview (10 сатри аввал + таҳлили дубликат + mapping).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/TargetE7fEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusFf7Enum'
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        column_mapping:
+          readOnly: true
+        duplicate_strategy:
+          allOf:
+          - $ref: '#/components/schemas/DuplicateStrategyEnum'
+          readOnly: true
+        total_rows:
+          type: integer
+          readOnly: true
+        processed_rows:
+          type: integer
+          readOnly: true
+        created:
+          type: integer
+          readOnly: true
+        updated:
+          type: integer
+          readOnly: true
+        skipped:
+          type: integer
+          readOnly: true
+        failed:
+          type: integer
+          readOnly: true
+        progress:
+          type: integer
+          readOnly: true
+        errors_file:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        error_note:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        preview:
+          readOnly: true
+      required:
+      - column_mapping
+      - created
+      - created_at
+      - created_by
+      - duplicate_strategy
+      - error_note
+      - errors_file
+      - failed
+      - finished_at
+      - id
+      - original_filename
+      - preview
+      - processed_rows
+      - progress
+      - row_version
+      - skipped
+      - started_at
+      - status
+      - target
+      - total_rows
+      - updated
+    CRMImportJobList:
+      type: object
+      description: Рӯйхат — бе preview (он метавонад калон бошад).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/TargetE7fEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusFf7Enum'
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        column_mapping:
+          readOnly: true
+        duplicate_strategy:
+          allOf:
+          - $ref: '#/components/schemas/DuplicateStrategyEnum'
+          readOnly: true
+        total_rows:
+          type: integer
+          readOnly: true
+        processed_rows:
+          type: integer
+          readOnly: true
+        created:
+          type: integer
+          readOnly: true
+        updated:
+          type: integer
+          readOnly: true
+        skipped:
+          type: integer
+          readOnly: true
+        failed:
+          type: integer
+          readOnly: true
+        progress:
+          type: integer
+          readOnly: true
+        errors_file:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        error_note:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - column_mapping
+      - created
+      - created_at
+      - created_by
+      - duplicate_strategy
+      - error_note
+      - errors_file
+      - failed
+      - finished_at
+      - id
+      - original_filename
+      - processed_rows
+      - progress
+      - row_version
+      - skipped
+      - started_at
+      - status
+      - target
+      - total_rows
+      - updated
+    CRMImportPreviewRequest:
+      type: object
+      description: 'Payload-и ихтиёрии preview: mapping-и озмоишӣ барои таҳлили дубликат.'
+      properties:
+        column_mapping:
+          nullable: true
+    CRMImportUploadRequest:
+      type: object
+      description: 'Payload-и сохтани job: файл + target.'
+      properties:
+        file:
+          type: string
+          format: binary
+        target:
+          $ref: '#/components/schemas/TargetE7fEnum'
+      required:
+      - file
+      - target
     CancelActivityRequest:
       type: object
       description: Дархости бекоркунӣ — ``reason`` ҲАТМист.
@@ -14738,6 +15502,18 @@ components:
         * `certificate` - Certificate
         * `legal` - Legal
         * `other` - Other
+    DuplicateStrategyEnum:
+      enum:
+      - skip
+      - update_existing
+      - merge
+      - error
+      type: string
+      description: |-
+        * `skip` - Skip
+        * `update_existing` - Update existing
+        * `merge` - Merge
+        * `error` - Error
     Entrance:
       type: object
       properties:
@@ -15167,6 +15943,14 @@ components:
       required:
       - building
       - number
+    FormatEnum:
+      enum:
+      - csv
+      - xlsx
+      type: string
+      description: |-
+        * `csv` - CSV
+        * `xlsx` - XLSX
     FunnelStep:
       type: object
       description: Як қадами воронка — ҳисоб аз ҷадвалҳои ТАЪРИХ.
@@ -17767,6 +18551,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CRMAttachment'
+    PaginatedCRMExportJobList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CRMExportJob'
+    PaginatedCRMImportJobListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CRMImportJobList'
     PaginatedConstructionStageList:
       type: object
       required:
@@ -22193,6 +23023,28 @@ components:
         * `completed` - Completed
         * `delayed` - Delayed
         * `cancelled` - Cancelled
+    StatusFf7Enum:
+      enum:
+      - uploaded
+      - validating
+      - ready
+      - processing
+      - completed
+      - completed_with_errors
+      - failed
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `uploaded` - Uploaded
+        * `validating` - Validating
+        * `ready` - Ready
+        * `processing` - Processing
+        * `completed` - Completed
+        * `completed_with_errors` - Completed with errors
+        * `failed` - Failed
+        * `cancelled` - Cancelled
+        * `expired` - Expired
     StatusesEnum:
       enum:
       - draft
@@ -22321,6 +23173,30 @@ components:
       required:
       - provisioning_uri
       - secret
+    Target45fEnum:
+      enum:
+      - contacts
+      - leads
+      - opportunities
+      - activities
+      - showings
+      - reservations
+      type: string
+      description: |-
+        * `contacts` - Contacts
+        * `leads` - Leads
+        * `opportunities` - Opportunities
+        * `activities` - Activities
+        * `showings` - Showings
+        * `reservations` - Reservations
+    TargetE7fEnum:
+      enum:
+      - contacts
+      - leads
+      type: string
+      description: |-
+        * `contacts` - Contacts
+        * `leads` - Leads
     TemperatureEnum:
       enum:
       - cold

@@ -1381,3 +1381,14 @@ class ShowingStatusHistory(_CRMHistoryModel):
 # ``apps/properties/models.py``; вобастагии даврӣ нест — attachment_models
 # танҳо моделҳои ҳамин модулро мегирад).
 from .attachment_models import *  # noqa: E402,F403
+
+# Ҷадвали содироти CRM (``CRMExportJob``) низ дар модули алоҳида аст — ҳамон
+# ҳилла; вобастагии даврӣ нест: export_models танҳо ба ``files``/``common``
+# такя мекунад.
+from .export_models import *  # noqa: E402,F403
+
+# Ҷадвали воридоти CRM (``CRMImportJob``) — ҳамон ҳилла; вобастагии даврӣ
+# нест: import_models танҳо ба ``files``/``common`` такя мекунад. Бе ин import
+# makemigrations моделро намебинад ва migration-и DeleteModel-и бардурӯғ
+# месохт.
+from .import_models import CRMImportJob as CRMImportJob  # noqa: E402
