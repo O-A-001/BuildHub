@@ -364,6 +364,12 @@ CRM_REMINDER_BATCH_SIZE = env.int("CRM_REMINDER_BATCH_SIZE", default=100)
 #: Андозаи батчи як иҷрои task-и «мӯҳлат гузашт» (аз ёддиҳонӣ калонтар, зеро
 #: он огоҳинома ба ҳар сатр талаб намекунад ва арзонтар аст).
 CRM_OVERDUE_BATCH_SIZE = env.int("CRM_OVERDUE_BATCH_SIZE", default=200)
+#: Пас аз чанд рӯзи БЕҲАРАКАТӢ deal-и кушода «кӯҳна» (stale) ҳисоб мешавад.
+#: Таърифи пурра: deal-и OPEN, ки (next_action_at < now) Ё (next_action_at IS
+#: NULL ВА updated_at < now - ҳамин қадар рӯз). Ин қоидаи бизнес аст, на
+#: константаи код — ҳар ширкат суръати кории худро дорад, бинобар ин аз муҳит
+#: хонда мешавад (ниг. apps/crm/analytics_crm.py, endpoint-и pipeline).
+CRM_STALE_DEAL_DAYS = env.int("CRM_STALE_DEAL_DAYS", default=14)
 
 # --- Маълумоти demo (seed_sales_crm) ----------------------------------------
 # ``seed_sales_crm --reset-demo`` сатрҳои маркердори demo-ро ҶИСМОНӢ нест

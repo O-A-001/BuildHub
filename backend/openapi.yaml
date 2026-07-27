@@ -2116,6 +2116,454 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActivityTypeUpdate'
           description: ''
+  /api/v1/crm/analytics/activities/:
+    get:
+      operationId: crm_analytics_activities_retrieve
+      description: '``overdue_now`` snapshot аст ва ба филтри сана итоат намекунад.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsActivities'
+          description: ''
+  /api/v1/crm/analytics/agents/:
+    get:
+      operationId: crm_analytics_agents_retrieve
+      description: Рӯйхати agent-ҳо маҳз доираи permission scope-и actor аст.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsAgents'
+          description: ''
+  /api/v1/crm/analytics/funnel/:
+    get:
+      operationId: crm_analytics_funnel_retrieve
+      description: 'Ҳар қадам: count, конверсияҳо, drop-off ва вақти миёнаи гузариш.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsFunnel'
+          description: ''
+  /api/v1/crm/analytics/pipeline/:
+    get:
+      operationId: crm_analytics_pipeline_retrieve
+      description: Таърифи stale дар ҷавоб (``stale_definition``) ошкор мешавад.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsPipeline'
+          description: ''
+  /api/v1/crm/analytics/reservations/:
+    get:
+      operationId: crm_analytics_reservations_retrieve
+      description: Snapshot (``current``) ва давра (``period``) ҷудо бармегарданд.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsReservations'
+          description: ''
+  /api/v1/crm/analytics/showings/:
+    get:
+      operationId: crm_analytics_showings_retrieve
+      description: '``upcoming_7_days`` snapshot аст — 7 рӯзи оянда аз ҳозира.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsShowings'
+          description: ''
+  /api/v1/crm/analytics/sources/:
+    get:
+      operationId: crm_analytics_sources_retrieve
+      description: Lead-и бе манбаъ дар сатри ``code="unknown"`` ҷамъ мешавад.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSources'
+          description: ''
+  /api/v1/crm/analytics/summary/:
+    get:
+      operationId: crm_analytics_summary_retrieve
+      description: Давраи пешфарз — 90 рӯзи охир; давраи амалкунанда дар ҷавоб аст.
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: deal_stage
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: lead_source
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sales_team
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm-analytics
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSummary'
+          description: ''
   /api/v1/crm/contacts/:
     get:
       operationId: crm_contacts_list
@@ -11006,6 +11454,81 @@ components:
           minimum: 0
         code:
           $ref: '#/components/schemas/CodeEnum'
+    AgentRef:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+      required:
+      - display_name
+      - id
+    AgentRow:
+      type: object
+      description: Самаранокии як agent дар доираи permission scope.
+      properties:
+        agent:
+          allOf:
+          - $ref: '#/components/schemas/AgentRef'
+          readOnly: true
+        assigned_leads:
+          type: integer
+          readOnly: true
+        new_leads:
+          type: integer
+          readOnly: true
+        qualified_leads:
+          type: integer
+          readOnly: true
+        active_deals:
+          type: integer
+          readOnly: true
+        pipeline_value:
+          type: string
+          readOnly: true
+        weighted_value:
+          type: string
+          readOnly: true
+        activities_completed:
+          type: integer
+          readOnly: true
+        overdue_activities:
+          type: integer
+          readOnly: true
+        showings_completed:
+          type: integer
+          readOnly: true
+        reservations_created:
+          type: integer
+          readOnly: true
+        reservations_confirmed:
+          type: integer
+          readOnly: true
+        conversion_rate:
+          type: string
+          readOnly: true
+        avg_first_response_hours:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - active_deals
+      - activities_completed
+      - agent
+      - assigned_leads
+      - avg_first_response_hours
+      - conversion_rate
+      - new_leads
+      - overdue_activities
+      - pipeline_value
+      - qualified_leads
+      - reservations_confirmed
+      - reservations_created
+      - showings_completed
+      - weighted_value
     AllowedActionItem:
       type: object
       description: Як амали иҷозатдодашуда бо талаботи он.
@@ -11055,6 +11578,298 @@ components:
       - reservation_id
       - row_version
       - status
+    AnalyticsActivities:
+      type: object
+      description: 'Фаъолият: тақсимот, анҷомшуда ва мӯҳлатгузашта (snapshot).'
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+        completed_in_period:
+          type: integer
+          readOnly: true
+        overdue_now:
+          type: integer
+          readOnly: true
+        avg_completion_hours:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - avg_completion_hours
+      - by_status
+      - completed_in_period
+      - date_from
+      - date_to
+      - overdue_now
+      - scope
+    AnalyticsAgents:
+      type: object
+      description: 'Майдонҳои умумии ҳар ҷавоб: scope ва давраи амалкунанда.'
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRow'
+          readOnly: true
+      required:
+      - agents
+      - date_from
+      - date_to
+      - scope
+    AnalyticsFunnel:
+      type: object
+      description: 'Майдонҳои умумии ҳар ҷавоб: scope ва давраи амалкунанда.'
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/FunnelStep'
+          readOnly: true
+      required:
+      - date_from
+      - date_to
+      - scope
+      - steps
+    AnalyticsPipeline:
+      type: object
+      description: 'Майдонҳои умумии ҳар ҷавоб: scope ва давраи амалкунанда.'
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        stale_days:
+          type: integer
+          readOnly: true
+        stale_definition:
+          type: string
+          readOnly: true
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PipelineStage'
+          readOnly: true
+      required:
+      - date_from
+      - date_to
+      - scope
+      - stages
+      - stale_days
+      - stale_definition
+    AnalyticsReservations:
+      type: object
+      description: Snapshot (``current``) ва давра (``period``) ҚАСДАН ҷудо гурӯҳбандӣ
+        шудаанд.
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        current:
+          allOf:
+          - $ref: '#/components/schemas/ReservationsCurrent'
+          readOnly: true
+        period:
+          allOf:
+          - $ref: '#/components/schemas/ReservationsPeriod'
+          readOnly: true
+      required:
+      - current
+      - date_from
+      - date_to
+      - period
+      - scope
+    AnalyticsShowings:
+      type: object
+      description: 'Намоишҳо: ҳолат, натиҷа ва ояндаи наздик (snapshot).'
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+        total_in_period:
+          type: integer
+          readOnly: true
+        no_show_rate:
+          type: string
+          readOnly: true
+        completed_in_period:
+          type: integer
+          readOnly: true
+        upcoming_7_days:
+          type: integer
+          readOnly: true
+      required:
+      - by_status
+      - completed_in_period
+      - date_from
+      - date_to
+      - no_show_rate
+      - scope
+      - total_in_period
+      - upcoming_7_days
+    AnalyticsSources:
+      type: object
+      description: 'Майдонҳои умумии ҳар ҷавоб: scope ва давраи амалкунанда.'
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceRow'
+          readOnly: true
+      required:
+      - date_from
+      - date_to
+      - scope
+      - sources
+    AnalyticsSummary:
+      type: object
+      description: Рақамҳои асосии dashboard.
+      properties:
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ScopeEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date-time
+          readOnly: true
+        date_to:
+          type: string
+          format: date-time
+          readOnly: true
+        new_leads:
+          type: integer
+          readOnly: true
+        unassigned_leads:
+          type: integer
+          readOnly: true
+        hot_leads:
+          type: integer
+          readOnly: true
+        overdue_followups:
+          type: integer
+          readOnly: true
+        today_activities:
+          type: integer
+          readOnly: true
+        today_showings:
+          type: integer
+          readOnly: true
+        active_holds:
+          type: integer
+          readOnly: true
+        expiring_holds:
+          type: integer
+          readOnly: true
+        pipeline_value:
+          type: string
+          readOnly: true
+        weighted_pipeline_value:
+          type: string
+          readOnly: true
+        won_this_period:
+          type: integer
+          readOnly: true
+        conversion_rate:
+          type: string
+          readOnly: true
+      required:
+      - active_holds
+      - conversion_rate
+      - date_from
+      - date_to
+      - expiring_holds
+      - hot_leads
+      - new_leads
+      - overdue_followups
+      - pipeline_value
+      - scope
+      - today_activities
+      - today_showings
+      - unassigned_leads
+      - weighted_pipeline_value
+      - won_this_period
     ArchiveNoteRequest:
       type: object
       description: Дархости бойгонӣ (soft delete) — сабаб ихтиёрӣ.
@@ -13818,6 +14633,36 @@ components:
       required:
       - building
       - number
+    FunnelStep:
+      type: object
+      description: Як қадами воронка — ҳисоб аз ҷадвалҳои ТАЪРИХ.
+      properties:
+        step:
+          type: string
+          readOnly: true
+        count:
+          type: integer
+          readOnly: true
+        conversion_from_previous:
+          type: string
+          readOnly: true
+        conversion_from_start:
+          type: string
+          readOnly: true
+        drop_off:
+          type: integer
+          readOnly: true
+        avg_transition_days:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - avg_transition_days
+      - conversion_from_previous
+      - conversion_from_start
+      - count
+      - drop_off
+      - step
     GenderEnum:
       enum:
       - male
@@ -18405,6 +19250,63 @@ components:
       - description
       - module
       - risk_level
+    PipelineStage:
+      type: object
+      description: Метрикаи як марҳилаи фаъоли кушода.
+      properties:
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/PipelineStageRef'
+          readOnly: true
+        deal_count:
+          type: integer
+          readOnly: true
+        total_value:
+          type: string
+          readOnly: true
+        weighted_value:
+          type: string
+          readOnly: true
+        average_value:
+          type: string
+          readOnly: true
+          nullable: true
+        average_age_days:
+          type: string
+          readOnly: true
+          nullable: true
+        stale_count:
+          type: integer
+          readOnly: true
+        expected_close_value:
+          type: string
+          readOnly: true
+      required:
+      - average_age_days
+      - average_value
+      - deal_count
+      - expected_close_value
+      - stage
+      - stale_count
+      - total_value
+      - weighted_value
+    PipelineStageRef:
+      type: object
+      description: 'Истиноди марҳила: ID, коди устувор ва номи намоишӣ.'
+      properties:
+        id:
+          type: string
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - id
+      - name
     PreferredLanguage114Enum:
       enum:
       - tg
@@ -19537,6 +20439,57 @@ components:
       description: |-
         * `soft_hold` - Soft hold
         * `confirmed_reservation` - Confirmed reservation
+    ReservationsCurrent:
+      type: object
+      description: Snapshot-и ҷорӣ — БЕ филтри сана.
+      properties:
+        active_holds:
+          type: integer
+          readOnly: true
+        expiring_soon:
+          type: integer
+          readOnly: true
+        reserved_inventory_value:
+          type: string
+          readOnly: true
+      required:
+      - active_holds
+      - expiring_soon
+      - reserved_inventory_value
+    ReservationsPeriod:
+      type: object
+      description: Метрикаи таърихии давраи филтр.
+      properties:
+        confirmed:
+          type: integer
+          readOnly: true
+        expired:
+          type: integer
+          readOnly: true
+        cancelled:
+          type: integer
+          readOnly: true
+        released:
+          type: integer
+          readOnly: true
+        avg_hold_duration_hours:
+          type: string
+          readOnly: true
+          nullable: true
+        confirmation_rate:
+          type: string
+          readOnly: true
+        expiry_rate:
+          type: string
+          readOnly: true
+      required:
+      - avg_hold_duration_hours
+      - cancelled
+      - confirmation_rate
+      - confirmed
+      - expired
+      - expiry_rate
+      - released
     RestoreInterestRequest:
       type: object
       description: Дархости барқарорсозӣ — сабаб ихтиёрӣ.
@@ -19850,6 +20803,16 @@ components:
             format: uuid
         is_active:
           type: boolean
+    ScopeEnum:
+      enum:
+      - own
+      - team
+      - company
+      type: string
+      description: |-
+        * `own` - own
+        * `team` - team
+        * `company` - company
     SelectCompanyRequest:
       type: object
       properties:
@@ -20413,6 +21376,57 @@ components:
         * `correction` - Correction
         * `system` - System
         * `reverse_sale` - Reverse sale
+    SourceRow:
+      type: object
+      description: Самаранокии як манбаъ; lead-ҳои бе манбаъ — сатри ``code="unknown"``.
+      properties:
+        source:
+          type: string
+          readOnly: true
+          nullable: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        lead_count:
+          type: integer
+          readOnly: true
+        qualified_count:
+          type: integer
+          readOnly: true
+        opportunity_count:
+          type: integer
+          readOnly: true
+        reservation_count:
+          type: integer
+          readOnly: true
+        won_count:
+          type: integer
+          readOnly: true
+        conversion_rate:
+          type: string
+          readOnly: true
+        pipeline_value:
+          type: string
+          readOnly: true
+        average_deal_value:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - average_deal_value
+      - code
+      - conversion_rate
+      - lead_count
+      - name
+      - opportunity_count
+      - pipeline_value
+      - qualified_count
+      - reservation_count
+      - source
+      - won_count
     SourceTypeEnum:
       enum:
       - website
