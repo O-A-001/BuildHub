@@ -189,10 +189,55 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "medium",
         "Идораи таваҷҷуҳи объект",
     ),
+    # Кодҳои ДАҒАЛи давраи аввал. Онҳо нигоҳ дошта мешаванд (дар базаи seedшуда
+    # ва дар нақшҳои фармоишии ширкатҳо аллакай ҳастанд), вале ягон endpoint ба
+    # онҳо такя намекунад: API-и луғатҳо ``crm_settings.*``-и ҶУДОКАРДАШУДАро
+    # истифода мебарад — ниг. эзоҳи гурӯҳи ``_CRM_SETTINGS_MANAGE``.
     ("crm_dictionary.view", "crm_dictionary", "view", "low", "Дидани луғатҳои CRM"),
     ("crm_dictionary.manage", "crm_dictionary", "manage", "high", "Идораи луғатҳои CRM"),
     ("crm_team.view", "crm_team", "view", "low", "Дидани дастаҳои фурӯш"),
     ("crm_team.manage", "crm_team", "manage", "high", "Идораи дастаҳои фурӯш"),
+    # --- Танзимоти CRM: луғатҳо, марҳилаҳо ва дастаҳо (Phase 3) ---
+    # Хондан ЯК код аст, идора бошад ПАНҶ: тағйири ``DealStage`` шакли тамоми
+    # қубур ва ҳисоботро иваз мекунад, ҳол он ки илова кардани манбаи нави lead
+    # амали ҳаррӯзаи маркетинг аст. Як иҷозати умумӣ ин ду хатари гуногунро
+    # ба ҳам мечаспонд ва дар амал ҳама «идораи луғатҳо»-ро мегирифтанд.
+    ("crm_settings.view", "crm_settings", "view", "low", "Дидани луғатҳо ва танзимоти CRM"),
+    (
+        "crm_settings.manage_sources",
+        "crm_settings",
+        "manage_sources",
+        "medium",
+        "Идораи манбаъҳои lead",
+    ),
+    (
+        "crm_settings.manage_stages",
+        "crm_settings",
+        "manage_stages",
+        "high",
+        "Идораи марҳилаҳои қубури фурӯш",
+    ),
+    (
+        "crm_settings.manage_lost_reasons",
+        "crm_settings",
+        "manage_lost_reasons",
+        "medium",
+        "Идораи сабабҳои бохт",
+    ),
+    (
+        "crm_settings.manage_teams",
+        "crm_settings",
+        "manage_teams",
+        "high",
+        "Идораи дастаҳои фурӯш",
+    ),
+    (
+        "crm_settings.manage_activity_types",
+        "crm_settings",
+        "manage_activity_types",
+        "medium",
+        "Идораи навъҳои фаъолият",
+    ),
     ("reservation.view", "reservation", "view", "low", "Дидани бандҳо"),
     ("reservation.create_hold", "reservation", "create_hold", "medium", "Сохтани банди муваққатӣ"),
     ("reservation.confirm", "reservation", "confirm", "high", "Тасдиқи банд"),
@@ -303,6 +348,20 @@ _INVENTORY_FULL = list(
     )
 )
 
+# --- Phase 3: танзимоти CRM (луғатҳо, марҳилаҳо, дастаҳо) ---
+# Ҳамаи иҷозатҳои ``manage_*`` дар ЯК рӯйхат ҷамъ мешаванд, то онҳо ҳамеша
+# якҷоя ҳаракат кунанд: нақше, ки марҳилаҳоро идора мекунад, набояд аз рӯи
+# тасодуф навъҳои фаъолиятро аз даст диҳад. Зинаи додани онҳо ``_CRM_MANAGER``
+# аст — маҳз ``sales_manager`` ҳар рӯз бо луғати қубур кор мекунад, дар ҳоле ки
+# ``sales_agent`` танҳо аз он ИНТИХОБ мекунад ва ҳаққи тағйир надорад.
+_CRM_SETTINGS_MANAGE = [
+    "crm_settings.manage_sources",
+    "crm_settings.manage_stages",
+    "crm_settings.manage_lost_reasons",
+    "crm_settings.manage_teams",
+    "crm_settings.manage_activity_types",
+]
+
 # --- Phase 2 CRM / reservation permission groups ---
 # Гурӯҳҳо зинанизомӣ сохта шудаанд: VIEW -> AGENT -> MANAGER -> FULL. Ҳар зина
 # зинаи поинро пурра дар бар мегирад, бинобар ин иҷозати «фаромӯшшуда» пайдо
@@ -317,6 +376,10 @@ _CRM_VIEW = [
     "crm_unit_interest.view",
     "crm_dictionary.view",
     "crm_team.view",
+    # ``crm_settings.view`` дар ҳамин зинаи поинтарин аст (яъне ба ``sales_agent``
+    # низ мерасад): бе рӯйхати манбаъ, марҳила ва ҳолатҳо (``/crm/meta/*``)
+    # ҳатто формаи оддии сохтани lead кор намекунад.
+    "crm_settings.view",
     "reservation.view",
     "crm_analytics.view",
     "crm_attachment.view",
@@ -369,6 +432,9 @@ _CRM_MANAGER = list(
             "reservation.release",
             "reservation.extend",
             "crm_analytics.view_team",
+            # Идораи луғатҳо/марҳилаҳо/дастаҳо маҳз аз ҳамин зина сар мешавад:
+            # ``sales_agent`` (``_CRM_AGENT``) онро НАМЕГИРАД.
+            *_CRM_SETTINGS_MANAGE,
         ]
     )
 )

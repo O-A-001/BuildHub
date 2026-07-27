@@ -365,6 +365,15 @@ CRM_REMINDER_BATCH_SIZE = env.int("CRM_REMINDER_BATCH_SIZE", default=100)
 #: он огоҳинома ба ҳар сатр талаб намекунад ва арзонтар аст).
 CRM_OVERDUE_BATCH_SIZE = env.int("CRM_OVERDUE_BATCH_SIZE", default=200)
 
+# --- Маълумоти demo (seed_sales_crm) ----------------------------------------
+# ``seed_sales_crm --reset-demo`` сатрҳои маркердори demo-ро ҶИСМОНӢ нест
+# мекунад. Чунин амал дар база бебозгашт аст, бинобар ин он ду дарвоза дорад:
+# ``DEBUG=True`` (мошини рушд) Ё ин парчами ОШКОРО. Пешфарз ``False`` аст, то
+# муҳити нав (staging, CI, контейнери production) ҳеҷ гоҳ «худ аз худ» иҷозат
+# нагирад; ``production.py`` онро ба ``False`` мустаҳкам мекунад ва ҳатто
+# тағйири тасодуфии env онро кушода наметавонад.
+ALLOW_DEMO_RESET = env.bool("ALLOW_DEMO_RESET", default=False)
+
 # --- Tenant resolution (data-isolation) -------------------------------------
 # Trusting the X-Company-ID header is ONLY for dev/testing behind a trusted
 # boundary. In production this MUST be False (subdomain / authenticated context).

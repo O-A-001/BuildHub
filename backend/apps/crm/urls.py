@@ -8,12 +8,14 @@
 
 from .urls_activities import urlpatterns as activity_urls
 from .urls_contacts import urlpatterns as contact_urls
+from .urls_dictionaries import urlpatterns as dictionary_urls
 from .urls_interests import urlpatterns as interest_urls
 from .urls_leads import urlpatterns as lead_urls
 from .urls_showings import urlpatterns as showing_urls
 from .urls_timeline import urlpatterns as timeline_urls
 
 urlpatterns = [
+    *dictionary_urls,
     *contact_urls,
     *lead_urls,
     *interest_urls,

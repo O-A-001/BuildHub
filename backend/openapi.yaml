@@ -1947,6 +1947,175 @@ paths:
               schema:
                 $ref: '#/components/schemas/Activity'
           description: ''
+  /api/v1/crm/activity-types/:
+    get:
+      operationId: crm_activity_types_list
+      description: 'Навъи фаъолият: рӯйхат, сохтан, таҳрир.'
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+          enum:
+          - call
+          - email
+          - follow_up
+          - meeting
+          - message
+          - note
+          - other
+          - showing
+          - task
+        description: |-
+          * `call` - Call
+          * `email` - Email
+          * `meeting` - Meeting
+          * `showing` - Showing
+          * `task` - Task
+          * `message` - Message
+          * `note` - Note
+          * `follow_up` - Follow up
+          * `other` - Other
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - global
+        description: |-
+          * `global` - Global
+          * `company` - Company
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedActivityTypeList'
+          description: ''
+    post:
+      operationId: crm_activity_types_create
+      description: |-
+        Сатри НАВИ луғат — ҳамеша аз они ШИРКАТ.
+
+        ``company`` аз контексти дархост меояд; сатри глобалӣ аз API сохта
+        намешавад (ниг. ``services_dictionaries.create_dictionary_entry``).
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityTypeCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ActivityTypeCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ActivityTypeCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTypeCreate'
+          description: ''
+  /api/v1/crm/activity-types/{id}/:
+    get:
+      operationId: crm_activity_types_retrieve
+      description: 'Навъи фаъолият: рӯйхат, сохтан, таҳрир.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this activity type.
+        required: true
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityType'
+          description: ''
+    patch:
+      operationId: crm_activity_types_partial_update
+      description: |-
+        Таҳрири сатри луғат.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод ва ҳар клиенти нимкора ``sort_order``/``is_active``-ро
+        хомӯшона ба қимати пешфарз бармегардонд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this activity type.
+        required: true
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedActivityTypeUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedActivityTypeUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedActivityTypeUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityTypeUpdate'
+          description: ''
   /api/v1/crm/contacts/:
     get:
       operationId: crm_contacts_list
@@ -2329,6 +2498,350 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContactDetail'
+          description: ''
+  /api/v1/crm/deal-stages/:
+    get:
+      operationId: crm_deal_stages_list
+      description: |-
+        Марҳилаи қубури фурӯш.
+
+        Ин ягона луғатест, ки сатрҳои ``is_system=True`` дорад: ба онҳо конверсия,
+        mark-won/lost ва талаботи марҳила аз рӯи ``code`` мурочиат мекунанд. Қоидаи
+        онҳо дар ``services_dictionaries.guard_system`` аст.
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_closed
+        schema:
+          type: boolean
+      - in: query
+        name: is_system
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - global
+        description: |-
+          * `global` - Global
+          * `company` - Company
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDealStageList'
+          description: ''
+    post:
+      operationId: crm_deal_stages_create
+      description: |-
+        Сатри НАВИ луғат — ҳамеша аз они ШИРКАТ.
+
+        ``company`` аз контексти дархост меояд; сатри глобалӣ аз API сохта
+        намешавад (ниг. ``services_dictionaries.create_dictionary_entry``).
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DealStageCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DealStageCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DealStageCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealStageCreate'
+          description: ''
+  /api/v1/crm/deal-stages/{id}/:
+    get:
+      operationId: crm_deal_stages_retrieve
+      description: |-
+        Марҳилаи қубури фурӯш.
+
+        Ин ягона луғатест, ки сатрҳои ``is_system=True`` дорад: ба онҳо конверсия,
+        mark-won/lost ва талаботи марҳила аз рӯи ``code`` мурочиат мекунанд. Қоидаи
+        онҳо дар ``services_dictionaries.guard_system`` аст.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this deal stage.
+        required: true
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealStage'
+          description: ''
+    patch:
+      operationId: crm_deal_stages_partial_update
+      description: |-
+        Таҳрири сатри луғат.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод ва ҳар клиенти нимкора ``sort_order``/``is_active``-ро
+        хомӯшона ба қимати пешфарз бармегардонд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this deal stage.
+        required: true
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDealStageUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDealStageUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDealStageUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DealStageUpdate'
+          description: ''
+  /api/v1/crm/lead-sources/:
+    get:
+      operationId: crm_lead_sources_list
+      description: 'Манбаи lead: рӯйхат (глобалӣ + ширкат), сохтан, таҳрир.'
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - global
+        description: |-
+          * `global` - Global
+          * `company` - Company
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source_type
+        schema:
+          type: string
+          enum:
+          - advertising
+          - event
+          - import
+          - manual
+          - other
+          - partner
+          - phone
+          - referral
+          - social_media
+          - walk_in
+          - website
+        description: |-
+          * `website` - Website
+          * `phone` - Phone
+          * `walk_in` - Walk in
+          * `referral` - Referral
+          * `social_media` - Social media
+          * `advertising` - Advertising
+          * `partner` - Partner
+          * `event` - Event
+          * `import` - Import
+          * `manual` - Manual
+          * `other` - Other
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeadSourceList'
+          description: ''
+    post:
+      operationId: crm_lead_sources_create
+      description: |-
+        Сатри НАВИ луғат — ҳамеша аз они ШИРКАТ.
+
+        ``company`` аз контексти дархост меояд; сатри глобалӣ аз API сохта
+        намешавад (ниг. ``services_dictionaries.create_dictionary_entry``).
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadSourceCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeadSourceCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeadSourceCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadSourceCreate'
+          description: ''
+  /api/v1/crm/lead-sources/{id}/:
+    get:
+      operationId: crm_lead_sources_retrieve
+      description: 'Манбаи lead: рӯйхат (глобалӣ + ширкат), сохтан, таҳрир.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead source.
+        required: true
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadSource'
+          description: ''
+    patch:
+      operationId: crm_lead_sources_partial_update
+      description: |-
+        Таҳрири сатри луғат.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод ва ҳар клиенти нимкора ``sort_order``/``is_active``-ро
+        хомӯшона ба қимати пешфарз бармегардонд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead source.
+        required: true
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLeadSourceUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLeadSourceUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLeadSourceUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadSourceUpdate'
           description: ''
   /api/v1/crm/leads/:
     get:
@@ -2976,6 +3489,195 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/crm/lost-reasons/:
+    get:
+      operationId: crm_lost_reasons_list
+      description: 'Сабаби гум шудани lead/deal: рӯйхат, сохтан, таҳрир.'
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - global
+        description: |-
+          * `global` - Global
+          * `company` - Company
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLostReasonList'
+          description: ''
+    post:
+      operationId: crm_lost_reasons_create
+      description: |-
+        Сатри НАВИ луғат — ҳамеша аз они ШИРКАТ.
+
+        ``company`` аз контексти дархост меояд; сатри глобалӣ аз API сохта
+        намешавад (ниг. ``services_dictionaries.create_dictionary_entry``).
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LostReasonCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LostReasonCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LostReasonCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LostReasonCreate'
+          description: ''
+  /api/v1/crm/lost-reasons/{id}/:
+    get:
+      operationId: crm_lost_reasons_retrieve
+      description: 'Сабаби гум шудани lead/deal: рӯйхат, сохтан, таҳрир.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lost reason.
+        required: true
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LostReason'
+          description: ''
+    patch:
+      operationId: crm_lost_reasons_partial_update
+      description: |-
+        Таҳрири сатри луғат.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод ва ҳар клиенти нимкора ``sort_order``/``is_active``-ро
+        хомӯшона ба қимати пешфарз бармегардонд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lost reason.
+        required: true
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLostReasonUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLostReasonUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLostReasonUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LostReasonUpdate'
+          description: ''
+  /api/v1/crm/meta/enums/:
+    get:
+      operationId: crm_meta_enums_retrieve
+      description: |-
+        Реестри enum-ҳо: ``{"enums": {"LeadStatus": [{"value","label"}, ...]}}``.
+
+        Қиматҳо аз худи ``TextChoices``-и модел гирифта мешаванд (ниг.
+        ``apps.crm.meta``), бинобар ин ин ҷавоб ҳеҷ гоҳ аз модел ҷудо намешавад
+        ва frontend набояд ягон enum-ро hardcode кунад.
+      tags:
+      - crm-meta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnumCatalogue'
+          description: ''
+  /api/v1/crm/meta/statuses/:
+    get:
+      operationId: crm_meta_statuses_retrieve
+      description: |-
+        Ҳолатҳои lead, deal, фаъолият, намоиш, банд ва таваҷҷуҳ.
+
+        Аз ``/meta/enums/`` ҷудост, зеро UI-и ҷадвал бояд бидонад, ки КАДОМ enum
+        ба кадом объект тааллуқ дорад — «ҳамаи enum-ҳо» ба ин савол ҷавоб
+        намедиҳад.
+      tags:
+      - crm-meta
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusCatalogue'
           description: ''
   /api/v1/crm/notes/:
     get:
@@ -3744,6 +4446,162 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/crm/sales-teams/:
+    get:
+      operationId: crm_sales_teams_list
+      description: |-
+        Дастаи фурӯш: рӯйхат, сохтан, таҳрир.
+
+        Аз ``_BaseDictionaryViewSet`` ҷудост, зеро ``SalesTeam`` луғат нест:
+        ``TenantOwnedModel`` аст (сатри глобалӣ надорад), ``sort_order`` надорад ва
+        ду M2M дорад, ки ҳар кадом санҷиши tenant-и худро мехоҳад.
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: manager
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: member
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSalesTeamList'
+          description: ''
+    post:
+      operationId: crm_sales_teams_create
+      description: Дастаи нав — ҳар узв ва ҳар лоиҳа аз ҳамон ширкат бояд бошад.
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesTeamCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SalesTeamCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SalesTeamCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesTeamCreate'
+          description: ''
+  /api/v1/crm/sales-teams/{id}/:
+    get:
+      operationId: crm_sales_teams_retrieve
+      description: |-
+        Дастаи фурӯш: рӯйхат, сохтан, таҳрир.
+
+        Аз ``_BaseDictionaryViewSet`` ҷудост, зеро ``SalesTeam`` луғат нест:
+        ``TenantOwnedModel`` аст (сатри глобалӣ надорад), ``sort_order`` надорад ва
+        ду M2M дорад, ки ҳар кадом санҷиши tenant-и худро мехоҳад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this sales team.
+        required: true
+      tags:
+      - crm-dictionaries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesTeam'
+          description: ''
+    patch:
+      operationId: crm_sales_teams_partial_update
+      description: Таҳрири даста; ``members``/``projects``-и нафиристодашуда даст
+        нарасида мемонанд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this sales team.
+        required: true
+      tags:
+      - crm-dictionaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSalesTeamUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSalesTeamUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSalesTeamUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesTeamUpdate'
           description: ''
   /api/v1/crm/showings/:
     get:
@@ -10030,6 +10888,124 @@ components:
       - requires_outcome
       - requires_reason
       - to_status
+    ActivityType:
+      type: object
+      description: Навъи фаъолият — намоиш.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_global:
+          type: boolean
+          readOnly: true
+        code:
+          allOf:
+          - $ref: '#/components/schemas/CodeEnum'
+          readOnly: true
+          default: other
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - company
+      - created_at
+      - description
+      - id
+      - is_active
+      - is_global
+      - name
+      - sort_order
+      - updated_at
+    ActivityTypeCreate:
+      type: object
+      description: |-
+        Сохтани навъи фаъолият.
+
+        ``code`` рӯйхати МАҲДУД дорад (``ActivityType.Code``), то ҳисоботи байни
+        ширкатҳо муқоисашаванда монад; ``name`` бошад матни озоди ширкат аст.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          $ref: '#/components/schemas/CodeEnum'
+      required:
+      - code
+      - name
+    ActivityTypeCreateRequest:
+      type: object
+      description: |-
+        Сохтани навъи фаъолият.
+
+        ``code`` рӯйхати МАҲДУД дорад (``ActivityType.Code``), то ҳисоботи байни
+        ширкатҳо муқоисашаванда монад; ``name`` бошад матни озоди ширкат аст.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          $ref: '#/components/schemas/CodeEnum'
+      required:
+      - code
+      - name
+    ActivityTypeUpdate:
+      type: object
+      description: Навсозии навъи фаъолият.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          $ref: '#/components/schemas/CodeEnum'
     AllowedActionItem:
       type: object
       description: Як амали иҷозатдодашуда бо талаботи он.
@@ -11181,6 +12157,28 @@ components:
       description: |-
         * `sms` - sms
         * `email` - email
+    CodeEnum:
+      enum:
+      - call
+      - email
+      - meeting
+      - showing
+      - task
+      - message
+      - note
+      - follow_up
+      - other
+      type: string
+      description: |-
+        * `call` - Call
+        * `email` - Email
+        * `meeting` - Meeting
+        * `showing` - Showing
+        * `task` - Task
+        * `message` - Message
+        * `note` - Note
+        * `follow_up` - Follow up
+        * `other` - Other
     Company:
       type: object
       properties:
@@ -12150,6 +13148,176 @@ components:
           type: integer
       required:
       - expected_version
+    DealStage:
+      type: object
+      description: |-
+        Марҳилаи қубури фурӯш — намоиш.
+
+        ``is_system`` ошкоро бармегардад: маҳз он ба frontend мегӯяд, ки ``code`` ва
+        хомӯшкунӣ дар ин сатр дастнорасанд (ниг. ``services_dictionaries.guard_system``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_global:
+          type: boolean
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_closed:
+          type: boolean
+          readOnly: true
+        is_system:
+          type: boolean
+          readOnly: true
+        color:
+          type: string
+          readOnly: true
+        icon:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - color
+      - company
+      - created_at
+      - description
+      - icon
+      - id
+      - is_active
+      - is_closed
+      - is_global
+      - is_system
+      - name
+      - sort_order
+      - updated_at
+    DealStageCreate:
+      type: object
+      description: |-
+        Сохтани марҳилаи қубур.
+
+        ``is_system`` дар payload вуҷуд надорад: сатри системавиро танҳо
+        ``ensure_system_deal_stages`` месозад — вагарна ширкат метавонист сатри
+        «ҳазфнашаванда»-и худро сохта, худашро дар доми он монад.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        is_closed:
+          type: boolean
+        color:
+          type: string
+          maxLength: 16
+        icon:
+          type: string
+          maxLength: 64
+      required:
+      - code
+      - name
+    DealStageCreateRequest:
+      type: object
+      description: |-
+        Сохтани марҳилаи қубур.
+
+        ``is_system`` дар payload вуҷуд надорад: сатри системавиро танҳо
+        ``ensure_system_deal_stages`` месозад — вагарна ширкат метавонист сатри
+        «ҳазфнашаванда»-и худро сохта, худашро дар доми он монад.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        is_closed:
+          type: boolean
+        color:
+          type: string
+          maxLength: 16
+        icon:
+          type: string
+          maxLength: 64
+      required:
+      - code
+      - name
+    DealStageUpdate:
+      type: object
+      description: Навсозии марҳилаи қубур.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        is_closed:
+          type: boolean
+        color:
+          type: string
+          maxLength: 16
+        icon:
+          type: string
+          maxLength: 64
     DepositStatusEnum:
       enum:
       - not_required
@@ -12367,6 +13535,34 @@ components:
       required:
       - building
       - code
+    EnumCatalogue:
+      type: object
+      description: |-
+        Ҷавоби ``/meta/enums/`` — ҳамаи enum-ҳои CRM дар як дархост.
+
+        ``enums`` луғати «номи enum -> рӯйхати унсурҳо» аст. Он ҳамчун харита
+        (на рӯйхат) бармегардад, то frontend бидуни ҷустуҷӯ ба enum-и лозима
+        мурочиат кунад.
+      properties:
+        enums:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/EnumItem'
+      required:
+      - enums
+    EnumItem:
+      type: object
+      description: 'Як унсури enum: қимати мошинӣ + матни тоҷикии намоиш.'
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+      required:
+      - label
+      - value
     ExtendRequest:
       type: object
       description: Дархости дарозкунии мӯҳлат.
@@ -13283,6 +14479,133 @@ components:
       - team
       - temperature
       - title
+    LeadSource:
+      type: object
+      description: Манбаи lead — намоиш.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_global:
+          type: boolean
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        source_type:
+          allOf:
+          - $ref: '#/components/schemas/SourceTypeEnum'
+          readOnly: true
+      required:
+      - code
+      - company
+      - created_at
+      - description
+      - id
+      - is_active
+      - is_global
+      - name
+      - sort_order
+      - source_type
+      - updated_at
+    LeadSourceCreate:
+      type: object
+      description: Сохтани манбаи lead.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        source_type:
+          $ref: '#/components/schemas/SourceTypeEnum'
+      required:
+      - code
+      - name
+    LeadSourceCreateRequest:
+      type: object
+      description: Сохтани манбаи lead.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        source_type:
+          $ref: '#/components/schemas/SourceTypeEnum'
+      required:
+      - code
+      - name
+    LeadSourceUpdate:
+      type: object
+      description: Навсозии манбаи lead.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        source_type:
+          $ref: '#/components/schemas/SourceTypeEnum'
     LeadStatusHistory:
       type: object
       properties:
@@ -13621,6 +14944,122 @@ components:
           description: Шумораи сессияҳои бекоршуда
       required:
       - revoked
+    LostReason:
+      type: object
+      description: Сабаби гум шудани lead/deal — намоиш.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        is_global:
+          type: boolean
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - company
+      - created_at
+      - description
+      - id
+      - is_active
+      - is_global
+      - name
+      - sort_order
+      - updated_at
+    LostReasonCreate:
+      type: object
+      description: Сохтани сабаби бохт.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - code
+      - name
+    LostReasonCreateRequest:
+      type: object
+      description: Сохтани сабаби бохт.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - code
+      - name
+    LostReasonUpdate:
+      type: object
+      description: Навсозии сабаби бохт.
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
     MakePrimaryRequest:
       type: object
       description: Дархости «объекти асосӣ» — сабаб ихтиёрӣ.
@@ -14765,6 +16204,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActivityList'
+    PaginatedActivityTypeList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityType'
     PaginatedAuditEventList:
       type: object
       required:
@@ -14949,6 +16411,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ContactList'
+    PaginatedDealStageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DealStage'
     PaginatedEntranceList:
       type: object
       required:
@@ -15064,6 +16549,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LeadList'
+    PaginatedLeadSourceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadSource'
     PaginatedLeadStatusHistoryList:
       type: object
       required:
@@ -15087,6 +16595,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LeadStatusHistory'
+    PaginatedLostReasonList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LostReason'
     PaginatedMembershipList:
       type: object
       required:
@@ -15340,6 +16871,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Role'
+    PaginatedSalesTeamList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesTeam'
     PaginatedShowingHistoryList:
       type: object
       required:
@@ -15639,6 +17193,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UnitType'
+    PatchedActivityTypeUpdateRequest:
+      type: object
+      description: Навсозии навъи фаъолият.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          $ref: '#/components/schemas/CodeEnum'
     PatchedActivityUpdateRequest:
       type: object
       description: |-
@@ -16002,6 +17574,35 @@ components:
           type: boolean
           writeOnly: true
           default: false
+    PatchedDealStageUpdateRequest:
+      type: object
+      description: Навсозии марҳилаи қубур.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        is_closed:
+          type: boolean
+        color:
+          type: string
+          maxLength: 16
+        icon:
+          type: string
+          maxLength: 64
     PatchedEntranceWriteRequest:
       type: object
       properties:
@@ -16071,6 +17672,29 @@ components:
           format: int64
         is_active:
           type: boolean
+    PatchedLeadSourceUpdateRequest:
+      type: object
+      description: Навсозии манбаи lead.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        source_type:
+          $ref: '#/components/schemas/SourceTypeEnum'
     PatchedLeadWriteRequest:
       type: object
       description: Сохтан ва таҳрири lead. ``status`` дар ин ҷо УМУМАН нест.
@@ -16182,6 +17806,27 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+    PatchedLostReasonUpdateRequest:
+      type: object
+      description: Навсозии сабаби бохт.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
     PatchedOpportunityWriteRequest:
       type: object
       description: '``stage`` ва ``status`` дар ин ҷо нестанд — ниг. docstring-и модул.'
@@ -16364,6 +18009,39 @@ components:
           items:
             type: string
             minLength: 1
+    PatchedSalesTeamUpdateRequest:
+      type: object
+      description: |-
+        Навсозии дастаи фурӯш — ягон майдон ``default`` НАДОРАД.
+
+        ``members``/``projects``-и нафиристодашуда даст нарасида мемонанд; агар
+        фиристода шаванд, рӯйхат ПУРРА иваз мешавад.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+            format: uuid
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+        is_active:
+          type: boolean
     PatchedShowingUpdateRequest:
       type: object
       description: |-
@@ -18011,6 +19689,167 @@ components:
       required:
       - code
       - name
+    SalesTeam:
+      type: object
+      description: Дастаи фурӯш — намоиш; ``members``/``projects`` рӯйхати ID.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        manager:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+            format: uuid
+          readOnly: true
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - company
+      - created_at
+      - id
+      - is_active
+      - manager
+      - members
+      - name
+      - projects
+      - updated_at
+    SalesTeamCreate:
+      type: object
+      description: |-
+        Сохтани дастаи фурӯш.
+
+        ``manager``/``members``/``projects`` queryset-и МАҲДУДНАШУДА доранд — ниг.
+        docstring-и модул: ID-и ширкати дигар бояд ``cross_tenant_reference`` диҳад,
+        на «вуҷуд надорад».
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+            format: uuid
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+        is_active:
+          type: boolean
+      required:
+      - code
+      - name
+    SalesTeamCreateRequest:
+      type: object
+      description: |-
+        Сохтани дастаи фурӯш.
+
+        ``manager``/``members``/``projects`` queryset-и МАҲДУДНАШУДА доранд — ниг.
+        docstring-и модул: ID-и ширкати дигар бояд ``cross_tenant_reference`` диҳад,
+        на «вуҷуд надорад».
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+            format: uuid
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+        is_active:
+          type: boolean
+      required:
+      - code
+      - name
+    SalesTeamUpdate:
+      type: object
+      description: |-
+        Навсозии дастаи фурӯш — ягон майдон ``default`` НАДОРАД.
+
+        ``members``/``projects``-и нафиристодашуда даст нарасида мемонанд; агар
+        фиристода шаванд, рӯйхат ПУРРА иваз мешавад.
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+            format: uuid
+        projects:
+          type: array
+          items:
+            type: string
+            format: uuid
+        is_active:
+          type: boolean
     SelectCompanyRequest:
       type: object
       properties:
@@ -18574,6 +20413,32 @@ components:
         * `correction` - Correction
         * `system` - System
         * `reverse_sale` - Reverse sale
+    SourceTypeEnum:
+      enum:
+      - website
+      - phone
+      - walk_in
+      - referral
+      - social_media
+      - advertising
+      - partner
+      - event
+      - import
+      - manual
+      - other
+      type: string
+      description: |-
+        * `website` - Website
+        * `phone` - Phone
+        * `walk_in` - Walk in
+        * `referral` - Referral
+        * `social_media` - Social media
+        * `advertising` - Advertising
+        * `partner` - Partner
+        * `event` - Event
+        * `import` - Import
+        * `manual` - Manual
+        * `other` - Other
     Status0b0Enum:
       enum:
       - draft
@@ -18712,6 +20577,18 @@ components:
         * `cancelled` - Cancelled
         * `no_show` - No show
         * `rescheduled` - Rescheduled
+    StatusCatalogue:
+      type: object
+      description: Ҷавоби ``/meta/statuses/`` — ҳолатҳо аз рӯи ДОМЕН.
+      properties:
+        statuses:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/EnumItem'
+      required:
+      - statuses
     StatusFa9Enum:
       enum:
       - planned
