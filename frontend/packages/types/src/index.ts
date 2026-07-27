@@ -1222,3 +1222,9 @@ export interface InventoryStats {
   avg_price_per_m2: DecimalString | null;
   sell_through_rate: DecimalString;
 }
+
+// --- CRM (Phase 3) -----------------------------------------------------------
+// Типҳои CRM дар `./crm/*` мемонанд, на дар ин файл: 98 endpoint дар як модул
+// файлеро месохт, ки дар он ҳеҷ кас чизе намеёфт, ва ҳар тағйири домен ба
+// конфликти merge меовард.
+export * from "./crm";

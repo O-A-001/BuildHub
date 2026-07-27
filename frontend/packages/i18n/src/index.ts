@@ -7,9 +7,16 @@
 // Ҳар се луғат бояд АЙНАН ҳамон маҷмӯи калидҳоро дошта бошанд; тест
 // (`i18n.test.ts`) инро месанҷад.
 
+// Луғати CRM (Phase 3) дар `./crm/` зиндагӣ мекунад: он аз даҳҳо namespace-и
+// ҷудогона ҷамъ мешавад, то якчанд agent дар як файл бархӯрд накунанд. Ин ҷо он
+// ТАНҲО ба се луғати мавҷуда васл карда мешавад — ниг. `DICTS` дар поён.
+import { crmMessages } from "./crm";
+
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
 export const DEFAULT_LOCALE: Locale = "tg";
+
+export { crmErrorMessage, crmMessages, crmTimelineEventLabel } from "./crm";
 
 type Dict = Record<string, string>;
 
@@ -1306,7 +1313,14 @@ const en: Dict = {
   "error.internal_error": "Internal error.",
 };
 
-const DICTS: Record<Locale, Dict> = { tg, ru, en };
+// Калидҳои CRM ба луғатҳои асосӣ ҳамроҳ карда мешаванд. Ҳамаи онҳо префикси
+// `crm.` доранд, бинобар ин ҳеҷ калиди Phase 1-2 пӯшонида намешавад; тести
+// parity-и CRM инро алоҳида месанҷад.
+const DICTS: Record<Locale, Dict> = {
+  tg: { ...tg, ...crmMessages.tg },
+  ru: { ...ru, ...crmMessages.ru },
+  en: { ...en, ...crmMessages.en },
+};
 
 export function translate(locale: Locale, key: string): string {
   return DICTS[locale][key] ?? DICTS[DEFAULT_LOCALE][key] ?? key;
