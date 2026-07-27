@@ -24,7 +24,6 @@ import pytest
 from django.conf import settings as dj_settings
 from django.core.cache import cache
 from django.test import override_settings
-from django.urls import include, path
 
 from apps.common import exceptions as err
 from apps.crm import matching
@@ -42,9 +41,7 @@ from apps.properties.models import (
 )
 from apps.reservations.models import Reservation
 
-urlpatterns = [path("api/v1/", include("apps.crm.urls_leads"))]
-
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.test_crm_matching")]
+pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/crm/leads/"
 

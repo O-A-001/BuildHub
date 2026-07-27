@@ -14,15 +14,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from django.urls import include, path
 
 from apps.crm.models import CRMContact, Lead, LeadStatusHistory, Opportunity
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 
-urlpatterns = [path("api/v1/", include("apps.crm.urls_leads"))]
-
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.test_crm_leads")]
+pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/crm/leads/"
 

@@ -15,7 +15,6 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from django.urls import include, path
 from django.utils import timezone
 
 from apps.common import exceptions as err
@@ -35,9 +34,7 @@ from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
 from apps.properties.models import Building, Unit
 
-urlpatterns = [path("api/v1/", include("apps.crm.urls_interests"))]
-
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.test_crm_unit_interests")]
+pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/crm/unit-interests/"
 
@@ -45,15 +42,14 @@ URL = "/api/v1/crm/unit-interests/"
 #: такрорро манъ мекунанд, бинобар ин ҳар объекти тест рақами худро мегирад.
 _SEQ = {"phone": 0, "unit": 0}
 
-#: Иҷозати «ҳама чиз мумкин» барои даъвати мустақими service дар тестҳо.
-ALLOW_ALL = None
-
 
 def _allow_all(_code: str) -> bool:
+    """Иҷозати «ҳама чиз мумкин» барои даъвати мустақими service дар тестҳо."""
     return True
 
 
 def _deny_all(_code: str) -> bool:
+    """Корбари бе ягон иҷозат — барои санҷиши гейти ``force``."""
     return False
 
 
