@@ -271,6 +271,19 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Дидани замимаи махфии CRM",
     ),
+    # Phase 3E1: download ва archive кодҳои ҷудогонаанд. ``download`` аз
+    # ``view`` ҷудо аст, зеро дидани МЕТАДАНН (ном, навъ, андоза) ва гирифтани
+    # ХУДИ файл ду дараҷаи гуногуни хатаранд ва audit-и боркашӣ бояд ба иҷозати
+    # мушаххас такя кунад; ``archive`` бошад аз ``delete`` сабуктар аст —
+    # бойгонӣ барқароршаванда аст ва DELETE-и API умуман вуҷуд надорад.
+    (
+        "crm_attachment.download",
+        "crm_attachment",
+        "download",
+        "medium",
+        "Боркашии (download) замимаи CRM",
+    ),
+    ("crm_attachment.archive", "crm_attachment", "archive", "medium", "Бойгонии замимаи CRM"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -383,6 +396,10 @@ _CRM_VIEW = [
     "reservation.view",
     "crm_analytics.view",
     "crm_attachment.view",
+    # Download дар ҳамин зинаи поинтарин аст: замимаи бе имкони кушодан танҳо
+    # номи файл аст; замимаи МАХФӢ бо иҷозати ҷудогонаи ``view_confidential``
+    # муҳофизат мешавад ва ба ин зина намерасад.
+    "crm_attachment.download",
 ]
 # Агенти фурӯш: контакт/lead/deal/фаъолият месозад ва таҳрир мекунад, банди
 # МУВАҚҚАТӢ (soft hold) мегузорад — вале тасдиқи банд, убури низоъ, таъини
@@ -431,6 +448,10 @@ _CRM_MANAGER = list(
             "reservation.cancel",
             "reservation.release",
             "reservation.extend",
+            # Бойгонии замима барқароршаванда аст, бинобар ин аз зинаи manager
+            # сар мешавад; ҳазфи қатъӣ (``crm_attachment.delete``) дар _CRM_FULL
+            # мемонад ва DELETE-и API умуман вуҷуд надорад.
+            "crm_attachment.archive",
             "crm_analytics.view_team",
             # Идораи луғатҳо/марҳилаҳо/дастаҳо маҳз аз ҳамин зина сар мешавад:
             # ``sales_agent`` (``_CRM_AGENT``) онро НАМЕГИРАД.

@@ -230,6 +230,15 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="*/15"),
         "options": {"queue": "maintenance"},
     },
+    # Тозакунии боркуниҳои ЯТИМи замимаҳои CRM (файли pending, ки ҳеҷ гоҳ
+    # complete нашуд). Ҳар соат кофист: TTL бо соат ҳисоб мешавад
+    # (CRM_ATTACHMENT_PENDING_TTL_HOURS) ва таъхири то як соат зарар надорад.
+    # Task идемпотент аст — иҷрои такрорӣ ҳамон сатрро ду бор коркард намекунад.
+    "crm-attachments-cleanup-orphans": {
+        "task": "apps.crm.tasks.cleanup_orphan_uploads",
+        "schedule": crontab(minute="45", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -266,6 +275,17 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.ms-excel",
         "text/csv",
+        # --- Замимаҳои CRM (Phase 3E1): office ва аудио барои сабти занг ---
+        # Замимаҳои CRM аз ҲАМОН қубури ягонаи ``files.initiate_upload``
+        # мегузаранд, бинобар ин навъҳои иловагӣ маҳз дар ин рӯйхати умумӣ
+        # кушода мешаванд; қоидаҳои сахттари ҳар навъи замима (расм барои
+        # photo, аудио танҳо барои call_recording) дар
+        # ``apps/crm/services_attachments.py`` санҷида мешаванд.
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "audio/mpeg",
+        "audio/wav",
+        "audio/ogg",
     ],
 )
 
@@ -370,6 +390,14 @@ CRM_OVERDUE_BATCH_SIZE = env.int("CRM_OVERDUE_BATCH_SIZE", default=200)
 #: константаи код — ҳар ширкат суръати кории худро дорад, бинобар ин аз муҳит
 #: хонда мешавад (ниг. apps/crm/analytics_crm.py, endpoint-и pipeline).
 CRM_STALE_DEAL_DAYS = env.int("CRM_STALE_DEAL_DAYS", default=14)
+
+# --- Замимаҳои CRM (Phase 3E1) ------------------------------------------------
+# Ҳадди андоза қоидаи бизнес аст, на константаи код — аз муҳит хонда мешавад.
+#: Ҳадди андозаи як замимаи CRM, МБ (мегабайт).
+CRM_ATTACHMENT_MAX_MB = env.int("CRM_ATTACHMENT_MAX_MB", default=25)
+#: Пас аз чанд СОАТ боркунии нотамом (файли pending, ки ҳеҷ гоҳ complete
+#: нашуд) «ятим» ҳисоб мешавад ва task-и тозакунӣ онро бо файлаш нест мекунад.
+CRM_ATTACHMENT_PENDING_TTL_HOURS = env.int("CRM_ATTACHMENT_PENDING_TTL_HOURS", default=24)
 
 # --- Маълумоти demo (seed_sales_crm) ----------------------------------------
 # ``seed_sales_crm --reset-demo`` сатрҳои маркердори demo-ро ҶИСМОНӢ нест

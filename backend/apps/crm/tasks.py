@@ -1,13 +1,15 @@
-"""Task-ҳои даврии CRM: ёддиҳонӣ ва тамғаи «мӯҳлат гузашт».
+"""Task-ҳои даврии CRM: ёддиҳонӣ, тамғаи «мӯҳлат гузашт» ва тозакунии замимаҳо.
 
-Се кори даврӣ дар ин модул зиндагӣ мекунад:
+Чор кори даврӣ дар ин модул зиндагӣ мекунад:
 
 * ``send_activity_reminders`` — ёддиҳонӣ дар бораи фаъолияти наздик (навбати
   ``notifications``, дар ``CELERY_BEAT_SCHEDULE`` ҳар 5 дақиқа);
 * ``send_showing_reminders`` — ҳамон мантиқ барои намоиши объект
   (``notifications``, ҳар 5 дақиқа);
 * ``mark_overdue_activities`` — тамғаи «мӯҳлати иҷро гузашт» (``maintenance``,
-  ҳар 15 дақиқа).
+  ҳар 15 дақиқа);
+* ``cleanup_orphan_uploads`` — тозакунии боркуниҳои ЯТИМи замимаҳои CRM
+  (``maintenance``, ҳар соат).
 
 **Идемпотентӣ.** Ҳар се task ба ҷои ҳисобкунаки дохилӣ ба МАЙДОНИ БАЗА такя
 мекунанд: ``reminder_sent_at`` ва ``overdue_marked_at``. То он даме ки майдон
@@ -447,4 +449,119 @@ def mark_overdue_activities(
     }
     if marked or failed:
         log.info("crm_activities_overdue", extra={"event": "crm_activities_overdue", **result})
+    return result
+
+
+# --- D) тозакунии боркуниҳои ятими замимаҳо ----------------------------------
+@shared_task(
+    bind=True,
+    name="apps.crm.tasks.cleanup_orphan_uploads",
+    queue="maintenance",
+    autoretry_for=RETRYABLE_ERRORS,
+    retry_backoff=True,
+    retry_backoff_max=300,
+    max_retries=3,
+    acks_late=True,
+)
+def cleanup_orphan_uploads(
+    self, *, now: datetime | str | None = None, batch_size: int = 100
+) -> dict[str, int]:
+    """Замимаҳои бо файли ``pending``-и кӯҳнаро БО ФАЙЛАШОН нест мекунад.
+
+    Номзад — ``CRMAttachment``, ки файли он то ҳол ``pending`` аст (клиент
+    presign гирифт, вале ҳеҷ гоҳ ``complete`` накард) ва аз
+    ``CRM_ATTACHMENT_PENDING_TTL_HOURS`` кӯҳнатар аст. Чунин сатр ҳеҷ гоҳ
+    файли воқеӣ надорад (ё нопурра дорад), бинобар ин нигоҳ доштани он танҳо
+    базаро мебандад ва рӯйхатҳоро ифлос мекунад.
+
+    **Идемпотентӣ.** Калид ҳолати худи база аст: баъди коркард файл ``deleted``
+    ва замима soft-delete мешавад, бинобар ин иҷрои дуюм (retry, ду worker)
+    ҳамон сатрро дигар намебинад. ``select_for_update(skip_locked=True)``
+    сатрҳои қулфшударо мегузарад; шарти интихоб дар дохили қулф ДУБОРА санҷида
+    мешавад — байни сканкунӣ ва қулф клиент метавонист ``complete`` кунад.
+
+    **Чаро ҳар сатр transaction-и ҷудогона.** Як сатри мушкил тамоми батчро
+    барбод намедиҳад — ҳамон қоидаи task-ҳои дигари ин модул. Ҳазфи объекти
+    storage тавассути ``files.services.delete_file`` меравад (task-и мавҷудаи
+    ``delete_orphaned_object``) — системаи дуюм нест.
+    """
+    from apps.audit import services as audit
+    from apps.files import services as file_services
+    from apps.files.models import FileObject
+
+    from .attachment_models import CRMAttachment
+
+    moment = resolve_moment(now)
+    cutoff = moment - timedelta(hours=int(settings.CRM_ATTACHMENT_PENDING_TTL_HOURS))
+    size = int(batch_size or 100)
+    criteria: dict[str, Any] = {
+        "deleted_at__isnull": True,
+        "file__status": FileObject.Status.PENDING,
+        "created_at__lt": cutoff,
+    }
+
+    candidate_ids = list(
+        CRMAttachment.all_objects.filter(**criteria)
+        .order_by("created_at")
+        .values_list("pk", flat=True)[:size]
+    )
+
+    deleted = 0
+    skipped = 0
+    failed = 0
+    for row_id in candidate_ids:
+        try:
+            with transaction.atomic():
+                locked = (
+                    CRMAttachment.all_objects.select_for_update(skip_locked=True, of=("self",))
+                    .filter(pk=row_id, **criteria)
+                    .first()
+                )
+                if locked is None:
+                    # Дар байни сканкунӣ ва қулф ``complete`` шуд ё worker-и
+                    # дигар сатрро гирифт — коркард лозим нест.
+                    skipped += 1
+                    continue
+                file_object = (
+                    FileObject.all_objects.select_for_update().filter(pk=locked.file_id).first()
+                )
+                # Аввал замима, баъд файл: FK ``PROTECT`` танҳо ҳазфи сахтро
+                # мебандад, soft-delete озод аст.
+                locked.soft_delete()
+                if file_object is not None and file_object.deleted_at is None:
+                    file_services.delete_file(file_object)
+                audit.record(
+                    "crm_attachment.orphan_cleaned",
+                    company=locked.company,
+                    actor=None,
+                    entity_type="crm_attachment",
+                    entity_id=locked.pk,
+                    new_values={
+                        "file_id": str(locked.file_id),
+                        "created_at": locked.created_at.isoformat(),
+                    },
+                    reason="Боркунии нотамом аз TTL кӯҳнатар аст",
+                    severity="notice",
+                    source="system",
+                )
+            deleted += 1
+        except Exception:  # як сатри мушкил тамоми батчро набандад
+            failed += 1
+            log.warning(
+                "crm_attachment_orphan_cleanup_failed",
+                extra={"event": "crm_attachment.orphan_cleanup", "row_id": str(row_id)},
+                exc_info=True,
+            )
+
+    result = {
+        "scanned": len(candidate_ids),
+        "deleted": deleted,
+        "skipped": skipped,
+        "failed": failed,
+    }
+    if deleted or failed:
+        log.info(
+            "crm_attachment_orphan_cleanup",
+            extra={"event": "crm_attachment.orphan_cleanup", **result},
+        )
     return result

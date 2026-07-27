@@ -1374,3 +1374,10 @@ class ShowingStatusHistory(_CRMHistoryModel):
 
     def __str__(self) -> str:
         return f"{self.showing_id}: {self.from_status}->{self.to_status}"
+
+
+# Замимаҳои CRM дар модули алоҳида зиндагӣ мекунанд; барои он ки Django онҳоро
+# ҳангоми боркунии app бинад, модул бояд аз ин ҷо импорт шавад (ҳамон ҳиллаи
+# ``apps/properties/models.py``; вобастагии даврӣ нест — attachment_models
+# танҳо моделҳои ҳамин модулро мегирад).
+from .attachment_models import *  # noqa: E402,F403

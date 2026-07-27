@@ -2564,6 +2564,290 @@ paths:
               schema:
                 $ref: '#/components/schemas/AnalyticsSummary'
           description: ''
+  /api/v1/crm/attachments/:
+    get:
+      operationId: crm_attachments_list
+      description: 'Замимаҳои CRM: request-upload, complete, рӯйхат, download-url,
+        archive.'
+      parameters:
+      - in: query
+        name: activity
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: attachment_type
+        schema:
+          type: string
+          enum:
+          - application
+          - call_recording_reference
+          - customer_document
+          - identity_reference
+          - other
+          - photo
+          - price_offer
+          - proposal
+          - reservation_form
+        description: |-
+          * `identity_reference` - Identity reference
+          * `customer_document` - Customer document
+          * `application` - Application
+          * `proposal` - Proposal
+          * `price_offer` - Price offer
+          * `reservation_form` - Reservation form
+          * `photo` - Photo
+          * `call_recording_reference` - Call recording reference
+          * `other` - Other
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_confidential
+        schema:
+          type: boolean
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: showing
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCRMAttachmentList'
+          description: ''
+  /api/v1/crm/attachments/{id}/:
+    get:
+      operationId: crm_attachments_retrieve
+      description: 'Замимаҳои CRM: request-upload, complete, рӯйхат, download-url,
+        archive.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm attachment.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMAttachment'
+          description: ''
+  /api/v1/crm/attachments/{id}/archive/:
+    post:
+      operationId: crm_attachments_archive_create
+      description: Замимаро ба бойгонӣ мебарад (барқароршаванда; DELETE вуҷуд надорад).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm attachment.
+        required: true
+      tags:
+      - crm-attachments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentArchiveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentArchiveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentArchiveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMAttachment'
+          description: ''
+  /api/v1/crm/attachments/{id}/complete/:
+    post:
+      operationId: crm_attachments_complete_create
+      description: Боркуниро анҷом медиҳад (idempotent) — файл ``ready`` мешавад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm attachment.
+        required: true
+      tags:
+      - crm-attachments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentCompleteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentCompleteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentCompleteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMAttachment'
+          description: ''
+  /api/v1/crm/attachments/{id}/download-url/:
+    post:
+      operationId: crm_attachments_download_url_create
+      description: URL-и имзошудаи кӯтоҳумр — ҳар боркашӣ audit мешавад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm attachment.
+        required: true
+      tags:
+      - crm-attachments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentDownloadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentDownloadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentDownloadRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMAttachmentDownloadUrl'
+          description: ''
+  /api/v1/crm/attachments/{id}/restore/:
+    post:
+      operationId: crm_attachments_restore_create
+      description: Замимаи бойгонишударо бармегардонад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this crm attachment.
+        required: true
+      tags:
+      - crm-attachments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentArchiveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentArchiveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentArchiveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMAttachment'
+          description: ''
+  /api/v1/crm/attachments/request-upload/:
+    post:
+      operationId: crm_attachments_request_upload_create
+      description: 'Боркуниро оғоз мекунад: presigned PUT + сатри pending.'
+      tags:
+      - crm-attachments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentRequestUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentRequestUploadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CRMAttachmentRequestUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRMAttachmentCreated'
+          description: ''
   /api/v1/crm/contacts/:
     get:
       operationId: crm_contacts_list
@@ -11932,6 +12216,28 @@ components:
       required:
       - assigned_to
       - expected_version
+    AttachmentTypeEnum:
+      enum:
+      - identity_reference
+      - customer_document
+      - application
+      - proposal
+      - price_offer
+      - reservation_form
+      - photo
+      - call_recording_reference
+      - other
+      type: string
+      description: |-
+        * `identity_reference` - Identity reference
+        * `customer_document` - Customer document
+        * `application` - Application
+        * `proposal` - Proposal
+        * `price_offer` - Price offer
+        * `reservation_form` - Reservation form
+        * `photo` - Photo
+        * `call_recording_reference` - Call recording reference
+        * `other` - Other
     AuditEvent:
       type: object
       properties:
@@ -12814,6 +13120,234 @@ components:
           additionalProperties: {}
       required:
       - changes
+    CRMAttachment:
+      type: object
+      description: 'Намоиши замима: пайванд + метаданни БЕХАТАРи файл (бе роҳи хом).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        attachment_type:
+          allOf:
+          - $ref: '#/components/schemas/AttachmentTypeEnum'
+          readOnly: true
+        is_confidential:
+          type: boolean
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        activity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        showing:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        file:
+          type: string
+          format: uuid
+          readOnly: true
+        original_filename:
+          type: string
+          readOnly: true
+        content_type:
+          type: string
+          readOnly: true
+        size:
+          type: integer
+          readOnly: true
+        file_status:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - activity
+      - archived_at
+      - attachment_type
+      - contact
+      - content_type
+      - created_at
+      - created_by
+      - file
+      - file_status
+      - id
+      - is_confidential
+      - lead
+      - note
+      - opportunity
+      - original_filename
+      - reservation_id
+      - row_version
+      - showing
+      - size
+      - title
+      - updated_at
+    CRMAttachmentArchiveRequest:
+      type: object
+      description: Дархости бойгонӣ/барқарор — сабаб ихтиёрӣ, version ҳатмӣ.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+    CRMAttachmentCompleteRequest:
+      type: object
+      description: Дархости анҷоми боркунӣ — checksum ихтиёрӣ, version ҳатмӣ.
+      properties:
+        checksum:
+          type: string
+          default: ''
+          maxLength: 128
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+    CRMAttachmentCreated:
+      type: object
+      description: Ҷавоби ``request-upload`` — худи сатр + маълумоти боркунӣ.
+      properties:
+        attachment:
+          $ref: '#/components/schemas/CRMAttachment'
+        upload:
+          $ref: '#/components/schemas/PresignedUpload'
+      required:
+      - attachment
+      - upload
+    CRMAttachmentDownloadRequest:
+      type: object
+      description: Дархости URL-и боркашӣ — version ихтиёрӣ (GET-и иттилоотӣ нест,
+        POST).
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+    CRMAttachmentDownloadUrl:
+      type: object
+      description: Ҷавоби ``download-url`` — URL-и имзошудаи кӯтоҳумр.
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - url
+    CRMAttachmentRequestUploadRequest:
+      type: object
+      description: |-
+        Дархости оғози боркунӣ (``request-upload``).
+
+        Маҳз ЯК пайванд (contact/lead/opportunity/activity/showing/reservation_id)
+        интизор аст — санҷиши «маҳз як» ва tenant дар қабати service аст, то коди
+        хато устувор монад.
+      properties:
+        attachment_type:
+          $ref: '#/components/schemas/AttachmentTypeEnum'
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content_type:
+          type: string
+          minLength: 1
+          maxLength: 120
+        size:
+          type: integer
+          minimum: 1
+        is_confidential:
+          type: boolean
+          default: false
+        title:
+          type: string
+          default: ''
+          maxLength: 255
+        note:
+          type: string
+          default: ''
+          maxLength: 512
+        contact:
+          type: string
+          format: uuid
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        activity:
+          type: string
+          format: uuid
+          nullable: true
+        showing:
+          type: string
+          format: uuid
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - attachment_type
+      - content_type
+      - filename
+      - size
     CancelActivityRequest:
       type: object
       description: Дархости бекоркунӣ — ``reason`` ҲАТМист.
@@ -17210,6 +17744,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BuildingMedia'
+    PaginatedCRMAttachmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CRMAttachment'
     PaginatedConstructionStageList:
       type: object
       required:
@@ -19343,6 +19900,25 @@ components:
       - content_type
       - filename
       - size
+    PresignedUpload:
+      type: object
+      description: Қисмати presigned PUT-и ҷавоби ``request-upload``.
+      properties:
+        method:
+          type: string
+        url:
+          type: string
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - headers
+      - method
+      - url
     PricingAreaTypeEnum:
       enum:
       - total
