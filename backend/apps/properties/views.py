@@ -112,23 +112,24 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     def archive(self, request, pk=None):
         """Биноро ба бойгонӣ мебарад — version ҳатмӣ ва сатр қулф мешавад."""
         expected = self.get_expected_version()
-        building = self.locked_instance(expected_version=expected)
-
-        building.status = Building.Status.ARCHIVED
-        building.archived_at = timezone.now()
-        building.is_active = False
-        building.updated_by = request.user
-        building.row_version += 1
-        building.save(
-            update_fields=[
-                "status",
-                "archived_at",
-                "is_active",
-                "updated_by",
-                "row_version",
-                "updated_at",
-            ]
-        )
+        # Ҳамон қоидаи Project: қулф танҳо дар дохили transaction кор мекунад.
+        with transaction.atomic():
+            building = self.locked_instance(expected_version=expected)
+            building.status = Building.Status.ARCHIVED
+            building.archived_at = timezone.now()
+            building.is_active = False
+            building.updated_by = request.user
+            building.row_version += 1
+            building.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
         self._record("archived", building, severity="warning")
         return Response(BuildingSerializer(building).data)
 
@@ -137,22 +138,23 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     def restore(self, request, pk=None):
         """Биноро аз бойгонӣ бармегардонад — version ҳатмист."""
         expected = self.get_expected_version()
-        building = self.locked_instance(expected_version=expected)
-        building.status = Building.Status.DRAFT
-        building.archived_at = None
-        building.is_active = True
-        building.updated_by = request.user
-        building.row_version += 1
-        building.save(
-            update_fields=[
-                "status",
-                "archived_at",
-                "is_active",
-                "updated_by",
-                "row_version",
-                "updated_at",
-            ]
-        )
+        with transaction.atomic():
+            building = self.locked_instance(expected_version=expected)
+            building.status = Building.Status.DRAFT
+            building.archived_at = None
+            building.is_active = True
+            building.updated_by = request.user
+            building.row_version += 1
+            building.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
         self._record("restored", building, severity="notice")
         return Response(BuildingSerializer(building).data)
 
