@@ -6,12 +6,10 @@
 тағйир намеёбад, чаро бархӯрди ҷадвал ОГОҲӢ аст (на манъ) ва чаро марҳилаи
 ``negotiation``-и deal маҳз намоиши АНҶОМЁФТА мехоҳад.
 
-**Дар бораи URL.** Тестҳо URLconf-и ВОҚЕИИ лоиҳаро (``config.urls``) истифода
-мебаранд — ҳамон ҷое ки ``apps/crm/urls.py`` васл мешавад. Router-и намоиш
-(``apps/crm/urls_showings.py``) ба он ҳамроҳ карда мешавад, зеро васлкунии он
-дар ``apps/crm/urls.py`` кори соҳиби он файл аст ва ин ҷо ба он даст расонида
-намешавад. Ҳамин тарҳ ҳам ПЕШ аз васлкунӣ ва ҳам БАЪД аз он кор мекунад:
-``urlpatterns``-и дукарата бехатар аст (аввалин мувофиқат ғолиб мешавад).
+**Дар бораи URL.** Тестҳо URLconf-и ВОҚЕИИ лоиҳаро истифода мебаранд ва router-и
+намоишро худашон ҳамроҳ НАМЕКУНАНД. Ин қасдан аст: агар маҷмӯа router-и худро
+васл кунад, бароварда шудани ``*showing_urls`` аз ``apps/crm/urls.py`` ҳеҷ тестро
+намеафтонад ва камбудии васл то CI ё то production мерасад.
 """
 
 from __future__ import annotations
@@ -21,7 +19,6 @@ from decimal import Decimal
 from urllib.parse import quote
 
 import pytest
-from django.urls import include, path
 from django.utils import timezone
 
 from apps.common import exceptions as err
@@ -47,11 +44,8 @@ from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
 from apps.properties.models import Building, Unit
 from apps.reservations.models import Reservation
-from config.urls import urlpatterns as _project_urlpatterns
 
-urlpatterns = [*_project_urlpatterns, path("api/v1/", include("apps.crm.urls_showings"))]
-
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.test_crm_showings")]
+pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/crm/showings/"
 DEAL_URL = "/api/v1/crm/opportunities/"
