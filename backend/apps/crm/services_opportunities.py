@@ -168,10 +168,9 @@ def _active_unit_interests(opportunity: Opportunity):
     )
 
 
-def _showings(opportunity: Opportunity):
+def _showings(opportunity: Opportunity, *, statuses):
     return PropertyShowing.objects.for_company(opportunity.company).filter(
-        opportunity=opportunity,
-        status__in=(PropertyShowing.Status.SCHEDULED, PropertyShowing.Status.COMPLETED),
+        opportunity=opportunity, status__in=statuses
     )
 
 
@@ -185,7 +184,11 @@ def _reservations(opportunity: Opportunity, *, statuses):
     )
 
 
-def _missing_for_qualified(opportunity: Opportunity) -> list[dict]:
+# ЭЗОҲ дар бораи имзои санҷишҳо: ҳама ``**_context``-ро қабул мекунанд, ҳарчанд
+# танҳо ``_missing_for_negotiation`` онро истифода мебарад. Ин қасдан аст —
+# ҳамин тавр ``_STAGE_REQUIREMENTS`` ЯК харитаи якхела мемонад ва
+# ``missing_stage_requirements`` барои ягон марҳила истиснои махсус надорад.
+def _missing_for_qualified(opportunity: Opportunity, **_context) -> list[dict]:
     if _contact_is_reachable(opportunity):
         return []
     return [
@@ -196,7 +199,7 @@ def _missing_for_qualified(opportunity: Opportunity) -> list[dict]:
     ]
 
 
-def _missing_for_unit_selection(opportunity: Opportunity) -> list[dict]:
+def _missing_for_unit_selection(opportunity: Opportunity, **_context) -> list[dict]:
     if _active_unit_interests(opportunity).exists():
         return []
     return [
@@ -207,18 +210,89 @@ def _missing_for_unit_selection(opportunity: Opportunity) -> list[dict]:
     ]
 
 
-def _missing_for_showing(opportunity: Opportunity) -> list[dict]:
-    if _showings(opportunity).exists():
+#: Ҳолатҳои намоиш, ки марҳилаи ``showing``-ро қаноатманд мекунанд.
+#:
+#: ``scheduled``/``confirmed`` -> вохӯрӣ воқеан таъин шудааст (``confirmed``
+#: сахттар аз ``scheduled`` аст, бинобар ин набудани он дар рӯйхат хато мебуд);
+#: ``completed`` -> вохӯрӣ аллакай гузаштааст. ``rescheduled`` НЕСТ: он ҳолати
+#: «вақт кӯчид, вақти нав ҳанӯз қатъӣ нест» аст ва пешравии deal-ро исбот
+#: намекунад. ``cancelled``/``no_show`` низ нестанд — намоиши нашуда далел нест.
+SHOWING_STAGE_STATUSES: tuple[str, ...] = (
+    PropertyShowing.Status.SCHEDULED,
+    PropertyShowing.Status.CONFIRMED,
+    PropertyShowing.Status.COMPLETED,
+)
+
+#: Иҷозати убури талаботи марҳила — ниг. ``_missing_for_negotiation``.
+OVERRIDE_STAGE_REQUIREMENTS_PERMISSION = "crm_opportunity.override_stage_requirements"
+
+
+def _missing_for_showing(opportunity: Opportunity, **_context) -> list[dict]:
+    """Марҳилаи ``showing``: ҳадди ақал ЯК намоиши таъиншуда ё анҷомёфта."""
+    if _showings(opportunity, statuses=SHOWING_STAGE_STATUSES).exists():
         return []
     return [
         {
             "requirement": "showing",
-            "message": "Ҳадди ақал як намоиши объект (нақшашуда ё анҷомёфта) лозим аст.",
+            "message": (
+                "Ҳадди ақал як намоиши объект (нақшашуда, тасдиқшуда ё анҷомёфта) лозим аст."
+            ),
         }
     ]
 
 
-def _missing_for_reservation(opportunity: Opportunity) -> list[dict]:
+def _missing_for_negotiation(
+    opportunity: Opportunity,
+    *,
+    has_permission: Callable[[str], bool] | None = None,
+    override_reason: str = "",
+    **_context,
+) -> list[dict]:
+    """Марҳилаи ``negotiation``: намоиши АНҶОМЁФТА, ё убури ошкоро.
+
+    Чаро маҳз ``completed``: гуфтугӯи нарх бе он ки мизоҷ объектро БО ЧАШМИ ХУД
+    дида бошад, гуфтугӯи хаёлист — вохӯрии танҳо «нақшашуда» ҳанӯз ҳеҷ чизро
+    исбот намекунад ва қубур бо deal-ҳои дурӯғ варам мекард.
+
+    Убур (override) ДУ шарт дорад ва ҳарду ҳатмианд:
+
+    * иҷозати ``crm_opportunity.override_stage_requirements`` — он ба ``director``
+      ва ``owner`` дода мешавад, вале ба ``sales_manager`` НЕ: маҳз ӯ ҳар рӯз
+      марҳиларо мекӯчонад ва «як бор убур» ба одат табдил меёфт;
+    * ``reason`` — сабаб дар сатри таърихи deal мемонад ва маҳз ӯ ин истиснои
+      бошууронаро аз хатои системавӣ ҷудо мекунад (масалан «мизоҷ объектро дар
+      намоиши оммавии рӯзи кушод дид, сабти алоҳида нест»).
+
+    Дар ``details["missing"]`` ҳамеша ``overridable``/``override_permission``
+    бармегардад, то UI пеш аз пахши тугма гуфта тавонад, ки роҳи дуюм ҳаст.
+    """
+    if _showings(opportunity, statuses=(PropertyShowing.Status.COMPLETED,)).exists():
+        return []
+    if has_permission is not None and has_permission(OVERRIDE_STAGE_REQUIREMENTS_PERMISSION):
+        if (override_reason or "").strip():
+            return []
+        return [
+            {
+                "requirement": "completed_showing",
+                "message": "Убури талабот сабаби ҳатмӣ талаб мекунад.",
+                "overridable": True,
+                "override_permission": OVERRIDE_STAGE_REQUIREMENTS_PERMISSION,
+                "override_requires_reason": True,
+                "reason_missing": True,
+            }
+        ]
+    return [
+        {
+            "requirement": "completed_showing",
+            "message": "Ҳадди ақал як намоиши АНҶОМЁФТА лозим аст.",
+            "overridable": True,
+            "override_permission": OVERRIDE_STAGE_REQUIREMENTS_PERMISSION,
+            "override_requires_reason": True,
+        }
+    ]
+
+
+def _missing_for_reservation(opportunity: Opportunity, **_context) -> list[dict]:
     from apps.reservations.models import ACTIVE_RESERVATION_STATUSES
 
     if _reservations(opportunity, statuses=ACTIVE_RESERVATION_STATUSES).exists():
@@ -231,7 +305,7 @@ def _missing_for_reservation(opportunity: Opportunity) -> list[dict]:
     ]
 
 
-def _missing_for_ready_for_contract(opportunity: Opportunity) -> list[dict]:
+def _missing_for_ready_for_contract(opportunity: Opportunity, **_context) -> list[dict]:
     """Талаботи вазнинтарин: банди ТАСДИҚШУДА + маълумоти муштарӣ + нархи қайдшуда.
 
     Маҳз баъди ин марҳила ҳуҷҷатҳои шартнома тайёр мешаванд, бинобар ин ин ҷо
@@ -291,20 +365,40 @@ def _missing_for_ready_for_contract(opportunity: Opportunity) -> list[dict]:
 
 #: Код -> функсияи талабот. Калид ``str`` аст (на худи ``DealStage.Code``),
 #: зеро ``stage.code`` аз база сатри оддӣ меояд. Марҳилаҳои дар ин ҷо набуда
-#: талаботи иловагӣ надоранд (``contacted``, ``needs_analysis``, ``negotiation``).
-_STAGE_REQUIREMENTS: dict[str, Callable[[Opportunity], list[dict]]] = {
+#: талаботи иловагӣ надоранд (``contacted``, ``needs_analysis``).
+#:
+#: Имзои ``Callable[..., list[dict]]`` аст, на ``Callable[[Opportunity], ...]``:
+#: ҳамаи санҷишҳо ``**_context``-ро қабул мекунанд ва ``negotiation`` аз он
+#: ``has_permission``/``override_reason``-ро мехонад — ҳамин тавр диспетчер
+#: истиснои махсус надорад.
+_STAGE_REQUIREMENTS: dict[str, Callable[..., list[dict]]] = {
     DealStage.Code.QUALIFIED: _missing_for_qualified,
     DealStage.Code.UNIT_SELECTION: _missing_for_unit_selection,
     DealStage.Code.SHOWING: _missing_for_showing,
+    DealStage.Code.NEGOTIATION: _missing_for_negotiation,
     DealStage.Code.RESERVATION: _missing_for_reservation,
     DealStage.Code.READY_FOR_CONTRACT: _missing_for_ready_for_contract,
 }
 
 
-def missing_stage_requirements(opportunity: Opportunity, stage: DealStage) -> list[dict]:
-    """Рӯйхати талаботи ИҶРОНАШУДАИ марҳилаи ҳадаф (холӣ = ҳама тайёр)."""
+def missing_stage_requirements(
+    opportunity: Opportunity,
+    stage: DealStage,
+    *,
+    has_permission: Callable[[str], bool] | None = None,
+    override_reason: str = "",
+) -> list[dict]:
+    """Рӯйхати талаботи ИҶРОНАШУДАИ марҳилаи ҳадаф (холӣ = ҳама тайёр).
+
+    ``has_permission``/``override_reason`` танҳо ба марҳилаи ``negotiation``
+    дахл доранд (ниг. ``_missing_for_negotiation``). Барои марҳилаҳои дигар убур
+    умуман вуҷуд надорад: талаботи онҳо факти санҷидашавандаанд (контакт, банд),
+    на арзёбии инсонӣ.
+    """
     check = _STAGE_REQUIREMENTS.get(stage.code)
-    return check(opportunity) if check else []
+    if check is None:
+        return []
+    return check(opportunity, has_permission=has_permission, override_reason=override_reason)
 
 
 def stage_requirement_codes(stage_code: str) -> list[str]:
@@ -313,6 +407,7 @@ def stage_requirement_codes(stage_code: str) -> list[str]:
         DealStage.Code.QUALIFIED: ["contact"],
         DealStage.Code.UNIT_SELECTION: ["unit_interest"],
         DealStage.Code.SHOWING: ["showing"],
+        DealStage.Code.NEGOTIATION: ["completed_showing"],
         DealStage.Code.RESERVATION: ["reservation"],
         DealStage.Code.READY_FOR_CONTRACT: [
             "confirmed_reservation",
@@ -449,6 +544,40 @@ def _resolve_target_stage(opportunity: Opportunity, to_stage) -> DealStage:
 
 
 # --- Амалҳои оммавӣ ----------------------------------------------------------
+def _permission_checker(company, actor, has_permission: Callable[[str], bool] | None):
+    """Санҷандаи иҷозат: ошкоро додашуда, вагарна аз ``actor`` ҳал мешавад.
+
+    View-ҳо ``has_permission=self._has_permission``-ро медиҳанд (ҳамон қоидаи
+    ``services_activities.reopen_activity``). Даъватҳои дигар (job, import,
+    тестҳои service) онро надоранд, бинобар ин ин ҷо fallback ҳаст: узвияти
+    ФАЪОЛи ``actor`` дар ҳамин ширкат ёфта, ``authz`` пурсида мешавад.
+
+    Натиҷа cache мешавад ва худи checker ТАНБАЛ аст: агар марҳилаи ҳадаф
+    талаботи убуршаванда надошта бошад, ягон дархости иловагӣ намеравад.
+    """
+    if has_permission is not None:
+        return has_permission
+
+    cache: dict[str, bool] = {}
+
+    def _check(code: str) -> bool:
+        if code not in cache:
+            from apps.memberships.models import Membership
+            from apps.permissions.services import authz
+
+            membership = (
+                None
+                if actor is None
+                else Membership.objects.filter(
+                    company=company, user=actor, status=Membership.Status.ACTIVE
+                ).first()
+            )
+            cache[code] = membership is not None and authz.has_permission(membership, code)
+        return cache[code]
+
+    return _check
+
+
 def change_stage(
     *,
     opportunity: Opportunity,
@@ -456,6 +585,7 @@ def change_stage(
     actor=None,
     expected_version: int,
     reason: str = "",
+    has_permission: Callable[[str], bool] | None = None,
     source: str = CRMHistorySource.MANUAL,
     metadata: dict | None = None,
     actor_role: str = "",
@@ -466,6 +596,11 @@ def change_stage(
     НЕСТАНД: онҳо амали ҷудогонаи худро доранд (``mark_won``/``mark_lost``) бо
     иҷозат ва сабаби ҳатмии алоҳида — вагарна «бастани» deal ба як ҳаракати
     оддии марҳила табдил меёфт ва ҳисоботи фурӯш бе ягон қайд иваз мешуд.
+
+    ``reason`` дар марҳилаи ``negotiation`` маънои ДУЮМ низ дорад: якҷоя бо
+    иҷозати ``crm_opportunity.override_stage_requirements`` он талаботи «намоиши
+    анҷомёфта»-ро убур мекунад ва худи ҳамон матн дар сатри таърих мемонад —
+    яъне ҳар убур ҳатман сабаби сабтшуда дорад.
     """
     with transaction.atomic():
         locked = lock_and_check(
@@ -495,7 +630,12 @@ def change_stage(
                 },
             )
 
-        missing = missing_stage_requirements(locked, stage)
+        missing = missing_stage_requirements(
+            locked,
+            stage,
+            has_permission=_permission_checker(locked.company, actor, has_permission),
+            override_reason=reason,
+        )
         if missing:
             raise err.MissingStageRequirements(
                 details={
@@ -863,7 +1003,11 @@ def allowed_actions(opportunity: Opportunity, *, has_permission) -> dict:
             .order_by("sort_order", "name")
         )
         for stage in candidates:
-            missing = missing_stage_requirements(opportunity, stage)
+            # ``override_reason`` ин ҷо қасдан холист: ``allowed-actions`` танҳо
+            # ҳолати ҶОРИРО тасвир мекунад ва ҳанӯз ягон сабаб фиристода
+            # нашудааст. Сатри ``missing`` бо ``overridable``/``override_
+            # permission`` ба UI мегӯяд, ки роҳи дуюм ҳаст.
+            missing = missing_stage_requirements(opportunity, stage, has_permission=has_permission)
             stages.append(
                 {
                     "stage_id": str(stage.pk),

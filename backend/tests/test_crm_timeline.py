@@ -42,6 +42,7 @@ from apps.crm.models import (
     Opportunity,
     OpportunityStageHistory,
     PropertyShowing,
+    ShowingStatusHistory,
 )
 from apps.crm.services_opportunities import ensure_system_deal_stages
 from apps.memberships.models import Membership
@@ -239,16 +240,35 @@ def _note(company, *, contact=None, actor=None, **extra):
 
 
 def _showing(company, *, contact=None, unit=None, actor=None, **extra):
+    """Намоиш + (ҳангоми ҳолати ғайри-``scheduled``) сатри гузариши таърих.
+
+    Ҳамон қоидаи ``_reservation``: пас аз пайдо шудани ``ShowingStatusHistory``
+    гузаришҳо МАҲЗ аз ҷадвали таърих ба timeline меоянд ва ``collect_showings``
+    ҳолати ҷориро дигар такрор намекунад (ниг. docstring-и он). Бинобар ин сатри
+    бе таърих гузошташуда воқеан ҳам набояд гузариш эълон кунад.
+    """
     start = extra.pop("scheduled_start", timezone.now() + timedelta(days=1))
-    return PropertyShowing.objects.create(
+    status = extra.pop("status", PropertyShowing.Status.SCHEDULED)
+    showing = PropertyShowing.objects.create(
         company=company,
         contact=contact or _contact(company),
         unit=unit or _unit(company),
         scheduled_start=start,
         scheduled_end=start + timedelta(hours=1),
+        status=status,
         created_by=actor,
         **extra,
     )
+    if status != PropertyShowing.Status.SCHEDULED:
+        ShowingStatusHistory.objects.create(
+            company=company,
+            showing=showing,
+            from_status=PropertyShowing.Status.SCHEDULED,
+            to_status=status,
+            source=CRMHistorySource.API,
+            changed_by=actor,
+        )
+    return showing
 
 
 def _reservation(company, *, contact=None, unit=None, actor=None, to_status=None):

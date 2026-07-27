@@ -139,6 +139,17 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "medium",
         "Тағйири марҳилаи deal",
     ),
+    # Убури талаботи марҳила: марҳиларо бе шарти иҷрошуда (масалан бе намоиши
+    # анҷомёфта) мегузаронад. Хатари БАЛАНД — маҳз ҳамин иҷозат имкон медиҳад,
+    # ки ҳисоботи қубур пешравии тасдиқнашударо нишон диҳад, бинобар ин он ба
+    # агент ва ҳатто ба ``sales_manager`` дода НАМЕШАВАД.
+    (
+        "crm_opportunity.override_stage_requirements",
+        "crm_opportunity",
+        "override_stage_requirements",
+        "high",
+        "Убури талаботи марҳилаи deal",
+    ),
     ("crm_opportunity.mark_won", "crm_opportunity", "mark_won", "high", "Хотимаи deal — бурд"),
     ("crm_opportunity.mark_lost", "crm_opportunity", "mark_lost", "high", "Хотимаи deal — бохт"),
     ("crm_opportunity.archive", "crm_opportunity", "archive", "high", "Бойгонии deal"),
@@ -367,6 +378,12 @@ _CRM_FULL = list(
     dict.fromkeys(
         [
             *_CRM_MANAGER,
+            # Убури талаботи марҳила ТАНҲО дар ин зина аст: ``sales_manager``
+            # (``_CRM_MANAGER``) онро нағз намегирад, зеро маҳз ӯ ҳар рӯз
+            # марҳиларо мекӯчонад ва «убури як бор»-и ӯ ба одат табдил меёфт.
+            # Дар ROLE_TEMPLATES ин зина ба ``director``/``sales_director``
+            # мерасад; ``owner`` бошад ҳамаи иҷозатҳоро дорад.
+            "crm_opportunity.override_stage_requirements",
             "crm_contact.archive",
             "crm_contact.restore",
             "crm_contact.view_sensitive",

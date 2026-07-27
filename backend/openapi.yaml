@@ -3745,6 +3745,527 @@ paths:
               schema:
                 $ref: '#/components/schemas/Opportunity'
           description: ''
+  /api/v1/crm/showings/:
+    get:
+      operationId: crm_showings_list
+      description: 'Намоиши объект: рӯйхат, сохтан, таҳрир ва ҳамаи гузаришҳои ҳолат.'
+      parameters:
+      - in: query
+        name: assigned_agent
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: scheduled_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: scheduled_before
+        schema:
+          type: string
+          format: date-time
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - confirmed
+          - no_show
+          - rescheduled
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `confirmed` - Confirmed
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `no_show` - No show
+          * `rescheduled` - Rescheduled
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: upcoming
+        schema:
+          type: boolean
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedShowingListList'
+          description: ''
+    post:
+      operationId: crm_showings_create
+      description: |-
+        Намоиши нав — ҳамеша дар ҳолати ``scheduled``.
+
+        Агар намоиш ба deal пайваст бошад, сатри ``UnitInterest``-и ХУДКОР
+        (``source="showing"``, ``interest_level="viewed"``) сохта мешавад —
+        ниг. ``services_showings.ensure_unit_interest``.
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShowingCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShowingCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShowingCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
+  /api/v1/crm/showings/{id}/:
+    get:
+      operationId: crm_showings_retrieve
+      description: 'Намоиши объект: рӯйхат, сохтан, таҳрир ва ҳамаи гузаришҳои ҳолат.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Showing'
+          description: ''
+    patch:
+      operationId: crm_showings_partial_update
+      description: |-
+        Навсозии оддӣ — ``status``/``outcome`` дар payload УМУМАН нестанд.
+
+        ``PUT`` қасдан вуҷуд надорад: навсозии пурра маънои «ҳамаи майдонҳоро
+        фиристед»-ро медод ва он майдонҳои танҳо аз action тағйирёбандаро ба
+        payload-и клиент мекашид.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShowingUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShowingUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShowingUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
+  /api/v1/crm/showings/{id}/allowed-actions/:
+    get:
+      operationId: crm_showings_allowed_actions_retrieve
+      description: Амалҳои имконпазир — frontend бояд МАҲЗ ҳаминро истифода барад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingAllowedActions'
+          description: ''
+  /api/v1/crm/showings/{id}/cancel/:
+    post:
+      operationId: crm_showings_cancel_create
+      description: Бекоркунии намоиш — ``reason`` ҲАТМист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelShowingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelShowingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelShowingRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
+  /api/v1/crm/showings/{id}/complete/:
+    post:
+      operationId: crm_showings_complete_create
+      description: Хотимаи намоиш — ``outcome`` ҲАТМист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteShowingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompleteShowingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompleteShowingRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
+  /api/v1/crm/showings/{id}/confirm/:
+    post:
+      operationId: crm_showings_confirm_create
+      description: Тасдиқи намоиш — мизоҷ омаданашро тасдиқ кард.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmShowingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmShowingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmShowingRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
+  /api/v1/crm/showings/{id}/history/:
+    get:
+      operationId: crm_showings_history_list
+      description: Таърихи append-only-и гузаришҳои намоиш.
+      parameters:
+      - in: query
+        name: assigned_agent
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: contact
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: created_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_before
+        schema:
+          type: string
+          format: date-time
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      - in: query
+        name: lead
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: opportunity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: scheduled_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: scheduled_before
+        schema:
+          type: string
+          format: date-time
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - confirmed
+          - no_show
+          - rescheduled
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `confirmed` - Confirmed
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `no_show` - No show
+          * `rescheduled` - Rescheduled
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: upcoming
+        schema:
+          type: boolean
+      tags:
+      - crm-showings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedShowingHistoryList'
+          description: ''
+  /api/v1/crm/showings/{id}/mark-no-show/:
+    post:
+      operationId: crm_showings_mark_no_show_create
+      description: Қайди «мизоҷ наомад» — ``reason`` ҲАТМист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoShowRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoShowRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoShowRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
+  /api/v1/crm/showings/{id}/reschedule/:
+    post:
+      operationId: crm_showings_reschedule_create
+      description: Азнавтаъинкунии вақт — ниг. ``services_showings.reschedule_target``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property showing.
+        required: true
+      tags:
+      - crm-showings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleShowingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RescheduleShowingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RescheduleShowingRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowingWithWarnings'
+          description: ''
   /api/v1/crm/timeline/:
     get:
       operationId: crm_timeline_list
@@ -10516,6 +11037,20 @@ components:
       required:
       - expected_version
       - reason
+    CancelShowingRequest:
+      type: object
+      description: Дархости бекоркунӣ — ``reason`` ҲАТМист.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     CategoryEnum:
       enum:
       - residential
@@ -10756,6 +11291,33 @@ components:
       required:
       - expected_version
       - outcome
+    CompleteShowingRequest:
+      type: object
+      description: |-
+        Дархости хотима — ``outcome`` ҲАТМист (``allow_blank=False``).
+
+        Талабот дар ҳарду қабат такрор мешавад: ин ҷо 400-и майдон, дар service
+        бошад ``validation_error``-и домен. Сабаб: service метавонад аз job ё import
+        низ даъват шавад, ки аз ин serializer намегузарад.
+      properties:
+        outcome:
+          type: string
+          minLength: 1
+          maxLength: 512
+        next_step:
+          type: string
+          default: ''
+          maxLength: 255
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - outcome
     CompleteUploadRequest:
       type: object
       properties:
@@ -10796,6 +11358,19 @@ components:
           type: integer
           minimum: 0
           nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+    ConfirmShowingRequest:
+      type: object
+      description: Дархости тасдиқ — сабаб ихтиёрӣ.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
         expected_version:
           type: integer
           minimum: 0
@@ -13315,6 +13890,20 @@ components:
       description: |-
         * `preview` - preview
         * `commit` - commit
+    NoShowRequest:
+      type: object
+      description: Дархости «мизоҷ наомад» — ``reason`` ҲАТМист.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     Note:
       type: object
       description: Намоиши пурраи ёддошт — матни пурра ТАНҲО дар ин ҷо.
@@ -14751,6 +15340,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Role'
+    PaginatedShowingHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShowingHistory'
+    PaginatedShowingListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShowingList'
     PaginatedTimelineEventList:
       type: object
       required:
@@ -15729,6 +16364,44 @@ components:
           items:
             type: string
             minLength: 1
+    PatchedShowingUpdateRequest:
+      type: object
+      description: |-
+        Дархости навсозии оддӣ — БЕ ``status`` ва БЕ ``outcome``.
+
+        Ҳеҷ майдони домен ``default`` НАДОРАД ва ин муҳим аст: ``PATCH``-и бо танҳо
+        ``meeting_location`` набояд вақти намоишро ба қимати пешфарз баргардонад.
+        Майдони нафиристодашуда умуман дар ``validated_data`` пайдо намешавад ва ба
+        service намерасад.
+      properties:
+        assigned_agent:
+          type: string
+          format: uuid
+          nullable: true
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        meeting_location:
+          type: string
+          maxLength: 255
+        customer_comment:
+          type: string
+          maxLength: 512
+        agent_comment:
+          type: string
+          maxLength: 512
+        next_step:
+          type: string
+          maxLength: 255
+        strict:
+          type: boolean
+          default: false
+        expected_version:
+          type: integer
+          minimum: 0
     PatchedUnitFeatureDefinitionWriteRequest:
       type: object
       description: |-
@@ -16818,6 +17491,30 @@ components:
       - expected_version
       - scheduled_end
       - scheduled_start
+    RescheduleShowingRequest:
+      type: object
+      description: Дархости азнавтаъинкунии вақт — ҳарду вақт ҲАТМианд.
+      properties:
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        strict:
+          type: boolean
+          default: false
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - scheduled_end
+      - scheduled_start
     Reservation:
       type: object
       description: Намоиши пурраи банд.
@@ -17362,6 +18059,481 @@ components:
         * `notice` - Notice
         * `warning` - Warning
         * `critical` - Critical
+    Showing:
+      type: object
+      description: Намоиши пурраи намоиш. Ҳама чиз read-only — навиштан аз service
+        меравад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        scheduled_start:
+          type: string
+          format: date-time
+          readOnly: true
+        scheduled_end:
+          type: string
+          format: date-time
+          readOnly: true
+        assigned_agent:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusA75Enum'
+          readOnly: true
+        meeting_location:
+          type: string
+          readOnly: true
+        customer_comment:
+          type: string
+          readOnly: true
+        agent_comment:
+          type: string
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+        next_step:
+          type: string
+          readOnly: true
+        reminder_sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - agent_comment
+      - assigned_agent
+      - contact
+      - created_at
+      - created_by
+      - customer_comment
+      - id
+      - lead
+      - meeting_location
+      - next_step
+      - opportunity
+      - outcome
+      - reminder_sent_at
+      - row_version
+      - scheduled_end
+      - scheduled_start
+      - status
+      - unit
+      - updated_at
+    ShowingAllowedActions:
+      type: object
+      description: Ҷавоби ``allowed-actions`` — манбаи ягонаи қоидаҳо барои frontend.
+      properties:
+        showing_id:
+          type: string
+        status:
+          type: string
+        row_version:
+          type: integer
+        actions:
+          type: array
+          items:
+            type: string
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedActionItem'
+        allowed_status_transitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShowingTransition'
+      required:
+      - actions
+      - allowed_actions
+      - allowed_status_transitions
+      - row_version
+      - showing_id
+      - status
+    ShowingCreateRequest:
+      type: object
+      description: |-
+        Дархости сохтани намоиш.
+
+        ``status`` НЕСТ: намоиш ҳамеша аз ``scheduled`` сар мешавад. ``outcome`` низ
+        нест — он танҳо аз ``complete`` мегузарад.
+
+        ``expected_version`` низ нест: сатр ҳанӯз вуҷуд надорад ва optimistic
+        locking чизе барои муқоиса надорад.
+      properties:
+        contact:
+          type: string
+          format: uuid
+        unit:
+          type: string
+          format: uuid
+        lead:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+        assigned_agent:
+          type: string
+          format: uuid
+          nullable: true
+        meeting_location:
+          type: string
+          default: ''
+          maxLength: 255
+        customer_comment:
+          type: string
+          default: ''
+          maxLength: 512
+        agent_comment:
+          type: string
+          default: ''
+          maxLength: 512
+        next_step:
+          type: string
+          default: ''
+          maxLength: 255
+        strict:
+          type: boolean
+          default: false
+        force:
+          type: boolean
+          default: false
+      required:
+      - contact
+      - scheduled_end
+      - scheduled_start
+      - unit
+    ShowingHistory:
+      type: object
+      description: Сатри таърихи append-only бо контексти пурраи аудит.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        showing:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceB43Enum'
+          readOnly: true
+        metadata:
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        version_before:
+          type: integer
+          readOnly: true
+          nullable: true
+        version_after:
+          type: integer
+          readOnly: true
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_role
+      - changed_by
+      - created_at
+      - from_status
+      - id
+      - metadata
+      - reason
+      - showing
+      - source
+      - to_status
+      - version_after
+      - version_before
+    ShowingList:
+      type: object
+      description: |-
+        Сатри рӯйхат — сабук, вале бо контексти барои ҷадвал ва тақвим зарурӣ.
+
+        ``unit_number``/``contact_name``/``project`` аз сатрҳои алоқаманд гирифта
+        мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
+        вагарна ҳар сатри саҳифа дархостҳои иловагӣ медод (N+1). Ҳудуди шумораи
+        дархост бо тест муҳофизат мешавад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        contact_name:
+          type: string
+          readOnly: true
+          default: ''
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusA75Enum'
+          readOnly: true
+        scheduled_start:
+          type: string
+          format: date-time
+          readOnly: true
+        scheduled_end:
+          type: string
+          format: date-time
+          readOnly: true
+        assigned_agent:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        meeting_location:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - assigned_agent
+      - contact
+      - contact_name
+      - created_at
+      - id
+      - lead
+      - meeting_location
+      - opportunity
+      - project
+      - row_version
+      - scheduled_end
+      - scheduled_start
+      - status
+      - unit
+      - unit_number
+    ShowingTransition:
+      type: object
+      description: Гузариши дастрас бо талаботи сабаб/натиҷа/вақт.
+      properties:
+        to_status:
+          type: string
+        requires_reason:
+          type: boolean
+        requires_outcome:
+          type: boolean
+        requires_schedule:
+          type: boolean
+      required:
+      - requires_outcome
+      - requires_reason
+      - requires_schedule
+      - to_status
+    ShowingWarning:
+      type: object
+      description: Огоҳии амал (иҷро шуд, вале бо шарт) — масалан бархӯрди ҷадвал.
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+    ShowingWithWarnings:
+      type: object
+      description: |-
+        Ҷавоби ҳар mutation — худи сатр + огоҳиҳо.
+
+        ``warnings`` ҳамеша ҳаст (ҳатто холӣ), то клиент маҷбур нашавад мавҷудияти
+        майдонро тафтиш кунад ва «огоҳии беэътибор»-ро аз даст надиҳад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        scheduled_start:
+          type: string
+          format: date-time
+          readOnly: true
+        scheduled_end:
+          type: string
+          format: date-time
+          readOnly: true
+        assigned_agent:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusA75Enum'
+          readOnly: true
+        meeting_location:
+          type: string
+          readOnly: true
+        customer_comment:
+          type: string
+          readOnly: true
+        agent_comment:
+          type: string
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+        next_step:
+          type: string
+          readOnly: true
+        reminder_sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShowingWarning'
+          readOnly: true
+      required:
+      - agent_comment
+      - assigned_agent
+      - contact
+      - created_at
+      - created_by
+      - customer_comment
+      - id
+      - lead
+      - meeting_location
+      - next_step
+      - opportunity
+      - outcome
+      - reminder_sent_at
+      - row_version
+      - scheduled_end
+      - scheduled_start
+      - status
+      - unit
+      - updated_at
+      - warnings
     SourceB43Enum:
       enum:
       - manual
@@ -17524,6 +18696,22 @@ components:
         * `completed` - Completed
         * `cancelled` - Cancelled
         * `missed` - Missed
+    StatusA75Enum:
+      enum:
+      - scheduled
+      - confirmed
+      - completed
+      - cancelled
+      - no_show
+      - rescheduled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `confirmed` - Confirmed
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+        * `no_show` - No show
+        * `rescheduled` - Rescheduled
     StatusFa9Enum:
       enum:
       - planned
