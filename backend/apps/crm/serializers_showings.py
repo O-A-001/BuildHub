@@ -21,7 +21,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.common.serializers import UserNameField
+from apps.common.serializers import AllowedActionItemSerializer, UserNameField
 from apps.properties.models import Unit
 
 from .models import CRMContact, Lead, Opportunity, PropertyShowing, ShowingStatusHistory
@@ -255,14 +255,6 @@ class ShowingWithWarningsSerializer(ShowingSerializer):
     class Meta(ShowingSerializer.Meta):
         fields = [*_SHOWING_READ_FIELDS, "warnings"]
         read_only_fields = fields
-
-
-class AllowedActionItemSerializer(serializers.Serializer):
-    """Як амали иҷозатдодашуда бо талаботи он."""
-
-    action = serializers.CharField()
-    requires_reason = serializers.BooleanField()
-    required_permission = serializers.CharField()
 
 
 class ShowingTransitionSerializer(serializers.Serializer):

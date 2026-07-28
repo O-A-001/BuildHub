@@ -24,6 +24,13 @@ class AuditEventListView(ListAPIView):
     ordering = ["-occurred_at"]
 
     def get_queryset(self):
+        # Ҳангоми тавлиди схема drf-spectacular view-ро бе request-и воқеӣ
+        # эҷод мекунад, бинобар ин ``request.company`` вуҷуд надорад. Дар ин
+        # ҳолат queryset-и холии ҳамон модел бармегардонем — рафтори runtime
+        # тағйир намеёбад, зеро парчам танҳо ҳангоми introspection гузошта
+        # мешавад.
+        if getattr(self, "swagger_fake_view", False):
+            return AuditEvent.objects.none()
         return AuditEvent.objects.filter(company=self.request.company)
 
     @extend_schema(tags=["audit"])

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Permission, Role
@@ -31,6 +32,8 @@ class RoleSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "is_system", "company", "created_at"]
 
+    # ``values_list("permission__code", flat=True)`` рӯйхати кодҳои сатрӣ медиҳад.
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_permissions(self, obj):
         return list(obj.role_permissions.values_list("permission__code", flat=True))
 

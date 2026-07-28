@@ -54,6 +54,21 @@ class UserNameField(serializers.CharField):
         return user_display_name(user)
 
 
+# Таърифи ЯГОНА. Пеш аз ин чор нусхаи АЙНАН якхела дар
+# ``crm.serializers_activities``, ``crm.serializers_showings``,
+# ``crm.serializers_interests`` ва ``reservations.serializers`` мавҷуд буданд;
+# drf-spectacular онҳоро ҳамчун чор компоненти ҳамноми ``AllowedActionItem``
+# мебинад ва огоҳии «components with identical names» медиҳад. Азбаски шакли
+# ҳар чор нусха айнан мутобиқ буд, муттаҳидкунӣ схемаро ТАҒЙИР НАМЕДИҲАД:
+# ҳамон як компонент бо ҳамон ном ва ҳамон майдонҳо боқӣ мемонад.
+class AllowedActionItemSerializer(serializers.Serializer):
+    """Як амали иҷозатдодашуда бо талаботи он."""
+
+    action = serializers.CharField()
+    requires_reason = serializers.BooleanField()
+    required_permission = serializers.CharField()
+
+
 class TenantPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
     """A PK related field scoped to ``request.company``.
 

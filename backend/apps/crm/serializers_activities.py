@@ -21,7 +21,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.common.serializers import UserNameField
+from apps.common.serializers import AllowedActionItemSerializer, UserNameField
 
 from . import services_activities, services_notes
 from .models import (
@@ -289,14 +289,6 @@ class ActivityHistorySerializer(serializers.ModelSerializer):
 
 
 # --- ҷавобҳои сохта (барои OpenAPI) ------------------------------------------
-class AllowedActionItemSerializer(serializers.Serializer):
-    """Як амали иҷозатдодашуда бо талаботи он."""
-
-    action = serializers.CharField()
-    requires_reason = serializers.BooleanField()
-    required_permission = serializers.CharField()
-
-
 class ActivityTransitionSerializer(serializers.Serializer):
     """Гузариши дастрас бо талаботи сабаб/натиҷа."""
 

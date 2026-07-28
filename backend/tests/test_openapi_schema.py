@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import re
 
 import pytest
 from django.core.management import call_command
@@ -71,7 +72,67 @@ def test_no_unable_to_guess_serializer_errors(schema_and_stderr):
     _schema, stderr = schema_and_stderr
     offending = [line for line in stderr.splitlines() if "unable to guess" in line]
     assert offending == [], "\n".join(offending)
-    assert "Errors:   0" in stderr, stderr
+    # drf-spectacular ҳар хаторо ҳамчун сатри алоҳида чоп мекунад ва хулосаро
+    # ТАНҲО ҳангоми мавҷуд будани ҳадди ақал як огоҳӣ/хато мебарорад. Ҳоло
+    # схема тоза тавлид мешавад, бинобар ин stderr метавонад холӣ бошад —
+    # санҷиш ба сатрҳои хато такя мекунад, на ба мавҷудияти хулоса.
+    errors = [line for line in stderr.splitlines() if ": Error " in line]
+    assert errors == [], "\n".join(errors)
+    if "Schema generation summary" in stderr:
+        assert "Errors:   0" in stderr, stderr
+
+
+def test_schema_generates_without_any_warning(schema_and_stderr):
+    """Схема бояд БЕ ягон огоҳӣ тавлид шавад.
+
+    drf-spectacular ҳангоми мавҷуд будани ҳадди ақал як огоҳӣ хулосаи
+    "Schema generation summary" мебарорад. Набудани он = 0 огоҳӣ. Ин тест
+    регрессияро мегирад: ҳар модели наве, ки маҷмӯи choice-и нав меорад, ё ҳар
+    ``SerializerMethodField``-и бе type hint дарҳол дида мешавад.
+    """
+    _schema, stderr = schema_and_stderr
+    offending = [line for line in stderr.splitlines() if "Warning" in line]
+    assert offending == [], "\n".join(offending)
+    assert "Warnings:" not in stderr, stderr
+
+
+def test_enum_components_have_meaningful_names(schema_and_stderr):
+    """Ҳеҷ компоненти enum набояд номи хэшдори тавлидшуда дошта бошад.
+
+    Ҳангоми бархӯрд drf-spectacular номи ``Status154Enum``-барин месозад — се
+    аломати hex пеш аз суффикси ``Enum``. Чунин ном барои client-и тавлидшуда
+    бемаъно ва ноустувор аст, бинобар ин мамнӯъ мешуморем.
+    """
+    schema, _stderr = schema_and_stderr
+    # ``prop_hash[:3].capitalize()`` -> як hex-и калон ва ду hex-и хурд.
+    hashed = re.compile(r"[0-9A-F][0-9a-f]{2}Enum$")
+    components = schema["components"]["schemas"]
+    offending = sorted(
+        name
+        for name, body in components.items()
+        if isinstance(body, dict) and "enum" in body and hashed.search(name)
+    )
+    assert offending == [], f"номҳои хэшдори enum: {offending}"
+
+
+def test_allowed_action_item_component_is_shared(schema_and_stderr):
+    """``AllowedActionItem`` бояд ЯГОНА компонент бошад ва ҳама ба он ишора кунанд.
+
+    Пештар чор синфи ҳамноми ҷудогона мавҷуд буд ва drf-spectacular огоҳии
+    "components with identical names" медод.
+    """
+    schema, _stderr = schema_and_stderr
+    components = schema["components"]["schemas"]
+    assert "AllowedActionItem" in components
+    duplicates = [
+        n for n in components if n.startswith("AllowedActionItem") and n != "AllowedActionItem"
+    ]
+    assert duplicates == [], duplicates
+    assert set(components["AllowedActionItem"]["properties"]) == {
+        "action",
+        "requires_reason",
+        "required_permission",
+    }
 
 
 def test_all_auth_endpoints_are_present_in_schema(schema_and_stderr):

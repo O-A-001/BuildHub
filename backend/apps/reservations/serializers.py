@@ -15,7 +15,11 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
+from apps.common.serializers import (
+    AllowedActionItemSerializer,
+    TenantPrimaryKeyRelatedField,
+    UserNameField,
+)
 from apps.crm.models import CRMContact, Lead, Opportunity
 from apps.properties.models import Unit
 
@@ -193,14 +197,6 @@ class ReservationStatusHistorySerializer(serializers.ModelSerializer):
 
 
 # --- ҷавобҳои сохта (барои OpenAPI) ------------------------------------------
-class AllowedActionItemSerializer(serializers.Serializer):
-    """Як амали иҷозатдодашуда бо талаботи он."""
-
-    action = serializers.CharField()
-    requires_reason = serializers.BooleanField()
-    required_permission = serializers.CharField()
-
-
 class AllowedActionsSerializer(serializers.Serializer):
     """Ҷавоби ``allowed-actions`` — сарчашмаи ягонаи қоидаҳо барои frontend."""
 

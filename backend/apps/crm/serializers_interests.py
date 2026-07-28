@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.common.serializers import AllowedActionItemSerializer
 from apps.properties.models import Unit
 
 from .models import (
@@ -238,14 +239,6 @@ class UnitInterestCreatedSerializer(serializers.Serializer):
 
     unit_interest = UnitInterestSerializer()
     warnings = UnitInterestWarningSerializer(many=True)
-
-
-class AllowedActionItemSerializer(serializers.Serializer):
-    """Як амали иҷозатдодашуда бо талаботи он."""
-
-    action = serializers.CharField()
-    requires_reason = serializers.BooleanField()
-    required_permission = serializers.CharField()
 
 
 class UnitInterestAllowedActionsSerializer(serializers.Serializer):
