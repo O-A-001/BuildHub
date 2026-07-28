@@ -27,6 +27,7 @@ import pytest
 from apps.common import exceptions as err
 from apps.crm import meta as crm_meta
 from apps.crm import services_dictionaries as services
+from apps.crm.attachment_models import CRMAttachmentType
 from apps.crm.models import (
     ActivityType,
     CRMActivity,
@@ -84,6 +85,7 @@ REQUIRED_ENUMS: dict[str, object] = {
     "PreferredLanguage": CRMContact.Language,
     "CRMHistorySource": CRMHistorySource,
     "LeadSourceType": LeadSource.SourceType,
+    "CRMAttachmentType": CRMAttachmentType,
 }
 
 #: Домени ҳолат -> синфи ҳолати он (барои ``/meta/statuses/``).

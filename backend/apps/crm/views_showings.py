@@ -78,10 +78,12 @@ class PropertyShowingViewSet(
 
     audit_entity = services.SHOWING_ENTITY
     # ``select_related`` барои serializer-и рӯйхат ҳатмист: он ``unit.number``,
-    # ``unit.project_id`` ва ``contact.display_name``-ро мехонад, бинобар ин бе
-    # он ҳар сатр дархости иловагӣ медод. Ҳудуд бо тест муҳофизат мешавад.
+    # ``unit.project_id``/``unit.project.name``, ``contact.display_name``,
+    # ``assigned_agent.full_name`` ва ``opportunity.title``-ро мехонад, бинобар
+    # ин бе он ҳар сатр дархости иловагӣ медод. ``unit__project`` маҳз барои
+    # ``project_name`` аст. Ҳудуд бо тест муҳофизат мешавад.
     queryset = PropertyShowing.objects.select_related(
-        "unit", "contact", "lead", "opportunity", "assigned_agent"
+        "unit", "unit__project", "contact", "lead", "opportunity", "assigned_agent"
     ).all()
     permission_classes = [HasPermission]
     throttle_classes = [CompanyScopedRateThrottle]

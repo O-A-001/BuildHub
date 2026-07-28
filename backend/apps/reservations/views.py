@@ -48,8 +48,16 @@ class ReservationViewSet(
 ):
     """Бандҳои объект: рӯйхат, банди нав, тасдиқ, дарозкунӣ, бекоркунӣ, озодкунӣ."""
 
+    # ``assigned_to`` барои ``agent_name``-и serializer-и рӯйхат аст: бе он ҳар
+    # сатри саҳифа дархости иловагӣ медод (N+1). Ҳудуд бо тест муҳофизат мешавад.
     queryset = Reservation.objects.select_related(
-        "unit", "unit__building", "unit__project", "contact", "lead", "opportunity"
+        "unit",
+        "unit__building",
+        "unit__project",
+        "contact",
+        "lead",
+        "opportunity",
+        "assigned_to",
     ).all()
     permission_classes = [HasPermission]
     throttle_classes = [CompanyScopedRateThrottle]

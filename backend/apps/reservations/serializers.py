@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
 from apps.crm.models import CRMContact, Lead, Opportunity
 from apps.properties.models import Unit
 
@@ -23,7 +23,19 @@ from .models import Reservation, ReservationStatusHistory
 
 
 class ReservationListSerializer(serializers.ModelSerializer):
-    """Сатри рӯйхат — сабук, бе snapshot-и пурраи нарх."""
+    """Сатри рӯйхат — сабук, бе snapshot-и пурраи нарх.
+
+    Майдонҳои ``*_name``/``*_number`` МАТНИ НАМОИШанд: бе онҳо ҷадвали frontend
+    ё UUID-и хом нишон медод, ё барои ҳар сатр дархости иловагӣ мефиристод
+    (N+1). Маълумот аллакай бор шудааст — queryset-и view ҳамаи ин relation-ҳоро
+    ``select_related`` мекунад, бинобар ин арзиши онҳо СИФР query аст.
+    ``default=""`` FK-и холиро ба сатри холӣ табдил медиҳад, на ба ``null``.
+    """
+
+    contact_name = serializers.CharField(source="contact.display_name", read_only=True, default="")
+    unit_number = serializers.CharField(source="unit.number", read_only=True, default="")
+    project_name = serializers.CharField(source="unit.project.name", read_only=True, default="")
+    agent_name = UserNameField(source="assigned_to")
 
     class Meta:
         model = Reservation
@@ -33,10 +45,14 @@ class ReservationListSerializer(serializers.ModelSerializer):
             "status",
             "reservation_type",
             "unit",
+            "unit_number",
+            "project_name",
             "contact",
+            "contact_name",
             "lead",
             "opportunity",
             "assigned_to",
+            "agent_name",
             "hold_started_at",
             "hold_expires_at",
             "confirmed_at",

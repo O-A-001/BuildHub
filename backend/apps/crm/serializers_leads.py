@@ -15,7 +15,7 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
 from apps.projects.models import Project
 from apps.properties.models import Unit, UnitType
 
@@ -121,24 +121,47 @@ _LEAD_READ_FIELDS = [
 
 
 class LeadListSerializer(serializers.ModelSerializer):
-    """Намуди сабук барои ҷадвал — матни дароз ва талаботи муфассал нест."""
+    """Намуди сабук барои ҷадвал — матни дароз ва талаботи муфассал нест.
+
+    Майдонҳои ``*_name`` танҳо НАМОИШӢанд ва ба қарордоди навишт дахл надоранд.
+    Бе онҳо ҷадвали frontend ё UUID-и хом нишон медод, ё барои ҳар сатр
+    дархости иловагӣ мефиристод (N+1). Ҳамаи манбаъҳо дар ``LeadViewSet``
+    ``select_related`` шудаанд, бинобар ин ин майдонҳо ЯГОН query-и иловагӣ
+    намеоранд — буҷети query бо тест муҳофизат мешавад.
+
+    ``status``/``priority``/``temperature`` қасдан код мемонанд: тарҷумаи онҳо
+    аз ``/crm/meta/enums/`` меояд, то матни намоиш дар ду ҷо такрор нашавад.
+    """
+
+    contact_name = serializers.CharField(source="contact.display_name", read_only=True, default="")
+    source_name = serializers.CharField(source="source.name", read_only=True, default="")
+    assigned_to_name = UserNameField(source="assigned_to")
+    team_name = serializers.CharField(source="team.name", read_only=True, default="")
+    preferred_project_name = serializers.CharField(
+        source="preferred_project.name", read_only=True, default=""
+    )
 
     class Meta:
         model = Lead
         fields = [
             "id",
             "contact",
+            "contact_name",
             "title",
             "source",
+            "source_name",
             "status",
             "priority",
             "temperature",
             "assigned_to",
+            "assigned_to_name",
             "team",
+            "team_name",
             "estimated_budget_min",
             "estimated_budget_max",
             "currency",
             "preferred_project",
+            "preferred_project_name",
             "next_follow_up_at",
             "score",
             "created_at",
@@ -380,25 +403,55 @@ _OPPORTUNITY_COMPUTED = ["weighted_value"]
 
 
 class OpportunityListSerializer(serializers.ModelSerializer):
+    """Сатри ҷадвали deal — ҳамон қоидаи ``LeadListSerializer``.
+
+    ``stage_code`` дар паҳлӯи ``stage_name`` меистад: ном матни озоди ширкат
+    аст ва тарҷума мешавад, вале мантиқи frontend (ранг, тартиб, шарти тугма)
+    бояд ба КОДи устувор такя кунад, на ба матни намоиш.
+    """
+
+    contact_name = serializers.CharField(source="contact.display_name", read_only=True, default="")
+    lead_title = serializers.CharField(source="lead.title", read_only=True, default="")
+    stage_name = serializers.CharField(source="stage.name", read_only=True, default="")
+    stage_code = serializers.CharField(source="stage.code", read_only=True, default="")
+    assigned_to_name = UserNameField(source="assigned_to")
+    sales_team_name = serializers.CharField(source="sales_team.name", read_only=True, default="")
+    primary_project_name = serializers.CharField(
+        source="primary_project.name", read_only=True, default=""
+    )
+    #: Маҳз ``Unit.number`` рақами объектро нигоҳ медорад (``code``/``label``
+    #: ихтиёрӣанд ва метавонанд холӣ бошанд).
+    primary_unit_number = serializers.CharField(
+        source="primary_unit.number", read_only=True, default=""
+    )
+
     class Meta:
         model = Opportunity
         fields = [
             "id",
             "lead",
+            "lead_title",
             "contact",
+            "contact_name",
             "title",
             "stage",
+            "stage_name",
+            "stage_code",
             "status",
             "priority",
             "assigned_to",
+            "assigned_to_name",
             "sales_team",
+            "sales_team_name",
             "estimated_value",
             "weighted_value",
             "probability_percent",
             "currency",
             "expected_close_date",
             "primary_project",
+            "primary_project_name",
             "primary_unit",
+            "primary_unit_number",
             "stage_entered_at",
             "created_at",
             "row_version",

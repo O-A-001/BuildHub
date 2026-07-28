@@ -71,23 +71,36 @@ class UnitInterestListSerializer(serializers.ModelSerializer):
     мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
     вагарна ҳар сатри саҳифа ду дархости иловагӣ медод (N+1). Ҳудуди шумораи
     дархост бо тест муҳофизат мешавад.
+
+    ``project`` UUID-и лоиҳа аст (барои филтр ва пайванд), ``project_name``
+    бошад МАТНИ намоиши ҳамон лоиҳа. ``lead_title``/``opportunity_title``
+    ``default=""`` доранд, зеро ҳарду FK nullable-анд ва ҷадвал набояд ``null``
+    гирад.
     """
 
     unit_number = serializers.CharField(source="unit.number", read_only=True)
     contact_name = serializers.CharField(source="contact.display_name", read_only=True)
     project = serializers.UUIDField(source="unit.project_id", read_only=True)
+    project_name = serializers.CharField(source="unit.project.name", read_only=True, default="")
+    lead_title = serializers.CharField(source="lead.title", read_only=True, default="")
+    opportunity_title = serializers.CharField(
+        source="opportunity.title", read_only=True, default=""
+    )
 
     class Meta:
         model = UnitInterest
         fields = [
             "id",
             "lead",
+            "lead_title",
             "opportunity",
+            "opportunity_title",
             "contact",
             "contact_name",
             "unit",
             "unit_number",
             "project",
+            "project_name",
             "interest_level",
             "source",
             "quoted_price",

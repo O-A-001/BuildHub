@@ -21,6 +21,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.common.serializers import UserNameField
 
 from . import services_activities, services_notes
 from .models import (
@@ -96,11 +97,24 @@ class ActivityListSerializer(serializers.ModelSerializer):
     мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
     вагарна ҳар сатри саҳифа дархостҳои иловагӣ медод (N+1). Ҳудуди шумораи
     дархост бо тест муҳофизат мешавад.
+
+    Майдонҳои ``*_name``/``*_title`` МАТНИ НАМОИШанд ва маҳз барои ҷадвал
+    ҳастанд: бе онҳо frontend ё UUID-и хом нишон медод, ё барои ҳар сатр
+    дархости иловагӣ мефиристод. Ҳамаи онҳо ``default=""`` доранд, то FK-и холӣ
+    ба ``null`` табдил нашавад ва клиент санҷиши иловагӣ талаб накунад.
     """
 
     is_overdue = serializers.SerializerMethodField()
     activity_type_code = serializers.CharField(source="activity_type.code", read_only=True)
+    activity_type_name = serializers.CharField(
+        source="activity_type.name", read_only=True, default=""
+    )
     contact_name = serializers.CharField(source="contact.display_name", read_only=True, default="")
+    assigned_to_name = UserNameField(source="assigned_to")
+    lead_title = serializers.CharField(source="lead.title", read_only=True, default="")
+    opportunity_title = serializers.CharField(
+        source="opportunity.title", read_only=True, default=""
+    )
 
     class Meta:
         model = CRMActivity
@@ -108,14 +122,18 @@ class ActivityListSerializer(serializers.ModelSerializer):
             "id",
             "activity_type",
             "activity_type_code",
+            "activity_type_name",
             "subject",
             "status",
             "priority",
             "assigned_to",
+            "assigned_to_name",
             "contact",
             "contact_name",
             "lead",
+            "lead_title",
             "opportunity",
+            "opportunity_title",
             "scheduled_start",
             "scheduled_end",
             "is_private",

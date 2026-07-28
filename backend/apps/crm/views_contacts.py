@@ -247,12 +247,19 @@ class CRMContactViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
     def duplicates(self, request, pk=None):
         """Контактҳои эҳтимолан такрории ҳамин контактро бармегардонад."""
         contact = self.get_object()
-        queryset = services.find_duplicates(
-            request.company,
-            phone=contact.primary_phone,
-            email=contact.email,
-            exclude_pk=contact.pk,
-        ).order_by("display_name")
+        # ``select_related`` ин ҷо ҳатмист: ин action ҳамон
+        # ``ContactListSerializer``-ро истифода мебарад, ки ``assigned_to_name``
+        # дорад — бе он ҳар сатри дубликат як query-и иловагӣ медод (N+1).
+        queryset = (
+            services.find_duplicates(
+                request.company,
+                phone=contact.primary_phone,
+                email=contact.email,
+                exclude_pk=contact.pk,
+            )
+            .select_related("assigned_to")
+            .order_by("display_name")
+        )
         page = self.paginate_queryset(queryset)
         serializer = ContactListSerializer(page, many=True, context=self.get_serializer_context())
         return self.get_paginated_response(serializer.data)
