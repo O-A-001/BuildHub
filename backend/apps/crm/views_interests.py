@@ -71,10 +71,14 @@ class UnitInterestViewSet(
     """Таваҷҷуҳ ба объект: рӯйхат, сохтан, таҳрир, объекти асосӣ, рад/барқарор."""
 
     audit_entity = services.UNIT_INTEREST_ENTITY
-    # ``select_related`` барои serializer-и рӯйхат ҳатмист: он ``unit.number`` ва
-    # ``contact.display_name``-ро мехонад, бинобар ин бе он ҳар сатр дархости
-    # иловагӣ медод. Ҳудуди шумораи дархост бо тест муҳофизат мешавад.
-    queryset = UnitInterest.objects.select_related("unit", "contact", "opportunity", "lead").all()
+    # ``select_related`` барои serializer-и рӯйхат ҳатмист: он ``unit.number``,
+    # ``unit.project.name``, ``contact.display_name``, ``lead.title`` ва
+    # ``opportunity.title``-ро мехонад, бинобар ин бе он ҳар сатр дархости
+    # иловагӣ медод. ``unit__project`` маҳз барои ``project_name`` аст. Ҳудуди
+    # шумораи дархост бо тест муҳофизат мешавад.
+    queryset = UnitInterest.objects.select_related(
+        "unit", "unit__project", "contact", "opportunity", "lead"
+    ).all()
     permission_classes = [HasPermission]
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = UNIT_INTEREST_THROTTLE_SCOPES

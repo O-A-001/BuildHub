@@ -475,7 +475,49 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": "/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
-    "ENUM_NAME_OVERRIDES": {},
+    # Номҳои МАЪНОДОР барои компонентҳои enum.
+    #
+    # Даҳҳо модел майдонҳои ҳамноми ``status``/``source``/``kind``/``target``
+    # доранд, вале маҷмӯи choice-ҳояшон гуногун аст. Бе ин ҷадвал
+    # drf-spectacular ба онҳо номи хэшдор мебахшад (``Status154Enum``,
+    # ``SourceB43Enum``…), ки дар ҳар client-и тавлидшуда бемаъно менамояд ва
+    # ҳангоми иловашавии модели нав БЕТАЪСИР ҳам нест — хэш ҷойивазкунӣ мекунад.
+    #
+    # Калид — номи ниҳоии компонент, қимат — роҳ ба ХУДИ маҷмӯи choice.
+    # drf-spectacular роҳро тавассути ``deep_import_string`` мекушояд ва
+    # ``.choices``-ро худаш мегирад, бинобар ин синф бе суффикс нишон дода
+    # мешавад. Мутобиқат бо хэши маҷмӯи choice муайян мешавад, на бо номи
+    # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
+    # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
+    "ENUM_NAME_OVERRIDES": {
+        # --- status ---------------------------------------------------------
+        "UnitStatusEnum": "apps.properties.models.Unit.Status",
+        "BuildingStatusEnum": "apps.properties.models.Building.Status",
+        "ProjectStatusEnum": "apps.projects.models.Project.Status",
+        "ConstructionStageStatusEnum": "apps.projects.models.ConstructionStage.Status",
+        "UnitImportJobStatusEnum": "apps.properties.models.ImportJob.Status",
+        "LeadStatusEnum": "apps.crm.models.Lead.Status",
+        "OpportunityStatusEnum": "apps.crm.models.Opportunity.Status",
+        "ActivityStatusEnum": "apps.crm.models.CRMActivity.Status",
+        "ShowingStatusEnum": "apps.crm.models.PropertyShowing.Status",
+        "ReservationStatusEnum": "apps.reservations.models.Reservation.Status",
+        "CRMImportJobStatusEnum": "apps.crm.import_models.CRMImportJob.Status",
+        # --- source ---------------------------------------------------------
+        "CRMHistorySourceEnum": "apps.crm.models.CRMHistorySource",
+        "UnitHistorySourceEnum": "apps.properties.models.HistorySource",
+        # --- kind / doc_type ------------------------------------------------
+        "UnitImportJobKindEnum": "apps.properties.models.ImportJob.Kind",
+        "UnitMediaKindEnum": "apps.properties.models.UnitMedia.Kind",
+        "AttachmentMediaKindEnum": "apps.properties.attachment_models.AttachmentMediaKind",
+        "UnitDocumentTypeEnum": "apps.properties.models.UnitDocument.DocType",
+        "AttachmentDocTypeEnum": "apps.properties.attachment_models.AttachmentDocType",
+        # --- target ---------------------------------------------------------
+        "CRMExportTargetEnum": "apps.crm.export_models.CRMExportJob.Target",
+        "CRMImportTargetEnum": "apps.crm.import_models.CRMImportTarget",
+        # --- сатрҳои дигар ---------------------------------------------------
+        "ContactLanguageEnum": "apps.crm.models.CRMContact.Language",
+        "OTPChannelEnum": "apps.authentication.serializers.OTP_CHANNEL_CHOICES",
+    },
 }
 
 # --- Logging (structured JSON) ---------------------------------------------

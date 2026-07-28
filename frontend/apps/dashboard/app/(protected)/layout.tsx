@@ -1,14 +1,37 @@
 "use client";
 
+// Қабати умумии ҳамаи саҳифаҳои ҳимояшуда: меню, интихоби забон ва баромад.
+//
+// *** ГЕЙТИ БАХШ ФУНКСИЯ АСТ, НА ЯК КОД ***
+// Аксари бахшҳо як иҷозати «view» доранд, вале CRM чунин нест: он аз даҳ домен
+// иборат аст ва ба саволи «оё корбар умуман ба CRM дастрасӣ дорад?» ТАНҲО
+// реестри `features/crm/navigation.ts` ҷавоб медиҳад (`hasAnyCrmPermission`).
+// Гейти `crm_contact.view`-и танҳо агенти фурӯшро, ки бо lead кор мекунад ва
+// тамосро намебинад, аз ТАМОМИ бахш маҳрум мекард — ҳол он ки саҳифаҳои дохилӣ
+// барояш кушодаанд.
+//
+// *** ЗАБОНҲО АЗ `LOCALES` МЕОЯНД ***
+// Рӯйхати дастӣ як забонро фаромӯш мекунад ва тарҷумаҳои тайёр барои корбар
+// дастнорас мемонанд. Ин ҷо ҳамон рӯйхатест, ки худи пакети i18n эълон
+// мекунад — забони нав худ ба худ тугма мегирад.
+
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { LOCALES } from "@buildhub/i18n";
 import { useLocale } from "../locale";
+import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
+
+interface NavItem {
+  href: string;
+  label: string;
+  visible: boolean;
+}
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { me, loading, companyId, logout, hasPermission } = useAuth();
-  const { t, setLocale } = useLocale();
+  const { t, locale, setLocale } = useLocale();
   const router = useRouter();
 
   useEffect(() => {
@@ -19,31 +42,57 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   if (loading || !me || !companyId) return <div className="center">{t("common.loading")}</div>;
 
-  const nav: Array<[string, string, string | null]> = [
-    ["/dashboard", t("nav.dashboard"), null],
-    ["/projects", t("nav.projects"), "project.view"],
-    ["/inventory", t("nav.inventory"), "unit.view"],
-    ["/members", t("nav.members"), "membership.view"],
-    ["/branches", t("nav.branches"), "branch.view"],
-    ["/audit", t("nav.audit"), "audit.view"],
+  const nav: readonly NavItem[] = [
+    { href: "/dashboard", label: t("nav.dashboard"), visible: true },
+    { href: "/projects", label: t("nav.projects"), visible: hasPermission("project.view") },
+    { href: "/inventory", label: t("nav.inventory"), visible: hasPermission("unit.view") },
+    {
+      href: CRM_HOME_HREF,
+      label: t("crm.navigation.crm"),
+      visible: hasAnyCrmPermission(hasPermission),
+    },
+    { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
+    { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },
+    { href: "/audit", label: t("nav.audit"), visible: hasPermission("audit.view") },
   ];
 
   return (
     <div>
       <nav className="nav">
-        <strong>BuildHub</strong>
-        {nav.map(([href, label, perm]) =>
-          !perm || hasPermission(perm) ? (
-            <Link key={href} href={href}>
-              {label}
+        <strong>{t("app.title")}</strong>
+        {nav.map((item) =>
+          item.visible ? (
+            <Link key={item.href} href={item.href}>
+              {item.label}
             </Link>
           ) : null
         )}
         <span style={{ marginLeft: "auto" }} />
-        <button className="muted" onClick={() => setLocale("tg")}>TJ</button>
-        <button className="muted" onClick={() => setLocale("ru")}>RU</button>
+        <div className="row" role="group" aria-label={t("nav.language")}>
+          {LOCALES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              className="muted"
+              // Забони ҷорӣ бо `aria-pressed` эълон мешавад: ранг ягона манбаи
+              // маъно набошад, вагарна корбари screen reader намедонад, ки
+              // ҳозир кадом забон фаъол аст.
+              aria-pressed={code === locale}
+              onClick={() => setLocale(code)}
+            >
+              {t(`locale.${code}`)}
+            </button>
+          ))}
+        </div>
         <span className="muted">{me.user.email}</span>
-        <button className="muted" onClick={() => { void logout(); router.replace("/login"); }}>
+        <button
+          type="button"
+          className="muted"
+          onClick={() => {
+            void logout();
+            router.replace("/login");
+          }}
+        >
           {t("auth.logout")}
         </button>
       </nav>

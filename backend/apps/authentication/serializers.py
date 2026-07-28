@@ -6,6 +6,12 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import UserSerializer
 
+#: Каналҳои имконпазири OTP. Ба сатри алоҳида бароварда шудааст, то
+#: ``SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"]`` ба ҳамин маҷмӯи АЙНАН як
+#: choice ишора карда тавонад ва компоненти enum номи маънодор гирад
+#: (``OTPChannelEnum`` ба ҷои ``Channel91eEnum``). Қиматҳо бетағйиранд.
+OTP_CHANNEL_CHOICES = ["sms", "email"]
+
 
 class LoginSerializer(serializers.Serializer):
     identifier = serializers.CharField(help_text="email ё телефон")
@@ -38,7 +44,7 @@ class OTPRequestSerializer(serializers.Serializer):
     purpose = serializers.ChoiceField(
         choices=["login", "phone_verification", "password_reset", "invitation"]
     )
-    channel = serializers.ChoiceField(choices=["sms", "email"], default="sms")
+    channel = serializers.ChoiceField(choices=OTP_CHANNEL_CHOICES, default="sms")
     target = serializers.CharField()
 
 

@@ -46,6 +46,23 @@ paths:
       operationId: audit_events_list
       description: Read-only, company-scoped audit log. There is no create/update/delete.
       parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+      - in: query
+        name: actor
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category
+        schema:
+          type: string
+      - in: query
+        name: entity_type
+        schema:
+          type: string
       - name: ordering
         required: false
         in: query
@@ -64,6 +81,20 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: severity
+        schema:
+          type: string
+          enum:
+          - critical
+          - info
+          - notice
+          - warning
+        description: |-
+          * `info` - Info
+          * `notice` - Notice
+          * `warning` - Warning
+          * `critical` - Critical
       tags:
       - audit
       security:
@@ -11624,7 +11655,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status9d5Enum'
+          - $ref: '#/components/schemas/ActivityStatusEnum'
           readOnly: true
         priority:
           allOf:
@@ -11876,7 +11907,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -11922,6 +11953,11 @@ components:
         мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
         вагарна ҳар сатри саҳифа дархостҳои иловагӣ медод (N+1). Ҳудуди шумораи
         дархост бо тест муҳофизат мешавад.
+
+        Майдонҳои ``*_name``/``*_title`` МАТНИ НАМОИШанд ва маҳз барои ҷадвал
+        ҳастанд: бе онҳо frontend ё UUID-и хом нишон медод, ё барои ҳар сатр
+        дархости иловагӣ мефиристод. Ҳамаи онҳо ``default=""`` доранд, то FK-и холӣ
+        ба ``null`` табдил нашавад ва клиент санҷиши иловагӣ талаб накунад.
       properties:
         id:
           type: string
@@ -11934,12 +11970,16 @@ components:
         activity_type_code:
           type: string
           readOnly: true
+        activity_type_name:
+          type: string
+          readOnly: true
+          default: ''
         subject:
           type: string
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status9d5Enum'
+          - $ref: '#/components/schemas/ActivityStatusEnum'
           readOnly: true
         priority:
           allOf:
@@ -11950,6 +11990,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        assigned_to_name:
+          type: string
+          readOnly: true
+          default: ''
         contact:
           type: string
           format: uuid
@@ -11964,11 +12008,19 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        lead_title:
+          type: string
+          readOnly: true
+          default: ''
         opportunity:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        opportunity_title:
+          type: string
+          readOnly: true
+          default: ''
         scheduled_start:
           type: string
           format: date-time
@@ -11995,7 +12047,9 @@ components:
       required:
       - activity_type
       - activity_type_code
+      - activity_type_name
       - assigned_to
+      - assigned_to_name
       - contact
       - contact_name
       - created_at
@@ -12003,13 +12057,29 @@ components:
       - is_overdue
       - is_private
       - lead
+      - lead_title
       - opportunity
+      - opportunity_title
       - priority
       - row_version
       - scheduled_end
       - scheduled_start
       - status
       - subject
+    ActivityStatusEnum:
+      enum:
+      - planned
+      - in_progress
+      - completed
+      - cancelled
+      - missed
+      type: string
+      description: |-
+        * `planned` - Planned
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+        * `missed` - Missed
     ActivityTransition:
       type: object
       description: Гузариши дастрас бо талаботи сабаб/натиҷа.
@@ -12620,6 +12690,52 @@ components:
       required:
       - assigned_to
       - expected_version
+    AttachmentDocTypeEnum:
+      enum:
+      - project_plan
+      - building_permit
+      - cadastral
+      - technical_passport
+      - floor_plan
+      - contract_template
+      - sales_brochure
+      - certificate
+      - legal
+      - other
+      type: string
+      description: |-
+        * `project_plan` - Project plan
+        * `building_permit` - Building permit
+        * `cadastral` - Cadastral
+        * `technical_passport` - Technical passport
+        * `floor_plan` - Floor plan
+        * `contract_template` - Contract template
+        * `sales_brochure` - Sales brochure
+        * `certificate` - Certificate
+        * `legal` - Legal
+        * `other` - Other
+    AttachmentMediaKindEnum:
+      enum:
+      - cover
+      - gallery
+      - rendering
+      - floor_plan
+      - master_plan
+      - construction_photo
+      - video
+      - panorama
+      - other
+      type: string
+      description: |-
+        * `cover` - Cover
+        * `gallery` - Gallery
+        * `rendering` - Rendering
+        * `floor_plan` - Floor plan
+        * `master_plan` - Master plan
+        * `construction_photo` - Construction photo
+        * `video` - Video
+        * `panorama` - Panorama
+        * `other` - Other
     AttachmentTypeEnum:
       enum:
       - identity_reference
@@ -12949,7 +13065,7 @@ components:
           type: string
         status:
           allOf:
-          - $ref: '#/components/schemas/Status19cEnum'
+          - $ref: '#/components/schemas/BuildingStatusEnum'
           readOnly: true
         construction_type:
           oneOf:
@@ -13063,7 +13179,7 @@ components:
           readOnly: true
         doc_type:
           allOf:
-          - $ref: '#/components/schemas/DocTypeC88Enum'
+          - $ref: '#/components/schemas/AttachmentDocTypeEnum'
           readOnly: true
         title:
           type: string
@@ -13116,7 +13232,7 @@ components:
           type: string
           format: uuid
         doc_type:
-          $ref: '#/components/schemas/DocTypeC88Enum'
+          $ref: '#/components/schemas/AttachmentDocTypeEnum'
         title:
           type: string
           maxLength: 255
@@ -13135,7 +13251,7 @@ components:
           type: string
           format: uuid
         doc_type:
-          $ref: '#/components/schemas/DocTypeC88Enum'
+          $ref: '#/components/schemas/AttachmentDocTypeEnum'
         title:
           type: string
           maxLength: 255
@@ -13166,7 +13282,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status19cEnum'
+          - $ref: '#/components/schemas/BuildingStatusEnum'
           readOnly: true
         construction_type:
           allOf:
@@ -13230,7 +13346,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindD45Enum'
+          - $ref: '#/components/schemas/AttachmentMediaKindEnum'
           readOnly: true
         title:
           type: string
@@ -13291,7 +13407,7 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/KindD45Enum'
+          $ref: '#/components/schemas/AttachmentMediaKindEnum'
         title:
           type: string
           maxLength: 255
@@ -13318,7 +13434,7 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/KindD45Enum'
+          $ref: '#/components/schemas/AttachmentMediaKindEnum'
         title:
           type: string
           maxLength: 255
@@ -13335,6 +13451,26 @@ components:
       required:
       - building
       - file
+    BuildingStatusEnum:
+      enum:
+      - draft
+      - planned
+      - under_construction
+      - completed
+      - commissioned
+      - paused
+      - archived
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `planned` - Planned
+        * `under_construction` - Under construction
+        * `completed` - Completed
+        * `commissioned` - Commissioned
+        * `paused` - Paused
+        * `archived` - Archived
+        * `cancelled` - Cancelled
     BuildingWrite:
       type: object
       properties:
@@ -13774,7 +13910,7 @@ components:
           readOnly: true
         target:
           allOf:
-          - $ref: '#/components/schemas/Target45fEnum'
+          - $ref: '#/components/schemas/CRMExportTargetEnum'
           readOnly: true
         format:
           allOf:
@@ -13846,7 +13982,7 @@ components:
       description: 'Дархости содироти нав: target + format + филтрҳои домен.'
       properties:
         target:
-          $ref: '#/components/schemas/Target45fEnum'
+          $ref: '#/components/schemas/CRMExportTargetEnum'
         format:
           allOf:
           - $ref: '#/components/schemas/FormatEnum'
@@ -13868,6 +14004,42 @@ components:
         * `completed` - Completed
         * `failed` - Failed
         * `expired` - Expired
+    CRMExportTargetEnum:
+      enum:
+      - contacts
+      - leads
+      - opportunities
+      - activities
+      - showings
+      - reservations
+      type: string
+      description: |-
+        * `contacts` - Contacts
+        * `leads` - Leads
+        * `opportunities` - Opportunities
+        * `activities` - Activities
+        * `showings` - Showings
+        * `reservations` - Reservations
+    CRMHistorySourceEnum:
+      enum:
+      - manual
+      - api
+      - import
+      - automation
+      - bulk_update
+      - conversion
+      - showing
+      - system
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `api` - API
+        * `import` - Import
+        * `automation` - Automation
+        * `bulk_update` - Bulk update
+        * `conversion` - Conversion
+        * `showing` - Showing
+        * `system` - System
     CRMImportCancelRequest:
       type: object
       description: 'Payload-и cancel: сабаби ихтиёрӣ.'
@@ -13907,11 +14079,11 @@ components:
           readOnly: true
         target:
           allOf:
-          - $ref: '#/components/schemas/TargetE7fEnum'
+          - $ref: '#/components/schemas/CRMImportTargetEnum'
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusFf7Enum'
+          - $ref: '#/components/schemas/CRMImportJobStatusEnum'
           readOnly: true
         original_filename:
           type: string
@@ -14007,11 +14179,11 @@ components:
           readOnly: true
         target:
           allOf:
-          - $ref: '#/components/schemas/TargetE7fEnum'
+          - $ref: '#/components/schemas/CRMImportTargetEnum'
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusFf7Enum'
+          - $ref: '#/components/schemas/CRMImportJobStatusEnum'
           readOnly: true
         original_filename:
           type: string
@@ -14094,12 +14266,42 @@ components:
       - target
       - total_rows
       - updated
+    CRMImportJobStatusEnum:
+      enum:
+      - uploaded
+      - validating
+      - ready
+      - processing
+      - completed
+      - completed_with_errors
+      - failed
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `uploaded` - Uploaded
+        * `validating` - Validating
+        * `ready` - Ready
+        * `processing` - Processing
+        * `completed` - Completed
+        * `completed_with_errors` - Completed with errors
+        * `failed` - Failed
+        * `cancelled` - Cancelled
+        * `expired` - Expired
     CRMImportPreviewRequest:
       type: object
       description: 'Payload-и ихтиёрии preview: mapping-и озмоишӣ барои таҳлили дубликат.'
       properties:
         column_mapping:
           nullable: true
+    CRMImportTargetEnum:
+      enum:
+      - contacts
+      - leads
+      type: string
+      description: |-
+        * `contacts` - Contacts
+        * `leads` - Leads
     CRMImportUploadRequest:
       type: object
       description: 'Payload-и сохтани job: файл + target.'
@@ -14108,7 +14310,7 @@ components:
           type: string
           format: binary
         target:
-          $ref: '#/components/schemas/TargetE7fEnum'
+          $ref: '#/components/schemas/CRMImportTargetEnum'
       required:
       - file
       - target
@@ -14163,7 +14365,7 @@ components:
       description: '``expected_version`` ҳатмист — optimistic locking.'
       properties:
         to_status:
-          $ref: '#/components/schemas/ToStatus5f5Enum'
+          $ref: '#/components/schemas/LeadStatusEnum'
         reason:
           type: string
           default: ''
@@ -14252,7 +14454,7 @@ components:
         locking).
       properties:
         to_status:
-          $ref: '#/components/schemas/StatusesEnum'
+          $ref: '#/components/schemas/UnitStatusEnum'
         reason:
           type: string
           default: ''
@@ -14262,14 +14464,6 @@ components:
       required:
       - expected_version
       - to_status
-    Channel91eEnum:
-      enum:
-      - sms
-      - email
-      type: string
-      description: |-
-        * `sms` - sms
-        * `email` - email
     CodeEnum:
       enum:
       - call
@@ -14532,7 +14726,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         status:
-          $ref: '#/components/schemas/StatusFa9Enum'
+          $ref: '#/components/schemas/ConstructionStageStatusEnum'
         responsible_user:
           type: string
           format: uuid
@@ -14555,6 +14749,20 @@ components:
       - project
       - row_version
       - updated_at
+    ConstructionStageStatusEnum:
+      enum:
+      - planned
+      - in_progress
+      - completed
+      - delayed
+      - cancelled
+      type: string
+      description: |-
+        * `planned` - Planned
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `delayed` - Delayed
+        * `cancelled` - Cancelled
     ConstructionStageWrite:
       type: object
       properties:
@@ -14600,7 +14808,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         status:
-          $ref: '#/components/schemas/StatusFa9Enum'
+          $ref: '#/components/schemas/ConstructionStageStatusEnum'
         responsible_user:
           type: string
           format: uuid
@@ -14665,7 +14873,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         status:
-          $ref: '#/components/schemas/StatusFa9Enum'
+          $ref: '#/components/schemas/ConstructionStageStatusEnum'
         responsible_user:
           type: string
           format: uuid
@@ -14745,7 +14953,7 @@ components:
           readOnly: true
         preferred_language:
           allOf:
-          - $ref: '#/components/schemas/PreferredLanguage114Enum'
+          - $ref: '#/components/schemas/ContactLanguageEnum'
           readOnly: true
         country:
           type: string
@@ -14876,9 +15084,24 @@ components:
       - tax_id
       - updated_at
       - updated_by
+    ContactLanguageEnum:
+      enum:
+      - tg
+      - ru
+      - en
+      type: string
+      description: |-
+        * `tg` - Tajik
+        * `ru` - Russian
+        * `en` - English
     ContactList:
       type: object
-      description: Рӯйхати контактҳо — ҳамеша бо маълумоти ҳассоси ниқобшуда.
+      description: |-
+        Рӯйхати контактҳо — ҳамеша бо маълумоти ҳассоси ниқобшуда.
+
+        ``assigned_to_name`` танҳо намоишист ва маълумоти ҳассос НЕСТ: он номи
+        ходими ширкат аст, на маълумоти муштарӣ, бинобар ин ба қоидаи ниқобкунӣ
+        дахл надорад. Он аз сатри ``select_related("assigned_to")`` хонда мешавад.
       properties:
         id:
           type: string
@@ -14908,7 +15131,7 @@ components:
           readOnly: true
         preferred_language:
           allOf:
-          - $ref: '#/components/schemas/PreferredLanguage114Enum'
+          - $ref: '#/components/schemas/ContactLanguageEnum'
           readOnly: true
         country:
           type: string
@@ -14924,6 +15147,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        assigned_to_name:
+          type: string
+          readOnly: true
+          default: ''
         is_vip:
           type: boolean
           readOnly: true
@@ -14952,6 +15179,7 @@ components:
       required:
       - archived_at
       - assigned_to
+      - assigned_to_name
       - city
       - contact_type
       - country
@@ -15069,7 +15297,7 @@ components:
           format: email
           maxLength: 254
         preferred_language:
-          $ref: '#/components/schemas/PreferredLanguage114Enum'
+          $ref: '#/components/schemas/ContactLanguageEnum'
         country:
           type: string
           maxLength: 100
@@ -15163,7 +15391,7 @@ components:
           format: email
           maxLength: 254
         preferred_language:
-          $ref: '#/components/schemas/PreferredLanguage114Enum'
+          $ref: '#/components/schemas/ContactLanguageEnum'
         country:
           type: string
           maxLength: 100
@@ -15462,46 +15690,6 @@ components:
         * `none` - None
         * `percent` - Percent
         * `fixed` - Fixed amount
-    DocType3c3Enum:
-      enum:
-      - contract
-      - plan
-      - passport
-      - certificate
-      - legal
-      - other
-      type: string
-      description: |-
-        * `contract` - Contract
-        * `plan` - Plan
-        * `passport` - Passport
-        * `certificate` - Certificate
-        * `legal` - Legal
-        * `other` - Other
-    DocTypeC88Enum:
-      enum:
-      - project_plan
-      - building_permit
-      - cadastral
-      - technical_passport
-      - floor_plan
-      - contract_template
-      - sales_brochure
-      - certificate
-      - legal
-      - other
-      type: string
-      description: |-
-        * `project_plan` - Project plan
-        * `building_permit` - Building permit
-        * `cadastral` - Cadastral
-        * `technical_passport` - Technical passport
-        * `floor_plan` - Floor plan
-        * `contract_template` - Contract template
-        * `sales_brochure` - Sales brochure
-        * `certificate` - Certificate
-        * `legal` - Legal
-        * `other` - Other
     DuplicateStrategyEnum:
       enum:
       - skip
@@ -16051,7 +16239,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/Kind2a2Enum'
+          - $ref: '#/components/schemas/UnitImportJobKindEnum'
           readOnly: true
         project:
           type: string
@@ -16068,7 +16256,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status154Enum'
+          - $ref: '#/components/schemas/UnitImportJobStatusEnum'
           readOnly: true
         total_rows:
           type: integer
@@ -16135,7 +16323,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/Kind2a2Enum'
+          - $ref: '#/components/schemas/UnitImportJobKindEnum'
           readOnly: true
         project:
           type: string
@@ -16152,7 +16340,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status154Enum'
+          - $ref: '#/components/schemas/UnitImportJobStatusEnum'
           readOnly: true
         total_rows:
           type: integer
@@ -16314,49 +16502,6 @@ components:
           maximum: 720
           minimum: 1
           default: 72
-    Kind2a2Enum:
-      enum:
-      - units
-      type: string
-      description: '* `units` - Units'
-    Kind42bEnum:
-      enum:
-      - photo
-      - render
-      - floorplan
-      - panorama
-      - video
-      - other
-      type: string
-      description: |-
-        * `photo` - Photo
-        * `render` - Render
-        * `floorplan` - Floor plan
-        * `panorama` - Panorama
-        * `video` - Video
-        * `other` - Other
-    KindD45Enum:
-      enum:
-      - cover
-      - gallery
-      - rendering
-      - floor_plan
-      - master_plan
-      - construction_photo
-      - video
-      - panorama
-      - other
-      type: string
-      description: |-
-        * `cover` - Cover
-        * `gallery` - Gallery
-        * `rendering` - Rendering
-        * `floor_plan` - Floor plan
-        * `master_plan` - Master plan
-        * `construction_photo` - Construction photo
-        * `video` - Video
-        * `panorama` - Panorama
-        * `other` - Other
     Lead:
       type: object
       properties:
@@ -16382,7 +16527,7 @@ components:
           maxLength: 128
         status:
           allOf:
-          - $ref: '#/components/schemas/Status5f5Enum'
+          - $ref: '#/components/schemas/LeadStatusEnum'
           readOnly: true
         priority:
           $ref: '#/components/schemas/PriorityEnum'
@@ -16549,7 +16694,17 @@ components:
       - updated_by
     LeadList:
       type: object
-      description: Намуди сабук барои ҷадвал — матни дароз ва талаботи муфассал нест.
+      description: |-
+        Намуди сабук барои ҷадвал — матни дароз ва талаботи муфассал нест.
+
+        Майдонҳои ``*_name`` танҳо НАМОИШӢанд ва ба қарордоди навишт дахл надоранд.
+        Бе онҳо ҷадвали frontend ё UUID-и хом нишон медод, ё барои ҳар сатр
+        дархости иловагӣ мефиристод (N+1). Ҳамаи манбаъҳо дар ``LeadViewSet``
+        ``select_related`` шудаанд, бинобар ин ин майдонҳо ЯГОН query-и иловагӣ
+        намеоранд — буҷети query бо тест муҳофизат мешавад.
+
+        ``status``/``priority``/``temperature`` қасдан код мемонанд: тарҷумаи онҳо
+        аз ``/crm/meta/enums/`` меояд, то матни намоиш дар ду ҷо такрор нашавад.
       properties:
         id:
           type: string
@@ -16559,6 +16714,10 @@ components:
           type: string
           format: uuid
           readOnly: true
+        contact_name:
+          type: string
+          readOnly: true
+          default: ''
         title:
           type: string
           readOnly: true
@@ -16567,9 +16726,13 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        source_name:
+          type: string
+          readOnly: true
+          default: ''
         status:
           allOf:
-          - $ref: '#/components/schemas/Status5f5Enum'
+          - $ref: '#/components/schemas/LeadStatusEnum'
           readOnly: true
         priority:
           allOf:
@@ -16584,11 +16747,19 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        assigned_to_name:
+          type: string
+          readOnly: true
+          default: ''
         team:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        team_name:
+          type: string
+          readOnly: true
+          default: ''
         estimated_budget_min:
           type: string
           format: decimal
@@ -16609,6 +16780,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        preferred_project_name:
+          type: string
+          readOnly: true
+          default: ''
         next_follow_up_at:
           type: string
           format: date-time
@@ -16626,7 +16801,9 @@ components:
           readOnly: true
       required:
       - assigned_to
+      - assigned_to_name
       - contact
+      - contact_name
       - created_at
       - currency
       - estimated_budget_max
@@ -16634,12 +16811,15 @@ components:
       - id
       - next_follow_up_at
       - preferred_project
+      - preferred_project_name
       - priority
       - row_version
       - score
       - source
+      - source_name
       - status
       - team
+      - team_name
       - temperature
       - title
     LeadSource:
@@ -16769,6 +16949,26 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         source_type:
           $ref: '#/components/schemas/SourceTypeEnum'
+    LeadStatusEnum:
+      enum:
+      - new
+      - assigned
+      - contacted
+      - qualified
+      - unqualified
+      - converted
+      - lost
+      - archived
+      type: string
+      description: |-
+        * `new` - New
+        * `assigned` - Assigned
+        * `contacted` - Contacted
+        * `qualified` - Qualified
+        * `unqualified` - Unqualified
+        * `converted` - Converted
+        * `lost` - Lost
+        * `archived` - Archived
     LeadStatusHistory:
       type: object
       properties:
@@ -16791,7 +16991,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -17321,7 +17521,7 @@ components:
         statuses:
           type: array
           items:
-            $ref: '#/components/schemas/StatusesEnum'
+            $ref: '#/components/schemas/UnitStatusEnum'
           nullable: true
           maxItems: 9
         limit:
@@ -17429,7 +17629,8 @@ components:
           format: uuid
           readOnly: true
         user:
-          type: string
+          allOf:
+          - $ref: '#/components/schemas/MembershipUser'
           readOnly: true
         branch:
           type: string
@@ -17444,7 +17645,9 @@ components:
           type: string
           readOnly: true
         roles:
-          type: string
+          type: array
+          items:
+            type: string
           readOnly: true
         joined_at:
           type: string
@@ -17484,6 +17687,21 @@ components:
         * `suspended` - Suspended
         * `left` - Left
         * `revoked` - Revoked
+    MembershipUser:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+      required:
+      - email
+      - full_name
+      - id
     ModeEnum:
       enum:
       - preview
@@ -17796,6 +18014,14 @@ components:
     NullEnum:
       enum:
       - null
+    OTPChannelEnum:
+      enum:
+      - sms
+      - email
+      type: string
+      description: |-
+        * `sms` - sms
+        * `email` - email
     OTPRequestRequest:
       type: object
       properties:
@@ -17803,7 +18029,7 @@ components:
           $ref: '#/components/schemas/PurposeEnum'
         channel:
           allOf:
-          - $ref: '#/components/schemas/Channel91eEnum'
+          - $ref: '#/components/schemas/OTPChannelEnum'
           default: sms
         target:
           type: string
@@ -17830,7 +18056,7 @@ components:
           $ref: '#/components/schemas/PurposeEnum'
         channel:
           allOf:
-          - $ref: '#/components/schemas/Channel91eEnum'
+          - $ref: '#/components/schemas/OTPChannelEnum'
           default: sms
         target:
           type: string
@@ -17866,7 +18092,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status7e8Enum'
+          - $ref: '#/components/schemas/OpportunityStatusEnum'
           readOnly: true
         priority:
           $ref: '#/components/schemas/PriorityEnum'
@@ -18005,6 +18231,12 @@ components:
       - won_at
     OpportunityList:
       type: object
+      description: |-
+        Сатри ҷадвали deal — ҳамон қоидаи ``LeadListSerializer``.
+
+        ``stage_code`` дар паҳлӯи ``stage_name`` меистад: ном матни озоди ширкат
+        аст ва тарҷума мешавад, вале мантиқи frontend (ранг, тартиб, шарти тугма)
+        бояд ба КОДи устувор такя кунад, на ба матни намоиш.
       properties:
         id:
           type: string
@@ -18015,10 +18247,18 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        lead_title:
+          type: string
+          readOnly: true
+          default: ''
         contact:
           type: string
           format: uuid
           readOnly: true
+        contact_name:
+          type: string
+          readOnly: true
+          default: ''
         title:
           type: string
           readOnly: true
@@ -18026,9 +18266,17 @@ components:
           type: string
           format: uuid
           readOnly: true
+        stage_name:
+          type: string
+          readOnly: true
+          default: ''
+        stage_code:
+          type: string
+          readOnly: true
+          default: ''
         status:
           allOf:
-          - $ref: '#/components/schemas/Status7e8Enum'
+          - $ref: '#/components/schemas/OpportunityStatusEnum'
           readOnly: true
         priority:
           allOf:
@@ -18039,11 +18287,19 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        assigned_to_name:
+          type: string
+          readOnly: true
+          default: ''
         sales_team:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        sales_team_name:
+          type: string
+          readOnly: true
+          default: ''
         estimated_value:
           type: string
           format: decimal
@@ -18072,11 +18328,19 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        primary_project_name:
+          type: string
+          readOnly: true
+          default: ''
         primary_unit:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        primary_unit_number:
+          type: string
+          readOnly: true
+          default: ''
         stage_entered_at:
           type: string
           format: date-time
@@ -18091,21 +18355,29 @@ components:
           readOnly: true
       required:
       - assigned_to
+      - assigned_to_name
       - contact
+      - contact_name
       - created_at
       - currency
       - estimated_value
       - expected_close_date
       - id
       - lead
+      - lead_title
       - primary_project
+      - primary_project_name
       - primary_unit
+      - primary_unit_number
       - priority
       - probability_percent
       - row_version
       - sales_team
+      - sales_team_name
       - stage
+      - stage_code
       - stage_entered_at
+      - stage_name
       - status
       - title
       - weighted_value
@@ -18141,7 +18413,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -18180,6 +18452,20 @@ components:
       - to_status
       - version_after
       - version_before
+    OpportunityStatusEnum:
+      enum:
+      - open
+      - won
+      - lost
+      - cancelled
+      - archived
+      type: string
+      description: |-
+        * `open` - Open
+        * `won` - Won
+        * `lost` - Lost
+        * `cancelled` - Cancelled
+        * `archived` - Archived
     OpportunityWrite:
       type: object
       description: '``stage`` ва ``status`` дар ин ҷо нестанд — ниг. docstring-и модул.'
@@ -19703,7 +19989,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         status:
-          $ref: '#/components/schemas/StatusFa9Enum'
+          $ref: '#/components/schemas/ConstructionStageStatusEnum'
         responsible_user:
           type: string
           format: uuid
@@ -19751,7 +20037,7 @@ components:
           format: email
           maxLength: 254
         preferred_language:
-          $ref: '#/components/schemas/PreferredLanguage114Enum'
+          $ref: '#/components/schemas/ContactLanguageEnum'
         country:
           type: string
           maxLength: 100
@@ -20383,7 +20669,7 @@ components:
           pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
           nullable: true
         source:
-          $ref: '#/components/schemas/SourceB43Enum'
+          $ref: '#/components/schemas/CRMHistorySourceEnum'
         expected_version:
           type: integer
           minimum: 0
@@ -20694,16 +20980,6 @@ components:
       - code
       - id
       - name
-    PreferredLanguage114Enum:
-      enum:
-      - tg
-      - ru
-      - en
-      type: string
-      description: |-
-        * `tg` - Tajik
-        * `ru` - Russian
-        * `en` - English
     PresignUploadRequest:
       type: object
       properties:
@@ -20792,7 +21068,7 @@ components:
           type: string
         status:
           allOf:
-          - $ref: '#/components/schemas/Status1d8Enum'
+          - $ref: '#/components/schemas/ProjectStatusEnum'
           readOnly: true
         project_type:
           $ref: '#/components/schemas/ProjectTypeEnum'
@@ -20921,7 +21197,7 @@ components:
           readOnly: true
         doc_type:
           allOf:
-          - $ref: '#/components/schemas/DocTypeC88Enum'
+          - $ref: '#/components/schemas/AttachmentDocTypeEnum'
           readOnly: true
         title:
           type: string
@@ -20974,7 +21250,7 @@ components:
           type: string
           format: uuid
         doc_type:
-          $ref: '#/components/schemas/DocTypeC88Enum'
+          $ref: '#/components/schemas/AttachmentDocTypeEnum'
         title:
           type: string
           maxLength: 255
@@ -20993,7 +21269,7 @@ components:
           type: string
           format: uuid
         doc_type:
-          $ref: '#/components/schemas/DocTypeC88Enum'
+          $ref: '#/components/schemas/AttachmentDocTypeEnum'
         title:
           type: string
           maxLength: 255
@@ -21017,7 +21293,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status1d8Enum'
+          - $ref: '#/components/schemas/ProjectStatusEnum'
           readOnly: true
         project_type:
           allOf:
@@ -21084,7 +21360,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindD45Enum'
+          - $ref: '#/components/schemas/AttachmentMediaKindEnum'
           readOnly: true
         title:
           type: string
@@ -21145,7 +21421,7 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/KindD45Enum'
+          $ref: '#/components/schemas/AttachmentMediaKindEnum'
         title:
           type: string
           maxLength: 255
@@ -21172,7 +21448,7 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/KindD45Enum'
+          $ref: '#/components/schemas/AttachmentMediaKindEnum'
         title:
           type: string
           maxLength: 255
@@ -21189,6 +21465,24 @@ components:
       required:
       - file
       - project
+    ProjectStatusEnum:
+      enum:
+      - draft
+      - planned
+      - active
+      - paused
+      - completed
+      - archived
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `planned` - Planned
+        * `active` - Active
+        * `paused` - Paused
+        * `completed` - Completed
+        * `archived` - Archived
+        * `cancelled` - Cancelled
     ProjectTypeEnum:
       enum:
       - residential
@@ -21514,7 +21808,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status0b0Enum'
+          - $ref: '#/components/schemas/ReservationStatusEnum'
           readOnly: true
         reservation_type:
           allOf:
@@ -21684,7 +21978,14 @@ components:
       - updated_by
     ReservationList:
       type: object
-      description: Сатри рӯйхат — сабук, бе snapshot-и пурраи нарх.
+      description: |-
+        Сатри рӯйхат — сабук, бе snapshot-и пурраи нарх.
+
+        Майдонҳои ``*_name``/``*_number`` МАТНИ НАМОИШанд: бе онҳо ҷадвали frontend
+        ё UUID-и хом нишон медод, ё барои ҳар сатр дархости иловагӣ мефиристод
+        (N+1). Маълумот аллакай бор шудааст — queryset-и view ҳамаи ин relation-ҳоро
+        ``select_related`` мекунад, бинобар ин арзиши онҳо СИФР query аст.
+        ``default=""`` FK-и холиро ба сатри холӣ табдил медиҳад, на ба ``null``.
       properties:
         id:
           type: string
@@ -21695,7 +21996,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/Status0b0Enum'
+          - $ref: '#/components/schemas/ReservationStatusEnum'
           readOnly: true
         reservation_type:
           allOf:
@@ -21705,10 +22006,22 @@ components:
           type: string
           format: uuid
           readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
         contact:
           type: string
           format: uuid
           readOnly: true
+        contact_name:
+          type: string
+          readOnly: true
+          default: ''
         lead:
           type: string
           format: uuid
@@ -21724,6 +22037,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        agent_name:
+          type: string
+          readOnly: true
+          default: ''
         hold_started_at:
           type: string
           format: date-time
@@ -21760,9 +22077,11 @@ components:
           type: integer
           readOnly: true
       required:
+      - agent_name
       - assigned_to
       - confirmed_at
       - contact
+      - contact_name
       - created_at
       - currency
       - final_price_snapshot
@@ -21771,12 +22090,34 @@ components:
       - id
       - lead
       - opportunity
+      - project_name
       - reservation_number
       - reservation_type
       - row_version
       - status
       - unit
+      - unit_number
       - updated_at
+    ReservationStatusEnum:
+      enum:
+      - draft
+      - pending
+      - active
+      - confirmed
+      - expired
+      - cancelled
+      - released
+      - converted_to_contract
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `pending` - Pending
+        * `active` - Active
+        * `confirmed` - Confirmed
+        * `expired` - Expired
+        * `cancelled` - Cancelled
+        * `released` - Released
+        * `converted_to_contract` - Converted to contract
     ReservationStatusHistory:
       type: object
       description: Сатри таърихи банд бо контексти пурраи аудит.
@@ -21800,7 +22141,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -22011,7 +22352,9 @@ components:
           readOnly: true
           nullable: true
         permissions:
-          type: string
+          type: array
+          items:
+            type: string
           readOnly: true
         created_at:
           type: string
@@ -22309,7 +22652,7 @@ components:
           nullable: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusA75Enum'
+          - $ref: '#/components/schemas/ShowingStatusEnum'
           readOnly: true
         meeting_location:
           type: string
@@ -22481,7 +22824,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -22527,6 +22870,11 @@ components:
         мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
         вагарна ҳар сатри саҳифа дархостҳои иловагӣ медод (N+1). Ҳудуди шумораи
         дархост бо тест муҳофизат мешавад.
+
+        ``project`` UUID-и лоиҳа аст (барои филтр ва пайванд), ``project_name``
+        бошад МАТНИ намоиши ҳамон лоиҳа — ҷадвал набояд UUID нишон диҳад ва набояд
+        барои ҳар сатр дархости иловагӣ фиристад. Ҳамаи майдонҳои матнӣ
+        ``default=""`` доранд, то FK-и холӣ ба ``null`` табдил нашавад.
       properties:
         id:
           type: string
@@ -22550,6 +22898,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        opportunity_title:
+          type: string
+          readOnly: true
+          default: ''
         unit:
           type: string
           format: uuid
@@ -22562,9 +22914,13 @@ components:
           type: string
           format: uuid
           readOnly: true
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusA75Enum'
+          - $ref: '#/components/schemas/ShowingStatusEnum'
           readOnly: true
         scheduled_start:
           type: string
@@ -22579,6 +22935,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        agent_name:
+          type: string
+          readOnly: true
+          default: ''
         meeting_location:
           type: string
           readOnly: true
@@ -22590,6 +22950,7 @@ components:
           type: integer
           readOnly: true
       required:
+      - agent_name
       - assigned_agent
       - contact
       - contact_name
@@ -22598,13 +22959,31 @@ components:
       - lead
       - meeting_location
       - opportunity
+      - opportunity_title
       - project
+      - project_name
       - row_version
       - scheduled_end
       - scheduled_start
       - status
       - unit
       - unit_number
+    ShowingStatusEnum:
+      enum:
+      - scheduled
+      - confirmed
+      - completed
+      - cancelled
+      - no_show
+      - rescheduled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `confirmed` - Confirmed
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+        * `no_show` - No show
+        * `rescheduled` - Rescheduled
     ShowingTransition:
       type: object
       description: Гузариши дастрас бо талаботи сабаб/натиҷа/вақт.
@@ -22678,7 +23057,7 @@ components:
           nullable: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusA75Enum'
+          - $ref: '#/components/schemas/ShowingStatusEnum'
           readOnly: true
         meeting_location:
           type: string
@@ -22742,46 +23121,6 @@ components:
       - unit
       - updated_at
       - warnings
-    SourceB43Enum:
-      enum:
-      - manual
-      - api
-      - import
-      - automation
-      - bulk_update
-      - conversion
-      - showing
-      - system
-      type: string
-      description: |-
-        * `manual` - Manual
-        * `api` - API
-        * `import` - Import
-        * `automation` - Automation
-        * `bulk_update` - Bulk update
-        * `conversion` - Conversion
-        * `showing` - Showing
-        * `system` - System
-    SourceDa7Enum:
-      enum:
-      - manual
-      - bulk_update
-      - import
-      - campaign
-      - market_adjustment
-      - correction
-      - system
-      - reverse_sale
-      type: string
-      description: |-
-        * `manual` - Manual
-        * `bulk_update` - Bulk update
-        * `import` - Import
-        * `campaign` - Campaign
-        * `market_adjustment` - Market adjustment
-        * `correction` - Correction
-        * `system` - System
-        * `reverse_sale` - Reverse sale
     SourceRow:
       type: object
       description: Самаранокии як манбаъ; lead-ҳои бе манбаъ — сатри ``code="unknown"``.
@@ -22859,144 +23198,6 @@ components:
         * `import` - Import
         * `manual` - Manual
         * `other` - Other
-    Status0b0Enum:
-      enum:
-      - draft
-      - pending
-      - active
-      - confirmed
-      - expired
-      - cancelled
-      - released
-      - converted_to_contract
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `pending` - Pending
-        * `active` - Active
-        * `confirmed` - Confirmed
-        * `expired` - Expired
-        * `cancelled` - Cancelled
-        * `released` - Released
-        * `converted_to_contract` - Converted to contract
-    Status154Enum:
-      enum:
-      - pending
-      - validated
-      - importing
-      - completed
-      - failed
-      - cancelled
-      type: string
-      description: |-
-        * `pending` - Pending
-        * `validated` - Validated
-        * `importing` - Importing
-        * `completed` - Completed
-        * `failed` - Failed
-        * `cancelled` - Cancelled
-    Status19cEnum:
-      enum:
-      - draft
-      - planned
-      - under_construction
-      - completed
-      - commissioned
-      - paused
-      - archived
-      - cancelled
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `planned` - Planned
-        * `under_construction` - Under construction
-        * `completed` - Completed
-        * `commissioned` - Commissioned
-        * `paused` - Paused
-        * `archived` - Archived
-        * `cancelled` - Cancelled
-    Status1d8Enum:
-      enum:
-      - draft
-      - planned
-      - active
-      - paused
-      - completed
-      - archived
-      - cancelled
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `planned` - Planned
-        * `active` - Active
-        * `paused` - Paused
-        * `completed` - Completed
-        * `archived` - Archived
-        * `cancelled` - Cancelled
-    Status5f5Enum:
-      enum:
-      - new
-      - assigned
-      - contacted
-      - qualified
-      - unqualified
-      - converted
-      - lost
-      - archived
-      type: string
-      description: |-
-        * `new` - New
-        * `assigned` - Assigned
-        * `contacted` - Contacted
-        * `qualified` - Qualified
-        * `unqualified` - Unqualified
-        * `converted` - Converted
-        * `lost` - Lost
-        * `archived` - Archived
-    Status7e8Enum:
-      enum:
-      - open
-      - won
-      - lost
-      - cancelled
-      - archived
-      type: string
-      description: |-
-        * `open` - Open
-        * `won` - Won
-        * `lost` - Lost
-        * `cancelled` - Cancelled
-        * `archived` - Archived
-    Status9d5Enum:
-      enum:
-      - planned
-      - in_progress
-      - completed
-      - cancelled
-      - missed
-      type: string
-      description: |-
-        * `planned` - Planned
-        * `in_progress` - In progress
-        * `completed` - Completed
-        * `cancelled` - Cancelled
-        * `missed` - Missed
-    StatusA75Enum:
-      enum:
-      - scheduled
-      - confirmed
-      - completed
-      - cancelled
-      - no_show
-      - rescheduled
-      type: string
-      description: |-
-        * `scheduled` - Scheduled
-        * `confirmed` - Confirmed
-        * `completed` - Completed
-        * `cancelled` - Cancelled
-        * `no_show` - No show
-        * `rescheduled` - Rescheduled
     StatusCatalogue:
       type: object
       description: Ҷавоби ``/meta/statuses/`` — ҳолатҳо аз рӯи ДОМЕН.
@@ -23009,64 +23210,6 @@ components:
               $ref: '#/components/schemas/EnumItem'
       required:
       - statuses
-    StatusFa9Enum:
-      enum:
-      - planned
-      - in_progress
-      - completed
-      - delayed
-      - cancelled
-      type: string
-      description: |-
-        * `planned` - Planned
-        * `in_progress` - In progress
-        * `completed` - Completed
-        * `delayed` - Delayed
-        * `cancelled` - Cancelled
-    StatusFf7Enum:
-      enum:
-      - uploaded
-      - validating
-      - ready
-      - processing
-      - completed
-      - completed_with_errors
-      - failed
-      - cancelled
-      - expired
-      type: string
-      description: |-
-        * `uploaded` - Uploaded
-        * `validating` - Validating
-        * `ready` - Ready
-        * `processing` - Processing
-        * `completed` - Completed
-        * `completed_with_errors` - Completed with errors
-        * `failed` - Failed
-        * `cancelled` - Cancelled
-        * `expired` - Expired
-    StatusesEnum:
-      enum:
-      - draft
-      - available
-      - reserved
-      - booked
-      - sold
-      - blocked
-      - not_for_sale
-      - cancelled
-      - archived
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `available` - Available
-        * `reserved` - Reserved
-        * `booked` - Booked
-        * `sold` - Sold
-        * `blocked` - Blocked
-        * `not_for_sale` - Not for sale
-        * `cancelled` - Cancelled
-        * `archived` - Archived
     Subscription:
       type: object
       properties:
@@ -23173,30 +23316,6 @@ components:
       required:
       - provisioning_uri
       - secret
-    Target45fEnum:
-      enum:
-      - contacts
-      - leads
-      - opportunities
-      - activities
-      - showings
-      - reservations
-      type: string
-      description: |-
-        * `contacts` - Contacts
-        * `leads` - Leads
-        * `opportunities` - Opportunities
-        * `activities` - Activities
-        * `showings` - Showings
-        * `reservations` - Reservations
-    TargetE7fEnum:
-      enum:
-      - contacts
-      - leads
-      type: string
-      description: |-
-        * `contacts` - Contacts
-        * `leads` - Leads
     TemperatureEnum:
       enum:
       - cold
@@ -23297,26 +23416,6 @@ components:
       required:
       - id
       - type
-    ToStatus5f5Enum:
-      enum:
-      - new
-      - assigned
-      - contacted
-      - qualified
-      - unqualified
-      - converted
-      - lost
-      - archived
-      type: string
-      description: |-
-        * `new` - New
-        * `assigned` - Assigned
-        * `contacted` - Contacted
-        * `qualified` - Qualified
-        * `unqualified` - Unqualified
-        * `converted` - Converted
-        * `lost` - Lost
-        * `archived` - Archived
     TokenPairResponse:
       type: object
       description: |-
@@ -23394,7 +23493,7 @@ components:
           nullable: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusesEnum'
+          - $ref: '#/components/schemas/UnitStatusEnum'
           readOnly: true
         blocked_reason:
           type: string
@@ -23634,7 +23733,7 @@ components:
           readOnly: true
         doc_type:
           allOf:
-          - $ref: '#/components/schemas/DocType3c3Enum'
+          - $ref: '#/components/schemas/UnitDocumentTypeEnum'
           readOnly: true
         title:
           type: string
@@ -23672,6 +23771,22 @@ components:
       - title
       - unit
       - uploaded_by
+    UnitDocumentTypeEnum:
+      enum:
+      - contract
+      - plan
+      - passport
+      - certificate
+      - legal
+      - other
+      type: string
+      description: |-
+        * `contract` - Contract
+        * `plan` - Plan
+        * `passport` - Passport
+        * `certificate` - Certificate
+        * `legal` - Legal
+        * `other` - Other
     UnitDocumentWrite:
       type: object
       properties:
@@ -23682,7 +23797,7 @@ components:
           type: string
           format: uuid
         doc_type:
-          $ref: '#/components/schemas/DocType3c3Enum'
+          $ref: '#/components/schemas/UnitDocumentTypeEnum'
         title:
           type: string
           maxLength: 255
@@ -23701,7 +23816,7 @@ components:
           type: string
           format: uuid
         doc_type:
-          $ref: '#/components/schemas/DocType3c3Enum'
+          $ref: '#/components/schemas/UnitDocumentTypeEnum'
         title:
           type: string
           maxLength: 255
@@ -23883,7 +23998,14 @@ components:
           type: string
           readOnly: true
         value:
-          type: string
+          oneOf:
+          - type: boolean
+          - type: string
+          - type: integer
+          nullable: true
+          description: 'Қимати воқеии хусусият мувофиқи `value_type`: `boolean` →
+            boolean, `text`/`choice`/`decimal` → string, `integer` → integer. `decimal`
+            ҳамчун сатр меояд.'
           readOnly: true
         value_boolean:
           type: boolean
@@ -23966,6 +24088,47 @@ components:
       - feature
       - unit
       - value
+    UnitHistorySourceEnum:
+      enum:
+      - manual
+      - bulk_update
+      - import
+      - campaign
+      - market_adjustment
+      - correction
+      - system
+      - reverse_sale
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `bulk_update` - Bulk update
+        * `import` - Import
+        * `campaign` - Campaign
+        * `market_adjustment` - Market adjustment
+        * `correction` - Correction
+        * `system` - System
+        * `reverse_sale` - Reverse sale
+    UnitImportJobKindEnum:
+      enum:
+      - units
+      type: string
+      description: '* `units` - Units'
+    UnitImportJobStatusEnum:
+      enum:
+      - pending
+      - validated
+      - importing
+      - completed
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `validated` - Validated
+        * `importing` - Importing
+        * `completed` - Completed
+        * `failed` - Failed
+        * `cancelled` - Cancelled
     UnitInterest:
       type: object
       description: Намоиши пурраи таваҷҷуҳ. Ҳама чиз read-only — ниг. docstring-и
@@ -23999,7 +24162,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         note:
           type: string
@@ -24137,7 +24300,7 @@ components:
           nullable: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           default: manual
         force:
           type: boolean
@@ -24189,7 +24352,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -24237,6 +24400,11 @@ components:
         мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
         вагарна ҳар сатри саҳифа ду дархости иловагӣ медод (N+1). Ҳудуди шумораи
         дархост бо тест муҳофизат мешавад.
+
+        ``project`` UUID-и лоиҳа аст (барои филтр ва пайванд), ``project_name``
+        бошад МАТНИ намоиши ҳамон лоиҳа. ``lead_title``/``opportunity_title``
+        ``default=""`` доранд, зеро ҳарду FK nullable-анд ва ҷадвал набояд ``null``
+        гирад.
       properties:
         id:
           type: string
@@ -24247,11 +24415,19 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        lead_title:
+          type: string
+          readOnly: true
+          default: ''
         opportunity:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        opportunity_title:
+          type: string
+          readOnly: true
+          default: ''
         contact:
           type: string
           format: uuid
@@ -24270,13 +24446,17 @@ components:
           type: string
           format: uuid
           readOnly: true
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
         interest_level:
           allOf:
           - $ref: '#/components/schemas/InterestLevelEnum'
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceB43Enum'
+          - $ref: '#/components/schemas/CRMHistorySourceEnum'
           readOnly: true
         quoted_price:
           type: string
@@ -24309,8 +24489,11 @@ components:
       - is_active
       - is_primary
       - lead
+      - lead_title
       - opportunity
+      - opportunity_title
       - project
+      - project_name
       - quoted_currency
       - quoted_price
       - row_version
@@ -24383,7 +24566,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusesEnum'
+          - $ref: '#/components/schemas/UnitStatusEnum'
           readOnly: true
         rooms:
           type: integer
@@ -24525,7 +24708,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/Kind42bEnum'
+          - $ref: '#/components/schemas/UnitMediaKindEnum'
           readOnly: true
         title:
           type: string
@@ -24576,6 +24759,22 @@ components:
       - unit
       - uploaded_by
       - url
+    UnitMediaKindEnum:
+      enum:
+      - photo
+      - render
+      - floorplan
+      - panorama
+      - video
+      - other
+      type: string
+      description: |-
+        * `photo` - Photo
+        * `render` - Render
+        * `floorplan` - Floor plan
+        * `panorama` - Panorama
+        * `video` - Video
+        * `other` - Other
     UnitMediaWrite:
       type: object
       properties:
@@ -24586,7 +24785,7 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/Kind42bEnum'
+          $ref: '#/components/schemas/UnitMediaKindEnum'
         title:
           type: string
           maxLength: 255
@@ -24613,7 +24812,7 @@ components:
           type: string
           format: uuid
         kind:
-          $ref: '#/components/schemas/Kind42bEnum'
+          $ref: '#/components/schemas/UnitMediaKindEnum'
         title:
           type: string
           maxLength: 255
@@ -24743,7 +24942,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceDa7Enum'
+          - $ref: '#/components/schemas/UnitHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true
@@ -24795,6 +24994,28 @@ components:
       - unit
       - version_after
       - version_before
+    UnitStatusEnum:
+      enum:
+      - draft
+      - available
+      - reserved
+      - booked
+      - sold
+      - blocked
+      - not_for_sale
+      - cancelled
+      - archived
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `available` - Available
+        * `reserved` - Reserved
+        * `booked` - Booked
+        * `sold` - Sold
+        * `blocked` - Blocked
+        * `not_for_sale` - Not for sale
+        * `cancelled` - Cancelled
+        * `archived` - Archived
     UnitStatusHistory:
       type: object
       description: Сатри таърихи ҳолат бо контексти пурраи аудит.
@@ -24818,7 +25039,7 @@ components:
           readOnly: true
         source:
           allOf:
-          - $ref: '#/components/schemas/SourceDa7Enum'
+          - $ref: '#/components/schemas/UnitHistorySourceEnum'
           readOnly: true
         metadata:
           readOnly: true

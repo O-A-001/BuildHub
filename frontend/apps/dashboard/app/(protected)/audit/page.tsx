@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { AuditEvent } from "@buildhub/types";
 import { ApiClientError } from "@buildhub/api-client";
-import { errorMessage } from "@buildhub/i18n";
+import { enumLabel, errorMessage } from "@buildhub/i18n";
 import { useLocale } from "../../locale";
 
 export default function AuditPage() {
@@ -37,10 +37,10 @@ export default function AuditPage() {
       <table>
         <thead>
           <tr>
-            <th>Вақт</th>
-            <th>Амал</th>
-            <th>Objekt</th>
-            <th>Дараҷа</th>
+            <th>{t("field.occurredAt")}</th>
+            <th>{t("field.action")}</th>
+            <th>{t("field.entity")}</th>
+            <th>{t("field.severity")}</th>
           </tr>
         </thead>
         <tbody>
@@ -49,7 +49,7 @@ export default function AuditPage() {
               <td>{new Date(a.occurred_at).toLocaleString()}</td>
               <td>{a.action}</td>
               <td>{a.entity_type}</td>
-              <td>{a.severity}</td>
+              <td>{enumLabel(locale, "auditSeverity", a.severity)}</td>
             </tr>
           ))}
         </tbody>

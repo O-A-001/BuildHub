@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, cast
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_field
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -354,6 +354,20 @@ class UnitFeatureValueSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    # Навъи қимат аз ``feature.value_type`` вобаста аст: ``boolean`` -> bool,
+    # ``text``/``choice`` -> str, ``integer`` -> int, ``decimal`` -> str (то
+    # дақиқӣ гум нашавад). Агар қимат гузошта нашуда бошад — ``null``.
+    @extend_schema_field(
+        {
+            "oneOf": [{"type": "boolean"}, {"type": "string"}, {"type": "integer"}],
+            "nullable": True,
+            "description": (
+                "Қимати воқеии хусусият мувофиқи `value_type`: "
+                "`boolean` → boolean, `text`/`choice`/`decimal` → string, "
+                "`integer` → integer. `decimal` ҳамчун сатр меояд."
+            ),
+        }
+    )
     def get_value(self, obj):
         """Қимати воқеӣ; ``decimal`` ҳамчун сатр то дақиқӣ гум нашавад."""
         value_type = UnitFeatureDefinition.ValueType

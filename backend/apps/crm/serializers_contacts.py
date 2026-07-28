@@ -23,6 +23,7 @@ from typing import Any, cast
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.common.serializers import UserNameField
 
 from . import services_contacts as services
 from .models import CRMContact
@@ -81,12 +82,18 @@ class _SensitiveContactMixin:
 
 
 class ContactListSerializer(_SensitiveContactMixin, serializers.ModelSerializer):
-    """Рӯйхати контактҳо — ҳамеша бо маълумоти ҳассоси ниқобшуда."""
+    """Рӯйхати контактҳо — ҳамеша бо маълумоти ҳассоси ниқобшуда.
+
+    ``assigned_to_name`` танҳо намоишист ва маълумоти ҳассос НЕСТ: он номи
+    ходими ширкат аст, на маълумоти муштарӣ, бинобар ин ба қоидаи ниқобкунӣ
+    дахл надорад. Он аз сатри ``select_related("assigned_to")`` хонда мешавад.
+    """
 
     always_mask = True
 
     primary_phone = serializers.SerializerMethodField()
     email = serializers.SerializerMethodField()
+    assigned_to_name = UserNameField(source="assigned_to")
 
     class Meta:
         model = CRMContact
@@ -104,6 +111,7 @@ class ContactListSerializer(_SensitiveContactMixin, serializers.ModelSerializer)
             "region",
             "city",
             "assigned_to",
+            "assigned_to_name",
             "is_vip",
             "is_blacklisted",
             "is_active",

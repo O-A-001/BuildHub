@@ -21,6 +21,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.common.serializers import AllowedActionItemSerializer, UserNameField
 from apps.properties.models import Unit
 
 from .models import CRMContact, Lead, Opportunity, PropertyShowing, ShowingStatusHistory
@@ -65,11 +66,21 @@ class ShowingListSerializer(serializers.ModelSerializer):
     мешаванд, бинобар ин queryset-и view ҳатман ``select_related`` дорад:
     вагарна ҳар сатри саҳифа дархостҳои иловагӣ медод (N+1). Ҳудуди шумораи
     дархост бо тест муҳофизат мешавад.
+
+    ``project`` UUID-и лоиҳа аст (барои филтр ва пайванд), ``project_name``
+    бошад МАТНИ намоиши ҳамон лоиҳа — ҷадвал набояд UUID нишон диҳад ва набояд
+    барои ҳар сатр дархости иловагӣ фиристад. Ҳамаи майдонҳои матнӣ
+    ``default=""`` доранд, то FK-и холӣ ба ``null`` табдил нашавад.
     """
 
     unit_number = serializers.CharField(source="unit.number", read_only=True, default="")
     contact_name = serializers.CharField(source="contact.display_name", read_only=True, default="")
     project = serializers.UUIDField(source="unit.project_id", read_only=True)
+    project_name = serializers.CharField(source="unit.project.name", read_only=True, default="")
+    agent_name = UserNameField(source="assigned_agent")
+    opportunity_title = serializers.CharField(
+        source="opportunity.title", read_only=True, default=""
+    )
 
     class Meta:
         model = PropertyShowing
@@ -79,13 +90,16 @@ class ShowingListSerializer(serializers.ModelSerializer):
             "contact_name",
             "lead",
             "opportunity",
+            "opportunity_title",
             "unit",
             "unit_number",
             "project",
+            "project_name",
             "status",
             "scheduled_start",
             "scheduled_end",
             "assigned_agent",
+            "agent_name",
             "meeting_location",
             "created_at",
             "row_version",
@@ -241,14 +255,6 @@ class ShowingWithWarningsSerializer(ShowingSerializer):
     class Meta(ShowingSerializer.Meta):
         fields = [*_SHOWING_READ_FIELDS, "warnings"]
         read_only_fields = fields
-
-
-class AllowedActionItemSerializer(serializers.Serializer):
-    """Як амали иҷозатдодашуда бо талаботи он."""
-
-    action = serializers.CharField()
-    requires_reason = serializers.BooleanField()
-    required_permission = serializers.CharField()
 
 
 class ShowingTransitionSerializer(serializers.Serializer):

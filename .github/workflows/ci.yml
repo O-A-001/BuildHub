@@ -111,6 +111,11 @@ jobs:
           docker compose exec -T backend python manage.py migrate --noinput
           docker compose exec -T backend python manage.py seed_foundation --demo
           docker compose exec -T backend python manage.py seed_property_inventory --demo
+          # Маълумоти намоишии CRM барои E2E-и Phase 3. Бе он ҳар 15 spec-и
+          # `e2e/crm/` маркерҳои устувори худро (DEMO-LEAD-001, RES-DEMO-001 ва
+          # ғайра) намеёбад ва хомӯшона гузаронида мешавад — яъне gate сабз
+          # менамояд, вале ҳеҷ чизи CRM-ро насанҷидааст.
+          docker compose exec -T backend python manage.py seed_sales_crm --demo
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci

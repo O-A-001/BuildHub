@@ -47,6 +47,9 @@ export function makeAuthState(options: AuthStubOptions = {}): AuthState {
     me: null,
     loading: false,
     companyId: "company-1",
+    // Токен дар тест ҳамеша ҳаст: маҳз бе он realtime хомӯш мемонад, ва тесте,
+    // ки ба пайвасти WS такя мекунад, бесадо аз кор мемонад.
+    accessToken: () => "test-access-token",
     client: client as unknown as ApiClient,
     login: async () => undefined,
     selectCompany: async () => undefined,

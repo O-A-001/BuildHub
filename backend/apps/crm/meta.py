@@ -27,6 +27,7 @@ from typing import Any
 from apps.properties.models import DiscountType
 from apps.reservations.models import Reservation
 
+from .attachment_models import CRMAttachmentType
 from .models import (
     CRMActivity,
     CRMContact,
@@ -62,6 +63,11 @@ ENUMS: dict[str, Any] = {
     "PreferredLanguage": CRMContact.Language,
     "CRMHistorySource": CRMHistorySource,
     "LeadSourceType": LeadSource.SourceType,
+    # ``serializers_attachments`` инро ҳамчун ``ChoiceField`` истифода мебарад,
+    # вале дар реестр набуд: frontend матни навъҳоро аз API гирифта наметавонист
+    # ва маҷбур мешуд онҳоро hardcode кунад — маҳз ҳамон камбудие, ки ин модул
+    # мебандад.
+    "CRMAttachmentType": CRMAttachmentType,
 }
 
 #: Матни намоиши тоҷикӣ: номи enum -> {қимат: матн}.
@@ -194,6 +200,17 @@ LABELS: dict[str, dict[str, str]] = {
         "event": "Чорабинӣ",
         "import": "Воридот",
         "manual": "Дастӣ",
+        "other": "Дигар",
+    },
+    "CRMAttachmentType": {
+        "identity_reference": "Истиноди ҳуҷҷати шахсият",
+        "customer_document": "Ҳуҷҷати муштарӣ",
+        "application": "Ариза",
+        "proposal": "Пешниҳод",
+        "price_offer": "Пешниҳоди нарх",
+        "reservation_form": "Варақаи банд",
+        "photo": "Акс",
+        "call_recording_reference": "Истиноди сабти занг",
         "other": "Дигар",
     },
 }
