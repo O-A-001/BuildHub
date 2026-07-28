@@ -33,6 +33,7 @@ import { useLocale } from "../../../locale";
 import {
   CrmCheckbox,
   CrmField,
+  CrmForm,
   CrmFormError,
   CrmFormSection,
   CrmReferencePicker,
@@ -365,6 +366,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
         {({ describedBy, invalid, required: needed }) => (
           <input
             id={id}
+            data-testid={`crm-contact-${String(name)}`}
             type={options.type ?? "text"}
             className="crm-focusable"
             value={value}
@@ -395,6 +397,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
         {({ describedBy, invalid, required: needed }) => (
           <CrmSelect
             id={id}
+            testId={`crm-contact-${String(name)}`}
             value={value}
             options={options}
             onChange={(next) => setValue(name, next as ContactFormValues[typeof name])}
@@ -412,7 +415,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
   const sensitiveHint = sensitiveHidden ? t("crm.permissions.sensitiveHiddenHint") : undefined;
 
   return (
-    <form className="stack" style={{ gap: 16 }} onSubmit={submit} noValidate>
+    <CrmForm className="stack" style={{ gap: 16 }} onSubmit={submit}>
       <CrmFormError
         message={errors.message(save.error)}
         requestId={errors.requestId(save.error)}
@@ -461,6 +464,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
             {canForce ? (
               <CrmCheckbox
                 id={fieldId("force")}
+                testId="crm-contact-force"
                 checked={force}
                 onChange={setForce}
                 label={t("crm.contacts.duplicate.force")}
@@ -531,6 +535,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
         })}
         <CrmCheckbox
           id={fieldId("is_vip")}
+          testId="crm-contact-is_vip"
           checked={values.is_vip}
           onChange={(next) => setValue("is_vip", next)}
           label={t("crm.contacts.field.isVip")}
@@ -538,6 +543,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
         />
         <CrmCheckbox
           id={fieldId("is_blacklisted")}
+          testId="crm-contact-is_blacklisted"
           checked={values.is_blacklisted}
           onChange={(next) => setValue("is_blacklisted", next)}
           label={t("crm.contacts.field.isBlacklisted")}
@@ -553,6 +559,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
       <CrmFormSection title={t("crm.contacts.section.consent")} description={t("crm.contacts.help.consent")}>
         <CrmCheckbox
           id={fieldId("marketing_consent")}
+          testId="crm-contact-marketing_consent"
           checked={values.marketing_consent}
           onChange={(next) => setValue("marketing_consent", next)}
           label={t("crm.contacts.field.marketingConsent")}
@@ -560,6 +567,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
         />
         <CrmCheckbox
           id={fieldId("personal_data_consent")}
+          testId="crm-contact-personal_data_consent"
           checked={values.personal_data_consent}
           onChange={(next) => setValue("personal_data_consent", next)}
           label={t("crm.contacts.field.personalDataConsent")}
@@ -572,6 +580,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
       <CrmFormSection title={t("crm.contacts.section.assignment")}>
         <CrmReferencePicker
           id={fieldId("assigned_to")}
+          testId="crm-contact-assigned_to"
           label={t("crm.contacts.field.assignedTo")}
           value={values.assigned_to}
           onChange={(next) => setValue("assigned_to", next)}
@@ -582,6 +591,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
         />
         <CrmCheckbox
           id={fieldId("is_active")}
+          testId="crm-contact-is_active"
           checked={values.is_active}
           onChange={(next) => setValue("is_active", next)}
           label={t("crm.contacts.field.isActive")}
@@ -600,6 +610,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
           {({ describedBy, invalid, required: needed }) => (
             <textarea
               id={fieldId("notes")}
+              data-testid="crm-contact-notes"
               className="crm-focusable"
               rows={4}
               value={values.notes}
@@ -646,7 +657,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
           onDismiss={() => setShowConflict(false)}
         />
       ) : null}
-    </form>
+    </CrmForm>
   );
 }
 

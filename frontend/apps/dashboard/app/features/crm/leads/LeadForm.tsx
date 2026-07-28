@@ -20,6 +20,7 @@ import type { ContactRef, LeadDetail, LeadPatchBody, LeadWriteBody, UUID } from 
 import { useLocale } from "../../../locale";
 import {
   CrmField,
+  CrmForm,
   CrmFormError,
   CrmFormSection,
   CrmReferencePicker,
@@ -374,6 +375,7 @@ export function LeadForm({ lead, initialContact, onSaved, onCancel, onReload }: 
         {({ describedBy, invalid, required: needed }) => (
           <input
             id={id}
+            data-testid={`crm-lead-${String(name)}`}
             type={options.type ?? "text"}
             inputMode={options.inputMode}
             className="crm-focusable"
@@ -402,6 +404,7 @@ export function LeadForm({ lead, initialContact, onSaved, onCancel, onReload }: 
         {({ describedBy, invalid, required: needed }) => (
           <CrmSelect
             id={id}
+            testId={`crm-lead-${String(name)}`}
             value={values[name]}
             options={options}
             onChange={(next) => setValue(name, next)}
@@ -425,7 +428,7 @@ export function LeadForm({ lead, initialContact, onSaved, onCancel, onReload }: 
     .map((row) => ({ value: row.id, label: row.name }));
 
   return (
-    <form className="stack" style={{ gap: 16 }} onSubmit={submit} noValidate>
+    <CrmForm className="stack" style={{ gap: 16 }} onSubmit={submit}>
       <CrmFormError
         message={errors.message(save.error)}
         requestId={errors.requestId(save.error)}
@@ -562,7 +565,7 @@ export function LeadForm({ lead, initialContact, onSaved, onCancel, onReload }: 
           onDismiss={() => setShowConflict(false)}
         />
       ) : null}
-    </form>
+    </CrmForm>
   );
 }
 

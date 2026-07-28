@@ -195,6 +195,7 @@ export function ShowingCreateDialog({
     >
       <CrmRefPicker
         id={`${uid}-contact`}
+        testId="crm-showing-contact"
         label={t("crm.showings.field.contact")}
         help={t("crm.showings.help.contact")}
         required
@@ -213,6 +214,7 @@ export function ShowingCreateDialog({
 
       <CrmRefPicker
         id={`${uid}-unit`}
+        testId="crm-showing-unit"
         label={t("crm.showings.field.unit")}
         help={t("crm.showings.help.unit")}
         required
@@ -237,6 +239,7 @@ export function ShowingCreateDialog({
 
       <CrmUserSelect
         id={`${uid}-agent`}
+        testId="crm-showing-assigned_agent"
         label={t("crm.showings.field.agent")}
         help={t("crm.showings.help.agent")}
         value={agent}
@@ -247,6 +250,7 @@ export function ShowingCreateDialog({
 
       <CrmFormField
         id={`${uid}-start`}
+        testId="crm-showing-scheduled_start"
         label={t("crm.showings.field.scheduledStart")}
         help={t("crm.showings.help.schedule")}
         required
@@ -264,6 +268,7 @@ export function ShowingCreateDialog({
 
       <CrmFormField
         id={`${uid}-end`}
+        testId="crm-showing-scheduled_end"
         label={t("crm.showings.field.scheduledEnd")}
         required
         error={serverFields.scheduled_end ?? null}
@@ -280,6 +285,7 @@ export function ShowingCreateDialog({
 
       <CrmFormField
         id={`${uid}-location`}
+        testId="crm-showing-meeting_location"
         label={t("crm.showings.field.location")}
         help={t("crm.showings.help.location")}
         error={serverFields.meeting_location ?? null}
@@ -297,6 +303,7 @@ export function ShowingCreateDialog({
 
       <CrmFormField
         id={`${uid}-customer`}
+        testId="crm-showing-customer_feedback"
         label={t("crm.showings.field.customerComment")}
         help={t("crm.showings.help.customerComment")}
         error={serverFields.customer_comment ?? null}
@@ -314,6 +321,7 @@ export function ShowingCreateDialog({
 
       <CrmFormField
         id={`${uid}-agent-comment`}
+        testId="crm-showing-agent_comment"
         label={t("crm.showings.field.agentComment")}
         help={t("crm.showings.help.agentComment")}
         error={serverFields.agent_comment ?? null}
@@ -331,6 +339,7 @@ export function ShowingCreateDialog({
 
       <CrmFormField
         id={`${uid}-next`}
+        testId="crm-showing-next_action"
         label={t("crm.showings.field.nextStep")}
         help={t("crm.showings.help.nextStep")}
         error={serverFields.next_step ?? null}
@@ -348,6 +357,7 @@ export function ShowingCreateDialog({
 
       <CrmRefPicker
         id={`${uid}-lead`}
+        testId="crm-showing-lead"
         label={t("crm.showings.field.lead")}
         value={lead}
         onChange={setLead}
@@ -361,6 +371,7 @@ export function ShowingCreateDialog({
 
       <CrmRefPicker
         id={`${uid}-opportunity`}
+        testId="crm-showing-opportunity"
         label={t("crm.showings.field.opportunity")}
         help={t("crm.showings.interest.notice")}
         value={opportunity}
@@ -515,6 +526,7 @@ export function ShowingUpdateDialog({
 
       <CrmUserSelect
         id={`${uid}-agent`}
+        testId="crm-showing-assigned_agent"
         label={t("crm.showings.field.agent")}
         help={t("crm.showings.help.agent")}
         value={agent}
@@ -525,6 +537,7 @@ export function ShowingUpdateDialog({
 
       <CrmFormField
         id={`${uid}-start`}
+        testId="crm-showing-scheduled_start"
         label={t("crm.showings.field.scheduledStart")}
         help={t("crm.showings.help.schedule")}
         error={
@@ -544,6 +557,7 @@ export function ShowingUpdateDialog({
 
       <CrmFormField
         id={`${uid}-end`}
+        testId="crm-showing-scheduled_end"
         label={t("crm.showings.field.scheduledEnd")}
         error={serverFields.scheduled_end ?? null}
       >
@@ -559,6 +573,7 @@ export function ShowingUpdateDialog({
 
       <CrmFormField
         id={`${uid}-location`}
+        testId="crm-showing-meeting_location"
         label={t("crm.showings.field.location")}
         help={t("crm.showings.help.location")}
         error={serverFields.meeting_location ?? null}
@@ -576,6 +591,7 @@ export function ShowingUpdateDialog({
 
       <CrmFormField
         id={`${uid}-customer`}
+        testId="crm-showing-customer_feedback"
         label={t("crm.showings.field.customerComment")}
         error={serverFields.customer_comment ?? null}
       >
@@ -592,6 +608,7 @@ export function ShowingUpdateDialog({
 
       <CrmFormField
         id={`${uid}-agent-comment`}
+        testId="crm-showing-agent_comment"
         label={t("crm.showings.field.agentComment")}
         error={serverFields.agent_comment ?? null}
       >
@@ -608,6 +625,7 @@ export function ShowingUpdateDialog({
 
       <CrmFormField
         id={`${uid}-next`}
+        testId="crm-showing-next_action"
         label={t("crm.showings.field.nextStep")}
         help={t("crm.showings.help.nextStep")}
         error={serverFields.next_step ?? null}
@@ -685,6 +703,7 @@ function ShowingReasonDialog({
     >
       <CrmFormField
         id={`${uid}-reason`}
+        testId="crm-showing-reason"
         label={t("crm.showings.field.reason")}
         help={t("crm.showings.help.reason")}
         required={reasonRequired}
@@ -818,6 +837,7 @@ export function ShowingCompleteDialog({
     >
       <CrmFormField
         id={`${uid}-outcome`}
+        testId="crm-showing-outcome"
         label={t("crm.showings.field.outcome")}
         help={t("crm.showings.help.outcome")}
         required
@@ -839,6 +859,7 @@ export function ShowingCompleteDialog({
 
       <CrmFormField
         id={`${uid}-next`}
+        testId="crm-showing-next_action"
         label={t("crm.showings.field.nextStep")}
         help={t("crm.showings.help.nextStep")}
         error={serverFields.next_step ?? null}
@@ -948,6 +969,7 @@ export function ShowingRescheduleDialog({
     >
       <CrmFormField
         id={`${uid}-start`}
+        testId="crm-showing-scheduled_start"
         label={t("crm.showings.field.scheduledStart")}
         help={t("crm.showings.help.schedule")}
         required
@@ -965,6 +987,7 @@ export function ShowingRescheduleDialog({
 
       <CrmFormField
         id={`${uid}-end`}
+        testId="crm-showing-scheduled_end"
         label={t("crm.showings.field.scheduledEnd")}
         required
         error={serverFields.scheduled_end ?? null}
@@ -981,6 +1004,7 @@ export function ShowingRescheduleDialog({
 
       <CrmFormField
         id={`${uid}-reason`}
+        testId="crm-showing-reason"
         label={t("crm.showings.field.reason")}
         help={t("crm.showings.help.reason")}
         error={serverFields.reason ?? null}

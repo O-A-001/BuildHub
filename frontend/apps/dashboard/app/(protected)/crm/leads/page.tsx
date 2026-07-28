@@ -191,6 +191,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("status")}
+                testId="crm-lead-filter-status"
                 value={list.filters.status}
                 onChange={(value) => list.setFilters({ status: value })}
                 options={dictionaries.options("LeadStatus")}
@@ -205,6 +206,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("source")}
+                testId="crm-lead-filter-source"
                 value={list.filters.source}
                 onChange={(value) => list.setFilters({ source: value })}
                 options={sourceOptions}
@@ -219,6 +221,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("priority")}
+                testId="crm-lead-filter-priority"
                 value={list.filters.priority}
                 onChange={(value) => list.setFilters({ priority: value })}
                 options={dictionaries.options("LeadPriority")}
@@ -233,6 +236,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("temperature")}
+                testId="crm-lead-filter-temperature"
                 value={list.filters.temperature}
                 onChange={(value) => list.setFilters({ temperature: value })}
                 options={dictionaries.options("LeadTemperature")}
@@ -247,6 +251,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("team")}
+                testId="crm-lead-filter-team"
                 value={list.filters.team}
                 onChange={(value) => list.setFilters({ team: value })}
                 options={teamOptions}
@@ -261,6 +266,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("purchase_timeline")}
+                testId="crm-lead-filter-purchase_timeline"
                 value={list.filters.purchase_timeline}
                 onChange={(value) => list.setFilters({ purchase_timeline: value })}
                 options={dictionaries.options("PurchaseTimeline")}
@@ -275,6 +281,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <CrmSelect
                 id={fieldId("financing_type")}
+                testId="crm-lead-filter-financing_type"
                 value={list.filters.financing_type}
                 onChange={(value) => list.setFilters({ financing_type: value })}
                 options={dictionaries.options("FinancingType")}
@@ -293,6 +300,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("assigned_to")}
+                data-testid="crm-lead-filter-assigned_to"
                 type="text"
                 className="crm-focusable"
                 value={list.filters.assigned_to}
@@ -311,6 +319,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("preferred_project")}
+                data-testid="crm-lead-filter-preferred_project"
                 type="text"
                 className="crm-focusable"
                 value={list.filters.preferred_project}
@@ -329,6 +338,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("budget_min")}
+                data-testid="crm-lead-filter-budget_min"
                 type="text"
                 inputMode="decimal"
                 className="crm-focusable"
@@ -344,6 +354,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("budget_max")}
+                data-testid="crm-lead-filter-budget_max"
                 type="text"
                 inputMode="decimal"
                 className="crm-focusable"
@@ -359,6 +370,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("follow_after")}
+                data-testid="crm-lead-filter-next_follow_up_after"
                 type="date"
                 className="crm-focusable"
                 value={list.filters.next_follow_up_after}
@@ -373,6 +385,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("follow_before")}
+                data-testid="crm-lead-filter-next_follow_up_before"
                 type="date"
                 className="crm-focusable"
                 value={list.filters.next_follow_up_before}
@@ -387,6 +400,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("created_after")}
+                data-testid="crm-lead-filter-created_after"
                 type="date"
                 className="crm-focusable"
                 value={list.filters.created_after}
@@ -401,6 +415,7 @@ export default function CrmLeadsPage() {
             {({ describedBy, invalid }) => (
               <input
                 id={fieldId("created_before")}
+                data-testid="crm-lead-filter-created_before"
                 type="date"
                 className="crm-focusable"
                 value={list.filters.created_before}

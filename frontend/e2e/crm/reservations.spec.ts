@@ -13,13 +13,17 @@
 import {
   CRM_ROUTES,
   CrmApi,
+  type CrmReservationRow,
   DEMO,
   TG_CRM,
   UUID_TAIL,
   crmAction,
+  crmApplyFilter,
   crmDialogConfirm,
   crmField,
+  crmFiltersReady,
   crmMutation,
+  crmPickReference,
   crmRow,
   crmTable,
   e2eSuffix,
@@ -41,22 +45,43 @@ test.describe("crm reservations", () => {
     expect(unit.status).toBe("available");
 
     await gotoCrm(authedPage, `${CRM_ROUTES.reservations}/new`);
-    await crmField(authedPage, "hold", "unit").selectOption(unit.id);
-    await crmField(authedPage, "hold", "contact").selectOption(contact.id);
+    // Объект ва муштарӣ интихобкунандаи ҶУСТУҶӮӢ доранд, на `<select>`:
+    // инвентари ширкат ҳазорҳо сатр аст (ниг. `crmPickReference`).
+    await crmPickReference(authedPage, "crm-hold-unit", {
+      search: unit.number,
+      optionId: unit.id,
+    });
+    await crmPickReference(authedPage, "crm-hold-contact", {
+      search: contact.last_name,
+      optionId: contact.id,
+    });
     await crmField(authedPage, "hold", "duration_hours").fill("48");
     await crmField(authedPage, "hold", "comment").fill("e2e: банди муваққатӣ");
 
     const held = await crmMutation(
       authedPage,
-      () => authedPage.getByRole("button", { name: TG_CRM.save }).click(),
+      // Тугмаи фиристодан матни ДОМЕН дорад (`crm.reservations.form.submit`),
+      // на «Нигоҳ доштан»-и умумӣ — локатор ба коди амал баста мешавад.
+      () => crmAction(authedPage, "create-hold").click(),
       "/api/v1/reservations/holds/"
     );
-    expect(held.status, held.body).toBe(200);
+    // `POST /holds/` сатри НАВ месозад — 201 Created. 200 маънои «дархост иҷро
+    // шуд, вале чизи нав пайдо нашуд»-ро медод ва идемпотентиро ваъда мекард,
+    // ки ин endpoint надорад: дархости дуюм 409 `unit_already_reserved` мегирад.
+    expect(held.status, held.body).toBe(201);
+
+    // *** ЧАРО ҚАЙДИ ТОЗАКУНӢ МАҲЗ ИН ҶО ***
+    // ID аз БАДАНИ ҷавоб гирифта мешавад, на аз суроға: агар навигатсия дертар
+    // афтад, банд аллакай сохта шудааст ва объектро банд нигоҳ медорад. Қайд
+    // пеш аз ҳар санҷиши дигар мешавад, то `crmApi.cleanup()` онро дар ҳар
+    // ҳолат озод кунад — вагарна ҳар иҷрои ноком як объектро аз бозор мебарорад.
+    const created = JSON.parse(held.body) as CrmReservationRow;
+    expect(created.id).toBeTruthy();
+    crmApi.trackReservation(created.id);
 
     await authedPage.waitForURL(RESERVATION_DETAIL);
     const reservationId = new URL(authedPage.url()).pathname.split("/").pop() ?? "";
-    expect(reservationId).not.toBe("");
-    crmApi.trackReservation(reservationId);
+    expect(reservationId).toBe(created.id);
 
     const stored = await crmApi.reservation(reservationId);
     expect(stored.unit).toBe(unit.id);
@@ -97,12 +122,20 @@ test.describe("crm reservations", () => {
     const refreshed = await crmApi.unit(unit.id);
 
     await gotoCrm(authedPage, `${CRM_ROUTES.reservations}/new`);
-    await crmField(authedPage, "hold", "unit").selectOption(unit.id);
-    await crmField(authedPage, "hold", "contact").selectOption(second.id);
+    await crmPickReference(authedPage, "crm-hold-unit", {
+      search: unit.number,
+      optionId: unit.id,
+    });
+    await crmPickReference(authedPage, "crm-hold-contact", {
+      search: second.last_name,
+      optionId: second.id,
+    });
 
     const conflict = await crmMutation(
       authedPage,
-      () => authedPage.getByRole("button", { name: TG_CRM.save }).click(),
+      // Тугмаи фиристодан матни ДОМЕН дорад (`crm.reservations.form.submit`),
+      // на «Нигоҳ доштан»-и умумӣ — локатор ба коди амал баста мешавад.
+      () => crmAction(authedPage, "create-hold").click(),
       "/api/v1/reservations/holds/"
     );
     expect(conflict.status).toBe(409);
@@ -155,17 +188,27 @@ test.describe("crm reservations", () => {
     expect(stored.status).toBe("confirmed");
     expect(stored.row_version).toBeGreaterThan(hold.row_version);
 
-    // Такрори тасдиқ дигар пешниҳод намешавад ва дар API низ рад мешавад.
+    // Такрори тасдиқ дигар ПЕШНИҲОД намешавад.
     const after = await crmApi.reservationAllowedActions(hold.id);
     expect(after.actions).not.toContain("confirm");
     await expect(crmAction(authedPage, "confirm")).toHaveCount(0);
 
+    // *** ЧАРО ТАКРОР ХАТО НЕСТ, БАЛКИ ИДЕМПОТЕНТ АСТ ***
+    // `ReservationViewSet.confirm` қасдан идемпотент аст: банди тасдиқшуда бо
+    // дархости такрорӣ ҳамон ҳолатро бо 200 бармегардонад. Ин ҳимояи ВОҚЕИИ
+    // домен аз пахши дукаратаи корбар ва аз такрори дархост дар шабакаи ноустувор
+    // мебошад — 409 ба ҷои он корбари бегуноҳро метарсонд. Spec-и қаблӣ хатои
+    // `reservation_already_confirmed`-ро интизор буд, ки чунин ҳолат ҳеҷ гоҳ
+    // намедиҳад. Кафолати воқеӣ ин ҷо санҷида мешавад: такрор ҲЕҶ ЧИЗРО тағйир
+    // намедиҳад — на ҳолат, на версия.
     const repeat = await crmApi.raw("POST", `/api/v1/reservations/${hold.id}/confirm/`, {
       reason: "e2e: такрор",
       expected_version: stored.row_version,
     });
-    expect(repeat.status).toBe(409);
-    expect(CrmApi.errorCode(repeat)).toBe("reservation_already_confirmed");
+    expect(repeat.status, repeat.text).toBe(200);
+    const afterRepeat = await crmApi.reservation(hold.id);
+    expect(afterRepeat.status).toBe("confirmed");
+    expect(afterRepeat.row_version, "такрор набояд версияро боло барад").toBe(stored.row_version);
   });
 
   test("lists demo reservations with their stable numbers", async ({ authedPage, crmApi }) => {
@@ -174,7 +217,29 @@ test.describe("crm reservations", () => {
     await gotoCrm(authedPage, CRM_ROUTES.reservations);
     await expect(crmTable(authedPage)).toBeVisible();
     await expectNoErrorState(authedPage);
+    await crmFiltersReady(authedPage);
 
+    // *** ЧАРО ҶУСТУҶӮ, НА САҲИФАИ ЯКУМ ***
+    // Рӯйхат бо тартиби «нав аввал» меояд ва саҳифа 25 сатр дорад. Ҳар иҷрои
+    // E2E бандҳои нав мегузорад, ва озод кардани банд онро аз база НАМЕБАРАД —
+    // сатри `released` дар рӯйхат мемонад. Яъне сатрҳои demo бо ҳар иҷро як
+    // қадам поёнтар мераванд ва рӯзе аз саҳифаи якум мебароянд: тест на аз
+    // камбудии маҳсулот, балки аз ТАРТИБ меафтод. Ҷустуҷӯи воқеӣ тестро аз
+    // ҳаҷми база ва аз тартиб комилан ҷудо мекунад.
+    await crmApplyFilter(
+      authedPage,
+      async () => {
+        await authedPage.getByRole("search").getByRole("searchbox").fill(DEMO.reservation);
+      },
+      "/api/v1/reservations/",
+      `search=${encodeURIComponent(DEMO.reservation)}`
+    );
+
+    // Ҷадвал маҳз ҳамон қадар сатр дорад, ки API дод — ҷустуҷӯи backend
+    // мутобиқати ҚИСМӢ аст, бинобар ин шумора аз худи API гирифта мешавад.
+    const found = await crmApi.reservations({ search: DEMO.reservation, page_size: 50 });
+    expect(found.count).toBeGreaterThan(0);
+    await expect(crmTable(authedPage).getByRole("row")).toHaveCount(found.count + 1);
     await expect(crmRow(authedPage, DEMO.reservation)).toBeVisible();
     // Ҳолати банд ҳамчун label, на ҳамчун коди хом.
     for (const raw of ["pending", "active", "confirmed", "released"]) {

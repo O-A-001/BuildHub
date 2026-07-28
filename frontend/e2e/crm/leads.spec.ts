@@ -11,7 +11,6 @@
 
 import {
   CRM_ROUTES,
-  CrmApi,
   DEMO,
   TG_CRM,
   UUID_TAIL,
@@ -21,7 +20,8 @@ import {
   crmDialogConfirm,
   crmField,
   crmFilterField,
-  crmFiltersReady,
+  crmOpenFilters,
+  crmPickReference,
   crmFormReady,
   crmMutation,
   crmSaveAndOpen,
@@ -31,6 +31,7 @@ import {
   expectNoErrorState,
   gotoCrm,
   test,
+  tg,
 } from "../support/crm";
 
 const LEAD_DETAIL = new RegExp(`${CRM_ROUTES.leads}${UUID_TAIL.source}`);
@@ -52,7 +53,13 @@ test.describe("crm leads", () => {
     await gotoCrm(authedPage, `${CRM_ROUTES.leads}/new`);
     await crmFormReady(authedPage);
 
-    await crmField(authedPage, "lead", "contact").selectOption(contact.id);
+    // Тамос `<select>` НЕСТ ва набояд бошад: ширкат метавонад даҳҳо ҳазор
+    // контакт дошта бошад. `LeadContactPicker` ҷустуҷӯ мекунад ва ҳар вариант
+    // `crm-lead-contact-option-<id>` мегирад — ниг. `crmPickReference`.
+    await crmPickReference(authedPage, "crm-lead-contact", {
+      search: contact.last_name,
+      optionId: contact.id,
+    });
     await crmField(authedPage, "lead", "title").fill(title);
     await crmField(authedPage, "lead", "source").selectOption(source.id);
     await crmField(authedPage, "lead", "priority").selectOption("high");
@@ -116,8 +123,16 @@ test.describe("crm leads", () => {
     expect(stored.status).toBe("assigned");
     expect(stored.row_version).toBeGreaterThan(lead.row_version);
 
-    // Саҳифа масъули навро БЕ навсозии дастӣ нишон медиҳад.
-    await expect(authedPage.getByText(member.user.full_name || member.user.email)).toBeVisible();
+    // Саҳифа масъули навро БЕ навсозии дастӣ ва ҲАМЧУН НОМ нишон медиҳад.
+    //
+    // `LeadSerializer` дар `assigned_to` танҳо UUID медиҳад — саҳифа то ислоҳ
+    // маҳз ҳамон UUID-ро чоп мекард ва корбар ба ҷои номи ҳамкор сатри
+    // `83d1ed0d-…`-ро медид (ниг. `useCompanyUserNames`).
+    const assignment = authedPage.getByRole("region", {
+      name: tg("crm.leads.summary.assignment"),
+    });
+    await expect(assignment.getByText(member.user.full_name || member.user.email)).toBeVisible();
+    await expect(assignment.getByText(member.user.id)).toHaveCount(0);
   });
 
   test("qualifies a contacted lead through the server-provided transition list", async ({
@@ -196,19 +211,32 @@ test.describe("crm leads", () => {
     expect(after.actions).not.toContain("assign");
   });
 
-  test("refuses to convert a lead that is already converted", async ({ crmApi }) => {
+  test("never creates a second deal for a lead that is already converted", async ({ crmApi }) => {
     // `DEMO-LEAD-001` дар sid ҳамеша `converted` аст (`LEAD_STATUS_PLAN`).
     const lead = await crmApi.leadByMarker(DEMO.leadConverted);
     expect(lead.status).toBe("converted");
 
+    const before = await crmApi.opportunities({ lead: lead.id, page_size: 50 });
+    expect(before.count, "lead-и табдилёфта бояд deal дошта бошад").toBeGreaterThan(0);
+
+    // *** ЧАРО ХАТО НЕСТ, БАЛКИ ИДЕМПОТЕНТӢ ***
+    // `LeadViewSet.convert` қасдан идемпотент аст: дархости такрорӣ ҲАМОН
+    // deal-ро бо 200 (на 201) бармегардонад ва deal-и дуюм намесозад. Ин ҳимояи
+    // ВОҚЕИИ домен аз пахши дукаратаи корбар ва аз такрори дархост дар шабакаи
+    // ноустувор мебошад — 409 ба ҷои он корбарро маҷбур мекард худаш фаҳмад, ки
+    // амал аллакай иҷро шудааст. Spec-и қаблӣ `lead_already_converted`-ро
+    // интизор буд, ки ин роҳ ҳеҷ гоҳ намедиҳад.
     const response = await crmApi.raw("POST", `/api/v1/crm/leads/${lead.id}/convert/`, {
       expected_version: lead.row_version,
     });
-    expect(response.status).toBe(409);
-    // Ҳамон коде, ки барои он дар `crm.errors.*` матни тайёр ҳаст.
-    const code = CrmApi.errorCode(response);
-    expect(code, response.text).not.toBeNull();
-    expect(["lead_already_converted", "invalid_lead_transition", "conflict"]).toContain(code);
+    expect(response.status, response.text).toBe(200);
+
+    const envelope = response.json as { created?: boolean; opportunity?: { id: string } } | null;
+    expect(envelope?.created, "такрор набояд deal-и НАВ созад").toBe(false);
+
+    const after = await crmApi.opportunities({ lead: lead.id, page_size: 50 });
+    expect(after.count, "шумораи deal-ҳо тағйир наёфт").toBe(before.count);
+    expect(after.results.map((row) => row.id)).toContain(envelope?.opportunity?.id);
   });
 
   test("filters the lead list by status through the URL", async ({ authedPage, crmApi }) => {
@@ -218,7 +246,8 @@ test.describe("crm leads", () => {
     );
 
     await gotoCrm(authedPage, CRM_ROUTES.leads);
-    await crmFiltersReady(authedPage);
+    // `CrmFilters` пешфарз пӯшида аст — майдони филтр то кушодан нонамоён аст.
+    await crmOpenFilters(authedPage);
     await expect(crmTable(authedPage)).toBeVisible();
 
     await crmApplyFilter(

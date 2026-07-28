@@ -251,6 +251,10 @@ export function ReservationActions({
                 key={action}
                 type="button"
                 className="crm-focusable"
+                // ҲАМОН қарордоди `CrmAllowedActions`: коди амали backend, на
+                // матни тарҷумашаванда. Ин панел танҳо аз он сабаб ҷудост, ки
+                // ҷавоби `allowed-actions`-ро саҳифа ЯК бор мехонад.
+                data-testid={`crm-action-${action}`}
                 disabled={allowed === null || loading || mutation.loading}
                 onClick={() => open(action)}
                 style={{
@@ -306,6 +310,7 @@ export function ReservationActions({
               </label>
               <input
                 id="reservation-extend-hours"
+                data-testid="crm-reservation-hours"
                 type="number"
                 min={1}
                 step={1}
@@ -334,6 +339,7 @@ export function ReservationActions({
               </label>
               <textarea
                 id="reservation-reason"
+                data-testid="crm-reservation-reason"
                 value={reason}
                 rows={3}
                 maxLength={255}

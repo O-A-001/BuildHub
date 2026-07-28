@@ -190,6 +190,7 @@ export function CrmExportHistory({ refreshToken = 0 }: CrmExportHistoryProps) {
             <button
               type="button"
               className="crm-focusable"
+              data-testid="crm-action-download-export"
               disabled={downloading}
               onClick={() => requestDownload(row)}
             >

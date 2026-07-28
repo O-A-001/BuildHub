@@ -864,7 +864,7 @@ describe("CrmBreadcrumbs", () => {
       />
     );
 
-    const nav = screen.getByRole("navigation", { name: t("crm.navigation.sectionLabel") });
+    const nav = screen.getByRole("navigation", { name: t("crm.navigation.breadcrumbs") });
     expect(nav.querySelector("ol")).not.toBeNull();
     expect(container.querySelectorAll("li")).toHaveLength(3);
   });
@@ -949,7 +949,7 @@ describe("CrmPageHeader", () => {
     );
 
     expect(
-      screen.getByRole("navigation", { name: t("crm.navigation.sectionLabel") })
+      screen.getByRole("navigation", { name: t("crm.navigation.breadcrumbs") })
     ).toBeInTheDocument();
   });
 

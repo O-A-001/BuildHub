@@ -13,9 +13,10 @@ import {
   CRM_ROUTES,
   TG_CRM,
   crmApplyFilter,
+  crmClearFilters,
   crmExpectLiveData,
   crmFilterField,
-  crmFiltersReady,
+  crmOpenFilters,
   expect,
   expectNoErrorState,
   gotoCrm,
@@ -58,7 +59,9 @@ test.describe("crm analytics", () => {
     if (team === undefined) return;
 
     await gotoCrm(authedPage, CRM_ROUTES.analytics);
-    await crmFiltersReady(authedPage);
+    // `CrmFilters` пешфарз пӯшида аст — то кушодан майдонҳо нонамоёнанд ва
+    // `fill`/`selectOption` бо timeout меафтод.
+    await crmOpenFilters(authedPage);
 
     // --- давра ---
     const from = dateInput(30);
@@ -100,13 +103,13 @@ test.describe("crm analytics", () => {
     await expectNoErrorState(authedPage);
 
     // --- тоза кардани филтрҳо URL-ро низ тоза мекунад ---
-    await crmApplyFilter(
+    await crmClearFilters(
       authedPage,
       async () => {
         await authedPage.getByRole("button", { name: TG_CRM.clearFilters }).click();
       },
       "/api/v1/crm/analytics/",
-      "/analytics/"
+      ["sales_team", "date_from"]
     );
     const cleared = new URL(authedPage.url()).searchParams;
     expect(cleared.get("sales_team")).toBeNull();
@@ -118,14 +121,30 @@ test.describe("crm analytics", () => {
   }) => {
     // Давраи комилан дар оянда — маълумот вуҷуд надорад.
     const future = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+
+    // *** ЧАРО ДАР ДАРХОСТ САНА `YYYY-MM-DD` НЕСТ ***
+    // Корбар РӮЗ интихоб мекунад, вале backend `DateTimeField`-и ҲАРДУ марз
+    // дохил мегирад, бинобар ин саҳифа рӯзро ба ОҒОЗи ҳамон рӯз дар минтақаи
+    // вақти БРАУЗЕР табдил медиҳад (`filters.dayStartIso`). Дар Осиё/Душанбе
+    // (+05) ин лаҳза ба рӯзи ПЕШТАРа дар UTC меафтад, бинобар ин ҷустуҷӯи
+    // сатрии `date_from=<рӯз>` ҳеҷ гоҳ мутобиқат намекард. Ин ҷо худи ҚИМАТИ
+    // фиристодашуда гирифта мешавад ва баъд ба рӯзи маҳаллӣ баргардонида
+    // мешавад — санҷиш аз минтақаи вақт мустақил ва аз пештара ДАҚИҚТАР аст.
     const answered = authedPage.waitForResponse(
       (response) =>
         response.url().includes("/api/v1/crm/analytics/") &&
-        response.url().includes(`date_from=${future}`) &&
+        new URL(response.url()).searchParams.has("date_from") &&
         response.ok()
     );
     await authedPage.goto(`${CRM_ROUTES.analytics}?date_from=${future}`);
-    await answered;
+    const sent = new URL((await answered).url()).searchParams.get("date_from") ?? "";
+    expect(sent, "давра бояд ҳамчун лаҳзаи ISO равад").not.toBe("");
+
+    const sentLocalDay = await authedPage.evaluate(
+      (iso: string) => new Date(iso).toLocaleDateString("en-CA"),
+      sent
+    );
+    expect(sentLocalDay, "марзи фиристодашуда бояд ОҒОЗи ҳамон рӯз бошад").toBe(future);
 
     // Саҳифа набояд хато диҳад ва набояд рақамҳои давраи ҚАБЛИРО нигоҳ дорад.
     await expectNoErrorState(authedPage);

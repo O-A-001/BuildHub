@@ -9,7 +9,11 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Paginated, TimelineEvent } from "@buildhub/types";
 import { useLocale } from "../../../../../locale";
-import { CrmTimeline, useCrmError } from "../../../../../features/crm/shared";
+import {
+  CrmTimeline,
+  CrmTimelineFilters,
+  useCrmError,
+} from "../../../../../features/crm/shared";
 import { crmSubjectHref } from "../../../../../features/crm/navigation";
 import { useLead, useLeadTimeline } from "../../../../../features/crm/leads/hooks";
 import { LeadShell } from "../LeadShell";
@@ -26,8 +30,9 @@ export default function CrmLeadTimelinePage() {
 
   const leadQuery = useLead(leadId);
   const [page, setPage] = useState(1);
+  const [eventType, setEventType] = useState("");
   const [events, setEvents] = useState<TimelineEvent[]>([]);
-  const timeline = useLeadTimeline(leadId, page, PAGE_SIZE);
+  const timeline = useLeadTimeline(leadId, page, PAGE_SIZE, eventType);
 
   // Ҳар ҶАВОБ як бор ҷамъ карда мешавад — муқоиса аз рӯи ИДЕНТИТЕТИ объект.
   //
@@ -44,10 +49,12 @@ export default function CrmLeadTimelinePage() {
     setEvents((previous) => (page === 1 ? received.results : [...previous, ...received.results]));
   }, [page, received]);
 
+  // Ҳар тағйири филтр рӯйхати ҶАМЪШУДАРО аз нав сар мекунад: вагарна сатрҳои
+  // филтри пештара дар лента мемонданд ва натиҷа омехта мешуд.
   useEffect(() => {
     setPage(1);
     setEvents([]);
-  }, [leadId]);
+  }, [leadId, eventType]);
 
   const hasMore = received !== null && received.next !== null;
 
@@ -60,6 +67,12 @@ export default function CrmLeadTimelinePage() {
       onRetry={leadQuery.reload}
       active="timeline"
     >
+      <CrmTimelineFilters
+        eventType={eventType}
+        onEventTypeChange={setEventType}
+        disabled={timeline.loading && events.length === 0}
+      />
+
       <CrmTimeline
         events={events}
         loading={timeline.loading && events.length === 0}

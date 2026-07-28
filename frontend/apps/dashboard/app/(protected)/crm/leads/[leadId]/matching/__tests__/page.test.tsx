@@ -85,6 +85,8 @@ interface StubOverrides {
   makePrimary?: ReturnType<typeof vi.fn>;
   reject?: ReturnType<typeof vi.fn>;
   restore?: ReturnType<typeof vi.fn>;
+  /** `GET /crm/opportunities/?lead=<id>` — deal-и ҳамин lead (ё холӣ). */
+  opportunityList?: ReturnType<typeof vi.fn>;
 }
 
 interface Stub {
@@ -97,6 +99,7 @@ interface Stub {
   makePrimary: ReturnType<typeof vi.fn>;
   reject: ReturnType<typeof vi.fn>;
   restore: ReturnType<typeof vi.fn>;
+  opportunityList: ReturnType<typeof vi.fn>;
 }
 
 /**
@@ -152,6 +155,8 @@ function setup(permissions: readonly string[] = FULL_PERMISSIONS, overrides: Stu
         )
       ),
     restore: overrides.restore ?? vi.fn(() => Promise.resolve(makeInterestDetail())),
+    // Пешфарз: lead ҳанӯз ба deal табдил наёфтааст.
+    opportunityList: overrides.opportunityList ?? vi.fn(() => Promise.resolve(paginated([]))),
   };
 
   const dictionaryList = vi.fn(() => Promise.resolve(paginated([])));
@@ -164,6 +169,9 @@ function setup(permissions: readonly string[] = FULL_PERMISSIONS, overrides: Stu
       matching: {
         matchUnits: stub.matchUnits,
         leadPreferences: stub.leadPreferences,
+      },
+      opportunities: {
+        list: stub.opportunityList,
       },
       unitInterests: {
         list: stub.interestList,
@@ -474,6 +482,31 @@ describe("adding a unit interest", () => {
     // Сатр ҳанӯз deal надорад — `opportunity` умуман фиристода намешавад.
     expect(body.opportunity).toBeUndefined();
     expect(body.force).toBeUndefined();
+  });
+
+  it("attaches the interest to the deal once the lead has been converted", async () => {
+    // *** КАМБУДИИ ВОҚЕӢ, КИ ИН ТЕСТ МЕБАНДАД ***
+    // Экран ҳамеша `opportunity: null` мефиристод. Дар натиҷа таваҷҷуҳҳое, ки
+    // агент БАЪДИ табдили lead месохт, ба deal ҳеҷ гоҳ намечаспиданд:
+    //   * `make-primary` бо `opportunity_required` рад мешуд, яъне
+    //     `primary_unit`-и deal аз интерфейс УМУМАН гузошта намешуд;
+    //   * қоидаи дубликат (`uq_unit_interest_opp_unit`) ҳеҷ гоҳ кор намекард.
+    const stub = setup(FULL_PERMISSIONS, {
+      opportunityList: vi.fn(() =>
+        Promise.resolve(paginated([{ id: "deal-1", lead: "lead-1" }]))
+      ),
+    });
+    renderWithLocale(<LeadMatchingPage />);
+    await openAddDialog();
+    await userEvent.click(screen.getByRole("button", { name: "Сабт кардан" }));
+
+    await waitFor(() => expect(stub.interestCreate).toHaveBeenCalledTimes(1));
+    const body = stub.interestCreate.mock.calls[0]?.[0] as CrmUnitInterestCreateBody;
+    expect(body.opportunity).toBe("deal-1");
+    // Deal маҳз аз рӯи ҳамин lead ҷустуҷӯ мешавад.
+    expect(stub.opportunityList).toHaveBeenCalledWith(
+      expect.objectContaining({ lead: "lead-1" })
+    );
   });
 
   it("keeps a quoted price as a string so no precision is lost", async () => {

@@ -15,6 +15,10 @@ export const navigation: CrmNamespace = {
     "crm.navigation.crm": "CRM",
     "crm.navigation.sectionLabel": "Бахшҳои CRM",
     "crm.navigation.backToCrm": "Бозгашт ба CRM",
+    // Роҳи ноншикаста НОМИ ҶУДОГОНА мехоҳад: дар ҳар саҳифаи CRM ҳам меню ва
+    // ҳам он landmark-и `navigation` мебошанд, ва бо номи якхела корбари screen
+    // reader онҳоро аз ҳам фарқ карда наметавонист.
+    "crm.navigation.breadcrumbs": "Роҳи ноншикаста",
 
     // --- гурӯҳҳои меню ---
     "crm.navigation.group.work": "Кор",
@@ -49,6 +53,7 @@ export const navigation: CrmNamespace = {
     "crm.navigation.crm": "CRM",
     "crm.navigation.sectionLabel": "Разделы CRM",
     "crm.navigation.backToCrm": "Вернуться в CRM",
+    "crm.navigation.breadcrumbs": "Хлебные крошки",
 
     // --- группы меню ---
     "crm.navigation.group.work": "Работа",
@@ -83,6 +88,7 @@ export const navigation: CrmNamespace = {
     "crm.navigation.crm": "CRM",
     "crm.navigation.sectionLabel": "CRM sections",
     "crm.navigation.backToCrm": "Back to CRM",
+    "crm.navigation.breadcrumbs": "Breadcrumbs",
 
     // --- menu groups ---
     "crm.navigation.group.work": "Work",

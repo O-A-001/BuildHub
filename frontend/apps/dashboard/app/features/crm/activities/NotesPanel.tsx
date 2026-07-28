@@ -310,6 +310,7 @@ function NoteCreateDialog({
     >
       <CrmFormField
         id={`${uid}-body`}
+        testId="crm-note-body"
         label={t("crm.activities.notes.body")}
         help={t("crm.activities.notes.bodyHelp")}
         required
@@ -420,6 +421,7 @@ function NoteReviseDialog({
     >
       <CrmFormField
         id={`${uid}-body`}
+        testId="crm-note-body"
         label={t("crm.activities.notes.body")}
         help={t("crm.activities.notes.bodyHelp")}
         required
@@ -443,6 +445,7 @@ function NoteReviseDialog({
 
       <CrmFormField
         id={`${uid}-reason`}
+        testId="crm-note-reason"
         label={t("crm.activities.field.reason")}
         help={t("crm.activities.help.reason")}
         error={serverFields.reason ?? null}
@@ -499,6 +502,7 @@ function NoteArchiveDialog({
     >
       <CrmFormField
         id={`${uid}-reason`}
+        testId="crm-note-reason"
         label={t("crm.activities.field.reason")}
         help={t("crm.activities.help.reason")}
       >

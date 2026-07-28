@@ -100,15 +100,24 @@ export function useLeadHistory(
 export function useLeadTimeline(
   id: UUID | null,
   page: number,
-  pageSize: number
+  pageSize: number,
+  eventType = ""
 ): CrmQueryState<Paginated<TimelineEvent>> {
   const { client } = useAuth();
   return useCrmQuery<Paginated<TimelineEvent>>(
     () => {
       if (id === null || id === "") return Promise.reject(new Error("lead id is missing"));
-      return client.crm.leads.timeline(id, { page, page_size: pageSize });
+      return client.crm.leads.timeline(id, {
+        page,
+        page_size: pageSize,
+        ...(eventType === "" ? {} : { event_type: eventType }),
+      });
     },
-    { enabled: id !== null && id !== "", deps: [id, page, pageSize], keepPreviousData: true }
+    {
+      enabled: id !== null && id !== "",
+      deps: [id, page, pageSize, eventType],
+      keepPreviousData: true,
+    }
   );
 }
 

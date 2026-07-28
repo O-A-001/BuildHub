@@ -65,6 +65,14 @@ export interface ReservationEntityPickerProps {
   /** Хатои валидатсия барои ҳамин майдон. */
   fieldError?: string | null;
   disabled?: boolean;
+  /**
+   * Локатори устувори қарордоди CRM (`crm-hold-unit`, `crm-hold-contact`).
+   *
+   * Интихобкунанда `<select>` НЕСТ (ҳазорҳо сатр), бинобар ин локатор ба худи
+   * ГУРӮҲ мебандад ва ҳар вариант `<testId>-option-<id>` мегирад — маҳз
+   * идентификатори воқеии сатр, на матни тарҷумашаванда.
+   */
+  testId?: string;
   style?: CSSProperties;
 }
 
@@ -85,6 +93,7 @@ export function ReservationEntityPicker({
   emptyLabel,
   fieldError = null,
   disabled = false,
+  testId,
   style,
 }: ReservationEntityPickerProps) {
   const { t } = useLocale();
@@ -97,6 +106,7 @@ export function ReservationEntityPicker({
   return (
     <fieldset
       className="stack"
+      data-testid={testId}
       // `fieldset` пешфарзи браузер (ҳошия ва padding) дорад — он ин ҷо
       // зиёдатист ва тарҳро мешиканад.
       style={{ gap: 8, border: 0, margin: 0, padding: 0, minWidth: 0, ...style }}
@@ -124,7 +134,7 @@ export function ReservationEntityPicker({
       {value !== null ? (
         <div
           className="row"
-          data-testid={`${groupId}-selected`}
+          data-testid={testId === undefined ? `${groupId}-selected` : `${testId}-selected`}
           style={{
             gap: 12,
             alignItems: "center",
@@ -192,6 +202,9 @@ export function ReservationEntityPicker({
                     <button
                       type="button"
                       className="crm-focusable"
+                      data-testid={
+                        testId === undefined ? undefined : `${testId}-option-${option.id}`
+                      }
                       onClick={() => onSelect(option)}
                       disabled={disabled}
                       style={{

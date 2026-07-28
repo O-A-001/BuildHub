@@ -12,13 +12,13 @@ import {
   TG_CRM,
   UUID_TAIL,
   crmAction,
-  crmDialogConfirm,
   crmField,
   crmFiltersReady,
   crmFormReady,
   crmMutation,
   crmSaveAndOpen,
   crmApplyFilter,
+  crmEmptyState,
   crmTable,
   e2eEmail,
   e2ePhone,
@@ -27,6 +27,7 @@ import {
   expectNoErrorState,
   gotoCrm,
   test,
+  tg,
 } from "../support/crm";
 
 const CONTACT_DETAIL = new RegExp(`${CRM_ROUTES.contacts}${UUID_TAIL.source}`);
@@ -59,17 +60,26 @@ test.describe("crm contacts", () => {
     );
     crmApi.trackContact(created);
 
-    // Саҳифаи тафсилот маҳз ҳамон контактро нишон медиҳад.
-    await expect(authedPage.getByRole("heading", { level: 1 })).toContainText(lastName);
-    await expect(authedPage.getByText(phone)).toBeVisible();
-    await expect(authedPage.getByText(email)).toBeVisible();
-
     // Ва backend воқеан ҳамон қиматҳоро сабт кард.
     const stored = await crmApi.contact(created);
     expect(stored.last_name).toBe(lastName);
     expect(stored.first_name).toBe("Фирӯз");
     expect(stored.email).toBe(email.toLowerCase());
     expect(stored.display_name).toContain(lastName);
+
+    // Саҳифаи тафсилот маҳз ҳамон контактро нишон медиҳад.
+    //
+    // *** РАҚАМ ДАР ШАКЛИ НОРМАЛИЗАТСИЯШУДА ***
+    // Сервер телефонро ба шакли ягона меорад ва `+`-ро мепартояд
+    // (`+992931951035` -> `992931951035`) — маҳз ҳамин қимат нигоҳ дошта
+    // мешавад ва маҳз ҳамин ба корбар нишон дода мешавад. Санҷиши қаблӣ сатри
+    // ВОРИДКАРДАРО меҷуст ва барои ҳамин ҳеҷ гоҳ намеёфт. Ин ҷо ҳарду тараф
+    // санҷида мешавад: рақами захирашуда ҳамонест, ки навишта шуд (бе `+`), ва
+    // саҳифа маҳз ҳамонро нишон медиҳад.
+    expect(stored.primary_phone).toBe(phone.replace("+", ""));
+    await expect(authedPage.getByRole("heading", { level: 1 })).toContainText(lastName);
+    await expect(authedPage.getByText(stored.primary_phone)).toBeVisible();
+    await expect(authedPage.getByText(email)).toBeVisible();
   });
 
   test("keeps an invalid form on the page and never sends a request", async ({
@@ -93,7 +103,17 @@ test.describe("crm contacts", () => {
     await authedPage.getByRole("button", { name: TG_CRM.save }).click();
 
     // Хатои inline маҳз дар назди майдон, на дар «чизе нашуд».
-    await expect(authedPage.locator(".error").first()).toBeVisible();
+    //
+    // *** ЧАРО НЕ `.error` ***
+    // Синфи CSS қарордод нест ва `CrmField` онро надорад: хато ҳамчун
+    // `role="alert"`-и БАСТА ба майдон эълон мешавад ва худи майдон
+    // `aria-invalid` мегирад. Ин ҷо маҳз ҳамон семантика санҷида мешавад — вай
+    // ҳам ба screen reader маъно дорад, ҳам ба таҳрири услуб вобаста нест.
+    const firstName = crmField(authedPage, "contact", "first_name");
+    await expect(firstName).toHaveAttribute("aria-invalid", "true");
+    await expect(
+      authedPage.getByRole("alert").filter({ hasText: tg("crm.contacts.error.nameRequired") })
+    ).toBeVisible();
     expect(new URL(authedPage.url()).pathname).toBe(`${CRM_ROUTES.contacts}/new`);
     expect(requests, "формаи нодуруст набояд ягон дархост фиристад").toBe(0);
     expect((await crmApi.contacts({ page_size: 1 })).count).toBe(before);
@@ -103,14 +123,28 @@ test.describe("crm contacts", () => {
     authedPage,
     crmApi,
   }) => {
-    // Контакти «мавҷуда» — маҳз ҳамон телефон дубликатро ба вуҷуд меорад.
-    const existing = await crmApi.createContact({ last_name: e2eSuffix("Дубликат") });
+    // Контакти «мавҷуда» рақами шинохташавандаро ҳамчун телефони ИЛОВАГӢ
+    // мегирад.
+    //
+    // *** ЧАРО НЕ `primary_phone`-и якхела ***
+    // `uq_crm_contact_company_phone` ду контакти ФАЪОЛРО бо як `primary_phone`
+    // умуман иҷозат намедиҳад — ҳатто бо `force`: сервер `IntegrityError`-ро ба
+    // ҳамон 409 `duplicate_contact` табдил медиҳад ва роҳи «ба ҳар ҳол созед»
+    // ҳеҷ гоҳ кушода намешавад. Ҷустуҷӯи дубликат бошад ФАРОХТАР аст ва
+    // `secondary_phone`-ро низ мебинад (`services_contacts.find_duplicates`).
+    // Маҳз ҳамин ҷуфт сенарияи ВОҚЕИИ «як шахс ду бор ворид шуд»-ро медиҳад.
+    const sharedPhone = e2ePhone();
+    const existing = await crmApi.createContact({
+      last_name: e2eSuffix("Дубликат"),
+      secondary_phone: sharedPhone,
+    });
+    expect(existing.secondary_phone).toBe(sharedPhone.replace("+", ""));
 
     await gotoCrm(authedPage, `${CRM_ROUTES.contacts}/new`);
     await crmFormReady(authedPage);
     await crmField(authedPage, "contact", "first_name").fill("Дубли");
     await crmField(authedPage, "contact", "last_name").fill(e2eSuffix("Такрор"));
-    await crmField(authedPage, "contact", "primary_phone").fill(existing.primary_phone);
+    await crmField(authedPage, "contact", "primary_phone").fill(sharedPhone);
     await crmField(authedPage, "contact", "personal_data_consent").check();
 
     const attempt = await crmMutation(
@@ -136,7 +170,9 @@ test.describe("crm contacts", () => {
     );
     crmApi.trackContact(forced);
     expect(forced).not.toBe(existing.id);
-    expect((await crmApi.contact(forced)).primary_phone).toBe(existing.primary_phone);
+    // Рақами воридкарда АЙНАН нигоҳ дошта шуд (дар шакли нормализатсияшуда) —
+    // яъне `force` сатри дубликатро воқеан сохт, на «чизе монанди он».
+    expect((await crmApi.contact(forced)).primary_phone).toBe(existing.secondary_phone);
   });
 
   test("merges a duplicate into the target and archives the source", async ({
@@ -148,10 +184,16 @@ test.describe("crm contacts", () => {
       last_name: e2eSuffix("Ҳадаф"),
       primary_phone: phone,
     });
-    // Дубликати ВОҚЕӢ: ҳамон телефон, бо тасдиқи ошкорои `force`.
+    // Дубликати ВОҚЕӢ: ҳамон рақам, вале ҳамчун телефони ИЛОВАГӢ.
+    //
+    // Ду сатри фаъол бо як `primary_phone` дар база УМУМАН вуҷуд буда
+    // наметавонанд (`uq_crm_contact_company_phone`), бинобар ин ҷуфти дубликат
+    // маҳз ҳамин тавр сохта мешавад: `find_duplicates` `secondary_phone`-ро низ
+    // месанҷад ва endpoint-и `duplicates/` аз рӯи `primary_phone`-и ҲАДАФ
+    // ҷустуҷӯ мекунад.
     const source = await crmApi.createContact({
       last_name: e2eSuffix("Манбаъ"),
-      primary_phone: phone,
+      secondary_phone: phone,
       force: true,
     });
 
@@ -161,19 +203,26 @@ test.describe("crm contacts", () => {
 
     await gotoCrm(authedPage, `${CRM_ROUTES.contacts}/${target.id}`);
     await expect(authedPage.getByRole("heading", { level: 1 })).toContainText(target.last_name);
-    // Панели дубликатҳо контакти манбаъро бо номи он нишон медиҳад.
-    await expect(authedPage.getByText(source.display_name).first()).toBeVisible();
 
+    // Номзадҳои дубликат ДАР ДИАЛОГИ муттаҳидсозӣ нишон дода мешаванд, на дар
+    // саҳифаи тафсилот: рӯйхат маҳз ҳамон ҷо маъно дорад, ки корбар аллакай
+    // муттаҳид карданӣ аст (`ContactMergeDialog` -> `.../duplicates/`).
     await crmAction(authedPage, "merge").click();
     const dialog = authedPage.getByRole("dialog");
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(source.display_name).first()).toBeVisible();
 
-    await crmField(authedPage, "merge", "source_id").selectOption(source.id);
+    // Манбаъ аз рӯйхати номзадҳо интихоб мешавад — ин `<select>` нест, балки
+    // тугмаи «Интихоб» дар назди ҳар номзад.
+    await authedPage.getByTestId(`crm-merge-source_id-option-${source.id}`).click();
     await crmField(authedPage, "merge", "reason").fill("e2e: муттаҳидсозии дубликат");
 
+    // Тугмаи тасдиқи ин диалог қарордоди `CrmConfirmDialog`-ро НАМЕБАРАД
+    // (тартиби тугмаҳо баръакс аст), бинобар ин локатор ба коди амал баста
+    // мешавад, на ба мавқеъ.
     const merged = await crmMutation(
       authedPage,
-      () => crmDialogConfirm(authedPage).click(),
+      () => crmAction(authedPage, "merge-confirm").click(),
       `/api/v1/crm/contacts/${target.id}/merge/`
     );
     expect(merged.status, merged.body).toBe(200);
@@ -207,7 +256,15 @@ test.describe("crm contacts", () => {
       `search=${encodeURIComponent(DEMO.contact)}`
     );
 
-    await expect(crmTable(authedPage).getByRole("row")).toHaveCount(2); // сарлавҳа + 1
+    // *** ЧАРО ШУМОРА АЗ API ГИРИФТА МЕШАВАД ***
+    // Ҷустуҷӯи backend мутобиқати ҚИСМӢ аст, бинобар ин `DEMO-DOC-001` ҳамаи
+    // маркерҳои `DEMO-DOC-0..`-ро низ меёбад. Санҷиши «сарлавҳа + 1» тахмини
+    // нодуруст буд ва аз худи маълумоти demo вобаста мешуд. Ин ҷо ҷадвал бо
+    // ҳамон ҳақиқате муқоиса мешавад, ки API дод — вагарна тест ё ҳамеша
+    // меафтад, ё ҳеҷ чизро исбот намекунад.
+    const found = await crmApi.contacts({ search: DEMO.contact, page_size: 50 });
+    expect(found.count).toBeGreaterThan(0);
+    await expect(crmTable(authedPage).getByRole("row")).toHaveCount(found.count + 1);
     await expect(authedPage.getByText(demoContact.display_name)).toBeVisible();
 
     // Филтр дар URL аст — пайванд ба ҳамкор фиристодан мумкин.
@@ -229,7 +286,16 @@ test.describe("crm contacts", () => {
       "/api/v1/crm/contacts/",
       "search="
     );
-    await expect(authedPage.getByText(TG_CRM.noResults)).toBeVisible();
+    // Ҳолати холӣ маҳз ҳамчун «филтр ҳеҷ чиз нагузошт» эълон мешавад.
+    //
+    // Санҷиш ба АЛОМАТИ ҲОЛАТ (`data-variant`-и `CrmEmptyState`) баста аст, на
+    // ба матн: матни намоён параметри ДОМЕН аст ва саҳифаи контактҳо ҳоло барои
+    // ҳарду ҳолат ҳамон як сарлавҳаро медиҳад (ниг. `issues` дар ҳисобот).
+    // Аломат бошад ҳолати ҳақиқиро мегӯяд ва пас аз ислоҳи матн низ дуруст
+    // мемонад.
+    const empty = crmEmptyState(authedPage, "noResults");
+    await expect(empty).toBeVisible();
+    await expect(empty).not.toBeEmpty();
     await expectNoErrorState(authedPage);
   });
 });

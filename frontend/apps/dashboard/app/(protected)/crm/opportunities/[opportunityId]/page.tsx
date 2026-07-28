@@ -268,9 +268,20 @@ export default function OpportunityDetailPage() {
             </>
           }
           actions={
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            // `role="group"` бо номи «Амалҳо» — ҳамон қарордоди
+            // `CrmAllowedActions`. Локатори ҳар тугма коди backend аст
+            // (`crm-action-<код>`), на матни тарҷумашаванда.
+            <div
+              role="group"
+              aria-label={t("crm.common.actions")}
+              style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+            >
               {actions.can("update") ? (
-                <Link href={opportunityEditHref(detail.id)} className="crm-focusable">
+                <Link
+                  href={opportunityEditHref(detail.id)}
+                  className="crm-focusable"
+                  data-testid="crm-action-update"
+                >
                   {t("crm.opportunities.actionEdit")}
                 </Link>
               ) : null}
@@ -278,18 +289,29 @@ export default function OpportunityDetailPage() {
                 <button
                   type="button"
                   className="crm-focusable"
+                  data-testid="crm-action-assign"
                   onClick={() => setDialog("assign")}
                 >
                   {t("crm.opportunities.actionAssign")}
                 </button>
               ) : null}
               {actions.can("mark_won") ? (
-                <button type="button" className="crm-focusable" onClick={() => setDialog("won")}>
+                <button
+                  type="button"
+                  className="crm-focusable"
+                  data-testid="crm-action-mark_won"
+                  onClick={() => setDialog("won")}
+                >
                   {t("crm.opportunities.actionMarkWon")}
                 </button>
               ) : null}
               {actions.can("mark_lost") ? (
-                <button type="button" className="crm-focusable" onClick={() => setDialog("lost")}>
+                <button
+                  type="button"
+                  className="crm-focusable"
+                  data-testid="crm-action-mark_lost"
+                  onClick={() => setDialog("lost")}
+                >
                   {t("crm.opportunities.actionMarkLost")}
                 </button>
               ) : null}

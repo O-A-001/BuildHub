@@ -20,6 +20,7 @@ import type { Page } from "@playwright/test";
 import {
   CRM_ROUTES,
   TG_CRM,
+  crmSections,
   crmShellReady,
   expect,
   gotoCrm,
@@ -61,7 +62,7 @@ test.describe("crm permissions", () => {
     ]);
 
     await gotoCrm(authedPage, CRM_ROUTES.dashboard);
-    const sections = authedPage.getByRole("navigation", { name: TG_CRM.sectionLabel });
+    const sections = crmSections(authedPage);
 
     // Бахшҳои дастрас мемонанд...
     await expect(sections.getByRole("link", { name: TG_CRM.navContacts })).toBeVisible();
@@ -129,9 +130,7 @@ test.describe("crm permissions", () => {
       authedPage.getByRole("alert").filter({ hasText: TG_CRM.deniedTitle })
     ).toBeVisible();
     // Меню умуман набояд бошад — вагарна корбар ба саҳифаи 403 меафтод.
-    await expect(
-      authedPage.getByRole("navigation", { name: TG_CRM.sectionLabel })
-    ).toHaveCount(0);
+    await expect(crmSections(authedPage)).toHaveCount(0);
   });
 
   test("renders only the actions the server allows", async ({ authedPage, crmApi }) => {

@@ -54,15 +54,24 @@ test.describe("crm dashboard", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
+    // Аломати «дархости нигоҳдошташуда ВОҚЕАН идома дода шуд» — ниг. шарҳи
+    // поёнтар дар назди `await resumed`.
+    let markResumed: () => void = () => undefined;
+    const resumed = new Promise<void>((resolve) => {
+      markResumed = resolve;
+    });
 
     // Аввалин дархости CRM то фармони тест нигоҳ дошта мешавад.
     let held = false;
     await authedPage.route(CRM_READ_GLOB, async (route) => {
-      if (!held) {
-        held = true;
-        await gate;
+      if (held) {
+        await route.continue();
+        return;
       }
+      held = true;
+      await gate;
       await route.continue();
+      markResumed();
     });
 
     await authedPage.goto(CRM_ROUTES.dashboard);
@@ -74,6 +83,20 @@ test.describe("crm dashboard", () => {
     ).toBeVisible();
 
     release();
+    // *** ЧАРО ИН ҶО ИНТИЗОРИИ АЛОҲИДА ҲАТМӢ АСТ ***
+    // `release()` танҳо ваъдаро мебандад; идомаи handler дар microtask-и
+    // навбатӣ иҷро мешавад. Агар маҳз дар ҳамон лаҳза `unroute` даъват шавад,
+    // Playwright худаш route-и парвозкунандаро мебандад
+    // (`notifyRoutesInFlightAboutRemovedHandler` -> `continue({isFallback:true})`),
+    // ва `continue`-и худи handler «Route is already handled!» мегирад.
+    // Дар мошини зуд handler пеш мерасид ва тест сабз менамуд; дар runner-и
+    // суст (`E2E_CPU_THROTTLE=20`) ва дар CI ҳамеша `unroute` пеш мерасад —
+    // ин маҳз ҳамон race-и «дар мошини ман кор мекунад» аст.
+    // Интизорӣ ба ҲОДИСАИ воқеӣ баста мешавад, на ба вақт: то он даме, ки
+    // дархости нигоҳдошташуда идома дода нашавад, interception хомӯш намешавад.
+    // Ҳамзамон ин худи кафолатро қавитар мекунад — акнун тест тасдиқ мекунад,
+    // ки дархости нигоҳдошташуда воқеан ба сервер расид.
+    await resumed;
     await authedPage.unroute(CRM_READ_GLOB);
     await expectNoErrorState(authedPage);
   });
@@ -108,12 +131,15 @@ test.describe("crm dashboard", () => {
     await expect(alert).toBeVisible();
 
     // Ва роҳи барқарорсозӣ бояд бошад — на «саҳифаро худатон нав кунед».
-    const retry = alert.getByRole("button", { name: "Аз нав кӯшиш кардан" });
+    const retry = alert.getByRole("button", { name: TG_CRM.retry });
     await expect(retry).toBeVisible();
     await retry.click();
 
-    await authedPage.unroute(CRM_READ_GLOB);
+    // Аввал БАРҚАРОРШАВИИ воқеӣ, баъд хомӯш кардани interception. Тартиби
+    // баръакс ҳамон race-и болоро медод: `unroute` route-и ҳанӯз дар handler
+    // бударо худаш мебаст ва `continue`-и handler хато мепартофт.
     await expect(alert).toHaveCount(0);
+    await authedPage.unroute(CRM_READ_GLOB);
   });
 
   test("opens the realtime channel from inside the CRM shell", async ({ authedPage }) => {

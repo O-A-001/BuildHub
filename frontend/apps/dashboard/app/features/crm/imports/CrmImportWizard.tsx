@@ -34,6 +34,7 @@ import { useLocale } from "../../../locale";
 import {
   CrmConfirmDialog,
   CrmErrorState,
+  CrmForm,
   CrmLoadingState,
   crmColors,
   panelStyle,
@@ -266,7 +267,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
 
       {/* --- қадами 1: навъ ва файл --- */}
       {job === null ? (
-        <form
+        <CrmForm
           className="stack"
           style={{ gap: 16 }}
           onSubmit={(event) => {
@@ -274,7 +275,18 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
             if (file !== null) void upload.mutate(file, target);
           }}
         >
-          <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+          {/*
+            Навъи воридот радиогурӯҳ аст, на `<select>`: вариантҳо кам ва
+            ҳамеша намоён мемонанд. Локатори қарордод (`crm-import-target`) ба
+            худи ГУРӮҲ мебандад, ва ҳар вариант коди худро дорад
+            (`crm-import-target-contacts`) — маҳз ҳамон коде, ки ба сервер
+            меравад.
+          */}
+          <fieldset
+            className="stack"
+            data-testid="crm-import-target"
+            style={{ gap: 8, border: 0, padding: 0, margin: 0 }}
+          >
             <legend style={{ fontWeight: 600, padding: 0 }}>{t("crm.imports.target")}</legend>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
               {t("crm.imports.targetHint")}
@@ -284,6 +296,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
                 <input
                   type="radio"
                   name="crm-import-target"
+                  data-testid={`crm-import-target-${option}`}
                   value={option}
                   checked={target === option}
                   onChange={() => setTarget(option)}
@@ -309,6 +322,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
             </span>
             <input
               id={fileInputId}
+              data-testid="crm-import-file"
               type="file"
               // `required`-и HTML ин ҷо ҷой надорад: тугмаи фиристодан то
               // интихоби файл АЛЛАКАЙ баста аст, ва валидатсияи браузер танҳо
@@ -335,6 +349,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
             <button
               type="submit"
               className="crm-focusable"
+              data-testid="crm-action-upload-import"
               disabled={file === null || upload.loading}
               style={{
                 background: crmColors.accent,
@@ -351,7 +366,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
               </span>
             ) : null}
           </div>
-        </form>
+        </CrmForm>
       ) : null}
 
       {/* --- пешнамоиш ва харита --- */}
@@ -558,6 +573,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
             <button
               type="button"
               className="crm-focusable"
+              data-testid="crm-action-confirm-import"
               disabled={
                 mapping === null ||
                 !identityOk ||
@@ -579,6 +595,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
               <button
                 type="button"
                 className="crm-focusable"
+                data-testid="crm-action-cancel-import"
                 disabled={cancelImport.loading}
                 onClick={() => setCancelOpen(true)}
               >

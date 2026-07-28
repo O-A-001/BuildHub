@@ -22,7 +22,7 @@
 // Ҳеҷ матни сахткодшуда нест: ҳар сатр аз `useLocale().t` меояд.
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useLocale } from "../../../../locale";
 // Аз худи `./styles`, на аз barrel-и `./index` — вагарна модул ба barrel-и
 // худаш вобаста мешуд ва даври воридот пайдо мешуд.
@@ -30,6 +30,81 @@ import { BADGE_TONES, crmColors, srOnly, useCrmSharedStyles } from "./styles";
 
 /** Ҳамаи хатоҳои майдонҳо: `{ номи майдон -> паёми маҳаллисозишуда }`. */
 export type CrmFieldErrors = Record<string, string>;
+
+/**
+ * Оё компонент дар БРАУЗЕР зинда шуд?
+ *
+ * *** ЧАРО ИН ТАЛАБОТИ МАҲСУЛОТ АСТ, НА МУТОБИҚАТИ ТЕСТ ***
+ * Markup-и server пеш аз пайвастшавии React ҳам намоён, ҳам пуршаванда ва ҳам
+ * «пахшшаванда» аст — вале ягон event handler надорад. Дар ҳамин фосила пахши
+ * тугма ХОМӮШОНА гум мешавад ва матни воридкарда ҳангоми hydration бо қимати
+ * `props` иваз мегардад: корбар мебинад, ки навиштаи ӯ нопадид шуд. Дар мошини
+ * зуд ин ҳеҷ гоҳ дида намешавад, дар дастгоҳи суст — доимӣ.
+ *
+ * `useEffect` танҳо БАЪДИ hydration иҷро мешавад, бинобар ин HTML-и server
+ * ҳамеша `false` дорад ва браузер `true`. Ҳамин як аломат ҳам ба корбар
+ * (тавассути CSS/`disabled`, агар домен хоҳад) ва ҳам ба автоматика имкон
+ * медиҳад, ки лаҳзаи омодагиро ДАҚИҚ бидонанд.
+ */
+export function useHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return hydrated;
+}
+
+/** Қимати атрибути `data-hydrated` (ҳамеша сатр, то SSR ва CSR якхела бошанд). */
+export function hydratedAttribute(hydrated: boolean): "true" | "false" {
+  return hydrated ? "true" : "false";
+}
+
+export interface CrmFormProps {
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+  /** `<form>` бе валидатсияи браузер — паёмҳои он тарҷуманашуда мебошанд. */
+  noValidate?: boolean;
+  "aria-labelledby"?: string;
+  "aria-label"?: string;
+  id?: string;
+}
+
+/**
+ * `<form>`-и ЯГОНАИ CRM.
+ *
+ * ЧАРО КОМПОНЕНТИ ҶУДОГОНА. Аломати `data-hydrated` ба ҲАР формаи CRM лозим аст
+ * (ниг. `useHydrated`). Агар ҳар форма онро худаш мегузошт, як форма дер ё зуд
+ * фаромӯш мешуд ва маҳз ҳамон ҷо race бармегашт. Ин ҷо аломат ЯК ҶОЙ аст ва
+ * ҳар форма онро ройгон мегирад.
+ *
+ * Атрибут маҳз дар худи `<form>` меистад, на дар печонаи берунӣ: интизорӣ бояд
+ * ба ҲАМОН унсуре баста шавад, ки handler-и `submit`-ро мегирад.
+ */
+export function CrmForm({
+  onSubmit,
+  children,
+  className,
+  style,
+  noValidate = true,
+  id,
+  ...aria
+}: CrmFormProps) {
+  const hydrated = useHydrated();
+  return (
+    <form
+      id={id}
+      className={className}
+      style={style}
+      noValidate={noValidate}
+      data-hydrated={hydratedAttribute(hydrated)}
+      aria-labelledby={aria["aria-labelledby"]}
+      aria-label={aria["aria-label"]}
+      onSubmit={onSubmit}
+    >
+      {children}
+    </form>
+  );
+}
 
 export interface CrmFieldProps {
   label: string;
@@ -194,6 +269,7 @@ export function CrmSelect({
   describedBy,
   invalid = false,
   required = false,
+  testId,
 }: {
   id: string;
   value: string;
@@ -204,11 +280,14 @@ export function CrmSelect({
   describedBy?: string | undefined;
   invalid?: boolean;
   required?: boolean;
+  /** Локатори устувори қарордоди CRM (`crm-<домен>-<майдон>`). */
+  testId?: string;
 }) {
   return (
     <select
       id={id}
       className="crm-focusable"
+      data-testid={testId}
       value={value}
       disabled={disabled}
       aria-describedby={describedBy}
@@ -235,6 +314,7 @@ export function CrmCheckbox({
   label,
   hint,
   disabled = false,
+  testId,
 }: {
   id: string;
   checked: boolean;
@@ -242,6 +322,8 @@ export function CrmCheckbox({
   label: string;
   hint?: string;
   disabled?: boolean;
+  /** Локатори устувори қарордоди CRM (`crm-<домен>-<майдон>`). */
+  testId?: string;
 }) {
   const hintId = `${id}-hint`;
   return (
@@ -251,6 +333,7 @@ export function CrmCheckbox({
           id={id}
           type="checkbox"
           className="crm-focusable"
+          data-testid={testId}
           checked={checked}
           disabled={disabled}
           aria-describedby={hint ? hintId : undefined}

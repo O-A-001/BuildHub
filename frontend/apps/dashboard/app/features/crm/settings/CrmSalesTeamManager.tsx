@@ -35,6 +35,7 @@ import {
   CrmConfirmDialog,
   CrmDataTable,
   CrmFilters,
+  CrmForm,
   CrmPageHeader,
   CrmPagination,
   CrmSearchInput,
@@ -382,7 +383,7 @@ export function CrmSalesTeamManager() {
         />
 
         {formOpen && canManage ? (
-          <form
+          <CrmForm
             className="stack"
             style={{ ...panelStyle, gap: 14 }}
             aria-label={
@@ -580,7 +581,7 @@ export function CrmSalesTeamManager() {
                 {t("crm.common.cancel")}
               </button>
             </div>
-          </form>
+          </CrmForm>
         ) : null}
 
         <CrmConfirmDialog

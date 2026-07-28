@@ -124,7 +124,9 @@ export function LeadContactPicker({
   }
 
   return (
-    <div className="stack" style={{ gap: 8, flex: "1 1 100%" }}>
+    // `data-testid` дар худи гурӯҳ: тамос `<select>` нест (ҳазорҳо сатр), пас
+    // локатор ба ГУРӮҲ мебандад ва ҳар вариант коди худро мегирад.
+    <div className="stack" data-testid="crm-lead-contact" style={{ gap: 8, flex: "1 1 100%" }}>
       <CrmSearchInput
         value={search}
         onChange={setSearch}
@@ -149,6 +151,7 @@ export function LeadContactPicker({
               <button
                 type="button"
                 className="crm-focusable"
+                data-testid={`crm-lead-contact-option-${row.id}`}
                 disabled={disabled}
                 onClick={() => onChange(row.id, row.display_name)}
                 style={{

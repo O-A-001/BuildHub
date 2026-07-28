@@ -14,7 +14,11 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Paginated, TimelineEvent, TimelineSubject } from "@buildhub/types";
 import { useLocale } from "../../../../../locale";
-import { CrmTimeline, useCrmError } from "../../../../../features/crm/shared";
+import {
+  CrmTimeline,
+  CrmTimelineFilters,
+  useCrmError,
+} from "../../../../../features/crm/shared";
 import { contactRoutes } from "../../../../../features/crm/contacts/constants";
 import { useContact, useContactTimeline } from "../../../../../features/crm/contacts/hooks";
 import { leadRoutes } from "../../../../../features/crm/leads/constants";
@@ -58,8 +62,9 @@ export default function CrmContactTimelinePage() {
 
   const contactQuery = useContact(contactId);
   const [page, setPage] = useState(1);
+  const [eventType, setEventType] = useState("");
   const [events, setEvents] = useState<TimelineEvent[]>([]);
-  const timeline = useContactTimeline(contactId, page, PAGE_SIZE);
+  const timeline = useContactTimeline(contactId, page, PAGE_SIZE, eventType);
 
   // Саҳифаи нав ба рӯйхати ҷамъшуда илова мешавад; саҳифаи аввал онро аз нав
   // мегузорад (масалан баъди иваз шудани контакт).
@@ -78,10 +83,12 @@ export default function CrmContactTimelinePage() {
     setEvents((previous) => (page === 1 ? received.results : [...previous, ...received.results]));
   }, [page, received]);
 
+  // Ҳар тағйири филтр рӯйхати ҶАМЪШУДАРО аз нав сар мекунад: вагарна сатрҳои
+  // филтри пештара дар лента мемонданд ва натиҷа омехта мешуд.
   useEffect(() => {
     setPage(1);
     setEvents([]);
-  }, [contactId]);
+  }, [contactId, eventType]);
 
   const hasMore = received !== null && received.next !== null;
 
@@ -94,6 +101,12 @@ export default function CrmContactTimelinePage() {
       onRetry={contactQuery.reload}
       active="timeline"
     >
+      <CrmTimelineFilters
+        eventType={eventType}
+        onEventTypeChange={setEventType}
+        disabled={timeline.loading && events.length === 0}
+      />
+
       <CrmTimeline
         events={events}
         loading={timeline.loading && events.length === 0}

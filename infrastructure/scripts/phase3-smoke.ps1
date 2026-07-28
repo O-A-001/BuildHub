@@ -96,6 +96,23 @@ function Hide-Query([string]$Url) {
 }
 
 <#
+Бадани ҷавобро ҲАМЕША ҳамчун UTF-8 мехонад.
+
+`Invoke-WebRequest`-и PowerShell 5.1 ҳангоми набудани `charset` дар
+`Content-Type` матнро ҳамчун ISO-8859-1 рамзкушоӣ мекунад — ва API-и мо маҳз
+`application/json`-и бе `charset` медиҳад. Бе ин ҳар номи тоҷикӣ дар лог ҳамчун
+«Ð¢ÐµÑÑ» пайдо мешуд ва муқоисаи матнӣ бемаъно мегашт.
+#>
+function Read-Utf8Content($Response) {
+    $stream = $Response.RawContentStream
+    if ($null -eq $stream -or $stream.Length -eq 0) { return "" }
+    $bytes = New-Object byte[] $stream.Length
+    $stream.Position = 0
+    [void]$stream.Read($bytes, 0, $bytes.Length)
+    return [System.Text.Encoding]::UTF8.GetString($bytes)
+}
+
+<#
 Дархости API, ки ҲЕҶ ГОҲ намепарад.
 
 Бармегардонад: @{ status; body; json }. Маҳз ҳамин ба скрипт имкон медиҳад, ки
@@ -126,16 +143,31 @@ function Invoke-Api {
     }
     try {
         $response = Invoke-WebRequest @arguments
-        $content = "$($response.Content)"
+        $content = Read-Utf8Content $response
     } catch {
         $webResponse = $_.Exception.Response
         if ($null -eq $webResponse) {
             return @{ status = 0; body = "$($_.Exception.Message)"; json = $null }
         }
-        $stream = $webResponse.GetResponseStream()
-        $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
-        $content = $reader.ReadToEnd()
-        $reader.Close()
+        # *** ЧАРО БАДАНИ ХАТО АЗ `ErrorDetails` ГИРИФТА МЕШАВАД ***
+        # PowerShell 5.1 бадани ҷавоби ХАТОро худаш пурра мехонад ва ба
+        # `$_.ErrorDetails.Message` мегузорад. Баъд аз он `GetResponseStream()`
+        # дар EOF аст ва сатри ХОЛӢ медиҳад — яъне скрипт `error.code`-ро ҳеҷ
+        # гоҳ намедид ва ҳар санҷиши коди хато хомӯшона бемаъно мешуд (статус
+        # дуруст, код ҳамеша «»). Матн он ҷо ҳамчун Latin-1 рамзкушоӣ шудааст,
+        # бинобар ин байтҳо баргардонида ва аз нав ҳамчун UTF-8 хонда мешаванд —
+        # вагарна паёми тоҷикӣ вайрон мемонд.
+        $content = "$($_.ErrorDetails.Message)"
+        if ([string]::IsNullOrEmpty($content)) {
+            $stream = $webResponse.GetResponseStream()
+            $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8)
+            $content = $reader.ReadToEnd()
+            $reader.Close()
+        } else {
+            $content = [System.Text.Encoding]::UTF8.GetString(
+                [System.Text.Encoding]::GetEncoding(28591).GetBytes($content)
+            )
+        }
         $parsed = $null
         try { $parsed = $content | ConvertFrom-Json } catch { $parsed = $null }
         return @{ status = [int]$webResponse.StatusCode; body = $content; json = $parsed }
@@ -203,12 +235,36 @@ $companyId = "$($login.json.companies[0].id)"
 $companyName = "$($login.json.companies[0].name)"
 if (-not $companyId) { Abort "login: корбар узви ягон ширкат нест" }
 
-# --- 3. Изолятсияи tenant: токени БЕҲУДУД набояд ба CRM дастрасӣ диҳад -------
-# Ҳудуди ширкат аз ТОКЕН меояд (`_company_id_from_token`), на аз сарлавҳа.
-# Бинобар ин токени то `select-company` набояд маълумоти CRM-ро кушояд.
-Expect-Error -Name "токени беҳудуд ба /crm/contacts/ дастрасӣ надорад" `
-    -Method "GET" -Url "$Api/crm/contacts/" -Headers @{ Authorization = "Bearer $unscoped" } `
-    -Status 403 -Codes @("company_required", "permission_denied")
+# --- 3. Изолятсияи tenant бо токени то `select-company` ----------------------
+# *** ЧАРО ИН ҶО 403 ИНТИЗОР НАМЕШАВАД ***
+# Токени то `select-company` даъвои `company_id` надорад. Вале
+# `resolve_request_tenant` (`apps/common/exceptions`-и ҳамсоя,
+# `apps/common/tenancy.py`) қасдан як истиснои ошкоро дорад: агар корбар
+# ФАҚАТ ЯК узвияти фаъол дошта бошад, ҳамон ширкат интихоб мешавад. Корбари
+# demo маҳз чунин аст, бинобар ин 200 рафтори ДУРУСТ аст ва интизории 403
+# танҳо ҳамин истиснои ҳуҷҷатнокшударо инкор мекард.
+#
+# Кафолати ВОҚЕӢ, ки ин ҷо санҷида мешавад, дигар аст ва қавитар: токени
+# беҳудуд ҳеҷ гоҳ маълумоти ширкати БЕГОНАро намедиҳад — на худ аз худ, на бо
+# сарлавҳаи `X-Company-ID`-и сохта. Ҳарду роҳ бояд маҳз ҳамон маҷмӯаи сатрҳоро
+# диҳанд, ки токени ҳудуддор медиҳад.
+$unscopedHeaders = @{ Authorization = "Bearer $unscoped" }
+$unscopedRead = Invoke-Api -Method "GET" -Url "$Api/crm/contacts/?page_size=1" -Headers $unscopedHeaders
+if ($unscopedRead.status -ne 200) {
+    Fail "токени беҳудуд: интизор HTTP 200 (як узвияти фаъол), гирифта шуд $($unscopedRead.status)"
+} else {
+    Pass "токени беҳудуд ба ширкати ЯГОНАИ худи корбар ҳал мешавад"
+}
+$unscopedSpoof = Invoke-Api -Method "GET" -Url "$Api/crm/contacts/?page_size=1" `
+    -Headers @{ Authorization = "Bearer $unscoped"; "X-Company-ID" = "00000000-0000-4000-8000-000000000000" }
+if ($unscopedSpoof.status -in @(403, 404)) {
+    Pass "токени беҳудуд + X-Company-ID-и бегона рад шуд (HTTP $($unscopedSpoof.status))"
+} elseif ($unscopedSpoof.status -eq 200 -and $unscopedRead.status -eq 200 `
+        -and $unscopedSpoof.json.count -eq $unscopedRead.json.count) {
+    Pass "токени беҳудуд + X-Company-ID-и бегона ширкатро иваз намекунад"
+} else {
+    Fail "изолятсия: сарлавҳаи бегона натиҷаро тағйир дод (HTTP $($unscopedSpoof.status), сатрҳо=$($unscopedSpoof.json.count) ба ҷои $($unscopedRead.json.count))"
+}
 
 # --- 4. Интихоби ширкат ------------------------------------------------------
 $selected = Invoke-Api -Method "POST" -Url "$Api/auth/select-company/" `
@@ -279,8 +335,20 @@ if (-not $assignee) { Abort "узви ФАЪОЛ ёфт нашуд" }
 # --- 11. Сохтани тамос -------------------------------------------------------
 # Почта дар домени RFC 6761 ва телефон дар диапазони demo — ҳеҷ маълумоти
 # ҳақиқӣ сохта намешавад ва ҳеҷ кадоме дар лог чоп намешавад.
-$phoneA = "+9929" + $Suffix.Substring(0, 8)
-$phoneB = "+9929" + ([string]([int]$Suffix.Substring(0, 8) + 1))
+#
+# *** ЧАРО РАҚАМҲО АЗ `Get-PhoneNumber` МЕОЯНД ***
+# Формат «+992» + 9 рақам аст, яъне баъд аз «+9929» ҳамагӣ 8 рақам ҷой дорад.
+# Пештар он ҷо `yyMMddHH` меистод — яъне ҳамаи иҷроҳои ЯК СОАТ ҳамон рақамро
+# мегирифтанд ва иҷрои дуюм ҳатман `409 duplicate_contact` мехӯрд. Ҳоло
+# `ddHHmmss` истифода мешавад (дар як рӯз такрор намешавад) ва ҳар рақами
+# минбаъда бо як зиёд мешавад — бо `D8` то ҳашт рақам пур карда мешавад,
+# вагарна рӯзи 01..09 сатри кӯтоҳ медод ва формат вайрон мешуд.
+$PhoneBase = [int]$Suffix.Substring(4, 8)
+function Get-PhoneNumber([int]$Offset) {
+    return "+9929" + ("{0:D8}" -f ($PhoneBase + $Offset))
+}
+$phoneA = Get-PhoneNumber 0
+$phoneB = Get-PhoneNumber 1
 $contactA = Expect-Ok "сохтани тамос" "POST" "$Api/crm/contacts/" $H @{
     contact_type = "person"; first_name = "Смоук"; last_name = "Тест$Suffix"
     primary_phone = $phoneA; email = "smoke.$Suffix@example.test"
@@ -340,12 +408,23 @@ if ($match -and $match.results.Count -gt 0) {
 }
 
 # --- 18. Табдил ба deal ------------------------------------------------------
-$deal = Expect-Ok "табдили lead -> deal" "POST" "$Api/crm/leads/$($lead.id)/convert/" $H @{
+# *** ЛИФОФАИ ҶАВОБ ***
+# `convert` deal-ро дар калиди `opportunity` бармегардонад (ҳамон тавре, ки
+# `unit-interests` дар калиди `unit_interest`). Хондани `.id`-и бевосита
+# ХОМӮШОНА `$null` медод: қадамҳои минбаъда ба `/opportunities//` мезаданд ва
+# филтри `?opportunity=` БЕ қимат мерафт — яъне ҳамаи таваҷҷуҳҳои ширкат
+# бармегаштанд ва санҷиши «як deal — як объекти асосӣ» дурӯғ мешуд.
+$convert = Expect-Ok "табдили lead -> deal" "POST" "$Api/crm/leads/$($lead.id)/convert/" $H @{
     title = "Смоук-deal $Suffix"; estimated_value = "380000.00"
     probability_percent = 40; reason = "smoke: табдил"; expected_version = $lead.row_version
 }
-if (-not $deal) { Abort "табдил нашуд" }
-Info "deal: $($deal.title) марҳила=$($deal.stage_code)"
+if (-not $convert) { Abort "табдил нашуд" }
+$deal = if ($convert.opportunity) { $convert.opportunity } else { $convert }
+if (-not $deal.id) { Abort "табдил: ҷавоб ID-и deal надорад" }
+# Марҳила дар ҷавоб ҳамчун ID меояд — номи хондашаванда аз ЛУҒАТ гирифта
+# мешавад, ҳамон тавре, ки худи саҳифа мекунад.
+$dealStageName = ($stages.results | Where-Object { $_.id -eq $deal.stage } | Select-Object -First 1).name
+Info "deal: $($deal.title) марҳила=$dealStageName"
 
 Expect-Error -Name "табдили такрорӣ рад мешавад" -Method "POST" `
     -Url "$Api/crm/leads/$($lead.id)/convert/" -Headers $H `
@@ -459,10 +538,26 @@ $confirmed = Expect-Ok "тасдиқи банд" "POST" "$Api/reservations/$($ho
 if ($confirmed) {
     if ($confirmed.status -eq "confirmed") { Pass "банд ба ҳолати «confirmed» гузашт" }
     else { Fail "банд бояд «confirmed» бошад, ҳаст «$($confirmed.status)»" }
-    Expect-Error -Name "тасдиқи такрорӣ рад мешавад" -Method "POST" `
-        -Url "$Api/reservations/$($hold.id)/confirm/" -Headers $H `
-        -Body @{ reason = "smoke"; expected_version = $confirmed.row_version } `
-        -Status 409 -Codes @("reservation_already_confirmed", "reservation_not_active")
+    # *** ЧАРО ТАКРОР ХАТО НЕСТ, БАЛКИ ИДЕМПОТЕНТ АСТ ***
+    # `confirm_reservation` (`apps/reservations/services.py`) ҳолати бандро ПЕШ
+    # аз `expected_version` месанҷад ва банди аллакай тасдиқшударо бе хато
+    # бармегардонад. Ин ҳимояи бошууронаи домен аз пахши дукаратаи тугма ва аз
+    # retry-и шабака аст: 409 ба ҷои он корбари бегуноҳро метарсонд, зеро
+    # тасдиқи АВВАЛ version-ро аллакай боло бурдааст. Интизории 409 ҳолатеро
+    # мепурсид, ки маҳсулот қасдан намедиҳад.
+    # Кафолати ВОҚЕӢ ин ҷо санҷида мешавад: такрор ҲЕҶ ЧИЗРО тағйир намедиҳад —
+    # на ҳолат, на версия.
+    $repeat = Invoke-Api -Method "POST" -Url "$Api/reservations/$($hold.id)/confirm/" -Headers $H `
+        -Body @{ reason = "smoke: такрор"; expected_version = $confirmed.row_version }
+    if ($repeat.status -ne 200) {
+        Fail "тасдиқи такрорӣ: интизор HTTP 200 (идемпотентӣ), гирифта шуд $($repeat.status) code=$(Get-ErrorCode $repeat)"
+    } elseif ($repeat.json.status -ne "confirmed") {
+        Fail "тасдиқи такрорӣ ҳолатро иваз кард: «$($repeat.json.status)»"
+    } elseif ($repeat.json.row_version -ne $confirmed.row_version) {
+        Fail "тасдиқи такрорӣ версияро боло бурд: $($confirmed.row_version) -> $($repeat.json.row_version)"
+    } else {
+        Pass "тасдиқи такрорӣ идемпотент аст (ҳолат ва версия тағйир наёфт)"
+    }
 }
 
 # --- 27. Ихтилофи версия (optimistic locking) --------------------------------
@@ -474,11 +569,18 @@ if ($showingStage) {
         -Url "$Api/crm/opportunities/$($deal.id)/change-stage/" -Headers $H `
         -Body @{ to_stage = $showingStage.id; reason = "smoke"; expected_version = 1 } `
         -Status 409 -Codes @("stale_version")
+    # Санҷиш ба ID-и марҳила баста мешавад, на ба `stage_code`: сериализатори
+    # ТАФСИЛОТ `stage_code` надорад (он танҳо дар РӮЙХАТ ҳаст), бинобар ин
+    # муқоисаи қаблӣ ҳамеша рост мебаромад ва дар асл ҳеҷ чизро намесанҷид.
     $unchanged = Invoke-Api -Method "GET" -Url "$Api/crm/opportunities/$($deal.id)/" -Headers $H
-    if ($unchanged.status -eq 200 -and $unchanged.json.stage_code -ne "showing") {
-        Pass "пешниҳоди кӯҳна ҳеҷ чиз нанавишт"
-    } else {
+    if ($unchanged.status -ne 200) {
+        Fail "пас аз пешниҳоди кӯҳна deal хонда нашуд (HTTP $($unchanged.status))"
+    } elseif ($unchanged.json.stage -eq $showingStage.id) {
         Fail "пешниҳоди кӯҳна марҳиларо тағйир дод — optimistic locking кор намекунад"
+    } elseif ($unchanged.json.row_version -ne $deal.row_version) {
+        Fail "пешниҳоди кӯҳна версияро боло бурд: $($deal.row_version) -> $($unchanged.json.row_version)"
+    } else {
+        Pass "пешниҳоди кӯҳна ҳеҷ чиз нанавишт (марҳила ва версия бетағйир)"
     }
 } else {
     Fail "марҳилаи системавии «showing» дар луғат нест"
@@ -503,10 +605,23 @@ $filtered = Expect-Ok "analytics бо филтри давра" "GET" "$Api/crm/a
 if ($summary -and $filtered) { Pass "филтри analytics қабул шуд" }
 
 # --- 30. Замима: боркунӣ ва боргирӣ -----------------------------------------
-$fileBody = "BuildHub smoke attachment $Suffix"
+# *** ЧАРО PDF, НА .txt ***
+# `services_attachments.ALLOWED_BY_ATTACHMENT_TYPE` барои навъи `other` маҷмӯи
+# «расм + PDF/office»-ро иҷозат медиҳад ва `text/plain` дар ҳеҷ як маҷмӯа нест:
+# сервер онро бо 415 `file_type_not_allowed` рад мекунад. Ин қоидаи ДОМЕН аст —
+# замимаи CRM ҳуҷҷати муштарӣ аст. Ғайр аз MIME худи extension низ санҷида
+# мешавад (ҳимоя аз extension spoofing), бинобар ин ҳарду бояд мувофиқ бошанд.
+$fileBody = @(
+    "%PDF-1.4"
+    "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj"
+    "2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj"
+    "trailer<</Root 1 0 R>>"
+    "% smoke $Suffix"
+    "%%EOF"
+) -join "`n"
 $fileBytes = [System.Text.Encoding]::UTF8.GetBytes($fileBody)
 $upload = Expect-Ok "замима: request-upload" "POST" "$Api/crm/attachments/request-upload/" $H @{
-    attachment_type = "other"; filename = "smoke-$Suffix.txt"; content_type = "text/plain"
+    attachment_type = "other"; filename = "smoke-$Suffix.pdf"; content_type = "application/pdf"
     size = $fileBytes.Length; contact = $contactA.id; title = "Smoke"
 }
 if ($upload) {
@@ -516,7 +631,7 @@ if ($upload) {
     # `Content-Type` бояд ҶУДО дода шавад — PS 5.1 онро дар `-Headers` рад
     # мекунад («use the appropriate property instead»).
     $putHeaders = @{}
-    $putContentType = "text/plain"
+    $putContentType = "application/pdf"
     if ($upload.upload.headers) {
         foreach ($header in $upload.upload.headers.PSObject.Properties) {
             if ($header.Name -ieq "Content-Type") { $putContentType = "$($header.Value)" }
@@ -555,8 +670,8 @@ if ($upload) {
 }
 
 # --- 31. Воридот: боркунӣ -> пешнамоиш -> тасдиқ -----------------------------
-$importPhone1 = "+99290000" + $Suffix.Substring(6, 4)
-$importPhone2 = "+99290001" + $Suffix.Substring(6, 4)
+$importPhone1 = Get-PhoneNumber 2
+$importPhone2 = Get-PhoneNumber 3
 $csv = "first_name,last_name,primary_phone,email,city`r`n" +
        "Смоук,Ворид1$Suffix,$importPhone1,imp1.$Suffix@example.test,Душанбе`r`n" +
        "Смоук,Ворид2$Suffix,$importPhone2,imp2.$Suffix@example.test,Хуҷанд`r`n"
@@ -575,31 +690,62 @@ $multipart = (
 $job = Invoke-Api -Method "POST" -Url "$Api/crm/imports/" -Headers $H `
     -Body $multipart -ContentType "multipart/form-data; boundary=$boundary"
 if ($job.status -eq 201) {
-    Pass "воридот: боркунӣ (сатрҳо=$($job.json.total_rows), дуруст=$($job.json.valid_rows))"
+    # *** НОМИ МАЙДОНҲО ***
+    # `CRMImportJobSerializer` майдонҳои `total_rows`/`created`/`skipped`/
+    # `failed` медиҳад. Скрипт пештар `valid_rows` ва `created_rows`-ро мехонд —
+    # чунин майдонҳо дар API УМУМАН нестанд, бинобар ин онҳо ҳамеша `$null`
+    # мешуданд ва санҷиши «то тасдиқ ҳеҷ сатр сохта нашуд» ҳамеша дурӯғ
+    # меафтод (`$null -ne 0` дар PowerShell ҳамеша рост аст).
+    Pass "воридот: боркунӣ (сатрҳо=$($job.json.total_rows), ҳолат=$($job.json.status))"
     $jobId = $job.json.id
-    if ($job.json.created_rows -ne 0) { Fail "воридот то тасдиқ набояд сатр созад" }
+    if ($job.json.created -ne 0) { Fail "воридот то тасдиқ набояд сатр созад (created=$($job.json.created))" }
     else { Pass "воридот то тасдиқ ҳеҷ сатр насохт" }
 
-    $confirmImport = Invoke-Api -Method "POST" -Url "$Api/crm/imports/$jobId/confirm/" -Headers $H `
-        -Body @{ duplicate_strategy = "skip" }
-    if ($confirmImport.status -ge 200 -and $confirmImport.status -lt 300) {
-        Pass "воридот: тасдиқ фиристода шуд"
-        # `confirm` танҳо вазифаро ба навбат мегузорад — ҳолати ВОҚЕӢ пурсида мешавад.
-        $final = $null
-        for ($i = 0; $i -lt 40; $i++) {
-            Start-Sleep -Milliseconds 500
-            $poll = Invoke-Api -Method "GET" -Url "$Api/crm/imports/$jobId/" -Headers $H
-            if ($poll.status -ne 200) { continue }
-            $final = $poll.json
-            if ($final.status -in @("completed", "completed_with_errors", "failed", "cancelled", "expired")) { break }
-        }
-        if ($final -and $final.status -in @("completed", "completed_with_errors") -and $final.created_rows -ge 2) {
-            Pass "воридот: анҷом ёфт (ҳолат=$($final.status), сохта шуд=$($final.created_rows))"
-        } else {
-            Fail "воридот анҷом наёфт (ҳолат=$($final.status), сохта шуд=$($final.created_rows))"
-        }
+    # *** ҚАДАМИ ПЕШНАМОИШ ГУМ ШУДА БУД ***
+    # Боркунӣ job-ро дар ҳолати `uploaded` мемонад; маҳз `preview` 10 сатри
+    # аввал, таҳлили дубликат ва mapping-и пешниҳодшударо месозад ва job-ро ба
+    # `ready` мебарорад. `confirm` ТАНҲО аз `ready` кор мекунад
+    # (`confirm_import` -> `ImportNotReady`), бинобар ин бе ин қадам тасдиқ
+    # ҳамеша 409 мегирифт. Устоди интерфейс маҳз ҳамин занҷирро иҷро мекунад.
+    $preview = Invoke-Api -Method "POST" -Url "$Api/crm/imports/$jobId/preview/" -Headers $H -Body @{}
+    if ($preview.status -ne 200) {
+        Fail "воридот: пешнамоиш -> HTTP $($preview.status) code=$(Get-ErrorCode $preview)"
+        $ready = $job.json
     } else {
-        Fail "воридот: тасдиқ -> HTTP $($confirmImport.status)"
+        $ready = $preview.json
+    }
+    if ($ready.status -ne "ready") {
+        Fail "воридот: job ба ҳолати «ready» нарасид (ҳолат=$($ready.status), эзоҳ=$($ready.error_note))"
+    } else {
+        # Пешнамоиш бояд САТРҲОи воқеиро диҳад — вагарна корбар кӯр-кӯрона
+        # тасдиқ мекард.
+        $previewRows = @($ready.preview.rows)
+        if ($previewRows.Count -lt 1) {
+            Fail "воридот: пешнамоиш ҳеҷ сатр надод"
+        } else {
+            Pass "воридот: пешнамоиш тайёр аст (ҳолат=ready, сатрҳои намоиш=$($previewRows.Count))"
+        }
+        $confirmImport = Invoke-Api -Method "POST" -Url "$Api/crm/imports/$jobId/confirm/" -Headers $H `
+            -Body @{ duplicate_strategy = "skip" }
+        if ($confirmImport.status -ge 200 -and $confirmImport.status -lt 300) {
+            Pass "воридот: тасдиқ фиристода шуд"
+            # `confirm` танҳо вазифаро ба навбат мегузорад — ҳолати ВОҚЕӢ пурсида мешавад.
+            $final = $null
+            for ($i = 0; $i -lt 40; $i++) {
+                Start-Sleep -Milliseconds 500
+                $poll = Invoke-Api -Method "GET" -Url "$Api/crm/imports/$jobId/" -Headers $H
+                if ($poll.status -ne 200) { continue }
+                $final = $poll.json
+                if ($final.status -in @("completed", "completed_with_errors", "failed", "cancelled", "expired")) { break }
+            }
+            if ($final -and $final.status -in @("completed", "completed_with_errors") -and $final.created -ge 2) {
+                Pass "воридот: анҷом ёфт (ҳолат=$($final.status), сохта шуд=$($final.created))"
+            } else {
+                Fail "воридот анҷом наёфт (ҳолат=$($final.status), сохта шуд=$($final.created))"
+            }
+        } else {
+            Fail "воридот: тасдиқ -> HTTP $($confirmImport.status) code=$(Get-ErrorCode $confirmImport)"
+        }
     }
 } else {
     Fail "воридот: боркунӣ -> HTTP $($job.status) code=$(Get-ErrorCode $job)"

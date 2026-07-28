@@ -73,6 +73,7 @@ export function MatchResultCard({
 
   return (
     <article
+      data-testid={`crm-match-unit-${unit.id}`}
       data-unit-id={unit.id}
       data-score={match.score}
       aria-label={title}
@@ -103,6 +104,7 @@ export function MatchResultCard({
       <footer className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         <button
           type="button"
+          data-testid="crm-action-create-interest"
           onClick={() => onAddInterest(match)}
           disabled={interestDisabled}
           title={interestDisabled ? t("crm.matching.action.addInterestBlocked") : undefined}
@@ -118,7 +120,12 @@ export function MatchResultCard({
         </button>
 
         {showingHref === null ? null : (
-          <Link href={showingHref} className="crm-focusable" style={actionButtonStyle}>
+          <Link
+            href={showingHref}
+            className="crm-focusable"
+            data-testid="crm-action-create-showing"
+            style={actionButtonStyle}
+          >
             {t("crm.matching.action.scheduleShowing")}
           </Link>
         )}
@@ -129,13 +136,19 @@ export function MatchResultCard({
           <button
             type="button"
             disabled
+            data-testid="crm-action-create-hold"
             title={t("crm.matching.action.createHoldBlocked")}
             style={{ ...actionButtonStyle, color: crmColors.textMuted, cursor: "not-allowed" }}
           >
             {t("crm.matching.action.createHold")}
           </button>
         ) : (
-          <Link href={holdHref} className="crm-focusable" style={actionButtonStyle}>
+          <Link
+            href={holdHref}
+            className="crm-focusable"
+            data-testid="crm-action-create-hold"
+            style={actionButtonStyle}
+          >
             {t("crm.matching.action.createHold")}
           </Link>
         )}

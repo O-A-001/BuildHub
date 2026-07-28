@@ -35,6 +35,13 @@ import { useCrmQuery } from "../shared/hooks";
 export interface CrmFormFieldProps {
   /** `id`-и худи control — маҳз ба он `<label>` баста мешавад. */
   id: string;
+  /**
+   * Локатори устувори қарордоди CRM (`crm-<домен>-<майдони API>`).
+   *
+   * `id` барои ин кор намеояд: он аз `useId` меояд ва дар ҳар render метавонад
+   * дигар шавад; label бошад тарҷумашаванда аст.
+   */
+  testId?: string;
   label: string;
   /** Матни ёрирасон — ҳамеша ба `aria-describedby` мепайвандад. */
   help?: string;
@@ -47,6 +54,7 @@ export interface CrmFormFieldProps {
     "aria-describedby": string | undefined;
     "aria-invalid": true | undefined;
     "aria-required": true | undefined;
+    "data-testid": string | undefined;
   }) => ReactNode;
   style?: CSSProperties;
 }
@@ -64,6 +72,7 @@ export interface CrmFormFieldProps {
  */
 export function CrmFormField({
   id,
+  testId,
   label,
   help,
   required = false,
@@ -94,6 +103,7 @@ export function CrmFormField({
         "aria-describedby": describedBy === "" ? undefined : describedBy,
         "aria-invalid": error !== null ? true : undefined,
         "aria-required": required ? true : undefined,
+        "data-testid": testId,
       })}
       {help ? (
         <span id={helpId} className="muted" style={{ fontSize: 11 }}>
@@ -124,6 +134,13 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export interface CrmRefPickerProps {
   id: string;
+  /**
+   * Локатори устувори қарордоди CRM.
+   *
+   * Интихобкунанда `<select>` нест (ҷустуҷӯи серверӣ), бинобар ин локатор ба
+   * майдони ҶУСТУҶӮ мебандад ва ҳар вариант `<testId>-option-<id>` мегирад.
+   */
+  testId?: string;
   label: string;
   help?: string;
   required?: boolean;
@@ -139,6 +156,7 @@ export interface CrmRefPickerProps {
 
 export function CrmRefPicker({
   id,
+  testId,
   label,
   help,
   required = false,
@@ -213,7 +231,11 @@ export function CrmRefPicker({
   // --- ҳолати «интихоб шудааст» ---
   if (value !== null) {
     return (
-      <div className="stack" style={{ gap: 4, minWidth: 220, flex: "1 1 220px", ...style }}>
+      <div
+        className="stack"
+        data-testid={testId === undefined ? undefined : `${testId}-selected`}
+        style={{ gap: 4, minWidth: 220, flex: "1 1 220px", ...style }}
+      >
         <span style={{ fontSize: 12, color: crmColors.textMuted }}>
           {label}
           {required ? <span aria-hidden="true"> *</span> : null}
@@ -271,6 +293,7 @@ export function CrmRefPicker({
 
       <input
         id={id}
+        data-testid={testId}
         type="text"
         role="combobox"
         autoComplete="off"
@@ -366,6 +389,7 @@ export function CrmRefPicker({
               <button
                 type="button"
                 role="option"
+                data-testid={testId === undefined ? undefined : `${testId}-option-${option.id}`}
                 aria-selected={index === active}
                 className="crm-menu-item crm-focusable"
                 onMouseDown={(event) => event.preventDefault()}
@@ -410,6 +434,8 @@ export function clearCrmMembershipCache(companyId?: string | null): void {
 
 export interface CrmUserSelectProps {
   id: string;
+  /** Локатори устувори қарордоди CRM (`crm-<домен>-<майдони API>`). */
+  testId?: string;
   label: string;
   help?: string;
   /** `""` = «ҳама» ё «бе иҷрокунанда» — вобаста ба `emptyLabel`. */
@@ -433,6 +459,7 @@ export interface CrmUserSelectProps {
  */
 export function CrmUserSelect({
   id,
+  testId,
   label,
   help,
   value,
@@ -496,6 +523,7 @@ export function CrmUserSelect({
       </label>
       <select
         id={id}
+        data-testid={testId}
         value={value}
         disabled={disabled || failed}
         aria-describedby={describedBy === "" ? undefined : describedBy}

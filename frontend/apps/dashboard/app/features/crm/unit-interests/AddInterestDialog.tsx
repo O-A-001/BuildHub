@@ -160,6 +160,7 @@ export function AddInterestDialog({
           <span style={labelStyle}>{t("crm.matching.dialog.levelLabel")}</span>
           <select
             id={`${ids}-level`}
+            data-testid="crm-interest-interest_level"
             value={level}
             disabled={mutation.loading || !levels.ready}
             onChange={(event) => setLevel(event.target.value)}
@@ -187,6 +188,7 @@ export function AddInterestDialog({
           </span>
           <textarea
             id={`${ids}-note`}
+            data-testid="crm-interest-note"
             value={note}
             rows={3}
             maxLength={512}
@@ -206,6 +208,7 @@ export function AddInterestDialog({
           </span>
           <input
             id={`${ids}-price`}
+            data-testid="crm-interest-quoted_price"
             type="text"
             inputMode="decimal"
             value={quotedPrice}
@@ -225,6 +228,7 @@ export function AddInterestDialog({
           <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
             <input
               type="checkbox"
+              data-testid="crm-interest-force"
               checked={force}
               disabled={mutation.loading}
               onChange={(event) => setForce(event.target.checked)}

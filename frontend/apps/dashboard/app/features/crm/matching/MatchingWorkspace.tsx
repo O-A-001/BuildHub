@@ -293,6 +293,26 @@ export function MatchingWorkspace({ leadId }: MatchingWorkspaceProps) {
 
   const contactId = leadQuery.data?.contact ?? null;
 
+  // --- deal-и ҳамин lead (агар он аллакай табдил ёфта бошад) -----------------
+  //
+  // *** ЧАРО ИН ДАРХОСТ ЛОЗИМ АСТ ***
+  // Ҳам «объекти асосӣ» (`make-primary`) ва ҳам қоидаи дубликат
+  // (`uq_unit_interest_opp_unit`) ТАНҲО дар доираи deal маъно доранд: сервер
+  // барои таваҷҷуҳи бе `opportunity` ҳарду-ро сарфи назар мекунад. То ин ҷо
+  // экран ҳамеша `opportunity: null` мефиристод, бинобар ин таваҷҷуҳҳое, ки
+  // агент баъди табдили lead месохт, ба deal ҲЕҶ ГОҲ намечаспиданд: марҳилаи
+  // `unit_selection` талаботи худро иҷрошуда намедид ва `primary_unit`-и deal
+  // аз интерфейс умуман гузошта намешуд. Акнун deal ёфта мешавад ва таваҷҷуҳ ба
+  // ҳамон ҷое меафтад, ки домен интизор аст.
+  const dealQuery = useCrmQuery<UUID | null>(
+    async () => {
+      const page = await client.crm.opportunities.list({ lead: leadId, page_size: 1 });
+      return page.results[0]?.id ?? null;
+    },
+    { deps: [leadId] }
+  );
+  const opportunityId = dealQuery.data ?? null;
+
   // --- сохтани таваҷҷуҳ ------------------------------------------------------
   const onInterestCreated = useCallback(
     (created: CrmUnitInterestCreated) => {
@@ -526,10 +546,11 @@ export function MatchingWorkspace({ leadId }: MatchingWorkspaceProps) {
           target={interestTarget}
           contactId={contactId}
           leadId={leadId}
-          // Lead ҳанӯз deal нест — `opportunity` дар ин экран ҳеҷ гоҳ дода
-          // намешавад. Аломати «асосӣ» танҳо дар доираи deal маъно дорад ва
-          // сервер онро худаш рад мекунад.
-          opportunityId={null}
+          // Агар lead аллакай ба deal табдил ёфта бошад, таваҷҷуҳ ба ҲАМОН deal
+          // мечаспад — вагарна «объекти асосӣ» ва санҷиши дубликат маъно надоранд
+          // (ниг. `dealQuery` дар боло). Барои lead-и ҳанӯз табдилнаёфта ин ҷо
+          // `null` мемонад ва рафтори пештара нигоҳ дошта мешавад.
+          opportunityId={opportunityId}
           onCancel={() => setInterestTarget(null)}
           onCreated={onInterestCreated}
           createInterest={createInterest}

@@ -39,6 +39,7 @@ import {
   CrmCurrency,
   CrmDateTime,
   CrmErrorState,
+  CrmForm,
   CrmStatusBadge,
   crmColors,
   panelStyle,
@@ -309,10 +310,9 @@ export function HoldForm({
   const nonFieldError = serverErrors[NON_FIELD_KEY];
 
   return (
-    <form
+    <CrmForm
       className="stack"
       style={{ gap: 20 }}
-      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -321,6 +321,7 @@ export function HoldForm({
       {/* --- 1. муштарӣ --- */}
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
         <ReservationEntityPicker
+          testId="crm-hold-contact"
           label={t("crm.reservations.form.contact")}
           help={t("crm.reservations.form.contactHelp")}
           required
@@ -366,6 +367,7 @@ export function HoldForm({
       {/* --- 2. объект + ҳолати ҶОРИИ он --- */}
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
         <ReservationEntityPicker
+          testId="crm-hold-unit"
           label={t("crm.reservations.form.unit")}
           help={t("crm.reservations.form.unitHelp")}
           required
@@ -426,6 +428,7 @@ export function HoldForm({
           <label htmlFor="hold-duration">{t("crm.reservations.form.duration")}</label>
           <input
             id="hold-duration"
+            data-testid="crm-hold-duration_hours"
             type="number"
             min={1}
             step={1}
@@ -470,6 +473,7 @@ export function HoldForm({
           <label htmlFor="hold-comment">{t("crm.reservations.form.comment")}</label>
           <textarea
             id="hold-comment"
+            data-testid="crm-hold-comment"
             value={comment}
             rows={3}
             maxLength={512}
@@ -486,6 +490,7 @@ export function HoldForm({
           <label htmlFor="hold-note">{t("crm.reservations.form.internalNote")}</label>
           <textarea
             id="hold-note"
+            data-testid="crm-hold-internal_note"
             value={internalNote}
             rows={2}
             maxLength={512}
@@ -501,6 +506,7 @@ export function HoldForm({
         <label className="row" style={{ gap: 8 }}>
           <input
             type="checkbox"
+            data-testid="crm-hold-deposit_required"
             checked={depositRequired}
             disabled={busy}
             style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
@@ -514,6 +520,7 @@ export function HoldForm({
             <label htmlFor="hold-deposit">{t("crm.reservations.form.depositAmount")}</label>
             <input
               id="hold-deposit"
+              data-testid="crm-hold-deposit_amount"
               type="text"
               inputMode="decimal"
               value={depositAmount}
@@ -558,6 +565,7 @@ export function HoldForm({
         <button
           type="submit"
           className="crm-focusable"
+          data-testid="crm-action-create-hold"
           disabled={busy}
           style={{ fontWeight: 600, padding: "10px 16px" }}
         >
@@ -583,7 +591,7 @@ export function HoldForm({
         }}
         onDismiss={() => setStaleError(null)}
       />
-    </form>
+    </CrmForm>
   );
 }
 

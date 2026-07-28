@@ -289,7 +289,6 @@ export function PipelineBoard({
 
       <StageChangeDialog
         open={dialog !== null}
-        lockTarget
         stages={dialogStages}
         initialStageId={dialog?.stageId ?? null}
         missingFromError={dialog?.missing ?? null}

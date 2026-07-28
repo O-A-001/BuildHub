@@ -6,13 +6,9 @@
 // (`base.extend`), на тағйир дода мешаванд.
 //
 // *** СЕ ҚОИДАИ ЛОКАТОР ***
-// Дар лаҳзаи навиштани ин маҷмӯа namespace-ҳои i18n-и ДОМЕН (`crm.contacts.*`,
-// `crm.leads.*` ва ғ.) ҳанӯз ХОЛӢ буданд — онҳоро agent-ҳои домен пур
-// мекунанд. Бинобар ин ҳеҷ локатор ба матни домен такя НАМЕКУНАД. Танҳо се
-// сарчашмаи устувор истифода мешавад:
 //   1. РОҲ (`/crm/leads/<id>`) — аз реестри `features/crm/navigation.ts`;
-//   2. МАТНИ УМУМӢ — `crm.common.*`, `crm.navigation.*`, `crm.errors.*`,
-//      `crm.permissions.*`, `crm.files.*`, `crm.timeline.*` (ҳамаашон ПУРанд);
+//   2. МАТНИ НАМОЁН — ҲАМЕША аз `@buildhub/i18n` бо КАЛИД (`tg("crm...")`),
+//      ҳеҷ гоҳ ҳамчун сатри сахткодшуда;
 //   3. МАЪЛУМОТИ ВОҚЕӢ, ки ҳамин тест аз API гирифт (номи контакт, сарлавҳаи
 //      lead, рақами объект, `RES-DEMO-001`).
 // Он ҷое ки ин се роҳ кор намекунад (майдони форма, тугмаи амали домен),
@@ -25,6 +21,7 @@
 // низ мегузарад.
 
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { hasTranslation, translate, type Locale } from "@buildhub/i18n";
 import { test as base } from "./fixtures";
 import { API, apiLogin, type Session } from "./backend";
 import type { Paginated } from "./types";
@@ -71,108 +68,156 @@ export function idFromUrl(url: string): string | null {
   return UUID_TAIL.exec(new URL(url).pathname)?.[1] ?? null;
 }
 
-// --- матни намоён (ТАНҲО аз namespace-ҳои ПУРшуда) ---------------------------
+// --- матни намоён (ЯГОНА САРЧАШМА — `@buildhub/i18n`) -------------------------
+//
+// *** ЧАРО НУСХА НЕ, БАЛКИ ХУДИ ПАКЕТ ***
+// Пештар матнҳо ин ҷо ҳамчун сатрҳои сахткодшуда НУСХАБАРДОРӢ шуда буданд ва
+// нусхаҳо ҳам аз аввал нодуруст буданд, ҳам аз i18n дур мешуданд: маҷмӯа
+// `getByText("Натиҷа ёфт нашуд")`-ро мепурсид, дар ҳоле ки саҳифа матни домени
+// «Бо ин филтрҳо чизе ёфт нашуд»-ро нишон медод. Акнун ҳар матн бо КАЛИД аз
+// ҳамон пакете гирифта мешавад, ки худи барнома истифода мебарад — таҳрири
+// тарҷума ҳеҷ гоҳ маҷмӯаро «хомӯшона» намешиканад.
+//
+// Пакет тавассути symlink-и workspace (`node_modules/@buildhub/i18n` ->
+// `packages/i18n`) ҳам барои `tsc -p e2e/tsconfig.json` (аз рӯи `paths`-и
+// `tsconfig.base.json`) ва ҳам барои transpiler-и Playwright дастрас аст.
 
 /**
- * Тоҷикӣ — забони пешфарзи барнома.
+ * Матни намоён аз рӯи калиди i18n — бо ХАТОи баланд ҳангоми калиди номаълум.
  *
- * Ҳар сатр АЙНАН аз `packages/i18n/src/crm/*.ts` гирифта шудааст. Матни домен
- * (`crm.contacts.*` ва ғ.) ин ҷо ҚАСДАН нест: он вақти навиштани маҷмӯа ҳанӯз
- * вуҷуд надошт ва тахмин кардани он тестро сохта мекард.
+ * `translate()`-и пакет барои калиди номавҷуд ХУДИ КАЛИДРО бармегардонад. Дар
+ * барнома ин фолбэки дуруст аст, вале дар тест он камбудиро пинҳон мекард:
+ * локатор ба сатри `"crm.leads.notFound"` мегашт ва тест бо паёми норавшани
+ * «element(s) not found» меафтод. Ин ҷо калиди хато ФАВРАН ва бо номи худаш
+ * маълум мешавад.
+ */
+function message(locale: Locale, key: string): string {
+  if (!hasTranslation(locale, key)) {
+    throw new Error(
+      `Калиди i18n «${key}» дар забони "${locale}" вуҷуд надорад. ` +
+        `Калидро дар packages/i18n/src/crm/*.ts тафтиш кунед.`
+    );
+  }
+  return translate(locale, key);
+}
+
+/** Матни тоҷикӣ (забони пешфарзи барнома) аз рӯи калид. */
+export function tg(key: string): string {
+  return message("tg", key);
+}
+
+/** Матни русӣ — барои сенарияи ивазкунии забон. */
+export function ru(key: string): string {
+  return message("ru", key);
+}
+
+/**
+ * Тоҷикӣ — матнҳои МУШТАРАК, ки дар зиёда аз як spec такрор мешаванд.
+ *
+ * Ин ҷо ТАНҲО `crm.common.*`, `crm.navigation.*`, `crm.errors.*`,
+ * `crm.permissions.*`, `crm.files.*` ва `crm.timeline.*` меистанд. Матни хоси
+ * домен дар худи spec бо `tg("crm.<домен>....")` гирифта мешавад — вагарна ин
+ * файл ба луғати дуюми тамоми барнома табдил меёфт.
  */
 export const TG_CRM = {
   // crm.navigation.*
-  crm: "CRM",
-  sectionLabel: "Бахшҳои CRM",
-  backToCrm: "Бозгашт ба CRM",
-  navDashboard: "Асосӣ",
-  navContacts: "Тамосҳо",
-  navLeads: "Lead-ҳо",
-  navOpportunities: "Deal-ҳо",
-  navPipeline: "Ҷараёни фурӯш",
-  navActivities: "Фаъолиятҳо",
-  navCalendar: "Тақвим",
-  navShowings: "Намоишҳо",
-  navReservations: "Бандҳо",
-  navAnalytics: "Таҳлил",
-  navImport: "Воридот",
-  navExports: "Содирот",
-  navSettings: "Танзимоти CRM",
-  navSettingsSources: "Сарчашмаҳои lead",
-  navSettingsStages: "Марҳилаҳои deal",
-  navSettingsTeams: "Дастаҳои фурӯш",
-  groupWork: "Кор",
-  groupInsights: "Таҳлил ва маълумот",
-  groupSetup: "Танзим",
+  crm: tg("crm.navigation.crm"),
+  sectionLabel: tg("crm.navigation.sectionLabel"),
+  backToCrm: tg("crm.navigation.backToCrm"),
+  navDashboard: tg("crm.navigation.dashboard"),
+  navContacts: tg("crm.navigation.contacts"),
+  navLeads: tg("crm.navigation.leads"),
+  navOpportunities: tg("crm.navigation.opportunities"),
+  navPipeline: tg("crm.navigation.pipeline"),
+  navActivities: tg("crm.navigation.activities"),
+  navCalendar: tg("crm.navigation.calendar"),
+  navShowings: tg("crm.navigation.showings"),
+  navReservations: tg("crm.navigation.reservations"),
+  navAnalytics: tg("crm.navigation.analytics"),
+  navImport: tg("crm.navigation.import"),
+  navExports: tg("crm.navigation.exports"),
+  navSettings: tg("crm.navigation.settings"),
+  navSettingsSources: tg("crm.navigation.settings.sources"),
+  navSettingsStages: tg("crm.navigation.settings.stages"),
+  navSettingsLostReasons: tg("crm.navigation.settings.lostReasons"),
+  navSettingsActivityTypes: tg("crm.navigation.settings.activityTypes"),
+  navSettingsTeams: tg("crm.navigation.settings.teams"),
+  groupWork: tg("crm.navigation.group.work"),
+  groupInsights: tg("crm.navigation.group.insights"),
+  groupSetup: tg("crm.navigation.group.setup"),
 
   // crm.common.*
-  create: "Сохтан",
-  save: "Нигоҳ доштан",
-  cancel: "Бекор кардан",
-  confirm: "Тасдиқ",
-  apply: "Татбиқ",
-  clear: "Тоза кардан",
-  clearFilters: "Филтрҳоро тоза кардан",
-  filters: "Филтрҳо",
-  activeFilters: "Филтрҳои фаъол",
-  search: "Ҷустуҷӯ",
-  actions: "Амалҳо",
-  loading: "Боркунӣ...",
-  noResults: "Натиҷа ёфт нашуд",
-  emptyTitle: "Ҳанӯз маълумот нест",
-  errorTitle: "Маълумот бор нашуд",
-  forbiddenTitle: "Дастрасӣ нест",
-  notFoundTitle: "Ёфт нашуд",
-  export: "Содирот",
-  import: "Воридот",
-  download: "Боргирӣ",
-  next: "Баъдӣ",
-  previous: "Қаблӣ",
-  perPage: "Дар саҳифа",
-  total: "Ҳамагӣ",
-  reason: "Сабаб",
-  unsavedChanges: "Дар ин саҳифа тағйироти нигоҳ надошта ҳаст.",
-  leaveWithoutSaving: "Бе нигоҳ доштан баромадан",
-  stayOnPage: "Дар саҳифа мондан",
+  create: tg("crm.common.create"),
+  save: tg("crm.common.save"),
+  cancel: tg("crm.common.cancel"),
+  confirm: tg("crm.common.confirm"),
+  apply: tg("crm.common.apply"),
+  clear: tg("crm.common.clear"),
+  clearFilters: tg("crm.common.clearFilters"),
+  filters: tg("crm.common.filters"),
+  activeFilters: tg("crm.common.activeFilters"),
+  search: tg("crm.common.search"),
+  actions: tg("crm.common.actions"),
+  retry: tg("crm.common.retry"),
+  loading: tg("crm.common.loading"),
+  noResults: tg("crm.common.noResults"),
+  emptyTitle: tg("crm.common.emptyTitle"),
+  errorTitle: tg("crm.common.errorTitle"),
+  forbiddenTitle: tg("crm.common.forbiddenTitle"),
+  notFoundTitle: tg("crm.common.notFoundTitle"),
+  export: tg("crm.common.export"),
+  import: tg("crm.common.import"),
+  download: tg("crm.common.download"),
+  next: tg("crm.common.next"),
+  previous: tg("crm.common.previous"),
+  perPage: tg("crm.common.perPage"),
+  total: tg("crm.common.total"),
+  reason: tg("crm.common.reason"),
+  unsavedChanges: tg("crm.common.unsavedChanges"),
+  leaveWithoutSaving: tg("crm.common.leaveWithoutSaving"),
+  stayOnPage: tg("crm.common.stayOnPage"),
 
   // crm.errors.*
-  staleVersion:
-    "Маълумот аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед ва аз нав кӯшиш кунед.",
-  reload: "Саҳифаро нав кардан",
-  duplicateContact:
-    "Контакт бо ҳамин телефон ё почта аллакай вуҷуд дорад. Контакти мавҷударо кушоед ё сохтанро маҷбуран тасдиқ кунед.",
-  unitAlreadyReserved:
-    "Объект аллакай банд шудааст. Банди фаъолро кушоед ё объекти дигарро интихоб кунед.",
-  invalidDealStageTransition:
-    "Ин ҳаракати марҳилаи deal иҷозат дода намешавад — эҳтимол deal аллакай хотима ёфтааст.",
-  leadAlreadyConverted: "Lead аллакай ба deal табдил ёфтааст. Deal-и мавҷударо кушоед.",
-  validationError: "Маълумот нодуруст аст. Майдонҳои нишондодашударо ислоҳ кунед.",
+  staleVersion: tg("crm.errors.stale_version"),
+  reload: tg("crm.errors.reload"),
+  duplicateContact: tg("crm.errors.duplicate_contact"),
+  unitAlreadyReserved: tg("crm.errors.unit_already_reserved"),
+  invalidDealStageTransition: tg("crm.errors.invalid_deal_stage_transition"),
+  leadAlreadyConverted: tg("crm.errors.lead_already_converted"),
+  missingStageRequirements: tg("crm.errors.missing_stage_requirements"),
+  duplicateUnitInterest: tg("crm.errors.duplicate_unit_interest"),
+  validationError: tg("crm.errors.validation_error"),
 
   // crm.permissions.*
-  deniedTitle: "Иҷозат нест",
-  denied: "Барои ин амал иҷозат надоред.",
-  deniedHint: "Барои гирифтани дастрасӣ ба маъмури ширкат муроҷиат кунед.",
+  deniedTitle: tg("crm.permissions.deniedTitle"),
+  denied: tg("crm.permissions.denied"),
+  deniedHint: tg("crm.permissions.deniedHint"),
 
   // crm.files.*
-  chooseFile: "Файлро интихоб кунед",
-  filesTitle: "Файлҳо",
-  fileDownload: "Боргирӣ",
+  chooseFile: tg("crm.files.chooseFile"),
+  filesTitle: tg("crm.files.title"),
+  fileDownload: tg("crm.files.download"),
 
   // crm.timeline.*
-  timelineTitle: "Таърихи муошират",
+  timelineTitle: tg("crm.timeline.title"),
 } as const;
 
 /** Русӣ — барои сенарияи ивазкунии забон. */
 export const RU_CRM = {
-  navDashboard: "Обзор",
-  navContacts: "Контакты",
-  navLeads: "Лиды",
-  navReservations: "Брони",
-  sectionLabel: "Разделы CRM",
-  filters: "Фильтры",
-  actions: "Действия",
-  deniedTitle: "Нет прав",
+  sectionLabel: ru("crm.navigation.sectionLabel"),
+  navDashboard: ru("crm.navigation.dashboard"),
+  navContacts: ru("crm.navigation.contacts"),
+  navLeads: ru("crm.navigation.leads"),
+  navReservations: ru("crm.navigation.reservations"),
+  filters: ru("crm.common.filters"),
+  actions: ru("crm.common.actions"),
+  deniedTitle: ru("crm.permissions.deniedTitle"),
 } as const;
+
+/** Номи тарҷумашудаи рӯйдоди timeline (`crm.timeline.event.<event_type>`). */
+export function tgTimelineEvent(eventType: string): string {
+  return tg(`crm.timeline.event.${eventType}`);
+}
 
 // --- маркерҳои детерминистии `seed_sales_crm --demo` --------------------------
 
@@ -243,9 +288,96 @@ export function crmAction(page: Page, action: string): Locator {
   return page.getByTestId(`crm-action-${action}`);
 }
 
+/**
+ * Интихоби сатр дар ИНТИХОБКУНАНДАИ ҶУСТУҶӮӢ (`crm-lead-contact`,
+ * `crm-hold-unit`, `crm-hold-contact` ...).
+ *
+ * *** ЧАРО НЕ `selectOption` ***
+ * Тамос ва объект `<select>` НЕСТАНД ва ҳеҷ гоҳ намешаванд: ширкат метавонад
+ * даҳҳо ҳазор контакт дошта бошад ва `<select>`-и пур ҳам саҳифаро мекушт ва
+ * ҳам ёфтани сатрро ғайриимкон мекард. Қарордоди маҳсулот дар ҳамаи чунин
+ * майдонҳо ЯКХЕЛА аст: `data-testid` дар худи ГУРӮҲ, майдони ҷустуҷӯ дар дохили
+ * он, ва ҳар вариант `<testid>-option-<id>` мегирад — идентификатори ВОҚЕИИ
+ * сатр, на матни тарҷумашаванда.
+ *
+ * Интизорӣ ба ҳодисаи ВОҚЕӢ баста аст: аввал ҷавоби ҷустуҷӯи ҳамон бахши API,
+ * баъд пайдо шудани худи тугмаи вариант.
+ */
+export async function crmPickReference(
+  page: Page,
+  testId: string,
+  options: { search: string; optionId: string }
+): Promise<void> {
+  const anchor = page.getByTestId(testId);
+  await expect(anchor).toBeVisible();
+
+  // Ду шакли интихобкунанда вуҷуд дорад ва ҳарду қарордоди ҳамонро мебаранд:
+  //   * `CrmRefPicker` — худи `testId` дар `<input role="combobox">`;
+  //   * `ReservationEntityPicker`/`LeadContactPicker` — `testId` дар ГУРӮҲ, ва
+  //     дохили он майдони ҷустуҷӯи алоҳида.
+  const isInput = await anchor.evaluate((node) => node.tagName === "INPUT");
+  const field = isInput ? anchor : anchor.getByRole("searchbox");
+  await field.fill(options.search);
+
+  // Интизорӣ ба ҲОЛАТИ ВОҚЕИИ унсур баста аст, на ба вақт: тугмаи вариант
+  // танҳо баъди ҷавоби ҷустуҷӯ пайдо мешавад. Ин ҷо ҳеҷ порчаи URL лозим нест —
+  // ҳар се интихобкунанда endpoint-и ХУДРО доранд, вале ҳамон қарордоди
+  // `<testid>-option-<id>`-ро мебаранд.
+  const option = page.getByTestId(`${testId}-option-${options.optionId}`);
+  await expect(option).toBeVisible();
+  await option.click();
+}
+
 /** Панели амалҳои `CrmAllowedActions` — `role="group"` бо номи «Амалҳо». */
 export function crmActionGroup(page: Page): Locator {
   return page.getByRole("group", { name: TG_CRM.actions });
+}
+
+/**
+ * Менюи БАХШҲОи CRM — маҳз он, ки дар сутуни канорӣ аст.
+ *
+ * *** ЧАРО СКОП, НА ТАНҲО НОМ ***
+ * Дар саҳифа якчанд `<nav>` бо ҲАМОН `aria-label="Бахшҳои CRM"` вуҷуд дорад:
+ * менюи канорӣ, роҳи ноншикастаи қабат ва роҳи ноншикастаи `CrmPageHeader`
+ * (`CrmBreadcrumbs` пешфарзи худро аз ҳамон калид мегирад). Локатори «аз рӯи
+ * ном» ба strict mode violation мезад ва тест бо паёме меафтод, ки ба матн
+ * умуман алоқа надорад. Меню ягона `<nav>`-и дохили `<aside>` (landmark-и
+ * `complementary`) аст — ҳамин ҷо ҳамон скоп гузошта мешавад.
+ *
+ * Худи такрори `aria-label` камбудии МАҲСУЛОТ аст (ду landmark-и ҳамном) ва
+ * дар ҳисобот ҳамчун `issue` қайд шудааст; ин локатор бо ҳарду ҳолат кор
+ * мекунад ва ҳеҷ санҷишро суст намекунад.
+ */
+export function crmSections(page: Page, label: string = TG_CRM.sectionLabel): Locator {
+  return page.getByRole("complementary").getByRole("navigation", { name: label });
+}
+
+/**
+ * Роҳи ноншикастаи қабати CRM (`CrmBreadcrumbs`-и `layout.tsx`).
+ *
+ * Ягона `<nav>`-е, ки дар дохили `<li>` истиноди АЙНАН «CRM» дорад: менюи
+ * канорӣ ба ҷои он «Асосӣ» дорад, роҳи ноншикастаи саҳифа аз номи домен сар
+ * мешавад, ва менюи болоии барнома истиноди «CRM» дорад, вале БЕ рӯйхат.
+ * Ҳамин тавр локатор на ба тартиби унсурҳо (`.first()`) ва на ба `aria-label`-и
+ * такрорӣ вобаста нест.
+ */
+export function crmTrail(page: Page): Locator {
+  return page
+    .getByRole("navigation")
+    .filter({ has: page.locator("li").getByRole("link", { name: TG_CRM.crm, exact: true }) });
+}
+
+/**
+ * Ҳолати холии `CrmEmptyState` аз рӯи НАВЪи он.
+ *
+ * `data-variant` аллакай дар худи компонент ҳаст ва ду ҳолати комилан
+ * ГУНОГУНро ҷудо мекунад: `empty` — ҳанӯз ҳеҷ сатр нест; `noResults` — сатр
+ * ҳаст, вале филтр ҳеҷ чиз нагузошт. Матни намоён параметри ДОМЕН аст (ҳар
+ * саҳифа матни худро медиҳад), бинобар ин барои санҷиши ХУДИ ҲОЛАТ маҳз ҳамин
+ * аломат қарордоди устувор аст.
+ */
+export function crmEmptyState(page: Page, variant: "empty" | "noResults"): Locator {
+  return page.locator(`[data-variant="${variant}"]`);
 }
 
 /** Диалоги фаъол (`CrmConfirmDialog` -> `<dialog aria-modal="true">`). */
@@ -318,6 +450,28 @@ export async function crmFiltersReady(page: Page): Promise<void> {
   await expect(page.locator('details[data-hydrated="true"]').first()).toBeVisible();
 }
 
+/**
+ * Панели филтрҳоро мекушояд ва то ҲОЛАТИ ВОҚЕИИ `<details>` интизор мешавад.
+ *
+ * `CrmFilters` пешфарз ПӮШИДА аст (`defaultOpen = false`), яъне майдонҳои
+ * филтр дар DOM ҳастанд, вале НОНАМОЁНанд. Ҳар `fill`/`selectOption`-и
+ * бевосита ба онҳо бо timeout меафтод ва сабаб ҳамчун «testid нест» хонда
+ * мешуд — дар ҳоле ки унсур ҳаст ва танҳо пинҳон аст.
+ *
+ * Интизорӣ ба ХОСИЯТИ ВОҚЕИИ `open` баста аст, на ба вақт: то hydration
+ * `<summary>` handler надорад ва пахш гум мешавад.
+ */
+export async function crmOpenFilters(page: Page): Promise<void> {
+  await crmFiltersReady(page);
+  const details = page.locator('details[data-hydrated="true"]').first();
+  const isOpen = (): Promise<boolean> =>
+    details.evaluate((node) => (node as HTMLDetailsElement).open);
+
+  if (await isOpen()) return;
+  await details.locator("summary").click();
+  await expect.poll(isOpen).toBe(true);
+}
+
 /** Формаи CRM зинда шуд (`<form data-hydrated="true">`). */
 export async function crmFormReady(page: Page): Promise<void> {
   await expect(page.locator('form[data-hydrated="true"]').first()).toBeVisible();
@@ -347,6 +501,38 @@ export async function crmApplyFilter(
   );
   await action();
   await answered;
+}
+
+/**
+ * «Тоза кардани филтрҳо» ва интизори натиҷаи ВОҚЕИИ он.
+ *
+ * *** ЧАРО ҶУДО АЗ `crmApplyFilter` ***
+ * Ҳангоми ГУЗОШТАНи филтр интизорӣ ба қимати нав дар URL-и дархост баста
+ * мешавад — ин дақиқ аст. Ҳангоми ТОЗА кардан чунин қимат вуҷуд надорад ва
+ * порчаи умумӣ (`"/analytics/"`) ба ҲАР ҷавоб мутобиқат мекунад. Саҳифаи таҳлил
+ * бошад ҳашт endpoint-ро ЯКҶОЯ мепурсад: дар лаҳзаи пахши тугма ҳафттои дигар
+ * ҳанӯз дар парвозанд ва ҳамон замон бо филтри КӮҲНА мерасанд — интизорӣ фавран
+ * қатъ мешуд ва санҷиш суроғаи ҳанӯз навнашударо мехонд.
+ *
+ * Ин ҷо ду шарти ВОҚЕӢ интизор мешаванд: суроғаи саҳифа воқеан параметрҳоро гум
+ * кард, ва дархости НАВ (яъне бе ҳамон параметрҳо) ҷавоби муваффақ гирифт.
+ */
+export async function crmClearFilters(
+  page: Page,
+  action: () => Promise<void>,
+  apiFragment: string,
+  droppedParams: readonly string[]
+): Promise<void> {
+  const fresh = page.waitForResponse(
+    (response) =>
+      response.url().includes(apiFragment) &&
+      response.request().method() === "GET" &&
+      response.ok() &&
+      droppedParams.every((param) => !response.url().includes(`${param}=`))
+  );
+  await action();
+  await page.waitForURL((url) => droppedParams.every((param) => !url.searchParams.has(param)));
+  await fresh;
 }
 
 /**
@@ -428,9 +614,20 @@ export async function expectNoErrorState(page: Page): Promise<void> {
   await expect(page.getByRole("alert").filter({ hasText: TG_CRM.forbiddenTitle })).toHaveCount(0);
 }
 
-/** Диалоги ихтилофи версия намоён аст (409 `stale_version`). */
+/**
+ * Диалоги ихтилофи версия намоён аст (409 `stale_version`).
+ *
+ * *** ЧАРО АЗ РӮИ НОМ, НА АЗ РӮИ МАТН ***
+ * `CrmVersionConflictDialog` дар дохили диалоги ҲАМОН амал render мешавад
+ * (масалан «Таъини масъул»), бинобар ин филтри `hasText` ҲАРДУ-ро мутобиқат
+ * мекард — диалоги берунӣ низ ҳамон матнро дар зермаҷмӯи худ дорад — ва санҷиш
+ * бо strict mode violation меафтод. Диалоги ихтилоф номи дастраси СОБИТ дорад
+ * (`crm.errors.title`), ки аз матни бадан мустақил аст.
+ */
 export async function expectVersionConflictDialog(page: Page): Promise<Locator> {
-  const dialog = crmDialog(page).filter({ hasText: TG_CRM.staleVersion });
+  const dialog = page
+    .getByRole("dialog", { name: tg("crm.errors.title") })
+    .filter({ hasText: TG_CRM.staleVersion });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -465,8 +662,24 @@ export interface CrmContactRow extends CrmVersioned {
   first_name: string;
   last_name: string;
   primary_phone: string;
+  /**
+   * Телефони дуюм.
+   *
+   * Барои сенарияҳои дубликат ҲАЛКУНАНДА аст: `uq_crm_contact_company_phone`
+   * танҳо `primary_phone`-ро ягона нигоҳ медорад, дар ҳоле ки `find_duplicates`
+   * ҳам `secondary_phone`-ро месанҷад. Маҳз ҳамин ҷуфт («якум — асосӣ, дуюм —
+   * иловагӣ») ягона ҷуфти дубликатест, ки база иҷозат медиҳад.
+   */
+  secondary_phone: string;
   email: string;
-  document_reference: string;
+  /**
+   * Маркери устувори маълумоти demo — ТАНҲО дар тафсилот.
+   *
+   * `ContactListSerializer` онро намедиҳад (ва телефон/почтаро НИҚОБ мекунад),
+   * бинобар ин ҷустуҷӯи маркер аз рӯи сатри РӮЙХАТ ҳеҷ гоҳ кор намекард.
+   * `contactByMarker` барои ҳамин тафсилотро мегирад.
+   */
+  document_reference?: string;
   is_active: boolean;
   assigned_to: string | null;
   /** `null` = сатр дар бойгонӣ НЕСТ (муттаҳидсозӣ манбаъро бойгонӣ мекунад). */
@@ -475,30 +688,53 @@ export interface CrmContactRow extends CrmVersioned {
 
 export interface CrmLeadRow extends CrmVersioned {
   contact: string;
-  contact_name: string;
   title: string;
   status: string;
-  campaign_reference: string;
   priority: string;
   temperature: string;
   assigned_to: string | null;
-  assigned_to_name: string;
   source: string | null;
-  source_name: string;
+  /**
+   * Маркери устувори demo — ТАНҲО дар тафсилот.
+   *
+   * `LeadListSerializer` онро намедиҳад (сатри ҷадвал маркери маъмуриро нишон
+   * намедиҳад), бинобар ин `leadByMarker` тафсилотро мегирад.
+   */
+  campaign_reference?: string;
+  /** Танҳо дар РӮЙХАТ (`LeadListSerializer`). */
+  contact_name?: string;
+  assigned_to_name?: string;
+  source_name?: string;
 }
 
+/**
+ * Deal.
+ *
+ * *** ЧАРО ЧАНД МАЙДОН ИХТИЁРӢ АСТ ***
+ * Рӯйхат ва тафсилот ДУ маҷмӯи ГУНОГУНи майдон медиҳанд ва ин қасдан аст:
+ *   * `OpportunityListSerializer` — `stage_code`, `stage_name`, `contact_name`,
+ *     `primary_unit_number` (сатри ҷадвал бояд бе дархости иловагӣ хонда шавад);
+ *   * `OpportunitySerializer` (тафсилот, ва ҳамон чизе, ки `convert`
+ *     бармегардонад) — `external_reference`, вале НЕ коди марҳила: он ҷо танҳо
+ *     `stage`-и ХОМ ҳаст.
+ * Тавсифи қаблӣ ҳамаро ҳатмӣ мешумурд, бинобар ин `deal.stage_code` баъди
+ * `convert` хомӯшона `undefined` мешуд. Барои коди марҳила `CrmApi.stageCodeOf`
+ * истифода мешавад — он ҳамон луғатеро мехонад, ки худи саҳифа мехонад.
+ */
 export interface CrmOpportunityRow extends CrmVersioned {
   lead: string | null;
   contact: string;
-  contact_name: string;
   title: string;
   stage: string;
-  stage_code: string;
-  stage_name: string;
   status: string;
-  external_reference: string;
   primary_unit: string | null;
-  primary_unit_number: string;
+  /** Танҳо дар РӮЙХАТ. */
+  stage_code?: string;
+  stage_name?: string;
+  contact_name?: string;
+  primary_unit_number?: string;
+  /** Танҳо дар ТАФСИЛОТ. */
+  external_reference?: string;
 }
 
 export interface CrmInterestRow extends CrmVersioned {
@@ -525,7 +761,8 @@ export interface CrmActivityRow extends CrmVersioned {
   activity_type: string;
   subject: string;
   status: string;
-  external_reference: string;
+  /** Танҳо дар тафсилот (`ActivitySerializer`). */
+  external_reference?: string;
 }
 
 export interface CrmReservationRow extends CrmVersioned {
@@ -588,14 +825,32 @@ export interface CrmMembershipRow {
   status: string;
 }
 
+/**
+ * Job-и воридот — АЙНАН майдонҳои `CRMImportJobSerializer`.
+ *
+ * Тавсифи қаблӣ `valid_rows`/`invalid_rows`/`created_rows`-ро эълон мекард, ки
+ * дар API УМУМАН нестанд: ҳар се `undefined` мешуданд ва санҷиш бо
+ * «received value must be a number» меафтод. Номҳои воқеӣ: `created`,
+ * `skipped`, `failed`, `processed_rows`.
+ */
 export interface CrmImportJobRow {
   id: string;
   status: string;
   target: string;
   total_rows: number;
-  valid_rows: number;
-  invalid_rows: number;
-  created_rows: number;
+  processed_rows: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  /** Танҳо дар тафсилот: 10 сатри аввал + харитаи пешниҳодшуда. */
+  preview?: {
+    headers: string[];
+    rows: Record<string, string>[];
+    total_rows: number;
+    suggested_mapping: { columns: Record<string, string> };
+    duplicates: { analyzed: boolean; reason?: string };
+  };
 }
 
 export interface CrmExportJobRow {
@@ -625,6 +880,17 @@ export function crmErrorCodeOf(body: string): string | null {
   }
 }
 
+/**
+ * Як банди `details.missing`-и хатои `missing_stage_requirements`.
+ *
+ * Айнан ҳамон сохте, ки `services_opportunities._missing_for_*` месозад ва
+ * `StageRequirementList` онро ба корбар нишон медиҳад.
+ */
+export interface CrmStageRequirement {
+  requirement: string;
+  message: string;
+}
+
 /** Ҷавоби хом — барои сенарияҳое, ки маҳз ХАТОи API-ро интизоранд. */
 export interface RawResponse {
   status: number;
@@ -634,6 +900,35 @@ export interface RawResponse {
 }
 
 export type QueryValue = string | number | boolean;
+
+/** Ҳадди кӯшишҳо ҳангоми `rate_limited` — ниг. шарҳи `CrmApi.raw`. */
+const THROTTLE_ATTEMPTS = 6;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * Таъхири тавсияшудаи худи сервер (`details.retry_after`, сония).
+ *
+ * Агар лифофа онро надиҳад, як сония гирифта мешавад — тирезаи throttle дар
+ * DRF дақиқавӣ аст ва интизории кӯтоҳ ба навбати нав мебарад.
+ */
+function retryAfterMs(response: RawResponse): number {
+  const envelope = response.json?.["error"];
+  const details =
+    envelope !== null && typeof envelope === "object"
+      ? (envelope as Record<string, unknown>)["details"]
+      : null;
+  const hinted =
+    details !== null && typeof details === "object"
+      ? (details as Record<string, unknown>)["retry_after"]
+      : null;
+  const seconds = typeof hinted === "number" && hinted > 0 ? hinted : 1;
+  return seconds * 1000 + 250;
+}
 
 function withQuery(path: string, params?: Record<string, QueryValue | undefined>): string {
   if (!params) return path;
@@ -655,17 +950,36 @@ export function e2eSuffix(prefix: string): string {
   return `${prefix}-${stamp}${noise}`;
 }
 
+/** Ҳисобкунаки дохилии рақами телефон — ягонагӣ ДАР ДОХИЛИ як иҷро. */
+let phoneSerial = Math.floor(Math.random() * 100);
+
 /**
  * Телефони ягонаи тестӣ дар диапазони demo.
  *
  * Ягонагии телефон дар доираи ширкат ҳатмист (`duplicate_contact`), бинобар ин
  * ҳар даъват рақами дигар медиҳад. Префикс ҳамонест, ки sid истифода мебарад —
  * ҳеҷ рақами воқеӣ сохта намешавад.
+ *
+ * *** ЧАРО ҲАМИН СОХТ ***
+ * Варианти қаблӣ `Date.now() % 100` + 4 рақами тасодуфӣ + `"00"`-и собит буд:
+ * ҳамагӣ 10^6 варианти имконпазир ва аз он ҳам камтар, зеро `Date.now() % 100`
+ * дар як иҷро амалан якхела мемонад. Контактҳои иҷроҳои ҚАБЛӢ дар пойгоҳ
+ * мемонанд (муттаҳидсозӣ сатрро БОЙГОНӢ мекунад, на ҳазф — ва телефони ягона
+ * дар сатри бойгонӣ низ банд мемонад), бинобар ин бархӯрд ҷамъ мешуд ва тест
+ * бо `409 duplicate_contact` дар ҚАДАМИ ТАЙЁРӢ меафтод — камбудие, ки ба
+ * сенария ҳеҷ рабте надорад.
+ *
+ * Акнун ҳамаи 8 рақами боқимонда кор мекунанд: блоки `10..99` (блоки
+ * `0000xxxx`-и худи sid ҳеҷ гоҳ гирифта намешавад), 4 рақами тасодуфӣ ва
+ * ҳисобкунак — 9·10^7 варианти имконпазир ва ягонагии КАФОЛАТНОК барои 100
+ * даъвати пайдарпайи як иҷро.
  */
 export function e2ePhone(): string {
-  const tail = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
-  const stamp = String(Date.now() % 100).padStart(2, "0");
-  return `+9929${stamp}${tail}00`.slice(0, 13);
+  const block = 10 + Math.floor(Math.random() * 90);
+  const noise = String(Math.floor(Math.random() * 10_000)).padStart(4, "0");
+  phoneSerial = (phoneSerial + 1) % 100;
+  const serial = String(phoneSerial).padStart(2, "0");
+  return `+9929${block}${noise}${serial}`;
 }
 
 /** Почтаи ягонаи тестӣ дар домени RFC 6761. */
@@ -695,11 +1009,18 @@ export class CrmApi {
   private readonly createdActivities: string[] = [];
   private readonly createdReservations: string[] = [];
   private readonly createdInterests: string[] = [];
+  /** Ваъдаи луғати марҳилаҳо — ниг. `dealStages()`. */
+  private dealStagesCache: Promise<CrmDictionaryRow[]> | null = null;
 
   private constructor(
     private readonly request: APIRequestContext,
-    readonly session: Session
+    private currentSession: Session
   ) {}
+
+  /** Сессияи ҷорӣ — баъди навсозии токен низ ҳамеша тоза аст. */
+  get session(): Session {
+    return this.currentSession;
+  }
 
   static async connect(request: APIRequestContext): Promise<CrmApi> {
     return new CrmApi(request, await apiLogin(request));
@@ -707,14 +1028,66 @@ export class CrmApi {
 
   private headers(): Record<string, string> {
     return {
-      Authorization: `Bearer ${this.session.access}`,
-      "X-Company-ID": this.session.companyId,
+      Authorization: `Bearer ${this.currentSession.access}`,
+      "X-Company-ID": this.currentSession.companyId,
       "Content-Type": "application/json",
     };
   }
 
-  /** Дархости ХОМ — ҳеҷ гоҳ намеафтад, ҳатто ҳангоми 4xx/5xx. */
+  /**
+   * Дархости ХОМ — ҳеҷ гоҳ намеафтад, ҳатто ҳангоми 4xx/5xx.
+   *
+   * *** ЧАРО 429 ТАКРОР МЕШАВАД ***
+   * `THROTTLE_CRM_READ` (пешфарз `240/min`) ба КОРБАР баста аст, ва дар як
+   * иҷрои E2E ҳам саҳифаи браузер ва ҳам ин клиент ҳамон корбари demo-ро
+   * истифода мебаранд. Дар маҷмӯаи пурра ҷамъи онҳо баъзан аз ҳадди дақиқа
+   * мебарояд ва як тести тасодуфӣ бо `rate_limited` меафтад — камбудие, ки ба
+   * сенария ҳеҷ рабте надорад ва ҳар бор ҷои дигарро мезанад.
+   *
+   * Ин ҳамон қоидаест, ки `apiLogin` барои `THROTTLE_LOGIN` аллакай дорад:
+   * 429 хатои МАҲСУЛОТ нест, балки дархости РАДШУДА пеш аз коркард — такрори он
+   * ҳеҷ чизро дубора намесозад. Таъхир аз худи ҷавоб гирифта мешавад
+   * (`details.retry_after`), на тахмин карда мешавад.
+   */
   async raw(
+    method: "GET" | "POST" | "PATCH" | "DELETE",
+    path: string,
+    data?: Record<string, unknown>
+  ): Promise<RawResponse> {
+    let renewed = false;
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await this.send(method, path, data);
+      // *** ЧАРО ТОКЕН АЗ НАВ ГИРИФТА МЕШАВАД ***
+      // `crmApi` ба WORKER баста аст ва ЯК бор ворид мешавад, вале токени
+      // дастрасӣ ҳамагӣ 15 дақиқа умр дорад. Дар мошини зуд тамоми маҷмӯа ба
+      // ин муддат ҷойгир мешавад ва мушкилӣ ҳеҷ гоҳ дида намешавад; дар
+      // runner-и суст (CI, `E2E_CPU_THROTTLE=20`) маҷмӯа 25 дақиқа кор
+      // мекунад ва дархостҳо аз ним роҳ бо `token_expired` меафтоданд — ҷои
+      // афтиш аз СУРЪАТИ мошин вобаста буд, на аз сенария.
+      // Ин хатои маҳсулот НЕСТ: сервер комилан дуруст токени кӯҳнаро рад
+      // мекунад. Танҳо `token_expired` коркард мешавад ва танҳо ЯК бор — 401-и
+      // дигар (масалан дархости бе токен, ки худи spec-ҳо месанҷанд) ба тест
+      // бетағйир бармегардад.
+      if (response.status === 401 && !renewed && CrmApi.isExpiredToken(response)) {
+        renewed = true;
+        this.currentSession = await apiLogin(this.request);
+        continue;
+      }
+      if (response.status !== 429 || attempt >= THROTTLE_ATTEMPTS) return response;
+      await sleep(retryAfterMs(response));
+    }
+  }
+
+  /** 401 маҳз аз рӯи мӯҳлати токен (`details.reason === "token_expired"`). */
+  private static isExpiredToken(response: RawResponse): boolean {
+    const envelope = response.json?.["error"];
+    if (envelope === null || typeof envelope !== "object") return false;
+    const details = (envelope as Record<string, unknown>)["details"];
+    if (details === null || typeof details !== "object") return false;
+    return (details as Record<string, unknown>)["reason"] === "token_expired";
+  }
+
+  private async send(
     method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
     data?: Record<string, unknown>
@@ -767,17 +1140,70 @@ export class CrmApi {
     return typeof code === "string" ? code : null;
   }
 
+  /**
+   * Як майдони `error.details` ҳамчун сатр.
+   *
+   * `details` барои ҳар коди хато сохти ХУДРО дорад, бинобар ин ин ҷо ҳеҷ
+   * тавсифи умумӣ сохта намешавад: тест маҳз он калидеро мепурсад, ки ба
+   * сенария лозим аст, ва набудани он `null` медиҳад — на `undefined`-и хомӯш.
+   */
+  static errorDetail(response: RawResponse, key: string): string | null {
+    const envelope = response.json?.["error"];
+    if (envelope === null || typeof envelope !== "object") return null;
+    const details = (envelope as Record<string, unknown>)["details"];
+    if (details === null || typeof details !== "object") return null;
+    const value = (details as Record<string, unknown>)[key];
+    return typeof value === "string" ? value : null;
+  }
+
+  /**
+   * `details.missing`-и хатои `missing_stage_requirements`.
+   *
+   * Маҳз ин рӯйхат ба корбар мегӯяд, ки чӣ кор бояд кунад; санҷиши танҳо коди
+   * статус камбудии «сервер рад кард, вале сабабро нагуфт»-ро намебинад.
+   */
+  static missingRequirements(response: RawResponse): CrmStageRequirement[] {
+    const envelope = response.json?.["error"];
+    if (envelope === null || typeof envelope !== "object") return [];
+    const details = (envelope as Record<string, unknown>)["details"];
+    if (details === null || typeof details !== "object") return [];
+    const missing = (details as Record<string, unknown>)["missing"];
+    if (!Array.isArray(missing)) return [];
+    return missing.flatMap((item): CrmStageRequirement[] => {
+      if (item === null || typeof item !== "object") return [];
+      const row = item as Record<string, unknown>;
+      const requirement = row["requirement"];
+      const message = row["message"];
+      if (typeof requirement !== "string" || typeof message !== "string") return [];
+      return [{ requirement, message }];
+    });
+  }
+
   // --- луғатҳо ва мета ------------------------------------------------------
 
   metaEnums(): Promise<Record<string, unknown>> {
     return this.get<Record<string, unknown>>(`${CRM_API}/meta/enums/`);
   }
 
+  /**
+   * Луғати марҳилаҳои deal — ЯК БОР барои тамоми worker.
+   *
+   * *** ЧАРО КЭШ ***
+   * Луғат дар давоми иҷро тағйир НАМЕЁБАД (ҳеҷ spec марҳила намесозад ва
+   * намебандад), вале `dealStage()` ва `stageCodeOf()` онро дар ҳар даъват аз
+   * нав мепурсиданд — танҳо як тести қубур ҳафт дархости якхела медод. Ин
+   * дархостҳо ба ҳамон ҳадди `THROTTLE_CRM_READ` мезананд, ки саҳифаи браузер
+   * низ аз он истифода мебарад, ва маҷмӯаро ба `rate_limited`-и тасодуфӣ
+   * наздик мекарданд.
+   */
   async dealStages(): Promise<CrmDictionaryRow[]> {
-    const page = await this.get<Paginated<CrmDictionaryRow>>(`${CRM_API}/deal-stages/`, {
+    const cached = this.dealStagesCache;
+    if (cached !== null) return cached;
+    const pending = this.get<Paginated<CrmDictionaryRow>>(`${CRM_API}/deal-stages/`, {
       page_size: 100,
-    });
-    return page.results;
+    }).then((page) => page.results);
+    this.dealStagesCache = pending;
+    return pending;
   }
 
   async leadSources(): Promise<CrmDictionaryRow[]> {
@@ -860,14 +1286,23 @@ export class CrmApi {
     return this.get<CrmContactRow>(`${CRM_API}/contacts/${id}/`);
   }
 
-  /** Контакти demo аз рӯи маркери устувори `document_reference`. */
+  /**
+   * Контакти demo аз рӯи маркери устувори `document_reference`.
+   *
+   * *** ЧАРО ДУ ДАРХОСТ ***
+   * `ContactListSerializer` `document_reference`-ро УМУМАН намедиҳад (ва
+   * телефон/почтаро ниқоб мекунад — `+992•••••0015`), бинобар ин муқоиса аз рӯи
+   * сатри рӯйхат ҳамеша `undefined === marker` мешуд ва ҳамаи тестҳои маркер бо
+   * «sid иҷро шудааст?» меафтоданд, ҳарчанд маълумот дар ҷояш буд. Маркер маҳз
+   * дар ТАФСИЛОТ аст, пас ҷустуҷӯ номзадҳоро медиҳад ва тафсилот тасдиқ мекунад.
+   */
   async contactByMarker(marker: string): Promise<CrmContactRow> {
-    const page = await this.contacts({ search: marker, page_size: 5 });
-    const row = page.results.find((item) => item.document_reference === marker);
-    if (row === undefined) {
-      throw new Error(`Контакти demo «${marker}» ёфт нашуд — sid иҷро шудааст?`);
+    const page = await this.contacts({ search: marker, page_size: 10 });
+    for (const candidate of page.results) {
+      const row = await this.contact(candidate.id);
+      if (row.document_reference === marker) return row;
     }
-    return row;
+    throw new Error(`Контакти demo «${marker}» ёфт нашуд — sid иҷро шудааст?`);
   }
 
   async createContact(overrides: Record<string, unknown> = {}): Promise<CrmContactRow> {
@@ -903,14 +1338,14 @@ export class CrmApi {
     return this.get<CrmLeadRow>(`${CRM_API}/leads/${id}/`);
   }
 
-  /** Lead-и demo аз рӯи маркери устувори `campaign_reference`. */
+  /** Lead-и demo аз рӯи маркери устувори `campaign_reference` (ниг. `contactByMarker`). */
   async leadByMarker(marker: string): Promise<CrmLeadRow> {
-    const page = await this.leads({ search: marker, page_size: 5 });
-    const row = page.results.find((item) => item.campaign_reference === marker);
-    if (row === undefined) {
-      throw new Error(`Lead-и demo «${marker}» ёфт нашуд — sid иҷро шудааст?`);
+    const page = await this.leads({ search: marker, page_size: 10 });
+    for (const candidate of page.results) {
+      const row = await this.lead(candidate.id);
+      if (row.campaign_reference === marker) return row;
     }
-    return row;
+    throw new Error(`Lead-и demo «${marker}» ёфт нашуд — sid иҷро шудааст?`);
   }
 
   async createLead(overrides: Record<string, unknown> = {}): Promise<CrmLeadRow> {
@@ -962,15 +1397,27 @@ export class CrmApi {
     });
   }
 
-  convertLead(
+  /**
+   * Lead -> deal.
+   *
+   * *** ЧАРО ЛИФОФА КУШОДА МЕШАВАД ***
+   * `POST /leads/{id}/convert/` НЕ сатри deal, балки
+   * `{created, lead, opportunity}` бармегардонад (ниг. `views_leads.convert`).
+   * Пештар ҳамон лифофа ҳамчун deal бармегашт: `deal.id` `undefined` буд ва аз
+   * он се spec якбора меафтоданд — `?opportunity=undefined` филтрро хомӯшона
+   * гум мекард (89 сатр ба ҷои 0), `/opportunities/undefined/change-stage/`
+   * 404 медод ва `deal.stage_code` ҳеҷ гоҳ вуҷуд надошт.
+   */
+  async convertLead(
     id: string,
     expectedVersion: number,
     body: Record<string, unknown> = {}
   ): Promise<CrmOpportunityRow> {
-    return this.post<CrmOpportunityRow>(`${CRM_API}/leads/${id}/convert/`, {
-      expected_version: expectedVersion,
-      ...body,
-    });
+    const envelope = await this.post<{ opportunity: CrmOpportunityRow }>(
+      `${CRM_API}/leads/${id}/convert/`,
+      { expected_version: expectedVersion, ...body }
+    );
+    return envelope.opportunity;
   }
 
   matchUnits(id: string, body: Record<string, unknown> = {}): Promise<CrmMatchResponse> {
@@ -1004,13 +1451,28 @@ export class CrmApi {
     return this.get<CrmOpportunityRow>(`${CRM_API}/opportunities/${id}/`);
   }
 
+  /** Deal-и demo аз рӯи `external_reference` (ниг. `contactByMarker`). */
   async opportunityByMarker(marker: string): Promise<CrmOpportunityRow> {
-    const page = await this.opportunities({ search: marker, page_size: 5 });
-    const row = page.results.find((item) => item.external_reference === marker);
-    if (row === undefined) {
-      throw new Error(`Deal-и demo «${marker}» ёфт нашуд — sid иҷро шудааст?`);
+    const page = await this.opportunities({ search: marker, page_size: 10 });
+    for (const candidate of page.results) {
+      const row = await this.opportunity(candidate.id);
+      if (row.external_reference === marker) return row;
     }
-    return row;
+    throw new Error(`Deal-и demo «${marker}» ёфт нашуд — sid иҷро шудааст?`);
+  }
+
+  /**
+   * Коди марҳилаи deal (`new`, `qualified` ...) аз ID-и он.
+   *
+   * `OpportunitySerializer` танҳо `stage`-и хом медиҳад — код дар луғат аст,
+   * маҳз ҳамон тавре ки худи саҳифа онро мехонад.
+   */
+  async stageCodeOf(opportunity: CrmOpportunityRow): Promise<string> {
+    const stage = (await this.dealStages()).find((row) => row.id === opportunity.stage);
+    if (stage === undefined) {
+      throw new Error(`Марҳилаи «${opportunity.stage}» дар луғати deal-stages нест`);
+    }
+    return stage.code;
   }
 
   changeStage(

@@ -205,6 +205,7 @@ export function ActivityCreateDialog({
     >
       <CrmFormField
         id={`${uid}-type`}
+        testId="crm-activity-activity_type"
         label={t("crm.activities.field.type")}
         help={t("crm.activities.help.type")}
         required
@@ -227,6 +228,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-subject`}
+        testId="crm-activity-subject"
         label={t("crm.activities.field.subject")}
         help={t("crm.activities.help.subject")}
         error={serverFields.subject ?? null}
@@ -244,6 +246,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-description`}
+        testId="crm-activity-description"
         label={t("crm.activities.field.description")}
         help={t("crm.activities.help.description")}
         error={serverFields.description ?? null}
@@ -260,6 +263,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-priority`}
+        testId="crm-activity-priority"
         label={t("crm.activities.field.priority")}
         help={t("crm.activities.help.priority")}
         error={serverFields.priority ?? null}
@@ -282,6 +286,7 @@ export function ActivityCreateDialog({
 
       <CrmUserSelect
         id={`${uid}-assignee`}
+        testId="crm-activity-assigned_to"
         label={t("crm.activities.field.assignedTo")}
         help={t("crm.activities.help.assignedTo")}
         value={assignee}
@@ -292,6 +297,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-start`}
+        testId="crm-activity-scheduled_start"
         label={t("crm.activities.field.scheduledStart")}
         help={t("crm.activities.help.schedule")}
         error={serverFields.scheduled_start ?? localScheduleError}
@@ -308,6 +314,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-end`}
+        testId="crm-activity-scheduled_end"
         label={t("crm.activities.field.scheduledEnd")}
         error={serverFields.scheduled_end ?? null}
       >
@@ -323,6 +330,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-location`}
+        testId="crm-activity-location"
         label={t("crm.activities.field.location")}
         help={t("crm.activities.help.location")}
         error={serverFields.location ?? null}
@@ -340,6 +348,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-link`}
+        testId="crm-activity-meeting_link"
         label={t("crm.activities.field.meetingLink")}
         help={t("crm.activities.help.meetingLink")}
         error={serverFields.meeting_link ?? null}
@@ -357,6 +366,7 @@ export function ActivityCreateDialog({
 
       <CrmFormField
         id={`${uid}-next`}
+        testId="crm-activity-next_action"
         label={t("crm.activities.field.nextAction")}
         help={t("crm.activities.help.nextAction")}
         error={serverFields.next_action ?? null}
@@ -374,6 +384,7 @@ export function ActivityCreateDialog({
 
       <CrmRefPicker
         id={`${uid}-contact`}
+        testId="crm-activity-contact"
         label={t("crm.activities.field.contact")}
         help={t("crm.activities.help.links")}
         value={contact}
@@ -388,6 +399,7 @@ export function ActivityCreateDialog({
 
       <CrmRefPicker
         id={`${uid}-lead`}
+        testId="crm-activity-lead"
         label={t("crm.activities.field.lead")}
         value={lead}
         onChange={setLead}
@@ -401,6 +413,7 @@ export function ActivityCreateDialog({
 
       <CrmRefPicker
         id={`${uid}-opportunity`}
+        testId="crm-activity-opportunity"
         label={t("crm.activities.field.opportunity")}
         value={opportunity}
         onChange={setOpportunity}
@@ -498,6 +511,7 @@ export function ActivityCompleteDialog({
     >
       <CrmFormField
         id={`${uid}-outcome`}
+        testId="crm-activity-outcome"
         label={t("crm.activities.field.outcome")}
         help={t("crm.activities.help.outcome")}
         required
@@ -519,6 +533,7 @@ export function ActivityCompleteDialog({
 
       <CrmFormField
         id={`${uid}-next`}
+        testId="crm-activity-next_action"
         label={t("crm.activities.field.nextAction")}
         help={t("crm.activities.help.nextAction")}
         error={serverFields.next_action ?? null}
@@ -594,6 +609,7 @@ function ActivityReasonDialog({
     >
       <CrmFormField
         id={`${uid}-reason`}
+        testId="crm-activity-reason"
         label={t("crm.activities.field.reason")}
         help={t("crm.activities.help.reason")}
         required
@@ -747,6 +763,7 @@ export function ActivityRescheduleDialog({
     >
       <CrmFormField
         id={`${uid}-start`}
+        testId="crm-activity-scheduled_start"
         label={t("crm.activities.field.scheduledStart")}
         help={t("crm.activities.help.schedule")}
         required
@@ -764,6 +781,7 @@ export function ActivityRescheduleDialog({
 
       <CrmFormField
         id={`${uid}-end`}
+        testId="crm-activity-scheduled_end"
         label={t("crm.activities.field.scheduledEnd")}
         required
         error={serverFields.scheduled_end ?? null}
@@ -780,6 +798,7 @@ export function ActivityRescheduleDialog({
 
       <CrmFormField
         id={`${uid}-reason`}
+        testId="crm-activity-reason"
         label={t("crm.activities.field.reason")}
         help={t("crm.activities.help.reason")}
         error={serverFields.reason ?? null}
@@ -910,6 +929,7 @@ export function ActivityUpdateDialog({
 
       <CrmFormField
         id={`${uid}-subject`}
+        testId="crm-activity-subject"
         label={t("crm.activities.field.subject")}
         help={t("crm.activities.help.subject")}
         error={serverFields.subject ?? null}
@@ -927,6 +947,7 @@ export function ActivityUpdateDialog({
 
       <CrmFormField
         id={`${uid}-description`}
+        testId="crm-activity-description"
         label={t("crm.activities.field.description")}
         error={serverFields.description ?? null}
       >
@@ -942,6 +963,7 @@ export function ActivityUpdateDialog({
 
       <CrmFormField
         id={`${uid}-priority`}
+        testId="crm-activity-priority"
         label={t("crm.activities.field.priority")}
         help={t("crm.activities.help.priority")}
         error={serverFields.priority ?? null}
@@ -959,6 +981,7 @@ export function ActivityUpdateDialog({
 
       <CrmUserSelect
         id={`${uid}-assignee`}
+        testId="crm-activity-assigned_to"
         label={t("crm.activities.field.assignedTo")}
         help={t("crm.activities.help.assignedTo")}
         value={assignee}
@@ -969,6 +992,7 @@ export function ActivityUpdateDialog({
 
       <CrmFormField
         id={`${uid}-location`}
+        testId="crm-activity-location"
         label={t("crm.activities.field.location")}
         help={t("crm.activities.help.location")}
         error={serverFields.location ?? null}
@@ -986,6 +1010,7 @@ export function ActivityUpdateDialog({
 
       <CrmFormField
         id={`${uid}-next`}
+        testId="crm-activity-next_action"
         label={t("crm.activities.field.nextAction")}
         help={t("crm.activities.help.nextAction")}
         error={serverFields.next_action ?? null}

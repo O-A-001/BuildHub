@@ -4,9 +4,13 @@
 //
 // СЕ ВАЗИФА, ки бе ин диалог иҷро намешаванд:
 //
-// 1. ИНТИХОБИ МАРҲИЛА аз рӯйхати ВОҚЕИИ сервер (`allowed_stages`). Рӯйхат ҳеҷ
-//    гоҳ дар frontend сохта намешавад: сервер марҳилаҳои ғайрифаъол, марҳилаи
-//    ҷорӣ ва марҳилаҳои хотимавиро аллакай хориҷ кардааст.
+// 1. ТАСДИҚИ МАРҲИЛАИ ҲАДАФ. Марҳила ҲАМЕША аллакай интихоб шудааст — дар
+//    тахтаи Kanban корбар кортро ба сутуни муайян кашид, дар саҳифаи deal ӯ
+//    тугмаи маҳз ҳамон марҳиларо пахш кард (`AllowedStagesPanel` барои ҳар
+//    марҳилаи иҷозатдодаи сервер тугмаи ҶУДОГОНА дорад). Бинобар ин диалог
+//    рӯйхати дуюми интихоб НАМЕДИҲАД, балки номи ҳадафро ошкоро нишон медиҳад:
+//    рӯйхати такрорӣ ягона роҳе буд, ки корбар метавонист deal-ро ба марҳилаи
+//    ҒАЙР аз пахшкардааш барад ва инро пай набарад.
 //
 // 2. ТАЛАБОТИ ИҶРОНАШУДА. Ҳар марҳила рӯйхати `missing`-и худро дорад ва он
 //    ПЕШ аз пахши тугма нишон дода мешавад — корбар «Ҳадди ақал як намоиши
@@ -33,10 +37,10 @@ export interface StageChangeDialogProps {
   /** Марҳилаҳои дастрас — ҳамон тавре, ки сервер дод. */
   stages: readonly OpportunityAllowedStage[];
   /**
-   * Марҳилаи пешакӣ интихобшуда.
+   * Марҳилаи ҲАДАФ.
    *
-   * Аз тахтаи Kanban меояд: корбар аллакай кортро ба сутуни муайян кашид ва
-   * дубора интихоб кардан аз ӯ талаб карда намешавад.
+   * Аз ҷои пахш меояд: сутуни тахтаи Kanban ё тугмаи ҳамон марҳила дар
+   * `AllowedStagesPanel`. Диалог онро танҳо тасдиқ мекунад ва иваз намекунад.
    */
   initialStageId?: string | null;
   /**
@@ -54,13 +58,6 @@ export interface StageChangeDialogProps {
    * дода мешавад, ки марҳилаи ҷорӣ маҳз ҳамон бошад.
    */
   errorStageId?: string | null;
-  /**
-   * Марҳилаи ҳадаф иваз намешавад.
-   *
-   * Дар тахтаи Kanban корбар аллакай кортро ба сутуни муайян кашид — рӯйхати
-   * интихоб он ҷо зиёдатист ва танҳо иштибоҳ меовард.
-   */
-  lockTarget?: boolean;
   pending: boolean;
   /** Паёми хатои АЛЛАКАЙ маҳаллисозишуда. */
   error?: string | null;
@@ -76,7 +73,6 @@ export function StageChangeDialog({
   initialStageId = null,
   missingFromError = null,
   errorStageId = null,
-  lockTarget = false,
   pending,
   error = null,
   reasonError = null,
@@ -122,7 +118,6 @@ export function StageChangeDialog({
   const confirmDisabled = stageId === "" || blocked || reasonMissing;
 
   const reasonId = "crm-stage-reason";
-  const stageSelectId = "crm-stage-target";
 
   return (
     <CrmConfirmDialog
@@ -138,36 +133,13 @@ export function StageChangeDialog({
       onCancel={onCancel}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {lockTarget ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: crmColors.text }}>
-              {t("crm.opportunities.stageDialogTarget")}
-            </span>
-            <strong data-testid="stage-dialog-target">{selected?.name ?? ""}</strong>
-          </div>
-        ) : (
-          <FieldShell
-            id={stageSelectId}
-            label={t("crm.opportunities.stageDialogTarget")}
-            required
-          >
-            <select
-              {...fieldAria(stageSelectId, { required: true })}
-              value={stageId}
-              disabled={pending || stages.length === 0}
-              onChange={(event) => setStageId(event.target.value)}
-            >
-              {stages.length === 0 ? (
-                <option value="">{t("crm.permissions.actionUnavailable")}</option>
-              ) : null}
-              {stages.map((stage) => (
-                <option key={stage.stage_id} value={stage.stage_id}>
-                  {stage.name}
-                </option>
-              ))}
-            </select>
-          </FieldShell>
-        )}
+        {/* Ҳадаф ҳамеша ошкоро номбар мешавад — ниг. шарҳи болои файл. */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: crmColors.text }}>
+            {t("crm.opportunities.stageDialogTarget")}
+          </span>
+          <strong data-testid="stage-dialog-target">{selected?.name ?? ""}</strong>
+        </div>
 
         <section
           aria-label={t("crm.opportunities.requirementsTitle")}
@@ -206,6 +178,7 @@ export function StageChangeDialog({
         >
           <textarea
             {...fieldAria(reasonId, {
+              field: "reason",
               help: t("crm.opportunities.stageDialogReasonHelp"),
               error: reasonError ?? undefined,
               required: reasonRequired,

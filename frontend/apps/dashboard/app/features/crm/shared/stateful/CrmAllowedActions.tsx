@@ -162,6 +162,11 @@ export function CrmAllowedActions({
           key={item.action}
           type="button"
           className="crm-focusable"
+          // Локатори устувори амал: `crm-action-<коди backend>`. Матни намоёни
+          // тугма ҳам динамикӣ (аз домен) ва ҳам тарҷумашаванда аст, бинобар ин
+          // ҳар локатори матнӣ ба забон вобаста мешуд. Код ҳамонест, ки
+          // `GET .../allowed-actions/` бармегардонад.
+          data-testid={`crm-action-${item.action}`}
           disabled={loading || item.disabled === true}
           title={item.hint}
           onClick={() =>

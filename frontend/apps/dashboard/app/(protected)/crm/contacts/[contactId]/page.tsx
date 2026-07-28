@@ -53,6 +53,7 @@ import {
   CrmVersionConflictDialog,
   controlStyle,
   crmColors,
+  useCompanyUserNames,
   useCrmDictionaries,
   useCrmError,
   useCrmMutation,
@@ -506,6 +507,7 @@ function ReservationsPanel({
 function OverviewPanel({ contact }: { contact: ContactDetail }) {
   const { t } = useLocale();
   const dictionaries = useCrmDictionaries();
+  const users = useCompanyUserNames(t("crm.common.none"));
 
   return (
     <section className="stack" style={{ gap: 16 }} aria-label={t("crm.contacts.tab.overview")}>
@@ -541,9 +543,9 @@ function OverviewPanel({ contact }: { contact: ContactDetail }) {
         <Row label={t("crm.contacts.field.documentReference")}>
           {contact.document_reference === "" ? t("crm.common.notSet") : contact.document_reference}
         </Row>
-        <Row label={t("crm.contacts.field.assignedTo")}>
-          {contact.assigned_to === null ? t("crm.common.none") : contact.assigned_to}
-        </Row>
+        {/* Serializer танҳо UUID медиҳад — бе луғати корбарон ин ҷо сатри
+            `83d1ed0d-…` чоп мешуд. Ниг. `useCompanyUserNames`. */}
+        <Row label={t("crm.contacts.field.assignedTo")}>{users.label(contact.assigned_to)}</Row>
         <Row label={t("crm.contacts.field.marketingConsent")}>
           {contact.marketing_consent ? t("crm.common.yes") : t("crm.common.no")}
         </Row>
@@ -655,24 +657,50 @@ export default function CrmContactDetailPage() {
 
   const actions =
     contact === null ? null : (
-      <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+      // `role="group"` бо номи «Амалҳо» — ҳамон қарордоди `CrmAllowedActions`;
+      // локатори ҳар тугма коди амали backend аст, на матни тарҷумашаванда.
+      <span
+        className="row"
+        role="group"
+        aria-label={t("crm.common.actions")}
+        style={{ gap: 8, flexWrap: "wrap" }}
+      >
         {hasPermission(CONTACT_PERMISSIONS.update) ? (
-          <Link href={contactRoutes.edit(contactId)} className="crm-focusable">
+          <Link
+            href={contactRoutes.edit(contactId)}
+            className="crm-focusable"
+            data-testid="crm-action-update"
+          >
             {t("crm.common.edit")}
           </Link>
         ) : null}
         {hasPermission(CONTACT_PERMISSIONS.merge) ? (
-          <button type="button" className="crm-focusable" onClick={() => setDialog("merge")}>
+          <button
+            type="button"
+            className="crm-focusable"
+            data-testid="crm-action-merge"
+            onClick={() => setDialog("merge")}
+          >
             {t("crm.contacts.merge.start")}
           </button>
         ) : null}
         {contact.archived_at === null && hasPermission(CONTACT_PERMISSIONS.archive) ? (
-          <button type="button" className="crm-focusable" onClick={() => setDialog("archive")}>
+          <button
+            type="button"
+            className="crm-focusable"
+            data-testid="crm-action-archive"
+            onClick={() => setDialog("archive")}
+          >
             {t("crm.common.archive")}
           </button>
         ) : null}
         {contact.archived_at !== null && hasPermission(CONTACT_PERMISSIONS.restore) ? (
-          <button type="button" className="crm-focusable" onClick={() => setDialog("restore")}>
+          <button
+            type="button"
+            className="crm-focusable"
+            data-testid="crm-action-restore"
+            onClick={() => setDialog("restore")}
+          >
             {t("crm.common.restore")}
           </button>
         ) : null}
@@ -743,6 +771,7 @@ export default function CrmContactDetailPage() {
           {({ describedBy, invalid }) => (
             <input
               id={fieldId("archive_reason")}
+              data-testid="crm-contact-reason"
               type="text"
               className="crm-focusable"
               value={reason}
@@ -769,6 +798,7 @@ export default function CrmContactDetailPage() {
           {({ describedBy, invalid }) => (
             <input
               id={fieldId("restore_reason")}
+              data-testid="crm-contact-reason"
               type="text"
               className="crm-focusable"
               value={reason}

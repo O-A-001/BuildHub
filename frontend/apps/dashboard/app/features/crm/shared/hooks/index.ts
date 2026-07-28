@@ -47,6 +47,12 @@ export {
 } from "./useAllowedActions";
 
 export {
+  clearCompanyUserNamesCache,
+  useCompanyUserNames,
+  type CompanyUserNames,
+} from "./useCompanyUserName";
+
+export {
   CRM_DICTIONARY_KINDS,
   clearCrmDictionariesCache,
   resolveCrmLabel,

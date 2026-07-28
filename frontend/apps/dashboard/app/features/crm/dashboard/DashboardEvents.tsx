@@ -25,7 +25,7 @@ import { useCallback, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { Paginated, TimelineEvent } from "@buildhub/types";
 import { useLocale } from "../../../locale";
-import { CrmTimeline, useCrmQuery } from "../shared";
+import { CrmTimeline, useCrmQuery, useCrmRealtimeEvent } from "../shared";
 import { crmSubjectHref } from "../navigation";
 import { AnalyticsPanel } from "../analytics/PanelState";
 import { dayEndIso, dayStartIso } from "../analytics/filters";
@@ -59,6 +59,19 @@ export function DashboardEvents({ filters }: { filters: AnalyticsFiltersState })
       }),
     { deps: [rangeKey], keepPreviousData: true }
   );
+
+  // *** ЧАРО ЛЕНТА БА REALTIME ОБУНА МЕШАВАД ***
+  // Мизи корӣ ягона экранест, ки агент онро КУШОДА мемонад: он «ҳозир чӣ шуд»-ро
+  // нишон медиҳад. Бе обуна он ба суратгирии лаҳзаи кушодан табдил меёфт —
+  // ҳамкор контактро месохт ё deal-ро мебурд, вале мизи корӣ то навсозии ДАСТӢ
+  // ҳамон рӯйхати кӯҳнаро нигоҳ медошт. Ғайр аз ин, қабати CRM socket-ро танҳо
+  // он гоҳ мекушояд, ки ҳадди аққал як компонент онро талаб кунад
+  // (`users === 0` -> пайваст кушода намешавад), яъне дар мизи корӣ канали
+  // realtime умуман бедор намешуд.
+  //
+  // Префикси холӣ — ҲАМАИ рӯйдодҳо: маҳз ҳамин лента ҳамаи доменҳоро ҷамъ
+  // мекунад ва ҳар филтри махсус як домени навро хомӯшона аз он берун мемонд.
+  useCrmRealtimeEvent("", query.reload);
 
   const events = query.data?.results ?? [];
   const count = query.data?.count ?? 0;

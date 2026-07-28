@@ -262,6 +262,8 @@ export interface CrmClientParts {
   contacts?: Record<string, unknown>;
   leads?: Record<string, unknown>;
   opportunities?: Record<string, unknown>;
+  /** `crm.reservations.contact` — номи муштарӣ барои саҳифаи тафсилот. */
+  reservations?: Record<string, unknown>;
   /** Методҳои сатҳи болои `ApiClient` (Phase 1-2). */
   root?: Record<string, unknown>;
 }
@@ -298,6 +300,14 @@ export function makeCrmAuthState(
         },
         ...parts.showings,
       },
+      // Саҳифаи тафсилоти намоиш номи объект ва муштариро ҶУДО мепурсад:
+      // `ShowingSerializer` танҳо ID-ҳои хом медиҳад ва то ислоҳ маҳз онҳо
+      // ҳамчун матни истинод чоп мешуданд. Дубли пешфарз ҳамеша холӣ аст —
+      // саҳифа он гоҳ ба ID бармегардад ва ҳеҷ тест намешиканад.
+      reservations: {
+        contact: () => Promise.resolve({ id: "", display_name: "", contact_type: "person" }),
+        ...parts.reservations,
+      },
       contacts: parts.contacts ?? {},
       leads: parts.leads ?? {},
       opportunities: parts.opportunities ?? {},
@@ -306,6 +316,7 @@ export function makeCrmAuthState(
     memberships: () => Promise.resolve(page([])),
     projects: () => Promise.resolve(page([])),
     listUnits: () => Promise.resolve(page([])),
+    getUnit: () => Promise.resolve({ id: "", number: "" }),
     ...parts.root,
   };
 

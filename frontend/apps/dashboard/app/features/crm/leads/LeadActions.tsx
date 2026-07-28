@@ -159,7 +159,20 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
 
   return (
     <>
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+      {/*
+        `role="group"` бо номи «Амалҳо» — ҳамон қарордоди `CrmAllowedActions`.
+        Бе он тугмаҳо дар a11y tree танҳо як қатори бемаънои тугмаҳо буданд ва
+        корбари screen reader намедонист, ки инҳо амалҳои ҲАМИН lead мебошанд.
+        Ҳар тугма `data-testid="crm-action-<коди backend>"` мегирад: матни онҳо
+        тарҷумашаванда аст, коди backend — не.
+      */}
+      <div
+        className="row"
+        role="group"
+        aria-label={t("crm.common.actions")}
+        aria-busy={loading}
+        style={{ gap: 8, flexWrap: "wrap" }}
+      >
         {loading && allowed === null ? (
           <span style={{ fontSize: 12, color: crmColors.textMuted }}>{t("crm.common.loading")}</span>
         ) : null}
@@ -168,6 +181,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           <button
             type="button"
             className="crm-focusable"
+            data-testid="crm-action-change-status"
             disabled={busy}
             onClick={() => {
               setToStatus(transitions[0]?.to_status ?? "");
@@ -179,19 +193,37 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
         ) : null}
 
         {can(LEAD_ACTIONS.assign) ? (
-          <button type="button" className="crm-focusable" disabled={busy} onClick={() => setOpen("assign")}>
+          <button
+            type="button"
+            className="crm-focusable"
+            data-testid={`crm-action-${LEAD_ACTIONS.assign}`}
+            disabled={busy}
+            onClick={() => setOpen("assign")}
+          >
             {t("crm.leads.action.assign")}
           </button>
         ) : null}
 
         {can(LEAD_ACTIONS.convert) ? (
-          <button type="button" className="crm-focusable" disabled={busy} onClick={() => setOpen("convert")}>
+          <button
+            type="button"
+            className="crm-focusable"
+            data-testid={`crm-action-${LEAD_ACTIONS.convert}`}
+            disabled={busy}
+            onClick={() => setOpen("convert")}
+          >
             {t("crm.leads.action.convert")}
           </button>
         ) : null}
 
         {can(LEAD_ACTIONS.reopen) ? (
-          <button type="button" className="crm-focusable" disabled={busy} onClick={() => setOpen("reopen")}>
+          <button
+            type="button"
+            className="crm-focusable"
+            data-testid={`crm-action-${LEAD_ACTIONS.reopen}`}
+            disabled={busy}
+            onClick={() => setOpen("reopen")}
+          >
             {t("crm.leads.action.reopen")}
           </button>
         ) : null}
@@ -200,6 +232,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           <button
             type="button"
             className="crm-focusable"
+            data-testid={`crm-action-${LEAD_ACTIONS.update}`}
             disabled={busy}
             onClick={() => router.push(leadRoutes.edit(lead.id))}
           >
@@ -233,6 +266,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
               {({ describedBy, invalid, required: needed }) => (
                 <CrmSelect
                   id={fieldId("to_status")}
+                  testId="crm-lead-to_status"
                   value={toStatus}
                   onChange={setToStatus}
                   disabled={changeStatus.loading}
@@ -256,6 +290,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
               {({ describedBy, invalid, required: needed }) => (
                 <input
                   id={fieldId("status_reason")}
+                  data-testid="crm-lead-reason"
                   type="text"
                   className="crm-focusable"
                   value={reason}
@@ -285,6 +320,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
       >
         <CrmReferencePicker
           id={fieldId("assignee")}
+          testId="crm-lead-assigned_to"
           label={t("crm.leads.assign.user")}
           value={assignee}
           onChange={setAssignee}
@@ -299,6 +335,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("assign_reason")}
+              data-testid="crm-lead-reason"
               type="text"
               className="crm-focusable"
               value={reason}
@@ -328,6 +365,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("convert_title")}
+              data-testid="crm-convert-title"
               type="text"
               className="crm-focusable"
               value={convertTitle}
@@ -348,6 +386,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("convert_value")}
+              data-testid="crm-convert-estimated_value"
               type="text"
               inputMode="decimal"
               className="crm-focusable"
@@ -365,6 +404,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("convert_close")}
+              data-testid="crm-convert-expected_close_date"
               type="date"
               className="crm-focusable"
               value={convertCloseDate}
@@ -385,6 +425,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("convert_probability")}
+              data-testid="crm-convert-probability_percent"
               type="number"
               min={0}
               max={100}
@@ -401,6 +442,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
         </CrmField>
         <CrmReferencePicker
           id={fieldId("convert_project")}
+          testId="crm-convert-primary_project"
           label={t("crm.leads.convert.project")}
           value={convertProject}
           onChange={setConvertProject}
@@ -413,6 +455,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("convert_reason")}
+              data-testid="crm-convert-reason"
               type="text"
               className="crm-focusable"
               value={reason}
@@ -448,6 +491,7 @@ export function LeadActions({ lead, allowed, loading, onChanged }: LeadActionsPr
           {({ describedBy, invalid, required: needed }) => (
             <input
               id={fieldId("reopen_reason")}
+              data-testid="crm-lead-reason"
               type="text"
               className="crm-focusable"
               value={reason}

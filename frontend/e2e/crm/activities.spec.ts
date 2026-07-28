@@ -8,14 +8,12 @@
 
 import {
   CRM_ROUTES,
-  TG_CRM,
-  UUID_TAIL,
   crmAction,
   crmDialogConfirm,
   crmField,
-  crmFormReady,
   crmMutation,
-  crmSaveAndOpen,
+  crmMutationOk,
+  crmPickReference,
   crmTable,
   e2eSuffix,
   expect,
@@ -23,9 +21,8 @@ import {
   gotoCrm,
   isoInHours,
   test,
+  tg,
 } from "../support/crm";
-
-const ACTIVITY_DETAIL = new RegExp(`${CRM_ROUTES.activities}${UUID_TAIL.source}`);
 
 test.describe("crm activities", () => {
   test("creates a planned activity and then completes it with an outcome", async ({
@@ -40,24 +37,44 @@ test.describe("crm activities", () => {
 
     const subject = e2eSuffix("Занги E2E");
 
-    await gotoCrm(authedPage, `${CRM_ROUTES.activities}/new`);
-    await crmFormReady(authedPage);
+    // *** ЧАРО САҲИФАИ РӮЙХАТ, НА `/activities/new` ***
+    // Дар CRM фаъолият ва намоиш маршрути «сохтан»-и алоҳида НАДОРАНД ва ин
+    // қарори қасдонаи маҳсулот аст: агент онҳоро аз ҷараёни кори худ месозад
+    // (рӯйхат, тақвим, саҳифаи тамос), на бо тарк кардани контекст. Барои ҳамин
+    // сохтан диалоги ҳамон саҳифа аст. Spec-и қаблӣ ба `/activities/new` мерафт,
+    // ки маршрути `[activityId]`-ро мутобиқат мекард ва ҳамеша «Ёфт нашуд»
+    // медод — яъне тест ҳеҷ гоҳ формаро намедид.
+    await gotoCrm(authedPage, CRM_ROUTES.activities);
+    await authedPage.getByRole("button", { name: tg("crm.activities.action.create") }).click();
+    await expect(authedPage.getByRole("dialog")).toBeVisible();
 
     await crmField(authedPage, "activity", "activity_type").selectOption(callType.id);
-    await crmField(authedPage, "activity", "contact").selectOption(contact.id);
+    await crmPickReference(authedPage, "crm-activity-contact", {
+      search: contact.last_name,
+      optionId: contact.id,
+    });
     await crmField(authedPage, "activity", "subject").fill(subject);
     await crmField(authedPage, "activity", "scheduled_start").fill(
       isoInHours(24).slice(0, 16)
     );
     await crmField(authedPage, "activity", "scheduled_end").fill(isoInHours(25).slice(0, 16));
 
-    const created = await crmSaveAndOpen(
+    await crmMutationOk(
       authedPage,
-      () => authedPage.getByRole("button", { name: TG_CRM.save }).click(),
-      "/api/v1/crm/activities/",
-      ACTIVITY_DETAIL
+      () => crmDialogConfirm(authedPage).click(),
+      "/api/v1/crm/activities/"
     );
+
+    // Диалог сатрро месозад ва рӯйхатро нав мекунад — ID-и он аз худи backend
+    // гирифта мешавад, на аз суроға.
+    const listed = await crmApi.activities({ search: subject, page_size: 5 });
+    const row = listed.results.find((item) => item.subject === subject);
+    expect(row, "фаъолияти сохташуда бояд дар backend бошад").toBeTruthy();
+    if (row === undefined) return;
+    const created = row.id;
     crmApi.trackActivity(created);
+
+    await gotoCrm(authedPage, `${CRM_ROUTES.activities}/${created}`);
 
     // Фаъолияти нав ҳамеша `planned` аст — ҳеҷ роҳи сохтани «иҷрошуда» нест.
     const planned = await crmApi.activity(created);
@@ -147,7 +164,14 @@ test.describe("crm activities", () => {
     await expectNoErrorState(authedPage);
 
     // Ҳолати холӣ бо филтри дидаву дониста ғайриимкон санҷида мешавад.
+    //
+    // Матн МАҲЗ варианти «филтр ҳеҷ чиз нагузошт» аст, на «ҳанӯз маълумот нест»:
+    // саҳифаи фаъолиятҳо ин ду ҳолатро ҷудо мекунад
+    // (`crm.activities.empty.filteredTitle` дар назди `.empty.title`), вагарна
+    // корбар филтри фаъолро намедид ва фикр мекард маълумот гум шудааст.
     await authedPage.goto(`${CRM_ROUTES.activities}?status=cancelled&search=E2E-НЕСТ-ҲЕҶ-ГОҲ`);
-    await expect(authedPage.getByText(TG_CRM.noResults)).toBeVisible();
+    await expect(
+      authedPage.getByText(tg("crm.activities.empty.filteredTitle"))
+    ).toBeVisible();
   });
 });

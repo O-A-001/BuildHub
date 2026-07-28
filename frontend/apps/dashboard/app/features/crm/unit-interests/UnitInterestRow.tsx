@@ -133,6 +133,7 @@ export function UnitInterestRow({
 
   return (
     <article
+      data-testid={`crm-interest-${interest.id}`}
       data-interest-id={interest.id}
       data-level={interest.interest_level}
       aria-label={unitLabel}

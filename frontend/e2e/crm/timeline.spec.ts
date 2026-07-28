@@ -13,21 +13,42 @@ import {
   TG_CRM,
   crmApplyFilter,
   crmFilterField,
+  crmOpenFilters,
   e2eSuffix,
   expect,
   expectNoErrorState,
   gotoCrm,
   test,
+  tg,
+  tgTimelineEvent,
 } from "../support/crm";
 
-/** Матни тарҷумашудаи рӯйдодҳо (`packages/i18n/src/crm/timeline.ts`). */
+/**
+ * Матни тарҷумашудаи рӯйдодҳо — АЗ ХУДИ i18n, аз рӯи `event_type`-и backend.
+ *
+ * Маҳз ҳамин ҷуфтшавӣ («коди backend -> калиди i18n») он чизест, ки тест
+ * месанҷад: агар барои коде матн набошад, `tgTimelineEvent` фавран хато медиҳад
+ * ва камбудӣ ҳамчун камбудии ЛУҒАТ дида мешавад, на ҳамчун «унсур ёфт нашуд».
+ */
 const EVENT_TG = {
-  leadCreated: "Lead сохта шуд",
-  leadAssigned: "Lead ба иҷрокунанда таъин шуд",
-  leadQualified: "Lead тасдиқ шуд",
-  leadConverted: "Lead ба deal табдил ёфт",
-  dealCreated: "Deal сохта шуд",
+  contactCreated: tgTimelineEvent("contact.created"),
+  leadCreated: tgTimelineEvent("lead.created"),
+  leadAssigned: tgTimelineEvent("lead.assigned"),
+  leadQualified: tgTimelineEvent("lead.qualified"),
+  leadConverted: tgTimelineEvent("lead.converted"),
+  dealCreated: tgTimelineEvent("opportunity.created"),
 } as const;
+
+/**
+ * Хронология вкладкаи ҶУДОГОНА аст, на қисми саҳифаи тафсилот.
+ *
+ * `LeadShell`/`ContactShell` танҳо истиноди «Хронология»-ро нишон медиҳанд, ва
+ * `CrmTimeline` маҳз дар маршрути `/timeline` render мешавад. Spec-и қаблӣ
+ * лентаро дар решаи тафсилот меҷуст ва ҳамеша меафтод.
+ */
+const timelineOfLead = (leadId: string): string => `${CRM_ROUTES.leads}/${leadId}/timeline`;
+const timelineOfContact = (contactId: string): string =>
+  `${CRM_ROUTES.contacts}/${contactId}/timeline`;
 
 test.describe("crm timeline", () => {
   test("shows the real events of a lead with translated labels", async ({
@@ -49,7 +70,7 @@ test.describe("crm timeline", () => {
     const types = events.results.map((row) => row.event_type);
     expect(types).toContain("lead.converted");
 
-    await gotoCrm(authedPage, `${CRM_ROUTES.leads}/${lead.id}`);
+    await gotoCrm(authedPage, timelineOfLead(lead.id));
     const feed = authedPage.getByRole("region", { name: TG_CRM.timelineTitle }).first();
     await expect(feed).toBeVisible();
 
@@ -70,11 +91,14 @@ test.describe("crm timeline", () => {
     const userId = await crmApi.firstMemberUserId();
     await crmApi.assignLead(lead.id, userId, lead.row_version);
 
-    await gotoCrm(authedPage, `${CRM_ROUTES.contacts}/${contact.id}`);
+    await gotoCrm(authedPage, timelineOfContact(contact.id));
     const feed = authedPage.getByRole("region", { name: TG_CRM.timelineTitle }).first();
     await expect(feed).toBeVisible();
     await expect(feed.getByText(EVENT_TG.leadCreated).first()).toBeVisible();
 
+    // Панели филтрҳо `<details>`-и ПӮШИДА аст: майдонҳо дар DOM ҳастанд, вале
+    // то кушодан нонамоён мемонанд ва ҳар `selectOption` бо timeout меафтад.
+    await crmOpenFilters(authedPage);
     await crmApplyFilter(
       authedPage,
       async () => {
@@ -95,14 +119,16 @@ test.describe("crm timeline", () => {
     // Контакти тоза: ба ғайр аз худи сохтани он ҳеҷ рӯйдод нест.
     const contact = await crmApi.createContact({ last_name: e2eSuffix("Хомӯш") });
 
-    await gotoCrm(authedPage, `${CRM_ROUTES.contacts}/${contact.id}`);
+    await gotoCrm(authedPage, timelineOfContact(contact.id));
     const feed = authedPage.getByRole("region", { name: TG_CRM.timelineTitle }).first();
     await expect(feed).toBeVisible();
 
-    // Ё рӯйдоди «Тамос сохта шуд», ё ҳолати ошкорои «ҳанӯз рӯйдод нест» —
-    // вале ҳеҷ гоҳ ҷои холии бемаънӣ.
-    const created = feed.getByText("Тамос сохта шуд");
-    const empty = feed.getByText("Ҳанӯз ҳеҷ рӯйдод нест");
+    // Ё рӯйдоди «Тамос сохта шуд», ё ҳолати ошкорои «рӯйдод нест» — вале ҳеҷ
+    // гоҳ ҷои холии бемаънӣ. Матни холӣ аз ДОМЕН меояд: саҳифаи контакт ба
+    // `CrmTimeline` `emptyTitle={t("crm.contacts.timeline.empty")}` медиҳад ва
+    // фолбэки умумии `crm.timeline.empty` дар ин ҷо ҳеҷ гоҳ дида намешавад.
+    const created = feed.getByText(EVENT_TG.contactCreated);
+    const empty = feed.getByText(tg("crm.contacts.timeline.empty"));
     await expect(created.or(empty).first()).toBeVisible();
   });
 });

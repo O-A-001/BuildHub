@@ -24,7 +24,7 @@ export interface CrmBreadcrumbItem {
 
 export interface CrmBreadcrumbsProps {
   items: readonly CrmBreadcrumbItem[];
-  /** Матни `aria-label`-и `<nav>`; пешфарз — номи бахши CRM. */
+  /** Матни `aria-label`-и `<nav>`; пешфарз — `crm.navigation.breadcrumbs`. */
   ariaLabel?: string;
   style?: CSSProperties;
 }
@@ -36,7 +36,15 @@ export function CrmBreadcrumbs({ items, ariaLabel, style }: CrmBreadcrumbsProps)
   const lastIndex = items.length - 1;
 
   return (
-    <nav aria-label={ariaLabel ?? t("crm.navigation.sectionLabel")} style={style}>
+    // Ном МАҲЗ «роҳи ноншикаста» аст, на «Бахшҳои CRM».
+    //
+    // ЧАРО ИН ИСЛОҲИ ДАСТРАСӢ АСТ. Дар ҳар саҳифаи CRM ду landmark-и
+    // `navigation` ҳаст: менюи бахшҳо (`layout.tsx`) ва ҳамин лента. Пештар
+    // ҳарду ЯК ном доштанд, ва рӯйхати landmark-ҳои screen reader ду сатри
+    // «Бахшҳои CRM» нишон медод — корбар намедонист, ки кадомаш меню аст.
+    // Ҳамин номи такрорӣ ҳар локатори «навигатсия бо номи X»-ро низ дуҷониба
+    // мекард.
+    <nav aria-label={ariaLabel ?? t("crm.navigation.breadcrumbs")} style={style}>
       <ol
         style={{
           display: "flex",

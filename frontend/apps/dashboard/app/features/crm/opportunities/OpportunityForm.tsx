@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../../locale";
 import {
   CrmConfirmDialog,
+  CrmForm,
   crmColors,
   panelStyle,
   useCrmDictionaries,
@@ -158,7 +159,7 @@ export function OpportunityForm({
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate style={{ display: "grid", gap: 20 }}>
+      <CrmForm onSubmit={handleSubmit} style={{ display: "grid", gap: 20 }}>
         <p
           ref={summaryRef}
           tabIndex={-1}
@@ -192,6 +193,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-contact", {
+                  field: "contact",
                   help: t("crm.opportunities.fieldContactHelp"),
                   error: errorFor("contact"),
                   required: true,
@@ -210,6 +212,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-lead", {
+                  field: "lead",
                   help: t("crm.opportunities.fieldLeadHelp"),
                   error: errorFor("lead"),
                 })}
@@ -227,6 +230,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-title", {
+                  field: "title",
                   help: t("crm.opportunities.fieldTitleHelp"),
                   error: errorFor("title"),
                 })}
@@ -243,7 +247,7 @@ export function OpportunityForm({
               error={errorFor("priority")}
             >
               <select
-                {...fieldAria("op-priority", { error: errorFor("priority") })}
+                {...fieldAria("op-priority", { error: errorFor("priority") , field: "priority" })}
                 value={values.priority}
                 onChange={(event) => set("priority", event.target.value)}
               >
@@ -262,7 +266,7 @@ export function OpportunityForm({
               error={errorFor("sales_team")}
             >
               <select
-                {...fieldAria("op-team", { error: errorFor("sales_team") })}
+                {...fieldAria("op-team", { error: errorFor("sales_team") , field: "sales_team" })}
                 value={values.sales_team}
                 onChange={(event) => set("sales_team", event.target.value)}
               >
@@ -290,6 +294,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-value", {
+                  field: "estimated_value",
                   help: t("crm.opportunities.fieldEstimatedValueHelp"),
                   error: errorFor("estimated_value"),
                 })}
@@ -308,6 +313,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-currency", {
+                  field: "currency",
                   help: t("crm.opportunities.fieldCurrencyHelp"),
                   error: errorFor("currency"),
                 })}
@@ -326,6 +332,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-probability", {
+                  field: "probability_percent",
                   help: t("crm.opportunities.fieldProbabilityHelp"),
                   error: errorFor("probability_percent"),
                 })}
@@ -342,7 +349,7 @@ export function OpportunityForm({
               error={errorFor("offered_price")}
             >
               <input
-                {...fieldAria("op-offered", { error: errorFor("offered_price") })}
+                {...fieldAria("op-offered", { error: errorFor("offered_price") , field: "offered_price" })}
                 type="text"
                 inputMode="decimal"
                 value={values.offered_price}
@@ -356,7 +363,7 @@ export function OpportunityForm({
               error={errorFor("discount_type")}
             >
               <select
-                {...fieldAria("op-discount-type", { error: errorFor("discount_type") })}
+                {...fieldAria("op-discount-type", { error: errorFor("discount_type") , field: "discount_type" })}
                 value={values.discount_type}
                 onChange={(event) => set("discount_type", event.target.value)}
               >
@@ -375,7 +382,7 @@ export function OpportunityForm({
               error={errorFor("discount_value")}
             >
               <input
-                {...fieldAria("op-discount-value", { error: errorFor("discount_value") })}
+                {...fieldAria("op-discount-value", { error: errorFor("discount_value") , field: "discount_value" })}
                 type="text"
                 inputMode="decimal"
                 value={values.discount_value}
@@ -389,7 +396,7 @@ export function OpportunityForm({
               error={errorFor("final_offered_price")}
             >
               <input
-                {...fieldAria("op-final-price", { error: errorFor("final_offered_price") })}
+                {...fieldAria("op-final-price", { error: errorFor("final_offered_price") , field: "final_offered_price" })}
                 type="text"
                 inputMode="decimal"
                 value={values.final_offered_price}
@@ -410,7 +417,7 @@ export function OpportunityForm({
               error={errorFor("expected_close_date")}
             >
               <input
-                {...fieldAria("op-close-date", { error: errorFor("expected_close_date") })}
+                {...fieldAria("op-close-date", { error: errorFor("expected_close_date") , field: "expected_close_date" })}
                 type="date"
                 value={values.expected_close_date}
                 onChange={(event) => set("expected_close_date", event.target.value)}
@@ -425,6 +432,7 @@ export function OpportunityForm({
             >
               <input
                 {...fieldAria("op-next-action", {
+                  field: "next_action",
                   help: t("crm.opportunities.fieldNextActionHelp"),
                   error: errorFor("next_action"),
                 })}
@@ -441,7 +449,7 @@ export function OpportunityForm({
               error={errorFor("next_action_at")}
             >
               <input
-                {...fieldAria("op-next-action-at", { error: errorFor("next_action_at") })}
+                {...fieldAria("op-next-action-at", { error: errorFor("next_action_at") , field: "next_action_at" })}
                 type="datetime-local"
                 value={values.next_action_at}
                 onChange={(event) => set("next_action_at", event.target.value)}
@@ -461,7 +469,7 @@ export function OpportunityForm({
               error={errorFor("primary_project")}
             >
               <input
-                {...fieldAria("op-project", { error: errorFor("primary_project") })}
+                {...fieldAria("op-project", { error: errorFor("primary_project") , field: "primary_project" })}
                 type="text"
                 value={values.primary_project}
                 onChange={(event) => set("primary_project", event.target.value)}
@@ -474,7 +482,7 @@ export function OpportunityForm({
               error={errorFor("primary_unit")}
             >
               <input
-                {...fieldAria("op-unit", { error: errorFor("primary_unit") })}
+                {...fieldAria("op-unit", { error: errorFor("primary_unit") , field: "primary_unit" })}
                 type="text"
                 value={values.primary_unit}
                 onChange={(event) => set("primary_unit", event.target.value)}
@@ -501,7 +509,7 @@ export function OpportunityForm({
             </span>
           ) : null}
         </div>
-      </form>
+      </CrmForm>
 
       <CrmConfirmDialog
         open={leaveOpen}

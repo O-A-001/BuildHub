@@ -22,6 +22,15 @@ export interface FieldAriaOptions {
   help?: string | undefined;
   error?: string | undefined;
   required?: boolean;
+  /**
+   * Номи майдони API (`estimated_value`, `to_stage` ...).
+   *
+   * Аз он локатори устувори `crm-<домен>-<майдон>` сохта мешавад. Матни label
+   * барои ин кор намеояд: он тарҷумашаванда аст ва дар ду забон ду хел.
+   */
+  field?: string;
+  /** Домен барои префикси локатор; пешфарз — `opportunity`. */
+  domain?: string;
 }
 
 export interface FieldAria {
@@ -29,6 +38,7 @@ export interface FieldAria {
   "aria-describedby": string | undefined;
   "aria-invalid": true | undefined;
   "aria-required": true | undefined;
+  "data-testid": string | undefined;
 }
 
 /** Атрибутҳои дастрасии майдон — ҳамеша бо ҳамон `id`-и `FieldShell`. */
@@ -41,6 +51,10 @@ export function fieldAria(id: string, options: FieldAriaOptions = {}): FieldAria
     "aria-describedby": described.length > 0 ? described.join(" ") : undefined,
     "aria-invalid": options.error !== undefined && options.error !== "" ? true : undefined,
     "aria-required": options.required === true ? true : undefined,
+    "data-testid":
+      options.field === undefined
+        ? undefined
+        : `crm-${options.domain ?? "opportunity"}-${options.field}`,
   };
 }
 

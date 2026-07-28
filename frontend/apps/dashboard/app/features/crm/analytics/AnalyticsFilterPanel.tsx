@@ -36,6 +36,7 @@ export interface AnalyticsFilterPanelProps {
 /** Як интихоби «ҳама + рӯйхат». */
 function SelectFilter({
   label,
+  param,
   value,
   options,
   hint,
@@ -43,6 +44,13 @@ function SelectFilter({
   onChange,
 }: {
   label: string;
+  /**
+   * Номи параметри query (`sales_team`, `deal_stage` ...).
+   *
+   * Локатор маҳз ба он баста мешавад, на ба матни label: параметр ҳамонест, ки
+   * дар URL ва дар дархост пайдо мешавад, ва аз тарҷума комилан мустақил аст.
+   */
+  param: string;
   value: string;
   options: readonly CrmEnumItem[];
   hint?: string | undefined;
@@ -55,6 +63,7 @@ function SelectFilter({
     <LabeledField label={label} htmlFor={id} hint={hint}>
       <select
         id={id}
+        data-testid={`crm-analytics-filter-${param}`}
         value={value}
         disabled={disabled}
         className="crm-focusable"
@@ -97,6 +106,7 @@ export function AnalyticsFilterPanel({
         <LabeledField label={t("crm.analytics.filters.dateFrom")} htmlFor={fromId}>
           <input
             id={fromId}
+            data-testid="crm-analytics-filter-date_from"
             type="date"
             className="crm-focusable"
             value={filters.date_from}
@@ -110,6 +120,7 @@ export function AnalyticsFilterPanel({
         <LabeledField label={t("crm.analytics.filters.dateTo")} htmlFor={toId}>
           <input
             id={toId}
+            data-testid="crm-analytics-filter-date_to"
             type="date"
             className="crm-focusable"
             value={filters.date_to}
@@ -122,6 +133,7 @@ export function AnalyticsFilterPanel({
 
         <SelectFilter
           label={t("crm.analytics.filters.project")}
+          param="project"
           value={filters.project}
           options={options.projects}
           disabled={busy}
@@ -130,6 +142,7 @@ export function AnalyticsFilterPanel({
 
         <SelectFilter
           label={t("crm.analytics.filters.building")}
+          param="building"
           value={filters.building}
           options={options.buildings}
           hint={filters.project === "" ? t("crm.analytics.filters.buildingHint") : undefined}
@@ -139,6 +152,7 @@ export function AnalyticsFilterPanel({
 
         <SelectFilter
           label={t("crm.analytics.filters.salesTeam")}
+          param="sales_team"
           value={filters.sales_team}
           options={options.salesTeams}
           disabled={busy}
@@ -147,6 +161,7 @@ export function AnalyticsFilterPanel({
 
         <SelectFilter
           label={t("crm.analytics.filters.agent")}
+          param="assigned_to"
           value={filters.assigned_to}
           options={options.agents}
           disabled={busy}
@@ -155,6 +170,7 @@ export function AnalyticsFilterPanel({
 
         <SelectFilter
           label={t("crm.analytics.filters.source")}
+          param="lead_source"
           value={filters.lead_source}
           options={options.leadSources}
           disabled={busy}
@@ -163,6 +179,7 @@ export function AnalyticsFilterPanel({
 
         <SelectFilter
           label={t("crm.analytics.filters.stage")}
+          param="deal_stage"
           value={filters.deal_stage}
           options={options.dealStages}
           disabled={busy}

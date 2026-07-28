@@ -11,7 +11,23 @@ test.describe("logout", () => {
   }) => {
     await gotoProtected(authedPage, "/dashboard");
 
+    // *** ЧАРО ИНТИЗОРӢ БА ҶАВОБИ `logout`, НА ТАНҲО БА REDIRECT ***
+    // Cookie-и `bh_refresh` маҳз бо сарлавҳаи `Set-Cookie`-и ҲАМИН ҷавоб нест
+    // карда мешавад. Барнома бошад ба `/login` фавран мегузарад — бидуни
+    // интизории ҷавоб. Яъне `waitForURL("**/login")` метавонад ПЕШ аз расидани
+    // ҷавоб қатъ шавад, ва тест cookie-и ҳанӯз нестнашударо мехонд: дар мошини
+    // зуд ин қариб ҳеҷ гоҳ рух намедод, вале дар маҷмӯаи пурра ва дар CI тест
+    // тасодуфан меафтод. Интизорӣ ба ҲОДИСАИ воқеӣ баста мешавад.
+    // Ҳамзамон ин кафолатро қавитар мекунад: акнун худи муваффақияти
+    // `POST /auth/logout/` низ санҷида мешавад, на танҳо гузариши сафҳа.
+    const loggedOut = authedPage.waitForResponse(
+      (response) =>
+        response.url().includes("/api/v1/auth/logout/") &&
+        response.request().method() === "POST"
+    );
     await logoutButton(authedPage).click();
+    expect((await loggedOut).status()).toBe(204);
+
     await authedPage.waitForURL("**/login");
     await expect(authedPage.getByRole("heading", { name: TG.loginTitle })).toBeVisible();
 

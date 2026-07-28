@@ -5,17 +5,16 @@
 // `GET /crm/showings/{id}/allowed-actions/` тасдиқ мешавад, то ҳангоми тағйири
 // матритсаи backend тест ихтилофи ҚАРОРДОДро нишон диҳад, на «тугма нест»-ро.
 
+import type { Page } from "@playwright/test";
 import {
   CRM_ROUTES,
   DEMO,
-  TG_CRM,
-  UUID_TAIL,
   crmAction,
   crmDialogConfirm,
   crmField,
-  crmFormReady,
   crmMutation,
-  crmSaveAndOpen,
+  crmMutationOk,
+  crmPickReference,
   crmTable,
   e2eSuffix,
   expect,
@@ -23,13 +22,34 @@ import {
   gotoCrm,
   isoInHours,
   test,
+  tg,
 } from "../support/crm";
 
-const SHOWING_DETAIL = new RegExp(`${CRM_ROUTES.showings}${UUID_TAIL.source}`);
-
-/** `datetime-local` формати `YYYY-MM-DDTHH:mm` мехоҳад, на ISO-и пурра. */
-function localInput(iso: string): string {
-  return iso.slice(0, 16);
+/**
+ * ISO-и UTC -> қимати `datetime-local` дар минтақаи вақти БРАУЗЕР.
+ *
+ * *** ЧАРО ҲИСОБ ДАР ХУДИ САҲИФА ***
+ * `<input type="datetime-local">` қиматро ҳамчун вақти МАҲАЛЛӢ мефаҳмад ва
+ * форма онро маҳз бо минтақаи вақти браузер ба ISO бармегардонад. Варианти
+ * қаблӣ танҳо 16 аломати аввали ISO-и UTC-ро мебурид, яъне соати UTC-ро ҳамчун
+ * соати маҳаллӣ мегузошт: дар `Asia/Dushanbe` (ниг. `playwright.config.ts`) ин
+ * ҳар намоишро 5 СОАТ ақиб мебурд. Барои сенарияи БАРХӮРД ин марговар буд —
+ * ду намоише, ки бояд ба ҳам мерасиданд, дар ду фосилаи комилан ҷудо меафтоданд
+ * ва сервер ҳақ ба ҷониб буд, ки огоҳӣ надод; тест танҳо аз ҳисоби сатрҳои
+ * тасодуфии иҷроҳои қаблӣ гоҳ-гоҳ сабз мешуд.
+ *
+ * Ҳисоб дар худи саҳифа мешавад, то минтақаи вақт аз ҶОИ ВОҚЕИИ он гирифта
+ * шавад — на дар spec такрор карда шавад ва на аз минтақаи Node вобаста бошад.
+ */
+function localInput(page: Page, iso: string): Promise<string> {
+  return page.evaluate((value: string) => {
+    const pad = (part: number): string => String(part).padStart(2, "0");
+    const at = new Date(value);
+    return (
+      `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` +
+      `T${pad(at.getHours())}:${pad(at.getMinutes())}`
+    );
+  }, iso);
 }
 
 test.describe("crm showings", () => {
@@ -40,22 +60,43 @@ test.describe("crm showings", () => {
     const start = isoInHours(48);
     const end = isoInHours(49);
 
-    await gotoCrm(authedPage, `${CRM_ROUTES.showings}/new`);
-    await crmFormReady(authedPage);
+    // Намоиш — мисли фаъолият — маршрути «сохтан»-и алоҳида НАДОРАД: он аз
+    // саҳифаи рӯйхат (ё аз экрани интихоби объект) ҳамчун ДИАЛОГ сохта мешавад,
+    // то агент контекстро гум накунад. Ниг. шарҳи муфассал дар `activities.spec`.
+    await gotoCrm(authedPage, CRM_ROUTES.showings);
+    await authedPage.getByRole("button", { name: tg("crm.showings.action.create") }).click();
+    await expect(authedPage.getByRole("dialog")).toBeVisible();
 
-    await crmField(authedPage, "showing", "contact").selectOption(contact.id);
-    await crmField(authedPage, "showing", "unit").selectOption(unit.id);
-    await crmField(authedPage, "showing", "scheduled_start").fill(localInput(start));
-    await crmField(authedPage, "showing", "scheduled_end").fill(localInput(end));
+    await crmPickReference(authedPage, "crm-showing-contact", {
+      search: contact.last_name,
+      optionId: contact.id,
+    });
+    await crmPickReference(authedPage, "crm-showing-unit", {
+      search: unit.number,
+      optionId: unit.id,
+    });
+    await crmField(authedPage, "showing", "scheduled_start").fill(
+      await localInput(authedPage, start)
+    );
+    await crmField(authedPage, "showing", "scheduled_end").fill(
+      await localInput(authedPage, end)
+    );
     await crmField(authedPage, "showing", "meeting_location").fill("Дафтари фурӯш, E2E");
 
-    const created = await crmSaveAndOpen(
+    await crmMutationOk(
       authedPage,
-      () => authedPage.getByRole("button", { name: TG_CRM.save }).click(),
-      "/api/v1/crm/showings/",
-      SHOWING_DETAIL
+      () => crmDialogConfirm(authedPage).click(),
+      "/api/v1/crm/showings/"
     );
+
+    const listed = await crmApi.showings({ unit: unit.id, page_size: 5 });
+    const row = listed.results.find((item) => item.contact === contact.id);
+    expect(row, "намоиши сохташуда бояд дар backend бошад").toBeTruthy();
+    if (row === undefined) return;
+    const created = row.id;
     crmApi.trackShowing(created);
+
+    await gotoCrm(authedPage, `${CRM_ROUTES.showings}/${created}`);
 
     // Намоиши нав ҳамеша `scheduled` аст: `status` дар payload-и сохтан нест.
     let stored = await crmApi.showing(created);
@@ -117,17 +158,28 @@ test.describe("crm showings", () => {
     });
 
     // Ҳамон агент, ҳамон вақт — backend бояд ин ҳолатро ошкор кунад.
-    await gotoCrm(authedPage, `${CRM_ROUTES.showings}/new`);
-    await crmFormReady(authedPage);
-    await crmField(authedPage, "showing", "contact").selectOption(contact.id);
-    await crmField(authedPage, "showing", "unit").selectOption(unit.id);
+    await gotoCrm(authedPage, CRM_ROUTES.showings);
+    await authedPage.getByRole("button", { name: tg("crm.showings.action.create") }).click();
+    await expect(authedPage.getByRole("dialog")).toBeVisible();
+    await crmPickReference(authedPage, "crm-showing-contact", {
+      search: contact.last_name,
+      optionId: contact.id,
+    });
+    await crmPickReference(authedPage, "crm-showing-unit", {
+      search: unit.number,
+      optionId: unit.id,
+    });
     await crmField(authedPage, "showing", "assigned_agent").selectOption(agentId);
-    await crmField(authedPage, "showing", "scheduled_start").fill(localInput(start));
-    await crmField(authedPage, "showing", "scheduled_end").fill(localInput(end));
+    await crmField(authedPage, "showing", "scheduled_start").fill(
+      await localInput(authedPage, start)
+    );
+    await crmField(authedPage, "showing", "scheduled_end").fill(
+      await localInput(authedPage, end)
+    );
 
     const second = await crmMutation(
       authedPage,
-      () => authedPage.getByRole("button", { name: TG_CRM.save }).click(),
+      () => crmDialogConfirm(authedPage).click(),
       "/api/v1/crm/showings/"
     );
 
@@ -137,22 +189,23 @@ test.describe("crm showings", () => {
     expect([201, 409]).toContain(second.status);
 
     if (second.status === 409) {
-      // Реҷаи сахт: намоиш сохта НАШУД ва саҳифа сабабро ошкоро мегӯяд.
+      // Реҷаи сахт: намоиш сохта НАШУД ва диалог сабабро ошкоро мегӯяд.
       await expect(authedPage.getByRole("alert").first()).toBeVisible();
-      expect(new URL(authedPage.url()).pathname).toBe(`${CRM_ROUTES.showings}/new`);
+      expect(new URL(authedPage.url()).pathname).toBe(CRM_ROUTES.showings);
       return;
     }
 
     // Реҷаи огоҳӣ: намоиш сохта шуд, вале корбар бояд огоҳ шавад.
-    await authedPage.waitForURL(SHOWING_DETAIL);
-    const created = new URL(authedPage.url()).pathname.split("/").pop() ?? "";
-    expect(created).not.toBe("");
-    crmApi.trackShowing(created);
+    const conflicting = await crmApi.showings({ unit: unit.id, page_size: 10 });
+    for (const item of conflicting.results) crmApi.trackShowing(item.id);
     // Огоҳии бархӯрд (`agent_schedule_overlap`) дар `warnings[]`-и ҷавоб меояд
     // бо матни ТАЙЁРи сервер — маҳз он ба корбар нишон дода мешавад.
     expect(second.body).toContain("agent_schedule_overlap");
+    // Матни намоён аз i18n меояд, на аз `message`-и сервер: `showingWarningText`
+    // аввал калиди `crm.showings.warning.<code>`-ро месанҷад ва танҳо ҳангоми
+    // коди НОМАЪЛУМ ба матни хоми backend бармегардад.
     await expect(
-      authedPage.getByText("Агент дар ин фосилаи вақт намоиши дигар дорад.")
+      authedPage.getByText(tg("crm.showings.warning.agent_schedule_overlap"))
     ).toBeVisible();
   });
 

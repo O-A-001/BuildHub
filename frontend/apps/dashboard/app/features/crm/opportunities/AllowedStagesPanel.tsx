@@ -82,6 +82,11 @@ export function AllowedStagesPanel({
                   <button
                     type="button"
                     className="crm-focusable"
+                    // Амали backend ЯКест — `change-stage`; марҳилаи мақсад дар
+                    // локатори дуюм меистад, то тест ҳам «ягон гузариш» ва ҳам
+                    // «маҳз ин марҳила»-ро интихоб карда тавонад.
+                    data-testid="crm-action-change-stage"
+                    data-stage-id={stage.stage_id}
                     disabled={disabled || blocked}
                     title={blocked ? t("crm.opportunities.requirementsHint") : undefined}
                     onClick={() => onMove(stage.stage_id)}

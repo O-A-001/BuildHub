@@ -80,19 +80,33 @@ export function useContactDuplicates(
   );
 }
 
-/** Лентаи рӯйдодҳои контакт (`GET /crm/timeline/?contact=<id>`). */
+/**
+ * Лентаи рӯйдодҳои контакт (`GET /crm/timeline/?contact=<id>`).
+ *
+ * `eventType` ихтиёрист: сатри холӣ маънои «ҳама навъҳо»-ро дорад ва ба сервер
+ * умуман фиристода намешавад (`?event_type=` барои backend қимати нодуруст аст).
+ */
 export function useContactTimeline(
   id: UUID | null,
   page: number,
-  pageSize: number
+  pageSize: number,
+  eventType = ""
 ): CrmQueryState<Paginated<TimelineEvent>> {
   const { client } = useAuth();
   return useCrmQuery<Paginated<TimelineEvent>>(
     () => {
       if (id === null || id === "") return Promise.reject(new Error("contact id is missing"));
-      return client.crm.contacts.timeline(id, { page, page_size: pageSize });
+      return client.crm.contacts.timeline(id, {
+        page,
+        page_size: pageSize,
+        ...(eventType === "" ? {} : { event_type: eventType }),
+      });
     },
-    { enabled: id !== null && id !== "", deps: [id, page, pageSize], keepPreviousData: true }
+    {
+      enabled: id !== null && id !== "",
+      deps: [id, page, pageSize, eventType],
+      keepPreviousData: true,
+    }
   );
 }
 

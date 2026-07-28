@@ -29,6 +29,7 @@ import {
 import { useLocale } from "../../../locale";
 import {
   CrmErrorState,
+  CrmForm,
   crmColors,
   panelStyle,
   useCrmError,
@@ -149,7 +150,7 @@ export function CrmExportForm({ onCreated }: CrmExportFormProps) {
     // `aria-labelledby` ба форма НОМ медиҳад: дар ҳамин саҳифа ду блок бо
     // майдонҳои ҳамном ҳастанд (форма ва филтрҳои таърих), ва бе ном screen
     // reader ҳам онҳоро аз ҳам ҷудо карда наметавонист.
-    <form
+    <CrmForm
       className="stack"
       style={{ ...panelStyle, gap: 16 }}
       aria-labelledby={titleId}
@@ -170,6 +171,7 @@ export function CrmExportForm({ onCreated }: CrmExportFormProps) {
           {t("crm.imports.export.target")} <span aria-hidden="true">*</span>
         </span>
         <select
+          data-testid="crm-export-target"
           value={target}
           disabled={create.loading}
           onChange={(event) => {
@@ -196,6 +198,7 @@ export function CrmExportForm({ onCreated }: CrmExportFormProps) {
             <input
               type="radio"
               name="crm-export-format"
+              data-testid={`crm-export-format-${option}`}
               value={option}
               checked={format === option}
               disabled={create.loading}
@@ -308,6 +311,7 @@ export function CrmExportForm({ onCreated }: CrmExportFormProps) {
         <button
           type="submit"
           className="crm-focusable"
+          data-testid="crm-action-create-export"
           disabled={create.loading}
           style={{
             background: crmColors.accent,
@@ -319,7 +323,7 @@ export function CrmExportForm({ onCreated }: CrmExportFormProps) {
           {create.loading ? t("crm.imports.export.creating") : t("crm.imports.export.create")}
         </button>
       </div>
-    </form>
+    </CrmForm>
   );
 }
 

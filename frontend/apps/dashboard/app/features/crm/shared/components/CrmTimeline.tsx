@@ -13,7 +13,7 @@
 // ГУРӮҲБАНДӢ аз рӯи РӮЗИ МАҲАЛЛӢ меравад (ниг. `localDayKey`), на аз рӯи UTC:
 // рӯйдоди соати 01:00-и Душанбе ба «дирӯз» намеафтад.
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { DEFAULT_LOCALE, formatDate, hasTranslation, translate, type Locale } from "@buildhub/i18n";
 import type { TimelineEvent, TimelineSubject } from "@buildhub/types";
 import Link from "next/link";
@@ -99,16 +99,33 @@ export function CrmTimeline({
   const { locale, t } = useLocale();
   useCrmSharedStyles();
 
+  /**
+   * Печонаи ЯГОНАИ лента.
+   *
+   * *** ЧАРО МИНТАҚА ДАР ҲАМА ҲОЛАТ МЕМОНАД ***
+   * Пештар `<section aria-label>` танҳо он гоҳ render мешуд, ки рӯйдод ҲАСТ:
+   * ҳангоми боркунӣ, хато ва рӯйхати холӣ landmark комилан нопадид мешуд.
+   * Барои корбари screen reader ин маънои онро дошт, ки «Таърихи муошират» аз
+   * рӯйхати минтақаҳо мепарид ва ба он гузашта намешуд — маҳз дар ҳамон
+   * ҳолатҳое, ки шарҳ бештар лозим аст («ҳанӯз рӯйдод нест», «бор нашуд»).
+   * Акнун landmark устувор аст ва танҳо МАЗМУНИ он иваз мешавад.
+   */
+  const frame = (children: ReactNode) => (
+    <section aria-label={t("crm.timeline.title")} className="stack" style={{ gap: 16, ...style }}>
+      {children}
+    </section>
+  );
+
   if (error !== null) {
-    return <CrmErrorState message={error} onRetry={onRetry} />;
+    return frame(<CrmErrorState message={error} onRetry={onRetry} />);
   }
 
   if (loading && events.length === 0) {
-    return <CrmLoadingState rows={4} />;
+    return frame(<CrmLoadingState rows={4} />);
   }
 
   if (events.length === 0) {
-    return (
+    return frame(
       <CrmEmptyState
         title={emptyTitle ?? t("crm.timeline.empty")}
         hint={emptyHint ?? t("crm.timeline.emptyHint")}
@@ -125,8 +142,8 @@ export function CrmTimeline({
     return formatDate(locale, iso);
   };
 
-  return (
-    <section aria-label={t("crm.timeline.title")} className="stack" style={{ gap: 16, ...style }}>
+  return frame(
+    <>
       <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 16 }}>
         {days.map((day) => (
           <li key={day.key}>
@@ -218,7 +235,7 @@ export function CrmTimeline({
           </button>
         </div>
       ) : null}
-    </section>
+    </>
   );
 }
 

@@ -22,6 +22,7 @@ import {
   CrmDecimal,
   CrmPagination,
   crmColors,
+  useCompanyUserNames,
   useCrmDictionaries,
   useCrmError,
   type CrmColumn,
@@ -31,6 +32,7 @@ import { contactRoutes } from "../../../../features/crm/contacts/constants";
 import { LEAD_PERMISSIONS, leadRoutes } from "../../../../features/crm/leads/constants";
 import { LeadActions } from "../../../../features/crm/leads/LeadActions";
 import { leadFeatureTags } from "../../../../features/crm/leads/LeadForm";
+import { useContact } from "../../../../features/crm/contacts/hooks";
 import {
   useLead,
   useLeadAllowedActions,
@@ -56,6 +58,9 @@ export default function CrmLeadDetailPage() {
   const { t } = useLocale();
   const dictionaries = useCrmDictionaries();
   const errors = useCrmError();
+  // `LeadSerializer` дар `assigned_to` ТАНҲО UUID медиҳад — бе ин луғат саҳифа
+  // ба ҷои номи корманд сатри `83d1ed0d-…`-ро чоп мекард.
+  const users = useCompanyUserNames(t("crm.common.none"));
 
   const rawId = params.leadId;
   const leadId = typeof rawId === "string" ? rawId : (rawId?.[0] ?? "");
@@ -65,6 +70,9 @@ export default function CrmLeadDetailPage() {
 
   const leadQuery = useLead(leadId);
   const lead = leadQuery.data;
+  // Номи муштарӣ — як дархости кӯтоҳ ва танҳо баъди омадани худи lead.
+  // Хатои он ба саҳифа намебарояд: матн ба «Кушодани тамос» бармегардад.
+  const contactQuery = useContact(lead?.contact ?? null);
   const allowed = useLeadAllowedActions(leadId, refreshToken);
 
   const historyPage =
@@ -165,9 +173,18 @@ export default function CrmLeadDetailPage() {
           <section aria-label={t("crm.leads.summary.customer")} className="stack" style={{ gap: 6 }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>{t("crm.leads.summary.customer")}</h2>
             <dl className="stack" style={{ gap: 6, margin: 0 }}>
+              {/*
+                Матни истинод НОМИ муштарӣ аст.
+
+                `LeadSerializer` танҳо `contact`-и хом медиҳад, бинобар ин
+                саҳифа матни умумии «Кушодани тамос»-ро мегузошт — ва саҳифаи
+                lead ягона чизи муҳимтаринро, яъне номи муштариро, УМУМАН нишон
+                намедод. Ҳамон камбудӣ дар `LeadForm` барои интихобкунандаи
+                тамос аллакай баста шуда буд.
+              */}
               <Row label={t("crm.leads.field.contact")}>
                 <Link href={contactRoutes.detail(lead.contact)} className="crm-focusable">
-                  {t("crm.leads.openContact")}
+                  {contactQuery.data?.display_name ?? t("crm.leads.openContact")}
                 </Link>
               </Row>
               <Row label={t("crm.leads.field.source")}>
@@ -237,9 +254,7 @@ export default function CrmLeadDetailPage() {
           <section aria-label={t("crm.leads.summary.assignment")} className="stack" style={{ gap: 6 }}>
             <h2 style={{ margin: 0, fontSize: 14 }}>{t("crm.leads.summary.assignment")}</h2>
             <dl className="stack" style={{ gap: 6, margin: 0 }}>
-              <Row label={t("crm.leads.field.assignedTo")}>
-                {lead.assigned_to === null ? t("crm.common.none") : lead.assigned_to}
-              </Row>
+              <Row label={t("crm.leads.field.assignedTo")}>{users.label(lead.assigned_to)}</Row>
               <Row label={t("crm.leads.field.team")}>
                 {lead.team === null ? t("crm.common.none") : dictionaries.label("salesTeam", lead.team)}
               </Row>
@@ -272,7 +287,12 @@ export default function CrmLeadDetailPage() {
 
           {hasPermission(LEAD_PERMISSIONS.view) ? (
             <p style={{ margin: 0 }}>
-              <Link href={leadRoutes.matching(leadId)} className="crm-focusable">
+              <Link
+                href={leadRoutes.matching(leadId)}
+                className="crm-focusable"
+                // Коди амали backend — `match-units` (`POST /leads/{id}/match-units/`).
+                data-testid="crm-action-match-units"
+              >
                 {t("crm.leads.openMatching")}
               </Link>
             </p>

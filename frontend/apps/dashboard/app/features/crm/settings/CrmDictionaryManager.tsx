@@ -34,6 +34,7 @@ import {
   CrmConfirmDialog,
   CrmDataTable,
   CrmFilters,
+  CrmForm,
   CrmPageHeader,
   CrmPagination,
   CrmSearchInput,
@@ -452,7 +453,7 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
         />
 
         {formOpen && canManage ? (
-          <form
+          <CrmForm
             className="stack"
             style={{ ...panelStyle, gap: 14 }}
             aria-label={editing === null ? t("crm.settings.createTitle") : t("crm.settings.editTitle")}
@@ -638,7 +639,7 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
                 {t("crm.common.cancel")}
               </button>
             </div>
-          </form>
+          </CrmForm>
         ) : null}
 
         <CrmConfirmDialog

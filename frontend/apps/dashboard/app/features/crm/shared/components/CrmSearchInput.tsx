@@ -14,6 +14,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useLocale } from "../../../../locale";
+// Аз худи модул, на аз barrel-и `./index` — вагарна даври воридот пайдо мешуд.
+import { hydratedAttribute, useHydrated } from "./form-fields";
 import { crmColors, srOnly } from "./styles";
 
 export interface CrmSearchInputProps {
@@ -106,10 +108,15 @@ export function CrmSearchInput({
   };
 
   const labelText = label ?? t("crm.common.search");
+  const hydrated = useHydrated();
 
   return (
     <form
       role="search"
+      // Майдони ҷустуҷӯ ҳам пеш аз hydration намоён ва пуршаванда аст, вале
+      // `onChange` ҳанӯз нест: матни навишташуда ҳангоми пайвастшавии React бо
+      // қимати `props` иваз мешуд ва бесадо гум мегардид.
+      data-hydrated={hydratedAttribute(hydrated)}
       onSubmit={handleSubmit}
       style={{ display: "grid", gap: 4, minWidth: 200, flex: "1 1 220px", ...style }}
     >
@@ -122,6 +129,7 @@ export function CrmSearchInput({
       <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
         <input
           id={inputId}
+          data-testid="crm-search"
           type="search"
           value={draft}
           disabled={disabled}

@@ -48,6 +48,14 @@ export interface CrmReferencePickerProps {
   required?: boolean;
   disabled?: boolean;
   enabled?: boolean;
+  /**
+   * Локатори устувори қарордоди CRM (`crm-<домен>-<майдон>`).
+   *
+   * Ҳатмист, ки ҳарду шохаи render онро гиранд: ҳамин компонент вобаста ба
+   * иҷозати корбар ё `<select>` ё майдони матнӣ медиҳад, ва локатор набояд аз
+   * иҷозат вобаста бошад.
+   */
+  testId?: string;
 }
 
 export function CrmReferencePicker({
@@ -62,6 +70,7 @@ export function CrmReferencePicker({
   required = false,
   disabled = false,
   enabled = true,
+  testId,
 }: CrmReferencePickerProps) {
   const { client } = useAuth();
   const { t } = useLocale();
@@ -85,6 +94,7 @@ export function CrmReferencePicker({
         manual ? (
           <input
             id={id}
+            data-testid={testId}
             type="text"
             className="crm-focusable"
             value={value}
@@ -99,6 +109,7 @@ export function CrmReferencePicker({
         ) : (
           <CrmSelect
             id={id}
+            testId={testId}
             value={value}
             options={options}
             onChange={onChange}

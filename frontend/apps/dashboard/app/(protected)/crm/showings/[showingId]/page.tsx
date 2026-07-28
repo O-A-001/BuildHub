@@ -23,11 +23,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import type {
+  ContactRef,
   CrmShowing,
   CrmShowingHistoryEntry,
   CrmShowingWarning,
   CrmShowingWithWarnings,
   Paginated,
+  UnitDetail,
 } from "@buildhub/types";
 import { useLocale } from "../../../../locale";
 import {
@@ -122,6 +124,33 @@ function ShowingDetailPage() {
 
   const showing = detail.data;
   const { setData, reload: reloadDetail } = detail;
+
+  // --- номи хондашавандаи объект ва муштарӣ ---------------------------------
+  //
+  // Ду дархости КӮТОҲ ва танҳо баъди омадани худи намоиш. Онҳо ҳолати хатои
+  // худро ба саҳифа НАМЕБАРОРАНД: агар яке афтад, сатр ба идентификатор
+  // бармегардад ва саҳифа кор мекунад — ном маълумоти ёрирасон аст, на шарти
+  // кушодани намоиш.
+  const unitId = showing?.unit ?? "";
+  const contactId = showing?.contact ?? "";
+
+  const unitRef = useCrmQuery<UnitDetail>(
+    (signal) => {
+      void signal;
+      return client.getUnit(unitId);
+    },
+    { enabled: unitId !== "", deps: [unitId] }
+  );
+  const contactRef = useCrmQuery<ContactRef>(
+    (signal) => {
+      void signal;
+      return client.crm.reservations.contact(contactId);
+    },
+    { enabled: contactId !== "", deps: [contactId] }
+  );
+
+  const unitLabel = unitRef.data?.number ?? unitId;
+  const contactLabel = contactRef.data?.display_name ?? contactId;
 
   // `CrmShowingWithWarnings` ҳамаи майдонҳои `CrmShowing`-ро дар бар мегирад
   // (он ӯро васеъ мекунад), бинобар ин сатр бе дархости иловагӣ ва БЕ ЯГОН cast
@@ -231,11 +260,21 @@ function ShowingDetailPage() {
       <ShowingWarnings warnings={warnings} onDismiss={() => setWarnings([])} />
 
       <section className="stack" style={{ ...panelStyle, gap: 10 }}>
+        {/*
+          Матни истинод НОМ аст, на UUID.
+
+          `ShowingSerializer` (тафсилот) танҳо `unit`/`contact`-и хом медиҳад —
+          `unit_number` ва `contact_name` дар serializer-и РӮЙХАТ мемонанд.
+          То ислоҳ саҳифа маҳз ҳамон идентификаторҳоро ҳамчун матни истинод чоп
+          мекард: агент дар сатри «Объект» сатри
+          `07f5e8fc-23c7-4eea-ad51-6e4eb109c79a`-ро медид ва намедонист, ки
+          намоиш ба кадом хона таъин шудааст.
+        */}
         <DetailRow label={t("crm.showings.field.unit")}>
-          <Link href={`/units/${showing.unit}`}>{showing.unit}</Link>
+          <Link href={`/units/${showing.unit}`}>{unitLabel}</Link>
         </DetailRow>
         <DetailRow label={t("crm.showings.field.contact")}>
-          <Link href={`/crm/contacts/${showing.contact}`}>{showing.contact}</Link>
+          <Link href={`/crm/contacts/${showing.contact}`}>{contactLabel}</Link>
         </DetailRow>
         <DetailRow label={t("crm.showings.field.schedule")}>
           <ZonedDateTime

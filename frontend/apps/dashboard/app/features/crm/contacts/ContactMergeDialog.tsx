@@ -196,6 +196,9 @@ export function ContactMergeDialog({ target, onClose, onMerged }: ContactMergeDi
         <button
           type="button"
           className="crm-focusable"
+          // Манбаъ `<select>` нест — он натиҷаи ҷустуҷӯ аст. Локатор ба ҳар
+          // номзад бо ID-и ВОҚЕИИ он мебандад.
+          data-testid={`crm-merge-source_id-option-${row.id}`}
           disabled={row.id === target.id}
           onClick={() => setSourceId(row.id)}
         >
@@ -450,6 +453,7 @@ export function ContactMergeDialog({ target, onClose, onMerged }: ContactMergeDi
               {({ describedBy, invalid, required: needed }) => (
                 <input
                   id={fieldId("reason")}
+                  data-testid="crm-merge-reason"
                   type="text"
                   className="crm-focusable"
                   value={reason}
@@ -480,6 +484,7 @@ export function ContactMergeDialog({ target, onClose, onMerged }: ContactMergeDi
               <button
                 type="button"
                 className="crm-focusable"
+                data-testid="crm-action-merge-confirm"
                 onClick={submit}
                 disabled={merge.loading || reasonMissing}
               >

@@ -13,11 +13,14 @@ import {
   CRM_ROUTES,
   RU_CRM,
   TG_CRM,
+  crmSections,
   crmShellReady,
+  crmTrail,
   expect,
   gotoCrm,
   tabUntilFocused,
   test,
+  tg,
 } from "../support/crm";
 
 /** Бахшҳое, ки соҳиби ширкат (owner) ҳамеша мебинад. */
@@ -36,6 +39,8 @@ const OWNER_SECTIONS: readonly { href: string; label: string }[] = [
   { href: CRM_ROUTES.exports, label: TG_CRM.navExports },
   { href: CRM_ROUTES.settingsSources, label: TG_CRM.navSettingsSources },
   { href: CRM_ROUTES.settingsStages, label: TG_CRM.navSettingsStages },
+  { href: CRM_ROUTES.settingsLostReasons, label: TG_CRM.navSettingsLostReasons },
+  { href: CRM_ROUTES.settingsActivityTypes, label: TG_CRM.navSettingsActivityTypes },
   { href: CRM_ROUTES.settingsTeams, label: TG_CRM.navSettingsTeams },
 ];
 
@@ -58,7 +63,7 @@ test.describe("crm navigation", () => {
     await crmShellReady(page);
 
     // Менюи бахшҳо ҳамчун landmark-и воқеӣ дастрас аст.
-    const sections = page.getByRole("navigation", { name: TG_CRM.sectionLabel });
+    const sections = crmSections(page);
     await expect(sections).toBeVisible();
 
     // Ҳар се гурӯҳи меню ҳозиранд.
@@ -82,7 +87,7 @@ test.describe("crm navigation", () => {
     authedPage,
   }) => {
     await gotoCrm(authedPage, CRM_ROUTES.dashboard);
-    const sections = authedPage.getByRole("navigation", { name: TG_CRM.sectionLabel });
+    const sections = crmSections(authedPage);
 
     for (const item of [
       { href: CRM_ROUTES.contacts, label: TG_CRM.navContacts },
@@ -94,7 +99,7 @@ test.describe("crm navigation", () => {
       await crmShellReady(authedPage);
 
       // Роҳи ноншикаста ҳамеша аз «CRM» сар мешавад ва ба бахши ҷорӣ меанҷомад.
-      const trail = authedPage.getByRole("navigation").filter({ hasText: TG_CRM.crm }).first();
+      const trail = crmTrail(authedPage);
       await expect(trail.getByRole("link", { name: TG_CRM.crm, exact: true })).toBeVisible();
       await expect(
         sections.getByRole("link", { name: item.label, exact: true })
@@ -104,9 +109,10 @@ test.describe("crm navigation", () => {
 
   test("keeps the CRM navigation reachable with the keyboard alone", async ({ authedPage }) => {
     await gotoCrm(authedPage, CRM_ROUTES.dashboard);
-    const link = authedPage
-      .getByRole("navigation", { name: TG_CRM.sectionLabel })
-      .getByRole("link", { name: TG_CRM.navContacts, exact: true });
+    const link = crmSections(authedPage).getByRole("link", {
+      name: TG_CRM.navContacts,
+      exact: true,
+    });
 
     // Ҳеҷ «tab trap» ва ҳеҷ банди аз тартиби фокус берунмонда набояд бошад.
     await tabUntilFocused(authedPage, link, 60);
@@ -121,11 +127,19 @@ test.describe("crm navigation", () => {
     // UUID-и синтаксисан дуруст, вале ҳеҷ гоҳ мавҷуд набуда.
     await authedPage.goto(`${CRM_ROUTES.leads}/00000000-0000-4000-8000-000000000000`);
     await crmShellReady(authedPage);
+
+    // Матни ҳолат аз ДОМЕН меояд, на аз `crm.common.notFoundTitle`: саҳифаи
+    // тафсилот 404-и худро мегирад ва маҳз мегӯяд, ки КАДОМ сатр ёфт нашуд
+    // (`crm.leads.notFound`), вагарна «Ёфт нашуд»-и умумӣ ба саҳифаи 404-и
+    // барнома монанд мешуд ва корбар контекстро гум мекард.
+    const notFound = authedPage
+      .getByRole("alert")
+      .filter({ hasText: tg("crm.leads.notFound") });
+    await expect(notFound).toBeVisible();
+    // Роҳи бозгашт бояд ДАР ҲАМИН ҳолат бошад, на танҳо ҷое дар саҳифа.
     await expect(
-      authedPage.getByRole("alert").filter({ hasText: TG_CRM.notFoundTitle })
+      notFound.getByRole("link", { name: tg("crm.leads.backToList"), exact: true })
     ).toBeVisible();
-    // Аз ҳолати «ёфт нашуд» роҳи бозгашт бояд бошад.
-    await expect(authedPage.getByRole("link", { name: TG_CRM.backToCrm })).toBeVisible();
   });
 
   test("redirects an anonymous visitor from a CRM route to the login page", async ({ page }) => {
@@ -138,12 +152,12 @@ test.describe("crm navigation", () => {
     authedPage,
   }) => {
     await gotoCrm(authedPage, CRM_ROUTES.contacts);
-    const sectionsTg = authedPage.getByRole("navigation", { name: TG_CRM.sectionLabel });
+    const sectionsTg = crmSections(authedPage);
     await expect(sectionsTg.getByRole("link", { name: TG_CRM.navContacts })).toBeVisible();
 
     await authedPage.getByRole("button", { name: "RU", exact: true }).click();
 
-    const sectionsRu = authedPage.getByRole("navigation", { name: RU_CRM.sectionLabel });
+    const sectionsRu = crmSections(authedPage, RU_CRM.sectionLabel);
     await expect(sectionsRu).toBeVisible();
     await expect(sectionsRu.getByRole("link", { name: RU_CRM.navContacts })).toBeVisible();
     await expect(sectionsRu.getByRole("link", { name: RU_CRM.navLeads })).toBeVisible();
@@ -160,17 +174,13 @@ test.describe("crm navigation", () => {
     await authedPage.reload();
     await crmShellReady(authedPage);
     await expect(
-      authedPage
-        .getByRole("navigation", { name: RU_CRM.sectionLabel })
-        .getByRole("link", { name: RU_CRM.navContacts })
+      crmSections(authedPage, RU_CRM.sectionLabel).getByRole("link", { name: RU_CRM.navContacts })
     ).toBeVisible();
 
     // Ва бозгашт ба тоҷикӣ.
     await authedPage.getByRole("button", { name: "TJ", exact: true }).click();
     await expect(
-      authedPage
-        .getByRole("navigation", { name: TG_CRM.sectionLabel })
-        .getByRole("link", { name: TG_CRM.navContacts })
+      crmSections(authedPage).getByRole("link", { name: TG_CRM.navContacts })
     ).toBeVisible();
   });
 });

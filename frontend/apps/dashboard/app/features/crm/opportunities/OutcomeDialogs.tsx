@@ -88,7 +88,7 @@ export function MarkWonDialog({
           required
         >
           <textarea
-            {...fieldAria(reasonId, { help: reasonHelp, error: reasonError, required: true })}
+            {...fieldAria(reasonId, { help: reasonHelp, error: reasonError, required: true, field: "reason" })}
             rows={2}
             maxLength={255}
             value={reason}
@@ -106,6 +106,7 @@ export function MarkWonDialog({
         >
           <input
             {...fieldAria(referenceId, {
+              field: "contract_reference",
               help: referenceHelp,
               error: referenceError,
               required: true,
@@ -180,6 +181,7 @@ export function MarkLostDialog({
         >
           <select
             {...fieldAria(selectId, {
+              field: "lost_reason",
               help: selectHelp,
               error: fieldErrors.lost_reason,
               required: true,
@@ -206,6 +208,7 @@ export function MarkLostDialog({
         >
           <textarea
             {...fieldAria(reasonId, {
+              field: "reason",
               help: reasonHelp,
               error: fieldErrors.reason,
               required: true,
@@ -224,7 +227,7 @@ export function MarkLostDialog({
           error={fieldErrors.lost_comment}
         >
           <textarea
-            {...fieldAria(commentId, { error: fieldErrors.lost_comment })}
+            {...fieldAria(commentId, { error: fieldErrors.lost_comment, field: "lost_comment" })}
             rows={2}
             maxLength={512}
             value={comment}
@@ -290,6 +293,7 @@ export function AssignDialog({
         >
           <input
             {...fieldAria(assigneeId, {
+              field: "assigned_to",
               help: assigneeHelp,
               error: fieldErrors.assigned_to,
               required: true,
@@ -307,7 +311,7 @@ export function AssignDialog({
           error={fieldErrors.reason}
         >
           <textarea
-            {...fieldAria(reasonId, { error: fieldErrors.reason })}
+            {...fieldAria(reasonId, { error: fieldErrors.reason, field: "reason" })}
             rows={2}
             maxLength={255}
             value={reason}
