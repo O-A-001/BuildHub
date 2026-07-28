@@ -27,6 +27,14 @@ export {
 } from "./CrmVersionConflictDialog";
 
 export {
+  CrmReferencePicker,
+  loadCompanyUsers,
+  loadProjects,
+  loadUnitTypes,
+  type CrmReferencePickerProps,
+} from "./reference-picker";
+
+export {
   CrmFileUploader,
   CrmUploadAbortedError,
   CrmUploadHttpError,

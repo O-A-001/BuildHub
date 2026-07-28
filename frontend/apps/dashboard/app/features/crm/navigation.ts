@@ -31,6 +31,14 @@
 // (`/api/v1/crm/leads/{id}/match-units/`). Калиди i18n-и `crm.navigation.matching`
 // барои ҳамон ҷадвали дохилии саҳифаи lead боқӣ мемонад.
 
+import type { TimelineSubject } from "@buildhub/types";
+import { activityHref } from "./activities/constants";
+import { contactRoutes } from "./contacts/constants";
+import { leadRoutes } from "./leads/constants";
+import { opportunityHref } from "./opportunities/constants";
+import { reservationHref } from "./reservations/constants";
+import { showingHref } from "./showings/constants";
+
 /** Гурӯҳи меню — танҳо барои гурӯҳбандии визуалӣ. */
 export type CrmNavGroup = "work" | "insights" | "setup";
 
@@ -207,6 +215,42 @@ export const CRM_NAV_ITEMS: readonly CrmNavItem[] = [
     group: "setup",
   },
 ];
+
+/**
+ * Истинод ба объекти рӯйдоди лентаи ягона (`CrmTimeline.subjectHref`).
+ *
+ * *** ЧАРО ЯГОНА ФУНКСИЯ БАРОИ ҲАМАИ ЛЕНТАҲО ***
+ * Лентаи ягона дар чор ҷо намоиш меёбад (мизи корӣ, хронологияи контакт, lead ва
+ * deal) ва ҳар яке ҲАМОН маҷмӯи навъҳоро мегирад. Нусхаи алоҳида дар ҳар саҳифа
+ * маънои он мебуд, ки маршрути нав дар се ҷо илова мешавад ва дар чорумаш
+ * фаромӯш — маҳз ҳамон камбудӣ, ки истиноди мурда медиҳад.
+ *
+ * `null` = ин навъ саҳифаи ХУДРО надорад (`note`, `unit_interest`): онҳо танҳо
+ * дар доираи волиди худ мавҷуданд. Истиноди мурда аз набудани истинод бадтар
+ * аст — он 404 медиҳад ва эътимоди корбарро мешиканад.
+ *
+ * `switch` бе `default` қасдан аст: `TimelineSubjectType` рӯйхати БАСТА мебошад,
+ * ва навъи нави backend бояд хатои КОМПИЛЯТСИЯ диҳад, на пайванди холӣ.
+ */
+export function crmSubjectHref(subject: TimelineSubject): string | null {
+  switch (subject.type) {
+    case "contact":
+      return contactRoutes.detail(subject.id);
+    case "lead":
+      return leadRoutes.detail(subject.id);
+    case "opportunity":
+      return opportunityHref(subject.id);
+    case "activity":
+      return activityHref(subject.id);
+    case "showing":
+      return showingHref(subject.id);
+    case "reservation":
+      return reservationHref(subject.id);
+    case "note":
+    case "unit_interest":
+      return null;
+  }
+}
 
 /** Функсияи санҷиши иҷозат (`useAuth().hasPermission`). */
 export type CrmPermissionCheck = (code: string) => boolean;

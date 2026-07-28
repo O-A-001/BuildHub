@@ -1,0 +1,395 @@
+"use client";
+
+// Кирпичҳои УМУМИИ форма барои ҳамаи домен-ҳои CRM.
+//
+// ЧАРО ИН ҶО, дар `shared/components`. Ин кирпичҳо ҳеҷ дархост намефиристанд,
+// ҳеҷ иҷозат намесанҷанд ва ҳеҷ ҳолати доменро нигоҳ намедоранд — маҳз таърифи
+// ҳамин модул. Пештар онҳо дар `crm/contacts` меистоданд ва `leads` маҷбур буд
+// ба домени бегона ворид шавад; акнун ҳар домен онҳоро аз як ҷои муштарак
+// мегирад.
+//
+// ЧАРО НЕ `LabeledField`-и мавҷуда. `LabeledField` (`components/unit/ui`) танҳо
+// матни label ва hint медиҳад. Талаботи Phase 3 аз он васеътар аст ва ҳар як
+// банди он сабаби амалӣ дорад:
+//   * нишони ҲАТМӢ, ки ҳам визуалӣ ва ҳам барои screen reader кор мекунад;
+//   * хатои СЕРВЕР дар назди худи майдон (`crmFieldErrors`) — ва маҳз ҳамон
+//     майдон бояд `aria-invalid` гирад, вагарна корбари screen reader намедонад,
+//     ки кадомаш нодуруст аст;
+//   * `aria-describedby`, ки ҲАМ ба hint ва ҲАМ ба хато ишора мекунад.
+// Барои ҳамин ин ҷо як компоненти якхела ҳаст ва ҳар форма онро такрор
+// намекунад.
+//
+// Ҳеҷ матни сахткодшуда нест: ҳар сатр аз `useLocale().t` меояд.
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useLocale } from "../../../../locale";
+// Аз худи `./styles`, на аз barrel-и `./index` — вагарна модул ба barrel-и
+// худаш вобаста мешуд ва даври воридот пайдо мешуд.
+import { BADGE_TONES, crmColors, srOnly, useCrmSharedStyles } from "./styles";
+
+/** Ҳамаи хатоҳои майдонҳо: `{ номи майдон -> паёми маҳаллисозишуда }`. */
+export type CrmFieldErrors = Record<string, string>;
+
+export interface CrmFieldProps {
+  label: string;
+  /** `id`-и унсури воридот — `label` ва `aria-describedby` ба он мебанданд. */
+  htmlFor: string;
+  hint?: string;
+  /** Паёми хато (аз сервер ё аз санҷиши маҳаллӣ). */
+  error?: string | undefined;
+  required?: boolean;
+  children: (ids: {
+    describedBy: string | undefined;
+    invalid: boolean;
+    /** Ба унсури воридот `aria-required` гузошта шавад. */
+    required: boolean;
+  }) => ReactNode;
+  /** Майдонро ба тамоми паҳно паҳн мекунад (матни дароз). */
+  wide?: boolean;
+}
+
+/**
+ * Як майдони форма бо label, hint, нишони ҳатмӣ ва хато.
+ *
+ * `children` функсия аст, на унсур: маҳз он `aria-describedby` ва
+ * `aria-invalid`-и ҳисобшударо мегирад. Бо `ReactNode`-и оддӣ ҳар форма
+ * маҷбур мешуд ин ду атрибутро дастӣ ҳисоб кунад ва зуд ё дер онҳоро фаромӯш
+ * мекард.
+ */
+export function CrmField({
+  label,
+  htmlFor,
+  hint,
+  error,
+  required = false,
+  children,
+  wide = false,
+}: CrmFieldProps) {
+  const { t } = useLocale();
+  const hintId = `${htmlFor}-hint`;
+  const errorId = `${htmlFor}-error`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
+
+  return (
+    <div
+      className="stack"
+      style={{
+        gap: 4,
+        minWidth: wide ? 280 : 180,
+        flex: wide ? "1 1 100%" : "1 1 220px",
+      }}
+    >
+      {/*
+        Нишони «ҳатмӣ» БЕРУН аз `<label>` меистад ва семантикаи он ба
+        `aria-required`-и худи унсури воридот дода мешавад.
+
+        ЧАРО: агар «*» ё матни «Ҳатмист» дар дохили `<label>` мебуд, матни
+        label ба «Ном *» табдил меёфт — яъне номи дастраси майдон дигар ба
+        нишонаи он баробар набуд ва ҳам корбари screen reader ва ҳам тест
+        майдонро аз рӯи номи ҳақиқияш ёфта наметавонистанд. `aria-required`
+        ҳамон маълумотро ба таври мошинхон медиҳад.
+      */}
+      <span className="row" style={{ gap: 4, alignItems: "baseline" }}>
+        <label htmlFor={htmlFor} style={{ fontSize: 12, color: crmColors.textMuted }}>
+          {label}
+        </label>
+        {required ? (
+          <span
+            aria-hidden="true"
+            title={t("crm.common.required")}
+            style={{ color: crmColors.danger, fontSize: 12 }}
+          >
+            *
+          </span>
+        ) : null}
+      </span>
+
+      {children({
+        describedBy: describedBy === "" ? undefined : describedBy,
+        invalid: Boolean(error),
+        required,
+      })}
+
+      {hint ? (
+        <span id={hintId} style={{ fontSize: 11, color: crmColors.textMuted }}>
+          {hint}
+        </span>
+      ) : null}
+
+      {error ? (
+        <span id={errorId} role="alert" style={{ fontSize: 12, color: crmColors.danger }}>
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Бахши форма бо сарлавҳаи худ — `<fieldset>` барои гурӯҳбандии дуруст. */
+export function CrmFormSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset
+      style={{
+        border: `1px solid ${crmColors.border}`,
+        borderRadius: 10,
+        padding: "12px 16px 16px",
+        margin: 0,
+        minWidth: 0,
+      }}
+    >
+      <legend style={{ fontSize: 13, fontWeight: 700, padding: "0 6px" }}>{title}</legend>
+      {description ? (
+        <p style={{ margin: "0 0 8px", fontSize: 12, color: crmColors.textMuted }}>{description}</p>
+      ) : null}
+      <div className="row" style={{ gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+        {children}
+      </div>
+    </fieldset>
+  );
+}
+
+const CONTROL_STYLE: CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "6px 8px",
+  borderRadius: 8,
+  border: `1px solid ${crmColors.border}`,
+  background: crmColors.surface,
+  color: crmColors.text,
+  font: "inherit",
+};
+
+/** Стили унсури воридот бо нишони визуалии хато. */
+export function controlStyle(invalid: boolean): CSSProperties {
+  return invalid ? { ...CONTROL_STYLE, borderColor: crmColors.danger } : CONTROL_STYLE;
+}
+
+export interface CrmOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * `<select>`-и якхела.
+ *
+ * `placeholder` унсури «интихоб нашуда» аст ва ҳамеша қимати холӣ дорад — маҳз
+ * ҳамин фарқи «интихоб нашуд» аз «интихоби холӣ»-ро нигоҳ медорад.
+ */
+export function CrmSelect({
+  id,
+  value,
+  options,
+  onChange,
+  placeholder,
+  disabled = false,
+  describedBy,
+  invalid = false,
+  required = false,
+}: {
+  id: string;
+  value: string;
+  options: readonly CrmOption[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  describedBy?: string | undefined;
+  invalid?: boolean;
+  required?: boolean;
+}) {
+  return (
+    <select
+      id={id}
+      className="crm-focusable"
+      value={value}
+      disabled={disabled}
+      aria-describedby={describedBy}
+      aria-required={required ? true : undefined}
+      aria-invalid={invalid ? true : undefined}
+      onChange={(event) => onChange(event.target.value)}
+      style={controlStyle(invalid)}
+    >
+      {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Checkbox бо матни худ — label дар ҳамин ҷо, бинобар ин `CrmField` лозим нест. */
+export function CrmCheckbox({
+  id,
+  checked,
+  onChange,
+  label,
+  hint,
+  disabled = false,
+}: {
+  id: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+}) {
+  const hintId = `${id}-hint`;
+  return (
+    <div className="stack" style={{ gap: 2, minWidth: 180, flex: "1 1 220px" }}>
+      <label htmlFor={id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+        <input
+          id={id}
+          type="checkbox"
+          className="crm-focusable"
+          checked={checked}
+          disabled={disabled}
+          aria-describedby={hint ? hintId : undefined}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span>{label}</span>
+      </label>
+      {hint ? (
+        <span id={hintId} style={{ fontSize: 11, color: crmColors.textMuted }}>
+          {hint}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Сарлавҳаи хатоҳои форма — эълони `aria-live` барои screen reader.
+ *
+ * Бе ин блок корбари screen reader пас аз пахши «Нигоҳ доштан» ҳеҷ чиз
+ * намешунид: хатоҳо дар назди майдонҳо пайдо мешаванд, вале фокус дар тугма
+ * мемонад.
+ */
+export function CrmFormError({
+  message,
+  requestId,
+  fieldCount,
+}: {
+  message: string;
+  requestId?: string;
+  fieldCount: number;
+}) {
+  const { t } = useLocale();
+  useCrmSharedStyles();
+  // Минтақаи эълон ҲАМЕША дар DOM мемонад — screen reader матни ба минтақаи
+  // МАВҶУДА иловашударо мехонад, вале пайдо шудани худи минтақаро не.
+  if (message === "" && fieldCount === 0) {
+    return <div role="alert" aria-live="assertive" style={srOnly} />;
+  }
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      style={{
+        border: `1px solid ${BADGE_TONES.danger.border}`,
+        borderRadius: 8,
+        padding: "8px 12px",
+        background: BADGE_TONES.danger.background,
+        color: BADGE_TONES.danger.color,
+      }}
+    >
+      <p style={{ margin: 0, fontWeight: 600 }}>{message === "" ? t("crm.validation.formHasErrors") : message}</p>
+      {fieldCount > 0 ? (
+        <p style={{ margin: "4px 0 0", fontSize: 12 }}>{t("crm.validation.fixBeforeSave")}</p>
+      ) : null}
+      {requestId !== undefined && requestId !== "" ? (
+        <p style={{ margin: "4px 0 0", fontSize: 11, color: crmColors.textMuted }}>
+          {t("crm.common.details")}: {requestId}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Огоҳии «тағйироти нигоҳ надошта».
+ *
+ * Ду сатҳ дорад ва ҳарду лозиманд:
+ *   * `beforeunload` — пӯшидани таб ва навсозии саҳифаро мегирад;
+ *   * `confirm`-и дохилӣ (`confirmLeave`) — гузариши дохилии Next-ро, ки
+ *     `beforeunload` умуман намебинад.
+ *
+ * `confirm` дар jsdom мавҷуд аст ва тест метавонад онро иваз кунад, бинобар ин
+ * ин роҳ санҷидашаванда мемонад.
+ */
+export function useUnsavedGuard(dirty: boolean): { confirmLeave: () => boolean } {
+  const { t } = useLocale();
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handler = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
+      event.preventDefault();
+      // Браузерҳои муосир матни худро нишон медиҳанд; қимати бозгашт танҳо
+      // барои мутобиқати кӯҳна лозим аст.
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, []);
+
+  return {
+    confirmLeave: () => {
+      if (!dirtyRef.current) return true;
+      if (typeof window === "undefined") return true;
+      return window.confirm(t("crm.common.leaveWithoutSaving"));
+    },
+  };
+}
+
+/**
+ * Ҳолати матнии форма.
+ *
+ * ҲАМАИ майдонҳо ҳамчун САТР нигоҳ дошта мешаванд — ҳатто рақам ва сана. Ин
+ * қасдан аст: `<input>` ба ҳар ҳол сатр медиҳад, ва табдили барвақтӣ ба рақам
+ * ҳолати «корбар ҳанӯз менависад» (`"12."`, `"-"`) -ро вайрон мекунад. Табдил
+ * як бор, дар лаҳзаи сохтани бадан, иҷро мешавад.
+ */
+export function useFormState<T extends Record<string, string | boolean>>(
+  initial: T
+): {
+  values: T;
+  setValue: <K extends keyof T>(key: K, value: T[K]) => void;
+  reset: (next: T) => void;
+  dirty: boolean;
+} {
+  const [values, setValues] = useState<T>(initial);
+  const [baseline, setBaseline] = useState<T>(initial);
+
+  const dirty = useMemo(
+    () => Object.keys(baseline).some((key) => values[key as keyof T] !== baseline[key as keyof T]),
+    [baseline, values]
+  );
+
+  return {
+    values,
+    setValue: (key, value) => setValues((previous) => ({ ...previous, [key]: value })),
+    reset: (next) => {
+      setValues(next);
+      setBaseline(next);
+    },
+    dirty,
+  };
+}
+
+/** `id`-и устувор барои майдонҳои як форма (`useId` + номи майдон). */
+export function useFieldIds(): (name: string) => string {
+  const prefix = useId();
+  return (name: string) => `${prefix}${name}`;
+}

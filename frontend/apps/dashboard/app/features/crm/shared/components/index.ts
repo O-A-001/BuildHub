@@ -7,6 +7,11 @@
 //
 // Танҳо экспорти НОМДОР истифода мешавад: бо `export * from "./X"` экспорти
 // пешфарзи ҳар файл гум мешуд ва ду ном (`default`) бархӯрд мекард.
+//
+// `./form-fields` ба ғайр аз компонентҳо чанд hook-и СОФИ форма низ медиҳад
+// (`useFormState`, `useFieldIds`, `useUnsavedGuard`). Онҳо ҳам дархост
+// намефиристанд ва ҳам иҷозат намесанҷанд — танҳо ҳолати худи унсурҳои воридот
+// нигоҳ медоранд, бинобар ин дар як модул бо ҳамон компонентҳо мемонанд.
 
 export { CrmPageHeader, type CrmPageHeaderProps } from "./CrmPageHeader";
 export {
@@ -81,6 +86,21 @@ export {
   type CrmDateTimeProps,
   type CrmDateTimeTone,
 } from "./CrmDateTime";
+
+export {
+  CrmCheckbox,
+  CrmField,
+  CrmFormError,
+  CrmFormSection,
+  CrmSelect,
+  controlStyle,
+  useFieldIds,
+  useFormState,
+  useUnsavedGuard,
+  type CrmFieldErrors,
+  type CrmFieldProps,
+  type CrmOption,
+} from "./form-fields";
 
 export {
   BADGE_TONES,
