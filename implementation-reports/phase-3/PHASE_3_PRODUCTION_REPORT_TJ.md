@@ -129,7 +129,7 @@ python manage.py seed_sales_crm --demo   # 50 контакт, 60 lead, 35 deal,
 ```
 
 **Натиҷаи иҷрои ниҳоӣ дар stack-и production-режим:**
-(пас аз тасдиқи CI ворид мешавад: натиҷаи throttled/smoke)
+throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай
 
 ## 6. Job-ҳои амалиётии CI
 

@@ -5,15 +5,15 @@
 | | |
 |---|---|
 | Шоха | `feat/phase-3-frontend-integration` (аз `feat/phase-3-sales-crm`, ки дар `632efaa` CI 6/6 дошт) |
-| Commit-ҳо то ҳол | `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM); commit-и ниҳоии E2E дар навбат |
+| Commit-ҳо то ҳол | `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM) → `0cf891b` (E2E 58/58 + ҳисоботҳо) → `9f128f3` (ислоҳи CI: TZ ва presigned) |
 | Backend | **1698 тест сабз**; mypy тоза (245 файл); ruff тоза; makemigrations тоза; OpenAPI 0 огоҳӣ / 0 хато |
 | PostgreSQL | suite сабз дар CI (`632efaa`) |
 | Frontend | 36 route-и CRM (build: 71 route умумӣ); 1147 тести component (65 файл); 95 тести пакет; typecheck 0; lint 0/0 |
 | i18n | 2029 калид × tg/ru/en, parity мустақилона тасдиқшуда |
 | E2E | 58/58 сенарияи CRM бар stack-и ЗИНДА — ду иҷрои пайдарпай |
 | CI | 6 job; ба `frontend-e2e` қадами `seed_sales_crm --demo` илова шуд |
-| Run-и ниҳоии CI | (пас аз тасдиқи CI ворид мешавад: ID-и run) |
-| Throttled/smoke | (пас аз тасдиқи CI ворид мешавад: натиҷаи throttled/smoke) |
+| Run-и ниҳоии CI | 30362715176 (sha 9f128f3, 6/6 success) |
+| Throttled/smoke | throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай |
 
 ## Чӣ тайёр аст
 
@@ -112,27 +112,23 @@ powershell -ExecutionPolicy Bypass -File infrastructure/scripts/phase3-smoke.ps1
    дастрас, `THROTTLE_LOGIN` дар dev `200/min` (дар production `10/min`),
    файлҳои `.ps1` бо UTF-8 BOM
    ([`../PHASE_1_2_FINAL_HANDOFF_TJ.md`](../PHASE_1_2_FINAL_HANDOFF_TJ.md)).
-5. Ду қимати ҳисоботӣ то run-и ниҳоии CI кушодаанд (ниг. ҷадвали боло).
-6. **Коди мурда:** `ErrorCode.RESERVATION_ALREADY_CONFIRMED`
+5. **Коди мурда:** `ErrorCode.RESERVATION_ALREADY_CONFIRMED`
    (`backend/apps/common/api/errors.py:116`) ҳеҷ ҷо партофта намешавад —
    `confirm_reservation` банди аллакай тасдиқшударо ҚАСДАН идемпотентона
    (200, бе тағйири `row_version`) бармегардонад. Код барои мутобиқати
    реестр нигоҳ дошта шудааст; ҳангоми тозакунии оянда ё нест карда шавад,
    ё истифода гардад.
-7. **Пас аз иҷрои нокоми аввалини smoke** дар базаи demo якчанд сатри
+6. **Пас аз иҷрои нокоми аввалини smoke** дар базаи demo якчанд сатри
    тестӣ монданд («Тест… Смоук», 1 lead, 1 deal, 2 interest). Ба ҳеҷ тест
    халал намерасонанд (телефонҳо беназиранд); барои базаи комилан тоза
    `seed_sales_crm --demo`-ро аз нав давондан кифоя аст.
 
 ## Қадамҳои тавсияшаванда
 
-1. Commit-и ниҳоии E2E → push → run-и CI дар
-   `feat/phase-3-frontend-integration`; пас аз 6/6 ду қимати кушодаи ин
-   ҳуҷҷат ва матритса пур карда шаванд.
-2. Merge ба `main` ва tag (мисли `phase-2-property-inventory-complete`),
+1. Merge ба `main` ва tag (мисли `phase-2-property-inventory-complete`),
    то нуқтаи барқароршавии расмӣ пайдо шавад.
-3. Пас аз merge `README.md`-и решагии `implementation-reports/` нав карда
+2. Пас аз merge `README.md`-и решагии `implementation-reports/` нав карда
    шавад (Phase 3 → CLOSED, SHA ва run-и нав).
-4. Ду тавсияи кушодаи Phase 2 ҳанӯз эътибор доранд: автоматикунонии
+3. Ду тавсияи кушодаи Phase 2 ҳанӯз эътибор доранд: автоматикунонии
    ҷадвали `backup.ps1`/`restore-test.ps1` ва ченкунии индексҳо зери
    филтрҳо дар ҳаҷми воқеии маълумот — акнун бо ҷадвалҳои CRM якҷоя.

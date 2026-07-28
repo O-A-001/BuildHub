@@ -9,7 +9,7 @@
 |---|---|
 | Baseline-и сабз | `632efaa` — 6/6 success (шохаи `feat/phase-3-sales-crm`) |
 | Commit-ҳои шоха | `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM) |
-| Run-и ниҳоии шоха | (пас аз тасдиқи CI ворид мешавад: ID-и run-и ниҳоӣ) |
+| Run-и ниҳоии шоха | 30362715176 (sha 9f128f3, 6/6 success) |
 
 ## Job-ҳо — ҳамон 6, ҳама блоккунанда
 
@@ -116,7 +116,7 @@ CI: ${CI:-}
 | Frontend-и CRM (5 commit) | ҳамаи гейтҳои маҳаллӣ сабз (рақамҳо дар боло) |
 | Қадами seed дар `frontend-e2e` | 15 spec-и CRM акнун воқеан иҷро мешаванд, на skip |
 | E2E бар зидди stack-и зинда | 58/58, ду иҷрои пайдарпай (санҷиши устуворӣ) |
-| Run-и ниҳоии remote | (пас аз тасдиқи CI ворид мешавад: ID-и run-и ниҳоӣ) |
+| Run-и ниҳоии remote | 30362715176 (sha 9f128f3, 6/6 success) |
 
 ## Ҳукм
 

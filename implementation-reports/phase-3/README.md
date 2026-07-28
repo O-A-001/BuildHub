@@ -15,14 +15,14 @@ PHASE_3_REQUIREMENTS_MATRIX_TJ.md   +   PHASE_3_HANDOFF_TJ.md
 ```
 Phase 1–2:   CLOSED (main 8c9ce36, CI 30199109063 — 6/6)
 Phase 3:     иҷро анҷом ёфт; ҳамаи 18 банди доира PASS;
-             интизори run-и ниҳоии CI
+             CI 6/6 дар 9f128f3
 
 Шоха:        feat/phase-3-frontend-integration
              (аз feat/phase-3-sales-crm, ки дар 632efaa CI 6/6 дошт)
-Commit-ҳо:   d9cf3ba → c4e6500 → 48fe8a3 → 148f03c → 7cfe73d;
-             commit-и ниҳоии E2E дар навбат
-CI run:      (пас аз тасдиқи CI ворид мешавад: ID-и run)
-Smoke:       (пас аз тасдиқи CI ворид мешавад: натиҷаи throttled/smoke)
+Commit-ҳо:   d9cf3ba → c4e6500 → 48fe8a3 → 148f03c → 7cfe73d →
+             0cf891b → 9f128f3
+CI run:      30362715176 (sha 9f128f3, 6/6 success)
+Smoke:       throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай
 ```
 
 ## Ҳисоботҳои ҷорӣ (canonical)

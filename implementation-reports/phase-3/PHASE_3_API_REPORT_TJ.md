@@ -307,5 +307,5 @@ ruff тоза; `makemigrations --check` тоза; PostgreSQL suite дар CI с�
 (baseline `632efaa`); E2E: 58/58 сенарияи CRM бар зидди stack-и зинда, ду
 иҷрои пайдарпай.
 
-- ID-и run-и ниҳоии CI: (пас аз тасдиқи CI ворид мешавад: ID-и run-и ниҳоии CI)
-- Натиҷаи throttled/production-smoke: (пас аз тасдиқи CI ворид мешавад: натиҷаи throttled/smoke)
+- ID-и run-и ниҳоии CI: 30362715176 (sha 9f128f3, 6/6 success)
+- Натиҷаи throttled/production-smoke: throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай
