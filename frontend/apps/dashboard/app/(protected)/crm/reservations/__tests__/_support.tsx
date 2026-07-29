@@ -147,6 +147,12 @@ export function makeCrmHttp(routes: CrmHttpRoutes = {}): {
 
 // --- сохторҳои домен ---------------------------------------------------------
 
+// Мӯҳлати default-и hold бояд ҲАМЕША дар оянда бошад: агар сана статикӣ монад,
+// пас аз гузаштани он countdown фавран "гузашт" мешавад, `onLocalExpiry`
+// refetch-и доимӣ месозад ва тугмаҳо дар ҳолати loading хомӯш мемонанд —
+// тестҳо ба соати воқеӣ вобаста мешуданд. Барои ҳамин 12 соат аз ҳозир.
+const FUTURE_HOLD_EXPIRES_AT = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+
 export function makeReservationListItem(
   overrides: Partial<ReservationListItem> = {}
 ): ReservationListItem {
@@ -165,7 +171,7 @@ export function makeReservationListItem(
     assigned_to: "user-1",
     agent_name: "Собир Ализода",
     hold_started_at: "2026-07-28T08:00:00Z",
-    hold_expires_at: "2026-07-28T20:00:00Z",
+    hold_expires_at: FUTURE_HOLD_EXPIRES_AT,
     confirmed_at: null,
     currency: "TJS",
     final_price_snapshot: "450000.00",
@@ -189,7 +195,7 @@ export function makeReservationDetail(
     lead: null,
     opportunity: null,
     hold_started_at: "2026-07-28T08:00:00Z",
-    hold_expires_at: "2026-07-28T20:00:00Z",
+    hold_expires_at: FUTURE_HOLD_EXPIRES_AT,
     confirmed_at: null,
     cancelled_at: null,
     expired_at: null,
@@ -230,7 +236,7 @@ export function makeAllowedActions(
     reservation_id: "r-1",
     status: "active",
     row_version: 3,
-    hold_expires_at: "2026-07-28T20:00:00Z",
+    hold_expires_at: FUTURE_HOLD_EXPIRES_AT,
     is_expired: false,
     is_active_hold: true,
     actions: ["view", "confirm", "extend", "cancel", "release"],

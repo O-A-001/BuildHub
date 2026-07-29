@@ -727,6 +727,63 @@ def test_search_by_phone_fragment(make_company, auth_client):
     assert body["results"][0]["primary_phone"] == "+992•••••6161"
 
 
+def test_search_with_incidental_digit_does_not_bleed_into_phones(make_company, auth_client):
+    """*** Ном бо рақами тасодуфӣ ба ҷустуҷӯи телефон табдил намеёбад. ***
+
+    Регрессия: ибораи «Barno-X5Y» (ном + рақами тасодуфӣ) пештар ба шохаи
+    телефон меафтод — «5» аз он бурида мешуд ва ҲАМАИ контактҳои дорои «5» дар
+    телефон бармегаштанд. Дар рӯйхати калон натиҷаи аслӣ аз саҳифа берун
+    мемонд (маҳз ҳамин picker-ҳои CRM-ро дар E2E ноустувор мекард). Шохаи
+    телефон танҳо барои ибораи телефонмонанд (рақам ва ҷудокунандаҳо) аст.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    _contact(company)  # телефонаш 992446006161 — рақами «5» надорад
+    # Телефон чун дар база: НОРМАЛИЗАТСИЯшуда (танҳо рақам) нигоҳ дошта мешавад.
+    _contact(
+        company,
+        primary_phone="992555555555",
+        email="five@example.com",
+        last_name="Barno-X5Y",
+        display_name="Barno-X5Y",
+    )
+    client = auth_client(owner, company)
+
+    # Ном бо рақам: танҳо мувофиқати НОМ, на ҳамаи телефонҳои дорои «5».
+    body = client.get(f"{URL}?search=Barno-X5Y").json()
+    assert body["count"] == 1
+    assert body["results"][0]["display_name"] == "Barno-X5Y"
+
+    # Худи рақами тасодуфӣ ҳамчун ибораи телефонмонанд кор мекунад.
+    assert client.get(f"{URL}?search=5555").json()["count"] == 1
+
+
+def test_search_by_document_reference(make_company, auth_client):
+    """Ҷустуҷӯ аз рӯи ҳуҷҷат қарордоди РАСМӢ аст, на тасодуф.
+
+    Маркерҳои устувори demo (``DEMO-DOC-001``) ва дарёфти муштарӣ бо рақами
+    шиноснома маҳз ба ҳамин такя мекунанд. Пештар чунин ибора танҳо аз ҳисоби
+    шохаи телефонӣ (рақамҳои «001» дар телефонҳои бегона) натиҷа медод.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    _contact(company)  # document_reference: passport ****1234
+    _contact(
+        company,
+        primary_phone="992377777777",
+        email="doc@example.com",
+        last_name="Мансурова",
+        display_name="Мансурова Дилором",
+        document_reference="DEMO-DOC-042",
+    )
+    client = auth_client(owner, company)
+
+    body = client.get(f"{URL}?search=DEMO-DOC-042").json()
+    assert body["count"] == 1
+    assert body["results"][0]["display_name"] == "Мансурова Дилором"
+
+    # Мутобиқати қисмӣ низ кор мекунад (ҳамон рафторе, ки e2e истифода мебарад).
+    assert client.get(f"{URL}?search=DEMO-DOC-").json()["count"] == 1
+
+
 def test_search_by_name(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     _contact(company)
