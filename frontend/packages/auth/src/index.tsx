@@ -62,6 +62,17 @@ export interface AuthState {
   logout: () => Promise<void>;
   hasPermission: (code: string) => boolean;
   refreshMe: () => Promise<void>;
+  /**
+   * Токени ҷории дастрасӣ, ё `null` агар сессия набошад.
+   *
+   * ЧАРО ин лозим аст: қабати CRM бо он мавҷудияти сессияро месанҷад ва
+   * дархостҳои ёридиҳанда (масалан гирифтани ws-ticket) месозад. ЭЗОҲИ
+   * АМНИЯТӢ: худи токен дигар ба URL-и WebSocket НАМЕРАВАД — handshake бо
+   * ticket-и якдафъаина меравад (`POST /notifications/ws-ticket/`, TTL<=60s),
+   * то JWT-и дарозумр ба access log-и nginx наафтад. Токен ҲЕҶ ГОҲ ба
+   * localStorage навишта намешавад — ин қоидаи амниятӣ бетағйир мемонад.
+   */
+  accessToken: () => string | null;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -174,6 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     hasPermission,
     refreshMe,
+    accessToken: () => accessTokenInMemory,
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

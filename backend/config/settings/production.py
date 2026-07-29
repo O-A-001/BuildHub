@@ -40,6 +40,11 @@ for _name, _value in _SECRETS.items():
 # Tenant header must never be blindly trusted in production.
 TENANT_HEADER_TRUSTED = False
 
+# Демо-сидҳо дар production ҳеҷ гоҳ маълумотро нест карда наметавонанд: ин ҷо
+# қимат МУСТАҲКАМ (hard-coded) аст, на аз муҳит — вагарна як сатри нодурусти
+# ``.env`` барои нест кардани маълумоти воқеии мизоҷ кифоя мебуд.
+ALLOW_DEMO_RESET = False
+
 # --- HTTPS / cookies / HSTS -------------------------------------------------
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

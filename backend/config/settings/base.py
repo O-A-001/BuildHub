@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # backend/
 
@@ -64,6 +65,8 @@ LOCAL_APPS = [
     "apps.health",
     "apps.projects",
     "apps.properties",
+    "apps.crm",
+    "apps.reservations",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -176,6 +179,84 @@ CELERY_TASK_QUEUES_NAMES = ["default", "notifications", "files", "maintenance"]
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 
+# Ҷадвали корҳои даврӣ (Celery Beat) — манбаи ЯГОНАИ ҳақиқат.
+# ``config/celery.py`` онро тавассути ``config_from_object`` мехонад ва дигар
+# нусхаи дуюми ҷадвал надорад; вагарна task-и нав ба settings илова мешуду дар
+# худи app хомӯшона гум мешуд.
+CELERY_BEAT_SCHEDULE = {
+    "cleanup-expired-otp": {
+        "task": "apps.authentication.tasks.cleanup_expired_otp",
+        "schedule": crontab(minute="*/15"),
+        "options": {"queue": "maintenance"},
+    },
+    "cleanup-expired-invitations": {
+        "task": "apps.memberships.tasks.cleanup_expired_invitations",
+        "schedule": crontab(minute="0", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "cleanup-idempotency-records": {
+        "task": "apps.common.tasks.cleanup_idempotency_records",
+        "schedule": crontab(minute="30", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # Мӯҳлати банди объектҳо. Ҳар 5 дақиқа кофӣ аст: мӯҳлат бо соат ҳисоб
+    # мешавад, бинобар ин таъхири то 5 дақиқа зарар надорад, вале объект дер
+    # намонда ба бозор бармегардад. Task идемпотент аст — такрори иҷро (ё ду
+    # worker-и ҳамзамон) як бандро ду бор коркард намекунад.
+    "reservations-expire-holds": {
+        "task": "apps.reservations.tasks.expire_reservations",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "maintenance"},
+    },
+    # Ёддиҳонии CRM. Ҳар 5 дақиқа — ҳамон қадами фосилаи ``scanned``: агар
+    # камтар-камтар мешуд, ёддиҳонӣ метавонист аз фосилаи худ берун монад ва
+    # умуман фиристода нашавад. Task-ҳо ба навбати ``notifications`` мераванд,
+    # то кори вазнини хидматӣ навбати огоҳиномаро банд накунад.
+    "crm-activity-reminders": {
+        "task": "apps.crm.tasks.send_activity_reminders",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "notifications"},
+    },
+    "crm-showing-reminders": {
+        "task": "apps.crm.tasks.send_showing_reminders",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "notifications"},
+    },
+    # Тамғаи «мӯҳлат гузашт» таъхирро осон таҳаммул мекунад (он ҳолати
+    # фаъолиятро тағйир намедиҳад), бинобар ин ҳар 15 дақиқа кофӣ аст ва
+    # база бесабаб сканкунӣ намешавад.
+    "crm-activities-overdue": {
+        "task": "apps.crm.tasks.mark_overdue_activities",
+        "schedule": crontab(minute="*/15"),
+        "options": {"queue": "maintenance"},
+    },
+    # Тозакунии боркуниҳои ЯТИМи замимаҳои CRM (файли pending, ки ҳеҷ гоҳ
+    # complete нашуд). Ҳар соат кофист: TTL бо соат ҳисоб мешавад
+    # (CRM_ATTACHMENT_PENDING_TTL_HOURS) ва таъхири то як соат зарар надорад.
+    # Task идемпотент аст — иҷрои такрорӣ ҳамон сатрро ду бор коркард намекунад.
+    "crm-attachments-cleanup-orphans": {
+        "task": "apps.crm.tasks.cleanup_orphan_uploads",
+        "schedule": crontab(minute="45", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # Job-ҳои воридоти CRM, ки то confirm нарасидаанд (uploaded/validating/
+    # ready) ва аз CRM_IMPORT_JOB_TTL_HOURS кӯҳнатаранд -> expired. Ҳар соат
+    # кофист: TTL бо соат ҳисоб мешавад ва таъхири то як соат зарар надорад.
+    # Task идемпотент аст — сатри аллакай expired дигар номзад нест.
+    "crm-imports-expire-stale": {
+        "task": "apps.crm.tasks_imports.expire_stale_import_jobs",
+        "schedule": crontab(minute="15", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # Содироти мӯҳлатгузашта: job expired мешавад ва файли натиҷа нест мегардад,
+    # то нусхаи содиротӣ аз мӯҳлаташ дарозтар дар нигоҳдорӣ намонад.
+    "crm-exports-cleanup-expired": {
+        "task": "apps.crm.tasks_exports.cleanup_expired_exports",
+        "schedule": crontab(minute="30", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+}
+
 # --- Email (dev: Mailpit or console) ---------------------------------------
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = env("EMAIL_HOST", default="localhost")
@@ -210,6 +291,17 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.ms-excel",
         "text/csv",
+        # --- Замимаҳои CRM (Phase 3E1): office ва аудио барои сабти занг ---
+        # Замимаҳои CRM аз ҲАМОН қубури ягонаи ``files.initiate_upload``
+        # мегузаранд, бинобар ин навъҳои иловагӣ маҳз дар ин рӯйхати умумӣ
+        # кушода мешаванд; қоидаҳои сахттари ҳар навъи замима (расм барои
+        # photo, аудио танҳо барои call_recording) дар
+        # ``apps/crm/services_attachments.py`` санҷида мешаванд.
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "audio/mpeg",
+        "audio/wav",
+        "audio/ogg",
     ],
 )
 
@@ -240,6 +332,17 @@ REST_FRAMEWORK = {
         "otp": env("THROTTLE_OTP", default="5/min"),
         "invitation": env("THROTTLE_INVITATION", default="20/min"),
         "default_write": env("THROTTLE_WRITE", default="120/min"),
+        # --- CRM ва банди объект (Phase 3) ---
+        # Номҳо бо ``apps.common.throttling.ThrottleScope`` як хеланд. Scope-и
+        # дар ин ҷо набуда маҳдудият НАМЕдиҳад (танҳо огоҳӣ дар log), бинобар
+        # ин ҳар scope-и нав ҳатман ҳамин ҷо илова мешавад.
+        "crm_read": env("THROTTLE_CRM_READ", default="240/min"),
+        "crm_write": env("THROTTLE_CRM_WRITE", default="120/min"),
+        "crm_reservation_create": env("THROTTLE_RESERVATION_CREATE", default="30/min"),
+        "crm_reservation_confirm": env("THROTTLE_RESERVATION_CONFIRM", default="30/min"),
+        # Matching аз хониши оддӣ гаронтар аст (даҳҳо объект + холгузорӣ дар
+        # Python), бинобар ин ҳадди он аз ``crm_read`` сахттар аст.
+        "crm_matching": env("THROTTLE_CRM_MATCHING", default="60/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -275,6 +378,69 @@ TOTP_ISSUER = env("TOTP_ISSUER", default="BuildHub")
 # --- Idempotency ------------------------------------------------------------
 IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
 
+# --- Банди объект (reservations, Phase 3) ------------------------------------
+# Мӯҳлати банд қоидаи бизнес аст, на константаи код: ширкатҳо онро вобаста ба
+# бозор танзим мекунанд, бинобар ин аз муҳит хонда мешавад.
+#: Мӯҳлати пешфарзи банди муваққатӣ (soft hold), соат.
+RESERVATION_DEFAULT_HOLD_HOURS = env.int("RESERVATION_DEFAULT_HOLD_HOURS", default=48)
+#: Ҳадди УМУМИИ мӯҳлати як банд (аз оғоз то мӯҳлати ниҳоӣ), соат. Дарозкунӣ
+#: наметавонад аз ин ҳад гузарад — вагарна «муваққатӣ» будани банд маъно
+#: намемонад ва объект абадӣ аз бозор берун мешавад.
+RESERVATION_MAX_HOLD_HOURS = env.int("RESERVATION_MAX_HOLD_HOURS", default=168)
+#: Андозаи батчи корбарии task-и мӯҳлатгузашта (як иҷро чанд бандро гирад).
+RESERVATION_EXPIRY_BATCH_SIZE = env.int("RESERVATION_EXPIRY_BATCH_SIZE", default=100)
+
+# --- Ёддиҳонии CRM (activity / showing, Phase 3) -----------------------------
+# Ин ҳам қоидаи бизнес аст, на константаи код: як ширкат мехоҳад агент як соат
+# пеш огоҳ шавад, дигаре — 15 дақиқа пеш.
+#: Чанд дақиқа ПЕШ аз оғози фаъолият/намоиш ёддиҳонӣ фиристода шавад.
+CRM_REMINDER_LEAD_MINUTES = env.int("CRM_REMINDER_LEAD_MINUTES", default=60)
+#: Андозаи батчи як иҷрои task-и ёддиҳонӣ.
+CRM_REMINDER_BATCH_SIZE = env.int("CRM_REMINDER_BATCH_SIZE", default=100)
+#: Андозаи батчи як иҷрои task-и «мӯҳлат гузашт» (аз ёддиҳонӣ калонтар, зеро
+#: он огоҳинома ба ҳар сатр талаб намекунад ва арзонтар аст).
+CRM_OVERDUE_BATCH_SIZE = env.int("CRM_OVERDUE_BATCH_SIZE", default=200)
+#: Пас аз чанд рӯзи БЕҲАРАКАТӢ deal-и кушода «кӯҳна» (stale) ҳисоб мешавад.
+#: Таърифи пурра: deal-и OPEN, ки (next_action_at < now) Ё (next_action_at IS
+#: NULL ВА updated_at < now - ҳамин қадар рӯз). Ин қоидаи бизнес аст, на
+#: константаи код — ҳар ширкат суръати кории худро дорад, бинобар ин аз муҳит
+#: хонда мешавад (ниг. apps/crm/analytics_crm.py, endpoint-и pipeline).
+CRM_STALE_DEAL_DAYS = env.int("CRM_STALE_DEAL_DAYS", default=14)
+
+# --- Замимаҳои CRM (Phase 3E1) ------------------------------------------------
+# Ҳадди андоза қоидаи бизнес аст, на константаи код — аз муҳит хонда мешавад.
+#: Ҳадди андозаи як замимаи CRM, МБ (мегабайт).
+CRM_ATTACHMENT_MAX_MB = env.int("CRM_ATTACHMENT_MAX_MB", default=25)
+#: Пас аз чанд СОАТ боркунии нотамом (файли pending, ки ҳеҷ гоҳ complete
+#: нашуд) «ятим» ҳисоб мешавад ва task-и тозакунӣ онро бо файлаш нест мекунад.
+CRM_ATTACHMENT_PENDING_TTL_HOURS = env.int("CRM_ATTACHMENT_PENDING_TTL_HOURS", default=24)
+
+# --- Воридоти CRM (contacts/leads, Phase 3E2) --------------------------------
+# Ҳудудҳо қоидаи муҳитанд, на константаи код — ширкати калон метавонад ҳадди
+# сатрҳоро боло барад, муҳити хурд бошад онро танг мекунад.
+#: Ҳадди шумораи САТРҲОи як файли воридот.
+CRM_IMPORT_MAX_ROWS = env.int("CRM_IMPORT_MAX_ROWS", default=5000)
+#: Ҳадди андозаи файли воридот, байт (пешфарз 10 МиБ).
+CRM_IMPORT_MAX_BYTES = env.int("CRM_IMPORT_MAX_BYTES", default=10_485_760)
+#: Ҳадди шумораи СУТУНҲО — файли «паҳн» аломати нодурустӣ ё ҳамла аст.
+CRM_IMPORT_MAX_COLUMNS = env.int("CRM_IMPORT_MAX_COLUMNS", default=60)
+#: Муҳофизи zip-bomb: ҳадди ҳаҷми УМУМИИ кушодашудаи архиви XLSX, байт.
+CRM_IMPORT_MAX_UNCOMPRESSED_BYTES = env.int("CRM_IMPORT_MAX_UNCOMPRESSED_BYTES", default=52_428_800)
+#: Андозаи batch-и коркард: ҳар batch atomic аст ва checkpoint-и худро дорад.
+CRM_IMPORT_BATCH_SIZE = env.int("CRM_IMPORT_BATCH_SIZE", default=200)
+#: Пас аз чанд СОАТ job-и то confirm нарасида (uploaded/validating/ready)
+#: «партофташуда» ҳисоб мешавад ва task-и даврӣ онро expired мекунад.
+CRM_IMPORT_JOB_TTL_HOURS = env.int("CRM_IMPORT_JOB_TTL_HOURS", default=48)
+
+# --- Маълумоти demo (seed_sales_crm) ----------------------------------------
+# ``seed_sales_crm --reset-demo`` сатрҳои маркердори demo-ро ҶИСМОНӢ нест
+# мекунад. Чунин амал дар база бебозгашт аст, бинобар ин он ду дарвоза дорад:
+# ``DEBUG=True`` (мошини рушд) Ё ин парчами ОШКОРО. Пешфарз ``False`` аст, то
+# муҳити нав (staging, CI, контейнери production) ҳеҷ гоҳ «худ аз худ» иҷозат
+# нагирад; ``production.py`` онро ба ``False`` мустаҳкам мекунад ва ҳатто
+# тағйири тасодуфии env онро кушода наметавонад.
+ALLOW_DEMO_RESET = env.bool("ALLOW_DEMO_RESET", default=False)
+
 # --- Tenant resolution (data-isolation) -------------------------------------
 # Trusting the X-Company-ID header is ONLY for dev/testing behind a trusted
 # boundary. In production this MUST be False (subdomain / authenticated context).
@@ -309,7 +475,49 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": "/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
-    "ENUM_NAME_OVERRIDES": {},
+    # Номҳои МАЪНОДОР барои компонентҳои enum.
+    #
+    # Даҳҳо модел майдонҳои ҳамноми ``status``/``source``/``kind``/``target``
+    # доранд, вале маҷмӯи choice-ҳояшон гуногун аст. Бе ин ҷадвал
+    # drf-spectacular ба онҳо номи хэшдор мебахшад (``Status154Enum``,
+    # ``SourceB43Enum``…), ки дар ҳар client-и тавлидшуда бемаъно менамояд ва
+    # ҳангоми иловашавии модели нав БЕТАЪСИР ҳам нест — хэш ҷойивазкунӣ мекунад.
+    #
+    # Калид — номи ниҳоии компонент, қимат — роҳ ба ХУДИ маҷмӯи choice.
+    # drf-spectacular роҳро тавассути ``deep_import_string`` мекушояд ва
+    # ``.choices``-ро худаш мегирад, бинобар ин синф бе суффикс нишон дода
+    # мешавад. Мутобиқат бо хэши маҷмӯи choice муайян мешавад, на бо номи
+    # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
+    # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
+    "ENUM_NAME_OVERRIDES": {
+        # --- status ---------------------------------------------------------
+        "UnitStatusEnum": "apps.properties.models.Unit.Status",
+        "BuildingStatusEnum": "apps.properties.models.Building.Status",
+        "ProjectStatusEnum": "apps.projects.models.Project.Status",
+        "ConstructionStageStatusEnum": "apps.projects.models.ConstructionStage.Status",
+        "UnitImportJobStatusEnum": "apps.properties.models.ImportJob.Status",
+        "LeadStatusEnum": "apps.crm.models.Lead.Status",
+        "OpportunityStatusEnum": "apps.crm.models.Opportunity.Status",
+        "ActivityStatusEnum": "apps.crm.models.CRMActivity.Status",
+        "ShowingStatusEnum": "apps.crm.models.PropertyShowing.Status",
+        "ReservationStatusEnum": "apps.reservations.models.Reservation.Status",
+        "CRMImportJobStatusEnum": "apps.crm.import_models.CRMImportJob.Status",
+        # --- source ---------------------------------------------------------
+        "CRMHistorySourceEnum": "apps.crm.models.CRMHistorySource",
+        "UnitHistorySourceEnum": "apps.properties.models.HistorySource",
+        # --- kind / doc_type ------------------------------------------------
+        "UnitImportJobKindEnum": "apps.properties.models.ImportJob.Kind",
+        "UnitMediaKindEnum": "apps.properties.models.UnitMedia.Kind",
+        "AttachmentMediaKindEnum": "apps.properties.attachment_models.AttachmentMediaKind",
+        "UnitDocumentTypeEnum": "apps.properties.models.UnitDocument.DocType",
+        "AttachmentDocTypeEnum": "apps.properties.attachment_models.AttachmentDocType",
+        # --- target ---------------------------------------------------------
+        "CRMExportTargetEnum": "apps.crm.export_models.CRMExportJob.Target",
+        "CRMImportTargetEnum": "apps.crm.import_models.CRMImportTarget",
+        # --- сатрҳои дигар ---------------------------------------------------
+        "ContactLanguageEnum": "apps.crm.models.CRMContact.Language",
+        "OTPChannelEnum": "apps.authentication.serializers.OTP_CHANNEL_CHOICES",
+    },
 }
 
 # --- Logging (structured JSON) ---------------------------------------------

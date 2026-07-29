@@ -105,6 +105,189 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ("unit_import.confirm", "unit_import", "confirm", "high", "Тасдиқи воридот"),
     ("unit_import.cancel", "unit_import", "cancel", "medium", "Бекоркунии воридот"),
     ("inventory_stats.view", "inventory_stats", "view", "low", "Дидани омори инвентар"),
+    # --- CRM ва банди объект (Phase 2 CRM) ---
+    ("crm_contact.view", "crm_contact", "view", "low", "Дидани контактҳо"),
+    ("crm_contact.create", "crm_contact", "create", "medium", "Сохтани контакт"),
+    ("crm_contact.update", "crm_contact", "update", "medium", "Таҳрири контакт"),
+    ("crm_contact.archive", "crm_contact", "archive", "high", "Бойгонии контакт"),
+    ("crm_contact.restore", "crm_contact", "restore", "high", "Барқарори контакт"),
+    ("crm_contact.merge", "crm_contact", "merge", "high", "Муттаҳидсозии контактҳо"),
+    (
+        "crm_contact.view_sensitive",
+        "crm_contact",
+        "view_sensitive",
+        "high",
+        "Дидани маълумоти ҳассоси контакт",
+    ),
+    ("crm_contact.export", "crm_contact", "export", "high", "Содироти контактҳо"),
+    # Воридоти оммавии контактҳо аз CSV/XLSX (Phase 3E2). Хатари БАЛАНД: як
+    # файл метавонад ҳазорҳо сабтро созад ё (бо стратегияи update/merge)
+    # тағйир диҳад, бинобар ин он дар як зина бо export аст (_CRM_FULL).
+    ("crm_contact.import", "crm_contact", "import", "high", "Воридоти контактҳо"),
+    ("crm_lead.view", "crm_lead", "view", "low", "Дидани lead-ҳо"),
+    ("crm_lead.create", "crm_lead", "create", "medium", "Сохтани lead"),
+    ("crm_lead.update", "crm_lead", "update", "medium", "Таҳрири lead"),
+    ("crm_lead.assign", "crm_lead", "assign", "medium", "Таъини масъули lead"),
+    ("crm_lead.change_status", "crm_lead", "change_status", "medium", "Тағйири ҳолати lead"),
+    ("crm_lead.reopen", "crm_lead", "reopen", "high", "Аз нав кушодани lead"),
+    ("crm_lead.import", "crm_lead", "import", "high", "Воридоти lead-ҳо"),
+    ("crm_lead.export", "crm_lead", "export", "high", "Содироти lead-ҳо"),
+    ("crm_opportunity.view", "crm_opportunity", "view", "low", "Дидани deal-ҳо"),
+    ("crm_opportunity.create", "crm_opportunity", "create", "medium", "Сохтани deal"),
+    ("crm_opportunity.update", "crm_opportunity", "update", "medium", "Таҳрири deal"),
+    ("crm_opportunity.assign", "crm_opportunity", "assign", "medium", "Таъини масъули deal"),
+    (
+        "crm_opportunity.change_stage",
+        "crm_opportunity",
+        "change_stage",
+        "medium",
+        "Тағйири марҳилаи deal",
+    ),
+    # Убури талаботи марҳила: марҳиларо бе шарти иҷрошуда (масалан бе намоиши
+    # анҷомёфта) мегузаронад. Хатари БАЛАНД — маҳз ҳамин иҷозат имкон медиҳад,
+    # ки ҳисоботи қубур пешравии тасдиқнашударо нишон диҳад, бинобар ин он ба
+    # агент ва ҳатто ба ``sales_manager`` дода НАМЕШАВАД.
+    (
+        "crm_opportunity.override_stage_requirements",
+        "crm_opportunity",
+        "override_stage_requirements",
+        "high",
+        "Убури талаботи марҳилаи deal",
+    ),
+    ("crm_opportunity.mark_won", "crm_opportunity", "mark_won", "high", "Хотимаи deal — бурд"),
+    ("crm_opportunity.mark_lost", "crm_opportunity", "mark_lost", "high", "Хотимаи deal — бохт"),
+    ("crm_opportunity.archive", "crm_opportunity", "archive", "high", "Бойгонии deal"),
+    ("crm_activity.view", "crm_activity", "view", "low", "Дидани фаъолиятҳо"),
+    ("crm_activity.create", "crm_activity", "create", "medium", "Сохтани фаъолият"),
+    ("crm_activity.update", "crm_activity", "update", "medium", "Таҳрири фаъолият"),
+    ("crm_activity.complete", "crm_activity", "complete", "medium", "Хотимаи фаъолият"),
+    ("crm_activity.cancel", "crm_activity", "cancel", "medium", "Бекоркунии фаъолият"),
+    (
+        "crm_activity.reopen",
+        "crm_activity",
+        "reopen",
+        "high",
+        "Аз нав кушодани фаъолияти хотимаёфта",
+    ),
+    (
+        "crm_activity.view_private",
+        "crm_activity",
+        "view_private",
+        "high",
+        "Дидани фаъолияти шахсӣ",
+    ),
+    ("crm_note.view", "crm_note", "view", "low", "Дидани ёддоштҳо"),
+    ("crm_note.create", "crm_note", "create", "medium", "Сохтани ёддошт"),
+    ("crm_note.revise", "crm_note", "revise", "medium", "Сохтани ревизияи ёддошт"),
+    ("crm_note.archive", "crm_note", "archive", "medium", "Бойгонии ёддошт"),
+    ("crm_note.view_private", "crm_note", "view_private", "high", "Дидани ёддошти шахсӣ"),
+    ("crm_showing.view", "crm_showing", "view", "low", "Дидани намоишҳо"),
+    ("crm_showing.create", "crm_showing", "create", "medium", "Сохтани намоиш"),
+    ("crm_showing.update", "crm_showing", "update", "medium", "Таҳрири намоиш"),
+    ("crm_showing.cancel", "crm_showing", "cancel", "medium", "Бекоркунии намоиш"),
+    ("crm_unit_interest.view", "crm_unit_interest", "view", "low", "Дидани таваҷҷуҳи объект"),
+    (
+        "crm_unit_interest.manage",
+        "crm_unit_interest",
+        "manage",
+        "medium",
+        "Идораи таваҷҷуҳи объект",
+    ),
+    # Кодҳои ДАҒАЛи давраи аввал. Онҳо нигоҳ дошта мешаванд (дар базаи seedшуда
+    # ва дар нақшҳои фармоишии ширкатҳо аллакай ҳастанд), вале ягон endpoint ба
+    # онҳо такя намекунад: API-и луғатҳо ``crm_settings.*``-и ҶУДОКАРДАШУДАро
+    # истифода мебарад — ниг. эзоҳи гурӯҳи ``_CRM_SETTINGS_MANAGE``.
+    ("crm_dictionary.view", "crm_dictionary", "view", "low", "Дидани луғатҳои CRM"),
+    ("crm_dictionary.manage", "crm_dictionary", "manage", "high", "Идораи луғатҳои CRM"),
+    ("crm_team.view", "crm_team", "view", "low", "Дидани дастаҳои фурӯш"),
+    ("crm_team.manage", "crm_team", "manage", "high", "Идораи дастаҳои фурӯш"),
+    # --- Танзимоти CRM: луғатҳо, марҳилаҳо ва дастаҳо (Phase 3) ---
+    # Хондан ЯК код аст, идора бошад ПАНҶ: тағйири ``DealStage`` шакли тамоми
+    # қубур ва ҳисоботро иваз мекунад, ҳол он ки илова кардани манбаи нави lead
+    # амали ҳаррӯзаи маркетинг аст. Як иҷозати умумӣ ин ду хатари гуногунро
+    # ба ҳам мечаспонд ва дар амал ҳама «идораи луғатҳо»-ро мегирифтанд.
+    ("crm_settings.view", "crm_settings", "view", "low", "Дидани луғатҳо ва танзимоти CRM"),
+    (
+        "crm_settings.manage_sources",
+        "crm_settings",
+        "manage_sources",
+        "medium",
+        "Идораи манбаъҳои lead",
+    ),
+    (
+        "crm_settings.manage_stages",
+        "crm_settings",
+        "manage_stages",
+        "high",
+        "Идораи марҳилаҳои қубури фурӯш",
+    ),
+    (
+        "crm_settings.manage_lost_reasons",
+        "crm_settings",
+        "manage_lost_reasons",
+        "medium",
+        "Идораи сабабҳои бохт",
+    ),
+    (
+        "crm_settings.manage_teams",
+        "crm_settings",
+        "manage_teams",
+        "high",
+        "Идораи дастаҳои фурӯш",
+    ),
+    (
+        "crm_settings.manage_activity_types",
+        "crm_settings",
+        "manage_activity_types",
+        "medium",
+        "Идораи навъҳои фаъолият",
+    ),
+    ("reservation.view", "reservation", "view", "low", "Дидани бандҳо"),
+    ("reservation.create_hold", "reservation", "create_hold", "medium", "Сохтани банди муваққатӣ"),
+    ("reservation.confirm", "reservation", "confirm", "high", "Тасдиқи банд"),
+    ("reservation.cancel", "reservation", "cancel", "high", "Бекоркунии банд"),
+    ("reservation.release", "reservation", "release", "high", "Озодкунии банд"),
+    ("reservation.extend", "reservation", "extend", "medium", "Дарозкунии мӯҳлати банд"),
+    (
+        "reservation.override_conflict",
+        "reservation",
+        "override_conflict",
+        "high",
+        "Убури низои банди объект",
+    ),
+    ("reservation.export", "reservation", "export", "high", "Содироти бандҳо"),
+    ("crm_analytics.view", "crm_analytics", "view", "low", "Дидани таҳлили шахсии CRM"),
+    ("crm_analytics.view_team", "crm_analytics", "view_team", "medium", "Дидани таҳлили даста"),
+    (
+        "crm_analytics.view_company",
+        "crm_analytics",
+        "view_company",
+        "high",
+        "Дидани таҳлили тамоми ширкат",
+    ),
+    ("crm_attachment.view", "crm_attachment", "view", "low", "Дидани замимаҳои CRM"),
+    ("crm_attachment.upload", "crm_attachment", "upload", "medium", "Боркунии замимаи CRM"),
+    ("crm_attachment.delete", "crm_attachment", "delete", "medium", "Ҳазфи замимаи CRM"),
+    (
+        "crm_attachment.view_confidential",
+        "crm_attachment",
+        "view_confidential",
+        "high",
+        "Дидани замимаи махфии CRM",
+    ),
+    # Phase 3E1: download ва archive кодҳои ҷудогонаанд. ``download`` аз
+    # ``view`` ҷудо аст, зеро дидани МЕТАДАНН (ном, навъ, андоза) ва гирифтани
+    # ХУДИ файл ду дараҷаи гуногуни хатаранд ва audit-и боркашӣ бояд ба иҷозати
+    # мушаххас такя кунад; ``archive`` бошад аз ``delete`` сабуктар аст —
+    # бойгонӣ барқароршаванда аст ва DELETE-и API умуман вуҷуд надорад.
+    (
+        "crm_attachment.download",
+        "crm_attachment",
+        "download",
+        "medium",
+        "Боркашии (download) замимаи CRM",
+    ),
+    ("crm_attachment.archive", "crm_attachment", "archive", "medium", "Бойгонии замимаи CRM"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -178,6 +361,136 @@ _INVENTORY_FULL = list(
             "project_media.delete",
             "project_document.delete",
             "project_document.view_confidential",
+        ]
+    )
+)
+
+# --- Phase 3: танзимоти CRM (луғатҳо, марҳилаҳо, дастаҳо) ---
+# Ҳамаи иҷозатҳои ``manage_*`` дар ЯК рӯйхат ҷамъ мешаванд, то онҳо ҳамеша
+# якҷоя ҳаракат кунанд: нақше, ки марҳилаҳоро идора мекунад, набояд аз рӯи
+# тасодуф навъҳои фаъолиятро аз даст диҳад. Зинаи додани онҳо ``_CRM_MANAGER``
+# аст — маҳз ``sales_manager`` ҳар рӯз бо луғати қубур кор мекунад, дар ҳоле ки
+# ``sales_agent`` танҳо аз он ИНТИХОБ мекунад ва ҳаққи тағйир надорад.
+_CRM_SETTINGS_MANAGE = [
+    "crm_settings.manage_sources",
+    "crm_settings.manage_stages",
+    "crm_settings.manage_lost_reasons",
+    "crm_settings.manage_teams",
+    "crm_settings.manage_activity_types",
+]
+
+# --- Phase 2 CRM / reservation permission groups ---
+# Гурӯҳҳо зинанизомӣ сохта шудаанд: VIEW -> AGENT -> MANAGER -> FULL. Ҳар зина
+# зинаи поинро пурра дар бар мегирад, бинобар ин иҷозати «фаромӯшшуда» пайдо
+# намешавад ва ҷои санҷиш як ҷост.
+_CRM_VIEW = [
+    "crm_contact.view",
+    "crm_lead.view",
+    "crm_opportunity.view",
+    "crm_activity.view",
+    "crm_note.view",
+    "crm_showing.view",
+    "crm_unit_interest.view",
+    "crm_dictionary.view",
+    "crm_team.view",
+    # ``crm_settings.view`` дар ҳамин зинаи поинтарин аст (яъне ба ``sales_agent``
+    # низ мерасад): бе рӯйхати манбаъ, марҳила ва ҳолатҳо (``/crm/meta/*``)
+    # ҳатто формаи оддии сохтани lead кор намекунад.
+    "crm_settings.view",
+    "reservation.view",
+    "crm_analytics.view",
+    "crm_attachment.view",
+    # Download дар ҳамин зинаи поинтарин аст: замимаи бе имкони кушодан танҳо
+    # номи файл аст; замимаи МАХФӢ бо иҷозати ҷудогонаи ``view_confidential``
+    # муҳофизат мешавад ва ба ин зина намерасад.
+    "crm_attachment.download",
+]
+# Агенти фурӯш: контакт/lead/deal/фаъолият месозад ва таҳрир мекунад, банди
+# МУВАҚҚАТӢ (soft hold) мегузорад — вале тасдиқи банд, убури низоъ, таъини
+# масъул ва хотимаи deal ба ӯ дода НАМЕШАВАД (эскалатсия набошад).
+_CRM_AGENT = [
+    *_CRM_VIEW,
+    "crm_contact.create",
+    "crm_contact.update",
+    "crm_lead.create",
+    "crm_lead.update",
+    "crm_lead.change_status",
+    "crm_opportunity.create",
+    "crm_opportunity.update",
+    "crm_activity.create",
+    "crm_activity.update",
+    "crm_activity.complete",
+    "crm_activity.cancel",
+    "crm_note.create",
+    "crm_note.revise",
+    "crm_note.archive",
+    "crm_showing.create",
+    "crm_showing.update",
+    "crm_showing.cancel",
+    "crm_unit_interest.manage",
+    "reservation.create_hold",
+    "crm_attachment.upload",
+]
+# Идоракунандаи фурӯш: илова ба агент — таъини масъул, ҳаракати марҳила,
+# хотимаи deal ва идораи давраи ҳаёти банд (тасдиқ/бекор/озод/дарозкунӣ).
+_CRM_MANAGER = list(
+    dict.fromkeys(
+        [
+            *_CRM_AGENT,
+            "crm_contact.merge",
+            "crm_lead.assign",
+            "crm_lead.reopen",
+            "crm_opportunity.assign",
+            "crm_opportunity.change_stage",
+            "crm_opportunity.mark_won",
+            "crm_opportunity.mark_lost",
+            "crm_opportunity.archive",
+            # Аз нав кушодани фаъолияти хотимаёфта танҳо ба идоракунанда: агент
+            # набояд битавонад «вохӯрӣ нашуд»-и дирӯзаро худаш эҳё кунад.
+            "crm_activity.reopen",
+            "reservation.confirm",
+            "reservation.cancel",
+            "reservation.release",
+            "reservation.extend",
+            # Бойгонии замима барқароршаванда аст, бинобар ин аз зинаи manager
+            # сар мешавад; ҳазфи қатъӣ (``crm_attachment.delete``) дар _CRM_FULL
+            # мемонад ва DELETE-и API умуман вуҷуд надорад.
+            "crm_attachment.archive",
+            "crm_analytics.view_team",
+            # Идораи луғатҳо/марҳилаҳо/дастаҳо маҳз аз ҳамин зина сар мешавад:
+            # ``sales_agent`` (``_CRM_AGENT``) онро НАМЕГИРАД.
+            *_CRM_SETTINGS_MANAGE,
+        ]
+    )
+)
+# Соҳиби пурраи CRM: илова ба идоракунанда — убури низои банд, маълумоти
+# ҳассос, содирот/воридот, луғатҳо, дастаҳо ва таҳлили тамоми ширкат.
+_CRM_FULL = list(
+    dict.fromkeys(
+        [
+            *_CRM_MANAGER,
+            # Убури талаботи марҳила ТАНҲО дар ин зина аст: ``sales_manager``
+            # (``_CRM_MANAGER``) онро нағз намегирад, зеро маҳз ӯ ҳар рӯз
+            # марҳиларо мекӯчонад ва «убури як бор»-и ӯ ба одат табдил меёфт.
+            # Дар ROLE_TEMPLATES ин зина ба ``director``/``sales_director``
+            # мерасад; ``owner`` бошад ҳамаи иҷозатҳоро дорад.
+            "crm_opportunity.override_stage_requirements",
+            "crm_contact.archive",
+            "crm_contact.restore",
+            "crm_contact.view_sensitive",
+            "crm_contact.export",
+            "crm_contact.import",
+            "crm_lead.import",
+            "crm_lead.export",
+            "crm_activity.view_private",
+            "crm_note.view_private",
+            "reservation.override_conflict",
+            "reservation.export",
+            "crm_dictionary.manage",
+            "crm_team.manage",
+            "crm_analytics.view_company",
+            "crm_attachment.delete",
+            "crm_attachment.view_confidential",
         ]
     )
 )
@@ -262,13 +575,27 @@ _ACCOUNTING = _merge(_ACCOUNTING, _INVENTORY_FINANCE)
 _EMPLOYEE = _merge(_EMPLOYEE, _INVENTORY_VIEW)
 _CONTRACTOR = _merge(_CONTRACTOR, ["project.view", "building.view", "unit.view"])
 
+# Extend roles with Phase-2 CRM/reservation permissions.
+# Тартиб муҳим аст: рӯйхатҳои нав аз ҳолати ПЕШИНАИ ``_BRANCH_MANAGER``/
+# ``_SALES`` сохта мешаванд, то нақшҳои ғайрифурӯш (project_manager, hr_manager,
+# procurement_manager ва ғ.) танҳо ҳуқуқи ДИДАН гиранд ва тасодуфан
+# ``reservation.confirm`` нагиранд.
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER, _CRM_MANAGER)
+_SALES_MANAGER = _merge(_SALES, _CRM_MANAGER)
+_SALES_AGENT = _merge(_SALES, _CRM_AGENT)
+_MANAGER = _merge(_MANAGER, _CRM_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _CRM_VIEW)
+_SALES = _merge(_SALES, _CRM_VIEW)
+_ACCOUNTING = _merge(_ACCOUNTING, _CRM_VIEW)
+
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
     "director": ("Director", _MANAGER),
-    "branch_manager": ("Branch Manager", _BRANCH_MANAGER),
+    "branch_manager": ("Branch Manager", _BRANCH_MANAGER_CRM),
     "sales_director": ("Sales Director", _MANAGER),
-    "sales_manager": ("Sales Manager", _SALES),
+    "sales_manager": ("Sales Manager", _SALES_MANAGER),
+    "sales_agent": ("Sales Agent", _SALES_AGENT),
     "project_manager": ("Project Manager", _BRANCH_MANAGER),
     "engineer": ("Engineer", _EMPLOYEE),
     "foreman": ("Foreman", _EMPLOYEE),

@@ -48,9 +48,11 @@ export default function DashboardPage() {
           </Card>
         ) : null}
       </div>
-      <Card title="Профил">
+      <Card title={t("auth.profile")}>
         <div>{me?.user.full_name || me?.user.email}</div>
-        <div className="muted">Иҷозатҳо: {me?.permissions.length}</div>
+        <div className="muted">
+          {t("auth.permissionsCount")}: {me?.permissions.length}
+        </div>
       </Card>
     </div>
   );

@@ -65,6 +65,7 @@ import type {
   ImportJob,
   UUID,
 } from "@buildhub/types";
+import { createCrmApi, type CrmApi } from "./crm";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -114,7 +115,26 @@ export interface ClientOptions {
 }
 
 export class ApiClient {
-  constructor(private opts: ClientOptions) {}
+  /**
+   * API-и CRM (Phase 3) — дар модулҳои `./crm/*` зиндагӣ мекунад.
+   *
+   * Домен-ҳо ба ин класс вобаста нестанд: онҳо танҳо `CrmHttp`-ро мебинанд.
+   * Adapter-и поён helper-ҳои private-ро ба он interface мебандад; arrow-ҳо
+   * `this`-ро нигоҳ медоранд, бинобар ин ҳеҷ `bind` лозим нест.
+   */
+  readonly crm: CrmApi;
+
+  constructor(private opts: ClientOptions) {
+    this.crm = createCrmApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p) => this.remove(p),
+      upload: (p, f) => this.upload(p, f),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+  }
 
   /**
    * In-flight refresh, shared by every concurrent 401. The backend rotates and
@@ -727,4 +747,21 @@ export class ApiClient {
   cancelImport(id: UUID): Promise<ImportJob> {
     return this.post<ImportJob>(`/unit-imports/${id}/cancel/`);
   }
+
+  // --- realtime (WebSocket) -------------------------------------------------
+  /**
+   * Ticket-и якдафъаинаи WebSocket (TTL <= 60s, як бор истифода мешавад).
+   *
+   * ЧАРО: handshake-и WS сарлавҳаи `Authorization` намегирад ва эътимоднома
+   * ба query string меравад, ки nginx онро пурра log мекунад. Ба ҷои access
+   * JWT ин ticket-и сӯхтанӣ ба `?ticket=` гузошта мешавад — ихроҷи он ба log
+   * безарар аст. Пеш аз ҲАР пайваст ticket-и нав гирифта шавад.
+   */
+  createWsTicket(): Promise<{ ticket: string; expires_in: number }> {
+    return this.post<{ ticket: string; expires_in: number }>("/notifications/ws-ticket/");
+  }
 }
+
+// Типҳо ва factory-ҳои CRM аз ҳамин ҷо ҳам дастрасанд, то истеъмолкунанда
+// нисфи чизро аз `@buildhub/api-client` ва нисфи дигарро аз роҳи дохилӣ нагирад.
+export * from "./crm";

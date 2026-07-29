@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { Membership } from "@buildhub/types";
 import { ApiClientError } from "@buildhub/api-client";
-import { errorMessage } from "@buildhub/i18n";
+import { enumLabel, errorMessage } from "@buildhub/i18n";
 import { useLocale } from "../../locale";
 
 export default function MembersPage() {
@@ -37,9 +37,9 @@ export default function MembersPage() {
       <table>
         <thead>
           <tr>
-            <th>Корбар</th>
-            <th>Нақшҳо</th>
-            <th>Ҳолат</th>
+            <th>{t("field.user")}</th>
+            <th>{t("field.roles")}</th>
+            <th>{t("field.status")}</th>
           </tr>
         </thead>
         <tbody>
@@ -47,7 +47,7 @@ export default function MembersPage() {
             <tr key={m.id}>
               <td>{m.user.full_name || m.user.email}</td>
               <td>{m.roles.join(", ")}</td>
-              <td>{m.status}</td>
+              <td>{enumLabel(locale, "membershipStatus", m.status)}</td>
             </tr>
           ))}
         </tbody>

@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.mixins import TenantScopedViewSetMixin
-from apps.common.permissions_drf import HasPermission
+from apps.common.permissions_drf import HasActiveCompany, HasPermission
 
 from . import services
 from .models import Notification, NotificationPreference
@@ -15,7 +15,9 @@ from .serializers import (
     NotificationPreferenceSerializer,
     NotificationSerializer,
     PreferenceUpsertSerializer,
+    WsTicketSerializer,
 )
+from .ws_tickets import issue_ticket
 
 
 class NotificationViewSet(
@@ -42,6 +44,24 @@ class NotificationViewSet(
         notification = self.get_object()
         services.mark_read(notification)
         return Response(NotificationSerializer(notification).data)
+
+
+class WsTicketView(APIView):
+    """Ticket-и якдафъаинаи WebSocket медиҳад (ниг. ``ws_tickets.py``).
+
+    Чаро permission махсус лозим нест: WS-ро ҳар узви фаъоли ширкат кушода
+    метавонад — айнан ҳамон шарте, ки ``HasActiveCompany`` месанҷад. Ticket
+    ҳамон scope-ро мегирад, ки худи дархост дошт (user + company) — бо он
+    ба ширкати дигар пайваст шудан номумкин аст.
+    """
+
+    permission_classes = [HasActiveCompany]
+
+    @extend_schema(tags=["notifications"], request=None, responses=WsTicketSerializer)
+    def post(self, request):
+        ticket, expires_in = issue_ticket(str(request.user.id), str(request.company.id))
+        # ЭҲТИЁТ: ticket ҳеҷ гоҳ log нашавад — танҳо дар ҷавоб бармегардад.
+        return Response({"ticket": ticket, "expires_in": expires_in})
 
 
 class NotificationPreferenceView(APIView):

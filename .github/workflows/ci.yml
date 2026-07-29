@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/**"]
+    # fix/** низ дохил аст: шохаҳои acceptance/hotfix бояд ПЕШ аз merge CI-и
+    # пурра гиранд — вагарна run танҳо пас аз merge пайдо мешавад ва хато дер
+    # ошкор мегардад (маҳз ҳамин ҳолат бо fix/phase-3-final-acceptance рух дод).
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
 
 concurrency:
@@ -69,18 +72,35 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install (clean)
         run: npm ci
-      - name: Unit tests
-        run: npm run test
+      - name: Guard — required scripts must exist (no --if-present false pass)
+        # `--if-present`/`--workspaces` script-и НАБУДАро хомӯшона мегузашт:
+        # нест шудани `test`/`test:components` гейтро сабз мемонд, вале ҳеҷ чиз
+        # санҷида намешуд. Муҳофиз аввал худашро месанҷад (script-и дидаю
+        # дониста набуда бояд ошкор шавад), баъд рӯйхати ҳатмиро.
+        run: |
+          node scripts/verify-required-scripts.mjs --self-test
+          node scripts/verify-required-scripts.mjs
+      - name: Unit tests (@buildhub/api-client)
+        # Фармонҳо ОШКОРО ба workspace-и мушаххас мераванд — `--workspaces
+        # --if-present` дигар нест: workspace-и гумшуда = хатои фаврӣ.
+        run: npm run --workspace=@buildhub/api-client test
+      - name: Unit tests (@buildhub/i18n)
+        run: npm run --workspace=@buildhub/i18n test
       - name: Component tests (React Testing Library)
-        # `--if-present` танҳо script-и НАБУДАро мегузарад; агар он мавҷуд
-        # бошад ва тестҳо афтанд, қадам меафтад — хато пинҳон намешавад.
-        run: npm run --workspace=@buildhub/dashboard test:components --if-present
-      - name: Type check
-        run: npm run typecheck
+        run: npm run --workspace=@buildhub/dashboard test:components
+      - name: Type check (dashboard + api-client)
+        run: |
+          npm run --workspace=@buildhub/dashboard typecheck
+          npm run --workspace=@buildhub/api-client typecheck
+      - name: Type check (other apps)
+        run: |
+          npm run --workspace=@buildhub/customer-portal typecheck
+          npm run --workspace=@buildhub/public-site typecheck
+          npm run --workspace=@buildhub/super-admin typecheck
       - name: Lint
-        run: npm run lint
+        run: npm run --workspace=@buildhub/dashboard lint
       - name: Build dashboard
-        run: npm run build
+        run: npm run --workspace=@buildhub/dashboard build
       - name: Production dependency audit (fail on high/critical)
         run: npm audit --omit=dev --audit-level=high
 
@@ -111,10 +131,15 @@ jobs:
           docker compose exec -T backend python manage.py migrate --noinput
           docker compose exec -T backend python manage.py seed_foundation --demo
           docker compose exec -T backend python manage.py seed_property_inventory --demo
+          # Маълумоти намоишии CRM барои E2E-и Phase 3. Бе он ҳар 15 spec-и
+          # `e2e/crm/` маркерҳои устувори худро (DEMO-LEAD-001, RES-DEMO-001 ва
+          # ғайра) намеёбад ва хомӯшона гузаронида мешавад — яъне gate сабз
+          # менамояд, вале ҳеҷ чизи CRM-ро насанҷидааст.
+          docker compose exec -T backend python manage.py seed_sales_crm --demo
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
-      - name: Playwright E2E
+      - name: Playwright E2E (full suite)
         working-directory: frontend
         env:
           # ЭЗОҲ: маҳз `localhost`, на `127.0.0.1`. Барои браузер инҳо ду
@@ -125,13 +150,31 @@ jobs:
           # `bh_refresh` ба хости бегона гузошта шуда, бозпас фиристода
           # намешавад.
           E2E_BASE_URL: http://localhost:8081
+          # Ҳисоботи JSON барои санҷиши баъдина; роҳ нисбат ба cwd (frontend).
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-full.json
+        # Қолиби пешинаи `if [ -f playwright.config.ts ]` хориҷ шуд: Playwright
+        # акнун ҲАТМИСТ — набудани config бояд job-ро афтонад, на warning диҳад.
         run: |
-          if [ -f playwright.config.ts ]; then
-            npx playwright install --with-deps chromium
-            npx playwright test --reporter=line
-          else
-            echo "::warning::Playwright suite not present yet (playwright.config.ts missing)"
-          fi
+          npx playwright install --with-deps chromium
+          npx playwright test --reporter=line,json
+      - name: Verify Playwright results (full suite)
+        # «exit 0» ҳанӯз исбот нест: skip-и хомӯш, кам шудани шумораи тестҳо ва
+        # хатои глобалӣ низ бояд job-ро сурх кунанд.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 86 --min-crm 58
+      - name: Playwright E2E (@slow-ci, CPU x20 throttle)
+        # Тестҳои ба race ҳассос бори дуюм дар CPU-и қасдан сустшуда мераванд:
+        # ҳар интизории тахминӣ маҳз ин ҷо ошкор мешавад. Flaky ин ҷо МАНЪ аст.
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8081
+          E2E_CPU_THROTTLE: "20"
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-slow-ci.json
+        run: npx playwright test --grep "@slow-ci" --reporter=line,json
+      - name: Verify Playwright results (@slow-ci)
+        # 13 тести tag-дор; кам шудани шумор = tag ё grep вайрон шудааст.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 13 --min-crm 13 --max-flaky 0
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -181,7 +224,7 @@ jobs:
           POSTGRES_PASSWORD=buildhub
           FILE_STORAGE_BACKEND=s3
           S3_ENDPOINT_URL=http://minio:9000
-          S3_PUBLIC_ENDPOINT_URL=http://localhost:8091
+          S3_PUBLIC_ENDPOINT_URL=http://localhost:8091/storage
           S3_ACCESS_KEY=buildhub
           S3_SECRET_KEY=buildhub-secret
           S3_BUCKET=buildhub
@@ -215,6 +258,28 @@ jobs:
           [ "$code" = "401" ] || { echo "::error::protected API returned $code, expected 401"; exit 1; }
           curl -sf http://127.0.0.1:8091/api/schema/ >/dev/null
           echo "production smoke OK"
+      - name: Migrate and seed the demo data (prod-like stack)
+        # Барои phase3-smoke маълумоти demo лозим аст. `--demo` бе
+        # `--reset-demo` дар settings-и production иҷозат дорад (дарвозаи
+        # `assert_reset_allowed` танҳо реси харобиоварро мебандад) ва
+        # idempotent аст.
+        run: |
+          dc() {
+            COMPOSE_PROFILES= docker compose -p buildhub-prodtest --env-file .env.prodtest \
+              -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.prod.test.yml "$@"
+          }
+          dc exec -T backend python manage.py migrate --noinput
+          dc exec -T backend python manage.py seed_foundation --demo
+          dc exec -T backend python manage.py seed_property_inventory --demo
+          dc exec -T backend python manage.py seed_sales_crm --demo
+      - name: Phase 3 smoke — full sales chain against the prod-like stack
+        # Занҷири пурраи фурӯш (login -> lead -> deal -> showing -> hold ->
+        # confirm -> замима -> import/export -> 409 -> WebSocket) бар зидди
+        # порти 8091. Ҳар нокомӣ job-ро сурх мекунад — ҳеҷ `|| true` нест;
+        # худи скрипт низ дар FAIL тозакуниро иҷро карда, exit ғайрисифр
+        # медиҳад. `-BaseUrl` қарордоди мувофиқашуда бо скрипт аст
+        # (пешфарзаш http://localhost:8081 — stack-и dev).
+        run: pwsh -File infrastructure/scripts/phase3-smoke.ps1 -BaseUrl http://localhost:8091
       - name: Logs on failure
         if: failure()
         run: |

@@ -42,6 +42,13 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Минтақаи вақти ДЕТЕРМИНИСТӢ, ҳамон қимате, ки playwright.config.ts
+    // (`timezoneId`) истифода мебарад. Бе ин тестҳои тақвим ба минтақаи
+    // вақти МОШИН вобаста мешаванд: дар мошини корӣ (Душанбе, UTC+5) сабз,
+    // дар runner-и CI (UTC) сурх — маҳз ҳамин ҳолат дар CI рух дод
+    // (интизор 2026-06-28T19:00Z, гирифт 2026-06-29T00:00Z). Маҳсулот дуруст
+    // кор мекунад (company TZ -> fallback ба браузер); ноустувор худи тест буд.
+    env: { TZ: "Asia/Dushanbe" },
     // `globals: false` — `tsconfig.json` ба ман тааллуқ надорад ва `types`
     // надорад, бинобар ин ҳар тест `describe/it/expect`-ро ошкоро ворид мекунад.
     globals: false,

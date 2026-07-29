@@ -83,6 +83,49 @@ class ErrorCode:
     IMPORT_ALREADY_CONFIRMED = "import_already_confirmed"
     MEDIA_UPLOAD_INVALID = "media_upload_invalid"
 
+    # CRM — контактҳо (Phase 2 CRM)
+    DUPLICATE_CONTACT = "duplicate_contact"
+    CONTACT_MERGE_CONFLICT = "contact_merge_conflict"
+
+    # CRM: lead ва opportunity (Phase 3)
+    #: Гузариши ҳолати lead ба матритсаи иҷозатдодашуда мувофиқ нест.
+    INVALID_LEAD_TRANSITION = "invalid_lead_transition"
+    #: Lead аллакай ба deal табдил ёфтааст — амали такрорӣ ҳолатро тағйир намедиҳад.
+    LEAD_ALREADY_CONVERTED = "lead_already_converted"
+    #: Ҳаракати марҳилаи deal иҷозат дода намешавад (масалан deal хотима ёфтааст).
+    INVALID_DEAL_STAGE_TRANSITION = "invalid_deal_stage_transition"
+    #: Марҳилаи ҳадаф талаботи худро дорад ва онҳо ҳанӯз иҷро нашудаанд.
+    MISSING_STAGE_REQUIREMENTS = "missing_stage_requirements"
+    #: Дар як deal ҳамон объект аллакай таваҷҷуҳи ФАЪОЛ дорад.
+    DUPLICATE_UNIT_INTEREST = "duplicate_unit_interest"
+
+    # CRM: фаъолият ва ёддошт (Phase 3)
+    #: Гузариши ҳолати фаъолият ба матритсаи иҷозатдодашуда мувофиқ нест.
+    INVALID_ACTIVITY_TRANSITION = "invalid_activity_transition"
+    #: Вақти нави фаъолият бо фаъолияти дигари ҳамон иҷрокунанда мепайвандад.
+    ACTIVITY_SCHEDULE_CONFLICT = "activity_schedule_conflict"
+    #: Ревизия танҳо аз сатри ҶОРИИ занҷири ёддошт сохта мешавад.
+    NOTE_NOT_CURRENT = "note_not_current"
+
+    # банди объект (Phase 3 — reservations)
+    UNIT_NOT_AVAILABLE = "unit_not_available"
+    UNIT_ALREADY_RESERVED = "unit_already_reserved"
+    RESERVATION_EXPIRED = "reservation_expired"
+    RESERVATION_CONFLICT = "reservation_conflict"
+    RESERVATION_NOT_ACTIVE = "reservation_not_active"
+    # ДИҚҚАТ (аудити Phase 3, қарори Варианти A — нигоҳ доштан):
+    # ``confirm``-и такрорӣ ин кодро ҲЕҶ ГОҲ намедиҳад — confirm_reservation
+    # қасдан идемпотент аст (200, ҳамон сатр, row_version бетағйир; ниг.
+    # apps/reservations/services.py::confirm_reservation). Код бо ду сабаб
+    # нигоҳ дошта мешавад: (1) вай қисми қарордоди оммавӣ аст — frontend
+    # (packages/i18n, калиди crm.errors.reservation_already_confirmed) онро
+    # тарҷума мекунад ва хориҷкунӣ шикасти бесабаби клиентҳо мебуд; (2) вай
+    # воқеан аз extend_hold партофта мешавад (409), вақте клиент банди аллакай
+    # тасдиқшударо дароз карданӣ мешавад. Хориҷ накунед; тестҳо дар
+    # tests/test_reservations_confirm_code.py ҳарду тарафи қарорро месанҷанд.
+    RESERVATION_ALREADY_CONFIRMED = "reservation_already_confirmed"
+    INVALID_HOLD_DURATION = "invalid_hold_duration"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -141,4 +184,37 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.IMPORT_NOT_READY: 409,
     ErrorCode.IMPORT_ALREADY_CONFIRMED: 409,
     ErrorCode.MEDIA_UPLOAD_INVALID: 400,
+    # Контакти такрорӣ 409 аст, на 400: дархост худ дуруст аст, вале ҳолати
+    # ҷории база (контакти мавҷуда бо ҳамон телефон/email) онро қабул
+    # намекунад — клиент бояд ё контакти мавҷударо кушояд, ё `force` фиристад.
+    ErrorCode.DUPLICATE_CONTACT: 409,
+    ErrorCode.CONTACT_MERGE_CONFLICT: 409,
+    # Гузаришҳои манъшуда 409-анд (дархост дуруст, вале ҳолати ҷорӣ онро қабул
+    # намекунад), вале `missing_stage_requirements` 422 аст: дархост дуруст ва
+    # гузариш иҷозатдодашуда мебуд, танҳо шартҳои бизнес ҳанӯз иҷро нашудаанд.
+    ErrorCode.INVALID_LEAD_TRANSITION: 409,
+    ErrorCode.LEAD_ALREADY_CONVERTED: 409,
+    ErrorCode.INVALID_DEAL_STAGE_TRANSITION: 409,
+    ErrorCode.MISSING_STAGE_REQUIREMENTS: 422,
+    # Такрори таваҷҷуҳ 409 аст, на 400: худи дархост дуруст аст — танҳо ҳолати
+    # ҷории база (сатри фаъоли мавҷуда) онро қабул намекунад ва клиент бояд ё
+    # сатри мавҷударо кушояд, ё аввал онро рад кунад.
+    ErrorCode.DUPLICATE_UNIT_INTEREST: 409,
+    # Гузариши манъшуда ва бархӯрди ҷадвал 409-анд: дархост дуруст аст, вале
+    # ҳолати ҷории сервер онро қабул намекунад. `note_not_current` бошад 400
+    # аст — он хатои худи ДАРХОСТ аст: клиент ID-и сатри кӯҳнаро фиристодааст ва
+    # бояд ба сатри ҷорӣ гузарад, на амалро такрор кунад.
+    ErrorCode.INVALID_ACTIVITY_TRANSITION: 409,
+    ErrorCode.ACTIVITY_SCHEDULE_CONFLICT: 409,
+    ErrorCode.NOTE_NOT_CURRENT: 400,
+    # Ҳамаи низоъҳои банд 409-анд: дархост дуруст аст, вале ҳолати ҷории
+    # сервер онро қабул карда наметавонад — клиент бояд аз нав хонда, қарор
+    # барорад. Танҳо мӯҳлати нодуруст 400 аст, зеро он хатои худи payload аст.
+    ErrorCode.UNIT_NOT_AVAILABLE: 409,
+    ErrorCode.UNIT_ALREADY_RESERVED: 409,
+    ErrorCode.RESERVATION_EXPIRED: 409,
+    ErrorCode.RESERVATION_CONFLICT: 409,
+    ErrorCode.RESERVATION_NOT_ACTIVE: 409,
+    ErrorCode.RESERVATION_ALREADY_CONFIRMED: 409,
+    ErrorCode.INVALID_HOLD_DURATION: 400,
 }

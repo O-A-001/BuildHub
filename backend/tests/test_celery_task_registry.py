@@ -1,0 +1,75 @@
+"""Муҳофиз: ҳар task-и Celery бояд дар worker-и ВОҚЕӢ сабт шавад.
+
+Autodiscovery-и Celery танҳо ``tasks.py``-ро дар ҳар app меёбад. Task-и дар
+модули дигар (``tasks_imports.py``, ``tasks_exports.py``) эълоншуда бе
+import-и ошкоро дар ``tasks.py`` ба registry-и worker НАМЕРАСАД. Web онро
+``.delay()`` карда метавонад — ном ба паём меравад — вале worker бо
+``KeyError`` рад мекунад ва job абадӣ дар ``processing`` мемонад.
+
+Тестҳои муқаррарӣ инро ҲЕҶ ГОҲ намегиранд: онҳо task-ро мустақим import
+мекунанд (ки худи ҳамин сабти тарафи тестро месозад) ё бо
+``CELERY_TASK_ALWAYS_EAGER`` даъват мекунанд. Ин тест маҳз роҳи worker-ро
+тақлид мекунад: танҳо autodiscovery + import-и ``tasks.py``-и ҳар app.
+
+Маҳз ҳамин камбудӣ бо ``process_crm_import`` дар stack-и зинда рух дод.
+"""
+
+from __future__ import annotations
+
+import importlib
+
+import pytest
+
+#: Ҳар task-е, ки ягон ҷои код `.delay()` ё beat онро даъват мекунад.
+EXPECTED_TASKS = [
+    # crm — tasks.py
+    "apps.crm.tasks.send_activity_reminders",
+    "apps.crm.tasks.send_showing_reminders",
+    "apps.crm.tasks.mark_overdue_activities",
+    "apps.crm.tasks.cleanup_orphan_uploads",
+    # crm — модулҳои иловагӣ (маҳз ҳаминҳо камбудӣ дошта буданд)
+    "apps.crm.tasks_imports.process_crm_import",
+    "apps.crm.tasks_imports.expire_stale_import_jobs",
+    "apps.crm.tasks_exports.run_export_job",
+    "apps.crm.tasks_exports.cleanup_expired_exports",
+    # reservations
+    "apps.reservations.tasks.expire_reservations",
+]
+
+
+@pytest.fixture(scope="module")
+def discovered_registry():
+    """Registry-ро мисли worker месозад: танҳо autodiscovery, бе import-и тест.
+
+    ``force=True`` кафолат медиҳад, ки autodiscovery ҳозир иҷро шавад, на
+    lazily — вагарна натиҷа аз тартиби иҷрои тестҳои дигар вобаста мешуд.
+    """
+    from config.celery import app
+
+    app.autodiscover_tasks(force=True)
+    # Ҳамон коре, ки worker ҳангоми боркунӣ мекунад: import-и tasks.py-и ҳар app.
+    for module in ("apps.crm.tasks", "apps.reservations.tasks", "apps.common.tasks"):
+        importlib.import_module(module)
+    return app.tasks
+
+
+@pytest.mark.parametrize("task_name", EXPECTED_TASKS)
+def test_task_is_registered_for_the_worker(discovered_registry, task_name):
+    """Task бояд бо номи пуррааш дар registry бошад, вагарна worker KeyError медиҳад."""
+    assert task_name in discovered_registry, (
+        f"{task_name} дар registry нест — worker онро бо KeyError рад мекунад. "
+        "Агар task дар модули ғайри tasks.py бошад, онро дар tasks.py-и ҳамон "
+        "app ошкоро import кунед."
+    )
+
+
+def test_every_beat_entry_points_to_a_registered_task(discovered_registry):
+    """Ҳар сабти beat бояд ба task-и воқеан сабтшуда ишора кунад."""
+    from config.celery import app
+
+    missing = {
+        name: entry["task"]
+        for name, entry in app.conf.beat_schedule.items()
+        if entry["task"] not in discovered_registry
+    }
+    assert not missing, f"Сабтҳои beat бо task-и сабтнашуда: {missing}"

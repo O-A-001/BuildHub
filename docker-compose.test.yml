@@ -30,6 +30,9 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.test
       DATABASE_URL: postgres://buildhub:buildhub@postgres-test:5432/buildhub_test
+      # CI-и runner ба контейнер худкор намегузарад; онро ошкоро pass-through
+      # мекунем, то тестҳои performance буҷети вақти CI-ро истифода баранд.
+      CI: ${CI:-}
       REDIS_URL: redis://localhost:6379/0   # unused (eager Celery, locmem cache)
       DJANGO_SECRET_KEY: test-secret
     command:

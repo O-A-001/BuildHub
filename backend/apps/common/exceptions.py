@@ -236,3 +236,211 @@ class ImportNotReady(AppError):
     code = ErrorCode.IMPORT_NOT_READY
     http_status = 409
     default_message = "Воридот барои тасдиқ омода нест."
+
+
+# --- CRM: контактҳо (Phase 2 CRM) -------------------------------------------
+class DuplicateContact(AppError):
+    """Контакти дигар бо ҳамон телефон ё email аллакай вуҷуд дорад.
+
+    ``details`` ҳатман ID-и контакт(ҳо)-и такрориро дар бар мегирад, то UI
+    тавонад фавран «кушодан»-и контакти мавҷударо пешниҳод кунад ва оператор
+    сабти дуюмро тасодуфан насозад. Ин ҳолати 409 аст, на 400: маълумоти
+    воридшуда худ дуруст аст — танҳо ҳолати ҷории база онро қабул намекунад.
+    """
+
+    code = ErrorCode.DUPLICATE_CONTACT
+    http_status = 409
+    default_message = "Контакт бо ин телефон ё email аллакай вуҷуд дорад."
+
+
+class ContactMergeConflict(AppError):
+    """Муттаҳидсозии контактҳо дар ин ҳолат иҷро шуда наметавонад.
+
+    Масалан контакти ҳадаф ва манбаъ як сабтанд, ё контакти ҳадаф аллакай дар
+    бойгонӣ аст. Ҳолати кӯҳна будани ``row_version`` бошад ``stale_version``
+    медиҳад, на ин код — ду сабаб набояд бо ҳам омехта шаванд, зеро вокуниши
+    клиент ба онҳо гуногун аст (аз нав хондан ва такрор ё рад кардани амал).
+    """
+
+    code = ErrorCode.CONTACT_MERGE_CONFLICT
+    http_status = 409
+    default_message = "Муттаҳидсозии контактҳо иҷро шуда наметавонад."
+
+
+# --- CRM: lead ва opportunity (Phase 3) -------------------------------------
+class InvalidLeadTransition(AppError):
+    """Гузариши ҳолати lead ба матритсаи иҷозатдодашуда мувофиқ нест.
+
+    Ҷудо аз ``InvalidStatusTransition``-и объект нигоҳ дошта мешавад, то клиент
+    аз рӯи код фаҳмад, ки маҳз кадом домен гузаришро рад кард — ҳарду 409-анд,
+    вале UI-и lead ва UI-и inventory ба онҳо ба таври гуногун вокуниш мекунанд.
+    """
+
+    code = ErrorCode.INVALID_LEAD_TRANSITION
+    http_status = 409
+    default_message = "Гузариши ҳолати lead иҷозат дода намешавад."
+
+
+class LeadAlreadyConverted(AppError):
+    """Lead аллакай ба deal табдил ёфтааст ва ҳолаташ дигар тағйир намеёбад."""
+
+    code = ErrorCode.LEAD_ALREADY_CONVERTED
+    http_status = 409
+    default_message = "Ин lead аллакай ба deal табдил ёфтааст."
+
+
+class InvalidDealStageTransition(AppError):
+    """Ҳаракати марҳилаи deal иҷозат дода намешавад."""
+
+    code = ErrorCode.INVALID_DEAL_STAGE_TRANSITION
+    http_status = 409
+    default_message = "Гузариши марҳилаи deal иҷозат дода намешавад."
+
+
+class MissingStageRequirements(AppError):
+    """Талаботи марҳилаи ҳадаф иҷро нашудааст.
+
+    ``details["missing"]`` рӯйхати ДАҚИҚи он чи намерасадро дар бар мегирад, то
+    frontend ба корбар маҳз қадами навбатиро нишон диҳад, на паёми умумӣ.
+    """
+
+    code = ErrorCode.MISSING_STAGE_REQUIREMENTS
+    http_status = 422
+    default_message = "Талаботи ин марҳила иҷро нашудааст."
+
+
+class DuplicateUnitInterest(AppError):
+    """Дар ҳамин deal ҳамин объект аллакай таваҷҷуҳи ФАЪОЛ дорад.
+
+    Ин хато ду манбаъ дорад ва ҳарду ҳатмист: санҷиши ошкорои қабати service
+    (паёми фаҳмо бо ID-и сатри мавҷуда) ва ``IntegrityError``-и constraint-и
+    ``uq_unit_interest_opp_unit``. Дуюмаш ҳимояи охирин аст — маҳз ӯ ду
+    transaction-и ҳамзамонро, ки ҳарду «дубликат нест»-ро диданд, аз ҳам ҷудо
+    мекунад. Дар ҳарду ҳолат клиент ҳамон як коди 409-ро мебинад, на 500.
+    """
+
+    code = ErrorCode.DUPLICATE_UNIT_INTEREST
+    http_status = 409
+    default_message = "Барои ин deal ин объект аллакай таваҷҷуҳи фаъол дорад."
+
+
+# --- CRM: фаъолият ва ёддошт (Phase 3) --------------------------------------
+class InvalidActivityTransition(AppError):
+    """Гузариши ҳолати фаъолият ба матритсаи иҷозатдодашуда мувофиқ нест.
+
+    Ҷудо аз ``InvalidLeadTransition`` ва ``InvalidStatusTransition`` нигоҳ дошта
+    мешавад: ҳар се 409-анд, вале клиент бояд аз рӯи код фаҳмад, ки КАДОМ домен
+    гузаришро рад кард — вокуниши UI ба онҳо тамоман гуногун аст (кушодани
+    ҷадвали фаъолият, саҳифаи lead ё корти объект).
+    """
+
+    code = ErrorCode.INVALID_ACTIVITY_TRANSITION
+    http_status = 409
+    default_message = "Гузариши ҳолати фаъолият иҷозат дода намешавад."
+
+
+class ActivityScheduleConflict(AppError):
+    """Иҷрокунанда дар ҳамон фосилаи вақт фаъолияти дигари кушода дорад.
+
+    Ин ҳимояи маълумот нест, балки ҳимояи ҷадвали корӣ: ду вохӯрии ҳамзамон
+    маънои онро дорад, ки яке аз мизоҷон бе агент мемонад. Бинобар ин рад
+    ПЕШФАРЗ аст, вале ``allow_overlap=True`` онро бо ҷавобгарии ошкорои
+    иҷрокунанда мекушояд — баъзан зангҳо воқеан ба ҳам мерасанд.
+    """
+
+    code = ErrorCode.ACTIVITY_SCHEDULE_CONFLICT
+    http_status = 409
+    default_message = "Иҷрокунанда дар ин фосилаи вақт фаъолияти дигар дорад."
+
+
+class NoteNotCurrent(AppError):
+    """Ревизия танҳо аз сатри ҶОРИИ занҷири ёддошт сохта мешавад.
+
+    400 аст, на 409: ин хатои худи дархост аст — клиент ID-и ревизияи кӯҳнаро
+    фиристодааст. Такрори ҳамон дархост ҳеҷ гоҳ кор намекунад; клиент бояд ба
+    сатри ҷории занҷир гузарад. ``details["current_note_id"]`` маҳз ҳаминро
+    нишон медиҳад, то UI онро худкор кушода тавонад.
+    """
+
+    code = ErrorCode.NOTE_NOT_CURRENT
+    http_status = 400
+    default_message = "Танҳо ревизияи ҷории ёддошт таҳрир мешавад."
+
+
+# --- Банди объект (Phase 3 — reservations) ----------------------------------
+class UnitNotAvailable(AppError):
+    """Ҳолати ҷории объект гузоштани банди навро иҷозат намедиҳад.
+
+    Масалан объект аллакай фурӯхта шуд, бекор карда шуд, ба бойгонӣ рафт ё
+    барои фурӯш баста шудааст — ҳеҷ кадоме аз онҳо «муваққатан машғул» нест,
+    бинобар ин такрори дархост ҳам натиҷа намедиҳад.
+    """
+
+    code = ErrorCode.UNIT_NOT_AVAILABLE
+    http_status = 409
+    default_message = "Объект барои банд дастрас нест."
+
+
+class UnitAlreadyReserved(Conflict):
+    """Объект аллакай банди фаъол дорад — инварианти «як объект, як банд».
+
+    Ин хато ду манбаъ дорад: санҷиши ошкорои қабати service ва
+    ``IntegrityError``-и constraint-и ``uq_reservation_active_unit``. Дуюмаш
+    ҳимояи охирин аст — маҳз ӯ ду transaction-и ҳамзамонро аз ҳам ҷудо мекунад.
+    """
+
+    code = ErrorCode.UNIT_ALREADY_RESERVED
+    http_status = 409
+    default_message = "Объект аллакай банд карда шудааст."
+
+
+class ReservationExpired(AppError):
+    """Мӯҳлати банд гузаштааст — амали дархостшуда дигар маъно надорад."""
+
+    code = ErrorCode.RESERVATION_EXPIRED
+    http_status = 409
+    default_message = "Мӯҳлати банд гузаштааст."
+
+
+class ReservationConflict(Conflict):
+    """Низои умумии банд (масалан дарозкунӣ аз ҳадди иҷозатдодашуда берун).
+
+    Зерсинфи ``Conflict`` аст, на ``AppError``. Ин муҳим аст: ҳамон ҳолати
+    воқеӣ вобаста ба база хатои гуногун медиҳад. Дар SQLite паёми
+    ``IntegrityError`` номи constraint-ро НАДОРАД, бинобар ин mapper ба
+    ``Conflict``-и умумӣ мефарояд; дар PostgreSQL ном ҳаст ва синфи мушаххас
+    бармегардад. Агар иерархия ҳамвор бошад, ``except Conflict`` дар як база
+    кор мекунад ва дар дигаре не."""
+
+    code = ErrorCode.RESERVATION_CONFLICT
+    http_status = 409
+    default_message = "Низои банд."
+
+
+class ReservationNotActive(AppError):
+    """Банд дар ҳолате нест, ки ин амалро иҷозат диҳад."""
+
+    code = ErrorCode.RESERVATION_NOT_ACTIVE
+    http_status = 409
+    default_message = "Банд фаъол нест."
+
+
+class ReservationAlreadyConfirmed(AppError):
+    """Банд аллакай тасдиқ шудааст.
+
+    ``confirm``-и такрорӣ ин хаторо НАМЕдиҳад — он идемпотент аст ва ҳамон
+    сатрро бармегардонад. Ин хато барои амалҳои дигар аст (масалан
+    дарозкунии банди аллакай тасдиқшуда).
+    """
+
+    code = ErrorCode.RESERVATION_ALREADY_CONFIRMED
+    http_status = 409
+    default_message = "Банд аллакай тасдиқ шудааст."
+
+
+class InvalidHoldDuration(AppError):
+    """Мӯҳлати дархостшудаи банд аз ҳудуди иҷозатдодашуда берун аст."""
+
+    code = ErrorCode.INVALID_HOLD_DURATION
+    http_status = 400
+    default_message = "Мӯҳлати банд нодуруст аст."

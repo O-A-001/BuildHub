@@ -7,9 +7,16 @@
 // Ҳар се луғат бояд АЙНАН ҳамон маҷмӯи калидҳоро дошта бошанд; тест
 // (`i18n.test.ts`) инро месанҷад.
 
+// Луғати CRM (Phase 3) дар `./crm/` зиндагӣ мекунад: он аз даҳҳо namespace-и
+// ҷудогона ҷамъ мешавад, то якчанд agent дар як файл бархӯрд накунанд. Ин ҷо он
+// ТАНҲО ба се луғати мавҷуда васл карда мешавад — ниг. `DICTS` дар поён.
+import { crmMessages } from "./crm";
+
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
 export const DEFAULT_LOCALE: Locale = "tg";
+
+export { crmErrorMessage, crmMessages, crmTimelineEventLabel } from "./crm";
 
 type Dict = Record<string, string>;
 
@@ -56,6 +63,18 @@ const tg: Dict = {
   "auth.password": "Парол",
   "auth.selectCompany": "Ширкатро интихоб кунед",
   "auth.logout": "Баромад",
+  "auth.profile": "Профил",
+  "auth.permissionsCount": "Иҷозатҳо",
+  "auth.noCompanies": "Шумо дар ягон ширкат узвият надоред.",
+  "auth.chooseCompany": "Интихоб",
+
+  // --- забонҳо ---
+  // Кодҳои кӯтоҳ дар ҳар се луғат ЯКХЕЛАанд: тугмаи забон бояд ҳамеша ҳамон
+  // ҷойро гирад ва корбар онро дар забони НОФАҲМО ҳам шинохта тавонад.
+  "nav.language": "Забон",
+  "locale.tg": "TJ",
+  "locale.ru": "RU",
+  "locale.en": "EN",
 
   // --- амалҳои умумӣ ---
   "common.save": "Нигоҳ доштан",
@@ -351,6 +370,32 @@ const tg: Dict = {
   "field.value": "Қимат",
   "field.feature": "Хусусият",
 
+  // --- саҳифаҳои маъмурӣ (аудит, филиалҳо, аъзоён) ---
+  "field.occurredAt": "Вақт",
+  "field.action": "Амал",
+  "field.entity": "Объект",
+  "field.severity": "Дараҷа",
+  "field.headOffice": "Бош офис",
+  "field.user": "Корбар",
+  "field.roles": "Нақшҳо",
+
+  // --- ҳолати филиал (`companies.Branch.Status`) ---
+  "branchStatus.active": "Фаъол",
+  "branchStatus.inactive": "Ғайрифаъол",
+
+  // --- ҳолати узвият (`memberships.Membership.Status`) ---
+  "membershipStatus.invited": "Даъватшуда",
+  "membershipStatus.active": "Фаъол",
+  "membershipStatus.suspended": "Боздошта",
+  "membershipStatus.left": "Баромада",
+  "membershipStatus.revoked": "Бекоршуда",
+
+  // --- дараҷаи рӯйдоди аудит (`audit.AuditEvent.Severity`) ---
+  "auditSeverity.info": "Иттилоот",
+  "auditSeverity.notice": "Огоҳӣ",
+  "auditSeverity.warning": "Ҳушдор",
+  "auditSeverity.critical": "Бӯҳронӣ",
+
   // --- диалогҳо ---
   "dialog.confirmTitle": "Тасдиқи амал",
   "dialog.confirmDelete": "Дар ҳақиқат ҳазф кунем?",
@@ -500,6 +545,16 @@ const ru: Dict = {
   "auth.password": "Пароль",
   "auth.selectCompany": "Выберите компанию",
   "auth.logout": "Выход",
+  "auth.profile": "Профиль",
+  "auth.permissionsCount": "Права доступа",
+  "auth.noCompanies": "Вы не состоите ни в одной компании.",
+  "auth.chooseCompany": "Выбрать",
+
+  // --- языки ---
+  "nav.language": "Язык",
+  "locale.tg": "TJ",
+  "locale.ru": "RU",
+  "locale.en": "EN",
 
   "common.save": "Сохранить",
   "common.cancel": "Отмена",
@@ -773,6 +828,32 @@ const ru: Dict = {
   "field.value": "Значение",
   "field.feature": "Характеристика",
 
+  // --- административные страницы (аудит, филиалы, участники) ---
+  "field.occurredAt": "Время",
+  "field.action": "Действие",
+  "field.entity": "Объект",
+  "field.severity": "Уровень",
+  "field.headOffice": "Головной офис",
+  "field.user": "Пользователь",
+  "field.roles": "Роли",
+
+  // --- статус филиала (`companies.Branch.Status`) ---
+  "branchStatus.active": "Активен",
+  "branchStatus.inactive": "Неактивен",
+
+  // --- статус участия (`memberships.Membership.Status`) ---
+  "membershipStatus.invited": "Приглашён",
+  "membershipStatus.active": "Активен",
+  "membershipStatus.suspended": "Приостановлен",
+  "membershipStatus.left": "Покинул",
+  "membershipStatus.revoked": "Отозван",
+
+  // --- уровень события аудита (`audit.AuditEvent.Severity`) ---
+  "auditSeverity.info": "Информация",
+  "auditSeverity.notice": "Уведомление",
+  "auditSeverity.warning": "Предупреждение",
+  "auditSeverity.critical": "Критично",
+
   "dialog.confirmTitle": "Подтверждение",
   "dialog.confirmDelete": "Действительно удалить?",
   "dialog.confirmArchive": "Действительно отправить в архив?",
@@ -917,6 +998,16 @@ const en: Dict = {
   "auth.password": "Password",
   "auth.selectCompany": "Select a company",
   "auth.logout": "Sign out",
+  "auth.profile": "Profile",
+  "auth.permissionsCount": "Permissions",
+  "auth.noCompanies": "You are not a member of any company.",
+  "auth.chooseCompany": "Choose",
+
+  // --- languages ---
+  "nav.language": "Language",
+  "locale.tg": "TJ",
+  "locale.ru": "RU",
+  "locale.en": "EN",
 
   "common.save": "Save",
   "common.cancel": "Cancel",
@@ -1190,6 +1281,32 @@ const en: Dict = {
   "field.value": "Value",
   "field.feature": "Feature",
 
+  // --- admin pages (audit, branches, members) ---
+  "field.occurredAt": "Time",
+  "field.action": "Action",
+  "field.entity": "Entity",
+  "field.severity": "Severity",
+  "field.headOffice": "Head office",
+  "field.user": "User",
+  "field.roles": "Roles",
+
+  // --- branch status (`companies.Branch.Status`) ---
+  "branchStatus.active": "Active",
+  "branchStatus.inactive": "Inactive",
+
+  // --- membership status (`memberships.Membership.Status`) ---
+  "membershipStatus.invited": "Invited",
+  "membershipStatus.active": "Active",
+  "membershipStatus.suspended": "Suspended",
+  "membershipStatus.left": "Left",
+  "membershipStatus.revoked": "Revoked",
+
+  // --- audit event severity (`audit.AuditEvent.Severity`) ---
+  "auditSeverity.info": "Info",
+  "auditSeverity.notice": "Notice",
+  "auditSeverity.warning": "Warning",
+  "auditSeverity.critical": "Critical",
+
   "dialog.confirmTitle": "Confirm action",
   "dialog.confirmDelete": "Really delete this?",
   "dialog.confirmArchive": "Really move to archive?",
@@ -1306,7 +1423,14 @@ const en: Dict = {
   "error.internal_error": "Internal error.",
 };
 
-const DICTS: Record<Locale, Dict> = { tg, ru, en };
+// Калидҳои CRM ба луғатҳои асосӣ ҳамроҳ карда мешаванд. Ҳамаи онҳо префикси
+// `crm.` доранд, бинобар ин ҳеҷ калиди Phase 1-2 пӯшонида намешавад; тести
+// parity-и CRM инро алоҳида месанҷад.
+const DICTS: Record<Locale, Dict> = {
+  tg: { ...tg, ...crmMessages.tg },
+  ru: { ...ru, ...crmMessages.ru },
+  en: { ...en, ...crmMessages.en },
+};
 
 export function translate(locale: Locale, key: string): string {
   return DICTS[locale][key] ?? DICTS[DEFAULT_LOCALE][key] ?? key;
@@ -1340,6 +1464,21 @@ export function statusLabel(locale: Locale, status: string): string {
   const key = `status.${normalized}`;
   const label = translate(locale, key);
   return label === key ? normalized : label;
+}
+
+/**
+ * Матни коди enum аз рӯи namespace-и i18n.
+ *
+ * ЧАРО БА ХУДИ КОД БАРМЕГАРДАД: рӯйхати ҳолатҳо дар backend аст ва метавонад
+ * қимати НАВ гирад. Агар ин ҷо сатри холӣ ё калиди хом (`branchStatus.foo`)
+ * бармегашт, корбар ҷадвали бемаъно медид. Худи код камаш ҳақиқат аст —
+ * ҳамон қоидаи `statusLabel`.
+ */
+export function enumLabel(locale: Locale, namespace: string, code: string): string {
+  if (code === "") return "";
+  const key = `${namespace}.${code}`;
+  const label = translate(locale, key);
+  return label === key ? code : label;
 }
 
 interface ParsedDecimal {

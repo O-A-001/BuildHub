@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -64,23 +65,27 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     def archive(self, request, pk=None):
         """Лоиҳаро ба бойгонӣ мебарад — version ҳатмӣ ва сатр қулф мешавад."""
         expected = self.get_expected_version()
-        project = self.locked_instance(expected_version=expected)
+        # ``select_for_update`` берун аз transaction дар PostgreSQL хатои
+        # ``TransactionManagementError`` медиҳад (дар тестҳо дида намешавад,
+        # зеро pytest ҳар тестро худаш дар transaction мепечонад).
+        with transaction.atomic():
+            project = self.locked_instance(expected_version=expected)
 
-        project.status = Project.Status.ARCHIVED
-        project.archived_at = timezone.now()
-        project.is_active = False
-        project.updated_by = request.user
-        project.row_version += 1
-        project.save(
-            update_fields=[
-                "status",
-                "archived_at",
-                "is_active",
-                "updated_by",
-                "row_version",
-                "updated_at",
-            ]
-        )
+            project.status = Project.Status.ARCHIVED
+            project.archived_at = timezone.now()
+            project.is_active = False
+            project.updated_by = request.user
+            project.row_version += 1
+            project.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
         self._record("archived", project, severity="warning")
         return Response(ProjectSerializer(project).data)
 
@@ -89,22 +94,23 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     def restore(self, request, pk=None):
         """Лоиҳаро аз бойгонӣ бармегардонад — version ҳатмист."""
         expected = self.get_expected_version()
-        project = self.locked_instance(expected_version=expected)
-        project.status = Project.Status.DRAFT
-        project.archived_at = None
-        project.is_active = True
-        project.updated_by = request.user
-        project.row_version += 1
-        project.save(
-            update_fields=[
-                "status",
-                "archived_at",
-                "is_active",
-                "updated_by",
-                "row_version",
-                "updated_at",
-            ]
-        )
+        with transaction.atomic():
+            project = self.locked_instance(expected_version=expected)
+            project.status = Project.Status.DRAFT
+            project.archived_at = None
+            project.is_active = True
+            project.updated_by = request.user
+            project.row_version += 1
+            project.save(
+                update_fields=[
+                    "status",
+                    "archived_at",
+                    "is_active",
+                    "updated_by",
+                    "row_version",
+                    "updated_at",
+                ]
+            )
         self._record("restored", project, severity="notice")
         return Response(ProjectSerializer(project).data)
 

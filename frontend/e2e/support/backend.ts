@@ -10,7 +10,7 @@
 // оилаи токенҳоро бекор мекунад. Бинобар ин ҲАР контекст сессияи худро мегирад
 // ва `storageState`-и муштарак истифода намешавад.
 
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, APIResponse } from "@playwright/test";
 import type {
   AllowedActions,
   ApiErrorEnvelope,
@@ -146,8 +146,13 @@ export class Backend {
 
   private constructor(
     private readonly request: APIRequestContext,
-    readonly session: Session
+    private currentSession: Session
   ) {}
+
+  /** Сессияи ҷорӣ — баъди навсозии токен низ ҳамеша тоза аст. */
+  get session(): Session {
+    return this.currentSession;
+  }
 
   static async connect(request: APIRequestContext): Promise<Backend> {
     return new Backend(request, await apiLogin(request));
@@ -155,16 +160,44 @@ export class Backend {
 
   private headers(): Record<string, string> {
     return {
-      Authorization: `Bearer ${this.session.access}`,
-      "X-Company-ID": this.session.companyId,
+      Authorization: `Bearer ${this.currentSession.access}`,
+      "X-Company-ID": this.currentSession.companyId,
       "Content-Type": "application/json",
     };
   }
 
+  /**
+   * Дархостро иҷро мекунад ва ҳангоми ГУЗАШТАНИ МӮҲЛАТИ токен ЯК бор такрор.
+   *
+   * *** ЧАРО ИН ЛОЗИМ АСТ ***
+   * `backend` ба WORKER баста аст ва ЯК бор ворид мешавад, вале токени дастрасӣ
+   * ҳамагӣ 15 дақиқа умр дорад. Дар мошини зуд тамоми маҷмӯа ба ин муддат
+   * ҷойгир мешавад ва камбудӣ ҳеҷ гоҳ дида намешавад; дар runner-и суст (CI,
+   * `E2E_CPU_THROTTLE`) маҷмӯа аз ин дарозтар кор мекунад ва тести тасодуфӣ бо
+   * `token_expired` меафтад — ҷои афтиш аз СУРЪАТИ мошин вобаста аст, на аз
+   * сенария. Сервер дуруст рафтор мекунад; навсозӣ вазифаи худи ҳарнест.
+   */
+  private async fetch(
+    run: (headers: Record<string, string>) => Promise<APIResponse>
+  ): Promise<APIResponse> {
+    const response = await run(this.headers());
+    if (response.status() !== 401) return response;
+    let expired = false;
+    try {
+      const body = (await response.json()) as Partial<ApiErrorEnvelope>;
+      expired = body.error?.details?.["reason"] === "token_expired";
+    } catch {
+      /* ҷавоб JSON нест — токен сабаб нест */
+    }
+    if (!expired) return response;
+    this.currentSession = await apiLogin(this.request);
+    return run(this.headers());
+  }
+
   async get<T>(path: string, params?: Record<string, QueryValue | undefined>): Promise<T> {
-    const response = await this.request.get(withQuery(`${API}${path}`, params), {
-      headers: this.headers(),
-    });
+    const response = await this.fetch((headers) =>
+      this.request.get(withQuery(`${API}${path}`, params), { headers })
+    );
     if (!response.ok()) {
       throw new Error(`GET ${path} -> ${response.status()} ${await response.text()}`);
     }
@@ -172,10 +205,9 @@ export class Backend {
   }
 
   async post<T>(path: string, data: Record<string, unknown>): Promise<T> {
-    const response = await this.request.post(`${API}${path}`, {
-      headers: this.headers(),
-      data,
-    });
+    const response = await this.fetch((headers) =>
+      this.request.post(`${API}${path}`, { headers, data })
+    );
     if (!response.ok()) {
       throw new Error(`POST ${path} -> ${response.status()} ${await response.text()}`);
     }

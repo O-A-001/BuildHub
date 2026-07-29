@@ -559,7 +559,14 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
   );
 
   return (
-    <form className="stack" onSubmit={submit} data-hydrated={hydrated ? "true" : "false"}>
+    <form
+      className="stack"
+      onSubmit={submit}
+      // Форма ду шарт дорад: React пайваст шудааст ВА луғатҳои иерархия бор
+      // шудаанд. Бе шарти дуюм `<select>` бо қимати ҳанӯз набуда дар options
+      // холӣ render мешавад ва санҷиши маҳаллӣ фиристоданро манъ мекунад.
+      data-hydrated={hydrated && hierarchy.ready ? "true" : "false"}
+    >
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
         {t("units.form.requiredHint")}
       </p>

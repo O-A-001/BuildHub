@@ -28,7 +28,7 @@ export default function SelectCompanyPage() {
         <Card title={t("auth.selectCompany")}>
           <div className="stack">
             {me.companies.length === 0 ? (
-              <div className="muted">Шумо дар ягон ширкат узвият надоред.</div>
+              <div className="muted">{t("auth.noCompanies")}</div>
             ) : (
               me.companies.map((c) => (
                 <div key={c.id} className="row" style={{ justifyContent: "space-between" }}>
@@ -36,7 +36,7 @@ export default function SelectCompanyPage() {
                     <strong>{c.name}</strong>
                     <div className="muted">{c.job_title || c.slug}</div>
                   </div>
-                  <Button onClick={() => choose(c.id)}>Интихоб</Button>
+                  <Button onClick={() => choose(c.id)}>{t("auth.chooseCompany")}</Button>
                 </div>
               ))
             )}
