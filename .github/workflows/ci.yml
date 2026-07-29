@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/**"]
+    # fix/** низ дохил аст: шохаҳои acceptance/hotfix бояд ПЕШ аз merge CI-и
+    # пурра гиранд — вагарна run танҳо пас аз merge пайдо мешавад ва хато дер
+    # ошкор мегардад (маҳз ҳамин ҳолат бо fix/phase-3-final-acceptance рух дод).
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
 
 concurrency:
