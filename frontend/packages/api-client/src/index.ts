@@ -747,6 +747,19 @@ export class ApiClient {
   cancelImport(id: UUID): Promise<ImportJob> {
     return this.post<ImportJob>(`/unit-imports/${id}/cancel/`);
   }
+
+  // --- realtime (WebSocket) -------------------------------------------------
+  /**
+   * Ticket-и якдафъаинаи WebSocket (TTL <= 60s, як бор истифода мешавад).
+   *
+   * ЧАРО: handshake-и WS сарлавҳаи `Authorization` намегирад ва эътимоднома
+   * ба query string меравад, ки nginx онро пурра log мекунад. Ба ҷои access
+   * JWT ин ticket-и сӯхтанӣ ба `?ticket=` гузошта мешавад — ихроҷи он ба log
+   * безарар аст. Пеш аз ҲАР пайваст ticket-и нав гирифта шавад.
+   */
+  createWsTicket(): Promise<{ ticket: string; expires_in: number }> {
+    return this.post<{ ticket: string; expires_in: number }>("/notifications/ws-ticket/");
+  }
 }
 
 // Типҳо ва factory-ҳои CRM аз ҳамин ҷо ҳам дастрасанд, то истеъмолкунанда

@@ -144,8 +144,8 @@ test.describe("crm dashboard", () => {
 
   test("opens the realtime channel from inside the CRM shell", async ({ authedPage }) => {
     // Қабати CRM `configureCrmRealtime` мекунад ва socket маҳз он ҷо кушода
-    // мешавад. Токен дар query меравад (handshake сарлавҳа қабул намекунад),
-    // бинобар ин ин ҷо ТАНҲО роҳ санҷида мешавад — ҳеҷ токен чоп намешавад.
+    // мешавад. Handshake бо ticket-и якдафъаина меравад (на бо access JWT) —
+    // JWT-и дарозумр набояд ҳеҷ гоҳ ба query ва access log-и nginx расад.
     const socketOpened = authedPage.waitForEvent("websocket", {
       predicate: (socket) => socket.url().includes("/ws/notifications/"),
       timeout: 20_000,
@@ -155,6 +155,9 @@ test.describe("crm dashboard", () => {
 
     const socket = await socketOpened;
     expect(socket.url()).toContain("/ws/notifications/");
+    // Муҳофизи регрессияи амниятӣ: handshake бояд бо ticket равад, на бо JWT.
+    expect(socket.url()).toContain("?ticket=");
+    expect(socket.url()).not.toContain("token=");
     // Барнома бе socket низ бояд кор кунад — саҳифа ҳамон тавр солим аст.
     await expectNoErrorState(authedPage);
   });

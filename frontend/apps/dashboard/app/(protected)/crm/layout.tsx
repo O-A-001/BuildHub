@@ -88,7 +88,7 @@ function useCrmShellStyles(): void {
 }
 
 export default function CrmLayout({ children }: { children: ReactNode }) {
-  const { hasPermission, accessToken } = useAuth();
+  const { hasPermission, accessToken, client } = useAuth();
   const { t } = useLocale();
   const pathname = usePathname();
   const navId = useId();
@@ -105,10 +105,22 @@ export default function CrmLayout({ children }: { children: ReactNode }) {
   // токен маҳз дар браузер дастрас аст, ва берун аз CRM ба он ниёз нест.
   // Ҳангоми баромадан танзимот бекор мешавад, то socket бо токени кӯҳна
   // дубора пайваст нашавад.
+  //
+  // Handshake бо ticket-и якдафъаина меравад (`getTicket`), на бо худи access
+  // JWT: query string ба access log-и nginx пурра меафтад ва токени дарозумр
+  // набояд ҳеҷ гоҳ ба он расад. Ticket пеш аз ҳар пайваст нав гирифта мешавад.
   useEffect(() => {
-    configureCrmRealtime({ getToken: () => accessToken() });
+    configureCrmRealtime({
+      getToken: () => accessToken(),
+      getTicket: async () => {
+        // Бе сессия дархост ҳам намеравад — realtime хомӯш мемонад.
+        if (accessToken() === null) return null;
+        const { ticket } = await client.createWsTicket();
+        return ticket;
+      },
+    });
     return () => configureCrmRealtime(null);
-  }, [accessToken]);
+  }, [accessToken, client]);
 
   // Баъди гузариш менюи мобилӣ бояд пӯшида шавад — вагарна мазмуни нав дар
   // зери менюи кушода мемонад ва корбар фикр мекунад, ки чизе нашуд.
