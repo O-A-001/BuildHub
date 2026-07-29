@@ -1,10 +1,10 @@
 # Phase 3 — Ҳисоботи API: CRM ва Reservations
 
 > Ҳуҷҷати маълумотномавии қарордодҳои API. Ҳамаи рақамҳо аз
-> `backend/openapi.yaml` (25 692 сатр, ки худи `spectacular` тавлид кардааст)
+> `backend/openapi.yaml` (25 596 сатр, ки худи `spectacular` тавлид кардааст)
 > ва аз коди `backend/apps/` шумурда шудаанд — на аз ёддошт.
 
-Шоха: `feat/phase-3-frontend-integration`
+Шоха: `fix/phase-3-final-acceptance`
 Санҷиши схема: `spectacular --validate` — **0 огоҳӣ / 0 хато** (нуқтаи оғоз 58 огоҳӣ буд).
 
 ---
@@ -16,6 +16,10 @@
 | `/api/v1/crm/**` | 89 | 114 |
 | `/api/v1/reservations/**` | 9 | 10 |
 | **Ҷамъ (Phase 3)** | **98** | **124** |
+| **Тамоми API (ҳамаи фазаҳо)** | **202** | **277** |
+
+Ба замми доменҳои CRM, Phase 3 як endpoint-и нави notifications овард:
+`POST /api/v1/notifications/ws-ticket/` (бахши 2.13).
 
 Дар тамоми API `DELETE`-и сахт вуҷуд надорад — ҳазф ҳамеша soft аст
 (`archive`/`restore` ё ҳолати хотимавӣ), мутобиқи қарордоди Phase 1-2.
@@ -171,11 +175,22 @@
 | `/api/v1/reservations/holds/` | POST | Soft hold-и concurrency-safe |
 | `/api/v1/reservations/{id}/` | GET | Detail (навсозии озод нест — танҳо action-ҳо) |
 | `/api/v1/reservations/{id}/confirm/` | POST | Тасдиқи банд |
-| `/api/v1/reservations/{id}/extend/` | POST | Дарозкунии мӯҳлат |
+| `/api/v1/reservations/{id}/extend/` | POST | Дарозкунии мӯҳлат (банди аллакай тасдиқшуда → 409 `reservation_already_confirmed`) |
 | `/api/v1/reservations/{id}/cancel/` | POST | Бекоркунӣ |
 | `/api/v1/reservations/{id}/release/` | POST | Озодкунии объект |
 | `/api/v1/reservations/{id}/allowed-actions/` | GET | Ҳолат + амалҳои иҷозатдодашуда |
 | `/api/v1/reservations/{id}/history/` | GET | Таърихи append-only |
+
+### 2.13 WS-ticket (notifications)
+
+| Endpoint | Методҳо | Таъинот |
+|----------|---------|---------|
+| `/api/v1/notifications/ws-ticket/` | POST | Ticket-и якдафъаинаи handshake-и WebSocket (схемаи `WsTicket`): TTL ≤ 60s, дар cache танҳо sha256-и ticket, consume-и атомӣ, истифодаи такрорӣ → 403 |
+
+Сабаб: токени access дар `?token=`-и handshake ба nginx access log ихроҷ
+мешуд (исботшуда). Fallback-и `?token=` deprecated аст ва танҳо то
+муҳоҷирати пурраи клиентҳо мемонад; тафсилот дар
+`PHASE_3_SECURITY_REPORT_TJ.md` (бахши 2а).
 
 ---
 
@@ -220,7 +235,7 @@
 | `reservation_expired` | 409 | reservations |
 | `reservation_conflict` | 409 | reservations |
 | `reservation_not_active` | 409 | reservations |
-| `reservation_already_confirmed` | 409 | reservations |
+| `reservation_already_confirmed` | 409 | reservations — аз `extend_hold` (`services.py:943`): дароз кардани банди тасдиқшуда; худи `confirm`-и такрорӣ идемпотент 200 медиҳад (тести дуҷониба: `test_reservations_confirm_code.py`) |
 | `invalid_hold_duration` | 400 | reservations |
 
 Аз Phase-ҳои пешина мерос: `duplicate_contact` (409),
@@ -302,10 +317,13 @@ append-only (`_CRMHistoryModel`) render мешаванд, бинобар ин ш
 
 ## 5. Тасдиқи ниҳоӣ
 
-Гейтҳои воқеан давондашуда: backend 1698 тест сабз; mypy тоза (245 файл);
-ruff тоза; `makemigrations --check` тоза; PostgreSQL suite дар CI сабз
-(baseline `632efaa`); E2E: 58/58 сенарияи CRM бар зидди stack-и зинда, ду
-иҷрои пайдарпай.
+Гейтҳои воқеан давондашуда: backend 1717 тест сабз (SQLite ВА PostgreSQL,
+coverage 91%, 0 skip); mypy тоза (246 файл); ruff тоза;
+`makemigrations --check` тоза; OpenAPI 0 огоҳӣ (202 path / 277 амалиёт);
+E2E: Playwright пурра 103/103 (аз он 75 тести CRM), CRM-и пурра бо CPU 20×
+— 75/75, 0 flaky.
 
-- ID-и run-и ниҳоии CI: 30362715176 (sha 9f128f3, 6/6 success)
-- Натиҷаи throttled/production-smoke: throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай
+- ID-и run-и охирини CI дар шоха: 30362715176 (sha 9f128f3, 6/6 success)
+- Натиҷаи throttled/production-smoke: CRM 75/75 бо CPU 20× (48.1m, 0 flaky);
+  smoke PASS — 68 қадам, ду иҷрои пайдарпай (8081) + PASS дар муҳити
+  production-like (8091)

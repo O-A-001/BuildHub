@@ -8,9 +8,9 @@
 (матритсаи 3A–3R) ва roadmap-и меъморӣ
 (`archi/12-roadmap/phase-3-crm.md`) гирифта шудааст.
 
-Ду қимат то тасдиқи run-и ниҳоии CI кушода мемонанд ва дар банди
-«Тасдиқи ниҳоӣ» дақиқ ишора шудаанд — ба ғайр аз онҳо ҳеҷ банди
-номаълум нест.
+Се қимат то merge ба `main` кушода мемонанд ва дар банди «Тасдиқи ниҳоӣ»
+дақиқ ишора шудаанд (MAIN_SHA / MAIN_RUN / TAG) — ба ғайр аз онҳо ҳеҷ
+банди номаълум нест.
 
 ## Хулосаи ҳолат
 
@@ -30,24 +30,28 @@
 
 ```
 Backend
-  pytest                       1698 тест сабз
-  mypy apps                    Success, 245 файл (блоккунанда)
+  pytest                       1717 тест сабз (coverage 91%, 0 skip)
+  mypy apps                    Success, 246 файл (блоккунанда)
   ruff check / format          тоза
   makemigrations --check       No changes detected
   spectacular --validate       exit 0 — 0 огоҳӣ / 0 хато (буд: 58 огоҳӣ)
-  PostgreSQL suite             сабз дар CI (632efaa)
+  PostgreSQL suite             ҳамон 1717 тест сабз дар PostgreSQL-и воқеӣ
+  pip-audit                    0 CVE
 
 Frontend
   build                        71 route (42 статикӣ, 29 динамикӣ), аз он 36 route-и CRM
-  component-тестҳо             1147 тест дар 65 файл
-  тестҳои пакетҳо              95 тест
+  component-тестҳо             1153 тест дар 68 файл
+  тестҳои пакетҳо              95 тест (api-client 49 + i18n 46)
   typecheck                    0 хато
   lint                         0 хато / 0 огоҳӣ
-  i18n                         2029 калид × tg/ru/en (parity мустақилона тасдиқшуда)
+  npm audit (prod, high)       0
+  i18n                         2030 калиди crm.* × tg/ru/en (ҷамъ 2441 дар як забон)
 
 E2E
-  58 сенарияи CRM бар зидди stack-и ЗИНДА — 58/58, ду иҷрои пайдарпай
-  15 файли spec дар frontend/e2e/crm/
+  Playwright пурра: 103 тест / 29 файл — 103 passed (checker: 0 failed/flaky/skipped)
+  e2e/crm: 75 тест / 17 файл (seed-contract 5, ui-acceptance 12); @slow-ci: 13
+  CRM пурра бо CPU 20×: 75/75 (48.1m), 0 flaky, 0 retry
+  phase3-smoke.ps1: PASS ×2 — 68 қадам (8081); PASS дар prod-like (8091)
 ```
 
 ## Матритсаи талабот — Backend
@@ -73,8 +77,8 @@ E2E
 
 | # | Талабот | Ҳолат | Далел |
 |---|---------|-------|-------|
-| 3O | Frontend: route-ҳои CRM + i18n-и се забон | **PASS** | 36 route-и CRM дар `app/(protected)/crm/**` (аз repo ҳисобшуда: 36 `page.tsx`); build: 71 route умумӣ (42 статикӣ, 29 динамикӣ); i18n 2029 калид × tg/ru/en; ҳеҷ mock, ҳеҷ fetch-и мустақим, ҳеҷ enum-и хом, ҳеҷ матни сахткодшуда |
-| 3P | Тестҳо: backend · PostgreSQL · component · E2E | **PASS** | 1698 тести backend; PostgreSQL suite сабз дар CI (`632efaa`); 1147 тести component (65 файл) + 95 тести пакет; 58/58 E2E бар stack-и зинда, ду иҷрои пайдарпай (15 файли spec дар `frontend/e2e/crm/`) |
+| 3O | Frontend: route-ҳои CRM + i18n-и се забон | **PASS** | 36 route-и CRM дар `app/(protected)/crm/**` (аз repo ҳисобшуда: 36 `page.tsx`); build: 71 route умумӣ (42 статикӣ, 29 динамикӣ); i18n 2030 калиди `crm.*` × tg/ru/en (ҷамъ 2441 дар як забон); ҳеҷ mock, ҳеҷ fetch-и мустақим, ҳеҷ enum-и хом, ҳеҷ матни сахткодшуда |
+| 3P | Тестҳо: backend · PostgreSQL · component · E2E | **PASS** | 1717 тести backend (coverage 91%, 0 skip) сабз дар SQLite ВА PostgreSQL; 1153 тести component (68 файл) + 95 тести пакет; Playwright пурра 103/103 (29 файл); e2e/crm 75 тест (17 файл), бо CPU 20× — 75/75, 0 flaky |
 | 3Q | OpenAPI бе огоҳӣ | **PASS** | `spectacular --validate` — 0 огоҳӣ / 0 хато (буд 58 огоҳӣ): `ENUM_NAME_OVERRIDES` бо 22 номи маънодор (`config/settings/base.py`, сатри 492), `AllowedActionItem` муттаҳид, 4 type hint ислоҳ, 5 параметри audit-events ҳуҷҷатнок (commit `148f03c`) |
 | 3R | Docker · smoke · CI | **PASS** | `infrastructure/scripts/phase3-smoke.ps1`; CI 6 job: `backend`, `backend-tests-postgres`, `frontend`, `frontend-e2e`, `production-smoke`, `docker-build` (`.github/workflows/ci.yml`, сатрҳои 13/45/58/87/165/233); ба `frontend-e2e` қадами `seed_sales_crm --demo` илова шуд (сатри 118) — бе он 15 spec-и CRM хомӯшона мегузаштанд |
 
@@ -107,15 +111,18 @@ E2E
 | Telephony / CTI | future; ҳоло сабти дастии занг | `CRMActivity` |
 | Custom-field builder-и no-code | future | — |
 
-## Тасдиқи ниҳоӣ — ду қимати интизорӣ
+## Тасдиқи ниҳоӣ
 
-Ҳамаи гейтҳои маҳаллӣ сабзанд. Ду қимат пас аз иҷрои run-и ниҳоии CI дар
-шохаи `feat/phase-3-frontend-integration` ворид мешаванд:
+Ҳамаи гейтҳо сабзанд; ду қимати пештар интизорӣ пур шудаанд. Се қимати
+боқимонда пас аз merge ба `main` ворид мешаванд:
 
 | Қимат | Ҳолат |
 |-------|-------|
-| ID-и run-и ниҳоии CI (6/6) | 30362715176 (sha 9f128f3, 6/6 success) |
-| Натиҷаи throttled/smoke | throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай |
+| ID-и run-и охирини CI дар шоха (6/6) | 30362715176 (sha 9f128f3, 6/6 success) |
+| Натиҷаи throttled/smoke | CRM пурра бо CPU 20×: 75/75 (48.1m, 0 flaky); smoke PASS — 68 қадам, ду иҷрои пайдарпай (8081) + PASS дар prod-like (8091) |
+| SHA-и merge дар main | (пас аз merge ба main ворид мешавад: MAIN_SHA) |
+| Run-и CI дар main (6/6) | (пас аз merge ба main ворид мешавад: MAIN_RUN) |
+| Tag-и фаза | (пас аз merge ба main ворид мешавад: TAG) |
 
 ## Хулоса
 

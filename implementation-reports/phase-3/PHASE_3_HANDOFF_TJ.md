@@ -4,16 +4,20 @@
 
 | | |
 |---|---|
-| Шоха | `feat/phase-3-frontend-integration` (аз `feat/phase-3-sales-crm`, ки дар `632efaa` CI 6/6 дошт) |
-| Commit-ҳо то ҳол | `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM) → `0cf891b` (E2E 58/58 + ҳисоботҳо) → `9f128f3` (ислоҳи CI: TZ ва presigned) |
-| Backend | **1698 тест сабз**; mypy тоза (245 файл); ruff тоза; makemigrations тоза; OpenAPI 0 огоҳӣ / 0 хато |
-| PostgreSQL | suite сабз дар CI (`632efaa`) |
-| Frontend | 36 route-и CRM (build: 71 route умумӣ); 1147 тести component (65 файл); 95 тести пакет; typecheck 0; lint 0/0 |
-| i18n | 2029 калид × tg/ru/en, parity мустақилона тасдиқшуда |
-| E2E | 58/58 сенарияи CRM бар stack-и ЗИНДА — ду иҷрои пайдарпай |
-| CI | 6 job; ба `frontend-e2e` қадами `seed_sales_crm --demo` илова шуд |
-| Run-и ниҳоии CI | 30362715176 (sha 9f128f3, 6/6 success) |
-| Throttled/smoke | throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай |
+| Шоха | `fix/phase-3-final-acceptance` (аз merge-и `a33cd10`; таърихи пешина: `feat/phase-3-sales-crm` → `feat/phase-3-frontend-integration`) |
+| Commit-ҳо то ҳол | `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM) → `0cf891b` (E2E + ҳисоботҳо) → `9f128f3` (ислоҳи CI: TZ ва presigned) → `a33cd10` (merge) → мавҷи acceptance-и ниҳоӣ |
+| Backend | **1717 тест сабз** (SQLite ВА PostgreSQL), coverage 91%, 0 skip; mypy тоза (246 файл); ruff тоза; makemigrations тоза; OpenAPI 0 огоҳӣ / 0 хато; pip-audit 0 CVE |
+| PostgreSQL | ҳамон 1717 тест дар PostgreSQL-и воқеӣ низ сабз |
+| Frontend | 36 route-и CRM (build: 71 route умумӣ); 1153 тести component (68 файл); 95 тести пакет (api-client 49 + i18n 46); typecheck 0; lint 0/0; npm audit (prod, high) 0 |
+| i18n | 2030 калиди `crm.*` × tg/ru/en (ҷамъ 2441 дар як забон бо мероси Phase 1–2), 20 namespace; parity мустақилона тасдиқшуда |
+| E2E | Playwright пурра: 103/103 (29 файл, checker 0 failed/flaky/skipped); аз он e2e/crm 75 тест (17 файл, аз ҷумла seed-contract 5 ва ui-acceptance 12) |
+| WS-ticket | ихроҷи JWT дар nginx access log исбот шуда буд → `POST /api/v1/notifications/ws-ticket/`: ticket-и якдафъаина (TTL≤60s, sha256 дар cache, consume-и атомӣ, reuse→403 зинда исботшуда); fallback-и `?token=` deprecated |
+| CI | 6 job + hardening: Playwright ҳатмӣ, verify-required-scripts, seed-contract preflight, check-playwright-results, қадами @slow-ci (CPU 20×), phase3-smoke дар production-smoke (тафсилот: `PHASE_3_CI_REPORT_TJ.md`) |
+| Run-и ниҳоии CI (шоха) | 30362715176 (sha 9f128f3, 6/6 success) |
+| Throttled/smoke | CRM пурра бо CPU 20×: 75/75 (48.1m, 0 flaky, 0 retry); smoke PASS — 68 қадам, ду иҷрои пайдарпай (8081); prod-like 8091 низ PASS — 68 қадам |
+| SHA-и main | (пас аз merge ба main ворид мешавад: MAIN_SHA) |
+| Run-и CI дар main | (пас аз merge ба main ворид мешавад: MAIN_RUN) |
+| Tag | (пас аз merge ба main ворид мешавад: TAG) |
 
 ## Чӣ тайёр аст
 
@@ -44,9 +48,12 @@ pipeline, activities, showings, reservations, calendar, matching
 
 ### E2E ва smoke
 
-15 файли spec дар `frontend/e2e/crm/` (58 сенария) + ёридиҳандаҳо дар
-`frontend/e2e/support/crm.ts`. Smoke-и фаза:
-`infrastructure/scripts/phase3-smoke.ps1` (UTF-8 BOM).
+17 файли spec дар `frontend/e2e/crm/` (75 тест, аз ҷумла `seed-contract`
+5 ва `ui-acceptance` 12) + ёридиҳандаҳо дар `frontend/e2e/support/crm.ts`;
+маҷмӯаи пурраи Playwright — 103 тест дар 29 файл. 13 тести вазнин бо тамғаи
+`@slow-ci` дар CI бо `E2E_CPU_THROTTLE=20` ҷудогона иҷро мешаванд.
+Smoke-и фаза: `infrastructure/scripts/phase3-smoke.ps1` (UTF-8 BOM,
+68 қадам; cleanup-и кафолатнок бо маркери run ва `-CleanupOnly`).
 
 ## Камбудиҳои воқеии ёфта ва басташуда (бо муҳофизи регрессия)
 
@@ -112,16 +119,19 @@ powershell -ExecutionPolicy Bypass -File infrastructure/scripts/phase3-smoke.ps1
    дастрас, `THROTTLE_LOGIN` дар dev `200/min` (дар production `10/min`),
    файлҳои `.ps1` бо UTF-8 BOM
    ([`../PHASE_1_2_FINAL_HANDOFF_TJ.md`](../PHASE_1_2_FINAL_HANDOFF_TJ.md)).
-5. **Коди мурда:** `ErrorCode.RESERVATION_ALREADY_CONFIRMED`
-   (`backend/apps/common/api/errors.py:116`) ҳеҷ ҷо партофта намешавад —
-   `confirm_reservation` банди аллакай тасдиқшударо ҚАСДАН идемпотентона
-   (200, бе тағйири `row_version`) бармегардонад. Код барои мутобиқати
-   реестр нигоҳ дошта шудааст; ҳангоми тозакунии оянда ё нест карда шавад,
-   ё истифода гардад.
-6. **Пас аз иҷрои нокоми аввалини smoke** дар базаи demo якчанд сатри
-   тестӣ монданд («Тест… Смоук», 1 lead, 1 deal, 2 interest). Ба ҳеҷ тест
-   халал намерасонанд (телефонҳо беназиранд); барои базаи комилан тоза
-   `seed_sales_crm --demo`-ро аз нав давондан кифоя аст.
+5. **`ErrorCode.RESERVATION_ALREADY_CONFIRMED` коди мурда НЕСТ** (банди
+   пешинаи «коди мурда» ислоҳ шуд): он аз `extend_hold` партофта мешавад
+   (`backend/apps/reservations/services.py:943`, HTTP 409) — дароз кардани
+   банди аллакай тасдиқшуда хатои возеҳ медиҳад. `confirm_reservation`
+   бошад, банди тасдиқшударо ҚАСДАН идемпотентона (200, бе тағйири
+   `row_version`) бармегардонад. Ҳар ду тарафи қарордод бо тести дуҷониба
+   мустаҳкам аст: `backend/tests/test_reservations_confirm_code.py`
+   (confirm-и такрорӣ → 200; extend-и банди тасдиқшуда → 409).
+6. **Боқимондаи маълумоти smoke дигар нест:** cleanup акнун кафолатнок аст
+   — ҳар иҷро маркери беназири run мегирад, тозакунӣ дар `try/finally`
+   меистад ва бо `-CleanupOnly` дастӣ ҳам даъват мешавад. Ин зинда исбот
+   шуд: `-FailAfterStep 20` → exit 1 + cleanup-и пурра, 0 сатри боқимонда.
+   Боқимондаҳои кӯҳнаи иҷроҳои пешина аз базаи demo тоза карда шудаанд.
 
 ## Қадамҳои тавсияшаванда
 

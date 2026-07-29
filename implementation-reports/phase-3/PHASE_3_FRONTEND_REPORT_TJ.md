@@ -1,8 +1,8 @@
 # Phase 3 — Ҳисоботи frontend (Sales CRM)
 
-**Сана:** 2026-07-28
-**Шоха:** `feat/phase-3-frontend-integration` (аз `feat/phase-3-sales-crm`, ки дар `632efaa` CI 6/6 дошт)
-**Commit-ҳо:** `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names дар API) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM); commit-и ниҳоии E2E дар пеш.
+**Сана:** 2026-07-29 (нав шуда дар acceptance-и ниҳоӣ)
+**Шоха:** `fix/phase-3-final-acceptance` (таърихи пешина: `feat/phase-3-sales-crm` → `feat/phase-3-frontend-integration`)
+**Commit-ҳо:** `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names дар API) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM) → `0cf891b` (E2E) → `9f128f3` (ислоҳи CI) → `a33cd10` (merge).
 
 Ҳамаи рақамҳои ин ҳисобот ё аз гейтҳои воқеан давондашуда, ё бевосита аз
 шумориши repo гирифта шудаанд.
@@ -17,10 +17,10 @@
 | Build-и умумии dashboard | **71 route** — 42 static, 29 динамикӣ | `npm run build` |
 | Typecheck | **0 хато** (ҳар 4 app) | `npm run typecheck` |
 | Lint | **0 warning / 0 error** | `npm run lint` |
-| i18n | **2029 калид × tg/ru/en**, parity мустақилона тасдиқшуда | `packages/i18n/src/crm/__tests__/parity.test.ts` |
-| Тестҳои component | **1147** (65 файл) | `npm run test:components` |
-| Тестҳои пакет | **95** | `npm run test` |
-| E2E | **58/58** бар зидди stack-и зинда, ду иҷрои пайдарпай | `npx playwright test e2e/crm` |
+| i18n | **2030 калиди `crm.*` × tg/ru/en** (ҷамъ 2441 дар як забон), parity мустақилона тасдиқшуда | `packages/i18n/src/crm/__tests__/parity.test.ts` |
+| Тестҳои component | **1153** (68 файл) | `npm run test:components` |
+| Тестҳои пакет | **95** (api-client 49 + i18n 46) | `npm run test` |
+| E2E | **75/75** тести CRM (17 файл) бар зидди stack-и зинда; бо CPU 20× — 0 flaky; Playwright пурра 103/103 | `npx playwright test e2e/crm` |
 
 Дар кодбазаи CRM: ҳеҷ mock-и компонент, ҳеҷ `fetch`-и мустақим (танҳо
 `@buildhub/api-client`), ҳеҷ enum-и хом дар UI, ҳеҷ матни сахткодшуда.
@@ -187,7 +187,8 @@ backend), `CrmPermissionGuard` (пинҳонкунӣ аз рӯи иҷозат),
 
 ## 7. i18n
 
-* **2029 калид × се забон (tg/ru/en)** дар 20 namespace-и
+* **2030 калиди `crm.*` × се забон (tg/ru/en)** (ҷамъ бо мероси Phase 1–2 —
+  2441 калид дар як забон) дар 20 namespace-и
   `packages/i18n/src/crm` (`common`, `navigation`, `errors`, `validation`,
   `permissions`, `contacts`, `leads`, `opportunities`, `pipeline`,
   `matching`, `activities`, `showings`, `reservations`, `analytics`,
@@ -209,7 +210,9 @@ backend), `CrmPermissionGuard` (пинҳонкунӣ аз рӯи иҷозат),
 
 * Суроғаи WebSocket аз суроғаи API ҳисоб карда мешавад;
 * аутентификатсия бо назардошти он, ки браузер ҳангоми handshake сарлавҳа
-  фиристода наметавонад;
+  фиристода наметавонад — акнун бо **ws-ticket-и якдафъаина**
+  (`POST /api/v1/notifications/ws-ticket/`, `?ticket=` дар handshake), на бо
+  токени access дар query; тафсилот дар `PHASE_3_SECURITY_REPORT_TJ.md` §2а;
 * қатъи пайваст UI-ро намешиканад — маълумот аз хониши оддӣ меояд;
 * рафтор бо тести component (`DashboardEvents.realtime.test.tsx`) ва
   сенарияи E2E-и dashboard санҷида шудааст.
@@ -236,10 +239,13 @@ backend), `CrmPermissionGuard` (пинҳонкунӣ аз рӯи иҷозат),
 
 6 job дар `.github/workflows/ci.yml`: `backend`, `backend-tests-postgres`,
 `frontend`, `frontend-e2e`, `production-smoke`, `docker-build`. Ба
-`frontend-e2e` қадами `seed_sales_crm --demo` илова шуд — бе он 15 spec-и
-CRM бе маълумот хомӯшона мегузаштанд.
+`frontend-e2e` қадами `seed_sales_crm --demo` илова шуд — бе он spec-ҳои
+CRM (он лаҳза 15 файл) бе маълумот хомӯшона мегузаштанд. Дар мавҷи
+acceptance-и ниҳоӣ гейтҳои frontend боз ҳам сахт шуданд (Playwright ҳатмӣ,
+verify-required-scripts, check-playwright-results, @slow-ci — тафсилот:
+`PHASE_3_CI_REPORT_TJ.md`).
 
-ID-и run-и ниҳоии сабзи CI дар ин шоха
+ID-и run-и охирини сабзи CI дар шоха:
 30362715176 (sha 9f128f3, 6/6 success).
 
 ---
@@ -250,6 +256,6 @@ Frontend-и Sales CRM аз рӯи меъёрҳои Phase 3 ПУРРА аст: 36
 ҷудо (types / api-client / i18n / features), реестри ягонаи навигатсия бо
 иҷозатҳои аз backend гирифташуда, қарордоди устувори локатор, се забон бо
 parity-и мустаҳкам, realtime-и best-effort ва гейтҳои сабз
-(typecheck 0, lint 0/0, build 71 route). Далели рафтории он — 1147 тести
-component ва 58 сенарияи E2E бар зидди stack-и зинда — дар
+(typecheck 0, lint 0/0, build 71 route). Далели рафтории он — 1153 тести
+component ва 75 тести E2E-и CRM бар зидди stack-и зинда — дар
 `PHASE_3_TEST_REPORT_TJ.md` оварда шудааст.
