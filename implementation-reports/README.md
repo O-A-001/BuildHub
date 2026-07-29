@@ -3,7 +3,8 @@
 ## Манбаи асосии ҳақиқат
 
 ```
-PHASE_1_2_FINAL_SUMMARY_TJ.md
+Phase 1–2:  PHASE_1_2_FINAL_SUMMARY_TJ.md
+Phase 3:    phase-3/PHASE_3_REQUIREMENTS_MATRIX_TJ.md + phase-3/PHASE_3_HANDOFF_TJ.md
 ```
 
 Агар ду ҳуҷҷат бо ҳам мухолиф бошанд, [ҳисоботи
@@ -14,11 +15,16 @@ PHASE_1_2_FINAL_SUMMARY_TJ.md
 ```
 Phase 1:     CLOSED
 Phase 2:     CLOSED
-Phase 3:     оғоз нашудааст
+Phase 3:     CLOSED
 
-Main SHA:    8c9ce36afc50b3df2aad097d3c73cdb2d607493f
-CI run:      30199109063 — 6/6 PASS
-Tag:         phase-2-property-inventory-complete → 8c9ce36
+Phase 3 main SHA:  27a228dce8e186a2bf381dc80579fe31932f684f
+Phase 3 CI run:    30455208842 — 6/6 PASS
+Phase 3 tag:       phase-3-sales-crm-complete → 27a228d
+Ҳисоботҳои Phase 3: [phase-3/README.md](./phase-3/README.md)
+
+Phase 2 main SHA:  8c9ce36afc50b3df2aad097d3c73cdb2d607493f
+Phase 2 CI run:    30199109063 — 6/6 PASS
+Phase 2 tag:       phase-2-property-inventory-complete → 8c9ce36
 ```
 
 ## Ҳисоботҳои canonical

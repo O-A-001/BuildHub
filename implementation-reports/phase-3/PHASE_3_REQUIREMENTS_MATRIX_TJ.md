@@ -120,9 +120,9 @@ E2E
 |-------|-------|
 | ID-и run-и охирини CI дар шоха (6/6) | 30362715176 (sha 9f128f3, 6/6 success) |
 | Натиҷаи throttled/smoke | CRM пурра бо CPU 20×: 75/75 (48.1m, 0 flaky); smoke PASS — 68 қадам, ду иҷрои пайдарпай (8081) + PASS дар prod-like (8091) |
-| SHA-и merge дар main | (пас аз merge ба main ворид мешавад: MAIN_SHA) |
-| Run-и CI дар main (6/6) | (пас аз merge ба main ворид мешавад: MAIN_RUN) |
-| Tag-и фаза | (пас аз merge ба main ворид мешавад: TAG) |
+| SHA-и merge дар main | 27a228d (merge: complete BuildHub Phase 3 sales CRM) |
+| Run-и CI дар main (6/6) | 30455208842 (6/6 success) |
+| Tag-и фаза | phase-3-sales-crm-complete |
 
 ## Хулоса
 

@@ -10,7 +10,7 @@
 | Baseline-и сабз | `632efaa` — 6/6 success (шохаи `feat/phase-3-sales-crm`) |
 | Commit-ҳои шоха | `d9cf3ba` (foundation) → `c4e6500` (realtime) → `48fe8a3` (display names) → `148f03c` (OpenAPI 0) → `7cfe73d` (frontend-и пурраи CRM) → `0cf891b` → `9f128f3` → `a33cd10` (merge) → мавҷи acceptance-и ниҳоӣ |
 | Run-и охирини шоха | 30362715176 (sha 9f128f3, 6/6 success) |
-| Run-и CI дар main | (пас аз merge ба main ворид мешавад: MAIN_RUN) |
+| Run-и CI дар main | 30455208842 (6/6 success) |
 
 ## Job-ҳо — ҳамон 6, ҳама блоккунанда
 

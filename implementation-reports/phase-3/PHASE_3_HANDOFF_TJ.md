@@ -15,9 +15,9 @@
 | CI | 6 job + hardening: Playwright ҳатмӣ, verify-required-scripts, seed-contract preflight, check-playwright-results, қадами @slow-ci (CPU 20×), phase3-smoke дар production-smoke (тафсилот: `PHASE_3_CI_REPORT_TJ.md`) |
 | Run-и ниҳоии CI (шоха) | 30362715176 (sha 9f128f3, 6/6 success) |
 | Throttled/smoke | CRM пурра бо CPU 20×: 75/75 (48.1m, 0 flaky, 0 retry); smoke PASS — 68 қадам, ду иҷрои пайдарпай (8081); prod-like 8091 низ PASS — 68 қадам |
-| SHA-и main | (пас аз merge ба main ворид мешавад: MAIN_SHA) |
-| Run-и CI дар main | (пас аз merge ба main ворид мешавад: MAIN_RUN) |
-| Tag | (пас аз merge ба main ворид мешавад: TAG) |
+| SHA-и main | 27a228d (merge: complete BuildHub Phase 3 sales CRM) |
+| Run-и CI дар main | 30455208842 (6/6 success) |
+| Tag | phase-3-sales-crm-complete |
 
 ## Чӣ тайёр аст
 

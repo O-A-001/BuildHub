@@ -26,9 +26,9 @@ CI run:      30362715176 (sha 9f128f3, 6/6 success) — охирин run-и шо
              component 1153 (68 файл); пакетҳо 95; Playwright пурра 103/103
 Smoke:       CRM пурра бо CPU 20×: 75/75 (48.1m, 0 flaky, 0 retry);
              smoke PASS — 68 қадам, ду иҷрои пайдарпай (8081 ва 8091)
-Main SHA:    (пас аз merge ба main ворид мешавад: MAIN_SHA)
-Main run:    (пас аз merge ба main ворид мешавад: MAIN_RUN)
-Tag:         (пас аз merge ба main ворид мешавад: TAG)
+Main SHA:    27a228d (merge: complete BuildHub Phase 3 sales CRM)
+Main run:    30455208842 (6/6 success)
+Tag:         phase-3-sales-crm-complete
 ```
 
 ## Ҳисоботҳои ҷорӣ (canonical)
@@ -56,10 +56,9 @@ Tag:         (пас аз merge ба main ворид мешавад: TAG)
 
 ## Қоидаи навсозӣ
 
-1. Пас аз merge ба `main` се ҷойгузини «(пас аз merge ба main ворид
-   мешавад: MAIN_SHA / MAIN_RUN / TAG)» дар ҳамин файл, дар матритса ва
-   дар handoff бо ҳамон як қимат пур карда шаванд.
-2. Пас аз merge ба `main` ҳолати расмӣ дар
-   [`../README.md`](../README.md) нав шавад (Phase 3 → CLOSED).
+1. Се ҷойгузини MAIN_SHA / MAIN_RUN / TAG пур карда шуданд (27a228d /
+   30455208842 / phase-3-sales-crm-complete) — ИҶРО ШУД.
+2. Ҳолати расмӣ дар [`../README.md`](../README.md) нав шуд
+   (Phase 3 → CLOSED) — ИҶРО ШУД.
 3. Ҳисоботҳои таърихии ин папка ҳеҷ гоҳ таҳрир нашаванд — онҳо сабти
    таърихи расидан ба ҳолати ҷорӣ мебошанд.
