@@ -135,7 +135,8 @@ test.describe("crm leads", () => {
     await expect(assignment.getByText(member.user.id)).toHaveCount(0);
   });
 
-  test("qualifies a contacted lead through the server-provided transition list", async ({
+  // @slow-ci: гузариши lead аз рӯи рӯйхати гузаришҳои сервер.
+  test("qualifies a contacted lead through the server-provided transition list @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {
@@ -174,7 +175,8 @@ test.describe("crm leads", () => {
     await expect(crmAction(authedPage, "convert")).toBeVisible();
   });
 
-  test("converts a qualified lead into a deal and opens the new deal", async ({
+  // @slow-ci: convert -> навигатсия ба deal-и нав — ҳассос ба таъхири RSC.
+  test("converts a qualified lead into a deal and opens the new deal @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

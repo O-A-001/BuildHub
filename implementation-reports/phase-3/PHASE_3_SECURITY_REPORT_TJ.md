@@ -1,6 +1,7 @@
 # Phase 3 — Ҳисоботи амният (Sales CRM)
 
-Шоха: `feat/phase-3-frontend-integration` · HEAD `7cfe73d`
+Шоха: `fix/phase-3-final-acceptance` (таърихи пешина:
+`feat/phase-3-sales-crm` → `feat/phase-3-frontend-integration`)
 Ҳамаи бандҳо ба коди воқеӣ, тестҳои воқеан давондашуда ё гейти CI такя
 мекунанд; ҳеҷ банде «бояд чунин бошад» нест.
 
@@ -16,6 +17,8 @@
 | Замимаҳо (MinIO presigned) | **PASS** — файли хусусӣ, URL-и имзошудаи кӯтоҳумр |
 | Нигоҳдории токен | **PASS** — мероси Phase 1+2: access танҳо дар хотира |
 | WebSocket auth | **PASS** — 4401 бе корбар, 4403 бе узвияти фаъол |
+| WebSocket: токен дар URL | **PASS** — ихроҷи исботшуда бо ws-ticket-и якдафъаина баста шуд (бахши 2а) |
+| Вобастагиҳо | **PASS** — pip-audit 0 CVE; npm audit (prod, high) 0 |
 
 ## 1. Изолятсияи tenant
 
@@ -55,6 +58,34 @@ Membership.objects.filter(
 Гурӯҳҳо per-user ва per-company мебошанд (`company.<id>`), бинобар ин рӯйдоди
 як ширкат ба ширкати дигар намерасад. Клиенти realtime ба токени сессия васл
 шудааст (commit `c4e6500`), на ба токени дар storage нигоҳдошта.
+
+## 2а. WebSocket: ихроҷи токен ва ws-ticket
+
+Ин камбудӣ дар acceptance-и ниҳоӣ (G9 дар
+[`PHASE_3_FINAL_ACCEPTANCE_DISCOVERY_TJ.md`](./PHASE_3_FINAL_ACCEPTANCE_DISCOVERY_TJ.md))
+на назариявӣ, балки БО ДАЛЕЛ ёфт шуд: handshake-и WS токени access-ро дар
+query string (`?token=`) мебурд ва
+аудити зинда нишон дод, ки **JWT айнан дар nginx access log сабт мешавад**
+(nginx `$request`-ро пурра менависад). Яъне токени зиндаи корбар дар файли
+log мемонд — бо ҳамаи оқибатҳояш (backup-и log, log shipping, дастрасии
+admin-и infra).
+
+Ҳалли татбиқшуда — **ticket-и якдафъаинаи кӯтоҳумр** ба ҷои токен:
+
+| Унсур | Татбиқ |
+|-------|--------|
+| Гирифтани ticket | endpoint-и нави `POST /api/v1/notifications/ws-ticket/` (бо auth-и муқаррарии session/JWT, схемаи `WsTicket` дар OpenAPI) |
+| Умр | TTL ≤ 60 сония |
+| Нигоҳдорӣ | дар cache танҳо **sha256**-и ticket меистад — худи қимат ҳеҷ ҷо сабт намешавад |
+| Якдафъаинагӣ | consume-и атомӣ; истифодаи такрорӣ → **403** (дар stack-и зинда исбот шуд) |
+| Ихроҷ ба log | ticket дар query ҳаст, вале якдафъаина ва ≤60s зинда — қимати логшуда барои ҳамлакунанда мурдааст |
+| Fallback | `?token=` deprecated ва танҳо то муҳоҷирати пурраи клиентҳо нигоҳ дошта мешавад; баъд аз он хориҷ карда шавад |
+| Клиентҳо | frontend (`useCrmRealtime`) ва `phase3-smoke.ps1` ПУРРА ба ticket гузаштанд |
+| Муҳофизи регрессия | санҷиш дар `frontend/e2e/crm/dashboard.spec.ts`: URL-и handshake `?ticket=` дорад ва `token=` НАДОРАД — бозгашти тасодуфӣ ба токен тестро месӯзонад |
+
+Иловагӣ: smoke ҳангоми пайвастшавӣ ба WS сарлавҳаи `Origin` мефиристад —
+`AllowedHostsOriginValidator` дар production пайвасти бе Origin-ро рад
+мекунад, ва ин ҳам дар муҳити production-like санҷида шуд.
 
 ## 3. RBAC ва иҷозатҳо
 
@@ -140,8 +171,9 @@ Phase 3 илова нашудааст ва ҳеҷ компоненти CRM то�
 
 ## Ҳукм
 
-Ҳашт соҳаи санҷидашуда — ҳама PASS дар сатҳи код + тест; изолятсияи tenant ва
-занҷири пурраи фурӯш илова бар ин дар stack-и ЗИНДА тавассути
-`phase3-smoke.ps1` санҷида мешавад. Натиҷаи иҷрои ниҳоии он дар
-`PHASE_3_PRODUCTION_REPORT_TJ.md` сабт мешавад
-throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай.
+Даҳ соҳаи санҷидашуда — ҳама PASS дар сатҳи код + тест; изолятсияи tenant,
+ws-ticket ва занҷири пурраи фурӯш илова бар ин дар stack-и ЗИНДА тавассути
+`phase3-smoke.ps1` санҷида мешаванд. Натиҷаи иҷрои ниҳоӣ (тафсилот дар
+`PHASE_3_PRODUCTION_REPORT_TJ.md`): CRM пурра бо CPU 20× — 75/75 (48.1m,
+0 flaky); smoke PASS — 68 қадам, ду иҷрои пайдарпай, ҳам дар 8081 ва ҳам
+дар муҳити production-like (8091).

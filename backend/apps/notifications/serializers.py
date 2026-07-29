@@ -42,3 +42,10 @@ class PreferenceUpsertSerializer(serializers.Serializer):
     in_app_enabled = serializers.BooleanField(required=False, default=True)
     email_enabled = serializers.BooleanField(required=False, default=True)
     sms_enabled = serializers.BooleanField(required=False, default=False)
+
+
+class WsTicketSerializer(serializers.Serializer):
+    """Ҷавоби ``POST /notifications/ws-ticket/`` — ticket-и якдафъаинаи WS."""
+
+    ticket = serializers.CharField(read_only=True)
+    expires_in = serializers.IntegerField(read_only=True)

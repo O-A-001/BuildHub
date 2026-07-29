@@ -80,7 +80,8 @@ test.describe("crm pipeline", () => {
     await expectNoErrorState(authedPage);
   });
 
-  test("blocks a stage whose requirements are not met and explains why", async ({
+  // @slow-ci: rollback-и pipeline — марҳилаи радшуда набояд ҳолатро тағйир диҳад.
+  test("blocks a stage whose requirements are not met and explains why @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

@@ -683,6 +683,117 @@ describe("useCrmRealtime — як socket барои тамоми барнома"
   });
 });
 
+describe("useCrmRealtime — ticket-и якдафъаина", () => {
+  it("`crmWebSocketUrl` бо параметри `ticket` query-и `?ticket=` месозад", () => {
+    expect(
+      crmWebSocketUrl("http://api.test/api/v1", "tk-1", "/ws/notifications/", undefined, "ticket")
+    ).toBe("ws://api.test/ws/notifications/?ticket=tk-1");
+  });
+
+  it("бо `getTicket` handshake бо `?ticket=` меравад ва ТОКЕН ба URL намеафтад", async () => {
+    const getToken = vi.fn(() => "access-token");
+    configure({ getToken, getTicket: () => Promise.resolve("one-time-ticket") });
+    renderHook(() => useCrmRealtime());
+    await flush();
+
+    expect(sockets).toHaveLength(1);
+    expect(lastSocket().url).toBe("ws://api.test/ws/notifications/?ticket=one-time-ticket");
+    expect(lastSocket().url).not.toContain("token=");
+    // Токен барои handshake умуман пурсида намешавад.
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it("`getTicket` = null (сессия нест) -> `idle`, ҳеҷ пайваст", async () => {
+    configure({ getTicket: () => null });
+    const { result } = renderHook(() => useCrmRealtime());
+    await flush();
+
+    expect(sockets).toHaveLength(0);
+    expect(result.current.status).toBe("idle");
+  });
+
+  it("нокомии `getTicket` -> retry бо backoff ва ticket-и НАВ", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    configure({
+      getTicket: () => {
+        calls += 1;
+        if (calls === 1) return Promise.reject(new Error("сервер дастнорас"));
+        return Promise.resolve(`ticket-${calls}`);
+      },
+    });
+    const { result } = renderHook(() => useCrmRealtime());
+    await flush();
+
+    // Кӯшиши аввал афтод — интизори такрор, на хомӯшӣ.
+    expect(result.current.status).toBe("reconnecting");
+    expect(sockets).toHaveLength(0);
+
+    // Таъхири кӯшиши аввал: 100 * 2^0 = 100, jitter 0 -> 50 мс.
+    await act(async () => {
+      vi.advanceTimersByTime(50);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(sockets).toHaveLength(1);
+    expect(lastSocket().url).toContain("?ticket=ticket-2");
+    await act(async () => {
+      lastSocket().serverOpen();
+    });
+    expect(result.current.status).toBe("open");
+  });
+
+  it("ҳар reconnect ticket-и НАВ мегирад (ticket якдафъаина аст)", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    configure({
+      getTicket: () => {
+        calls += 1;
+        return Promise.resolve(`ticket-${calls}`);
+      },
+    });
+    renderHook(() => useCrmRealtime());
+    await flush();
+
+    expect(lastSocket().url).toContain("?ticket=ticket-1");
+    await act(async () => {
+      lastSocket().serverOpen();
+    });
+
+    // Қатъи ғайрифаталӣ -> reconnect бо ticket-и дигар.
+    await act(async () => {
+      lastSocket().serverClose(1006);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(50);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(sockets).toHaveLength(2);
+    expect(lastSocket().url).toContain("?ticket=ticket-2");
+  });
+
+  it("ticket-и радшуда (4401) такрори пайвастро қатъ мекунад", async () => {
+    vi.useFakeTimers();
+    configure({ getTicket: () => "used-ticket" });
+    const { result } = renderHook(() => useCrmRealtime());
+    await flush();
+
+    await act(async () => {
+      lastSocket().serverClose(4401);
+    });
+    expect(result.current.status).toBe("closed");
+
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+    });
+    expect(sockets).toHaveLength(1);
+  });
+});
+
 describe("useCrmRealtimeEvent", () => {
   it("ба рӯйдодҳои префикс обуна мешавад", async () => {
     configure();

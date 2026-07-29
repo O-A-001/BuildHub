@@ -306,6 +306,14 @@ def test_confirm_refuses_when_another_reservation_holds_the_unit(env):
 
     _drop_active_unit_index()
     newer = _raw_reservation(company, env["unit"], contact)
+    # ``active_hold_for_unit`` соҳибро бо ``-created_at`` интихоб мекунад. Дар
+    # Windows қарори (resolution) соат метавонад дағал бошад ва ҳарду сатр
+    # ``created_at``-и БАРОБАР гиранд — он гоҳ «навтар» номуайян мешавад ва
+    # тест тасодуфан меафтад. Бартариро ошкоро мегузорем (ҳамон услуб, ки дар
+    # ``test_unit_is_not_freed_while_another_active_hold_remains``).
+    Reservation.objects.filter(pk=newer.pk).update(
+        created_at=reservation.created_at + timedelta(minutes=5)
+    )
 
     with pytest.raises(err.ReservationConflict) as exc:
         services.confirm_reservation(

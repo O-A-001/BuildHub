@@ -113,6 +113,16 @@ class ErrorCode:
     RESERVATION_EXPIRED = "reservation_expired"
     RESERVATION_CONFLICT = "reservation_conflict"
     RESERVATION_NOT_ACTIVE = "reservation_not_active"
+    # ДИҚҚАТ (аудити Phase 3, қарори Варианти A — нигоҳ доштан):
+    # ``confirm``-и такрорӣ ин кодро ҲЕҶ ГОҲ намедиҳад — confirm_reservation
+    # қасдан идемпотент аст (200, ҳамон сатр, row_version бетағйир; ниг.
+    # apps/reservations/services.py::confirm_reservation). Код бо ду сабаб
+    # нигоҳ дошта мешавад: (1) вай қисми қарордоди оммавӣ аст — frontend
+    # (packages/i18n, калиди crm.errors.reservation_already_confirmed) онро
+    # тарҷума мекунад ва хориҷкунӣ шикасти бесабаби клиентҳо мебуд; (2) вай
+    # воқеан аз extend_hold партофта мешавад (409), вақте клиент банди аллакай
+    # тасдиқшударо дароз карданӣ мешавад. Хориҷ накунед; тестҳо дар
+    # tests/test_reservations_confirm_code.py ҳарду тарафи қарорро месанҷанд.
     RESERVATION_ALREADY_CONFIRMED = "reservation_already_confirmed"
     INVALID_HOLD_DURATION = "invalid_hold_duration"
 

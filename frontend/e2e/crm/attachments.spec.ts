@@ -56,7 +56,8 @@ function contactFilesRoute(contactId: string): string {
 }
 
 test.describe("crm attachments", () => {
-  test("uploads a file through the presigned flow and offers a short-lived download", async ({
+  // @slow-ci: анҷоми боркунии замима — PUT-и presigned + тасдиқи ҳолат.
+  test("uploads a file through the presigned flow and offers a short-lived download @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

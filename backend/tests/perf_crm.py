@@ -39,7 +39,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.crm.models import (
@@ -651,6 +651,20 @@ def build_large_crm(
         OpportunityStageHistory.objects.filter(
             company=company, to_status=Opportunity.Status.WON
         ).update(created_at=t0 + timedelta(days=14))
+
+    # *** ЧАРО ANALYZE ***
+    # Тамоми dataset дар дохили transaction-и тест сохта мешавад ва бо rollback
+    # нест мегардад — autovacuum-и PostgreSQL онро ҲЕҶ ГОҲ намебинад ва омори
+    # planner дар «ҷадвали холӣ» мемонад. Пас аз чанд тести пайдарпайи ҳамин
+    # модул ҷадвалҳои таърих садҳо ҳазор сатри мурда ҷамъ мекунанд, planner бо
+    # омори «0 сатр» nested-loop-и фалокатбор интихоб мекунад ва тести latency
+    # на сустии МАҲСУЛОТ, балки сустии ҳамин нақшаи нодурустро чен мекард
+    # (funnel: 0.08s бо омори дуруст, >11s бе он). ANALYZE дар дохили
+    # transaction иҷозат дорад ва оморро барои ҳамин transaction нав мекунад —
+    # маҳз ҳамон шароите, ки дар production autovacuum таъмин мекунад.
+    # Дар SQLite ANALYZE низ ҷоиз аст ва бе таъсир мегузарад.
+    with connection.cursor() as cursor:
+        cursor.execute("ANALYZE")
 
     return {
         "seed": seed,

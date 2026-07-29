@@ -36,7 +36,8 @@ import {
 const RESERVATION_DETAIL = new RegExp(`${CRM_ROUTES.reservations}${UUID_TAIL.source}`);
 
 test.describe("crm reservations", () => {
-  test("places a hold on an available unit and blocks the unit", async ({
+  // @slow-ci: hold — занҷири интихоби объект + mutation дар CPU-и суст.
+  test("places a hold on an available unit and blocks the unit @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {
@@ -100,7 +101,8 @@ test.describe("crm reservations", () => {
     expect(actions.actions).toContain("release");
   });
 
-  test("refuses a second hold on the same unit and names the conflict", async ({
+  // @slow-ci: ихтилофи банди дуюм (409) — race-и воқеии ду дархост.
+  test("refuses a second hold on the same unit and names the conflict @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

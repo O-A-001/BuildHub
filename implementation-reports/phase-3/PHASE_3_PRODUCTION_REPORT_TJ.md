@@ -1,6 +1,7 @@
 # Phase 3 — Ҳисоботи production (Sales CRM)
 
-Шоха: `feat/phase-3-frontend-integration` · HEAD `7cfe73d`
+Шоха: `fix/phase-3-final-acceptance` (таърихи пешина:
+`feat/phase-3-sales-crm` → `feat/phase-3-frontend-integration`)
 Phase 3 ба стеки production ҲЕҶ сервиси нав илова накард — ҳамон 8 сервиси
 Phase 1+2 (backend, celery-worker, celery-beat, frontend-dashboard, nginx,
 postgres, redis, minio). Ҳамаи тағйирот дар дохили тасвирҳои мавҷуда аст.
@@ -15,7 +16,8 @@ postgres, redis, minio). Ҳамаи тағйирот дар дохили тас�
 | Registry-и task-ҳо | **PASS** — муҳофизи `test_celery_task_registry.py` |
 | Throttle-ҳо | **PASS** — 5 scope-и нави CRM, ҳама дар `DEFAULT_THROTTLE_RATES` |
 | Тафовути муҳитҳо | **PASS** — буҷети CI/маҳаллӣ, pass-through-и env, дарси timezone |
-| Санҷиши зинда | `phase3-smoke.ps1` — занҷири пурраи фурӯш бар зидди stack-и воқеӣ |
+| Санҷиши зинда | **PASS** — `phase3-smoke.ps1`: 68 қадам, PASS ×2 (8081) |
+| Муҳити production-like | **PASS** — стеки 8091 healthy, smoke 68 қадам PASS (бахши 5а) |
 
 ## 1. Migrations
 
@@ -128,15 +130,37 @@ python manage.py seed_sales_crm --demo   # 50 контакт, 60 lead, 35 deal,
                                          # 50 фаъолият
 ```
 
-**Натиҷаи иҷрои ниҳоӣ дар stack-и production-режим:**
-throttled 58/58 (23.4m, 0 flaky); smoke PASS — 66 қадам, ду иҷрои пайдарпай
+**Натиҷаи иҷрои ниҳоӣ (stack-и dev, порти 8081):** smoke PASS ×2 — 68 қадам,
+ду иҷрои пайдарпай; CRM-и пурра бо CPU 20× — 75/75 (48.1m, 0 flaky).
+Cleanup-и кафолатнок зинда исбот шуд: `-FailAfterStep 20` → exit 1 +
+cleanup-и пурра, 0 сатри боқимонда.
+
+## 5а. Муҳити production-like (порти 8091)
+
+Илова ба dev-stack, занҷири пурра дар стеки production-режими ҶУДОГОНА
+санҷида шуд (лоиҳаи якдафъаинаи compose дар порти 8091):
+
+| Қадам | Натиҷа |
+|-------|--------|
+| Бархезонии стек (тасвирҳои production, DEBUG хомӯш) | ҳамаи сервисҳо **healthy** |
+| `migrate` + 3 seed (`seed_foundation` / `seed_property_inventory` / `seed_sales_crm`) | тоза |
+| `phase3-smoke.ps1 -BaseUrl http://localhost:8091` | **PASS — 68 қадам** |
+| MinIO same-origin | presigned PUT/GET тавассути nginx дар `/storage/` — бе cross-origin (маҳз ҳамон камбудие, ки G7 дар CI мебаст) |
+| WebSocket | пайвастшавӣ бо **ws-ticket**-и якдафъаина + сарлавҳаи `Origin` (бе Origin `AllowedHostsOriginValidator` дар production рад мекунад — санҷида шуд) |
+| Import / Export | дар worker-и воқеӣ то ҳолати ниҳоӣ исбот шуданд |
+| Teardown | `down -v` ТАНҲО барои ҳамин лоиҳаи якдафъаинаи санҷишӣ (қоидаи «`down -v` ҳеҷ гоҳ» ба стеки корӣ дахл дорад ва бетағйир мемонад) |
+
+Ҳамин занҷир акнун дар CI низ ҳатмист: job-и `production-smoke` migrate +
+3 seed + `phase3-smoke.ps1 -BaseUrl` (8091)-ро иҷро мекунад ва
+`S3_PUBLIC_ENDPOINT_URL=…/storage` дар `.env.prodtest`-и CI гузошта шудааст.
 
 ## 6. Job-ҳои амалиётии CI
 
 `production-smoke` stack-и production-ро воқеан бархезонда healthy будан,
-сарлавҳаҳои амниятӣ, хомӯшии DEBUG ва 401-ро месанҷад; `docker-build`
-compose-config-ро валидатсия ва ҳарду тасвирро месозад. Ҳарду блоккунандаанд
-(тафсилот: `PHASE_3_CI_REPORT_TJ.md`).
+сарлавҳаҳои амниятӣ, хомӯшии DEBUG ва 401-ро месанҷад ва акнун илова бар ин
+migrate + 3 seed + smoke-и пурраи 68-қадамаро дар порти 8091 иҷро мекунад;
+`docker-build` compose-config-ро валидатсия ва ҳарду тасвирро месозад.
+Ҳарду блоккунандаанд (тафсилот: `PHASE_3_CI_REPORT_TJ.md`).
 
 ## Ҳукм
 

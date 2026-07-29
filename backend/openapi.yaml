@@ -7755,6 +7755,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Notification'
           description: ''
+  /api/v1/notifications/ws-ticket/:
+    post:
+      operationId: notifications_ws_ticket_create
+      description: |-
+        Ticket-и якдафъаинаи WebSocket медиҳад (ниг. ``ws_tickets.py``).
+
+        Чаро permission махсус лозим нест: WS-ро ҳар узви фаъоли ширкат кушода
+        метавонад — айнан ҳамон шарте, ки ``HasActiveCompany`` месанҷад. Ticket
+        ҳамон scope-ро мегирад, ки худи дархост дошт (user + company) — бо он
+        ба ширкати дигар пайваст шудан номумкин аст.
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WsTicket'
+          description: ''
   /api/v1/permissions/:
     get:
       operationId: permissions_list
@@ -25685,6 +25706,20 @@ components:
         * `river` - River
         * `city` - City
         * `mixed` - Mixed
+    WsTicket:
+      type: object
+      description: Ҷавоби ``POST /notifications/ws-ticket/`` — ticket-и якдафъаинаи
+        WS.
+      properties:
+        ticket:
+          type: string
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - ticket
   securitySchemes:
     jwtAuth:
       type: http

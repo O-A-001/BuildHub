@@ -5,10 +5,9 @@
 > `backend/apps/reservations/models.py` (290 сатр), инчунин модулҳои
 > ҳамроҳи `attachment_models.py`, `export_models.py`, `import_models.py`.
 
-Шоха: `feat/phase-3-frontend-integration`
-Гейтҳо: 1698 тест сабз; mypy тоза (245 файл); `makemigrations --check` тоза;
-инвариантҳои асосӣ дар PostgreSQL-и воқеӣ низ санҷида шудаанд (CI сабз дар
-baseline `632efaa`), на танҳо дар SQLite.
+Шоха: `fix/phase-3-final-acceptance`
+Гейтҳо: 1717 тест сабз; mypy тоза (246 файл); `makemigrations --check` тоза;
+тамоми suite дар PostgreSQL-и воқеӣ низ сабз аст, на танҳо дар SQLite.
 
 ---
 
@@ -240,7 +239,7 @@ float. `FACTOR_ORDER` собит аст — ҷавоби API байтбабай�
 | Ҷудокунии tenant | ҳар субъект `company` FK + индексҳои таркибии `["company", …]` |
 | Таърих — далел | append-only, бе API-и таҳрир |
 
-Ин тарҳ бо 1698 тести backend (аз ҷумла тестҳои махсуси constraint-и база
+Ин тарҳ бо 1717 тести backend (аз ҷумла тестҳои махсуси constraint-и база
 дар PostgreSQL-и воқеӣ) ва mutation test-ҳои майдонҳои намоишӣ муҳофизат
 мешавад; регрессияҳои воқеан ёфташуда ва басташуда дар
 `PHASE_3_PROGRESS_TJ.md` сабт шудаанд.

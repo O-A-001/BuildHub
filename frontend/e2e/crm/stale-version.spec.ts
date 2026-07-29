@@ -25,7 +25,8 @@ import {
 } from "../support/crm";
 
 test.describe("crm optimistic locking", () => {
-  test("surfaces the version-conflict dialog and writes nothing", async ({
+  // @slow-ci: stale_version (409) — ихтилофи версия дар зери фишори CPU.
+  test("surfaces the version-conflict dialog and writes nothing @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

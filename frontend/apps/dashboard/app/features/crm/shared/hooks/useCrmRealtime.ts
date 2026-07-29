@@ -7,9 +7,15 @@
 // онро манъ кунад — ҳеҷ огоҳии хато намебарояд ва ҳеҷ саҳифа намешиканад.
 //
 // АУТЕНТИФИКАТСИЯ. Браузер ҳангоми handshake-и WebSocket сарлавҳаи
-// `Authorization` намегузорад — маҳз барои ҳамин backend токенро аз query
-// мехонад (`apps/authentication/channels_auth.py`: `?token=<access>`).
-// Токен ҲЕҶ ГОҲ дар console чоп намешавад ва дар ҳеҷ ҷо нигоҳ дошта намешавад.
+// `Authorization` намегузорад — эътимоднома маҷбуран ба query string меравад.
+// Аммо query string дар access log-и nginx ПУРРА сабт мешавад, бинобар ин
+// роҳи асосӣ ticket-и якдафъаинаи кӯтоҳумр аст (`?ticket=`, аз
+// `POST /notifications/ws-ticket/` тавассути `getTicket`): ҳатто агар ба log
+// афтад, аллакай сӯхта ва беарзиш аст. `getToken` (`?token=<access>`) танҳо
+// fallback-и deprecated барои конфигуратсияи кӯҳна аст
+// (`apps/authentication/channels_auth.py`).
+// Эътимоднома ҲЕҶ ГОҲ дар console чоп намешавад ва дар ҳеҷ ҷо нигоҳ дошта
+// намешавад.
 //
 // ЯК SOCKET БАРОИ ТАМОМИ БАРНОМА. Consumer ба ду гурӯҳ обуна мешавад
 // (`user.<id>` ва `company.<id>`) ва ҳамаи рӯйдодҳо аз ҳамон як пайваст меоянд.
@@ -76,6 +82,19 @@ export interface CrmRealtimeConfig {
    * realtime кор мекунад.
    */
   getToken: () => string | null | Promise<string | null>;
+  /**
+   * Ticket-и якдафъаинаи WS (роҳи АСОСӢ, агар дода шавад).
+   *
+   * Пеш аз ҲАР пайваст даъват мешавад — ticket якдафъаина аст ва барои
+   * reconnect ticket-и нав лозим аст. `null` = сессия нест, пайваст сохта
+   * намешавад (мисли `getToken`-и холӣ). Хатои партофташуда = нокомии
+   * муваққатии шабака/сервер — пайваст бо backoff ТАКРОР карда мешавад,
+   * зеро худи сессия шояд дуруст бошад.
+   *
+   * Вақте `getTicket` дода шудааст, `getToken` барои handshake ТАМОМАН
+   * истифода намешавад — токен набояд ба query string (ва log-и nginx) афтад.
+   */
+  getTicket?: () => string | null | Promise<string | null>;
   /** Асоси API; пешфарз — `NEXT_PUBLIC_API_BASE_URL`. */
   apiBaseUrl?: string;
   path?: string;
@@ -90,8 +109,10 @@ export interface CrmRealtimeConfig {
   random?: () => number;
 }
 
-interface ResolvedConfig extends Required<Omit<CrmRealtimeConfig, "apiBaseUrl">> {
+interface ResolvedConfig extends Required<Omit<CrmRealtimeConfig, "apiBaseUrl" | "getTicket">> {
   apiBaseUrl: string;
+  /** `null` = танзим нашудааст, fallback-и `getToken` истифода мешавад. */
+  getTicket: (() => string | null | Promise<string | null>) | null;
 }
 
 const DEFAULTS = {
@@ -129,7 +150,10 @@ export function crmWebSocketUrl(
   apiBaseUrl: string,
   token: string,
   path: string = DEFAULTS.path,
-  origin?: string
+  origin?: string,
+  // Номи параметри query: `ticket` барои роҳи асосии якдафъаина, `token`
+  // барои fallback-и deprecated (имзои кӯҳна бетағйир мемонад).
+  credentialParam: "token" | "ticket" = "token"
 ): string {
   const fallbackOrigin =
     origin ?? (typeof window === "undefined" ? "http://localhost" : window.location.origin);
@@ -142,7 +166,7 @@ export function crmWebSocketUrl(
   }
 
   const scheme = parsed.protocol === "https:" ? "wss:" : "ws:";
-  const query = token === "" ? "" : `?token=${encodeURIComponent(token)}`;
+  const query = token === "" ? "" : `?${credentialParam}=${encodeURIComponent(token)}`;
   return `${scheme}//${parsed.host}${path}${query}`;
 }
 
@@ -340,18 +364,33 @@ class RealtimeConnection {
     this.setStatus(this.attempt === 0 ? "connecting" : "reconnecting");
 
     const generation = (this.generation += 1);
-    let token: string | null;
-    try {
-      token = await this.config.getToken();
-    } catch {
-      token = null;
+    const useTicket = this.config.getTicket !== null;
+    let credential: string | null;
+    if (this.config.getTicket !== null) {
+      // Роҳи асосӣ: ticket-и якдафъаина пеш аз ҲАР пайваст.
+      try {
+        credential = await this.config.getTicket();
+      } catch {
+        // Гирифтани ticket ноком шуд (шабака/сервер) — сессия шояд дуруст
+        // бошад, бинобар ин бо backoff такрор мекунем, на хомӯш мешавем.
+        if (generation !== this.generation || this.stopped || this.users === 0) return;
+        this.scheduleReconnect();
+        return;
+      }
+    } else {
+      // DEPRECATED: токен дар query — танҳо барои конфигуратсияи кӯҳна.
+      try {
+        credential = await this.config.getToken();
+      } catch {
+        credential = null;
+      }
     }
     // Дар давоми `await` ҳолат метавонист тағйир ёбад (компонент кӯчид, корбар
     // баромад) — натиҷаи насли кӯҳна дур партофта мешавад.
     if (generation !== this.generation || this.stopped || this.users === 0) return;
 
-    if (token === null || token === "") {
-      // Токен нест — realtime хомӯш мемонад ва барнома бе он кор мекунад.
+    if (credential === null || credential === "") {
+      // Эътимоднома нест — realtime хомӯш мемонад ва барнома бе он кор мекунад.
       this.setStatus("idle");
       return;
     }
@@ -359,7 +398,13 @@ class RealtimeConnection {
     let socket: SocketLike;
     try {
       socket = this.config.socketFactory(
-        crmWebSocketUrl(this.config.apiBaseUrl, token, this.config.path)
+        crmWebSocketUrl(
+          this.config.apiBaseUrl,
+          credential,
+          this.config.path,
+          undefined,
+          useTicket ? "ticket" : "token"
+        )
       );
     } catch {
       this.scheduleReconnect();
@@ -543,6 +588,7 @@ export function configureCrmRealtime(config: CrmRealtimeConfig | null): void {
       ? null
       : new RealtimeConnection({
           getToken: config.getToken,
+          getTicket: config.getTicket ?? null,
           apiBaseUrl: config.apiBaseUrl ?? defaultApiBaseUrl(),
           path: config.path ?? DEFAULTS.path,
           baseDelayMs: config.baseDelayMs ?? DEFAULTS.baseDelayMs,

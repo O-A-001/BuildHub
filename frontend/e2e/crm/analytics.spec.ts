@@ -116,7 +116,8 @@ test.describe("crm analytics", () => {
     expect(cleared.get("date_from")).toBeNull();
   });
 
-  test("keeps an impossible filter honest instead of showing stale numbers", async ({
+  // @slow-ci: ҷавоби кӯҳна — 8 дархости мувозӣ бо филтри нав/кӯҳна.
+  test("keeps an impossible filter honest instead of showing stale numbers @slow-ci", async ({
     authedPage,
   }) => {
     // Давраи комилан дар оянда — маълумот вуҷуд надорад.
