@@ -45,7 +45,8 @@ const OWNER_SECTIONS: readonly { href: string; label: string }[] = [
 ];
 
 test.describe("crm navigation", () => {
-  test("logs in through the UI and reaches the CRM shell with every section link", async ({
+  // @slow-ci: hydration-и shell дар runner-и суст маҳз ҳамин ҷо мешиканад.
+  test("logs in through the UI and reaches the CRM shell with every section link @slow-ci", async ({
     page,
   }) => {
     await page.goto("/login");

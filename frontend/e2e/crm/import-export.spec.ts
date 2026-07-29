@@ -140,7 +140,8 @@ test.describe("crm import", () => {
     }
   });
 
-  test("imports leads and reports invalid rows instead of failing silently", async ({
+  // @slow-ci: пешрафти import (poll-и job-и Celery) дар runner-и суст.
+  test("imports leads and reports invalid rows instead of failing silently @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

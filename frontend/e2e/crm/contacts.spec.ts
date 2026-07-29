@@ -33,7 +33,8 @@ import {
 const CONTACT_DETAIL = new RegExp(`${CRM_ROUTES.contacts}${UUID_TAIL.source}`);
 
 test.describe("crm contacts", () => {
-  test("creates a contact from the form and stores exactly what was typed", async ({
+  // @slow-ci: сохтани контакт — формаи hydration + mutation дар CPU-и суст.
+  test("creates a contact from the form and stores exactly what was typed @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {
@@ -236,7 +237,8 @@ test.describe("crm contacts", () => {
     expect(storedTarget.row_version).toBeGreaterThan(target.row_version);
   });
 
-  test("filters the contact list through the URL and survives a reload", async ({
+  // @slow-ci: race-и филтр/URL (`router.replace` + RSC) маҳз дар сустӣ ошкор мешавад.
+  test("filters the contact list through the URL and survives a reload @slow-ci", async ({
     authedPage,
     crmApi,
   }) => {

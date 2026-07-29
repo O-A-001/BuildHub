@@ -57,7 +57,8 @@ async function openMatching(page: Page, leadId: string): Promise<CrmMatchRespons
 }
 
 test.describe("crm unit matching", () => {
-  test("shows the server-scored unit candidates for a lead", async ({ authedPage, crmApi }) => {
+  // @slow-ci: тартиби matching (score-и сервер) набояд аз суръати render вобаста бошад.
+  test("shows the server-scored unit candidates for a lead @slow-ci", async ({ authedPage, crmApi }) => {
     const lead = await crmApi.createQualifiedLead();
 
     // Аз саҳифаи lead — маҳз ҳамон роҳе, ки агент мегузарад.
