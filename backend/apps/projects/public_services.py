@@ -733,12 +733,16 @@ def _visible_units(project: Project):
 
 
 def _visible_buildings(project: Project):
+    from apps.properties.models import BuildingPublicProfile
+
     return (
         Building.objects.for_company(project.company)
         .filter(
             project=project,
             is_active=True,
             deleted_at__isnull=True,
+            public_profile__is_public=True,
+            public_profile__publication_status=BuildingPublicProfile.Status.PUBLISHED,
         )
         .exclude(status__in=(Building.Status.ARCHIVED, Building.Status.CANCELLED))
     )
@@ -1058,17 +1062,41 @@ def detail_payload(
     )
     buildings = []
     if profile.show_buildings:
-        buildings = [
-            {
-                "name": row.name,
-                "status": row.status,
-                "floors": row.floors_above_ground,
-                "completion_date": row.actual_completion_date or row.planned_completion_date,
-                "available_units": row.available_units,
-                "image": _public_file_url(row.cover_image, company),
-            }
-            for row in buildings_qs.select_related("cover_image")
-        ]
+        for row in buildings_qs.select_related(
+            "cover_image",
+            "public_profile",
+            "public_profile__cover_image",
+        ):
+            building_profile = row.public_profile
+            building_snapshot = building_profile.published_snapshot or {}
+            building_translations = building_snapshot.get("translations", {})
+            building_trans = (
+                building_translations.get(locale)
+                or building_translations.get(site.default_locale)
+                or {}
+            )
+            buildings.append(
+                {
+                    "public_id": str(building_profile.public_id),
+                    "slug": building_profile.public_slug,
+                    "name": building_trans.get("title") or row.name,
+                    "status": building_trans.get("status_label") or row.status,
+                    "progress": (
+                        building_profile.public_progress if building_profile.show_progress else None
+                    ),
+                    "floors": row.floors_above_ground,
+                    "completion_date": (row.actual_completion_date or row.planned_completion_date),
+                    "available_units": row.available_units,
+                    "image": _public_file_url(
+                        building_profile.cover_image or row.cover_image,
+                        company,
+                    ),
+                    "detail_path": (
+                        f"/{locale}/projects/{profile.public_slug}/buildings/"
+                        f"{building_profile.public_slug}"
+                    ),
+                }
+            )
     related = (
         _profile_queryset()
         .filter(

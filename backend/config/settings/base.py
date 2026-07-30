@@ -346,9 +346,11 @@ REST_FRAMEWORK = {
         "crm_matching": env("THROTTLE_CRM_MATCHING", default="60/min"),
         # --- Вебсайти оммавӣ (Phase 4.1) ---
         # Сарҳади бе auth аст, бинобар ин калиди сатил IP мешавад (на корбар).
-        # Ҳамаи endpoint-ҳои public як scope-ро истифода мебаранд — онҳо ҳама
-        # аз ҳамон cache-и bootstrap ғизо мегиранд ва сарбории якхела доранд.
-        "public_bootstrap": env("THROTTLE_PUBLIC_BOOTSTRAP", default="120/min"),
+        # Ҳамаи endpoint-ҳои public як scope-ро истифода мебаранд. Дар SSR ҳамаи
+        # дархостҳои Next.js аз IP-и дохилии ягонаи frontend меоянд; 120/min ҳангоми
+        # кушодани саҳифаҳои project/building/floor трафики қонуниро маҳдуд мекард.
+        # 600/min ҳанӯз abuse-ро маҳдуд мекунад ва тавассути env танзимшаванда аст.
+        "public_bootstrap": env("THROTTLE_PUBLIC_BOOTSTRAP", default="600/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }

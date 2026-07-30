@@ -17,9 +17,12 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.files import services as file_services
+from apps.permissions.services import authz
+from apps.projects import public_services as project_public_services
 from apps.projects.models import Project
+from apps.public_site import services as public_site_services
 
-from . import analytics, bulk, events, import_units, services, tasks
+from . import analytics, bulk, events, import_units, public_services, services, tasks
 from .feature_views import UnitFeaturesMixin
 from .filters import UnitFilter
 from .models import (
@@ -33,6 +36,16 @@ from .models import (
     UnitMedia,
     UnitStatusHistory,
     UnitType,
+)
+from .public_serializers import (
+    BuildingPublicProfileSerializer,
+    BuildingPublicProfileUpdateSerializer,
+    FloorBulkSerializer,
+    FloorPublicProfileSerializer,
+    FloorPublicProfileUpdateSerializer,
+    FloorReorderSerializer,
+    PreviewResponseSerializer,
+    PropertyPublicExpectedVersionSerializer,
 )
 from .serializers import (
     ArchiveSerializer,
@@ -82,12 +95,25 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "archive": "building.archive",
         "restore": "building.restore",
         "chessboard": "unit.view",
+        "public_profile": "buildings.public_view_config",
+        "public_preview": "buildings.public_preview",
+        "public_publish": "buildings.public_publish",
+        "public_unpublish": "buildings.public_publish",
+        "public_floors_bulk": "floors.public_manage",
+        "public_floors_reorder": "floors.public_manage",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ["project", "status", "construction_type", "is_active"]
     search_fields = ["name", "code", "building_number"]
     ordering_fields = ["name", "code", "sort_order", "created_at"]
     ordering = ["project", "sort_order", "name"]
+
+    def get_required_permission(self, request):
+        if self.action == "public_profile" and request.method == "PATCH":
+            return "buildings.public_manage"
+        if self.action == "public_floors_bulk" and request.data.get("action") == "publish":
+            return "floors.public_publish"
+        return self.required_permissions.get(self.action)
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -170,6 +196,164 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         )
         return Response(data)
 
+    @extend_schema(
+        tags=["buildings-public-config"],
+        methods=["GET"],
+        responses=BuildingPublicProfileSerializer,
+    )
+    @extend_schema(
+        tags=["buildings-public-config"],
+        methods=["PATCH"],
+        request=BuildingPublicProfileUpdateSerializer,
+        responses=BuildingPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["get", "patch"], url_path="public-profile")
+    def public_profile(self, request, pk=None):
+        building = self.get_object()
+        profile = public_services.ensure_profile(building)
+        if request.method == "PATCH":
+            serializer = BuildingPublicProfileUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            fields = set(serializer.validated_data)
+            if fields & {"cover_image", "hero_image", "og_image", "gallery"}:
+                authz.require_permission(
+                    request.membership,
+                    "buildings.public_media_manage",
+                )
+            if "documents" in fields:
+                authz.require_permission(
+                    request.membership,
+                    "buildings.public_document_manage",
+                )
+            if "floors" in fields and any(
+                "plan_image" in row for row in serializer.validated_data["floors"]
+            ):
+                authz.require_permission(
+                    request.membership,
+                    "buildings.public_media_manage",
+                )
+            profile = public_services.update_profile(
+                profile,
+                dict(serializer.validated_data),
+                actor=request.user,
+                request=request,
+            )
+        return Response(
+            BuildingPublicProfileSerializer(public_services.internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["buildings-public-config"],
+        request=None,
+        responses=PreviewResponseSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/preview")
+    def public_preview(self, request, pk=None):
+        building = self.get_object()
+        profile = public_services.ensure_profile(building)
+        project_profile = project_public_services.ensure_profile(building.project)
+        token, expires_in = public_services.issue_preview_token(
+            profile,
+            actor=request.user,
+            request=request,
+        )
+        site = public_site_services.ensure_site_settings(request.company)
+        locale = site.default_locale
+        prefix = f"/c/{site.path_slug}" if site.path_slug else ""
+        data = {
+            "token": token,
+            "expires_in": expires_in,
+            "url": (
+                f"{prefix}/{locale}/projects/{project_profile.public_slug}"
+                f"/buildings/{profile.public_slug}?preview_token={token}"
+            ),
+        }
+        return Response(PreviewResponseSerializer(data).data)
+
+    @extend_schema(
+        tags=["buildings-public-config"],
+        request=PropertyPublicExpectedVersionSerializer,
+        responses=BuildingPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/publish")
+    def public_publish(self, request, pk=None):
+        serializer = PropertyPublicExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.publish_profile(
+            public_services.ensure_profile(self.get_object()),
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            BuildingPublicProfileSerializer(public_services.internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["buildings-public-config"],
+        request=PropertyPublicExpectedVersionSerializer,
+        responses=BuildingPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/unpublish")
+    def public_unpublish(self, request, pk=None):
+        serializer = PropertyPublicExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.unpublish_profile(
+            public_services.ensure_profile(self.get_object()),
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            BuildingPublicProfileSerializer(public_services.internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["buildings-public-config"],
+        request=FloorReorderSerializer,
+        responses=FloorPublicProfileSerializer(many=True),
+    )
+    @action(detail=True, methods=["post"], url_path="public-floors/reorder")
+    def public_floors_reorder(self, request, pk=None):
+        serializer = FloorReorderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.ensure_profile(self.get_object())
+        floors = public_services.reorder_floors(
+            profile,
+            list(serializer.validated_data["items"]),
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            FloorPublicProfileSerializer(
+                [public_services._floor_internal_payload(row) for row in floors],
+                many=True,
+            ).data
+        )
+
+    @extend_schema(
+        tags=["buildings-public-config"],
+        request=FloorBulkSerializer,
+        responses=FloorPublicProfileSerializer(many=True),
+    )
+    @action(detail=True, methods=["post"], url_path="public-floors/bulk")
+    def public_floors_bulk(self, request, pk=None):
+        serializer = FloorBulkSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        floors = public_services.bulk_update_floors(
+            public_services.ensure_profile(self.get_object()),
+            action=serializer.validated_data["action"],
+            items=list(serializer.validated_data["items"]),
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            FloorPublicProfileSerializer(
+                [public_services._floor_internal_payload(row) for row in floors],
+                many=True,
+            ).data
+        )
+
 
 class _StructureViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     """Shared config for Block/Entrance/Floor (soft-delete on destroy)."""
@@ -243,16 +427,125 @@ class FloorViewSet(_StructureViewSet):
         "update": "floor.manage",
         "partial_update": "floor.manage",
         "destroy": "floor.manage",
+        "public_profile": "buildings.public_view_config",
+        "public_preview": "buildings.public_preview",
+        "public_publish": "floors.public_publish",
+        "public_unpublish": "floors.public_publish",
     }
     filterset_fields = ["building", "block", "entrance", "floor_type", "is_active"]
     ordering_fields = ["number", "sort_order", "created_at"]
     ordering = ["building", "number"]
+
+    def get_required_permission(self, request):
+        if self.action == "public_profile" and request.method == "PATCH":
+            return "floors.public_manage"
+        return self.required_permissions.get(self.action)
 
     def get_serializer_class(self):
         return (
             FloorWriteSerializer
             if self.action in ("create", "update", "partial_update")
             else FloorSerializer
+        )
+
+    @extend_schema(
+        tags=["floors-public-config"],
+        methods=["GET"],
+        responses=FloorPublicProfileSerializer,
+    )
+    @extend_schema(
+        tags=["floors-public-config"],
+        methods=["PATCH"],
+        request=FloorPublicProfileUpdateSerializer,
+        responses=FloorPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["get", "patch"], url_path="public-profile")
+    def public_profile(self, request, pk=None):
+        floor = self.get_object()
+        profile = public_services.ensure_floor_profile(floor)
+        if request.method == "PATCH":
+            serializer = FloorPublicProfileUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            if "plan_image" in serializer.validated_data:
+                authz.require_permission(
+                    request.membership,
+                    "buildings.public_media_manage",
+                )
+            profile = public_services.update_floor_profile(
+                profile,
+                dict(serializer.validated_data),
+                actor=request.user,
+                request=request,
+            )
+        return Response(
+            FloorPublicProfileSerializer(public_services._floor_internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["floors-public-config"],
+        request=None,
+        responses=PreviewResponseSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/preview")
+    def public_preview(self, request, pk=None):
+        profile = public_services.ensure_floor_profile(self.get_object())
+        building_profile = profile.building_profile
+        project_profile = project_public_services.ensure_profile(profile.floor.building.project)
+        token, expires_in = public_services.issue_floor_preview_token(
+            profile,
+            actor=request.user,
+            request=request,
+        )
+        site = public_site_services.ensure_site_settings(request.company)
+        locale = site.default_locale
+        prefix = f"/c/{site.path_slug}" if site.path_slug else ""
+        data = {
+            "token": token,
+            "expires_in": expires_in,
+            "url": (
+                f"{prefix}/{locale}/projects/{project_profile.public_slug}"
+                f"/buildings/{building_profile.public_slug}/floors/"
+                f"{profile.public_identifier}?preview_token={token}"
+            ),
+        }
+        return Response(PreviewResponseSerializer(data).data)
+
+    @extend_schema(
+        tags=["floors-public-config"],
+        request=PropertyPublicExpectedVersionSerializer,
+        responses=FloorPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/publish")
+    def public_publish(self, request, pk=None):
+        serializer = PropertyPublicExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.publish_floor_profile(
+            public_services.ensure_floor_profile(self.get_object()),
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            FloorPublicProfileSerializer(public_services._floor_internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["floors-public-config"],
+        request=PropertyPublicExpectedVersionSerializer,
+        responses=FloorPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/unpublish")
+    def public_unpublish(self, request, pk=None):
+        serializer = PropertyPublicExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.unpublish_floor_profile(
+            public_services.ensure_floor_profile(self.get_object()),
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            FloorPublicProfileSerializer(public_services._floor_internal_payload(profile)).data
         )
 
 

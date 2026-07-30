@@ -82,4 +82,46 @@ def build_sitemap_entries(site: Any) -> list[dict[str, Any]]:
                         "lastmod": profile.updated_at,
                     }
                 )
+        from apps.properties.models import Building, BuildingPublicProfile
+
+        building_profiles = (
+            BuildingPublicProfile.objects.select_related("building__project__public_profile")
+            .filter(
+                company=site.company,
+                is_public=True,
+                publication_status=BuildingPublicProfile.Status.PUBLISHED,
+                building__is_active=True,
+                building__deleted_at__isnull=True,
+                building__project__is_active=True,
+                building__project__deleted_at__isnull=True,
+                building__project__public_profile__is_public=True,
+                building__project__public_profile__publication_status=ProjectPublicProfile.Status.PUBLISHED,
+            )
+            .exclude(
+                building__status__in=(
+                    Building.Status.ARCHIVED,
+                    Building.Status.CANCELLED,
+                )
+            )
+            .order_by("display_order", "public_id")
+        )
+        for building_profile in building_profiles:
+            project_slug = building_profile.building.project.public_profile.public_slug
+            suffix = f"/projects/{project_slug}/buildings/" f"{building_profile.public_slug}"
+            for locale in locales:
+                entries.append(
+                    {
+                        "route": "building_detail",
+                        "locale": locale,
+                        "path": _path(locale, suffix),
+                        "alternates": [
+                            {
+                                "locale": alt,
+                                "path": _path(alt, suffix),
+                            }
+                            for alt in locales
+                        ],
+                        "lastmod": building_profile.updated_at,
+                    }
+                )
     return entries
