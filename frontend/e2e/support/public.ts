@@ -53,6 +53,12 @@ export const PUBLIC_SITE_VALUES = {
   primary_color: "#7C3AED",
 } as const;
 
+export const LANDING_HERO = {
+  tg: "Хонаҳои боэътимод барои фардои шумо",
+  ru: "Надёжные дома для вашего будущего",
+  en: "Trusted homes for your future",
+} as const;
+
 /** PNG-и 1x1 (шаффоф) барои logo — publish бе logo манъ аст (§25). */
 const LOGO_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -78,7 +84,7 @@ export interface PublicSiteState {
   session: Session;
 }
 
-function manageHeaders(session: Session): Record<string, string> {
+export function manageHeaders(session: Session): Record<string, string> {
   return {
     Authorization: `Bearer ${session.access}`,
     "X-Company-ID": session.companyId,
@@ -86,16 +92,98 @@ function manageHeaders(session: Session): Record<string, string> {
   };
 }
 
+async function ensureLandingHomepagePublished(
+  request: APIRequestContext,
+  session: Session,
+): Promise<void> {
+  const readPage = async () => {
+    const response = await request.get(`${API}/public-site/homepage/`, {
+      headers: manageHeaders(session),
+    });
+    if (!response.ok()) {
+      throw new Error(
+        `GET homepage -> ${response.status()} ${await response.text()}`,
+      );
+    }
+    return (await response.json()) as {
+      row_version: number;
+      sections: Array<{
+        id: string;
+        section_type: string;
+        row_version: number;
+      }>;
+    };
+  };
+
+  let page = await readPage();
+  const translations = (
+    Object.keys(LANDING_HERO) as Array<keyof typeof LANDING_HERO>
+  ).map((locale) => ({
+    locale,
+    eyebrow: "BuildHub",
+    title: LANDING_HERO[locale],
+    subtitle: "Phase 4.2 public landing page",
+    body: "",
+    primary_cta_label: "",
+    secondary_cta_label: "",
+    image_alt: "",
+    items: [],
+  }));
+  const existingHero = page.sections.find(
+    (section) => section.section_type === "hero",
+  );
+  const sectionBody = {
+    section_type: "hero",
+    is_enabled: true,
+    status: "draft",
+    layout_variant: "centered",
+    background_variant: "primary",
+    anchor_id: "hero",
+    settings: { schema_version: 1 },
+    translations,
+  };
+  const saved = existingHero
+    ? await request.patch(
+        `${API}/public-site/homepage/sections/${existingHero.id}/`,
+        {
+          headers: manageHeaders(session),
+          data: { ...sectionBody, expected_version: existingHero.row_version },
+        },
+      )
+    : await request.post(`${API}/public-site/homepage/sections/`, {
+        headers: manageHeaders(session),
+        data: sectionBody,
+      });
+  if (!saved.ok()) {
+    throw new Error(
+      `save homepage hero -> ${saved.status()} ${await saved.text()}`,
+    );
+  }
+
+  page = await readPage();
+  const published = await request.post(`${API}/public-site/homepage/publish/`, {
+    headers: manageHeaders(session),
+    data: { expected_version: page.row_version },
+  });
+  if (!published.ok()) {
+    throw new Error(
+      `publish homepage -> ${published.status()} ${await published.text()}`,
+    );
+  }
+}
+
 /** GET-и танзимоти manage — барои тестҳое, ки ҳолатро месанҷанд. */
 export async function fetchManageSettings(
   request: APIRequestContext,
-  session: Session
+  session: Session,
 ): Promise<ManageSettings> {
   const response = await request.get(`${API}/public-site/settings/`, {
     headers: manageHeaders(session),
   });
   if (!response.ok()) {
-    throw new Error(`GET public-site/settings -> ${response.status()} ${await response.text()}`);
+    throw new Error(
+      `GET public-site/settings -> ${response.status()} ${await response.text()}`,
+    );
   }
   return (await response.json()) as ManageSettings;
 }
@@ -104,20 +192,25 @@ async function managePost(
   request: APIRequestContext,
   session: Session,
   path: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
 ): Promise<ManageSettings> {
   const response = await request.post(`${API}${path}`, {
     headers: manageHeaders(session),
     data,
   });
   if (!response.ok()) {
-    throw new Error(`POST ${path} -> ${response.status()} ${await response.text()}`);
+    throw new Error(
+      `POST ${path} -> ${response.status()} ${await response.text()}`,
+    );
   }
   return (await response.json()) as ManageSettings;
 }
 
 /** Logo-ро тавассути ҷараёни воқеии файлҳо бор мекунад: presign → PUT → complete. */
-async function uploadLogo(request: APIRequestContext, session: Session): Promise<string> {
+async function uploadLogo(
+  request: APIRequestContext,
+  session: Session,
+): Promise<string> {
   const bytes = Buffer.from(LOGO_PNG_BASE64, "base64");
   const presignResponse = await request.post(`${API}/files/presign-upload/`, {
     headers: manageHeaders(session),
@@ -131,7 +224,7 @@ async function uploadLogo(request: APIRequestContext, session: Session): Promise
   });
   if (!presignResponse.ok()) {
     throw new Error(
-      `presign-upload -> ${presignResponse.status()} ${await presignResponse.text()}`
+      `presign-upload -> ${presignResponse.status()} ${await presignResponse.text()}`,
     );
   }
   const presign = (await presignResponse.json()) as {
@@ -146,7 +239,9 @@ async function uploadLogo(request: APIRequestContext, session: Session): Promise
     data: bytes,
   });
   if (!putResponse.ok()) {
-    throw new Error(`PUT logo -> ${putResponse.status()} ${await putResponse.text()}`);
+    throw new Error(
+      `PUT logo -> ${putResponse.status()} ${await putResponse.text()}`,
+    );
   }
 
   const completeResponse = await request.post(`${API}/files/complete-upload/`, {
@@ -155,7 +250,7 @@ async function uploadLogo(request: APIRequestContext, session: Session): Promise
   });
   if (!completeResponse.ok()) {
     throw new Error(
-      `complete-upload -> ${completeResponse.status()} ${await completeResponse.text()}`
+      `complete-upload -> ${completeResponse.status()} ${await completeResponse.text()}`,
     );
   }
   return presign.file.id;
@@ -169,14 +264,15 @@ async function uploadLogo(request: APIRequestContext, session: Session): Promise
  * худи ҷараёни корбар аст, на роҳи миёнбури тестӣ.
  */
 export async function ensurePublicSitePublished(
-  request: APIRequestContext
+  request: APIRequestContext,
 ): Promise<PublicSiteState> {
   const session = await apiLogin(request);
   let settings = await fetchManageSettings(request, session);
 
   const patch: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(PUBLIC_SITE_VALUES)) {
-    if ((settings as unknown as Record<string, unknown>)[field] !== value) patch[field] = value;
+    if ((settings as unknown as Record<string, unknown>)[field] !== value)
+      patch[field] = value;
   }
   if (settings.logo === null) {
     patch["logo"] = await uploadLogo(request, session);
@@ -187,30 +283,44 @@ export async function ensurePublicSitePublished(
       data: { ...patch, expected_version: settings.row_version },
     });
     if (!response.ok()) {
-      throw new Error(`PATCH public-site/settings -> ${response.status()} ${await response.text()}`);
+      throw new Error(
+        `PATCH public-site/settings -> ${response.status()} ${await response.text()}`,
+      );
     }
     settings = (await response.json()) as ManageSettings;
   }
 
   if (settings.status !== "published") {
-    settings = await managePost(request, session, "/public-site/settings/publish/", {
-      expected_version: settings.row_version,
-    });
+    settings = await managePost(
+      request,
+      session,
+      "/public-site/settings/publish/",
+      {
+        expected_version: settings.row_version,
+      },
+    );
   }
   if (settings.status !== "published") {
     throw new Error(`publish накард: status=${settings.status}`);
   }
+  await ensureLandingHomepagePublished(request, session);
   return { settings, session };
 }
 
 /** Host-и зерсоҳаи tenant аз baseURL (масалан `demo.localhost:8081`). */
-export function publicHost(baseURL: string, slug: string = PUBLIC_TENANT_SUBDOMAIN): string {
+export function publicHost(
+  baseURL: string,
+  slug: string = PUBLIC_TENANT_SUBDOMAIN,
+): string {
   const url = new URL(baseURL);
   return `${slug}.${url.hostname}${url.port ? `:${url.port}` : ""}`;
 }
 
 /** Origin-и пурраи зерсоҳа барои page.goto (браузер `*.localhost`-ро худаш ҳал мекунад). */
-export function publicOrigin(baseURL: string, slug: string = PUBLIC_TENANT_SUBDOMAIN): string {
+export function publicOrigin(
+  baseURL: string,
+  slug: string = PUBLIC_TENANT_SUBDOMAIN,
+): string {
   const url = new URL(baseURL);
   return `${url.protocol}//${publicHost(baseURL, slug)}`;
 }
@@ -220,7 +330,7 @@ export async function publicFetch(
   request: APIRequestContext,
   baseURL: string,
   path: string,
-  slug: string = PUBLIC_TENANT_SUBDOMAIN
+  slug: string = PUBLIC_TENANT_SUBDOMAIN,
 ): Promise<{ status: number; body: string }> {
   const response = await request.get(`${baseURL}${path}`, {
     headers: { Host: publicHost(baseURL, slug) },
@@ -239,7 +349,10 @@ export async function waitForPublicPage(
   request: APIRequestContext,
   baseURL: string,
   marker: string,
-  { path = "/tg", timeoutMs = 120_000 }: { path?: string; timeoutMs?: number } = {}
+  {
+    path = "/tg",
+    timeoutMs = 120_000,
+  }: { path?: string; timeoutMs?: number } = {},
 ): Promise<void> {
   const startedAt = Date.now();
   let lastSnippet = "";
@@ -251,14 +364,14 @@ export async function waitForPublicPage(
   }
   throw new Error(
     `Саҳифаи public пас аз ${timeoutMs}ms ҳанӯз "${marker}"-ро надорад (${lastSnippet}) — ` +
-      `publish нагузашт ё revalidate-и SSR кор намекунад`
+      `publish нагузашт ё revalidate-и SSR кор намекунад`,
   );
 }
 
 /** Сайтро unpublish мекунад (барои тести изолятсия; баъд ҲАТМАН republish). */
 export async function unpublishPublicSite(
   request: APIRequestContext,
-  session: Session
+  session: Session,
 ): Promise<ManageSettings> {
   const current = await fetchManageSettings(request, session);
   return managePost(request, session, "/public-site/settings/unpublish/", {
@@ -269,7 +382,7 @@ export async function unpublishPublicSite(
 /** Сайтро аз нав publish мекунад (ҷуфти unpublishPublicSite). */
 export async function republishPublicSite(
   request: APIRequestContext,
-  session: Session
+  session: Session,
 ): Promise<ManageSettings> {
   const current = await fetchManageSettings(request, session);
   if (current.status === "published") return current;
@@ -307,14 +420,19 @@ export interface PublicWorkerFixtures {
  * Timeout-и фикстура аз тестӣ ҷудост: интизории 60s-и revalidate набояд
  * буҷети тести аввалро хӯрад.
  */
-export const publicTest = base.extend<Record<never, never>, PublicWorkerFixtures>({
+export const publicTest = base.extend<
+  Record<never, never>,
+  PublicWorkerFixtures
+>({
   publicSite: [
     async ({ playwright }, use, workerInfo) => {
       const baseURL = workerInfo.project.use.baseURL;
-      if (!baseURL) throw new Error("baseURL дар танзимоти лоиҳаи Playwright нест");
+      if (!baseURL)
+        throw new Error("baseURL дар танзимоти лоиҳаи Playwright нест");
       const request = await playwright.request.newContext({ baseURL });
       const state = await ensurePublicSitePublished(request);
       await waitForPublicPage(request, baseURL, PUBLISHED_HTML_MARKER);
+      await waitForPublicPage(request, baseURL, LANDING_HERO.tg);
       await use({ state, baseURL, origin: publicOrigin(baseURL), request });
       await request.dispose();
     },
