@@ -66,6 +66,7 @@ import type {
   UUID,
 } from "@buildhub/types";
 import { createCrmApi, type CrmApi } from "./crm";
+import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -124,6 +125,12 @@ export class ApiClient {
    */
   readonly crm: CrmApi;
 
+  /**
+   * API-и идоракунии сомонаи оммавӣ (Phase 4.1) — дар `./public-site.ts`.
+   * Ҳамон нақшаи adapter-и CRM: домен танҳо interface-и тангро мебинад.
+   */
+  readonly publicSite: PublicSiteApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -132,6 +139,14 @@ export class ApiClient {
       patch: (p, b) => this.patch(p, b),
       del: (p) => this.remove(p),
       upload: (p, f) => this.upload(p, f),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.publicSite = createPublicSiteApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p) => this.remove(p),
       withVersion: (b, v) => this.withVersion(b, v),
     });
   }
@@ -765,3 +780,4 @@ export class ApiClient {
 // Типҳо ва factory-ҳои CRM аз ҳамин ҷо ҳам дастрасанд, то истеъмолкунанда
 // нисфи чизро аз `@buildhub/api-client` ва нисфи дигарро аз роҳи дохилӣ нагирад.
 export * from "./crm";
+export * from "./public-site";

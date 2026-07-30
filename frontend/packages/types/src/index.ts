@@ -1228,3 +1228,5 @@ export interface InventoryStats {
 // файлеро месохт, ки дар он ҳеҷ кас чизе намеёфт, ва ҳар тағйири домен ба
 // конфликти merge меовард.
 export * from "./crm";
+// Типҳои Public Website Foundation (Phase 4.1) — дар `./public-site.ts`.
+export * from "./public-site";
