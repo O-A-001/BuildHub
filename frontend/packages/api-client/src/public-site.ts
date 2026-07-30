@@ -24,6 +24,13 @@ import type {
   PublicNavigationItemUpdateBody,
   PublicSiteSettingsDto,
   PublicSiteSettingsUpdateBody,
+  LandingFeaturedOption,
+  LandingPageDto,
+  LandingPageUpdateBody,
+  LandingPreviewTokenDto,
+  LandingSectionCreateBody,
+  LandingSectionDto,
+  LandingSectionUpdateBody,
   UUID,
 } from "@buildhub/types";
 import type { QueryParams } from "./index";
@@ -42,13 +49,15 @@ export interface PublicSiteHttp {
   del(path: string): Promise<void>;
   withVersion<T extends object>(
     body: T,
-    expectedVersion: number
+    expectedVersion: number,
   ): T & { expected_version: number };
 }
 
 const SETTINGS = "/public-site/settings/";
 const DOMAINS = "/public-site/domains/";
 const NAVIGATION = "/public-site/navigation/";
+const HOMEPAGE = "/public-site/homepage/";
+const SECTIONS = `${HOMEPAGE}sections/`;
 
 /** Филтрҳои рӯйхати доменҳо/навигатсия — танҳо саҳифабандӣ. */
 export interface PublicSiteListParams {
@@ -64,11 +73,11 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
       },
       update(
         body: PublicSiteSettingsUpdateBody,
-        expectedVersion: number
+        expectedVersion: number,
       ): Promise<PublicSiteSettingsDto> {
         return http.patch<PublicSiteSettingsDto>(
           SETTINGS,
-          http.withVersion({ ...body }, expectedVersion)
+          http.withVersion({ ...body }, expectedVersion),
         );
       },
       /**
@@ -79,25 +88,30 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
       publish(expectedVersion: number): Promise<PublicSiteSettingsDto> {
         return http.post<PublicSiteSettingsDto>(
           `${SETTINGS}publish/`,
-          http.withVersion({}, expectedVersion)
+          http.withVersion({}, expectedVersion),
         );
       },
       unpublish(expectedVersion: number): Promise<PublicSiteSettingsDto> {
         return http.post<PublicSiteSettingsDto>(
           `${SETTINGS}unpublish/`,
-          http.withVersion({}, expectedVersion)
+          http.withVersion({}, expectedVersion),
         );
       },
     },
 
     domains: {
-      list(params?: PublicSiteListParams): Promise<Paginated<CompanyDomainDto>> {
+      list(
+        params?: PublicSiteListParams,
+      ): Promise<Paginated<CompanyDomainDto>> {
         return http.getList<CompanyDomainDto>(DOMAINS, { ...params });
       },
       create(body: CompanyDomainCreateBody): Promise<CompanyDomainDto> {
         return http.post<CompanyDomainDto>(DOMAINS, body);
       },
-      update(id: UUID, body: CompanyDomainUpdateBody): Promise<CompanyDomainDto> {
+      update(
+        id: UUID,
+        body: CompanyDomainUpdateBody,
+      ): Promise<CompanyDomainDto> {
         return http.patch<CompanyDomainDto>(`${DOMAINS}${id}/`, body);
       },
       remove(id: UUID): Promise<void> {
@@ -113,17 +127,97 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
     },
 
     navigation: {
-      list(params?: PublicSiteListParams): Promise<Paginated<PublicNavigationItemDto>> {
+      list(
+        params?: PublicSiteListParams,
+      ): Promise<Paginated<PublicNavigationItemDto>> {
         return http.getList<PublicNavigationItemDto>(NAVIGATION, { ...params });
       },
-      create(body: PublicNavigationItemCreateBody): Promise<PublicNavigationItemDto> {
+      create(
+        body: PublicNavigationItemCreateBody,
+      ): Promise<PublicNavigationItemDto> {
         return http.post<PublicNavigationItemDto>(NAVIGATION, body);
       },
-      update(id: UUID, body: PublicNavigationItemUpdateBody): Promise<PublicNavigationItemDto> {
+      update(
+        id: UUID,
+        body: PublicNavigationItemUpdateBody,
+      ): Promise<PublicNavigationItemDto> {
         return http.patch<PublicNavigationItemDto>(`${NAVIGATION}${id}/`, body);
       },
       remove(id: UUID): Promise<void> {
         return http.del(`${NAVIGATION}${id}/`);
+      },
+    },
+
+    homepage: {
+      get(): Promise<LandingPageDto> {
+        return http.get<LandingPageDto>(HOMEPAGE);
+      },
+      update(
+        body: LandingPageUpdateBody,
+        expectedVersion: number,
+      ): Promise<LandingPageDto> {
+        return http.patch<LandingPageDto>(
+          HOMEPAGE,
+          http.withVersion({ ...body }, expectedVersion),
+        );
+      },
+      reorder(
+        sectionIds: UUID[],
+        expectedVersion: number,
+      ): Promise<LandingPageDto> {
+        return http.post<LandingPageDto>(
+          `${HOMEPAGE}reorder/`,
+          http.withVersion({ section_ids: sectionIds }, expectedVersion),
+        );
+      },
+      preview(): Promise<LandingPreviewTokenDto> {
+        return http.post<LandingPreviewTokenDto>(`${HOMEPAGE}preview/`);
+      },
+      publish(expectedVersion: number): Promise<LandingPageDto> {
+        return http.post<LandingPageDto>(
+          `${HOMEPAGE}publish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+      unpublish(expectedVersion: number): Promise<LandingPageDto> {
+        return http.post<LandingPageDto>(
+          `${HOMEPAGE}unpublish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+    },
+
+    homepageSections: {
+      list(): Promise<LandingSectionDto[]> {
+        return http.get<LandingSectionDto[]>(SECTIONS);
+      },
+      create(body: LandingSectionCreateBody): Promise<LandingSectionDto> {
+        return http.post<LandingSectionDto>(SECTIONS, body);
+      },
+      update(
+        id: UUID,
+        body: LandingSectionUpdateBody,
+        expectedVersion: number,
+      ): Promise<LandingSectionDto> {
+        return http.patch<LandingSectionDto>(
+          `${SECTIONS}${id}/`,
+          http.withVersion({ ...body }, expectedVersion),
+        );
+      },
+      duplicate(id: UUID): Promise<LandingSectionDto> {
+        return http.post<LandingSectionDto>(`${SECTIONS}${id}/duplicate/`);
+      },
+      remove(id: UUID): Promise<void> {
+        return http.del(`${SECTIONS}${id}/`);
+      },
+      options(
+        kind: "projects" | "apartments" | "testimonials" | "partners",
+        q = "",
+      ): Promise<{ results: LandingFeaturedOption[] }> {
+        return http.get<{ results: LandingFeaturedOption[] }>(
+          `${HOMEPAGE}featured-options/`,
+          { kind, q },
+        );
       },
     },
   };

@@ -59,6 +59,11 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       label: t("websiteSettings.title"),
       visible: hasPermission("public_site.view"),
     },
+    {
+      href: "/settings/website/homepage",
+      label: t("landingCms.title"),
+      visible: hasPermission("public_site.view"),
+    },
   ];
 
   return (

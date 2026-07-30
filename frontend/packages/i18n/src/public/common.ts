@@ -24,6 +24,14 @@ export const common: PublicNamespace = {
     "public.common.stats.completedProjects": "Лоиҳаҳои анҷомёфта",
     "public.common.stats.activeProjects": "Лоиҳаҳои фаъол",
     "public.common.stats.deliveredUnits": "Хонаҳои супоридашуда",
+    "public.common.rooms": "ҳуҷра",
+    "public.common.area": "Масоҳат",
+    "public.common.floor": "Ошёна",
+    "public.common.fromPrice": "Аз",
+    "public.common.availableUnits": "воҳиди дастрас",
+    "public.common.previewMode": "Ҳолати пешнамоиш",
+    "public.common.previewDraft": "Шумо мазмуни draft-ро мебинед.",
+    "public.common.exitPreview": "Баромадан аз пешнамоиш",
   },
 
   ru: {
@@ -43,6 +51,14 @@ export const common: PublicNamespace = {
     "public.common.stats.completedProjects": "Завершённые проекты",
     "public.common.stats.activeProjects": "Активные проекты",
     "public.common.stats.deliveredUnits": "Сданные квартиры",
+    "public.common.rooms": "комн.",
+    "public.common.area": "Площадь",
+    "public.common.floor": "Этаж",
+    "public.common.fromPrice": "От",
+    "public.common.availableUnits": "доступно",
+    "public.common.previewMode": "Режим предпросмотра",
+    "public.common.previewDraft": "Вы просматриваете черновик.",
+    "public.common.exitPreview": "Выйти из предпросмотра",
   },
 
   en: {
@@ -62,5 +78,13 @@ export const common: PublicNamespace = {
     "public.common.stats.completedProjects": "Completed projects",
     "public.common.stats.activeProjects": "Active projects",
     "public.common.stats.deliveredUnits": "Delivered units",
+    "public.common.rooms": "rooms",
+    "public.common.area": "Area",
+    "public.common.floor": "Floor",
+    "public.common.fromPrice": "From",
+    "public.common.availableUnits": "available",
+    "public.common.previewMode": "Preview mode",
+    "public.common.previewDraft": "You are viewing draft content.",
+    "public.common.exitPreview": "Exit preview",
   },
 };

@@ -12,7 +12,12 @@ import type { DecimalString, ISODateTime, UUID } from "./index";
 // --- enum-ҳо (айнан аз TextChoices-и қарордод) --------------------------------
 
 /** Ҳолати сомонаи оммавӣ (`PublicSiteSettings.status`). */
-export type PublicSiteStatus = "draft" | "ready" | "published" | "unpublished" | "disabled";
+export type PublicSiteStatus =
+  | "draft"
+  | "ready"
+  | "published"
+  | "unpublished"
+  | "disabled";
 
 export const PUBLIC_SITE_STATUSES: readonly PublicSiteStatus[] = [
   "draft",
@@ -25,13 +30,22 @@ export const PUBLIC_SITE_STATUSES: readonly PublicSiteStatus[] = [
 /** Забонҳое, ки сомонаи оммавӣ дастгирӣ мекунад (`supported_locales` ⊆ ин). */
 export type PublicSiteLocale = "tg" | "ru" | "en";
 
-export const PUBLIC_SITE_LOCALES: readonly PublicSiteLocale[] = ["tg", "ru", "en"];
+export const PUBLIC_SITE_LOCALES: readonly PublicSiteLocale[] = [
+  "tg",
+  "ru",
+  "en",
+];
 
 /** Навъи домен (`CompanyDomain.domain_type`). */
 export type CompanyDomainType = "subdomain" | "path" | "custom";
 
 /** Ҳолати домен (`CompanyDomain.status`). */
-export type CompanyDomainStatus = "pending" | "verified" | "active" | "failed" | "disabled";
+export type CompanyDomainStatus =
+  | "pending"
+  | "verified"
+  | "active"
+  | "failed"
+  | "disabled";
 
 export const COMPANY_DOMAIN_STATUSES: readonly CompanyDomainStatus[] = [
   "pending",
@@ -45,7 +59,12 @@ export const COMPANY_DOMAIN_STATUSES: readonly CompanyDomainStatus[] = [
 export type PublicNavigationDestinationType = "route" | "external";
 
 /** ROUTE_ALLOWLIST-и қарордод (§4). */
-export type PublicNavigationRoute = "home" | "projects" | "apartments" | "about" | "contact";
+export type PublicNavigationRoute =
+  | "home"
+  | "projects"
+  | "apartments"
+  | "about"
+  | "contact";
 
 export const PUBLIC_NAVIGATION_ROUTES: readonly PublicNavigationRoute[] = [
   "home",
@@ -272,4 +291,145 @@ export interface PublicNavigationItemUpdateBody {
   is_visible?: boolean;
   open_in_new_tab?: boolean;
   required_feature?: string;
+}
+
+// --- Landing page CMS (Phase 4.2) -------------------------------------------
+
+export type LandingPageStatus = "draft" | "published" | "unpublished";
+export type LandingSectionStatus = "draft" | "published";
+export type LandingSectionType =
+  | "hero"
+  | "company_intro"
+  | "featured_projects"
+  | "featured_apartments"
+  | "statistics"
+  | "advantages"
+  | "testimonials"
+  | "partners"
+  | "contact_preview"
+  | "cta";
+
+export const LANDING_SECTION_TYPES: readonly LandingSectionType[] = [
+  "hero",
+  "company_intro",
+  "featured_projects",
+  "featured_apartments",
+  "statistics",
+  "advantages",
+  "testimonials",
+  "partners",
+  "contact_preview",
+  "cta",
+];
+
+export interface LandingPageTranslationDto {
+  locale: PublicSiteLocale;
+  title: string;
+  seo_title: string;
+  seo_description: string;
+  row_version: number;
+}
+
+export interface LandingSectionTranslationDto {
+  locale: PublicSiteLocale;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  body: string;
+  primary_cta_label: string;
+  secondary_cta_label: string;
+  image_alt: string;
+  items: Array<Record<string, string>>;
+  row_version: number;
+}
+
+export interface LandingSectionDto {
+  id: UUID;
+  section_type: LandingSectionType;
+  position: number;
+  is_enabled: boolean;
+  status: LandingSectionStatus;
+  layout_variant: string;
+  background_variant: string;
+  anchor_id: string;
+  settings: Record<string, unknown>;
+  image: UUID | null;
+  featured_project_ids: UUID[];
+  featured_unit_ids: UUID[];
+  testimonial_ids: UUID[];
+  partner_ids: UUID[];
+  row_version: number;
+  translations: LandingSectionTranslationDto[];
+}
+
+export interface LandingPageDto {
+  id: UUID;
+  status: LandingPageStatus;
+  title: string;
+  seo_title: string;
+  seo_description: string;
+  og_image: UUID | null;
+  row_version: number;
+  published_at: ISODateTime | null;
+  translations: LandingPageTranslationDto[];
+  sections: LandingSectionDto[];
+}
+
+export interface LandingPageTranslationBody {
+  locale: PublicSiteLocale;
+  title?: string;
+  seo_title?: string;
+  seo_description?: string;
+}
+
+export interface LandingPageUpdateBody {
+  title?: string;
+  seo_title?: string;
+  seo_description?: string;
+  og_image?: UUID | null;
+  translations?: LandingPageTranslationBody[];
+}
+
+export interface LandingSectionTranslationBody {
+  locale: PublicSiteLocale;
+  eyebrow?: string;
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  primary_cta_label?: string;
+  secondary_cta_label?: string;
+  image_alt?: string;
+  items?: Array<Record<string, string>>;
+}
+
+export interface LandingSectionCreateBody {
+  section_type: LandingSectionType;
+  is_enabled?: boolean;
+  layout_variant?: string;
+  background_variant?: string;
+  anchor_id?: string;
+  settings?: Record<string, unknown>;
+  image?: UUID | null;
+  translations?: LandingSectionTranslationBody[];
+  featured_project_ids?: UUID[];
+  featured_unit_ids?: UUID[];
+  testimonial_ids?: UUID[];
+  partner_ids?: UUID[];
+}
+
+export type LandingSectionUpdateBody = Omit<
+  LandingSectionCreateBody,
+  "section_type"
+>;
+
+export interface LandingPreviewTokenDto {
+  token: string;
+  expires_in: number;
+  page_version: number;
+}
+
+export interface LandingFeaturedOption {
+  id: UUID;
+  label: string;
+  status?: string;
 }
