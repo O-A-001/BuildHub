@@ -9,6 +9,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from apps.files.models import FileObject
 from apps.projects import public_services
 from apps.projects.models import (
     Project,
@@ -42,6 +43,21 @@ def make_site(company):
     site.seo_description = "Safe public projects"
     site.save()
     return site
+
+
+def make_public_file(company, owner, *, name: str, content_type: str):
+    return FileObject.objects.create(
+        company=company,
+        uploaded_by=owner,
+        category="public-projects",
+        original_filename=name,
+        object_key=f"companies/{company.pk}/public-projects/{name}",
+        bucket="test",
+        content_type=content_type,
+        size=128,
+        status=FileObject.Status.READY,
+        is_private=False,
+    )
 
 
 def make_project(company, owner, *, code="P1", title="Наврӯз"):
@@ -261,7 +277,31 @@ class TestPublicProjectApiIsolation:
         make_site(company_a)
         make_site(company_b)
         _project_a, profile_a = make_project(company_a, owner_a, code="A1", title="Alpha public")
-        _project_b, profile_b = make_project(company_b, owner_b, code="B1", title="Beta public")
+        project_b, profile_b = make_project(company_b, owner_b, code="B1", title="Beta public")
+        building_b = project_b.buildings.first()
+        assert building_b is not None
+        Unit.objects.create(
+            company=company_b,
+            project=project_b,
+            building=building_b,
+            number="B-EXTRA",
+            code="B-EXTRA",
+            rooms=3,
+            total_area=Decimal("88.00"),
+            final_price=Decimal("880000.00"),
+            current_price=Decimal("880000.00"),
+            status=Unit.Status.AVAILABLE,
+            is_public=True,
+            is_active=True,
+        )
+        Building.objects.create(
+            company=company_b,
+            project=project_b,
+            name="Beta second building",
+            code="B2",
+            status=Building.Status.PLANNED,
+            is_active=True,
+        )
 
         wrong = api.get(
             f"{CATALOG}{profile_b.public_slug}/?locale=tg",
@@ -278,7 +318,75 @@ class TestPublicProjectApiIsolation:
             f"{CATALOG}{profile_a.public_slug}/?locale=tg",
             HTTP_HOST="alpha.localhost",
         ).json()
+        detail_b = api.get(
+            f"{CATALOG}{profile_b.public_slug}/?locale=tg",
+            HTTP_HOST="beta.localhost",
+        ).json()
+        assert detail_a["available_units"] == 1
+        assert detail_b["available_units"] == 2
+        assert detail_a["statistics"]["buildings"] == 1
+        assert detail_b["statistics"]["buildings"] == 2
         assert "Beta public" not in str(detail_a)
+        sitemap_a = api.get("/api/public/v1/site/sitemap/", HTTP_HOST="alpha.localhost").json()
+        sitemap_b = api.get("/api/public/v1/site/sitemap/", HTTP_HOST="beta.localhost").json()
+        assert profile_b.public_slug not in str(sitemap_a)
+        assert profile_a.public_slug not in str(sitemap_b)
+
+    def test_cross_tenant_public_media_and_documents_are_rejected(self, make_company, auth_client):
+        company_a, owner_a, _ = make_company(name="Alpha", slug="alpha")
+        company_b, owner_b, _ = make_company(name="Beta", slug="beta")
+        project_a = Project.objects.create(
+            company=company_a,
+            name="Alpha",
+            code="A",
+            status=Project.Status.ACTIVE,
+            is_active=True,
+        )
+        image_b = make_public_file(
+            company_b,
+            owner_b,
+            name="beta.png",
+            content_type="image/png",
+        )
+        document_b = make_public_file(
+            company_b,
+            owner_b,
+            name="beta.pdf",
+            content_type="application/pdf",
+        )
+        client_a = auth_client(owner_a, company_a)
+        endpoint = f"/api/v1/projects/{project_a.pk}/public-profile/"
+        profile = client_a.get(endpoint).json()
+
+        media = client_a.patch(
+            endpoint,
+            {
+                "expected_version": profile["row_version"],
+                "gallery": [{"file": str(image_b.pk), "sort_order": 0}],
+            },
+            format="json",
+        )
+        assert media.status_code == 400
+        assert media.json()["error"]["details"]["reason"] == "PROJECT_MEDIA_NOT_PUBLIC"
+
+        document = client_a.patch(
+            endpoint,
+            {
+                "expected_version": profile["row_version"],
+                "documents": [
+                    {
+                        "file": str(document_b.pk),
+                        "document_type": "brochure",
+                        "locale": "",
+                        "title_tg": "Beta private boundary",
+                        "is_public": True,
+                    }
+                ],
+            },
+            format="json",
+        )
+        assert document.status_code == 400
+        assert document.json()["error"]["details"]["reason"] == "PROJECT_DOCUMENT_NOT_PUBLIC"
 
     def test_unpublish_removes_catalog_detail_and_sitemap(self, api, make_company):
         company, owner, _membership = make_company(name="Alpha", slug="alpha")
