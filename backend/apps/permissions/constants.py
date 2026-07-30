@@ -288,6 +288,22 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Боркашии (download) замимаи CRM",
     ),
     ("crm_attachment.archive", "crm_attachment", "archive", "medium", "Бойгонии замимаи CRM"),
+    # --- Вебсайти оммавӣ (Phase 4.1) ---
+    # ``publish`` ва ``manage_domain`` баландхатаранд: якум сайтро ба тамоми
+    # интернет мекушояд, дуюм маршрутизатсияи domain-ро иваз мекунад.
+    # ``manage_seo`` ҷудо аст, то мутахассиси SEO бе ҳуқуқи тағйири мазмун/тема
+    # танҳо майдонҳои SEO-ро таҳрир карда тавонад.
+    ("public_site.view", "public_site", "view", "low", "Дидани танзимоти вебсайти оммавӣ"),
+    ("public_site.manage", "public_site", "manage", "medium", "Идораи вебсайти оммавӣ"),
+    ("public_site.publish", "public_site", "publish", "high", "Publish/unpublish-и вебсайт"),
+    (
+        "public_site.manage_domain",
+        "public_site",
+        "manage_domain",
+        "high",
+        "Идораи доменҳои вебсайти оммавӣ",
+    ),
+    ("public_site.manage_seo", "public_site", "manage_seo", "medium", "Идораи SEO-и вебсайт"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -587,6 +603,19 @@ _MANAGER = _merge(_MANAGER, _CRM_FULL)
 _BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _CRM_VIEW)
 _SALES = _merge(_SALES, _CRM_VIEW)
 _ACCOUNTING = _merge(_ACCOUNTING, _CRM_VIEW)
+
+# --- Phase 4.1: вебсайти оммавӣ ---
+# Зинаҳо: VIEW -> MANAGE (мазмун + SEO) -> FULL (+publish, +domain). Ҳамон
+# намунаи зинанизомии CRM: ҳар зина зинаи поинро пурра дар бар мегирад.
+_PUBLIC_SITE_VIEW = ["public_site.view"]
+_PUBLIC_SITE_MANAGE = [*_PUBLIC_SITE_VIEW, "public_site.manage", "public_site.manage_seo"]
+_PUBLIC_SITE_FULL = [*_PUBLIC_SITE_MANAGE, "public_site.publish", "public_site.manage_domain"]
+
+# Танҳо роҳбарият сайти оммавиро пурра идора мекунад; branch_manager онро
+# ДИДА метавонад (масалан барои ҷавоб ба муштарӣ), вале тағйир намедиҳад.
+# ``owner`` бе ин ҳам ҳамаи иҷозатҳоро дорад.
+_MANAGER = _merge(_MANAGER, _PUBLIC_SITE_FULL)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_SITE_VIEW)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

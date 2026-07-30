@@ -12,6 +12,8 @@ from drf_spectacular.views import (
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.common.api.urls_v1")),
+    # Public API-и вебсайти оммавӣ — бе auth, сарҳади ҷудогона аз API-и дохилӣ.
+    path("api/public/v1/", include("apps.public_site.urls_public")),
     # OpenAPI schema + docs
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

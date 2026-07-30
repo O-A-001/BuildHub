@@ -20,4 +20,6 @@ urlpatterns = [
     path("", include("apps.crm.urls")),
     # Банди объект — router бо префикси холӣ, бинобар ин префикс маҳз ин ҷост.
     path("reservations/", include("apps.reservations.urls")),
+    # Идоракунии вебсайти оммавӣ (танзимот/домен/навигатсия) — API-и дохилӣ.
+    path("public-site/", include("apps.public_site.urls_manage")),
 ]
