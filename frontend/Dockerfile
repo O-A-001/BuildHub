@@ -1,6 +1,10 @@
-# BuildHub frontend (Next.js dashboard) — multi-stage, monorepo-aware.
+# BuildHub frontend (Next.js apps) — multi-stage, monorepo-aware.
 # Build context = ./frontend (see docker-compose). node_modules/.next are
 # .dockerignored, so the context stays tiny and deps are installed inside.
+#
+# ЯК Dockerfile барои ҳамаи app-ҳои Next: интихоб бо build-arg `APP`
+# (пешфарз: dashboard — рафтори пешина бетағйир). Мисол:
+#   docker build --build-arg APP=public-site -t buildhub-frontend-public .
 
 # ---- deps: install with ALL workspace manifests present so npm links @buildhub/* ----
 FROM node:20-alpine AS deps
@@ -21,33 +25,47 @@ COPY packages/types/package.json packages/types/package.json
 COPY packages/ui/package.json packages/ui/package.json
 RUN npm ci
 
-# ---- builder: bring source, build standalone dashboard ----
+# ---- builder: bring source, build the selected app (standalone) ----
 FROM node:20-alpine AS builder
 WORKDIR /app
+# Номи каталог дар apps/ ва суффикси номи package (@buildhub/<APP>).
+ARG APP=dashboard
 ENV NEXT_TELEMETRY_DISABLED=1
 # NEXT_PUBLIC_* is inlined at build time -> pass the browser-facing API URL here.
+# Барои public-site қимати НИСБӢ (`/api/v1`) диҳед: сайт дар зерсоҳа/масир кор
+# мекунад ва fetch-и браузер бояд same-origin монад (CSP: connect-src 'self').
 ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8081/api/v1
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+# Префикси асетҳои public-site (ниг. apps/public-site/next.config.js).
+# Барои dashboard холӣ монад — config-и он инро намехонад.
+ARG PUBLIC_SITE_ASSET_PREFIX=""
+ENV PUBLIC_SITE_ASSET_PREFIX=${PUBLIC_SITE_ASSET_PREFIX}
 # node_modules (incl. @buildhub/* symlinks -> ../packages/*) from deps.
 COPY --from=deps /app/node_modules ./node_modules
 # Full source (node_modules/.next excluded via .dockerignore). The @buildhub/*
 # symlinks now resolve to the real package sources copied here.
 COPY . .
-RUN npm run build
+RUN npm run --workspace=@buildhub/${APP} build
+# Баъзе app-ҳо (public-site) каталоги public/ надоранд — то COPY-и runner
+# нашиканад, каталоги холӣ кафолат дода мешавад.
+RUN mkdir -p apps/${APP}/public
 
 # ---- runner: minimal standalone runtime, non-root ----
 FROM node:20-alpine AS runner
 WORKDIR /app
+ARG APP=dashboard
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
+    HOSTNAME=0.0.0.0 \
+    APP=${APP}
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 # Next standalone output (server + traced node_modules) with monorepo layout.
-COPY --from=builder --chown=nextjs:nodejs /app/apps/dashboard/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/apps/dashboard/.next/static ./apps/dashboard/.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/apps/dashboard/public ./apps/dashboard/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/.next/static ./apps/${APP}/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/public ./apps/${APP}/public
 USER nextjs
 EXPOSE 3000
-# outputFileTracingRoot=frontend root => server entry lives here:
-CMD ["node", "apps/dashboard/server.js"]
+# outputFileTracingRoot=frontend root => server entry lives here (shell form:
+# $APP аз ENV-и боло меояд; exec form ARG/ENV-ро васеъ намекунад).
+CMD node apps/${APP}/server.js

@@ -32,6 +32,13 @@ const REQUIRED = [
     name: "@buildhub/dashboard",
     scripts: ["test:components", "typecheck", "lint", "build"],
   },
+  // Phase 4.1: гейтҳои public-site дар ci.yml маҳз ба ҳамин script-ҳо такя
+  // мекунанд — нест шудани яке аз онҳо CI-ро фавран сурх мекунад.
+  {
+    dir: "apps/public-site",
+    name: "@buildhub/public-site",
+    scripts: ["test:components", "typecheck", "build"],
+  },
 ];
 
 /**

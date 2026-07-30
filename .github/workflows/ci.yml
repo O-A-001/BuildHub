@@ -88,6 +88,9 @@ jobs:
         run: npm run --workspace=@buildhub/i18n test
       - name: Component tests (React Testing Library)
         run: npm run --workspace=@buildhub/dashboard test:components
+      - name: Component tests (@buildhub/public-site)
+        # Phase 4.1: сайти оммавӣ гейти алоҳидаи ошкоро дорад — бе --if-present.
+        run: npm run --workspace=@buildhub/public-site test:components
       - name: Type check (dashboard + api-client)
         run: |
           npm run --workspace=@buildhub/dashboard typecheck
@@ -101,6 +104,9 @@ jobs:
         run: npm run --workspace=@buildhub/dashboard lint
       - name: Build dashboard
         run: npm run --workspace=@buildhub/dashboard build
+      - name: Build public-site
+        # Phase 4.1: build-и воқеии Next (standalone) — на танҳо typecheck.
+        run: npm run --workspace=@buildhub/public-site build
       - name: Production dependency audit (fail on high/critical)
         run: npm audit --omit=dev --audit-level=high
 
@@ -160,8 +166,23 @@ jobs:
       - name: Verify Playwright results (full suite)
         # «exit 0» ҳанӯз исбот нест: skip-и хомӯш, кам шудани шумораи тестҳо ва
         # хатои глобалӣ низ бояд job-ро сурх кунанд.
+        # Phase 4.1: +15 тести e2e/public — min-total мувофиқан 86 -> 101.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 86 --min-crm 58
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 101 --min-crm 58
+      - name: Playwright E2E (public site smoke, Phase 4.1)
+        # Иҷрои ҷудогонаи smoke-и сайти оммавӣ бо ҳисоботи худӣ. Seed-и махсус
+        # лозим нест: фикстураи e2e/support/public.ts худаш тавассути manage
+        # API танзимоти demo-ро пур карда publish мекунад (идемпотент — дар
+        # иҷрои дуюм ҳеҷ навиштан рух намедиҳад).
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8081
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-public.json
+        run: npx playwright test e2e/public --reporter=line,json
+      - name: Verify Playwright results (public site smoke)
+        # 15 тести e2e/public; кам шудан = spec гум шуд ё фикстура шикаст.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-public.json --min-total 15 --min-crm 0 --max-flaky 0
       - name: Playwright E2E (@slow-ci, CPU x20 throttle)
         # Тестҳои ба race ҳассос бори дуюм дар CPU-и қасдан сустшуда мераванд:
         # ҳар интизории тахминӣ маҳз ин ҷо ошкор мешавад. Flaky ин ҷо МАНЪ аст.
@@ -304,3 +325,11 @@ jobs:
         run: docker build -f backend/Dockerfile -t buildhub-backend:ci ./backend
       - name: Build frontend image
         run: docker build -f frontend/Dockerfile -t buildhub-frontend:ci ./frontend
+      - name: Build frontend-public image (Phase 4.1)
+        # Ҳамон Dockerfile бо APP=public-site; арг-ҳо ойинаи docker-compose.yml.
+        run: >-
+          docker build -f frontend/Dockerfile
+          --build-arg APP=public-site
+          --build-arg NEXT_PUBLIC_API_BASE_URL=/api/v1
+          --build-arg PUBLIC_SITE_ASSET_PREFIX=/public-site-assets
+          -t buildhub-frontend-public:ci ./frontend
