@@ -90,6 +90,12 @@ hreflang-и TJ/RU/EN, Open Graph ва JSON-LD graph-и `Organization`,
 `BreadcrumbList` ва `WebPage` дорад. JSON-LD пеш аз render аз аломати `<`
 escape мешавад. Preview `noindex, no-store` аст.
 
+Барои пайвасти analytics-и бе PII marker-ҳои allowlist-и `project_view`,
+`project_gallery_open`, `project_document_download`, `project_phone_click`,
+`project_social_click` ва `project_related_click` ҳамчун
+`data-analytics-event` дода мешаванд; raw search, token ё маълумоти шахсӣ
+фиристода намешавад.
+
 ## Preview ва permissions
 
 Preview token кӯтоҳмуддат, signed, tenant-bound, project-bound, actor-bound,

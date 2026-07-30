@@ -28,11 +28,24 @@ const card = {
 
 describe("ProjectCard", () => {
   it("renders one semantic destination without an internal id", () => {
-    render(<ProjectCard project={card} locale="tg" prefix="/c/demo" />);
+    render(
+      <ProjectCard
+        project={card}
+        locale="tg"
+        prefix="/c/demo"
+        analyticsEvent="project_related_click"
+      />,
+    );
     const links = screen.getAllByRole("link");
     expect(
       links.every(
         (link) => link.getAttribute("href") === "/c/demo/tg/projects/navruz",
+      ),
+    ).toBe(true);
+    expect(
+      links.every(
+        (link) =>
+          link.getAttribute("data-analytics-event") === "project_related_click",
       ),
     ).toBe(true);
     expect(screen.getByText("Наврӯз")).toBeInTheDocument();
@@ -49,6 +62,10 @@ describe("ProjectGallery", () => {
       />,
     );
     await user.tab();
+    expect(screen.getByRole("button", { name: "Намо" })).toHaveAttribute(
+      "data-analytics-event",
+      "project_gallery_open",
+    );
     await user.keyboard("{Enter}");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
@@ -67,7 +84,12 @@ describe("ProjectShare", () => {
     const user = userEvent.setup();
     render(<ProjectShare label="Мубодила" title="Наврӯз" />);
 
-    await user.click(screen.getByRole("button", { name: /Мубодила/ }));
+    const button = screen.getByRole("button", { name: /Мубодила/ });
+    expect(button).toHaveAttribute(
+      "data-analytics-event",
+      "project_social_click",
+    );
+    await user.click(button);
 
     expect(share).toHaveBeenCalledWith({
       title: "Наврӯз",

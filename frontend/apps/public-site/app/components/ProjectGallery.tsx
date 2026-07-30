@@ -48,6 +48,7 @@ export function ProjectGallery({ images }: { images: GalleryImage[] }) {
               setActive(index);
             }}
             aria-label={image.caption || image.alt}
+            data-analytics-event="project_gallery_open"
           >
             <img
               src={image.url}

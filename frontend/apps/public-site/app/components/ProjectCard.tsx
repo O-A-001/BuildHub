@@ -37,10 +37,12 @@ export function ProjectCard({
   project,
   locale,
   prefix,
+  analyticsEvent,
 }: {
   project: ProjectCardType;
   locale: Locale;
   prefix: string;
+  analyticsEvent?: string;
 }) {
   const text = words[locale];
   const href = `${prefix}${project.detail_path ?? `/${locale}/projects/${project.slug ?? ""}`}`;
@@ -55,6 +57,7 @@ export function ProjectCard({
         href={href}
         className="project-card-media"
         aria-label={`${text.details}: ${project.title}`}
+        data-analytics-event={analyticsEvent}
       >
         {project.image ? (
           <img
@@ -83,7 +86,9 @@ export function ProjectCard({
           ) : null}
         </div>
         <h2>
-          <Link href={href}>{project.title}</Link>
+          <Link href={href} data-analytics-event={analyticsEvent}>
+            {project.title}
+          </Link>
         </h2>
         {project.location ? (
           <p className="project-location">{project.location}</p>
@@ -103,7 +108,11 @@ export function ProjectCard({
             </span>
           ) : null}
         </div>
-        <Link className="project-card-link" href={href}>
+        <Link
+          className="project-card-link"
+          href={href}
+          data-analytics-event={analyticsEvent}
+        >
           {text.details} →
         </Link>
       </div>

@@ -244,7 +244,10 @@ export default async function ProjectDetailPage({
         <span>/</span>
         <span aria-current="page">{project.title}</span>
       </nav>
-      <main>
+      <main
+        data-analytics-event="project_view"
+        data-public-project-id={project.public_id}
+      >
         <section className="project-detail-hero">
           {project.image ? (
             <img
@@ -289,6 +292,7 @@ export default async function ProjectDetailPage({
                 <a
                   className="landing-button landing-button-primary"
                   href={`tel:${project.cta.phone}`}
+                  data-analytics-event="project_phone_click"
                 >
                   {project.cta.label}
                 </a>
@@ -430,6 +434,7 @@ export default async function ProjectDetailPage({
                       target="_blank"
                       rel="noopener noreferrer"
                       download
+                      data-analytics-event="project_document_download"
                     >
                       {item.title}{" "}
                       <span>
@@ -451,6 +456,7 @@ export default async function ProjectDetailPage({
                     project={item}
                     locale={locale}
                     prefix={context.prefix}
+                    analyticsEvent="project_related_click"
                   />
                 ))}
               </div>

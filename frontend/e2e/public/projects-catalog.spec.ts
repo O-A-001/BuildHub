@@ -377,6 +377,12 @@ test.describe("Phase 4.3 — каталоги оммавӣ ва тафсилот
     );
     await expect(page.getByRole("button", { name: /Мубодила/ })).toBeVisible();
     await expect(
+      page.locator('main[data-analytics-event="project_view"]'),
+    ).toHaveAttribute("data-analytics-event", "project_view");
+    await expect(
+      page.getByRole("button", { name: /Мубодила/ }),
+    ).toHaveAttribute("data-analytics-event", "project_social_click");
+    await expect(
       page.getByRole("heading", { level: 2, name: "Биноҳо" }),
     ).toBeVisible();
     await expect(
@@ -390,6 +396,10 @@ test.describe("Phase 4.3 — каталоги оммавӣ ва тафсилот
       name: /Брошюраи лоиҳа/,
     });
     await expect(documentLink).toBeVisible();
+    await expect(documentLink).toHaveAttribute(
+      "data-analytics-event",
+      "project_document_download",
+    );
     const documentUrl = await documentLink.getAttribute("href");
     expect(documentUrl).toBeTruthy();
     const documentResponse = await publicSite.request.get(documentUrl!);
@@ -404,6 +414,10 @@ test.describe("Phase 4.3 — каталоги оммавӣ ва тафсилот
     const galleryOpener = page.getByRole("button", {
       name: "Намуди лоиҳа",
     });
+    await expect(galleryOpener).toHaveAttribute(
+      "data-analytics-event",
+      "project_gallery_open",
+    );
     await galleryOpener.click();
     const dialog = page.getByRole("dialog", { name: "Gallery" });
     await expect(dialog).toBeVisible();

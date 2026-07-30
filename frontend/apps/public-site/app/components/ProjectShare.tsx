@@ -32,6 +32,7 @@ export function ProjectShare({
       type="button"
       onClick={() => void share()}
       aria-live="polite"
+      data-analytics-event="project_social_click"
     >
       {copied ? "✓" : "↗"} {label}
     </button>
