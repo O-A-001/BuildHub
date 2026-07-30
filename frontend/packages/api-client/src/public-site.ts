@@ -31,6 +31,9 @@ import type {
   LandingSectionCreateBody,
   LandingSectionDto,
   LandingSectionUpdateBody,
+  ProjectPublicPreviewTokenDto,
+  ProjectPublicProfileDto,
+  ProjectPublicProfileUpdateBody,
   UUID,
 } from "@buildhub/types";
 import type { QueryParams } from "./index";
@@ -217,6 +220,47 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
         return http.get<{ results: LandingFeaturedOption[] }>(
           `${HOMEPAGE}featured-options/`,
           { kind, q },
+        );
+      },
+    },
+
+    projects: {
+      get(projectId: UUID): Promise<ProjectPublicProfileDto> {
+        return http.get<ProjectPublicProfileDto>(
+          `/projects/${projectId}/public-profile/`,
+        );
+      },
+      update(
+        projectId: UUID,
+        body: ProjectPublicProfileUpdateBody,
+        expectedVersion: number,
+      ): Promise<ProjectPublicProfileDto> {
+        return http.patch<ProjectPublicProfileDto>(
+          `/projects/${projectId}/public-profile/`,
+          http.withVersion({ ...body }, expectedVersion),
+        );
+      },
+      preview(projectId: UUID): Promise<ProjectPublicPreviewTokenDto> {
+        return http.post<ProjectPublicPreviewTokenDto>(
+          `/projects/${projectId}/public-profile/preview/`,
+        );
+      },
+      publish(
+        projectId: UUID,
+        expectedVersion: number,
+      ): Promise<ProjectPublicProfileDto> {
+        return http.post<ProjectPublicProfileDto>(
+          `/projects/${projectId}/public-profile/publish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+      unpublish(
+        projectId: UUID,
+        expectedVersion: number,
+      ): Promise<ProjectPublicProfileDto> {
+        return http.post<ProjectPublicProfileDto>(
+          `/projects/${projectId}/public-profile/unpublish/`,
+          http.withVersion({}, expectedVersion),
         );
       },
     },

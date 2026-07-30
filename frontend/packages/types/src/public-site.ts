@@ -7,7 +7,7 @@
 //
 // ҚОИДА: Decimal ҳамеша СТРИНГ аст (ниг. эзоҳи `index.ts`).
 
-import type { DecimalString, ISODateTime, UUID } from "./index";
+import type { DecimalString, ISODate, ISODateTime, UUID } from "./index";
 
 // --- enum-ҳо (айнан аз TextChoices-и қарордод) --------------------------------
 
@@ -432,4 +432,114 @@ export interface LandingFeaturedOption {
   id: UUID;
   label: string;
   status?: string;
+}
+
+// --- Public project CMS (Phase 4.3) -----------------------------------------
+
+export interface ProjectPublicTranslationDto {
+  locale: PublicSiteLocale;
+  title: string;
+  short_description: string;
+  full_description: string;
+  location_label: string;
+  status_label: string;
+  hero_eyebrow: string;
+  cta_label: string;
+  seo_title: string;
+  seo_description: string;
+  image_alt: string;
+}
+
+export interface ProjectPublicGalleryItemDto {
+  id?: UUID;
+  file: UUID;
+  filename?: string;
+  sort_order: number;
+  caption_tg: string;
+  caption_ru: string;
+  caption_en: string;
+  alt_tg: string;
+  alt_ru: string;
+  alt_en: string;
+}
+
+export interface ProjectAmenityDto {
+  id?: UUID;
+  key: string;
+  icon: string;
+  category: string;
+  title_tg: string;
+  title_ru: string;
+  title_en: string;
+  description_tg: string;
+  description_ru: string;
+  description_en: string;
+  sort_order: number;
+  is_visible: boolean;
+}
+
+export interface ProjectPublicDocumentDto {
+  id?: UUID;
+  file: UUID;
+  filename?: string;
+  document_type: string;
+  locale: "" | PublicSiteLocale;
+  title_tg: string;
+  title_ru: string;
+  title_en: string;
+  sort_order: number;
+  is_public: boolean;
+}
+
+export interface ProjectPublicProfileDto {
+  id: UUID;
+  project: UUID;
+  public_id: UUID;
+  public_slug: string;
+  publication_status: "draft" | "published";
+  is_public: boolean;
+  is_featured: boolean;
+  display_order: number;
+  cover_image: UUID | null;
+  hero_image: UUID | null;
+  og_image: UUID | null;
+  public_progress: number;
+  public_stage: string;
+  progress_updated_at: ISODate | null;
+  starting_price_override: DecimalString | null;
+  show_starting_price: boolean;
+  show_available_units: boolean;
+  show_progress: boolean;
+  show_completion_date: boolean;
+  show_location: boolean;
+  show_buildings: boolean;
+  show_documents: boolean;
+  show_amenities: boolean;
+  published_at: ISODateTime | null;
+  published_by: UUID | null;
+  row_version: number;
+  translations: ProjectPublicTranslationDto[];
+  gallery: ProjectPublicGalleryItemDto[];
+  amenities: ProjectAmenityDto[];
+  documents: ProjectPublicDocumentDto[];
+}
+
+export type ProjectPublicProfileUpdateBody = Partial<
+  Omit<
+    ProjectPublicProfileDto,
+    | "id"
+    | "project"
+    | "public_id"
+    | "publication_status"
+    | "is_public"
+    | "published_at"
+    | "published_by"
+    | "row_version"
+  >
+>;
+
+export interface ProjectPublicPreviewTokenDto {
+  token: string;
+  expires_in: number;
+  url: string;
 }
