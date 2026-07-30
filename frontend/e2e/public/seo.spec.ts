@@ -19,6 +19,9 @@ const EXPECTED_PATHS = [
   "/tg/contact",
   "/ru/contact",
   "/en/contact",
+  "/tg/projects",
+  "/ru/projects",
+  "/en/projects",
 ] as const;
 
 test.describe("Сайти оммавӣ — SEO (robots + sitemap)", () => {
@@ -42,14 +45,13 @@ test.describe("Сайти оммавӣ — SEO (robots + sitemap)", () => {
 
     const bareHost = publicHost(publicSite.baseURL).replace(/:\d+$/, "");
 
-    // Ҳамаи 9 роҳи фаъол (home/about/contact × tg/ru/en) мавҷуданд
+    // Ҳамаи route-ҳои shell ва catalog-и фаъол мавҷуданд.
     for (const path of EXPECTED_PATHS) {
       expect(body).toContain(`${bareHost}${path}</loc>`);
     }
-    // ... ва ҒАЙР аз онҳо ҳеҷ чиз: на route-ҳои хомӯш, на саҳифаҳои носохта
+    // Detail-и лоиҳаҳои published метавонад шумораро зиёд кунад.
     const locCount = (body.match(/<loc>/g) ?? []).length;
-    expect(locCount).toBe(EXPECTED_PATHS.length);
-    expect(body).not.toContain("/projects");
+    expect(locCount).toBeGreaterThanOrEqual(EXPECTED_PATHS.length);
     expect(body).not.toContain("/apartments");
 
     // hreflang alternates барои ҳар се locale

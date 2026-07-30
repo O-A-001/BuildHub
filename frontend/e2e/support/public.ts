@@ -48,6 +48,7 @@ export const PUBLIC_SITE_VALUES = {
   tagline: "Иншооти боэътимод барои шаҳри шумо",
   contact_phone: "+992 90 000 00 01",
   contact_email: "office@demo.buildhub.local",
+  feature_projects: true,
   // Ранги қасдан ғайрипешфарз — исботи он ки branding-и ВОҚЕИИ tenant ба
   // саҳифа расид (пешфарз #1d4ed8 мебуд).
   primary_color: "#7C3AED",
@@ -71,6 +72,7 @@ export interface ManageSettings {
   contact_phone: string;
   contact_email: string;
   primary_color: string;
+  feature_projects: boolean;
   site_name: string;
   logo: string | null;
   supported_locales: string[];
@@ -157,6 +159,62 @@ async function ensureLandingHomepagePublished(
   if (!saved.ok()) {
     throw new Error(
       `save homepage hero -> ${saved.status()} ${await saved.text()}`,
+    );
+  }
+
+  page = await readPage();
+  const featuredTranslations = (["tg", "ru", "en"] as const).map((locale) => ({
+    locale,
+    eyebrow: "",
+    title:
+      locale === "tg"
+        ? "Лоиҳаҳои мо"
+        : locale === "ru"
+          ? "Наши проекты"
+          : "Our projects",
+    subtitle: "",
+    body: "",
+    primary_cta_label: "",
+    secondary_cta_label: "",
+    image_alt: "",
+    items: [],
+  }));
+  const existingFeatured = page.sections.find(
+    (section) => section.section_type === "featured_projects",
+  );
+  const featuredBody = {
+    section_type: "featured_projects",
+    is_enabled: true,
+    status: "draft",
+    layout_variant: "grid",
+    background_variant: "surface",
+    anchor_id: "projects",
+    settings: {
+      schema_version: 1,
+      mode: "active",
+      limit: 6,
+      sort: "newest",
+    },
+    translations: featuredTranslations,
+  };
+  const featuredSaved = existingFeatured
+    ? await request.patch(
+        `${API}/public-site/homepage/sections/${existingFeatured.id}/`,
+        {
+          headers: manageHeaders(session),
+          data: {
+            ...featuredBody,
+            expected_version: existingFeatured.row_version,
+          },
+        },
+      )
+    : await request.post(`${API}/public-site/homepage/sections/`, {
+        headers: manageHeaders(session),
+        data: featuredBody,
+      });
+  if (!featuredSaved.ok()) {
+    throw new Error(
+      `save homepage featured projects -> ${featuredSaved.status()} ${await featuredSaved.text()}`,
     );
   }
 

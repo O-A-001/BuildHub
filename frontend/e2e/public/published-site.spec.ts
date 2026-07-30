@@ -24,7 +24,7 @@ test.describe("Сайти оммавӣ — tenant-и published", () => {
     const html = page.locator("html");
     await expect(html).toHaveAttribute("lang", "tg");
     const style = (await html.getAttribute("style")) ?? "";
-    expect(style).toContain(PUBLISHED_HTML_MARKER);
+    expect(style.replaceAll(" ", "")).toContain(PUBLISHED_HTML_MARKER);
 
     // Hero: номи сайт ва tagline-е, ки фикстура тавассути manage API гузошт
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -37,15 +37,14 @@ test.describe("Сайти оммавӣ — tenant-и published", () => {
       publicSite.state.settings.site_name,
     );
 
-    // Менюи пешфарз: танҳо route-ҳои фаъол (home/about/contact) бо тарҷумаи tg;
-    // projects/apartments хомӯшанд ва набояд намоён шаванд.
+    // Менюи пешфарз route-ҳои фаъолро бо тарҷумаи tg нишон медиҳад.
     const nav = page.locator("header .pub-nav");
     await expect(nav.getByRole("link", { name: "Асосӣ" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Дар бораи мо" })).toBeVisible();
     await expect(
       nav.getByRole("link", { name: "Тамос", exact: true }),
     ).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Лоиҳаҳо" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Лоиҳаҳо" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Хонаҳо" })).toHaveCount(0);
   });
 
