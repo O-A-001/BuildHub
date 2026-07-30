@@ -353,6 +353,62 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Publish/unpublish-и профили оммавии лоиҳа",
     ),
+    (
+        "buildings.public_view_config",
+        "buildings",
+        "public_view_config",
+        "low",
+        "Дидани танзимоти оммавии бино",
+    ),
+    (
+        "buildings.public_manage",
+        "buildings",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии бино",
+    ),
+    (
+        "buildings.public_media_manage",
+        "buildings",
+        "public_media_manage",
+        "medium",
+        "Идораи медиаи оммавии бино ва нақшаи ошёна",
+    ),
+    (
+        "buildings.public_document_manage",
+        "buildings",
+        "public_document_manage",
+        "medium",
+        "Идораи ҳуҷҷатҳои оммавии бино",
+    ),
+    (
+        "buildings.public_preview",
+        "buildings",
+        "public_preview",
+        "medium",
+        "Preview-и профили оммавии бино",
+    ),
+    (
+        "buildings.public_publish",
+        "buildings",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии бино",
+    ),
+    (
+        "floors.public_manage",
+        "floors",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии ошёна",
+    ),
+    (
+        "floors.public_publish",
+        "floors",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии ошёна",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -673,12 +729,36 @@ _PUBLIC_PROJECTS_MANAGE = [
     "projects.public_preview",
 ]
 _PUBLIC_PROJECTS_FULL = [*_PUBLIC_PROJECTS_MANAGE, "projects.public_publish"]
+_PUBLIC_BUILDINGS_VIEW = ["buildings.public_view_config"]
+_PUBLIC_BUILDINGS_MANAGE = [
+    *_PUBLIC_BUILDINGS_VIEW,
+    "buildings.public_manage",
+    "buildings.public_media_manage",
+    "buildings.public_document_manage",
+    "buildings.public_preview",
+    "floors.public_manage",
+]
+_PUBLIC_BUILDINGS_FULL = [
+    *_PUBLIC_BUILDINGS_MANAGE,
+    "buildings.public_publish",
+    "floors.public_publish",
+]
 
 # Танҳо роҳбарият сайти оммавиро пурра идора мекунад; branch_manager онро
 # ДИДА метавонад (масалан барои ҷавоб ба муштарӣ), вале тағйир намедиҳад.
 # ``owner`` бе ин ҳам ҳамаи иҷозатҳоро дорад.
-_MANAGER = _merge(_MANAGER, _PUBLIC_SITE_FULL, _PUBLIC_PROJECTS_FULL)
-_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_SITE_VIEW, _PUBLIC_PROJECTS_VIEW)
+_MANAGER = _merge(
+    _MANAGER,
+    _PUBLIC_SITE_FULL,
+    _PUBLIC_PROJECTS_FULL,
+    _PUBLIC_BUILDINGS_FULL,
+)
+_BRANCH_MANAGER_CRM = _merge(
+    _BRANCH_MANAGER_CRM,
+    _PUBLIC_SITE_VIEW,
+    _PUBLIC_PROJECTS_VIEW,
+    _PUBLIC_BUILDINGS_VIEW,
+)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
