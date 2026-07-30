@@ -26,6 +26,9 @@ interface SitemapResponse {
   entries: SitemapEntry[];
 }
 
+// Publish/unpublish-и project/building бояд дар sitemap фавран намоён бошад.
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [data, context] = await Promise.all([
     fetchSiteResource<SitemapResponse>("/site/sitemap/"),

@@ -8,7 +8,15 @@ interface GalleryImage {
   alt: string;
 }
 
-export function ProjectGallery({ images }: { images: GalleryImage[] }) {
+export function ProjectGallery({
+  images,
+  analyticsEvent = "project_gallery_open",
+  dialogLabel = "Gallery",
+}: {
+  images: GalleryImage[];
+  analyticsEvent?: string;
+  dialogLabel?: string;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -48,7 +56,7 @@ export function ProjectGallery({ images }: { images: GalleryImage[] }) {
               setActive(index);
             }}
             aria-label={image.caption || image.alt}
-            data-analytics-event="project_gallery_open"
+            data-analytics-event={analyticsEvent}
           >
             <img
               src={image.url}
@@ -65,7 +73,7 @@ export function ProjectGallery({ images }: { images: GalleryImage[] }) {
           className="project-lightbox"
           role="dialog"
           aria-modal="true"
-          aria-label="Gallery"
+          aria-label={dialogLabel}
         >
           <button
             ref={closeButton}

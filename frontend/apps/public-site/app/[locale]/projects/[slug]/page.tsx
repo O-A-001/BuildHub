@@ -354,11 +354,15 @@ export default async function ProjectDetailPage({
               <h2>{copy.buildings}</h2>
               <div className="building-grid">
                 {project.buildings.map((building) => (
-                  <article key={building.name}>
+                  <article key={building.public_id || building.name}>
                     {building.image ? (
                       <img src={building.image} alt="" loading="lazy" />
                     ) : null}
-                    <h3>{building.name}</h3>
+                    <h3>
+                      <Link href={`${context.prefix}${building.detail_path}`}>
+                        {building.name}
+                      </Link>
+                    </h3>
                     <p>
                       {building.status} · {building.floors} ·{" "}
                       {building.available_units} {copy.units}

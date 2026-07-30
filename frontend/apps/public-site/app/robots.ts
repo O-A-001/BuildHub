@@ -15,6 +15,10 @@ interface RobotsPolicy {
   follow: boolean;
 }
 
+// Metadata route output-ро Next худ аз худ cache мекунад; policy-и publish бояд
+// фавран иваз шавад, бинобар ин танҳо fetch no-store кофӣ нест.
+export const dynamic = "force-dynamic";
+
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const [policy, context] = await Promise.all([
     fetchSiteResource<RobotsPolicy>("/site/robots/"),

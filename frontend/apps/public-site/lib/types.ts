@@ -197,12 +197,16 @@ export interface PublicProjectDetail {
   gallery: Array<{ url: string; caption: string; alt: string }>;
   statistics: Record<string, string | number | null>;
   buildings: Array<{
+    public_id: string;
+    slug: string;
     name: string;
     status: string;
+    progress: number | null;
     floors: number;
     completion_date: string | null;
     available_units: number;
     image: string | null;
+    detail_path: string;
   }>;
   apartment_summary: {
     total: number;
@@ -237,6 +241,137 @@ export interface PublicProjectDetail {
     robots: string;
   };
   cta: { label: string; phone: string | null; email: string | null };
+  updated_at: string;
+}
+
+export interface PublicBuildingCard {
+  public_id: string;
+  slug: string;
+  project_slug: string;
+  title: string;
+  code: string;
+  status: string;
+  progress: number | null;
+  completion_date: string | null;
+  floors_count: number;
+  apartments_count: number;
+  available_units: number;
+  starting_price: string | null;
+  currency: string;
+  image: string | null;
+  image_alt: string;
+  detail_path: string;
+}
+
+export interface PublicFloorSummary {
+  public_id: string;
+  identifier: string;
+  label: string;
+  number: number;
+  floor_type: string;
+  display_order: number;
+  units_count: number;
+  available_units: number;
+  detail_path: string;
+}
+
+export interface PublicBuildingDetail {
+  public_id: string;
+  slug: string;
+  project: {
+    public_id: string;
+    slug: string;
+    title: string;
+    detail_path: string;
+  };
+  title: string;
+  short_description: string;
+  full_description: string;
+  location: string;
+  status: string;
+  progress: { value: number | null; stage: string; updated_at: string | null };
+  completion_date: string | null;
+  starting_price: string | null;
+  currency: string;
+  available_units: number;
+  image: string | null;
+  image_alt: string;
+  gallery: Array<{ url: string; caption: string; alt: string }>;
+  statistics: Record<string, string | number | null>;
+  floors: PublicFloorSummary[];
+  amenities: Array<{
+    key: string;
+    icon: string;
+    category: string;
+    title: string;
+    description: string;
+  }>;
+  documents: Array<{
+    type: string;
+    title: string;
+    url: string;
+    content_type: string;
+    size: number;
+  }>;
+  related_buildings: PublicBuildingCard[];
+  seo: {
+    title: string;
+    description: string;
+    image: string | null;
+    canonical_path: string;
+    robots: string;
+  };
+  cta: { label: string; phone: string | null; email: string | null };
+  updated_at: string;
+}
+
+export interface PublicUnitPreview {
+  public_identifier: string;
+  number: string | null;
+  rooms: number;
+  total_area: string | null;
+  living_area: string | null;
+  status: "available" | "reserved" | "sold" | "not_available";
+  status_label: string;
+  price: string | null;
+  currency: string;
+  layout: string;
+  orientation: string;
+  image: string | null;
+}
+
+export interface PublicFloorDetail {
+  public_id: string;
+  identifier: string;
+  label: string;
+  number: number;
+  floor_type: string;
+  building: {
+    public_id: string;
+    slug: string;
+    title: string;
+    detail_path: string;
+  };
+  plan: { url: string | null; alt: string; available: boolean };
+  statistics: {
+    units: number;
+    available_units: number;
+    reserved_units: number;
+    sold_units: number;
+    not_available_units: number;
+    by_rooms: Array<{ rooms: number; count: number }>;
+    minimum_area: string | null;
+    maximum_area: string | null;
+    starting_price: string | null;
+  };
+  units: PublicUnitPreview[];
+  legend: Array<{ status: string; label: string; count: number }>;
+  seo: {
+    title: string;
+    description: string;
+    canonical_path: string;
+    robots: string;
+  };
   updated_at: string;
 }
 
