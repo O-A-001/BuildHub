@@ -182,7 +182,7 @@ jobs:
       - name: Verify Playwright results (public site smoke)
         # 15 тести e2e/public; кам шудан = spec гум шуд ё фикстура шикаст.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-public.json --min-total 25 --min-crm 0 --max-flaky 0
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-public.json --min-total 31 --min-crm 0 --max-flaky 0
       - name: Playwright E2E (@slow-ci, CPU x20 throttle)
         # Тестҳои ба race ҳассос бори дуюм дар CPU-и қасдан сустшуда мераванд:
         # ҳар интизории тахминӣ маҳз ин ҷо ошкор мешавад. Flaky ин ҷо МАНЪ аст.

@@ -17,7 +17,12 @@ from apps.projects.models import (
     ProjectPublicProfile,
     ProjectPublicTranslation,
 )
-from apps.properties.models import Building, Unit
+from apps.properties import public_services as building_public_services
+from apps.properties.models import (
+    Building,
+    BuildingPublicTranslation,
+    Unit,
+)
 from apps.public_site import services as site_services
 
 pytestmark = [pytest.mark.django_db, pytest.mark.api]
@@ -134,6 +139,25 @@ def make_project(company, owner, *, code="P1", title="Наврӯз"):
     profile = public_services.publish_profile(
         profile,
         expected_version=profile.row_version,
+        actor=owner,
+    )
+    building_profile = building_public_services.ensure_profile(building)
+    building_profile.cover_image = make_public_file(
+        company,
+        owner,
+        name=f"{code.lower()}-building.png",
+        content_type="image/png",
+    )
+    building_profile.save()
+    BuildingPublicTranslation.objects.create(
+        profile=building_profile,
+        locale="tg",
+        title=building.name,
+        short_description="Public building",
+    )
+    building_public_services.publish_profile(
+        building_profile,
+        expected_version=building_profile.row_version,
         actor=owner,
     )
     return project, profile
@@ -325,7 +349,7 @@ class TestPublicProjectApiIsolation:
         assert detail_a["available_units"] == 1
         assert detail_b["available_units"] == 2
         assert detail_a["statistics"]["buildings"] == 1
-        assert detail_b["statistics"]["buildings"] == 2
+        assert detail_b["statistics"]["buildings"] == 1
         assert "Beta public" not in str(detail_a)
         sitemap_a = api.get("/api/public/v1/site/sitemap/", HTTP_HOST="alpha.localhost").json()
         sitemap_b = api.get("/api/public/v1/site/sitemap/", HTTP_HOST="beta.localhost").json()

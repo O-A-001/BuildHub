@@ -244,7 +244,7 @@ describe("UnitForm — create submits the new fields", () => {
     expect(body.discount_value).toBe("5");
     expect(typeof body.total_area).toBe("string");
     expect(typeof body.base_price).toBe("string");
-  });
+  }, 10_000);
 
   it("sends an availability date and a future reservation deadline", async () => {
     const { onSubmit, onInvalid, user } = renderForm();

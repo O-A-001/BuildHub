@@ -193,6 +193,61 @@ describe("ApiClient inventory endpoints", () => {
     expect(body(calls[3])).toMatchObject({ expected_version: 5 });
     expect(body(calls[4])).toMatchObject({ expected_version: 6 });
   });
+
+  it("uses versioned building, floor and transactional bulk endpoints", async () => {
+    await client.publicSite.buildings.get("b1");
+    await client.publicSite.buildings.update("b1", { public_slug: "a" }, 2);
+    await client.publicSite.buildings.preview("b1");
+    await client.publicSite.buildings.publish("b1", 3);
+    await client.publicSite.buildings.unpublish("b1", 4);
+    await client.publicSite.buildings.reorderFloors("b1", [
+      { floor: "f1", expected_version: 5, display_order: 1 },
+    ]);
+    await client.publicSite.buildings.bulkFloors("b1", "publish", [
+      { floor: "f1", expected_version: 5 },
+    ]);
+    await client.publicSite.floors.get("f1");
+    await client.publicSite.floors.update(
+      "f1",
+      { public_identifier: "floor-1" },
+      5,
+    );
+    await client.publicSite.floors.preview("f1");
+    await client.publicSite.floors.publish("f1", 6);
+    await client.publicSite.floors.unpublish("f1", 7);
+
+    expect(calls.map((call) => call.url)).toEqual([
+      expect.stringContaining("/buildings/b1/public-profile/"),
+      expect.stringContaining("/buildings/b1/public-profile/"),
+      expect.stringContaining("/buildings/b1/public-profile/preview/"),
+      expect.stringContaining("/buildings/b1/public-profile/publish/"),
+      expect.stringContaining("/buildings/b1/public-profile/unpublish/"),
+      expect.stringContaining("/buildings/b1/public-floors/reorder/"),
+      expect.stringContaining("/buildings/b1/public-floors/bulk/"),
+      expect.stringContaining("/floors/f1/public-profile/"),
+      expect.stringContaining("/floors/f1/public-profile/"),
+      expect.stringContaining("/floors/f1/public-profile/preview/"),
+      expect.stringContaining("/floors/f1/public-profile/publish/"),
+      expect.stringContaining("/floors/f1/public-profile/unpublish/"),
+    ]);
+    expect(body(calls[1])).toMatchObject({
+      public_slug: "a",
+      expected_version: 2,
+    });
+    expect(body(calls[5])).toEqual({
+      items: [{ floor: "f1", expected_version: 5, display_order: 1 }],
+    });
+    expect(body(calls[6])).toEqual({
+      action: "publish",
+      items: [{ floor: "f1", expected_version: 5 }],
+    });
+    expect(body(calls[8])).toMatchObject({
+      public_identifier: "floor-1",
+      expected_version: 5,
+    });
+    expect(body(calls[10])).toEqual({ expected_version: 6 });
+    expect(body(calls[11])).toEqual({ expected_version: 7 });
+  });
 });
 
 describe("optimistic locking (expected_version)", () => {

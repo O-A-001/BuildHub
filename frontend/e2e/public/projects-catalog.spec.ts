@@ -24,8 +24,61 @@ interface ProjectRow {
 
 interface UnitRow {
   id: string;
+  building: string;
+  floor: string | null;
+  status: string;
   is_public: boolean;
   row_version: number;
+}
+
+interface BuildingRow {
+  id: string;
+  code: string;
+}
+
+interface FloorRow {
+  id: string;
+  number: number;
+}
+
+interface FloorPublicProfile {
+  floor: string;
+  public_id: string;
+  public_identifier: string;
+  number: number;
+  floor_type: string;
+  is_visible: boolean;
+  display_order: number;
+  plan_image: string | null;
+  show_unit_numbers: boolean;
+  show_prices: boolean;
+  show_statuses: boolean;
+  show_areas: boolean;
+  publication_status: "draft" | "published";
+  row_version: number;
+  translations: Array<{
+    locale: "tg" | "ru" | "en";
+    public_label: string;
+    plan_alt: string;
+    seo_title: string;
+    seo_description: string;
+  }>;
+}
+
+interface BuildingPublicProfile {
+  building: string;
+  public_id: string;
+  public_slug: string;
+  publication_status: "draft" | "published";
+  row_version: number;
+  floors: FloorPublicProfile[];
+}
+
+interface PublicBuildingFixture {
+  project: PublicProfile;
+  profile: BuildingPublicProfile;
+  plannedFloor: FloorPublicProfile;
+  fallbackFloor: FloorPublicProfile;
 }
 
 interface PublicProfile {
@@ -338,6 +391,323 @@ async function authenticateDashboard(
     [COMPANY_STORAGE_KEY, session.companyId] as [string, string],
   );
   return session;
+}
+
+async function ensurePublicBuilding(
+  request: APIRequestContext,
+  fixture: PublicSiteFixture,
+): Promise<PublicBuildingFixture> {
+  const project = await ensureProject(request, fixture);
+  const headers = manageHeaders(fixture.state.session);
+  const buildingsResponse = await request.get(
+    `${API}/buildings/?project=${project.project}&page_size=100`,
+    { headers },
+  );
+  expect(buildingsResponse.ok()).toBeTruthy();
+  const buildings = (
+    (await buildingsResponse.json()) as { results: BuildingRow[] }
+  ).results;
+  let building = buildings.find((row) => row.code === "E2E-PUBLIC-BUILDING");
+  if (!building) {
+    const created = await request.post(`${API}/buildings/`, {
+      headers,
+      data: {
+        project: project.project,
+        name: "E2E Public Building",
+        code: "E2E-PUBLIC-BUILDING",
+        building_number: "E2E",
+        construction_type: "monolithic",
+        floors_above_ground: 2,
+        is_active: true,
+      },
+    });
+    if (!created.ok()) {
+      throw new Error(
+        `create building -> ${created.status()} ${await created.text()}`,
+      );
+    }
+    building = (await created.json()) as BuildingRow;
+  }
+
+  const floorsResponse = await request.get(
+    `${API}/floors/?building=${building.id}&page_size=100`,
+    { headers },
+  );
+  expect(floorsResponse.ok()).toBeTruthy();
+  const floors = ((await floorsResponse.json()) as { results: FloorRow[] })
+    .results;
+  for (const number of [1, 2]) {
+    if (floors.some((row) => row.number === number)) continue;
+    const created = await request.post(`${API}/floors/`, {
+      headers,
+      data: {
+        building: building.id,
+        number,
+        label: `E2E floor ${number}`,
+        floor_type: "residential",
+        sort_order: number,
+        is_active: true,
+      },
+    });
+    if (!created.ok()) {
+      throw new Error(
+        `create floor -> ${created.status()} ${await created.text()}`,
+      );
+    }
+    floors.push((await created.json()) as FloorRow);
+  }
+
+  for (const floor of floors.filter((row) => [1, 2].includes(row.number))) {
+    const unitsResponse = await request.get(
+      `${API}/units/?building=${building.id}&floor=${floor.id}&page_size=1`,
+      { headers },
+    );
+    expect(unitsResponse.ok()).toBeTruthy();
+    let unit = ((await unitsResponse.json()) as { results: UnitRow[] })
+      .results[0];
+    if (!unit) {
+      const created = await request.post(`${API}/units/`, {
+        headers,
+        data: {
+          project: project.project,
+          building: building.id,
+          floor: floor.id,
+          floor_number: floor.number,
+          number: `E2E-${floor.number}`,
+          rooms: 2,
+          total_area: "64.50",
+          base_price: "650000.00",
+          currency: "TJS",
+          is_public: true,
+          is_active: true,
+        },
+      });
+      if (!created.ok()) {
+        throw new Error(
+          `create unit -> ${created.status()} ${await created.text()}`,
+        );
+      }
+      unit = (await created.json()) as UnitRow;
+    }
+    if (!unit.is_public) {
+      const publicUnit = await request.patch(`${API}/units/${unit.id}/`, {
+        headers,
+        data: { expected_version: unit.row_version, is_public: true },
+      });
+      expect(publicUnit.ok()).toBeTruthy();
+      unit = (await publicUnit.json()) as UnitRow;
+    }
+    if (unit.status !== "available") {
+      const status = await request.post(
+        `${API}/units/${unit.id}/change-status/`,
+        {
+          headers,
+          data: {
+            to_status: "available",
+            expected_version: unit.row_version,
+          },
+        },
+      );
+      if (!status.ok()) {
+        throw new Error(
+          `publish unit -> ${status.status()} ${await status.text()}`,
+        );
+      }
+    }
+  }
+
+  const chosenFloor = floors.find((row) => row.number === 1)!;
+  const fallbackFloor = floors.find((row) => row.number === 2) ?? chosenFloor;
+  const endpoint = `${API}/buildings/${building.id}/public-profile/`;
+  let response = await request.get(endpoint, { headers });
+  expect(response.ok()).toBeTruthy();
+  let profile = (await response.json()) as BuildingPublicProfile;
+
+  for (const floor of profile.floors.filter(
+    (row) => row.publication_status === "published",
+  )) {
+    const unpublished = await request.post(
+      `${API}/floors/${floor.floor}/public-profile/unpublish/`,
+      {
+        headers,
+        data: { expected_version: floor.row_version },
+      },
+    );
+    expect(unpublished.ok()).toBeTruthy();
+  }
+  response = await request.get(endpoint, { headers });
+  profile = (await response.json()) as BuildingPublicProfile;
+  if (profile.publication_status === "published") {
+    const unpublished = await request.post(`${endpoint}unpublish/`, {
+      headers,
+      data: { expected_version: profile.row_version },
+    });
+    expect(unpublished.ok()).toBeTruthy();
+    profile = (await unpublished.json()) as BuildingPublicProfile;
+  }
+
+  const assets = await ensureAssets(request, fixture);
+  const chosen = profile.floors.find((row) => row.floor === chosenFloor.id);
+  if (!chosen) throw new Error("Floor-и unit дар public profile нест");
+  const fallback =
+    profile.floors.find((row) => row.floor === fallbackFloor.id) ?? chosen;
+  const configuredFloors = profile.floors.map((floor, index) => ({
+    floor: floor.floor,
+    expected_version: floor.row_version,
+    public_identifier: floor.public_identifier,
+    is_visible: floor.floor === chosen.floor || floor.floor === fallback.floor,
+    display_order: index,
+    plan_image: floor.floor === chosen.floor ? assets.image : null,
+    show_unit_numbers: true,
+    show_prices: true,
+    show_statuses: true,
+    show_areas: true,
+    translations: (["tg", "ru", "en"] as const).map((locale) => ({
+      locale,
+      public_label:
+        locale === "tg"
+          ? `Ошёнаи ${floor.number}`
+          : locale === "ru"
+            ? `Этаж ${floor.number}`
+            : `Floor ${floor.number}`,
+      plan_alt:
+        locale === "tg"
+          ? `Нақшаи ошёнаи ${floor.number}`
+          : locale === "ru"
+            ? `План этажа ${floor.number}`
+            : `Plan of floor ${floor.number}`,
+      seo_title: "",
+      seo_description: "",
+    })),
+  }));
+  const updated = await request.patch(endpoint, {
+    headers,
+    data: {
+      expected_version: profile.row_version,
+      public_slug: profile.public_slug || "e2e-public-building",
+      public_progress: 64,
+      public_stage: "structure",
+      cover_image: assets.image,
+      hero_image: assets.image,
+      show_floors: true,
+      show_available_units: true,
+      show_prices: true,
+      show_documents: true,
+      show_amenities: true,
+      translations: (["tg", "ru", "en"] as const).map((locale) => ({
+        locale,
+        title:
+          locale === "tg"
+            ? "Бинои оммавии E2E"
+            : locale === "ru"
+              ? "Публичное здание E2E"
+              : "E2E public building",
+        short_description: `E2E building ${locale}`,
+        full_description: `E2E building full description ${locale}`,
+        public_location: "Dushanbe",
+        stage_label:
+          locale === "tg" ? "Сохтор" : locale === "ru" ? "Каркас" : "Structure",
+        status_label:
+          locale === "tg"
+            ? "Дар сохтмон"
+            : locale === "ru"
+              ? "Строится"
+              : "Under construction",
+        cta_label:
+          locale === "tg" ? "Тамос" : locale === "ru" ? "Связаться" : "Contact",
+        seo_title: "",
+        seo_description: "",
+        image_alt: locale === "tg" ? "Бинои E2E" : "E2E building",
+      })),
+      gallery: [
+        {
+          file: assets.image,
+          sort_order: 0,
+          caption_tg: "Намуди бино",
+          caption_ru: "Вид здания",
+          caption_en: "Building view",
+          alt_tg: "Бинои E2E",
+          alt_ru: "Здание E2E",
+          alt_en: "E2E building",
+        },
+      ],
+      amenities: [
+        {
+          key: "elevator",
+          icon: "elevator",
+          category: "building",
+          title_tg: "Лифт",
+          title_ru: "Лифт",
+          title_en: "Elevator",
+          description_tg: "Лифти дастрас",
+          description_ru: "Доступный лифт",
+          description_en: "Accessible elevator",
+          sort_order: 0,
+          is_visible: true,
+        },
+      ],
+      documents: [
+        {
+          file: assets.document,
+          document_type: "brochure",
+          locale: "",
+          title_tg: "Брошюраи бино",
+          title_ru: "Брошюра здания",
+          title_en: "Building brochure",
+          sort_order: 0,
+          is_public: true,
+        },
+      ],
+      floors: configuredFloors,
+    },
+  });
+  if (!updated.ok()) {
+    throw new Error(
+      `PATCH ${endpoint} -> ${updated.status()} ${await updated.text()}`,
+    );
+  }
+  profile = (await updated.json()) as BuildingPublicProfile;
+  const published = await request.post(`${endpoint}publish/`, {
+    headers,
+    data: { expected_version: profile.row_version },
+  });
+  if (!published.ok()) {
+    throw new Error(
+      `publish building -> ${published.status()} ${await published.text()}`,
+    );
+  }
+  profile = (await published.json()) as BuildingPublicProfile;
+
+  const publishIds = new Set([chosen.floor, fallback.floor]);
+  for (const floor of profile.floors.filter((row) =>
+    publishIds.has(row.floor),
+  )) {
+    const floorPublished = await request.post(
+      `${API}/floors/${floor.floor}/public-profile/publish/`,
+      {
+        headers,
+        data: { expected_version: floor.row_version },
+      },
+    );
+    if (!floorPublished.ok()) {
+      throw new Error(
+        `publish floor -> ${floorPublished.status()} ${await floorPublished.text()}`,
+      );
+    }
+  }
+  profile = (await (
+    await request.get(endpoint, { headers })
+  ).json()) as BuildingPublicProfile;
+  return {
+    project,
+    profile,
+    plannedFloor:
+      profile.floors.find((row) => row.floor === chosen.floor) ??
+      profile.floors[0]!,
+    fallbackFloor:
+      profile.floors.find((row) => row.floor === fallback.floor) ??
+      profile.floors[0]!,
+  };
 }
 
 test.describe("Phase 4.3 — каталоги оммавӣ ва тафсилоти лоиҳа", () => {
@@ -679,5 +1049,272 @@ test.describe("Phase 4.3 — каталоги оммавӣ ва тафсилот
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(overflow).toBe(false);
+  });
+});
+
+test.describe("Phase 4.4 — биноҳои оммавӣ ва ошёнаҳо", () => {
+  test("project → building, TJ/RU/EN, hero, progress, statistics ва document кор мекунанд", async ({
+    page,
+    publicSite,
+  }) => {
+    const state = await ensurePublicBuilding(publicSite.request, publicSite);
+    const titles = {
+      tg: "Бинои оммавии E2E",
+      ru: "Публичное здание E2E",
+      en: "E2E public building",
+    } as const;
+
+    await page.goto(
+      `${publicSite.origin}/tg/projects/${state.project.public_slug}`,
+    );
+    const buildingLink = page.getByRole("link", { name: titles.tg }).first();
+    await expect(buildingLink).toBeVisible();
+    await buildingLink.click();
+    await expect(page).toHaveURL(
+      new RegExp(
+        `/tg/projects/${state.project.public_slug}/buildings/${state.profile.public_slug}$`,
+      ),
+    );
+    await expect(
+      page.getByRole("heading", { level: 1, name: titles.tg }),
+    ).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "64",
+    );
+    await expect(page.getByText("Лифт", { exact: true })).toBeVisible();
+    const document = page.getByRole("link", { name: /Брошюраи бино/ });
+    await expect(document).toHaveAttribute(
+      "data-analytics-event",
+      "building_document_download",
+    );
+    await expect(
+      page.locator('main[data-analytics-event="building_view"]'),
+    ).toHaveAttribute("data-public-building-id", state.profile.public_id);
+
+    for (const locale of ["ru", "en"] as const) {
+      await page.goto(
+        `${publicSite.origin}/${locale}/projects/${state.project.public_slug}/buildings/${state.profile.public_slug}`,
+      );
+      await expect(
+        page.getByRole("heading", { level: 1, name: titles[locale] }),
+      ).toBeVisible();
+    }
+  });
+
+  test("gallery ва floor selector бо keyboard, plan, unit preview, legend ва Axe кор мекунанд", async ({
+    page,
+    publicSite,
+  }) => {
+    const state = await ensurePublicBuilding(publicSite.request, publicSite);
+    await page.goto(
+      `${publicSite.origin}/tg/projects/${state.project.public_slug}/buildings/${state.profile.public_slug}`,
+    );
+    const opener = page.getByRole("button", { name: "Намуди бино" });
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "Галереяи бино" });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    const floorLinks = page.locator(".floor-selector a[data-floor-identifier]");
+    await floorLinks.first().focus();
+    await page.keyboard.press("End");
+    await expect(floorLinks.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(floorLinks.first()).toBeFocused();
+    await page.goto(
+      `${publicSite.origin}/tg/projects/${state.project.public_slug}/buildings/` +
+        `${state.profile.public_slug}/floors/${state.plannedFloor.public_identifier}`,
+    );
+    await expect(page.locator(".floor-plan img")).toBeVisible();
+    await expect(page.locator(".status-legend")).toBeVisible();
+    await expect(page.locator(".unit-preview").first()).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/,
+    );
+
+    await page.addScriptTag({ content: axe.source });
+    const critical = await page.evaluate(async () => {
+      const result = await (
+        window as unknown as {
+          axe: {
+            run: () => Promise<{
+              violations: Array<{ impact: string | null; id: string }>;
+            }>;
+          };
+        }
+      ).axe.run();
+      return result.violations.filter((row) => row.impact === "critical");
+    });
+    expect(critical).toEqual([]);
+  });
+
+  test("ошёнаи бе plan empty state дорад, вале рӯйхати хонаҳо боқӣ мемонад", async ({
+    page,
+    publicSite,
+  }) => {
+    const state = await ensurePublicBuilding(publicSite.request, publicSite);
+    test.skip(
+      state.fallbackFloor.floor === state.plannedFloor.floor,
+      "Demo project танҳо як ошёна дорад",
+    );
+    await page.goto(
+      `${publicSite.origin}/tg/projects/${state.project.public_slug}/buildings/` +
+        `${state.profile.public_slug}/floors/${state.fallbackFloor.public_identifier}`,
+    );
+    await expect(
+      page.getByText("Барои ин ошёна нақшаи оммавӣ ҳоло илова нашудааст."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Хонаҳо дар ин ошёна" }),
+    ).toBeVisible();
+  });
+
+  test("signed preview, building unpublish/publish, cache ва sitemap ҳамоҳанганд", async ({
+    page,
+    publicSite,
+  }) => {
+    const state = await ensurePublicBuilding(publicSite.request, publicSite);
+    const headers = manageHeaders(publicSite.state.session);
+    const endpoint = `${API}/buildings/${state.profile.building}/public-profile/`;
+    try {
+      const previewResponse = await publicSite.request.post(
+        `${endpoint}preview/`,
+        { headers },
+      );
+      expect(previewResponse.ok()).toBeTruthy();
+      const preview = (await previewResponse.json()) as {
+        token: string;
+        url: string;
+      };
+      await page.goto(`${publicSite.baseURL}${preview.url}`);
+      await expect(
+        page.getByText("Ин preview-и draft-и бино аст"),
+      ).toBeVisible();
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+        "content",
+        /noindex/,
+      );
+
+      const unpublish = await publicSite.request.post(`${endpoint}unpublish/`, {
+        headers,
+        data: { expected_version: state.profile.row_version },
+      });
+      expect(unpublish.ok()).toBeTruthy();
+      const draft = (await unpublish.json()) as BuildingPublicProfile;
+      const detailPath =
+        `/api/public/v1/projects/${state.project.public_slug}/buildings/` +
+        `${state.profile.public_slug}/?locale=tg`;
+      expect(
+        (await publicFetch(publicSite.request, publicSite.baseURL, detailPath))
+          .status,
+      ).toBe(404);
+      const projectDetail = await publicFetch(
+        publicSite.request,
+        publicSite.baseURL,
+        `/api/public/v1/projects/${state.project.public_slug}/?locale=tg`,
+      );
+      expect(projectDetail.body).not.toContain(state.profile.public_slug);
+      const sitemap = await publicFetch(
+        publicSite.request,
+        publicSite.baseURL,
+        "/sitemap.xml",
+      );
+      expect(sitemap.body).not.toContain(state.profile.public_slug);
+
+      const published = await publicSite.request.post(`${endpoint}publish/`, {
+        headers,
+        data: { expected_version: draft.row_version },
+      });
+      expect(published.ok()).toBeTruthy();
+    } finally {
+      await ensurePublicBuilding(publicSite.request, publicSite);
+    }
+  });
+
+  test("floor unpublish route ва selector-ро фавран хориҷ мекунад", async ({
+    publicSite,
+  }) => {
+    const state = await ensurePublicBuilding(publicSite.request, publicSite);
+    const headers = manageHeaders(publicSite.state.session);
+    const floor = state.plannedFloor;
+    const floorEndpoint = `${API}/floors/${floor.floor}/public-profile/`;
+    try {
+      const unpublish = await publicSite.request.post(
+        `${floorEndpoint}unpublish/`,
+        {
+          headers,
+          data: { expected_version: floor.row_version },
+        },
+      );
+      expect(unpublish.ok()).toBeTruthy();
+      const floorPath =
+        `/api/public/v1/projects/${state.project.public_slug}/buildings/` +
+        `${state.profile.public_slug}/floors/${floor.public_identifier}/?locale=tg`;
+      expect(
+        (await publicFetch(publicSite.request, publicSite.baseURL, floorPath))
+          .status,
+      ).toBe(404);
+      const building = await publicFetch(
+        publicSite.request,
+        publicSite.baseURL,
+        `/api/public/v1/projects/${state.project.public_slug}/buildings/` +
+          `${state.profile.public_slug}/?locale=tg`,
+      );
+      expect(building.body).not.toContain(
+        `"identifier":"${floor.public_identifier}"`,
+      );
+    } finally {
+      await ensurePublicBuilding(publicSite.request, publicSite);
+    }
+  });
+
+  test("dashboard editor, mobile overflow ва unknown tenant safe мебошанд", async ({
+    page,
+    publicSite,
+  }) => {
+    const state = await ensurePublicBuilding(publicSite.request, publicSite);
+    await authenticateDashboard(page);
+    await page.goto(
+      `${publicSite.baseURL}/buildings/${state.profile.building}/public`,
+    );
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Саҳифаи оммавии бино",
+      }),
+    ).toBeVisible();
+    await page
+      .getByRole("spinbutton", { name: "Progress", exact: true })
+      .fill("65");
+    await page.getByRole("button", { name: "Нигоҳ доштан" }).click();
+    await expect(
+      page.getByRole("status").filter({
+        hasText: "Тағйирот нигоҳ дошта шуд",
+      }),
+    ).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(
+      `${publicSite.origin}/tg/projects/${state.project.public_slug}/buildings/${state.profile.public_slug}`,
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      ),
+    ).toBe(false);
+
+    const unknown = await publicFetch(
+      publicSite.request,
+      publicSite.baseURL,
+      `/api/public/v1/projects/${state.project.public_slug}/buildings/` +
+        `${state.profile.public_slug}/?locale=tg`,
+      "e2e-no-tenant",
+    );
+    expect(unknown.status).toBe(404);
   });
 });
