@@ -311,6 +311,48 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Идораи доменҳои вебсайти оммавӣ",
     ),
     ("public_site.manage_seo", "public_site", "manage_seo", "medium", "Идораи SEO-и вебсайт"),
+    (
+        "projects.public_view_config",
+        "projects",
+        "public_view_config",
+        "low",
+        "Дидани танзимоти оммавии лоиҳа",
+    ),
+    (
+        "projects.public_manage",
+        "projects",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии лоиҳа",
+    ),
+    (
+        "projects.public_media_manage",
+        "projects",
+        "public_media_manage",
+        "medium",
+        "Идораи медиаи оммавии лоиҳа",
+    ),
+    (
+        "projects.public_document_manage",
+        "projects",
+        "public_document_manage",
+        "medium",
+        "Идораи ҳуҷҷатҳои оммавии лоиҳа",
+    ),
+    (
+        "projects.public_preview",
+        "projects",
+        "public_preview",
+        "medium",
+        "Preview-и профили оммавии лоиҳа",
+    ),
+    (
+        "projects.public_publish",
+        "projects",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии лоиҳа",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -622,12 +664,21 @@ _PUBLIC_SITE_MANAGE = [
     "public_site.preview",
 ]
 _PUBLIC_SITE_FULL = [*_PUBLIC_SITE_MANAGE, "public_site.publish", "public_site.manage_domain"]
+_PUBLIC_PROJECTS_VIEW = ["projects.public_view_config"]
+_PUBLIC_PROJECTS_MANAGE = [
+    *_PUBLIC_PROJECTS_VIEW,
+    "projects.public_manage",
+    "projects.public_media_manage",
+    "projects.public_document_manage",
+    "projects.public_preview",
+]
+_PUBLIC_PROJECTS_FULL = [*_PUBLIC_PROJECTS_MANAGE, "projects.public_publish"]
 
 # Танҳо роҳбарият сайти оммавиро пурра идора мекунад; branch_manager онро
 # ДИДА метавонад (масалан барои ҷавоб ба муштарӣ), вале тағйир намедиҳад.
 # ``owner`` бе ин ҳам ҳамаи иҷозатҳоро дорад.
-_MANAGER = _merge(_MANAGER, _PUBLIC_SITE_FULL)
-_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_SITE_VIEW)
+_MANAGER = _merge(_MANAGER, _PUBLIC_SITE_FULL, _PUBLIC_PROJECTS_FULL)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_SITE_VIEW, _PUBLIC_PROJECTS_VIEW)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

@@ -4,14 +4,23 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
+from apps.public_site import services as public_site_services
 
+from . import public_services
 from .models import Project
+from .public_serializers import (
+    ExpectedVersionSerializer,
+    ProjectPreviewResponseSerializer,
+    ProjectPublicProfileSerializer,
+    ProjectPublicProfileUpdateSerializer,
+)
 from .serializers import ProjectListSerializer, ProjectSerializer, ProjectWriteSerializer
 
 
@@ -29,12 +38,21 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "archive": "project.archive",
         "restore": "project.restore",
         "summary": "project.view",
+        "public_profile": "projects.public_view_config",
+        "public_preview": "projects.public_preview",
+        "public_publish": "projects.public_publish",
+        "public_unpublish": "projects.public_publish",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ["status", "project_type", "city", "is_active"]
     search_fields = ["name", "code", "address"]
     ordering_fields = ["name", "code", "created_at", "updated_at", "status"]
     ordering = ["name"]
+
+    def get_required_permission(self, request):
+        if self.action == "public_profile" and request.method == "PATCH":
+            return "projects.public_manage"
+        return self.required_permissions.get(self.action)
 
     def get_queryset(self):
         qs = (
@@ -129,4 +147,100 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
                 "currency": project.currency,
                 "buildings": b_qs.count(),
             }
+        )
+
+    @extend_schema(
+        tags=["projects-public-config"],
+        methods=["GET"],
+        responses=ProjectPublicProfileSerializer,
+    )
+    @extend_schema(
+        tags=["projects-public-config"],
+        methods=["PATCH"],
+        request=ProjectPublicProfileUpdateSerializer,
+        responses=ProjectPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["get", "patch"], url_path="public-profile")
+    def public_profile(self, request, pk=None):
+        project = self.get_object()
+        profile = public_services.ensure_profile(project)
+        if request.method == "PATCH":
+            serializer = ProjectPublicProfileUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            fields = set(serializer.validated_data)
+            if fields & {"cover_image", "hero_image", "og_image", "gallery"}:
+                authz.require_permission(request.membership, "projects.public_media_manage")
+            if "documents" in fields:
+                authz.require_permission(request.membership, "projects.public_document_manage")
+            profile = public_services.update_profile(
+                profile,
+                dict(serializer.validated_data),
+                actor=request.user,
+                request=request,
+            )
+        data = public_services.internal_payload(profile)
+        return Response(ProjectPublicProfileSerializer(data).data)
+
+    @extend_schema(
+        tags=["projects-public-config"],
+        request=None,
+        responses=ProjectPreviewResponseSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/preview")
+    def public_preview(self, request, pk=None):
+        project = self.get_object()
+        profile = public_services.ensure_profile(project)
+        token, expires_in = public_services.issue_preview_token(
+            profile, actor=request.user, request=request
+        )
+        site = public_site_services.ensure_site_settings(request.company)
+        locale = site.default_locale
+        path_slug = site.path_slug
+        prefix = f"/c/{path_slug}" if path_slug else ""
+        data = {
+            "token": token,
+            "expires_in": expires_in,
+            "url": (f"{prefix}/{locale}/projects/{profile.public_slug}" f"?preview_token={token}"),
+        }
+        return Response(ProjectPreviewResponseSerializer(data).data)
+
+    @extend_schema(
+        tags=["projects-public-config"],
+        request=ExpectedVersionSerializer,
+        responses=ProjectPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/publish")
+    def public_publish(self, request, pk=None):
+        serializer = ExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.ensure_profile(self.get_object())
+        profile = public_services.publish_profile(
+            profile,
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            ProjectPublicProfileSerializer(public_services.internal_payload(profile)).data,
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        tags=["projects-public-config"],
+        request=ExpectedVersionSerializer,
+        responses=ProjectPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public-profile/unpublish")
+    def public_unpublish(self, request, pk=None):
+        serializer = ExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.ensure_profile(self.get_object())
+        profile = public_services.unpublish_profile(
+            profile,
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            ProjectPublicProfileSerializer(public_services.internal_payload(profile)).data
         )

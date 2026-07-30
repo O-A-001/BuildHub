@@ -15,7 +15,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.files.models import FileObject
-from apps.projects.models import Project
+from apps.projects.models import Project, ProjectPublicProfile
 from apps.properties.models import Building, Unit
 
 from . import cache as site_cache
@@ -474,8 +474,16 @@ def _visible_projects_for(
 ) -> list[Project]:
     base = (
         Project.objects.for_company(company)
-        .filter(is_active=True, status__in=(Project.Status.ACTIVE, Project.Status.COMPLETED))
-        .select_related("cover_image")
+        .filter(
+            is_active=True,
+            status__in=(Project.Status.ACTIVE, Project.Status.COMPLETED),
+        )
+        .select_related(
+            "cover_image",
+            "public_profile",
+            "public_profile__cover_image",
+            "public_profile__hero_image",
+        )
         .annotate(
             available_count=Count(
                 "units",
@@ -553,25 +561,76 @@ def _visible_units(section: LandingPageSection) -> list[Unit]:
     return _visible_units_for(section.company, section.settings, ids)
 
 
-def _project_cards(projects: list[Project], company) -> list[dict[str, Any]]:
-    return [
-        {
-            "slug": project.slug or None,
-            "title": project.name,
-            "location": ", ".join(
-                value for value in (project.city, project.district, project.address) if value
-            ),
-            "status": project.status,
-            "image": _public_file_url(project.cover_image, company),
-            "starting_price": (
-                str(project.starting_price) if project.starting_price is not None else None
-            ),
-            "currency": project.currency,
-            "available_units": int(project.available_count or 0),
-            "clickable": False,
-        }
-        for project in projects
-    ]
+def _project_cards(projects: list[Project], company, locale: str = "tg") -> list[dict[str, Any]]:
+    cards = []
+    default_locale = getattr(getattr(company, "public_site", None), "default_locale", "tg")
+    for project in projects:
+        try:
+            profile = project.public_profile
+        except ProjectPublicProfile.DoesNotExist:
+            profile = None
+        published = bool(
+            profile
+            and profile.is_public
+            and profile.publication_status == ProjectPublicProfile.Status.PUBLISHED
+        )
+        public_profile = profile if published else None
+        snapshot = (
+            public_profile.published_snapshot
+            if public_profile is not None and isinstance(public_profile.published_snapshot, dict)
+            else {}
+        )
+        translations = snapshot.get("translations", {})
+        translation = translations.get(locale) or translations.get(default_locale) or {}
+        image = (
+            (public_profile.cover_image or public_profile.hero_image)
+            if public_profile is not None
+            else None
+        ) or project.cover_image
+        if public_profile is not None:
+            public_units = Unit.objects.for_company(company).filter(
+                project=project,
+                status=Unit.Status.AVAILABLE,
+                is_public=True,
+                is_active=True,
+                deleted_at__isnull=True,
+                building__is_active=True,
+                building__deleted_at__isnull=True,
+            )
+            available_count = public_units.count()
+            starting_price = (
+                public_profile.starting_price_override
+                if public_profile.starting_price_override is not None
+                else public_units.aggregate(value=Min("final_price"))["value"]
+            )
+        else:
+            available_count = int(getattr(project, "available_count", 0) or 0)
+            starting_price = getattr(project, "starting_price", None)
+        cards.append(
+            {
+                "slug": (
+                    public_profile.public_slug
+                    if public_profile is not None
+                    else (project.slug or None)
+                ),
+                "title": translation.get("title") or project.name,
+                "location": ", ".join(
+                    value for value in (project.city, project.district, project.address) if value
+                ),
+                "status": translation.get("status_label") or project.status,
+                "image": _public_file_url(image, company),
+                "starting_price": (str(starting_price) if starting_price is not None else None),
+                "currency": project.currency,
+                "available_units": available_count,
+                "clickable": published,
+                "detail_path": (
+                    f"/{locale}/projects/{public_profile.public_slug}"
+                    if public_profile is not None
+                    else None
+                ),
+            }
+        )
+    return cards
 
 
 def _apartment_cards(units: list[Unit], company) -> list[dict[str, Any]]:
@@ -684,7 +743,7 @@ def _section_payload(
         "image": _public_file_url(section.image, company),
     }
     if section.section_type == "featured_projects":
-        payload["projects"] = _project_cards(_visible_projects(section), company)
+        payload["projects"] = _project_cards(_visible_projects(section), company, locale)
     elif section.section_type == "featured_apartments":
         payload["apartments"] = _apartment_cards(_visible_units(section), company)
     elif section.section_type == "statistics" and settings.get("mode") == "derived":
@@ -768,7 +827,7 @@ def build_draft_payload(page: LandingPage, locale: str) -> dict[str, Any]:
     ]
     rendered_sections = [item for item in rendered if item is not None]
     resolved_title = (page_translation.title if page_translation else "") or page.title
-    hero_content = next(
+    hero_content: dict[str, Any] = next(
         (
             item["content"]
             for item in rendered_sections
@@ -1090,7 +1149,7 @@ def _refresh_published_dynamic(
                 settings,
                 list(source.get("featured_project_ids") or []),
             )
-            section["projects"] = _project_cards(projects, page.company)
+            section["projects"] = _project_cards(projects, page.company, locale)
         elif section_type == "featured_apartments":
             units = _visible_units_for(
                 page.company,

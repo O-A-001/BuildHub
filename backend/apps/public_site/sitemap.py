@@ -43,4 +43,43 @@ def build_sitemap_entries(site: Any) -> list[dict[str, Any]]:
                     "lastmod": site.updated_at,
                 }
             )
+    if site.feature_projects:
+        from apps.projects.models import Project, ProjectPublicProfile
+
+        profiles = (
+            ProjectPublicProfile.objects.filter(
+                company=site.company,
+                is_public=True,
+                publication_status=ProjectPublicProfile.Status.PUBLISHED,
+                project__is_active=True,
+                project__deleted_at__isnull=True,
+            )
+            .exclude(project__status__in=(Project.Status.ARCHIVED, Project.Status.CANCELLED))
+            .order_by("display_order", "public_id")
+        )
+        for locale in locales:
+            suffix = "/projects"
+            entries.append(
+                {
+                    "route": "projects",
+                    "locale": locale,
+                    "path": _path(locale, suffix),
+                    "alternates": [{"locale": alt, "path": _path(alt, suffix)} for alt in locales],
+                    "lastmod": site.updated_at,
+                }
+            )
+        for profile in profiles:
+            suffix = f"/projects/{profile.public_slug}"
+            for locale in locales:
+                entries.append(
+                    {
+                        "route": "project_detail",
+                        "locale": locale,
+                        "path": _path(locale, suffix),
+                        "alternates": [
+                            {"locale": alt, "path": _path(alt, suffix)} for alt in locales
+                        ],
+                        "lastmod": profile.updated_at,
+                    }
+                )
     return entries

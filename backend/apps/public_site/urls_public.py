@@ -2,10 +2,17 @@
 
 from django.urls import path
 
+from apps.projects import public_views as project_views
 from apps.public_site import views_public
 
 urlpatterns = [
     path("homepage/", views_public.PublicHomepageView.as_view(), name="public-homepage"),
+    path("projects/", project_views.PublicProjectCatalogView.as_view(), name="public-projects"),
+    path(
+        "projects/<slug:slug>/",
+        project_views.PublicProjectDetailView.as_view(),
+        name="public-project-detail",
+    ),
     path(
         "site/bootstrap/", views_public.PublicBootstrapView.as_view(), name="public-site-bootstrap"
     ),

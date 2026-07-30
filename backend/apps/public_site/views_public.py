@@ -269,11 +269,13 @@ class PublicHomepageView(PublicSiteBaseView):
         if page is None:
             raise err.NotFound("Homepage not found.", code="LANDING_PAGE_NOT_FOUND")
         company_id = str(resolved.company.id)
-        payload = site_cache.get_cached_homepage(company_id, locale, page.row_version)
-        if payload is None:
-            payload = landing_services.published_payload(page, locale)
-            if payload is None:
+        cached_payload = site_cache.get_cached_homepage(company_id, locale, page.row_version)
+        if cached_payload is None:
+            built_payload = landing_services.published_payload(page, locale)
+            if built_payload is None:
                 raise err.NotFound("Homepage not found.", code="LANDING_PAGE_NOT_FOUND")
-            payload = dict(PublicLandingPageSerializer(payload).data)
+            payload = dict(PublicLandingPageSerializer(built_payload).data)
             site_cache.set_cached_homepage(company_id, locale, page.row_version, payload)
+        else:
+            payload = cached_payload
         return self.conditional_response(request, payload)

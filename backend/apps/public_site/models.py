@@ -620,11 +620,14 @@ class Testimonial(TenantOwnedModel, VersionedModel):
         if self.status == self.Status.PUBLISHED and not self.consent_reference.strip():
             errors["consent_reference"] = "Publication requires an internal consent reference."
         if self.avatar_id:
-            if self.avatar.company_id != self.company_id:
+            avatar = self.avatar
+            if avatar is None:
+                errors["avatar"] = "Avatar was not found."
+            elif avatar.company_id != self.company_id:
                 errors["avatar"] = "Avatar and testimonial tenants must match."
-            elif self.avatar.is_private:
+            elif avatar.is_private:
                 errors["avatar"] = "A public testimonial cannot use private media."
-            elif self.avatar.status not in (
+            elif avatar.status not in (
                 FileObject.Status.READY,
                 FileObject.Status.UPLOADED,
             ):

@@ -4,6 +4,19 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+LANDING_SECTION_TYPES = (
+    "hero",
+    "company_intro",
+    "featured_projects",
+    "featured_apartments",
+    "statistics",
+    "advantages",
+    "testimonials",
+    "partners",
+    "contact_preview",
+    "cta",
+)
+
 
 class LandingPageTranslationWriteSerializer(serializers.Serializer):
     locale = serializers.ChoiceField(choices=("tg", "ru", "en"))
@@ -34,20 +47,7 @@ class SectionTranslationWriteSerializer(serializers.Serializer):
 
 
 class LandingSectionCreateSerializer(serializers.Serializer):
-    section_type = serializers.ChoiceField(
-        choices=(
-            "hero",
-            "company_intro",
-            "featured_projects",
-            "featured_apartments",
-            "statistics",
-            "advantages",
-            "testimonials",
-            "partners",
-            "contact_preview",
-            "cta",
-        )
-    )
+    section_type = serializers.ChoiceField(choices=LANDING_SECTION_TYPES)
     is_enabled = serializers.BooleanField(required=False)
     layout_variant = serializers.CharField(required=False, allow_blank=True, max_length=40)
     background_variant = serializers.CharField(required=False, max_length=20)
@@ -72,7 +72,7 @@ class LandingSectionCreateSerializer(serializers.Serializer):
 class LandingSectionUpdateSerializer(LandingSectionCreateSerializer):
     expected_version = serializers.IntegerField(min_value=1)
     section_type = serializers.ChoiceField(
-        choices=LandingSectionCreateSerializer().fields["section_type"].choices,
+        choices=LANDING_SECTION_TYPES,
         read_only=True,
     )
 
@@ -109,9 +109,7 @@ class LandingSectionTranslationSerializer(serializers.Serializer):
 
 class LandingSectionSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    section_type = serializers.ChoiceField(
-        choices=LandingSectionCreateSerializer().fields["section_type"].choices
-    )
+    section_type = serializers.ChoiceField(choices=LANDING_SECTION_TYPES)
     position = serializers.IntegerField()
     is_enabled = serializers.BooleanField()
     status = serializers.ChoiceField(choices=("draft", "published"))
@@ -151,7 +149,7 @@ class LandingPreviewTokenSerializer(serializers.Serializer):
 
 class LandingFeaturedOptionSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    label = serializers.CharField()
+    label = serializers.CharField()  # type: ignore[assignment]
     status = serializers.CharField(required=False)
 
 
@@ -180,6 +178,7 @@ class PublicProjectCardSerializer(serializers.Serializer):
     currency = serializers.CharField()
     available_units = serializers.IntegerField()
     clickable = serializers.BooleanField()
+    detail_path = serializers.CharField(allow_null=True, required=False)
 
 
 class PublicApartmentCardSerializer(serializers.Serializer):
