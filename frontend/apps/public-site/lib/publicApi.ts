@@ -57,6 +57,8 @@ interface PublicGetOptions {
   headers?: Record<string, string>;
   /** Танзими кэши Next барои fetch-и серверӣ. */
   revalidate?: number;
+  /** Disable every fetch cache (required for signed draft previews). */
+  noStore?: boolean;
 }
 
 /**
@@ -74,7 +76,8 @@ export async function publicGet<T>(
     method: "GET",
     headers: { Accept: "application/json", ...options.headers },
   };
-  if (options.revalidate !== undefined) init.next = { revalidate: options.revalidate };
+  if (options.noStore) init.cache = "no-store";
+  else if (options.revalidate !== undefined) init.next = { revalidate: options.revalidate };
 
   let response: Response;
   try {

@@ -1,69 +1,79 @@
-// Саҳифаи асосӣ (home shell, қарордод §7.4): hero бо номи ширкат, tagline ва
-// CTA-и тамос; агар омори воқеӣ бошад — блоки рақамҳо. Ҳамааш аз bootstrap.
-
 import React from "react";
-import { DEFAULT_LOCALE, translate } from "@buildhub/i18n";
+import { DEFAULT_LOCALE } from "@buildhub/i18n";
 
 import { fetchBootstrap, publicRequestContext } from "../../lib/bootstrap";
-import { routeHref } from "../../lib/navigation";
+import { fetchHomepage } from "../../lib/homepage";
 import { isPublicLocale } from "../../lib/tenant";
+import { LandingPageRenderer } from "../components/LandingPageRenderer";
 
 interface PageParams {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ preview_token?: string | string[] }>;
 }
 
-export default async function HomePage({ params }: PageParams) {
-  const { locale: rawLocale } = await params;
-  const [bootstrap, context] = await Promise.all([fetchBootstrap(), publicRequestContext()]);
-  // Сайт дастнорас — layout экрани системавиро нишон медиҳад
+export default async function HomePage({ params, searchParams }: PageParams) {
+  const [{ locale: rawLocale }, query, context, bootstrap] = await Promise.all([
+    params,
+    searchParams,
+    publicRequestContext(),
+    fetchBootstrap(),
+  ]);
   if (!bootstrap) return null;
   const locale = isPublicLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+  const tokenValue = query.preview_token;
+  const previewToken = typeof tokenValue === "string" ? tokenValue : null;
+  const homepage = await fetchHomepage(locale, previewToken, context);
+  const canonical = `${context.origin}${context.prefix}/${locale}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${canonical}#organization`,
+        name: bootstrap.company.name,
+        url: canonical,
+        logo: bootstrap.branding.logo ?? undefined,
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${canonical}#website`,
+        name: bootstrap.site.name || bootstrap.company.name,
+        url: canonical,
+        inLanguage: locale,
+        publisher: { "@id": `${canonical}#organization` },
+      },
+    ],
+  };
 
-  const { site, company } = bootstrap;
-  const stats = company.stats;
-  const statItems = [
-    { key: "completedProjects", value: stats?.completed_projects ?? 0 },
-    { key: "activeProjects", value: stats?.active_projects ?? 0 },
-    { key: "deliveredUnits", value: stats?.delivered_units ?? 0 },
-  ].filter((item) => item.value > 0);
+  if (!homepage) {
+    return (
+      <section className="landing-section landing-empty">
+        <div className="pub-container">
+          <h1>{bootstrap.site.name || bootstrap.company.name}</h1>
+          {bootstrap.site.tagline ? <p>{bootstrap.site.tagline}</p> : null}
+          {bootstrap.company.description ? <p>{bootstrap.company.description}</p> : null}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <>
-      <section className="pub-hero">
-        <div className="pub-container">
-          <h1>{site.name || company.name}</h1>
-          {site.tagline ? <p>{site.tagline}</p> : null}
-          <a className="pub-cta" href={routeHref(context.prefix, locale, "contact")}>
-            {translate(locale, "public.common.contactCta")}
-          </a>
-        </div>
-      </section>
-
-      {statItems.length > 0 ? (
-        <section className="pub-section">
-          <div className="pub-container">
-            <h2 style={{ textAlign: "center" }}>
-              {translate(locale, "public.pages.home.statsTitle")}
-            </h2>
-            <div className="pub-stats">
-              {statItems.map((item) => (
-                <div className="pub-stat" key={item.key}>
-                  <div className="v">{item.value}</div>
-                  <div className="k">{translate(locale, `public.common.stats.${item.key}`)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+      {!previewToken ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
       ) : null}
-
-      {company.description ? (
-        <section className="pub-section">
-          <div className="pub-container">
-            <p>{company.description}</p>
-          </div>
-        </section>
-      ) : null}
+      <LandingPageRenderer
+        homepage={homepage}
+        locale={locale}
+        prefix={context.prefix}
+        preview={Boolean(previewToken)}
+        exitPreviewHref={`${context.prefix}/${locale}`}
+      />
     </>
   );
 }

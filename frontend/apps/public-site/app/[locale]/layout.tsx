@@ -16,6 +16,7 @@ import "../public.css";
 import { fetchBootstrap, publicRequestContext } from "../../lib/bootstrap";
 import { isPublicLocale } from "../../lib/tenant";
 import { buildThemeStyle } from "../../lib/theme";
+import { fetchHomepage } from "../../lib/homepage";
 import type { SiteBootstrap } from "../../lib/types";
 import { PublicShell } from "../components/PublicShell";
 import { SiteUnavailable } from "../components/SiteUnavailable";
@@ -42,9 +43,10 @@ export async function generateMetadata({ params }: LayoutParams): Promise<Metada
     };
   }
 
+  const homepage = await fetchHomepage(locale, null, context);
   const { seo, site, branding, locales } = bootstrap;
-  const title = seo.title || site.name;
-  const description = seo.description || site.tagline;
+  const title = homepage?.page.seo_title || homepage?.page.title || seo.title || site.name;
+  const description = homepage?.page.seo_description || seo.description || site.tagline;
   const canonicalPath = `${context.prefix}/${locale}`;
   const languages: Record<string, string> = {};
   for (const supported of locales.supported) {
@@ -70,9 +72,13 @@ export async function generateMetadata({ params }: LayoutParams): Promise<Metada
       description,
       siteName: site.name,
       url: `${context.origin}${canonicalPath}`,
-      images: branding.og_image ? [{ url: branding.og_image }] : undefined,
+      images: homepage?.page.og_image
+        ? [{ url: homepage.page.og_image }]
+        : branding.og_image
+          ? [{ url: branding.og_image }]
+          : undefined,
     },
-    icons: branding.favicon ? { icon: branding.favicon } : undefined,
+    icons: { icon: `${context.prefix}/favicon.ico` },
     robots: { index: indexable, follow: indexable && seo.robots_follow },
   };
 }

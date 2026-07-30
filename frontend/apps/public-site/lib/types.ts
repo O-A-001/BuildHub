@@ -100,6 +100,113 @@ export interface SiteBootstrap {
   branding: PublicBranding;
 }
 
+export type LandingSectionType =
+  | "hero"
+  | "company_intro"
+  | "featured_projects"
+  | "featured_apartments"
+  | "statistics"
+  | "advantages"
+  | "testimonials"
+  | "partners"
+  | "contact_preview"
+  | "cta";
+
+export interface PublicLandingAction {
+  type: "route" | "anchor" | "external";
+  value: string;
+  new_tab: boolean;
+}
+
+export interface PublicLandingContent {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  body: string;
+  primary_cta_label: string;
+  secondary_cta_label: string;
+  image_alt: string;
+  items: Array<Record<string, string>>;
+}
+
+export interface PublicProjectCard {
+  slug: string | null;
+  title: string;
+  location: string;
+  status: string;
+  image: string | null;
+  starting_price: string | null;
+  currency: string;
+  available_units: number;
+  clickable: false;
+}
+
+export interface PublicApartmentCard {
+  key: string;
+  rooms: number;
+  area: string | null;
+  floor: number | null;
+  project: string;
+  building: string;
+  price: string | null;
+  currency: string;
+  status: string;
+  image: string | null;
+  clickable: false;
+}
+
+export interface PublicLandingSection {
+  key: string;
+  type: LandingSectionType;
+  position: number;
+  layout: string;
+  background: string;
+  anchor: string | null;
+  content: PublicLandingContent;
+  settings: {
+    schema_version: number;
+    primary_action?: PublicLandingAction | null;
+    secondary_action?: PublicLandingAction | null;
+    [key: string]: unknown;
+  };
+  image: string | null;
+  projects?: PublicProjectCard[];
+  apartments?: PublicApartmentCard[];
+  statistics?: Array<{ key: string; value: number; label: string }>;
+  testimonials?: Array<{
+    author: string;
+    role: string;
+    quote: string;
+    rating: number | null;
+    avatar: string | null;
+  }>;
+  partners?: Array<{
+    name: string;
+    logo: string | null;
+    url: string | null;
+    alt: string;
+  }>;
+  contact?: {
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    whatsapp: boolean;
+    telegram: boolean;
+  };
+}
+
+export interface PublicHomepage {
+  page: {
+    title: string;
+    seo_title: string;
+    seo_description: string;
+    og_image: string | null;
+    locale: string;
+    published_at: string | null;
+  };
+  sections: PublicLandingSection[];
+}
+
 /**
  * Санҷиши сабуки шакл: танҳо майдонҳое, ки қабати frontend ба онҳо ТАКЯ
  * мекунад. Ҷавоби вайрон ба ҳолати «сайт дастнорас» бурда мешавад, на ба

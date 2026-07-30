@@ -38,7 +38,7 @@ export async function publicRequestContext(): Promise<PublicRequestContext> {
 }
 
 /** Сарлавҳаҳое, ки resolution-и backend-ро мегиронанд. */
-function resolutionHeaders(context: PublicRequestContext): Record<string, string> {
+export function resolutionHeaders(context: PublicRequestContext): Record<string, string> {
   const headerMap: Record<string, string> = {};
   if (context.slug) headerMap["X-Public-Site-Slug"] = context.slug;
   // Host-и аслӣ ба backend тавассути X-Forwarded-Host мерасад (TRUSTED_PROXY):

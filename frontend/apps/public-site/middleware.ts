@@ -73,7 +73,6 @@ export function middleware(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  // favicon-ро Next худаш медиҳад; боқимонда аз middleware мегузарад, то
-  // сарлавҳаи tenant ҳатто барои robots.txt/sitemap.xml гузошта шавад.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // favicon.ico also needs the tenant headers for the dynamic favicon route.
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
