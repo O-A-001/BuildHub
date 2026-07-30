@@ -56,6 +56,7 @@ export default function BuildingDetailPage() {
   const canViewStats = hasPermission("inventory_stats.view");
   const canViewMedia = hasPermission("project_media.view");
   const canViewDocuments = hasPermission("project_document.view");
+  const canViewPublic = hasPermission("buildings.public_view_config");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,21 +65,30 @@ export default function BuildingDetailPage() {
       const detail = await client.building(buildingId);
       setBuilding(detail);
 
-      const [projectDetail, blocks, entrances, floors, inventory] = await Promise.all([
-        hasPermission("project.view") ? client.project(detail.project).catch(() => null) : null,
-        canViewBlocks
-          ? client.blocks({ building: buildingId, page_size: 1 }).catch(() => null)
-          : null,
-        canViewEntrances
-          ? client.entrances({ building: buildingId, page_size: 1 }).catch(() => null)
-          : null,
-        canViewFloors
-          ? client.floors({ building: buildingId, page_size: 1 }).catch(() => null)
-          : null,
-        canViewStats
-          ? client.inventoryStats({ building: buildingId }).catch(() => null)
-          : null,
-      ]);
+      const [projectDetail, blocks, entrances, floors, inventory] =
+        await Promise.all([
+          hasPermission("project.view")
+            ? client.project(detail.project).catch(() => null)
+            : null,
+          canViewBlocks
+            ? client
+                .blocks({ building: buildingId, page_size: 1 })
+                .catch(() => null)
+            : null,
+          canViewEntrances
+            ? client
+                .entrances({ building: buildingId, page_size: 1 })
+                .catch(() => null)
+            : null,
+          canViewFloors
+            ? client
+                .floors({ building: buildingId, page_size: 1 })
+                .catch(() => null)
+            : null,
+          canViewStats
+            ? client.inventoryStats({ building: buildingId }).catch(() => null)
+            : null,
+        ]);
       setProject(projectDetail);
       setCounts({
         blocks: blocks?.count ?? null,
@@ -108,7 +118,8 @@ export default function BuildingDetailPage() {
 
   const changeArchiveState = async (action: "archive" | "restore") => {
     if (!building) return;
-    const question = action === "archive" ? "dialog.confirmArchive" : "dialog.confirmRestore";
+    const question =
+      action === "archive" ? "dialog.confirmArchive" : "dialog.confirmRestore";
     if (!window.confirm(t(question))) return;
     setBusy(true);
     setError(null);
@@ -132,7 +143,10 @@ export default function BuildingDetailPage() {
     return (
       <div className="stack">
         <PageHeader title={t("nav.buildings")} />
-        <ErrorBox message={error ?? t("error.not_found")} onRetry={() => void load()} />
+        <ErrorBox
+          message={error ?? t("error.not_found")}
+          onRetry={() => void load()}
+        />
       </div>
     );
   }
@@ -152,18 +166,33 @@ export default function BuildingDetailPage() {
             href: `/projects/${building.project}`,
             label: project?.name ?? t("field.project"),
           },
-          { href: `/projects/${building.project}/buildings`, label: t("nav.buildings") },
+          {
+            href: `/projects/${building.project}/buildings`,
+            label: t("nav.buildings"),
+          },
         ]}
       >
         <StatusBadge kind="building" status={building.status} />
-        {canUpdate && <Link href={`/buildings/${building.id}/edit`}>{t("common.edit")}</Link>}
+        {canUpdate && (
+          <Link href={`/buildings/${building.id}/edit`}>
+            {t("common.edit")}
+          </Link>
+        )}
         {canArchive && !archived && (
-          <button type="button" disabled={busy} onClick={() => void changeArchiveState("archive")}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void changeArchiveState("archive")}
+          >
             {t("common.archive")}
           </button>
         )}
         {canRestore && archived && (
-          <button type="button" disabled={busy} onClick={() => void changeArchiveState("restore")}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void changeArchiveState("restore")}
+          >
             {t("common.restore")}
           </button>
         )}
@@ -173,20 +202,34 @@ export default function BuildingDetailPage() {
 
       <div className="row" style={{ gap: 16 }}>
         {(canViewBlocks || canViewEntrances || canViewFloors) && (
-          <Link href={`/buildings/${building.id}/hierarchy`}>{t("nav.hierarchy")}</Link>
+          <Link href={`/buildings/${building.id}/hierarchy`}>
+            {t("nav.hierarchy")}
+          </Link>
         )}
         {canViewUnits && (
-          <Link href={`/buildings/${building.id}/chessboard`}>{t("nav.chessboard")}</Link>
+          <Link href={`/buildings/${building.id}/chessboard`}>
+            {t("nav.chessboard")}
+          </Link>
         )}
-        {canViewMedia && <Link href={`/buildings/${building.id}/media`}>{t("nav.media")}</Link>}
+        {canViewMedia && (
+          <Link href={`/buildings/${building.id}/media`}>{t("nav.media")}</Link>
+        )}
         {canViewDocuments && (
-          <Link href={`/buildings/${building.id}/documents`}>{t("nav.documents")}</Link>
+          <Link href={`/buildings/${building.id}/documents`}>
+            {t("nav.documents")}
+          </Link>
+        )}
+        {canViewPublic && (
+          <Link href={`/buildings/${building.id}/public`}>Public page</Link>
         )}
       </div>
 
       <div className="cards">
         <StatCard label={t("count.blocks")} value={count(counts.blocks)} />
-        <StatCard label={t("count.entrances")} value={count(counts.entrances)} />
+        <StatCard
+          label={t("count.entrances")}
+          value={count(counts.entrances)}
+        />
         <StatCard label={t("count.floors")} value={count(counts.floors)} />
         {stats && (
           <>
@@ -213,20 +256,33 @@ export default function BuildingDetailPage() {
       <h2 style={{ margin: 0, fontSize: 16 }}>{t("common.details")}</h2>
       <table>
         <tbody>
-          <DetailRow label={t("field.buildingNumber")} value={building.building_number} />
+          <DetailRow
+            label={t("field.buildingNumber")}
+            value={building.building_number}
+          />
           <DetailRow
             label={t("field.constructionType")}
             value={
-              building.construction_type ? t(`constructionType.${building.construction_type}`) : ""
+              building.construction_type
+                ? t(`constructionType.${building.construction_type}`)
+                : ""
             }
           />
           <DetailRow
             label={t("field.floorsAboveGround")}
-            value={formatDecimal(locale, String(building.floors_above_ground), 0)}
+            value={formatDecimal(
+              locale,
+              String(building.floors_above_ground),
+              0,
+            )}
           />
           <DetailRow
             label={t("field.floorsBelowGround")}
-            value={formatDecimal(locale, String(building.floors_below_ground ?? 0), 0)}
+            value={formatDecimal(
+              locale,
+              String(building.floors_below_ground ?? 0),
+              0,
+            )}
           />
           <DetailRow
             label={t("field.totalArea")}
@@ -236,7 +292,10 @@ export default function BuildingDetailPage() {
             label={t("field.saleableArea")}
             value={formatDecimal(locale, building.saleable_area, 2)}
           />
-          <DetailRow label={t("field.address")} value={building.address ?? ""} />
+          <DetailRow
+            label={t("field.address")}
+            value={building.address ?? ""}
+          />
           <DetailRow
             label={t("field.latitude")}
             value={formatDecimal(locale, building.latitude, 6)}
@@ -257,9 +316,18 @@ export default function BuildingDetailPage() {
             label={t("field.sortOrder")}
             value={formatDecimal(locale, String(building.sort_order), 0)}
           />
-          <DetailRow label={t("field.description")} value={building.description ?? ""} />
-          <DetailRow label={t("field.createdAt")} value={formatDate(locale, building.created_at)} />
-          <DetailRow label={t("field.updatedAt")} value={formatDate(locale, building.updated_at)} />
+          <DetailRow
+            label={t("field.description")}
+            value={building.description ?? ""}
+          />
+          <DetailRow
+            label={t("field.createdAt")}
+            value={formatDate(locale, building.created_at)}
+          />
+          <DetailRow
+            label={t("field.updatedAt")}
+            value={formatDate(locale, building.updated_at)}
+          />
           <DetailRow
             label={t("field.archivedAt")}
             value={formatDate(locale, building.archived_at)}

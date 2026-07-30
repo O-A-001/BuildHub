@@ -15,6 +15,8 @@
 //   `row_version` медиҳад).
 
 import type {
+  BuildingPublicProfileDto,
+  BuildingPublicProfileUpdateBody,
   CompanyDomainCreateBody,
   CompanyDomainDto,
   CompanyDomainUpdateBody,
@@ -34,6 +36,9 @@ import type {
   ProjectPublicPreviewTokenDto,
   ProjectPublicProfileDto,
   ProjectPublicProfileUpdateBody,
+  FloorPublicProfileDto,
+  FloorPublicProfileUpdateBody,
+  PublicPreviewTokenDto,
   UUID,
 } from "@buildhub/types";
 import type { QueryParams } from "./index";
@@ -260,6 +265,109 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
       ): Promise<ProjectPublicProfileDto> {
         return http.post<ProjectPublicProfileDto>(
           `/projects/${projectId}/public-profile/unpublish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+    },
+    buildings: {
+      get(buildingId: UUID): Promise<BuildingPublicProfileDto> {
+        return http.get<BuildingPublicProfileDto>(
+          `/buildings/${buildingId}/public-profile/`,
+        );
+      },
+      update(
+        buildingId: UUID,
+        body: BuildingPublicProfileUpdateBody,
+        expectedVersion: number,
+      ): Promise<BuildingPublicProfileDto> {
+        return http.patch<BuildingPublicProfileDto>(
+          `/buildings/${buildingId}/public-profile/`,
+          http.withVersion({ ...body }, expectedVersion),
+        );
+      },
+      preview(buildingId: UUID): Promise<PublicPreviewTokenDto> {
+        return http.post<PublicPreviewTokenDto>(
+          `/buildings/${buildingId}/public-profile/preview/`,
+        );
+      },
+      publish(
+        buildingId: UUID,
+        expectedVersion: number,
+      ): Promise<BuildingPublicProfileDto> {
+        return http.post<BuildingPublicProfileDto>(
+          `/buildings/${buildingId}/public-profile/publish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+      unpublish(
+        buildingId: UUID,
+        expectedVersion: number,
+      ): Promise<BuildingPublicProfileDto> {
+        return http.post<BuildingPublicProfileDto>(
+          `/buildings/${buildingId}/public-profile/unpublish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+      reorderFloors(
+        buildingId: UUID,
+        items: Array<{
+          floor: UUID;
+          expected_version: number;
+          display_order: number;
+        }>,
+      ): Promise<FloorPublicProfileDto[]> {
+        return http.post<FloorPublicProfileDto[]>(
+          `/buildings/${buildingId}/public-floors/reorder/`,
+          { items },
+        );
+      },
+      bulkFloors(
+        buildingId: UUID,
+        action: "publish" | "hide",
+        items: Array<{ floor: UUID; expected_version: number }>,
+      ): Promise<FloorPublicProfileDto[]> {
+        return http.post<FloorPublicProfileDto[]>(
+          `/buildings/${buildingId}/public-floors/bulk/`,
+          { action, items },
+        );
+      },
+    },
+    floors: {
+      get(floorId: UUID): Promise<FloorPublicProfileDto> {
+        return http.get<FloorPublicProfileDto>(
+          `/floors/${floorId}/public-profile/`,
+        );
+      },
+      update(
+        floorId: UUID,
+        body: FloorPublicProfileUpdateBody,
+        expectedVersion: number,
+      ): Promise<FloorPublicProfileDto> {
+        return http.patch<FloorPublicProfileDto>(
+          `/floors/${floorId}/public-profile/`,
+          http.withVersion({ ...body }, expectedVersion),
+        );
+      },
+      preview(floorId: UUID): Promise<PublicPreviewTokenDto> {
+        return http.post<PublicPreviewTokenDto>(
+          `/floors/${floorId}/public-profile/preview/`,
+        );
+      },
+      publish(
+        floorId: UUID,
+        expectedVersion: number,
+      ): Promise<FloorPublicProfileDto> {
+        return http.post<FloorPublicProfileDto>(
+          `/floors/${floorId}/public-profile/publish/`,
+          http.withVersion({}, expectedVersion),
+        );
+      },
+      unpublish(
+        floorId: UUID,
+        expectedVersion: number,
+      ): Promise<FloorPublicProfileDto> {
+        return http.post<FloorPublicProfileDto>(
+          `/floors/${floorId}/public-profile/unpublish/`,
           http.withVersion({}, expectedVersion),
         );
       },

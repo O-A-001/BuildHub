@@ -543,3 +543,133 @@ export interface ProjectPublicPreviewTokenDto {
   expires_in: number;
   url: string;
 }
+
+// --- Public building/floor CMS (Phase 4.4) ----------------------------------
+
+export interface BuildingPublicTranslationDto {
+  locale: PublicSiteLocale;
+  title: string;
+  short_description: string;
+  full_description: string;
+  public_location: string;
+  stage_label: string;
+  status_label: string;
+  cta_label: string;
+  seo_title: string;
+  seo_description: string;
+  image_alt: string;
+}
+
+export interface BuildingPublicGalleryItemDto
+  extends ProjectPublicGalleryItemDto {}
+
+export interface BuildingAmenityDto extends ProjectAmenityDto {}
+
+export interface BuildingPublicDocumentDto extends ProjectPublicDocumentDto {}
+
+export interface FloorPublicTranslationDto {
+  locale: PublicSiteLocale;
+  public_label: string;
+  plan_alt: string;
+  seo_title: string;
+  seo_description: string;
+}
+
+export interface FloorPublicProfileDto {
+  id: UUID;
+  floor: UUID;
+  building: UUID;
+  public_id: UUID;
+  public_identifier: string;
+  number: number;
+  floor_type: string;
+  is_visible: boolean;
+  display_order: number;
+  plan_image: UUID | null;
+  show_unit_numbers: boolean;
+  show_prices: boolean;
+  show_statuses: boolean;
+  show_areas: boolean;
+  publication_status: "draft" | "published";
+  published_at: ISODateTime | null;
+  row_version: number;
+  translations: FloorPublicTranslationDto[];
+}
+
+export type FloorPublicProfileUpdateBody = Partial<
+  Omit<
+    FloorPublicProfileDto,
+    | "id"
+    | "floor"
+    | "building"
+    | "public_id"
+    | "number"
+    | "floor_type"
+    | "publication_status"
+    | "published_at"
+    | "row_version"
+  >
+>;
+
+export interface BuildingPublicProfileDto {
+  id: UUID;
+  building: UUID;
+  project: UUID;
+  public_id: UUID;
+  public_slug: string;
+  publication_status: "draft" | "published";
+  is_public: boolean;
+  is_featured: boolean;
+  display_order: number;
+  cover_image: UUID | null;
+  hero_image: UUID | null;
+  og_image: UUID | null;
+  public_progress: number;
+  public_stage: string;
+  progress_updated_at: ISODate | null;
+  show_progress: boolean;
+  show_completion_date: boolean;
+  show_floors: boolean;
+  show_available_units: boolean;
+  show_prices: boolean;
+  show_documents: boolean;
+  show_amenities: boolean;
+  published_at: ISODateTime | null;
+  published_by: UUID | null;
+  row_version: number;
+  translations: BuildingPublicTranslationDto[];
+  gallery: BuildingPublicGalleryItemDto[];
+  amenities: BuildingAmenityDto[];
+  documents: BuildingPublicDocumentDto[];
+  floors: FloorPublicProfileDto[];
+}
+
+export interface FloorPublicProfileInputDto
+  extends FloorPublicProfileUpdateBody {
+  floor: UUID;
+  expected_version?: number;
+}
+
+export type BuildingPublicProfileUpdateBody = Partial<
+  Omit<
+    BuildingPublicProfileDto,
+    | "id"
+    | "building"
+    | "project"
+    | "public_id"
+    | "publication_status"
+    | "is_public"
+    | "published_at"
+    | "published_by"
+    | "row_version"
+    | "floors"
+  >
+> & {
+  floors?: FloorPublicProfileInputDto[];
+};
+
+export interface PublicPreviewTokenDto {
+  token: string;
+  expires_in: number;
+  url: string;
+}
