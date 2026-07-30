@@ -1,0 +1,47 @@
+// Ҷамъбасти луғати сайти оммавӣ (namespace-и `public.*`, Phase 4.1).
+//
+// Ҳамон намунаи `../crm/index.ts`: ҳар namespace файли ҷудогона дорад, ҷамъбаст
+// бошад тавассути `mergeCrmNamespaces`-и МАВҶУДА меравад (утилитаи умумист —
+// ҳангоми бархӯрди калид `Error` мепартояд ва номи ҳарду namespace-ро нишон
+// медиҳад; дубораи он сохта намешавад).
+//
+// Ҳеҷ қимати иҷроии `../index` ин ҷо ворид намешавад (танҳо `import type` дар
+// `./types`) — вагарна ҳалқаи даврии модулҳо пайдо мешуд.
+
+import type { Locale } from "../index";
+import { mergeCrmNamespaces } from "../crm";
+import type { PublicNamespace, PublicNamespaceEntry } from "./types";
+
+import { common } from "./common";
+import { errors } from "./errors";
+import { navigation } from "./navigation";
+import { pages } from "./pages";
+
+export type { PublicNamespace, PublicNamespaceEntry } from "./types";
+
+export { common, errors, navigation, pages };
+
+/**
+ * Ҳамаи namespace-ҳои сайти оммавӣ бо ном.
+ *
+ * Тартиб муайян аст (аввал муштарак, баъд бо алифбо), то паёми хатои бархӯрд
+ * ҳамеша якхела бошад ва тестҳо детерминистӣ монанд.
+ */
+export const publicNamespaces: readonly PublicNamespaceEntry[] = [
+  ["common", common],
+  ["navigation", navigation],
+  ["errors", errors],
+  ["pages", pages],
+];
+
+/**
+ * Луғати ҳамвори сайти оммавӣ барои ҳар се забон.
+ *
+ * Объект бо се калиди ошкоро сохта мешавад, то TypeScript пуррагии
+ * `Record<Locale, ...>`-ро худаш санҷад.
+ */
+export const publicMessages: Record<Locale, Record<string, string>> = {
+  tg: mergeCrmNamespaces(publicNamespaces, "tg"),
+  ru: mergeCrmNamespaces(publicNamespaces, "ru"),
+  en: mergeCrmNamespaces(publicNamespaces, "en"),
+};

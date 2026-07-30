@@ -11,12 +11,20 @@
 // ҷудогона ҷамъ мешавад, то якчанд agent дар як файл бархӯрд накунанд. Ин ҷо он
 // ТАНҲО ба се луғати мавҷуда васл карда мешавад — ниг. `DICTS` дар поён.
 import { crmMessages } from "./crm";
+// Луғати сайти оммавӣ (Phase 4.1) дар `./public/` зиндагӣ мекунад — ҳамон
+// намунаи CRM. Ҳамаи калидҳояш префикси `public.` доранд, пас ҳеҷ калиди
+// мавҷударо намепӯшонанд; parity-и он тести худӣ дорад
+// (`public/__tests__/parity.test.ts`).
+import { publicMessages } from "./public";
+// Луғати саҳифаи танзимоти сомонаи оммавӣ (Phase 4.1) — ҳамон нақшаи васл.
+import { websiteSettingsMessages } from "./websiteSettings";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
 export const DEFAULT_LOCALE: Locale = "tg";
 
 export { crmErrorMessage, crmMessages, crmTimelineEventLabel } from "./crm";
+export { websiteSettingsMessages } from "./websiteSettings";
 
 type Dict = Record<string, string>;
 
@@ -1427,9 +1435,9 @@ const en: Dict = {
 // `crm.` доранд, бинобар ин ҳеҷ калиди Phase 1-2 пӯшонида намешавад; тести
 // parity-и CRM инро алоҳида месанҷад.
 const DICTS: Record<Locale, Dict> = {
-  tg: { ...tg, ...crmMessages.tg },
-  ru: { ...ru, ...crmMessages.ru },
-  en: { ...en, ...crmMessages.en },
+  tg: { ...tg, ...crmMessages.tg, ...websiteSettingsMessages.tg, ...publicMessages.tg },
+  ru: { ...ru, ...crmMessages.ru, ...websiteSettingsMessages.ru, ...publicMessages.ru },
+  en: { ...en, ...crmMessages.en, ...websiteSettingsMessages.en, ...publicMessages.en },
 };
 
 export function translate(locale: Locale, key: string): string {

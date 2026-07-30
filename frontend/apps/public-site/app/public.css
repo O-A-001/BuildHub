@@ -1,0 +1,136 @@
+/* Услуби глобалии сайти оммавӣ — ҳамон услуби оддии лоиҳа (ниг. dashboard),
+   вале ТАМОМАН дар асоси CSS variables-и theme-и tenant (--pub-*), ки layout
+   ҳангоми SSR ба <html style> мегузорад — бе flash-и рангҳо. */
+
+* { box-sizing: border-box; }
+html, body { padding: 0; margin: 0; }
+
+body {
+  background: var(--pub-color-background, #ffffff);
+  color: var(--pub-color-text, #0f172a);
+  font-family: var(--pub-font-body, system-ui, sans-serif);
+  font-size: 16px;
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1, h2, h3 { font-family: var(--pub-font-heading, system-ui, sans-serif); line-height: 1.25; }
+a { color: var(--pub-color-primary, #1d4ed8); text-decoration: none; }
+a:hover { text-decoration: underline; }
+main { flex: 1; }
+
+.pub-container { max-width: 1100px; margin: 0 auto; padding: 0 16px; width: 100%; }
+
+/* --- skip-link: ноаён то фокус --- */
+.pub-skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--pub-color-primary);
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 0 0 8px 0;
+  z-index: 100;
+}
+.pub-skip:focus { left: 0; }
+
+/* --- header --- */
+.pub-header {
+  background: var(--pub-color-surface);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.pub-header-row { display: flex; align-items: center; gap: 16px; min-height: 64px; }
+.pub-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--pub-color-text); }
+.pub-logo img { max-height: 40px; width: auto; display: block; }
+.pub-nav { display: none; gap: 4px; margin-left: auto; align-items: center; }
+.pub-nav a { padding: 8px 12px; border-radius: 8px; color: var(--pub-color-text); }
+.pub-nav a:hover { background: rgba(0, 0, 0, 0.05); text-decoration: none; }
+.pub-cta {
+  background: var(--pub-color-primary);
+  color: #ffffff !important;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pub-cta:hover { text-decoration: none; opacity: 0.9; }
+.pub-menu-button {
+  margin-left: auto;
+  background: none;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 15px;
+  cursor: pointer;
+  color: var(--pub-color-text);
+}
+@media (min-width: 900px) {
+  .pub-nav { display: flex; }
+  .pub-menu-button { display: none; }
+  .pub-mobile-panel { display: none; }
+}
+
+/* --- менюи мобилӣ --- */
+.pub-mobile-panel {
+  background: var(--pub-color-surface);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 8px 16px 16px;
+}
+.pub-mobile-panel a { display: block; padding: 10px 8px; color: var(--pub-color-text); border-radius: 8px; }
+.pub-mobile-panel a:hover { background: rgba(0, 0, 0, 0.05); text-decoration: none; }
+
+/* --- интихобкунандаи забон --- */
+.pub-lang { display: flex; gap: 2px; align-items: center; }
+.pub-lang a {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--pub-color-text);
+  text-transform: uppercase;
+}
+.pub-lang a[aria-current="true"] { background: var(--pub-color-primary); color: #ffffff; }
+
+/* --- hero --- */
+.pub-hero { background: var(--pub-color-surface); padding: 64px 0; text-align: center; }
+.pub-hero h1 { font-size: 40px; margin: 0 0 12px; }
+.pub-hero p { font-size: 20px; margin: 0 auto 24px; max-width: 640px; opacity: 0.85; }
+@media (max-width: 640px) { .pub-hero h1 { font-size: 28px; } .pub-hero p { font-size: 17px; } }
+
+/* --- бахшҳо ва омор --- */
+.pub-section { padding: 40px 0; }
+.pub-stats { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.pub-stat {
+  background: var(--pub-color-surface);
+  border-radius: 12px;
+  padding: 20px 28px;
+  min-width: 160px;
+  text-align: center;
+}
+.pub-stat .v { font-size: 28px; font-weight: 700; color: var(--pub-color-primary); }
+.pub-stat .k { font-size: 13px; opacity: 0.75; margin-top: 4px; }
+
+.pub-contact-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+
+/* --- footer --- */
+.pub-footer { background: var(--pub-color-secondary); color: #ffffff; margin-top: 48px; }
+.pub-footer a { color: #ffffff; opacity: 0.9; }
+.pub-footer-cols { display: grid; gap: 24px; padding: 40px 0; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .pub-footer-cols { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+.pub-footer h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; margin: 0 0 12px; }
+.pub-footer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.pub-footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 16px 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* --- экранҳои система (unavailable, 404, error) --- */
+.pub-status-page { min-height: 60vh; display: grid; place-items: center; text-align: center; padding: 48px 16px; }
+.pub-status-page h1 { font-size: 28px; margin: 0 0 8px; }
+.pub-status-page p { opacity: 0.8; max-width: 480px; margin: 0 auto 20px; }
