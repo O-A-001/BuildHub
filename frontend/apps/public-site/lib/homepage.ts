@@ -6,8 +6,6 @@ import {
 } from "./bootstrap";
 import type { PublicHomepage } from "./types";
 
-export const HOMEPAGE_REVALIDATE_SECONDS = 60;
-
 export async function fetchHomepage(
   locale: string,
   previewToken?: string | null,
@@ -21,8 +19,7 @@ export async function fetchHomepage(
     `/homepage/?${query.toString()}`,
     {
       headers: resolutionHeaders(context),
-      revalidate: previewToken ? undefined : HOMEPAGE_REVALIDATE_SECONDS,
-      noStore: Boolean(previewToken),
+      noStore: true,
     },
   );
   if (!result.ok || !result.data || !Array.isArray(result.data.sections))

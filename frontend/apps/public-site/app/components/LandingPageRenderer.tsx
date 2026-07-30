@@ -219,9 +219,11 @@ export function CompanyIntroSection({
 export function FeaturedProjectsSection({
   section,
   locale,
+  prefix = "",
 }: {
   section: PublicLandingSection;
   locale: Locale;
+  prefix?: string;
 }) {
   if (!section.projects?.length) return null;
   const number = new Intl.NumberFormat(locale);
@@ -252,7 +254,11 @@ export function FeaturedProjectsSection({
               ) : null}
               <div className="landing-card-body">
                 <p className="landing-badge">{project.status}</p>
-                <h3>{project.title}</h3>
+                <h3>
+                  {project.clickable && project.detail_path ? (
+                    <a href={`${prefix}${project.detail_path}`}>{project.title}</a>
+                  ) : project.title}
+                </h3>
                 {project.location ? <p>{project.location}</p> : null}
                 {project.starting_price ? (
                   <p className="landing-price">
@@ -266,6 +272,11 @@ export function FeaturedProjectsSection({
                     {number.format(project.available_units)}{" "}
                     {translate(locale, "public.common.availableUnits")}
                   </p>
+                ) : null}
+                {project.clickable && project.detail_path ? (
+                  <a className="project-card-link" href={`${prefix}${project.detail_path}`}>
+                    {translate(locale, "common.details")} →
+                  </a>
                 ) : null}
               </div>
             </article>
@@ -645,7 +656,7 @@ function renderSection(
         />
       );
     case "featured_projects":
-      return <FeaturedProjectsSection section={section} locale={locale} />;
+      return <FeaturedProjectsSection section={section} locale={locale} prefix={prefix} />;
     case "featured_apartments":
       return <FeaturedApartmentsSection section={section} locale={locale} />;
     case "statistics":

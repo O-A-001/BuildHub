@@ -7,7 +7,11 @@
 import { headers } from "next/headers";
 
 import { publicGet } from "./publicApi";
-import { PUBLIC_PREFIX_HEADER, PUBLIC_SLUG_HEADER, normalizeHost } from "./tenant";
+import {
+  PUBLIC_PREFIX_HEADER,
+  PUBLIC_SLUG_HEADER,
+  normalizeHost,
+} from "./tenant";
 import { isSiteBootstrap, type SiteBootstrap } from "./types";
 
 /** Revalidate-и қарордод: 60 сония. */
@@ -30,15 +34,20 @@ export async function publicRequestContext(): Promise<PublicRequestContext> {
   const requestHeaders = await headers();
   const slug = requestHeaders.get(PUBLIC_SLUG_HEADER);
   const prefix = requestHeaders.get(PUBLIC_PREFIX_HEADER) ?? "";
-  const rawHost = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  const rawHost =
+    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
   const host = normalizeHost(rawHost);
   const proto = requestHeaders.get("x-forwarded-proto") ?? "http";
-  const origin = host ? `${proto}://${rawHost?.trim().toLowerCase() ?? host}` : "";
+  const origin = host
+    ? `${proto}://${rawHost?.trim().toLowerCase() ?? host}`
+    : "";
   return { slug: slug && slug !== "" ? slug : null, prefix, host, origin };
 }
 
 /** Сарлавҳаҳое, ки resolution-и backend-ро мегиронанд. */
-export function resolutionHeaders(context: PublicRequestContext): Record<string, string> {
+export function resolutionHeaders(
+  context: PublicRequestContext,
+): Record<string, string> {
   const headerMap: Record<string, string> = {};
   if (context.slug) headerMap["X-Public-Site-Slug"] = context.slug;
   // Host-и аслӣ ба backend тавассути X-Forwarded-Host мерасад (TRUSTED_PROXY):
@@ -70,7 +79,7 @@ export async function fetchSiteResource<T>(path: string): Promise<T | null> {
   if (!context.slug && !context.host) return null;
   const result = await publicGet<T>(path, {
     headers: resolutionHeaders(context),
-    revalidate: BOOTSTRAP_REVALIDATE_SECONDS,
+    noStore: true,
   });
   return result.ok ? result.data : null;
 }

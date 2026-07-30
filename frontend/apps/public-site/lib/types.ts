@@ -39,7 +39,12 @@ export interface PublicTheme {
 }
 
 /** Route-ҳои иҷозатдодашуда — айнан ROUTE_ALLOWLIST-и backend. */
-export type PublicRoute = "home" | "projects" | "apartments" | "about" | "contact";
+export type PublicRoute =
+  | "home"
+  | "projects"
+  | "apartments"
+  | "about"
+  | "contact";
 
 export interface PublicNavigationNode {
   key: string;
@@ -130,15 +135,109 @@ export interface PublicLandingContent {
 }
 
 export interface PublicProjectCard {
+  public_id?: string;
   slug: string | null;
   title: string;
+  short_description?: string;
   location: string;
+  city?: string;
   status: string;
+  progress?: number | null;
+  completion_date?: string | null;
   image: string | null;
+  image_alt?: string;
   starting_price: string | null;
   currency: string;
   available_units: number;
-  clickable: false;
+  buildings_count?: number;
+  is_featured?: boolean;
+  detail_path?: string;
+  clickable?: boolean;
+}
+
+export interface PublicProjectCatalog {
+  count: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  next: string | null;
+  previous: string | null;
+  applied_filters: Record<string, string | number>;
+  filter_options: {
+    statuses: string[];
+    cities: string[];
+    sorts: string[];
+  };
+  results: PublicProjectCard[];
+}
+
+export interface PublicProjectDetail {
+  public_id: string;
+  slug: string;
+  title: string;
+  short_description: string;
+  full_description: string;
+  location: {
+    label: string;
+    country: string;
+    region: string;
+    city: string;
+    district: string;
+    latitude: string | null;
+    longitude: string | null;
+  };
+  status: string;
+  progress: { value: number | null; stage: string; updated_at: string | null };
+  completion_date: string | null;
+  starting_price: string | null;
+  currency: string;
+  available_units: number;
+  image: string | null;
+  image_alt: string;
+  gallery: Array<{ url: string; caption: string; alt: string }>;
+  statistics: Record<string, string | number | null>;
+  buildings: Array<{
+    name: string;
+    status: string;
+    floors: number;
+    completion_date: string | null;
+    available_units: number;
+    image: string | null;
+  }>;
+  apartment_summary: {
+    total: number;
+    available: number;
+    reserved: number;
+    sold: number;
+    by_rooms: Array<{ rooms: number; count: number }>;
+    minimum_area: string | null;
+    maximum_area: string | null;
+    starting_price: string | null;
+  };
+  amenities: Array<{
+    key: string;
+    icon: string;
+    category: string;
+    title: string;
+    description: string;
+  }>;
+  documents: Array<{
+    type: string;
+    title: string;
+    url: string;
+    content_type: string;
+    size: number;
+  }>;
+  related_projects: PublicProjectCard[];
+  seo: {
+    title: string;
+    description: string;
+    image: string | null;
+    canonical_path: string;
+    robots: string;
+  };
+  cta: { label: string; phone: string | null; email: string | null };
+  updated_at: string;
 }
 
 export interface PublicApartmentCard {
