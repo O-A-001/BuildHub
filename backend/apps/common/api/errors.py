@@ -126,6 +126,16 @@ class ErrorCode:
     RESERVATION_ALREADY_CONFIRMED = "reservation_already_confirmed"
     INVALID_HOLD_DURATION = "invalid_hold_duration"
 
+    # Вебсайти оммавӣ (Phase 4.1 — public_site)
+    #: Аз host/subdomain/slug-и дархост ягон tenant ёфт нашуд.
+    TENANT_NOT_FOUND = "tenant_not_found"
+    #: Tenant ҳаст, вале сайт publish нашудааст ё хомӯш аст (is_enabled=False).
+    SITE_NOT_PUBLISHED = "site_not_published"
+    #: Ширкат боздошта/ғайрифаъол аст — сайт нишон дода намешавад.
+    COMPANY_SUSPENDED = "company_suspended"
+    #: Locale-и дархостшуда дар supported_locales-и сайт нест.
+    LOCALE_NOT_SUPPORTED = "locale_not_supported"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -217,4 +227,13 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.RESERVATION_NOT_ACTIVE: 409,
     ErrorCode.RESERVATION_ALREADY_CONFIRMED: 409,
     ErrorCode.INVALID_HOLD_DURATION: 400,
+    # Вебсайти оммавӣ: ҳар се ҳолати «сайт дастнорас» ҚАСДАН 404-и якхелаанд —
+    # сарҳади оммавӣ набояд ошкор кунад, ки ширкат вуҷуд дорад, вале боздошта
+    # шудааст (маълумоти тиҷоратист). Танҳо коди дохили envelope фарқ мекунад,
+    # то frontend-и худи мо саҳифаи мувофиқро нишон диҳад. `locale_not_supported`
+    # бошад хатои худи ДАРХОСТ аст (параметри нодуруст) — 400.
+    ErrorCode.TENANT_NOT_FOUND: 404,
+    ErrorCode.SITE_NOT_PUBLISHED: 404,
+    ErrorCode.COMPANY_SUSPENDED: 404,
+    ErrorCode.LOCALE_NOT_SUPPORTED: 400,
 }

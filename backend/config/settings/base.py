@@ -67,6 +67,7 @@ LOCAL_APPS = [
     "apps.properties",
     "apps.crm",
     "apps.reservations",
+    "apps.public_site",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -343,6 +344,11 @@ REST_FRAMEWORK = {
         # Matching аз хониши оддӣ гаронтар аст (даҳҳо объект + холгузорӣ дар
         # Python), бинобар ин ҳадди он аз ``crm_read`` сахттар аст.
         "crm_matching": env("THROTTLE_CRM_MATCHING", default="60/min"),
+        # --- Вебсайти оммавӣ (Phase 4.1) ---
+        # Сарҳади бе auth аст, бинобар ин калиди сатил IP мешавад (на корбар).
+        # Ҳамаи endpoint-ҳои public як scope-ро истифода мебаранд — онҳо ҳама
+        # аз ҳамон cache-и bootstrap ғизо мегиранд ва сарбории якхела доранд.
+        "public_bootstrap": env("THROTTLE_PUBLIC_BOOTSTRAP", default="120/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -447,6 +453,21 @@ ALLOW_DEMO_RESET = env.bool("ALLOW_DEMO_RESET", default=False)
 TENANT_HEADER_TRUSTED = env.bool("TENANT_HEADER_TRUSTED", default=False)
 TENANT_HEADER = "X-Company-ID"
 TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
+
+# --- Вебсайти оммавӣ (public_site, Phase 4.1) --------------------------------
+# Домен(ҳо)-и базавии платформа барои subdomain-ҳои сайтҳои оммавӣ:
+# host-и намуди `<sub>.<base>` ҳамчун subdomain-и tenant ҳал мешавад.
+# CSV; dev: `localhost` (масалан company-a.localhost).
+PUBLIC_BASE_DOMAINS = env.list("PUBLIC_BASE_DOMAINS", default=["localhost"])
+#: TTL-и cache-и resolve ва bootstrap-и сайти оммавӣ, сония.
+PUBLIC_SITE_CACHE_TTL = env.int("PUBLIC_SITE_CACHE_TTL", default=300)
+# Сарлавҳаи X-Forwarded-Host ТАНҲО вақте эътимоднок аст, ки дар пеши backend
+# reverse proxy-и худи мо (nginx) истодааст. Пешфарз False — муҳити нав ҳеҷ
+# гоҳ «худ аз худ» ба сарлавҳаи ҷаълшаванда бовар намекунад.
+TRUSTED_PROXY = env.bool("TRUSTED_PROXY", default=False)
+# Fallback-и dev: агар ҳеҷ қоида tenant-ро наёбад, ҳамин slug истифода
+# мешавад — ТАНҲО вақте DEBUG=True (дар resolution.py санҷида мешавад).
+PUBLIC_SITE_DEV_TENANT = env("PUBLIC_SITE_DEV_TENANT", default="")
 
 # --- CORS / CSRF ------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])

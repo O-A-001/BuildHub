@@ -1,0 +1,212 @@
+"""View-ҳои Public API-и вебсайти оммавӣ (Phase 4.1).
+
+Сарҳади БЕ auth: ҳамаи endpoint-ҳо ``AllowAny`` доранд, tenant аз host/slug
+ҳал мешавад (resolution.py) ва танҳо сайти published+enabled-и ширкати фаъол
+маълумот медиҳад. Мантиқи домен дар resolution/cache/serializers аст — view
+танҳо оркестратсия ва HTTP-семантика (ETag, Cache-Control, кодҳои хато).
+
+Кодҳои хатои сарҳад (envelope-и ягона, apps/common/api/errors.py):
+``tenant_not_found`` (404), ``site_not_published`` (404),
+``company_suspended`` (404) — ҳар се ҚАСДАН 404-и якхела, то сарҳади оммавӣ
+мавҷудияти ширкати боздошташударо ошкор накунад; ``locale_not_supported``
+(400) — параметри ``locale`` берун аз supported_locales.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.common.throttling import BaseScopedRateThrottle
+from apps.public_site import cache as site_cache
+from apps.public_site.resolution import (
+    ResolvedTenant,
+    require_published_site,
+    resolve_tenant,
+    select_locale,
+)
+from apps.public_site.serializers_public import (
+    PublicBootstrapSerializer,
+    PublicCompanyResponseSerializer,
+    PublicRobotsSerializer,
+    PublicSitemapResponseSerializer,
+    PublicSiteSettingsResponseSerializer,
+)
+from apps.public_site.sitemap import build_sitemap_entries
+
+#: Барои браузер/CDN: ҷавобҳои оммавӣ кӯтоҳмуддат cache мешаванд; манбаи
+#: асосии тезкорӣ cache-и худи backend аст (Redis, TTL-и калонтар).
+_CACHE_CONTROL = "public, max-age=60"
+
+_LOCALE_PARAM = OpenApiParameter(
+    name="locale",
+    type=str,
+    location=OpenApiParameter.QUERY,
+    required=False,
+    description=(
+        "Локали дархост (tg|ru|en). Бе параметр — default_locale-и сайт; "
+        "локали дастгиринашаванда → 400 locale_not_supported."
+    ),
+)
+
+
+def _etag_of(data: Any) -> str:
+    """ETag-и детерминистӣ аз худи payload (пас аз serializer — JSON-safe).
+
+    Ба ``updated_at``-и як модел напайвастан қасдан аст: bootstrap аз се
+    модел ва stats ҷамъ мешавад, hash-и худи мазмун ҳамаи онҳоро фаро мегирад.
+    MD5 ин ҷо криптографӣ нест — танҳо нишонаи мазмун.
+    """
+    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
+    return '"' + hashlib.md5(canonical.encode(), usedforsecurity=False).hexdigest() + '"'
+
+
+class PublicSiteBaseView(APIView):
+    """Асоси ҳамаи endpoint-ҳои оммавӣ: бе auth, throttle-и як scope, ETag."""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [BaseScopedRateThrottle]
+    # Scope дар DEFAULT_THROTTLE_RATES танзим шудааст (пешфарз 120/min ба IP;
+    # корбар нест, бинобар ин калиди сатил IP мешавад).
+    throttle_scope = "public_bootstrap"
+
+    def get_public_context(self, request: Request) -> tuple[ResolvedTenant, str]:
+        """Tenant-ро ҳал, дарвозаи нашрро месанҷад ва locale-ро интихоб мекунад."""
+        resolved = require_published_site(resolve_tenant(request))
+        locale = select_locale(resolved.site, request.query_params.get("locale"))
+        return resolved, locale
+
+    def conditional_response(self, request: Request, data: Any) -> Response:
+        """200 бо ETag/Cache-Control ё 304, агар If-None-Match мувофиқ ояд."""
+        etag = _etag_of(data)
+        headers = {"ETag": etag, "Cache-Control": _CACHE_CONTROL}
+        if request.META.get("HTTP_IF_NONE_MATCH", "").strip() == etag:
+            return Response(status=304, headers=headers)
+        return Response(data, headers=headers)
+
+
+class PublicBootstrapView(PublicSiteBaseView):
+    """``GET /api/public/v1/site/bootstrap/`` — тамоми маълумоти оғози сайт."""
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_site_bootstrap",
+        parameters=[_LOCALE_PARAM],
+        responses=PublicBootstrapSerializer,
+        description=(
+            "Bootstrap-и пурраи сайти оммавии tenant: шиносоӣ, корти ширкат "
+            "бо stats, мавзӯъ (рангу фонт), локалҳо, меню, парчамҳои "
+            "функсионалӣ, SEO ва branding. Танҳо сайти published+enabled-и "
+            "ширкати фаъол. Хатоҳо: 404 tenant_not_found / site_not_published "
+            "/ company_suspended (ҳар се 404-и якхела — сарҳади оммавӣ ҳолати "
+            "ширкатро ошкор намекунад), 400 locale_not_supported, 429 "
+            "rate_limited. Мисол: GET бо Host: company-a.localhost → 200 бо "
+            "тамоми блокҳои боло; ETag дода мешавад ва If-None-Match → 304."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        resolved, locale = self.get_public_context(request)
+        payload = site_cache.get_or_build_bootstrap(resolved.site, resolved.company, locale)
+        return self.conditional_response(request, payload)
+
+
+class PublicCompanyView(PublicSiteBaseView):
+    """``GET /api/public/v1/company/`` — корти оммавии ширкат."""
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_site_company",
+        parameters=[_LOCALE_PARAM],
+        responses=PublicCompanyResponseSerializer,
+        description=(
+            "Корти оммавии ширкат (ном, тавсиф, тамосҳо, суроға, харита, "
+            "stats) + шиносоии tenant. Ҳамон қоидаҳои дастрасӣ ва хатоҳои "
+            "bootstrap: 404 tenant_not_found / site_not_published / "
+            "company_suspended, 400 locale_not_supported."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        resolved, locale = self.get_public_context(request)
+        payload = site_cache.get_or_build_bootstrap(resolved.site, resolved.company, locale)
+        return self.conditional_response(
+            request, {"tenant": payload["tenant"], "company": payload["company"]}
+        )
+
+
+class PublicSiteSettingsView(PublicSiteBaseView):
+    """``GET /api/public/v1/site/settings/`` — танзимоти намоишии сайт."""
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_site_settings",
+        parameters=[_LOCALE_PARAM],
+        responses=PublicSiteSettingsResponseSerializer,
+        description=(
+            "Танзимоти намоишии сайт: маълумоти сайт, мавзӯъ, локалҳо, SEO ва "
+            "branding — бе блокҳои вазнини company/navigation (онҳо дар "
+            "bootstrap ҳастанд). Хатоҳо ҳамон: 404 tenant_not_found / "
+            "site_not_published / company_suspended, 400 locale_not_supported."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        resolved, locale = self.get_public_context(request)
+        payload = site_cache.get_or_build_bootstrap(resolved.site, resolved.company, locale)
+        data = {key: payload[key] for key in ("site", "theme", "locales", "seo", "branding")}
+        return self.conditional_response(request, data)
+
+
+class PublicRobotsView(PublicSiteBaseView):
+    """``GET /api/public/v1/site/robots/`` — сиёсати robots ҳамчун JSON."""
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_site_robots",
+        responses=PublicRobotsSerializer,
+        description=(
+            "Сиёсати robots барои frontend (матни robots.txt-ро худи "
+            "frontend месозад): index/follow аз танзимоти SEO-и сайт. Сайти "
+            "нашрнашуда 404 медиҳад — frontend дар ин ҳолат пешфарзи "
+            "noindex-ро истифода мебарад. Хатоҳо: 404 tenant_not_found / "
+            "site_not_published / company_suspended."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        resolved, _locale = self.get_public_context(request)
+        payload = site_cache.get_or_build_bootstrap(
+            resolved.site, resolved.company, str(resolved.site.default_locale)
+        )
+        data = {
+            "index": payload["seo"]["robots_index"],
+            "follow": payload["seo"]["robots_follow"],
+        }
+        return self.conditional_response(request, data)
+
+
+class PublicSitemapView(PublicSiteBaseView):
+    """``GET /api/public/v1/site/sitemap/`` — рӯйхати URL-ҳо барои sitemap."""
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_site_sitemap",
+        responses=PublicSitemapResponseSerializer,
+        description=(
+            "Рӯйхати URL-ҳои фаъоли сайт (танҳо shell-и home/about/contact) "
+            "бо alternates-и ҳамаи локалҳои дастгиришаванда — XML-ро frontend "
+            "месозад. Хатоҳо: 404 tenant_not_found / site_not_published / "
+            "company_suspended."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        resolved, _locale = self.get_public_context(request)
+        data = PublicSitemapResponseSerializer(
+            {"entries": build_sitemap_entries(resolved.site)}
+        ).data
+        return self.conditional_response(request, data)
