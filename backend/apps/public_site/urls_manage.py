@@ -9,6 +9,9 @@ from rest_framework.routers import DefaultRouter
 
 from .views_manage import (
     CompanyDomainViewSet,
+    LandingFeaturedOptionsViewSet,
+    LandingPageViewSet,
+    LandingSectionViewSet,
     PublicNavigationItemViewSet,
     PublicSiteSettingsViewSet,
 )
@@ -16,8 +19,39 @@ from .views_manage import (
 router = DefaultRouter()
 router.register("domains", CompanyDomainViewSet, basename="public-site-domain")
 router.register("navigation", PublicNavigationItemViewSet, basename="public-site-navigation")
+router.register("homepage/sections", LandingSectionViewSet, basename="public-site-homepage-section")
+router.register(
+    "homepage/featured-options",
+    LandingFeaturedOptionsViewSet,
+    basename="public-site-homepage-featured",
+)
 
 urlpatterns = [
+    path(
+        "homepage/",
+        LandingPageViewSet.as_view({"get": "retrieve", "patch": "partial_update"}),
+        name="public-site-homepage",
+    ),
+    path(
+        "homepage/reorder/",
+        LandingPageViewSet.as_view({"post": "reorder"}),
+        name="public-site-homepage-reorder",
+    ),
+    path(
+        "homepage/preview/",
+        LandingPageViewSet.as_view({"post": "preview"}),
+        name="public-site-homepage-preview",
+    ),
+    path(
+        "homepage/publish/",
+        LandingPageViewSet.as_view({"post": "publish"}),
+        name="public-site-homepage-publish",
+    ),
+    path(
+        "homepage/unpublish/",
+        LandingPageViewSet.as_view({"post": "unpublish"}),
+        name="public-site-homepage-unpublish",
+    ),
     path(
         "settings/",
         PublicSiteSettingsViewSet.as_view({"get": "retrieve", "patch": "partial_update"}),

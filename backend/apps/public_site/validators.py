@@ -220,6 +220,13 @@ def validate_external_url(value: str) -> None:
         )
 
 
+def validate_anchor(value: str) -> None:
+    """Validate a safe HTML fragment id used by landing-page sections."""
+    from .landing_schemas import validate_anchor as validate_landing_anchor
+
+    validate_landing_anchor(value)
+
+
 def validate_supported_locales(value: object) -> None:
     """``supported_locales``: рӯйхати ғайрихолӣ ва ⊆ {tg, ru, en}, бе такрор."""
     if not isinstance(value, list) or not value:

@@ -5,6 +5,7 @@ from django.urls import path
 from apps.public_site import views_public
 
 urlpatterns = [
+    path("homepage/", views_public.PublicHomepageView.as_view(), name="public-homepage"),
     path(
         "site/bootstrap/", views_public.PublicBootstrapView.as_view(), name="public-site-bootstrap"
     ),

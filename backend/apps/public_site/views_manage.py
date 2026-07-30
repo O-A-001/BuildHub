@@ -16,7 +16,8 @@
 
 from __future__ import annotations
 
-from drf_spectacular.utils import extend_schema
+from django.db.models import Q
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -27,8 +28,26 @@ from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import WriteScopedRateThrottle
 from apps.common.versioning import VERSION_KEYS, LockedVersionMixin
 
-from . import services
-from .models import CompanyDomain, PublicNavigationItem, PublicSiteSettings
+from . import landing_services, services
+from .models import (
+    CompanyDomain,
+    LandingPageSection,
+    Partner,
+    PublicNavigationItem,
+    PublicSiteSettings,
+    Testimonial,
+)
+from .serializers_landing import (
+    LandingFeaturedOptionsSerializer,
+    LandingMutationVersionSerializer,
+    LandingPageSerializer,
+    LandingPageWriteSerializer,
+    LandingPreviewTokenSerializer,
+    LandingSectionCreateSerializer,
+    LandingSectionReorderSerializer,
+    LandingSectionSerializer,
+    LandingSectionUpdateSerializer,
+)
 from .serializers_manage import (
     CompanyDomainCreateSerializer,
     CompanyDomainSerializer,
@@ -250,3 +269,306 @@ class PublicNavigationItemViewSet(
         item = self.get_object()
         services.delete_navigation_item(item, actor=request.user, request=request)
         return Response(status=204)
+
+
+@extend_schema(tags=["public-site-cms"])
+class LandingPageViewSet(AuditContextMixin, viewsets.GenericViewSet):
+    """Tenant homepage singleton: retrieve/update/reorder/preview/publish."""
+
+    permission_classes = [HasPermission]
+    throttle_classes = [WriteScopedRateThrottle]
+    throttle_scope = "default_write"
+    queryset = LandingPageSection.objects.none()
+    serializer_class = LandingPageSerializer
+
+    def get_required_permission(self, request) -> str:
+        current_action = getattr(self, "action", None)
+        if current_action == "retrieve":
+            return landing_services.VIEW_PERMISSION
+        if current_action == "preview":
+            return landing_services.PREVIEW_PERMISSION
+        if current_action in ("publish", "unpublish"):
+            return landing_services.PUBLISH_PERMISSION
+        return landing_services.MANAGE_PERMISSION
+
+    def get_object(self):
+        return landing_services.ensure_landing_page(_company_of(self.request))
+
+    @extend_schema(
+        operation_id="public_site_homepage_retrieve",
+        responses=LandingPageSerializer,
+    )
+    def retrieve(self, request, *args, **kwargs) -> Response:
+        return Response(landing_services.internal_page_payload(self.get_object()))
+
+    @extend_schema(
+        operation_id="public_site_homepage_update",
+        request=LandingPageWriteSerializer,
+        responses=LandingPageSerializer,
+    )
+    def partial_update(self, request, *args, **kwargs) -> Response:
+        payload = LandingPageWriteSerializer(data=request.data, partial=True)
+        payload.is_valid(raise_exception=True)
+        page = landing_services.update_page(
+            self.get_object(),
+            dict(payload.validated_data),
+            actor=request.user,
+            request=request,
+        )
+        return Response(landing_services.internal_page_payload(page))
+
+    @action(detail=False, methods=["post"])
+    @extend_schema(
+        operation_id="public_site_homepage_reorder",
+        request=LandingSectionReorderSerializer,
+        responses=LandingPageSerializer,
+    )
+    def reorder(self, request, *args, **kwargs) -> Response:
+        payload = LandingSectionReorderSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        page = landing_services.reorder_sections(
+            self.get_object(),
+            list(payload.validated_data["section_ids"]),
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(landing_services.internal_page_payload(page))
+
+    @action(detail=False, methods=["post"])
+    @extend_schema(
+        operation_id="public_site_homepage_preview",
+        request=None,
+        responses=LandingPreviewTokenSerializer,
+    )
+    def preview(self, request, *args, **kwargs) -> Response:
+        page = self.get_object()
+        token, expires_in = landing_services.issue_preview_token(
+            page, actor=request.user, request=request
+        )
+        return Response(
+            {"token": token, "expires_in": expires_in, "page_version": page.row_version}
+        )
+
+    @action(detail=False, methods=["post"])
+    @extend_schema(
+        operation_id="public_site_homepage_publish",
+        request=LandingMutationVersionSerializer,
+        responses=LandingPageSerializer,
+    )
+    def publish(self, request, *args, **kwargs) -> Response:
+        payload = LandingMutationVersionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        page = landing_services.publish_page(
+            self.get_object(),
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(landing_services.internal_page_payload(page))
+
+    @action(detail=False, methods=["post"])
+    @extend_schema(
+        operation_id="public_site_homepage_unpublish",
+        request=LandingMutationVersionSerializer,
+        responses=LandingPageSerializer,
+    )
+    def unpublish(self, request, *args, **kwargs) -> Response:
+        payload = LandingMutationVersionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        page = landing_services.unpublish_page(
+            self.get_object(),
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(landing_services.internal_page_payload(page))
+
+
+@extend_schema(tags=["public-site-cms"])
+class LandingSectionViewSet(
+    AuditContextMixin,
+    TenantScopedViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Tenant-scoped section CRUD. The homepage is implicit from request.company."""
+
+    queryset = LandingPageSection.objects.all()
+    permission_classes = [HasPermission]
+    throttle_classes = [WriteScopedRateThrottle]
+    throttle_scope = "default_write"
+    serializer_class = LandingSectionSerializer
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    required_permissions = {
+        "list": landing_services.VIEW_PERMISSION,
+        "retrieve": landing_services.VIEW_PERMISSION,
+        "create": landing_services.MANAGE_PERMISSION,
+        "partial_update": landing_services.MANAGE_PERMISSION,
+        "destroy": landing_services.MANAGE_PERMISSION,
+        "duplicate": landing_services.MANAGE_PERMISSION,
+    }
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .select_related("landing_page", "image")
+            .prefetch_related(
+                "translations", "featured_projects", "featured_units", "testimonials", "partners"
+            )
+            .order_by("position")
+        )
+
+    @extend_schema(
+        operation_id="public_site_homepage_section_list",
+        responses=LandingSectionSerializer(many=True),
+    )
+    def list(self, request, *args, **kwargs) -> Response:
+        return Response(
+            [landing_services.internal_section_payload(row) for row in self.get_queryset()]
+        )
+
+    @extend_schema(
+        operation_id="public_site_homepage_section_retrieve",
+        responses=LandingSectionSerializer,
+    )
+    def retrieve(self, request, *args, **kwargs) -> Response:
+        return Response(landing_services.internal_section_payload(self.get_object()))
+
+    @extend_schema(
+        operation_id="public_site_homepage_section_create",
+        request=LandingSectionCreateSerializer,
+        responses={201: LandingSectionSerializer},
+    )
+    def create(self, request, *args, **kwargs) -> Response:
+        payload = LandingSectionCreateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        page = landing_services.ensure_landing_page(_company_of(request))
+        section = landing_services.create_section(
+            page, dict(payload.validated_data), actor=request.user, request=request
+        )
+        return Response(landing_services.internal_section_payload(section), status=201)
+
+    @extend_schema(
+        operation_id="public_site_homepage_section_update",
+        request=LandingSectionUpdateSerializer,
+        responses=LandingSectionSerializer,
+    )
+    def partial_update(self, request, *args, **kwargs) -> Response:
+        payload = LandingSectionUpdateSerializer(data=request.data, partial=True)
+        payload.is_valid(raise_exception=True)
+        section = landing_services.update_section(
+            self.get_object(),
+            dict(payload.validated_data),
+            actor=request.user,
+            request=request,
+        )
+        return Response(landing_services.internal_section_payload(section))
+
+    @extend_schema(
+        operation_id="public_site_homepage_section_delete",
+        responses={204: None},
+    )
+    def destroy(self, request, *args, **kwargs) -> Response:
+        landing_services.delete_section(self.get_object(), actor=request.user, request=request)
+        return Response(status=204)
+
+    @action(detail=True, methods=["post"])
+    @extend_schema(
+        operation_id="public_site_homepage_section_duplicate",
+        request=None,
+        responses={201: LandingSectionSerializer},
+    )
+    def duplicate(self, request, *args, **kwargs) -> Response:
+        section = landing_services.duplicate_section(
+            self.get_object(), actor=request.user, request=request
+        )
+        return Response(landing_services.internal_section_payload(section), status=201)
+
+
+@extend_schema(tags=["public-site-cms"])
+class LandingFeaturedOptionsViewSet(viewsets.GenericViewSet):
+    """Small tenant-scoped selector source for CMS featured-content pickers."""
+
+    queryset = Testimonial.objects.none()
+    permission_classes = [HasPermission]
+    required_permission = landing_services.VIEW_PERMISSION
+    serializer_class = LandingFeaturedOptionsSerializer
+
+    @extend_schema(
+        operation_id="public_site_homepage_featured_options",
+        parameters=[
+            OpenApiParameter(
+                name="kind",
+                type=str,
+                enum=("projects", "apartments", "testimonials", "partners"),
+                description="Tenant-owned entity type to list.",
+            ),
+            OpenApiParameter(
+                name="q",
+                type=str,
+                description="Optional case-insensitive label search.",
+            ),
+        ],
+        responses=LandingFeaturedOptionsSerializer,
+    )
+    def list(self, request, *args, **kwargs) -> Response:
+        company = _company_of(request)
+        kind = request.query_params.get("kind", "projects")
+        query = str(request.query_params.get("q", "")).strip()
+        if kind == "projects":
+            from apps.projects.models import Project
+
+            rows = Project.objects.for_company(company).filter(
+                is_active=True,
+                status__in=(Project.Status.ACTIVE, Project.Status.COMPLETED),
+            )
+            if query:
+                rows = rows.filter(name__icontains=query)
+            data = [{"id": str(row.pk), "label": row.name} for row in rows.order_by("name")[:50]]
+        elif kind == "apartments":
+            from apps.properties.models import Unit
+
+            rows = (
+                Unit.objects.for_company(company)
+                .filter(
+                    is_active=True,
+                    status=Unit.Status.AVAILABLE,
+                    project__is_active=True,
+                    building__is_active=True,
+                )
+                .select_related("project", "building")
+            )
+            if query:
+                rows = rows.filter(Q(number__icontains=query) | Q(project__name__icontains=query))
+            data = [
+                {
+                    "id": str(row.pk),
+                    "label": f"{row.project.name} · {row.building.name} · {row.number}",
+                }
+                for row in rows.order_by("project__name", "number")[:50]
+            ]
+        elif kind == "testimonials":
+            rows = Testimonial.objects.for_company(company)
+            if query:
+                rows = rows.filter(author_name__icontains=query)
+            data = [
+                {"id": str(row.pk), "label": row.author_name, "status": row.status}
+                for row in rows.order_by("author_name")[:50]
+            ]
+        elif kind == "partners":
+            rows = Partner.objects.for_company(company)
+            if query:
+                rows = rows.filter(name__icontains=query)
+            data = [
+                {"id": str(row.pk), "label": row.name, "status": row.status}
+                for row in rows.order_by("name")[:50]
+            ]
+        else:
+            raise err.ValidationError(
+                "Unknown selector kind.",
+                details=[{"field": "kind", "code": "invalid_choice"}],
+            )
+        return Response({"results": data})

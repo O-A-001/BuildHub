@@ -236,6 +236,8 @@ def _public_file_url(file_object: Any, company: Any) -> str | None:
         return None
     if str(file_object.company_id) != str(company.id):
         return None
+    if file_object.is_private:
+        return None
     if file_object.status not in (FileObject.Status.READY, FileObject.Status.UPLOADED):
         return None
     return get_storage().presign_download(file_object.object_key)

@@ -43,6 +43,7 @@ PLATFORM_LOCALES: tuple[str, ...] = ("tg", "ru", "en")
 
 _RESOLVE_KEY = "pubsite:resolve:{value}"
 _BOOTSTRAP_KEY = "pubsite:bootstrap:{company_id}:{locale}"
+_HOMEPAGE_KEY = "pubsite:homepage:{company_id}:{locale}:{version}"
 
 
 def _ttl() -> int:
@@ -98,6 +99,20 @@ def get_cached_bootstrap(company_id: str, locale: str) -> dict[str, Any] | None:
 
 def set_cached_bootstrap(company_id: str, locale: str, payload: dict[str, Any]) -> None:
     _safe_set(_BOOTSTRAP_KEY.format(company_id=company_id, locale=locale), payload)
+
+
+def get_cached_homepage(company_id: str, locale: str, version: int) -> dict[str, Any] | None:
+    cached = _safe_get(_HOMEPAGE_KEY.format(company_id=company_id, locale=locale, version=version))
+    return cached if isinstance(cached, dict) else None
+
+
+def set_cached_homepage(
+    company_id: str, locale: str, version: int, payload: dict[str, Any]
+) -> None:
+    _safe_set(
+        _HOMEPAGE_KEY.format(company_id=company_id, locale=locale, version=version),
+        payload,
+    )
 
 
 # --- Ҳисоби stats-и оммавӣ ----------------------------------------------------
@@ -183,6 +198,24 @@ def invalidate_for_company(company: Any, identifiers: list[str] | None = None) -
     keys = [
         _BOOTSTRAP_KEY.format(company_id=company_id, locale=locale) for locale in PLATFORM_LOCALES
     ]
+    # Published homepage keys include a monotonic page version, so old values
+    # are unreachable immediately after publish.  Delete the likely current
+    # versions as a best-effort memory cleanup; correctness does not depend on it.
+    try:
+        from apps.public_site.models import LandingPage
+
+        version = (
+            LandingPage.objects.filter(company_id=company_id)
+            .values_list("row_version", flat=True)
+            .first()
+        )
+        if version is not None:
+            keys.extend(
+                _HOMEPAGE_KEY.format(company_id=company_id, locale=locale, version=version)
+                for locale in PLATFORM_LOCALES
+            )
+    except Exception:
+        pass
     for ident in identifiers or []:
         if ident:
             keys.append(_RESOLVE_KEY.format(value=ident))
@@ -296,3 +329,47 @@ post_delete.connect(
     sender="public_site.PublicNavigationItem",
     dispatch_uid="pubsite_nav_deleted",
 )
+
+for _model_name in (
+    "LandingPage",
+    "LandingPageSection",
+    "LandingPageSectionTranslation",
+    "LandingPageTranslation",
+    "Testimonial",
+    "Partner",
+):
+    post_save.connect(
+        _invalidate_navigation,
+        sender=f"public_site.{_model_name}",
+        dispatch_uid=f"pubsite_{_model_name.lower()}_saved",
+    )
+    post_delete.connect(
+        _invalidate_navigation,
+        sender=f"public_site.{_model_name}",
+        dispatch_uid=f"pubsite_{_model_name.lower()}_deleted",
+    )
+
+
+def _invalidate_inventory(sender: Any, instance: Any, **kwargs: Any) -> None:
+    """Project/unit/building/media changes can alter featured homepage cards."""
+    company_id = getattr(instance, "company_id", None)
+    if company_id is not None:
+        invalidate_for_company(str(company_id))
+
+
+for _sender in (
+    "projects.Project",
+    "properties.Unit",
+    "properties.Building",
+    "properties.UnitMedia",
+):
+    post_save.connect(
+        _invalidate_inventory,
+        sender=_sender,
+        dispatch_uid=f"pubsite_inventory_{_sender.replace('.', '_')}_saved",
+    )
+    post_delete.connect(
+        _invalidate_inventory,
+        sender=_sender,
+        dispatch_uid=f"pubsite_inventory_{_sender.replace('.', '_')}_deleted",
+    )

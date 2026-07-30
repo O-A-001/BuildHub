@@ -295,6 +295,13 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     # танҳо майдонҳои SEO-ро таҳрир карда тавонад.
     ("public_site.view", "public_site", "view", "low", "Дидани танзимоти вебсайти оммавӣ"),
     ("public_site.manage", "public_site", "manage", "medium", "Идораи вебсайти оммавӣ"),
+    (
+        "public_site.preview",
+        "public_site",
+        "preview",
+        "medium",
+        "Preview-и draft-и вебсайти оммавӣ",
+    ),
     ("public_site.publish", "public_site", "publish", "high", "Publish/unpublish-и вебсайт"),
     (
         "public_site.manage_domain",
@@ -608,7 +615,12 @@ _ACCOUNTING = _merge(_ACCOUNTING, _CRM_VIEW)
 # Зинаҳо: VIEW -> MANAGE (мазмун + SEO) -> FULL (+publish, +domain). Ҳамон
 # намунаи зинанизомии CRM: ҳар зина зинаи поинро пурра дар бар мегирад.
 _PUBLIC_SITE_VIEW = ["public_site.view"]
-_PUBLIC_SITE_MANAGE = [*_PUBLIC_SITE_VIEW, "public_site.manage", "public_site.manage_seo"]
+_PUBLIC_SITE_MANAGE = [
+    *_PUBLIC_SITE_VIEW,
+    "public_site.manage",
+    "public_site.manage_seo",
+    "public_site.preview",
+]
 _PUBLIC_SITE_FULL = [*_PUBLIC_SITE_MANAGE, "public_site.publish", "public_site.manage_domain"]
 
 # Танҳо роҳбарият сайти оммавиро пурра идора мекунад; branch_manager онро

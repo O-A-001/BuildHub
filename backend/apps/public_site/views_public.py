@@ -24,14 +24,18 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common import exceptions as err
 from apps.common.throttling import BaseScopedRateThrottle
 from apps.public_site import cache as site_cache
+from apps.public_site import landing_services
+from apps.public_site.models import LandingPage
 from apps.public_site.resolution import (
     ResolvedTenant,
     require_published_site,
     resolve_tenant,
     select_locale,
 )
+from apps.public_site.serializers_landing import PublicLandingPageSerializer
 from apps.public_site.serializers_public import (
     PublicBootstrapSerializer,
     PublicCompanyResponseSerializer,
@@ -210,3 +214,66 @@ class PublicSitemapView(PublicSiteBaseView):
             {"entries": build_sitemap_entries(resolved.site)}
         ).data
         return self.conditional_response(request, data)
+
+
+class PublicHomepageView(PublicSiteBaseView):
+    """Published homepage snapshot, or a signed and uncached draft preview."""
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_homepage",
+        parameters=[
+            _LOCALE_PARAM,
+            OpenApiParameter(
+                name="preview_token",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Short-lived signed token issued by the authenticated CMS API.",
+            ),
+        ],
+        responses=PublicLandingPageSerializer,
+        description=(
+            "Returns ordered, locale-resolved landing sections. Public requests only receive the "
+            "last transactional published snapshot. Signed preview requests receive current draft "
+            "content with Cache-Control: no-store and X-Robots-Tag: noindex."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        preview_token = request.query_params.get("preview_token")
+        if preview_token:
+            resolved = resolve_tenant(request)
+            if resolved is None or resolved.company.status != "active":
+                raise err.NotFound("Homepage not found.", code="LANDING_PAGE_NOT_FOUND")
+            locale = select_locale(resolved.site, request.query_params.get("locale"))
+            payload = landing_services.preview_payload(
+                preview_token, company=resolved.company, locale=locale
+            )
+            data = dict(PublicLandingPageSerializer(payload).data)
+            return Response(
+                data,
+                headers={
+                    "Cache-Control": "private, no-store, max-age=0",
+                    "Pragma": "no-cache",
+                    "X-Robots-Tag": "noindex, nofollow",
+                },
+            )
+
+        resolved, locale = self.get_public_context(request)
+        page = (
+            LandingPage.objects.for_company(resolved.company)
+            .select_related("site", "company")
+            .filter(is_homepage=True, status=LandingPage.Status.PUBLISHED)
+            .first()
+        )
+        if page is None:
+            raise err.NotFound("Homepage not found.", code="LANDING_PAGE_NOT_FOUND")
+        company_id = str(resolved.company.id)
+        payload = site_cache.get_cached_homepage(company_id, locale, page.row_version)
+        if payload is None:
+            payload = landing_services.published_payload(page, locale)
+            if payload is None:
+                raise err.NotFound("Homepage not found.", code="LANDING_PAGE_NOT_FOUND")
+            payload = dict(PublicLandingPageSerializer(payload).data)
+            site_cache.set_cached_homepage(company_id, locale, page.row_version, payload)
+        return self.conditional_response(request, payload)
