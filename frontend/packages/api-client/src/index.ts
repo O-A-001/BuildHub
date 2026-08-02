@@ -67,6 +67,7 @@ import type {
 } from "@buildhub/types";
 import { createCrmApi, type CrmApi } from "./crm";
 import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
+import { createUnitPublicApi, type UnitPublicApi } from "./unit-public";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -131,6 +132,12 @@ export class ApiClient {
    */
   readonly publicSite: PublicSiteApi;
 
+  /**
+   * API-и профили оммавии объект (Phase 4.5) — дар `./unit-public.ts`.
+   * Ҳамон нақшаи adapter: домен танҳо interface-и тангро мебинад.
+   */
+  readonly unitPublic: UnitPublicApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -147,6 +154,12 @@ export class ApiClient {
       post: (p, b) => this.post(p, b),
       patch: (p, b) => this.patch(p, b),
       del: (p) => this.remove(p),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.unitPublic = createUnitPublicApi({
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
     });
   }
@@ -781,3 +794,4 @@ export class ApiClient {
 // нисфи чизро аз `@buildhub/api-client` ва нисфи дигарро аз роҳи дохилӣ нагирад.
 export * from "./crm";
 export * from "./public-site";
+export * from "./unit-public";

@@ -22,7 +22,16 @@ from apps.projects import public_services as project_public_services
 from apps.projects.models import Project
 from apps.public_site import services as public_site_services
 
-from . import analytics, bulk, events, import_units, public_services, services, tasks
+from . import (
+    analytics,
+    bulk,
+    events,
+    import_units,
+    public_bulk,
+    public_services,
+    services,
+    tasks,
+)
 from .feature_views import UnitFeaturesMixin
 from .filters import UnitFilter
 from .models import (
@@ -73,6 +82,10 @@ from .serializers import (
     UnitMediaSerializer,
     UnitMediaWriteSerializer,
     UnitPriceHistorySerializer,
+    UnitPublicBulkResultSerializer,
+    UnitPublicBulkSerializer,
+    UnitPublicProfileSerializer,
+    UnitPublicProfileUpdateSerializer,
     UnitSerializer,
     UnitStatusHistorySerializer,
     UnitTypeSerializer,
@@ -572,6 +585,12 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
         "bulk_update": "unit.bulk_update",
         "reverse_sale": "unit.reverse_sale",
         "allowed_actions": "unit.view",
+        # --- Phase 4.5: каталоги оммавии квартираҳо ---
+        "public_profile": "units.public_view_config",
+        "public_preview": "units.public_preview",
+        "public_publish": "units.public_publish",
+        "public_unpublish": "units.public_publish",
+        "public_bulk": "units.public_bulk_manage",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_class = UnitFilter
@@ -607,6 +626,23 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
         if not include_archived and self.action == "list":
             qs = qs.exclude(status=Unit.Status.ARCHIVED)
         return qs
+
+    def get_required_permission(self, request):
+        """Дидан аз ТАҒЙИР ҷудост — ҳамон қоидаи ``BuildingViewSet``.
+
+        ``GET .../public/`` бо ``units.public_view_config`` кифоя аст, вале
+        ``PATCH`` ҳатман ``units.public_manage`` мехоҳад: корманде, ки танҳо
+        танзимотро дида метавонад, набояд онро тағйир диҳад.
+
+        Ҳамаи ҳолатҳои дигар ба ``super()`` мегузаранд, на ба
+        ``required_permissions``-и мустақим: ``UnitFeaturesMixin`` низ ҳамин
+        метод дорад ва ``features`` (GET vs POST)-ро он ҳал мекунад. Хондани
+        мустақими луғат он қоидаро хомӯшона мекушт ва POST-и феатура бе
+        иҷозат мегузашт.
+        """
+        if self.action == "public_profile" and request.method == "PATCH":
+            return "units.public_manage"
+        return super().get_required_permission(request)
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -1001,6 +1037,142 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             return Response(result, status=200)
         status_code = 422 if commit else 200
         return Response(result, status=status_code)
+
+    # --- Phase 4.5: manage API-и каталоги оммавии квартираҳо ----------------
+    #
+    # Ҳамаи мантиқ дар ``public_services``/``public_bulk`` аст. Ин action-ҳо
+    # танҳо се кор мекунанд: (1) объектро дар доираи tenant мегиранд —
+    # ``get_object`` барои ширкати бегона 404 медиҳад; (2) шакли вурудро бо
+    # serializer месанҷанд; (3) натиҷаи service-ро тавассути serializer-и
+    # ошкори майдонҳо бармегардонанд.
+
+    @extend_schema(
+        tags=["units-public-config"],
+        methods=["GET"],
+        responses=UnitPublicProfileSerializer,
+    )
+    @extend_schema(
+        tags=["units-public-config"],
+        methods=["PATCH"],
+        request=UnitPublicProfileUpdateSerializer,
+        responses=UnitPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["get", "patch"], url_path="public")
+    def public_profile(self, request, pk=None):
+        unit = self.get_object()
+        profile = public_services.ensure_unit_profile(unit)
+        if request.method == "PATCH":
+            serializer = UnitPublicProfileUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            if set(serializer.validated_data) & {"cover_image", "floor_plan_image"}:
+                # Медиа иҷозати ҷудогона дорад: тағйири матн ва тағйири расми
+                # оммавӣ хатари гуногун доранд.
+                authz.require_permission(request.membership, "units.public_media_manage")
+            profile = public_services.update_unit_profile(
+                profile,
+                dict(serializer.validated_data),
+                actor=request.user,
+                request=request,
+            )
+        return Response(
+            UnitPublicProfileSerializer(public_services.unit_internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["units-public-config"],
+        request=None,
+        responses=PreviewResponseSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public/preview")
+    def public_preview(self, request, pk=None):
+        profile = public_services.ensure_unit_profile(self.get_object())
+        token, expires_in = public_bulk.issue_unit_preview_token(
+            profile,
+            actor=request.user,
+            request=request,
+        )
+        site = public_site_services.ensure_site_settings(request.company)
+        prefix = f"/c/{site.path_slug}" if site.path_slug else ""
+        data = {
+            "token": token,
+            "expires_in": expires_in,
+            # Сафҳаи алоҳидаи квартира ба Phase 4.6 гузошта шудааст, бинобар ин
+            # preview ба худи КАТАЛОГ мебарад — он ҷо объекти нанашршуда бо
+            # token намоён мешавад.
+            "url": f"{prefix}/{site.default_locale}/apartments?preview_token={token}",
+        }
+        return Response(PreviewResponseSerializer(data).data)
+
+    @extend_schema(
+        tags=["units-public-config"],
+        request=PropertyPublicExpectedVersionSerializer,
+        responses=UnitPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public/publish")
+    def public_publish(self, request, pk=None):
+        serializer = PropertyPublicExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.publish_unit(
+            public_services.ensure_unit_profile(self.get_object()),
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            UnitPublicProfileSerializer(public_services.unit_internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["units-public-config"],
+        request=PropertyPublicExpectedVersionSerializer,
+        responses=UnitPublicProfileSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="public/unpublish")
+    def public_unpublish(self, request, pk=None):
+        serializer = PropertyPublicExpectedVersionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = public_services.unpublish_unit(
+            public_services.ensure_unit_profile(self.get_object()),
+            expected_version=serializer.validated_data["expected_version"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(
+            UnitPublicProfileSerializer(public_services.unit_internal_payload(profile)).data
+        )
+
+    @extend_schema(
+        tags=["units-public-config"],
+        request=UnitPublicBulkSerializer,
+        responses=UnitPublicBulkResultSerializer,
+    )
+    @action(detail=False, methods=["post"], url_path="public/bulk")
+    def public_bulk(self, request):
+        """Амали гурӯҳӣ: ``preview`` шуморро медиҳад, ``commit`` менависад.
+
+        Publish/unpublish-и гурӯҳӣ ИЛОВА бар ``units.public_bulk_manage``
+        иҷозати ``units.public_publish``-ро низ талаб мекунад — вагарна ҳадди
+        нашр бо як дархости гурӯҳӣ давр зада мешуд.
+        """
+        payload = UnitPublicBulkSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        if data["action"] in public_bulk.PUBLISH_ACTIONS:
+            authz.require_permission(request.membership, "units.public_publish")
+        commit = data["mode"] == "commit"
+        result = public_bulk.bulk_update_unit_profiles(
+            request.company,
+            action=data["action"],
+            unit_ids=[str(value) for value in data.get("unit_ids") or []],
+            visibility=data.get("visibility"),
+            is_featured=data.get("is_featured"),
+            display_order=data.get("display_order"),
+            commit=commit,
+            actor=request.user,
+            request=request,
+        )
+        status_code = 422 if (commit and not result["valid"]) else 200
+        return Response(UnitPublicBulkResultSerializer(result).data, status=status_code)
 
     class _PseudoEntity:
         """Lightweight stand-in so _record can log a batch event without a row."""

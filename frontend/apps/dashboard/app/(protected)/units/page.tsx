@@ -43,6 +43,9 @@ import { useHierarchy } from "../../components/unit/useHierarchy";
 import { useUnitLocale } from "../../components/unit/unitI18n";
 import { LabeledField, StatusBadge } from "../../components/unit/ui";
 import { saveSelection } from "../../components/unit/selection";
+// Панели амали оммавии каталог (Phase 4.5). Бе интихоб ё бе иҷозат `null`
+// render мекунад, бинобар ин рӯйхат бе он ҳамон тавре мемонад, ки буд.
+import { UnitPublicBulkPanel } from "../../features/unit-public";
 
 /** `ordering_fields` -и backend, ки дар ҷадвал сутун доранд. */
 const SORTABLE = ["number", "floor_number", "total_area", "final_price"] as const;
@@ -718,6 +721,8 @@ function UnitsInner() {
           </span>
         )}
       </div>
+
+      <UnitPublicBulkPanel unitIds={selected} onCompleted={load} />
 
       {loading ? (
         <div>{t("common.loading")}</div>

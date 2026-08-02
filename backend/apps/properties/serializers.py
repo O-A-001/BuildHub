@@ -1069,3 +1069,125 @@ class UnitDocumentWriteSerializer(serializers.ModelSerializer):
 
     def validate_file(self, value):
         return _validate_ready_file(value)
+
+
+# --- Phase 4.5: танзимоти оммавии квартира (manage API) ----------------------
+#
+# Ин serializer-ҳо ТАНҲО шакли вурудро (schema) месанҷанд. Ҳеҷ қоидаи корӣ —
+# нашр, волидайн, нарх, tenant-scope — ин ҷо НЕСТ: ҳамааш дар
+# ``public_services``/``public_bulk`` аст. Ҷавоб низ аз ``dict``-и service
+# сохта мешавад, на аз модел, то ягон майдони дохилӣ тасодуфан набарояд.
+
+_PUBLIC_LOCALES = ("tg", "ru", "en")
+
+
+class UnitPublicTranslationInputSerializer(serializers.Serializer):
+    locale = serializers.ChoiceField(choices=_PUBLIC_LOCALES)
+    public_title = serializers.CharField(max_length=255)
+    short_description = serializers.CharField(max_length=500, allow_blank=True, required=False)
+
+
+class UnitPublicProfileUpdateSerializer(serializers.Serializer):
+    expected_version = serializers.IntegerField(min_value=0)
+    public_slug = serializers.SlugField(max_length=120, required=False)
+    public_title = serializers.CharField(max_length=255, allow_blank=True, required=False)
+    is_featured = serializers.BooleanField(required=False)
+    display_order = serializers.IntegerField(min_value=0, max_value=100000, required=False)
+    cover_image = serializers.UUIDField(allow_null=True, required=False)
+    floor_plan_image = serializers.UUIDField(allow_null=True, required=False)
+    show_unit_number = serializers.BooleanField(required=False)
+    show_price = serializers.BooleanField(required=False)
+    show_price_per_m2 = serializers.BooleanField(required=False)
+    show_status = serializers.BooleanField(required=False)
+    show_area = serializers.BooleanField(required=False)
+    show_floor = serializers.BooleanField(required=False)
+    show_project = serializers.BooleanField(required=False)
+    show_building = serializers.BooleanField(required=False)
+    show_features = serializers.BooleanField(required=False)
+    translations = serializers.ListField(
+        child=UnitPublicTranslationInputSerializer(),
+        max_length=len(_PUBLIC_LOCALES),
+        required=False,
+    )
+
+
+class UnitPublicProfileSerializer(serializers.Serializer):
+    """Намоиши профил барои dashboard — рӯйхати ошкорои майдонҳо."""
+
+    id = serializers.UUIDField()
+    unit = serializers.UUIDField()
+    building = serializers.UUIDField()
+    project = serializers.UUIDField()
+    floor = serializers.UUIDField(allow_null=True)
+    public_id = serializers.UUIDField()
+    public_slug = serializers.CharField()
+    publication_status = serializers.CharField()
+    is_public = serializers.BooleanField()
+    is_featured = serializers.BooleanField()
+    display_order = serializers.IntegerField()
+    public_title = serializers.CharField(allow_blank=True)
+    cover_image = serializers.UUIDField(allow_null=True)
+    floor_plan_image = serializers.UUIDField(allow_null=True)
+    show_unit_number = serializers.BooleanField()
+    show_price = serializers.BooleanField()
+    show_price_per_m2 = serializers.BooleanField()
+    show_status = serializers.BooleanField()
+    show_area = serializers.BooleanField()
+    show_floor = serializers.BooleanField()
+    show_project = serializers.BooleanField()
+    show_building = serializers.BooleanField()
+    show_features = serializers.BooleanField()
+    published_at = serializers.DateTimeField(allow_null=True)
+    published_by = serializers.UUIDField(allow_null=True)
+    row_version = serializers.IntegerField()
+    public_status = serializers.CharField()
+    translations = serializers.ListField(child=serializers.DictField())
+
+
+class UnitPublicBulkSerializer(serializers.Serializer):
+    """Вуруди ``POST /api/v1/units/public/bulk/``.
+
+    ``unit_ids`` то 500 сатр (ҳадди қарордоди §7) — ҳадди сахтро худи service
+    низ бо ``BulkLimitExceeded`` месанҷад, вале ин ҷо буриш пеш аз ҳар кор бо
+    базаи додаҳо рӯй медиҳад.
+    """
+
+    action = serializers.ChoiceField(
+        choices=("publish", "unpublish", "set_visibility", "set_features", "clear_featured")
+    )
+    mode = serializers.ChoiceField(choices=("preview", "commit"), default="preview")
+    unit_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        max_length=500,
+        required=False,
+    )
+    visibility = serializers.DictField(child=serializers.BooleanField(), required=False)
+    is_featured = serializers.BooleanField(required=False)
+    display_order = serializers.IntegerField(min_value=0, max_value=100000, required=False)
+
+
+class UnitPublicBulkItemSerializer(serializers.Serializer):
+    unit = serializers.UUIDField()
+    #: Дар ``preview`` объекте, ки ҳанӯз профили оммавӣ надорад, ``null``
+    #: мегирад — сатр ҳанӯз вуҷуд надорад ва UUID-и хаёлӣ дода намешавад.
+    public_id = serializers.UUIDField(allow_null=True)
+    publication_status = serializers.CharField()
+    is_featured = serializers.BooleanField()
+    changed = serializers.BooleanField()
+    valid = serializers.BooleanField()
+
+
+class UnitPublicBulkResultSerializer(serializers.Serializer):
+    mode = serializers.CharField()
+    action = serializers.CharField()
+    requested = serializers.IntegerField()
+    matched = serializers.IntegerField()
+    valid = serializers.BooleanField()
+    changed = serializers.IntegerField()
+    unchanged = serializers.IntegerField()
+    # ``errors`` дар ``Serializer`` property-и тайёр дорад, вале metaclass-и DRF
+    # майдонҳои эълоншударо аз синф МЕБАРОРАД, бинобар ин ихтилофи runtime нест
+    # — танҳо type checker онро намебинад (ҳамон намунаи
+    # ``PublicFloorSummarySerializer.label``).
+    errors = serializers.ListField(child=serializers.DictField())  # type: ignore[assignment]
+    items = UnitPublicBulkItemSerializer(many=True)
