@@ -312,6 +312,11 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
 AUTH_COOKIE_SAMESITE = env("AUTH_COOKIE_SAMESITE", default="Lax")
 AUTH_COOKIE_DOMAIN = env("AUTH_COOKIE_DOMAIN", default="")
 
+# Сарлавҳаи X-Forwarded-Host ТАНҲО вақте эътимоднок аст, ки дар пеши backend
+# reverse proxy-и худи мо (nginx) истодааст. Пешфарз False — муҳити нав ҳеҷ
+# гоҳ «худ аз худ» ба сарлавҳаи ҷаълшаванда бовар намекунад.
+TRUSTED_PROXY = env.bool("TRUSTED_PROXY", default=False)
+
 # --- DRF --------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -328,6 +333,15 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.common.api.exception_handler.buildhub_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    # *** ЧАРО `NUM_PROXIES` ЛОЗИМ АСТ ***
+    # Бе он DRF барои калиди throttle элементи ЧАПТАРИНи `X-Forwarded-For`-ро
+    # мегирад — маҳз ҳамон қиматеро, ки клиент худаш менависад. Яъне пас аз
+    # `429` як дархост бо `X-Forwarded-For: 203.0.113.7` сатили НАВ мегирифт ва
+    # ҳар ҳадди суръат бо як сарлавҳа гузаранда мешуд (смоки Phase 4 §26).
+    # Бо `NUM_PROXIES=1` DRF элементи ОХИРИНро мегирад — онро худи nginx илова
+    # мекунад ва клиент ба он таъсир расонида наметавонад. Бе proxy-и
+    # эътимоднок 0 аст: он гоҳ ТАНҲО `REMOTE_ADDR` ба ҳисоб меравад.
+    "NUM_PROXIES": 1 if TRUSTED_PROXY else 0,
     "DEFAULT_THROTTLE_RATES": {
         "login": env("THROTTLE_LOGIN", default="10/min"),
         "otp": env("THROTTLE_OTP", default="5/min"),
@@ -351,6 +365,8 @@ REST_FRAMEWORK = {
         # кушодани саҳифаҳои project/building/floor трафики қонуниро маҳдуд мекард.
         # 600/min ҳанӯз abuse-ро маҳдуд мекунад ва тавассути env танзимшаванда аст.
         "public_bootstrap": env("THROTTLE_PUBLIC_BOOTSTRAP", default="600/min"),
+        # Ҷустуҷӯи оммавӣ гаронтар аст (чанд ҷадвал + рейтинг) — ҳадди алоҳида.
+        "public_search": env("THROTTLE_PUBLIC_SEARCH", default="120/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -463,10 +479,6 @@ TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
 PUBLIC_BASE_DOMAINS = env.list("PUBLIC_BASE_DOMAINS", default=["localhost"])
 #: TTL-и cache-и resolve ва bootstrap-и сайти оммавӣ, сония.
 PUBLIC_SITE_CACHE_TTL = env.int("PUBLIC_SITE_CACHE_TTL", default=300)
-# Сарлавҳаи X-Forwarded-Host ТАНҲО вақте эътимоднок аст, ки дар пеши backend
-# reverse proxy-и худи мо (nginx) истодааст. Пешфарз False — муҳити нав ҳеҷ
-# гоҳ «худ аз худ» ба сарлавҳаи ҷаълшаванда бовар намекунад.
-TRUSTED_PROXY = env.bool("TRUSTED_PROXY", default=False)
 # Fallback-и dev: агар ҳеҷ қоида tenant-ро наёбад, ҳамин slug истифода
 # мешавад — ТАНҲО вақте DEBUG=True (дар resolution.py санҷида мешавад).
 PUBLIC_SITE_DEV_TENANT = env("PUBLIC_SITE_DEV_TENANT", default="")

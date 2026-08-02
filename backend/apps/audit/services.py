@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.common.context import get_current_context
-from apps.common.utils import safe_json
+from apps.common.utils import client_ip, safe_json
 
 from .models import AuditEvent
 
@@ -13,10 +13,10 @@ from .models import AuditEvent
 def _extract_request_meta(request) -> dict:
     if request is None:
         return {}
-    ip = request.META.get("REMOTE_ADDR")
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        ip = xff.split(",")[0].strip()
+    # IP ҳамон мантиқи ЯГОНА (ниг. `apps.common.utils.net`): элементи
+    # ЧАПТАРИНи `X-Forwarded-For` ҷаълшаванда аст ва audit-и ҷаълӣ аз audit-и
+    # набуда бадтар мебуд.
+    ip = client_ip(request) or None
     return {
         "ip": ip,
         "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:400],
