@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { DEFAULT_LOCALE, type Locale } from "@buildhub/i18n";
 
 import {
   fetchBootstrap,
   publicRequestContext,
+  resolutionHeaders,
 } from "../../../../../../lib/bootstrap";
 import { fetchBuildingDetail } from "../../../../../../lib/buildings";
+import {
+  fetchCanonicalPath,
+  withPreviewToken,
+} from "../../../../../../lib/canonicalRedirect";
 import { isPublicLocale } from "../../../../../../lib/tenant";
 import { BuildingCard } from "../../../../../components/BuildingCard";
 import { FloorSelector } from "../../../../../components/FloorSelector";
@@ -165,7 +170,28 @@ export default async function BuildingDetailPage({
     preview,
     context,
   );
-  if (!building) notFound();
+  if (!building) {
+    // Ҳамон қоидаи саҳифаи лоиҳа: slug-и бегона метавонад slug-и КӮҲНАИ
+    // ҳамин бино бошад. Бе ин шоха ҳар иваз кардани slug ҳамаи истинодҳои
+    // берунӣ ва сатрҳои sitemap-и кӯҳнаро ба 404 табдил медод, дар ҳоле ки
+    // `redirects.py` ҳадафи каноникиро аллакай медонист ва `kind="building"`
+    // -ро дастгирӣ мекард — танҳо ҳеҷ кас онро даъват намекард.
+    const target = await fetchCanonicalPath({
+      kind: "building",
+      slug: route.buildingSlug,
+      locale,
+      headers: resolutionHeaders(context),
+    });
+    if (target) permanentRedirect(withPreviewToken(`${context.prefix}${target}`, preview));
+    notFound();
+  }
+  if (building.slug !== route.buildingSlug) {
+    // Шакли ғайриканоникии ҳамон slug (масалан ҳарфи калон): ҷавоб аллакай
+    // slug-и каноникӣ дорад, пас дархости дуюм беҳуда мебуд. Бе ин шоха
+    // саҳифа 200-и ДУБЛИКАТ медод — ҳамон камбудӣ, ки барои лоиҳа баста шуд.
+    const target = `${context.prefix}/${locale}/projects/${route.slug}/buildings/${building.slug}`;
+    permanentRedirect(withPreviewToken(target, preview));
+  }
 
   const number = new Intl.NumberFormat(
     locale === "tg" ? "tg-TJ" : locale === "ru" ? "ru-RU" : "en-US",

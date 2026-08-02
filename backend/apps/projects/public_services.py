@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max, Min, Q
+from django.db.models import Count, Min, Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
@@ -26,6 +26,7 @@ from apps.common import exceptions as err
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import authz
+from apps.properties import public_services as property_public
 from apps.properties.models import Building, Unit
 from apps.public_site.models import PublicSiteSettings
 from apps.public_site.serializers_public import _public_file_url
@@ -749,13 +750,20 @@ def _visible_buildings(project: Project):
 
 
 def _effective_price(profile: ProjectPublicProfile, units=None) -> Decimal | None:
+    """«Нархи ибтидоӣ»-и лоиҳа — ТАНҲО аз объектҳои нархнамоён.
+
+    *** ЧАРО ИН ҶО ЁРИДИҲАНДАИ МАРКАЗӢ ДАЪВАТ МЕШАВАД ***
+    Пештар ин ҷо ``Min("final_price")``-и ХОМ буд, яъне парчами
+    ``UnitPublicProfile.show_price`` (Phase 4.5) сарфи назар мешуд. Агар дар
+    лоиҳа ягона квартираи дастраси нархпинҳон мебуд, ҳамин функсия айнан
+    нархи ӯро ба корти лоиҳа, ба саҳифаи лоиҳа ва ба ``related_projects``
+    мебаровард — пинҳонкунӣ бемаъно мешуд. Ҳамон камбудӣ дар бино/ошёна/
+    маркери харита ислоҳ шуд; саҳифаи лоиҳа роҳи ЧОРУМи ҳамон ихроҷ буд.
+    """
     if profile.starting_price_override is not None:
         return profile.starting_price_override
     units = units if units is not None else _visible_units(profile.project)
-    value = units.aggregate(value=Min("final_price"))["value"]
-    if value is None:
-        value = units.aggregate(value=Min("current_price"))["value"]
-    return value
+    return property_public.visible_starting_price(units)
 
 
 def _card(profile: ProjectPublicProfile, locale: str, *, draft: bool = False) -> dict[str, Any]:
@@ -1047,10 +1055,10 @@ def detail_payload(
                     }
                 )
     room_counts = list(public_units.values("rooms").annotate(count=Count("pk")).order_by("rooms"))
-    area_stats = public_units.aggregate(
-        min_area=Min("total_area"),
-        max_area=Max("total_area"),
-    )
+    # Ҳудуди масоҳат аз ҲАМОН маҷмӯае, ки корт нишон медиҳад: объекти
+    # `show_area=False` набояд масоҳати худро тавассути min/max барқарор кунад
+    # (агар дар лоиҳа як чунин объект бошад, min ва max айнан ҳамон рақаманд).
+    area_stats = property_public.visible_area_bounds(public_units)
     unit_counts = public_units.aggregate(
         total=Count("pk"),
         available=Count("pk", filter=Q(status=Unit.Status.AVAILABLE)),
@@ -1161,8 +1169,8 @@ def detail_payload(
             "reserved": unit_counts["reserved"],
             "sold": unit_counts["sold"],
             "by_rooms": room_counts,
-            "minimum_area": area_stats["min_area"],
-            "maximum_area": area_stats["max_area"],
+            "minimum_area": area_stats["minimum_area"],
+            "maximum_area": area_stats["maximum_area"],
             "starting_price": _effective_price(profile, units),
         },
         "amenities": amenities,

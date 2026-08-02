@@ -284,6 +284,39 @@ PUBLIC_ORIENTATION_LABELS: dict[str, dict[str, str]] = {
     },
 }
 
+#: ЯГОНА манбаи барчаспи ``view_type``. Рамзҳо аз ``Unit.ViewType`` мебароянд
+#: (``choices`` дорад), бинобар ин ҷадвал ҳатман ПУРРА аст — тести қарордод
+#: ҳар рамзи нави enum-ро талаб мекунад, вагарна меҳмон коди хом мебинад.
+PUBLIC_VIEW_TYPE_LABELS: dict[str, dict[str, str]] = {
+    "tg": {
+        "street": "Ба кӯча",
+        "courtyard": "Ба ҳавлӣ",
+        "park": "Ба боғ",
+        "mountain": "Ба кӯҳ",
+        "river": "Ба дарё",
+        "city": "Ба шаҳр",
+        "mixed": "Омехта",
+    },
+    "ru": {
+        "street": "На улицу",
+        "courtyard": "Во двор",
+        "park": "На парк",
+        "mountain": "На горы",
+        "river": "На реку",
+        "city": "На город",
+        "mixed": "Смешанный",
+    },
+    "en": {
+        "street": "Street",
+        "courtyard": "Courtyard",
+        "park": "Park",
+        "mountain": "Mountain",
+        "river": "River",
+        "city": "City",
+        "mixed": "Mixed",
+    },
+}
+
 # ``output_field``-и annotation-ҳо; ``Any`` аст, зеро django-stubs
 # ``DecimalField``-ро generic мешуморад ва ин ҷо параметри навъ маъно надорад.
 _PRICE_FIELD: Any = DecimalField(max_digits=16, decimal_places=2)
@@ -1031,6 +1064,17 @@ def _enum_label(labels: dict[str, dict[str, str]], value: Any, locale: str) -> s
 def finishing_label(value: Any, locale: str) -> str | None:
     """Барчаспи ``finishing`` — корт, тафсилот ва ҳар истеъмолкунандаи оянда."""
     return _enum_label(PUBLIC_FINISHING_LABELS, value, locale)
+
+
+def view_type_label(value: Any, locale: str) -> str | None:
+    """Барчаспи ``view_type`` — ҳамон ЯГОНА манбаъ.
+
+    Аудити 4.15 барои ``finishing`` ва ``orientation`` барчасп илова кард,
+    вале ``view_type`` дар ҲАМОН ``<dl>``-и саҳифаи тафсилот беэътибор монд —
+    меҳмон дар tg ва ru ҳамоно «courtyard»-и англисиро мебинад. Роҳи дуюми
+    ҳамон камбудӣ бо ҳамон механизм баста мешавад.
+    """
+    return _enum_label(PUBLIC_VIEW_TYPE_LABELS, value, locale)
 
 
 def orientation_label(value: Any, locale: str) -> str | None:

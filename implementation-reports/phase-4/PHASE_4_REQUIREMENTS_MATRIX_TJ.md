@@ -112,8 +112,8 @@
 | 9.4 | Honeypot: дархости бот ХОМӮШОНА партофта мешавад (`reference=null`) | `PASS` | `backend/apps/public_site/antispam.py` (`HONEYPOT_FIELD`); smoke қадами 12 |
 | 9.5 | Ҳадди суръат аз рӯи IP (10/соат) ва телефон (5/соат) | `PASS` | `backend/apps/public_site/antispam.py:310` (`enforce_rate_limits`); `tests/test_public_inquiry_antispam.py` (57) |
 | 9.6 | Табдил ба CRM | `PASS` | `tests/test_public_inquiry_crm.py` (25) |
-| 9.7 | Scope-и DRF `public_inquiry` воқеан маҳдуд мекунад | `MISSING` | `views_inquiry.py:53` `throttle_scope = "public_inquiry"`, вале дар `DEFAULT_THROTTLE_RATES` (`backend/config/settings/base.py:331-356`) чунин калид НЕСТ → қабати дуюм БЕТАЪСИР аст (танҳо огоҳӣ дар log). Ҳимоя ҳоло танҳо аз `antispam` меояд. |
-| 9.8 | Қуттии дархостҳо дар dashboard (рӯйхат/архив) | `MISSING` | Дар `api/v1/` ягон route барои `PublicInquiry`/`PublicReservationRequest` нест (`grep -rn "PublicInquiry" backend/apps --include=*.py` танҳо модулҳои `public_site`-ро медиҳад); дар dashboard route нест (`frontend/apps/dashboard/app/(protected)/` — 12 роҳ, ҳеҷ яке дархостҳо нест). Оқибат: smoke сатрҳои сохтаашро тоза карда наметавонад. |
+| 9.7 | Scope-и DRF `public_inquiry` воқеан маҳдуд мекунад | `PASS` | Дар аудити 4.15 ҳамчун `MISSING` ёфт шуд ва ислоҳ гардид: `backend/config/settings/base.py` акнун `"public_inquiry": env("THROTTLE_PUBLIC_INQUIRY", default="20/min")` дорад. Илова бар ин `apps/common/throttling.py::check_throttle_scopes` (system check-и Django, сабт дар `apps/common/apps.py::ready`) ҳар scope-и бе rate-ро дар `manage.py check` ХАТО мекунад, то ҳамин камбудӣ дигар хомӯшона нагузарад; ҳамон санҷиш `crm_contact_write` ва `crm_contact_merge`-ро низ ошкор кард. Тест: `tests/test_public_throttling.py`. Назорати мусбат: бардоштани як rate → `SystemCheckError: buildhub.E001`. |
+| 9.8 | Қуттии ҶУДОГОНАИ дархостҳо дар dashboard (рӯйхат/архив) | `MISSING` | Дар `api/v1/` ягон route барои `PublicInquiry`/`PublicReservationRequest` нест ва дар dashboard саҳифаи алоҳида вуҷуд надорад. ЭЗОҲИ МУҲИМ, ки дар нашри аввали ин матритса набуд: дархост ГУМ НАМЕШАВАД — `services_inquiry` занҷири `CRMContact → Lead → UnitInterest`-ро месозад (банди 9.6), бинобар ин корбар онро дар рӯйхати lead-ҳои CRM мебинад. Камбудӣ маҳз набудани намуди «қуттии дархостҳо» ва имкони архив аст. Оқибати амалиётӣ: smoke сатрҳои сохтаашро тавассути API тоза карда наметавонад ва тозакунӣ ба қабати CRM такя мекунад. |
 
 ## 4.10 — Калкулятори ипотека
 
@@ -151,8 +151,8 @@
 | 13.1 | `GET /offices/` бо тарҷума, соатҳои корӣ, `map_url`, `geo_uri` | `PASS` | `backend/apps/public_site/views_office.py:57`; smoke қадами 20 |
 | 13.2 | Manage: CRUD, `reorder`, `translations`, `publish`, `unpublish` | `PASS` | `public-site-office-*`; `tests/test_public_offices_manage.py` (37) |
 | 13.3 | Блокерҳои нашр: сарлавҳаи локали пешфарз + координатҳо | `PASS` | санҷиши зинда: `publish_blockers=["default_locale_title_required","coordinates_required"]` |
-| 13.4 | Саҳифаи `/contact` бо формаи муроҷиат | `PASS` (API) / `BROKEN` (SSR бо харитаи фаъол) | ниг. сатри 13.5 |
-| 13.5 | Саҳифаҳои `/offices` ва `/contact` дар SSR кор мекунанд | **`BROKEN`** | Бо `feature_map = true` ҳарду 500 медиҳанд. Сабаб: компоненти СЕРВЕРӢ функсияҳои тарҷумаро ба компоненти КЛИЕНТӢ мегузаронад — `frontend/apps/public-site/app/features/contact/OfficesView.tsx:64` (`<OfficeMap offices={offices} mapT={mapT} t={t} />`), дар ҳоле ки `frontend/apps/public-site/app/features/contact/OfficeMap.tsx:1` = `"use client"`. Хатои Next: `Functions cannot be passed directly to Client Components`. Такроршаванда: `feature_map=true` → `/tg/offices` = 500; `feature_map=false` → 200. |
+| 13.4 | Саҳифаи `/contact` бо формаи муроҷиат | `PASS` | `app/[locale]/contact/page.tsx`; тестҳои component-и `features/contact`; smoke қадами 12 (POST-и воқеӣ → lead-и CRM) |
+| 13.5 | Саҳифаҳои `/offices` ва `/contact` дар SSR кор мекунанд | `PASS` | Регрессияи RSC (функсия аз компоненти серверӣ ба клиентӣ) дар ҳамин шоха ислоҳ шудааст — `OfficesView.tsx` акнун ба сарҳади клиент ТАНҲО қимати серияликунонидашаванда мегузаронад (`<OfficeMap offices={offices} locale={locale} />`) ва сабаби қарор дар ҳамон файл шарҳ дода шудааст. Смоки зинда бо `feature_map=true` ҳарду саҳифаро 200 медиҳад. **Ислоҳи нашри аввали ин сатр:** он `BROKEN` эълон карда буд ва коди `mapT={mapT}`-ро иқтибос мекард, ки дар ТАМОМИ таърихи repo ҳеҷ гоҳ набудааст (`git log -S "mapT={mapT}"` → холӣ). Аз ҳамон даъвои нодуруст рақамҳои бардурӯғи smoke (85 PASS / 3 FAIL) ва хулосаи «`production-smoke` дар CI СУРХ хоҳад буд» бармеомаданд — ҳарду низ нодуруст буданд. |
 
 ## 4.14 — SEO (sitemap, robots, redirect, медиа)
 
@@ -169,40 +169,92 @@
 
 ## Хулосаи ҳолатҳо
 
+Рақамҳо аз ҳамин файл ШУМОРИДА мешаванд (ҳар сатри `| N.N | … |`), на дастӣ
+навишта. Нашри аввали ин ҷадвал 63-ро мегуфт, дар ҳоле ки ҷадвалҳо 78 сатр
+доранд — 15 талабот дар хулоса умуман набуданд ва фоизи иҷро нодуруст
+ҳисоб мешуд. Фармони такрор:
+
+```bash
+grep -cE '^\| [0-9]+\.[0-9]+ \|' implementation-reports/phase-4/PHASE_4_REQUIREMENTS_MATRIX_TJ.md
+```
+
 | Ҳолат | Шумора |
 |---|---|
-| `PASS` | 60 |
+| `PASS` | 77 |
 | `PARTIAL` | 0 |
-| `MISSING` | 2 (9.7 — scope-и throttle бетаъсир; 9.8 — қуттии дархостҳо дар dashboard нест) |
-| `BROKEN` | 1 (13.5 — `/offices` ва `/contact` дар SSR бо харитаи фаъол 500 медиҳанд) |
+| `MISSING` | 1 |
+| `BROKEN` | 0 |
+| **Ҳамагӣ** | **78** |
 
----
+Ягона банди `MISSING` — 9.8 (қуттии ҶУДОГОНАИ дархостҳо дар dashboard).
+Дархостҳо худашон гум намешаванд: онҳо ба занҷири CRM табдил меёбанд.
 
-## Камбудиҳои амниятӣ, ки ҳангоми тайёр кардани ин матритса ошкор шуданд
+## Камбудиҳои амниятӣ, ки ошкор ва БАСТА шуданд
 
-### A. Ҳадди суръатро бо сарлавҳаи `X-Forwarded-For` гурехтан мумкин аст
+> Ҳолати ҳамаи бандҳои поён — **БАСТА**. Нашри аввали ин бахш онҳоро ҳамчун
+> «кушода» эълон мекард ва коди аллакай ивазшударо иқтибос меовард; ҳар банд
+> акнун ҳам сабаби решагӣ, ҳам ислоҳ ва ҳам гейтеро нишон медиҳад, ки
+> бозгашти онро намегузорад.
 
-* `backend/apps/public_site/antispam.py:154` — `client_ip()` қимати **АВВАЛИ**
-  `X-Forwarded-For`-ро мегирад:
-  `return str(forwarded).split(",")[0].strip()`.
-* `infrastructure/nginx/nginx.conf:57` — nginx `$proxy_add_x_forwarded_for`
-  истифода мебарад, яъне сарлавҳаи КОРБАРРО нигоҳ дошта, IP-и воқеиро ба
-  ОХИР мечаспонад.
-* Оқибат: ҳар клиент қимати аввалро худаш таъин мекунад ва сатили ҳадди
-  суръат (ҳам `antispam`, ҳам throttle-и DRF) барои ҳар дархост нав мешавад.
-* Исботи зинда (`phase4-smoke.ps1` қадами 29): пас аз 429 як дархости
-  иловагӣ бо `X-Forwarded-For: 203.0.113.x` → **HTTP 200**.
-* Ҳалли дуруст: `X-Real-IP` (аллакай аз ҷониби nginx гузошта мешавад,
-  `nginx.conf:56`) ё элементи **охирини** `X-Forwarded-For`.
+### A. Bypass-и ҳадди суръат бо сарлавҳаи `X-Forwarded-For` — БАСТА (`3f56fc1`)
 
-### B. Scope-и `public_inquiry` дар танзимот нест (банди 9.7)
+* Сабаби решагӣ: IP аз элементи **ЧАПТАРИН**-и `X-Forwarded-For` гирифта
+  мешуд, вале nginx сарлавҳаро ИЛОВА мекунад
+  (`$proxy_add_x_forwarded_for`, `infrastructure/nginx/nginx.conf:57`) — яъне
+  элементи чаптаринро худи КЛИЕНТ менависад.
+* Оқибат (зинда исбот шуда буд): пас аз `429` як дархост бо
+  `X-Forwarded-For: 203.0.113.x` боз **HTTP 200** мегирифт — ҳар бот бо ЯК
+  сарлавҳа сатили нав месохт.
+* Ислоҳ: модули ЯГОНАИ `backend/apps/common/utils/net.py::client_ip` —
+  элементи **ОХИРИН** → `X-Real-IP` → `REMOTE_ADDR`, ва ҳамааш танҳо ҳангоми
+  `TRUSTED_PROXY`. Се нусхаи алоҳидаи ҳамон камбудӣ (`antispam`,
+  `authentication/services`, `audit/services`) ба он гузаштанд. Барои
+  throttle-и DRF `NUM_PROXIES = 1 if TRUSTED_PROXY else 0`.
+* Гейт: `phase4-smoke.ps1` қадами ҳадди суръат + тестҳои `client_ip`.
 
-Қабати дуюми ҳимоя бе рейти эълоншуда БЕТАЪСИР аст. Ҳамон эзоҳи худи
-`base.py:338` мегӯяд: «Scope-и дар ин ҷо набуда маҳдудият НАМЕдиҳад».
+### B. Scope-и `public_inquiry` бе rate — БАСТА (аудити 4.15)
 
-### C. Маълумоти вайроншудаи `tagline` дар tenant-и demo (дараҷаи паст)
+* Сабаби решагӣ: `views_inquiry.py` scope-ро эълон мекард, вале калид дар
+  `DEFAULT_THROTTLE_RATES` набуд; `get_rate()` `None` бармегардонд ва
+  `allow_request()` ҳамеша `True` медод — қабати HTTP-и ҳимоя барои ҳарду
+  формаи оммавӣ комилан хомӯш буд.
+* Ислоҳ: `"public_inquiry": env("THROTTLE_PUBLIC_INQUIRY", default="20/min")`.
+* Гейти системавӣ: `apps/common/throttling.py::check_throttle_scopes` (сабт
+  дар `apps/common/apps.py::ready`) ҳар scope-и routed-и бе rate-ро дар
+  `manage.py check` ба ХАТО табдил медиҳад. Ҳамон санҷиш дарҳол ду scope-и
+  дигари фаромӯшшударо ёфт: `crm_contact_write` ва `crm_contact_merge` (аз
+  Phase 3) — яъне навиштан ва муттаҳидкунии тамос низ маҳдуд намешуданд.
+* Назорати мусбат: бардоштани як rate → `SystemCheckError: buildhub.E001`.
 
-`GET /api/public/v1/site/settings/` барои `demo-e2e` `tagline`-и дукарата
-рамзгузоришуда медиҳад (`РҘРЅСҽ…` ба ҷои «Иншооти боэътимод…»).
-Ин маълумоти фикстура аст, на камбудии код; фикстураи E2E ҳангоми иҷрои
+### C. Ихроҷи нархи пинҳон тавассути ҷамъбастҳо — БАСТА (аудити 4.15)
+
+* Сабаби решагӣ: ҳар ҷои ҷамъбаст (`Min`/`Max`/`aggregate`) қоидаро аз нав
+  менавишт ва ЧОР ҷой сатҳи `UnitPublicProfile`-ро тамоман фаромӯш карда буд.
+  Агар дар бино/ошёна/лоиҳа ЯГОНА квартираи дастраси нархпинҳон мебуд,
+  `starting_price` айнан нархи ӯ мешуд ва пинҳонкунӣ бемаъно мегардид. Ҳамон
+  ҳолат барои `minimum_area`/`maximum_area`.
+* Ҷойҳои ислоҳшуда: `statistics`-и бино, `statistics`-и ошёна, корти бино,
+  корти лоиҳаи саҳифаи асосӣ, маркери харита, ва саҳифаи ЛОИҲА
+  (`_effective_price` + `apartment_summary`).
+* Ислоҳ: ёридиҳандаҳои МАРКАЗӢ дар `apps/properties/public_services.py` —
+  `unit_price_visible_q`, `unit_area_visible_q`, `visible_starting_price`,
+  `visible_area_bounds` — ва ҳамаи шаш ҷой ба онҳо гузаштанд.
+* Ҳамроҳ: `properties.UnitPublicProfile` ба сигнали ҳар СЕ қабати кэш илова
+  шуд — бе он парчам то охири TTL ҳеҷ таъсире надошт.
+* Гейт: `backend/tests/test_public_stats_visibility.py`; назорати мусбат —
+  бекоркунии ҳар ислоҳ тестҳои дахлдорро меафтонад.
+
+### D. Пул ҳамчун `float`-и JSON дар блокҳои `statistics` — БАСТА (аудити 4.15)
+
+* Сабаби решагӣ: `serializers.DictField()` фарзанди `_UnvalidatedField` дорад,
+  бинобар ин `Decimal` бетағйир мегузашт ва `JSONEncoder`-и DRF онро
+  `float(obj)` мекард. Дар ҳудуди майдон (`max_digits=16`) ин талафоти дақиқӣ
+  медиҳад: `Decimal("99999999999999.99")` → `…98`.
+* Ислоҳ: `PublicBuildingStatisticsSerializer`, `PublicFloorStatisticsSerializer`,
+  `PublicProjectStatisticsSerializer`, `PublicProjectApartmentSummarySerializer`
+  бо `DecimalField`-и ошкоро.
+
+### E. Маълумоти вайроншудаи `tagline` дар tenant-и demo (дараҷаи паст)
+
+Ин маълумоти ФИКСТУРА аст, на камбудии код; фикстураи E2E ҳангоми иҷрои
 навбатӣ онро аз нав менависад.

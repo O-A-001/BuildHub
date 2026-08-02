@@ -362,6 +362,9 @@ for _sender in (
     "properties.Unit",
     "properties.Building",
     "properties.UnitMedia",
+    # Корти лоиҳаи саҳифаи асосӣ ва маркери харита низ `starting_price`-и
+    # гейтшуда медиҳанд — парчами як квартира ҳарду-ро иваз мекунад.
+    "properties.UnitPublicProfile",
 ):
     post_save.connect(
         _invalidate_inventory,

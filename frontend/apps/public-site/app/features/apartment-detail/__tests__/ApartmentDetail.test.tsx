@@ -2,9 +2,9 @@
 // маълумоти дохилӣ, истиноди нашикаста ва дастрасӣ.
 
 import axe from "axe-core";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { formatMoney, translate } from "@buildhub/i18n";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicFeatures } from "../../../../lib/types";
 import {
@@ -112,6 +112,33 @@ describe("ApartmentDetail", () => {
       price_display: "error.internal_error",
     });
     expect(container.textContent).not.toContain("error.internal_error");
+  });
+
+  it("ороиш ва самтро БО БАРЧАСП медиҳад, на бо рамзи хоми enum", () => {
+    const { container } = renderDetail();
+    // Барчаспи backend маҳз он чизест, ки меҳмон мебинад…
+    expect(screen.getByText("Калид ба даст")).toBeInTheDocument();
+    expect(screen.getByText("Ҷануб")).toBeInTheDocument();
+    // …ва рамзи англисӣ ба саҳифа ҲЕҶ ГОҲ намебарояд.
+    expect(container.textContent).not.toContain("turnkey");
+    expect(container.textContent).not.toContain("south");
+  });
+
+  it("бе барчаспи backend ба луғати i18n мегузарад, на ба рамзи хом", () => {
+    // `finishing_label: null` ҳолати воқеии backend аст (enum-и бе тарҷума);
+    // дар он ҳолат манбаи матн луғати `public.apartments.finishing.*` мешавад.
+    const { container } = renderDetail({
+      finishing_label: null,
+      orientation_label: null,
+    });
+    expect(
+      screen.getByText(translate("tg", "public.apartments.finishing.turnkey")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(translate("tg", "public.apartments.orientation.south")),
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toContain("turnkey");
+    expect(container.textContent).not.toContain("south");
   });
 
   it("ID-и дохилӣ ва майдони хизматиро намебарорад", () => {
@@ -257,6 +284,53 @@ describe("ApartmentDetail", () => {
       "data-apartment-id",
       "apt-101",
     );
+  });
+
+  // --- васли дархости банд (Phase 4.9 -> 4.6) ---
+
+  it("бе feature-и `reservations` ҳеҷ формаи банд намедиҳад", () => {
+    renderDetail();
+    expect(screen.queryByTestId("apartment-reservation-open")).toBeNull();
+  });
+
+  it("бо feature-и `reservations` роҳи меҳмон -> lead-и CRM пурра аст", async () => {
+    // Ин тест маҳз ҳамон камбудиро мебандад, ки feature-и `inquiry` ЯТИМ буд:
+    // саҳифа танҳо истиноди `/contact` дошт ва
+    // `POST /api/public/v1/reservation-requests/` аз сайти зинда ҳеҷ гоҳ даъват
+    // намешуд.
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        reference: "RES-2026-000001",
+        status: "received",
+        message_key: "public.inquiry.success.message",
+        next_steps: [],
+      }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderDetail({}, { reservations: true });
+    fireEvent.click(screen.getByTestId("apartment-reservation-open"));
+
+    fireEvent.change(
+      screen.getByLabelText(new RegExp(translate("tg", "public.inquiry.field.name"))),
+      { target: { value: "Аҳмад Раҳимов" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(new RegExp(translate("tg", "public.inquiry.field.phone"))),
+      { target: { value: "+992 44 600 61 61" } },
+    );
+    fireEvent.click(screen.getByLabelText(translate("tg", "public.inquiry.field.consent")));
+    fireEvent.submit(screen.getByTestId("inquiry-form"));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/reservation-requests/");
+    // Slug-и КАНОНИИ ҷавоб меравад, на slug-и URL — ҳамон қоидаи `ApartmentActions`.
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body));
+    expect(body.apartment).toBe("apt-101");
+
+    vi.unstubAllGlobals();
   });
 
   it("дилхоҳро нигоҳ медорад ва ҳолати `aria-pressed`-ро иваз мекунад", () => {

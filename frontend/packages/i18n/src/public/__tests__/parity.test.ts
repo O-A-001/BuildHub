@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // Санҷиши parity-и луғати сайти оммавӣ (namespace-и `public.*`).
 //
 // Ҳамон қоидаҳои тести CRM, вале барои луғати ҶУДОГОНАи public — тести
@@ -78,9 +79,60 @@ describe("public i18n parity", () => {
   it("registers every namespace file exactly once", () => {
     const names = publicNamespaces.map(([name]) => name);
     expect(new Set(names).size).toBe(names.length);
-    // 4 namespace-и Phase 4.1 + `apartments`-и Phase 4.5 + `favorites`-и
-    // Phase 4.11 (дилхоҳҳо ва муқоиса).
-    expect(names).toHaveLength(9);
+  });
+
+  // *** ЧАРО ИН ТЕСТ АЗ ФАЙЛҲО МЕХОНАД, НА АЗ РАҚАМИ ДАСТӢ ***
+  //
+  // Пештар ин ҷо `expect(names).toHaveLength(9)` меистод. Чунин санҷиш ҳамон
+  // рӯйхатеро месанҷад, ки худи `index.ts` эълон мекунад: файли нави
+  // namespace сохта мешавад, ба `publicNamespaces` илова НАМЕШАВАД, рақами
+  // дастӣ бетағйир мемонад — ва тест сабз мемонад. Маҳз ҳамин рӯй дод:
+  // `content`, `contact`, `about` ва `inquiry` пурра навишта шуда буданд,
+  // вале ҳеҷ ҷо ба barrel васл нашуда буданд, бинобар ин саҳифаҳои
+  // news/blog/faq/promotions ба ҷои матн КАЛИДИ ХОМ нишон медоданд ва ҳамон
+  // калид ба `<title>`-и саҳифа мерафт.
+  //
+  // Акнун манбаи интизорӣ худи ДИСК аст: ҳар модули `src/public/*.ts`, ки
+  // объекти шакли `PublicNamespace` содир мекунад, бояд ё дар
+  // `publicNamespaces` бошад, ё дар `MERGED_INTO_ANOTHER` бо сабаб.
+  it("leaves no namespace file unregistered", () => {
+    const modules = import.meta.glob("../*.ts", { eager: true }) as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+    // `apartmentDetail` қасдан ҷудо нест: `apartments.ts` онро ба namespace-и
+    // худ ҳамроҳ мекунад, то калидҳои саҳифаи тафсилот ҳамон префикси
+    // `public.apartments.`-ро дошта бошанд.
+    const MERGED_INTO_ANOTHER = new Set(["apartmentDetail"]);
+    const NOT_NAMESPACE_MODULES = new Set(["index.ts", "types.ts"]);
+
+    const isNamespace = (value: unknown): boolean => {
+      if (typeof value !== "object" || value === null) return false;
+      const candidate = value as Record<string, unknown>;
+      return LOCALES.every((locale) => {
+        const bucket = candidate[locale];
+        if (typeof bucket !== "object" || bucket === null) return false;
+        return Object.values(bucket as Record<string, unknown>).every(
+          (entry) => typeof entry === "string"
+        );
+      });
+    };
+
+    const onDisk: string[] = [];
+    for (const [path, module] of Object.entries(modules)) {
+      const fileName = path.split("/").pop() ?? path;
+      if (NOT_NAMESPACE_MODULES.has(fileName)) continue;
+      for (const [exportName, value] of Object.entries(module)) {
+        if (!isNamespace(value)) continue;
+        if (MERGED_INTO_ANOTHER.has(exportName)) continue;
+        onDisk.push(exportName);
+      }
+    }
+
+    const registered = publicNamespaces.map(([name]) => name);
+    expect(onDisk.length).toBeGreaterThan(0);
+    expect([...onDisk].sort()).toEqual([...registered].sort());
   });
 
   it("never leaves an empty value", () => {

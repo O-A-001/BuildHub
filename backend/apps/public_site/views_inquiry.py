@@ -13,6 +13,9 @@ tenant аз host/slug ҳал мешавад, танҳо сайти published+ena
 * scope-и алоҳидаи throttle (``public_inquiry``) — навиштан аз хондан ҷудо
   маҳдуд мешавад. Ин қабати ДУЮМ аст; қабати аслӣ ``antispam.enforce_rate_limits``
   мебошад, ки аз рӯи телефон низ маҳдуд мекунад ва ба IP-и SSR наметобад.
+  Сатили throttle аз рӯи ҷуфти tenant+IP шумурда мешавад (ниг.
+  ``PublicScopedRateThrottle``), бинобар ин формаи сайти як ширкат формаи
+  ширкати дигарро намебандад.
 
 **201 ва 200.** Сатри нав — 201, такрори идемпотентӣ — 200 бо ҲАМОН бадана.
 Дархости хомӯшона партофташуда (honeypot) — 202: он на сохта шуд ва на
@@ -29,6 +32,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
+from apps.common.throttling import ThrottleScope
 from apps.public_site import services_inquiry
 from apps.public_site.serializers_inquiry import (
     PublicInquiryCreateSerializer,
@@ -49,8 +53,12 @@ _NO_STORE = {
 class PublicSubmissionBaseView(PublicSiteBaseView):
     """Асоси ҳарду форма: дарвозаи feature, throttle, ҷавоби бе cache."""
 
-    #: Scope-и алоҳида (ниг. needs: бояд дар ``DEFAULT_THROTTLE_RATES`` бошад).
-    throttle_scope = "public_inquiry"
+    #: Scope-и алоҳида. Агар калиди он дар ``DEFAULT_THROTTLE_RATES`` набошад,
+    #: endpoint БЕҲИМОЯ намемонад: ``BaseScopedRateThrottle.get_rate`` ба
+    #: rate-и эҳтиётӣ мегузарад ва ``log.error`` менависад. Ҳадди дурусти
+    #: истеҳсолиро ҳамоно танзимот муайян мекунад — тести
+    #: ``tests/test_public_throttling.py`` мавҷудияти калидро талаб мекунад.
+    throttle_scope = ThrottleScope.PUBLIC_INQUIRY
 
     #: Номи парчами feature дар ``PublicSiteSettings``.
     feature_flag: str = ""

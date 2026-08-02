@@ -48,7 +48,7 @@ python -c "import yaml, io; yaml.safe_load(io.open('.github/workflows/ci.yml', e
 
 | Ҳад | Қимат | Қимати воқеӣ (2026-08-02) |
 |---|---|---|
-| `collected` | ≥ **1600** | 1677 |
+| `collected` | ≥ **1600** | 1725 |
 | `files` | ≥ **38** | 38 |
 
 Ҳадҳо каме пасттар аз воқеӣ нестанд — `files` маҳз ба 38 баробар аст, то ҳар
@@ -99,7 +99,7 @@ python -c "import yaml, io; yaml.safe_load(io.open('.github/workflows/ci.yml', e
 
 | Workspace | Роҳҳо | Файлҳо | Тестҳо |
 |---|---|---|---|
-| `@buildhub/public-site` | `app/components/__tests__`, `app/features/{apartments, apartment-detail, compare, contact, content, favorites, inquiry, map, mortgage, search}`, `lib/__tests__` | 69 | 1117 |
+| `@buildhub/public-site` | `app/components/__tests__`, `app/features/{apartments, apartment-detail, compare, contact, content, favorites, inquiry, map, mortgage, search}`, `lib/__tests__` | 78 | 1220 |
 | `@buildhub/dashboard` | `app/features/{building-public, homepage-cms, offices, project-public, public-content, unit-public, website-settings}` | 11 | 140 |
 | `@buildhub/i18n` | `src/public/__tests__` | 8 | 99 |
 
@@ -127,7 +127,7 @@ OK: ҳамаи script-ҳои ҳатмӣ мавҷуданд (@buildhub/api-client
 
 | Иҷро | Фармон | Ҳисобот | `--min-total` | `--min-crm` | `--max-flaky` | Воқеӣ |
 |---|---|---|---|---|---|---|
-| Пурра | `npx playwright test` | `results-full.json` | **186** | **75** | — | 186 тест / 41 файл, 75 дар `e2e/crm` |
+| Пурра | `npx playwright test` | `results-full.json` | **191** | **75** | — | 191 тест / 42 файл, 75 дар `e2e/crm` |
 | Сайти оммавӣ | `npx playwright test e2e/public` | `results-public.json` | **31** | 0 | **0** | 31 тест / 7 файл |
 | Каталоги квартираҳо | `npx playwright test e2e/apartments` | `results-apartments.json` | **52** | 0 | — | 52 тест / 5 файл |
 | `@slow-ci` (CPU x20) | `npx playwright test --grep "@slow-ci"` | `results-slow-ci.json` | **16** | **13** | **0** | 16 тест / 11 файл, 13 дар `e2e/crm` |
@@ -183,17 +183,25 @@ Smoke 4 дархости формаи оммавӣ мефиристад, ҳад�
 
 **Ҳар се нокомии такроршаванда камбудии МАҲСУЛанд, на камбудии скрипт:**
 
-1. `HTML-и /contact -> 500` ва `HTML-и /offices -> 500` — компоненти серверӣ
-   функсияи тарҷумаро ба компоненти клиентӣ мегузаронад
-   (`frontend/apps/public-site/app/features/contact/OfficesView.tsx:64` →
-   `OfficeMap.tsx:1` `"use client"`). Танҳо ҳангоми `feature_map = true`.
+1. `HTML-и /contact -> 500` ва `HTML-и /offices -> 500` — регрессияи RSC
+   (функсия аз компоненти серверӣ ба клиентӣ). **БАСТА** дар ҳамин шоха:
+   `OfficesView.tsx` акнун ба сарҳади клиент танҳо қимати
+   серияликунонидашаванда мегузаронад.
 2. `ҳадди суръат бо X-Forwarded-For гурехта мешавад` — калиди сатил аз
-   элементи АВВАЛИ XFF гирифта мешавад (`antispam.py:154`), дар ҳоле ки nginx
-   онро илова мекунад (`nginx.conf:57`).
+   элементи АВВАЛИ XFF гирифта мешуд, дар ҳоле ки nginx онро ИЛОВА мекунад
+   (`nginx.conf:57`). **БАСТА** дар `3f56fc1`: `apps/common/utils/net.py::client_ip`
+   элементи ОХИРИН → `X-Real-IP` → `REMOTE_ADDR` мегирад, ва DRF
+   `NUM_PROXIES=1` ҳангоми `TRUSTED_PROXY`.
+3. Scope-и `public_inquiry` бе rate. **БАСТА** дар аудити 4.15, плюс system
+   check-и Django, ки ҳар scope-и бе rate-ро дар `manage.py check` хато мекунад.
 
-Ҳар се дар [`PHASE_4_REQUIREMENTS_MATRIX_TJ.md`](PHASE_4_REQUIREMENTS_MATRIX_TJ.md)
-ҳамчун `BROKEN`/камбудии амниятӣ сабт шудаанд. То ислоҳи онҳо job-и
-`production-smoke` дар CI СУРХ хоҳад буд — ва ин рафтори ДУРУСТ аст.
+> **ИСЛОҲИ НАШРИ АВВАЛИ ИН БАХШ.** Он менавишт: «То ислоҳи онҳо job-и
+> `production-smoke` дар CI СУРХ хоҳад буд — ва ин рафтори ДУРУСТ аст». Ин
+> ҷумла хатарнок буд: тим ба сурх будани як job-и ҲАТМӢ одат мекард ва
+> нокомии ВОҚЕИИ ояндаи ҳамон job ҳамчун «маълум ва интизорӣ» нодида
+> мемонд. Ғайр аз ин банди 1 коди `mapT={mapT}`-ро иқтибос мекард, ки дар
+> ТАМОМИ таърихи repo ҳеҷ гоҳ набудааст (`git log -S` → холӣ).
+> Ҳолати ҳозира: ҳар се банд БАСТА ва `production-smoke` бояд САБЗ бошад.
 
 ---
 

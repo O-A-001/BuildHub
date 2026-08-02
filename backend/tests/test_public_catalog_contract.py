@@ -140,6 +140,7 @@ DETAIL_CONTRACT: frozenset[str] = frozenset(
         "orientation",
         "orientation_label",
         "view_type",
+        "view_type_label",
         "is_furnished",
         "is_corner",
         "is_duplex",
@@ -266,6 +267,9 @@ CARD_TYPES: dict[str, str] = {
 
 DETAIL_TYPES: dict[str, str] = {
     **{key: value for key, value in CARD_TYPES.items() if key in DETAIL_CONTRACT},
+    # Танҳо ТАФСИЛОТ: корт `view_type`-ро бе барчасп медиҳад, зеро дар корт
+    # ин майдон умуман render намешавад.
+    "view_type_label": "str?",
     "description": "text",
     "balcony_area": "dec?",
     "terrace_area": "dec?",

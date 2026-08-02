@@ -76,6 +76,11 @@ class PublicSearchView(PublicSiteBaseView):
     #: Scope-и ҷудогона: ҷустуҷӯ аз хониши оддӣ гаронтар аст (то чор блоки
     #: ҷудогона дар як дархост), бинобар ин он набояд бо ҳамон сатили
     #: ``public_bootstrap`` кор кунад.
+    #:
+    #: Сатил ба ҷуфти tenant+IP пайваст аст (``PublicScopedRateThrottle``):
+    #: дар SSR ҳамаи дархостҳо аз ЯК IP-и контейнери frontend меоянд, ва бо
+    #: калиди танҳо-IP ҷустуҷӯи сайти як ширкат ҷустуҷӯи ҳамаи ширкатҳои
+    #: дигарро 429 мекард.
     throttle_scope = search.THROTTLE_SCOPE
 
     @extend_schema(

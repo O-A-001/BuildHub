@@ -196,6 +196,40 @@ class PublicProjectCatalogSerializer(serializers.Serializer):
     results = PublicProjectCatalogCardSerializer(many=True)
 
 
+class PublicProjectStatisticsSerializer(serializers.Serializer):
+    """Ҷамъбасти саҳифаи лоиҳа — ҳамон сабаби ``PublicBuildingStatisticsSerializer``.
+
+    *** ЧАРО `DictField` НЕСТ ***
+    ``DictField`` фарзанди ``_UnvalidatedField`` дорад, бинобар ин ``Decimal``
+    бетағйир мегузарад ва ``JSONEncoder``-и DRF онро ``float(obj)`` мекунад.
+    Дар натиҷа ин блок ``650000.0``-и ададӣ медод, дар ҳоле ки қарордоди §4
+    «пул ҳамеша сатри Decimal» аст ва frontend онро ``string | null`` эълон
+    кардааст. Дар ҳудуди майдон (``max_digits=16``) ин талафоти дақиқӣ низ
+    медиҳад: ``Decimal("99999999999999.99")`` дар JSON ``…98`` мешавад.
+    """
+
+    buildings = serializers.IntegerField()
+    apartments = serializers.IntegerField()
+    available_units = serializers.IntegerField()
+    reserved_units = serializers.IntegerField()
+    sold_units = serializers.IntegerField()
+    land_area = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+    building_area = serializers.DecimalField(max_digits=14, decimal_places=2, allow_null=True)
+
+
+class PublicProjectApartmentSummarySerializer(serializers.Serializer):
+    """Ҷамъбасти квартираҳои лоиҳа — ҳамон сабаб, ҳамон қоидаи пул."""
+
+    total = serializers.IntegerField()
+    available = serializers.IntegerField()
+    reserved = serializers.IntegerField()
+    sold = serializers.IntegerField()
+    by_rooms = serializers.ListField(child=serializers.DictField())
+    minimum_area = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    maximum_area = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    starting_price = serializers.DecimalField(max_digits=16, decimal_places=2, allow_null=True)
+
+
 class PublicProjectDetailSerializer(serializers.Serializer):
     public_id = serializers.UUIDField()
     slug = serializers.CharField()
@@ -212,9 +246,9 @@ class PublicProjectDetailSerializer(serializers.Serializer):
     image = serializers.CharField(allow_null=True)
     image_alt = serializers.CharField()
     gallery = serializers.ListField(child=serializers.DictField())
-    statistics = serializers.DictField()
+    statistics = PublicProjectStatisticsSerializer()
     buildings = serializers.ListField(child=serializers.DictField())
-    apartment_summary = serializers.DictField()
+    apartment_summary = PublicProjectApartmentSummarySerializer()
     amenities = serializers.ListField(child=serializers.DictField())
     documents = serializers.ListField(child=serializers.DictField())
     related_projects = PublicProjectCatalogCardSerializer(many=True)

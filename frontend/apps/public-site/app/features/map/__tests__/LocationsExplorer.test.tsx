@@ -1,7 +1,7 @@
 // Интеграцияи бахши харита: боркунии lazy, режимҳо, пешнамоиш, дастрасӣ.
 
 import axe from "axe-core";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { translate } from "@buildhub/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

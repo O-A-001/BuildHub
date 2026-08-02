@@ -229,7 +229,17 @@ jobs:
           npm run --workspace=@buildhub/public-site typecheck
           npm run --workspace=@buildhub/super-admin typecheck
       - name: Lint
-        run: npm run --workspace=@buildhub/dashboard lint
+        # *** ЧАРО ДУ САТР, НА ЯК ***
+        # То Phase 4.15 танҳо dashboard lint мешуд, яъне ТАМОМИ frontend-и
+        # Phase 4 (apps/public-site) берун аз гейт буд. Ин назариявӣ набуд:
+        # ҳамон лаҳза дар `app/features/map/LocationsExplorer.tsx` хатои
+        # `@next/next/no-assign-module-variable` меистод — resolver-и webpack-ро
+        # мешиканад ва дар dashboard мебуд, CI фавран сурх мешуд.
+        # `verify-required-scripts.mjs` акнун script-и `lint`-и public-site-ро
+        # ҳатмӣ мекунад, то он дубора хомӯшона нест нашавад.
+        run: |
+          npm run --workspace=@buildhub/dashboard lint
+          npm run --workspace=@buildhub/public-site lint
       - name: Build dashboard
         run: npm run --workspace=@buildhub/dashboard build
       - name: Build public-site
@@ -273,6 +283,16 @@ jobs:
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
+      - name: Playwright results gate self-test
+        # *** ЧАРО ГЕЙТ ХУДАШ САНҶИДА МЕШАВАД ***
+        # `check-playwright-results.mjs` муҳофизи ҳамаи иҷроҳои Playwright аст.
+        # Агар худи ӯ хомӯшона вайрон шавад (масалан status-и нав ҳамчун
+        # «муваффақ» ҳисоб шавад), ҳамаи гейтҳои E2E сабз мемонанд ва ҳеҷ кас
+        # намефаҳмад. `--self-test` 8 ҳолати сунъиро мегузаронад: skip, кам
+        # шудани шумора, ҳадди кӯҳна ва хатои глобалӣ ҳатман ошкор шаванд.
+        # ~1 сония мегирад ва ба шабака вобаста нест.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs --self-test
       - name: Playwright E2E (full suite)
         working-directory: frontend
         env:
@@ -299,9 +319,13 @@ jobs:
         # 4.2–4.4 боз намонда буданд (108 дар ҳоле ки маҷмӯа 186 тест дошт), ва
         # чунин фарқ маънои муҳофизро нест мекунад: нест шудани 70 тест гейтро
         # сабз мемонд. Рақамҳо аз `npx playwright test --list` гирифта шудаанд
-        # (2026-08-02): 186 тест дар 41 файл, аз он ҷумла 75 тест дар `e2e/crm`.
+        # (2026-08-03): 191 тест дар 42 файл, аз он ҷумла 75 тест дар `e2e/crm`.
+        # Phase 4.15: ҳадҳо БОЗ ақиб монда буданд (186 дар ҳоле ки маҷмӯа 191
+        # шуда буд) — маҳз ҳамон камбудӣ, ки 4.5 «баста» буд. Барои ҳамин
+        # скрипт акнун ду тарафа месанҷад: шумораи БЕШТАР аз ҳад низ хато аст,
+        # то ҳадди кӯҳна ҳатман ошкор шавад, на хомӯшона гузарад.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 186 --min-crm 75
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 191 --min-crm 75
       - name: Playwright E2E (public site smoke, Phase 4.1)
         # Иҷрои ҷудогонаи smoke-и сайти оммавӣ бо ҳисоботи худӣ. Seed-и махсус
         # лозим нест: фикстураи e2e/support/public.ts худаш тавассути manage
@@ -313,9 +337,10 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-public.json
         run: npx playwright test e2e/public --reporter=line,json
       - name: Verify Playwright results (public site smoke)
-        # 31 тести e2e/public; кам шудан = spec гум шуд ё фикстура шикаст.
+        # 36 тести e2e/public (`npx playwright test e2e/public --list`,
+        # 2026-08-03); кам шудан = spec гум шуд ё фикстура шикаст.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-public.json --min-total 31 --min-crm 0 --max-flaky 0
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-public.json --min-total 36 --min-crm 0 --max-flaky 0
       - name: Playwright E2E (apartment catalog, Phase 4.5)
         # Иҷрои ҶУДОГОНАи `e2e/apartments` бо ҳисоботи худӣ. Seed-и махсус лозим
         # нест: `e2e/support/apartments.ts` тавассути manage API-и воқеӣ бинои
@@ -474,6 +499,14 @@ jobs:
         # ҳадди IP бошад 10/соат. Дар CI ин ҳеҷ гоҳ маҳдудият нест, зеро ҳар
         # job Redis-и тоза мегирад — сатилҳо холианд.
         run: pwsh -File infrastructure/scripts/phase4-smoke.ps1 -BaseUrl http://localhost:8091
+      - name: Phase 4 smoke — assertion self-test (no network)
+        # Ҳамон сабаби гейти боло: аудити 4.15 дар ҳамин скрипт ду тасдиқи
+        # КӮРРО ёфт — як шарти `-or`, ки дар PowerShell ҳамеша $true мешуд, ва
+        # як қадам, ки натиҷаро танҳо чоп мекард. Ҳарду «PASS» медоданд, ҳатто
+        # вақте ки сайт ширкати ХАТО бармегардонд. `-SelfTest` ҳар тасдиқро бо
+        # додаи дидаю дониста нодуруст мегузаронад ва талаб мекунад, ки FAIL
+        # диҳад. Шабака лозим нест, ~1 сония.
+        run: pwsh -File infrastructure/scripts/phase4-smoke.ps1 -SelfTest
       - name: Logs on failure
         if: failure()
         run: |

@@ -40,6 +40,12 @@ from .models import (
 )
 
 LOCALES = ("tg", "ru", "en")
+#: Версияи МАЪНОИ payload-и оммавии бино/ошёна (ҳамон қарори каталоги 4.5).
+#: Ҳар дафъае, ки маънои як майдон иваз мешавад (на танҳо номи он), ин рақам
+#: бардошта мешавад: вагарна ҷавоби кэшшудаи шакли кӯҳна то охири TTL ҳамон
+#: камбудиро такрор мекард. v2 — гейти намоён будани нарх/масоҳат дар
+#: ``statistics`` ва дар ``starting_price``-и корти бино.
+PAYLOAD_SHAPE_VERSION = 2
 BUILDING_PREVIEW_PERMISSION = "buildings.public_preview"
 BUILDING_PREVIEW_SALT = "buildhub.public-building.preview.v1"
 FLOOR_PREVIEW_SALT = "buildhub.public-floor.preview.v1"
@@ -1316,6 +1322,93 @@ def _public_units(building: Building):
     )
 
 
+# --- Инварианти «filter-what-you-show» ---------------------------------------
+#
+# ҚОИДА: ҳар ҷамъбаст (``Min``/``Max``/``aggregate``) бояд аз ҲАМОН маҷмӯае
+# ҳисоб шавад, ки корт нишон медиҳад. Вагарна ҷамъбаст маҳз ҳамон қиматеро
+# бармегардонад, ки соҳиб пинҳон кардааст: агар дар ошёна ЯГОНА квартираи
+# нархпинҳони дастрас бошад, ``statistics.starting_price`` айнан нархи ӯст ва
+# пинҳонкунӣ бемаъно мешавад. Ҳамин ҳолат барои ``minimum_area``/``maximum_area``.
+#
+# Пеш аз ин ҳар ҷои ҷамъбаст қоидаро аз нав менавишт ва ЧОР ҷой сатҳи
+# ``UnitPublicProfile``-ро тамоман фаромӯш карда буд. Барои он ки ин камбудӣ
+# дигар такрор нашавад, ҳарду рӯи ЯК қоида ҳамин ҷо паҳлӯи ҳам мемонанд:
+#
+# * ``unit_price_visible_q``/``unit_area_visible_q`` — барои ҷамъбасти SQL
+#   (саҳифа ва корти бино, корти лоиҳа, маркери харита);
+# * ``unit_shows_price``/``unit_shows_area`` ва ``visible_unit_price``/
+#   ``visible_unit_area`` — барои сатри аллакай хондашуда (саҳифаи ошёна
+#   ҳамаи объектҳоро ба хотира мегирад ва корт ҳаминҳоро истифода мебарад).
+#
+# Набудани ``UnitPublicProfile`` рафтори Phase 4.4-ро нигоҳ медорад: ҳеҷ қарори
+# 4.5 барои он объект гирифта нашудааст, бинобар ин танҳо парчами волидайн
+# қарор мегирад.
+
+
+def unit_price_visible_q(prefix: str = "") -> Q:
+    """«Нархи ин объект ба меҳмон намоён аст» — барои ``filter``/``aggregate``.
+
+    ``prefix`` роҳи муносибат то ``Unit`` аст, бо ``__`` дар охир (мас.
+    ``"project__units__"`` ҳангоми ҷамъбаст аз ``Project``).
+    """
+    field = f"{prefix}public_profile"
+    return Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__show_price": True})
+
+
+def unit_area_visible_q(prefix: str = "") -> Q:
+    """Ҳамон қоида барои МАСОҲАТ (``show_area``)."""
+    field = f"{prefix}public_profile"
+    return Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__show_area": True})
+
+
+def unit_shows_price(unit: Unit, *, parent_shows_prices: bool = True) -> bool:
+    """Ду сатҳи парчами нарх бо «ва»: волидайн (4.4) ва худи объект (4.5)."""
+    profile = getattr(unit, "public_profile", None)
+    return parent_shows_prices and (profile is None or profile.show_price)
+
+
+def unit_shows_area(unit: Unit, *, parent_shows_areas: bool = True) -> bool:
+    """Ҳамон ҷамъи ду сатҳ барои масоҳат."""
+    profile = getattr(unit, "public_profile", None)
+    return parent_shows_areas and (profile is None or profile.show_area)
+
+
+def visible_unit_price(unit: Unit, *, parent_shows_prices: bool = True) -> Decimal | None:
+    """Нархи намоёни як объекти аллакай хондашуда (ё ``None``)."""
+    if not unit_shows_price(unit, parent_shows_prices=parent_shows_prices):
+        return None
+    return unit.final_price or unit.current_price
+
+
+def visible_unit_area(unit: Unit, *, parent_shows_areas: bool = True) -> Decimal | None:
+    """Масоҳати намоёни як объекти аллакай хондашуда (ё ``None``)."""
+    if not unit_shows_area(unit, parent_shows_areas=parent_shows_areas):
+        return None
+    return unit.total_area
+
+
+def visible_starting_price(units, *, show_prices: bool = True) -> Decimal | None:
+    """«Нархи ибтидоӣ» аз ҲАМОН маҷмӯае, ки корт нишон медиҳад.
+
+    ``final_price`` бартарӣ дорад ва танҳо агар дар тамоми маҷмӯа ҳеҷ як
+    набошад, ``current_price`` гирифта мешавад — ҳамон семантикаи пештара,
+    вале дар ЯК пурсиш ва бо гейти намоён будан.
+    """
+    if not show_prices:
+        return None
+    rows = units.filter(status=Unit.Status.AVAILABLE).filter(unit_price_visible_q())
+    bounds = rows.aggregate(final=Min("final_price"), current=Min("current_price"))
+    return bounds["final"] if bounds["final"] is not None else bounds["current"]
+
+
+def visible_area_bounds(units, *, show_areas: bool = True) -> dict[str, Decimal | None]:
+    """Ҳудуди масоҳат аз ҲАМОН маҷмӯае, ки корт нишон медиҳад."""
+    if not show_areas:
+        return {"minimum_area": None, "maximum_area": None}
+    rows = units.filter(unit_area_visible_q())
+    return rows.aggregate(minimum_area=Min("total_area"), maximum_area=Max("total_area"))
+
+
 def _published_project_profile(building: Building) -> ProjectPublicProfile | None:
     return ProjectPublicProfile.objects.filter(
         company=building.company,
@@ -1396,9 +1489,10 @@ def _building_card(
     available = units.filter(status=Unit.Status.AVAILABLE)
     floors_count = _visible_floor_profiles(profile).count()
     image = profile.cover_image or profile.hero_image or building.cover_image
-    minimum = available.aggregate(value=Min("final_price"))["value"]
-    if minimum is None:
-        minimum = available.aggregate(value=Min("current_price"))["value"]
+    # Нарх аз ёридиҳандаи МАРКАЗӢ: пеш аз ин ин ҷо ``Min("final_price")``-и ХОМ
+    # буд ва парчами ``UnitPublicProfile.show_price``-и ҳар квартираро сарфи
+    # назар мекард (ниг. эзоҳи «filter-what-you-show» дар боло).
+    minimum = visible_starting_price(units, show_prices=profile.show_prices)
     return {
         "public_id": str(profile.public_id),
         "slug": profile.public_slug,
@@ -1415,7 +1509,7 @@ def _building_card(
         "floors_count": floors_count,
         "apartments_count": units.count(),
         "available_units": available.count() if profile.show_available_units else 0,
-        "starting_price": minimum if profile.show_prices else None,
+        "starting_price": minimum,
         "currency": building.project.currency,
         "image": _public_file_url(image, profile.company),
         "image_alt": trans.get("image_alt") or trans.get("title") or building.name,
@@ -1430,7 +1524,10 @@ def _building_card(
 def building_list_payload(company, locale: str, *, project_slug: str) -> dict[str, Any]:
     from .public_cache import get_generation, get_payload, set_payload
 
-    cache_key = f"list:{company.pk}:{locale}:{project_slug.lower()}:{get_generation(company.pk)}"
+    cache_key = (
+        f"list:v{PAYLOAD_SHAPE_VERSION}:{company.pk}:{locale}:{project_slug.lower()}:"
+        f"{get_generation(company.pk)}"
+    )
     cached = get_payload(cache_key)
     if cached is not None:
         return cached
@@ -1630,8 +1727,8 @@ def building_detail_payload(
         preview_token=preview_token,
     )
     cache_key = (
-        f"detail:{company.pk}:{locale}:{profile.pk}:{profile.row_version}:"
-        f"{get_generation(company.pk)}"
+        f"detail:v{PAYLOAD_SHAPE_VERSION}:{company.pk}:{locale}:{profile.pk}:"
+        f"{profile.row_version}:{get_generation(company.pk)}"
     )
     if not draft:
         cached = get_payload(cache_key)
@@ -1645,15 +1742,13 @@ def building_detail_payload(
     counts = Counter(
         map_public_unit_status(status) for status in units.values_list("status", flat=True)
     )
-    stats = units.aggregate(
-        minimum_area=Min("total_area"),
-        maximum_area=Max("total_area"),
-        starting_price=Min("final_price", filter=Q(status=Unit.Status.AVAILABLE)),
-    )
-    if stats["starting_price"] is None:
-        stats["starting_price"] = units.aggregate(
-            value=Min("current_price", filter=Q(status=Unit.Status.AVAILABLE))
-        )["value"]
+    # Ҳарду ҷамъбаст аз ёридиҳандаи МАРКАЗӢ мераванд: масоҳат гейти
+    # ``UnitPublicProfile.show_area``-ро мегирад ва нарх — ҳам ``show_prices``-и
+    # бино, ҳам ``show_price``-и ҳар квартираро. Пеш аз ин ҳарду ҷамъбасти ХОМ
+    # буданд ва ``statistics`` масоҳат ва нархи дақиқи квартираи пинҳонро
+    # ошкор мекард.
+    area_bounds = visible_area_bounds(units)
+    starting_price = visible_starting_price(units, show_prices=profile.show_prices)
     floor_profiles = (
         list(_visible_floor_profiles(profile)) if profile.show_floors and not draft else []
     )
@@ -1716,7 +1811,7 @@ def building_detail_payload(
             if profile.show_completion_date
             else None
         ),
-        "starting_price": stats["starting_price"] if profile.show_prices else None,
+        "starting_price": starting_price,
         "currency": building.project.currency,
         "available_units": available.count() if profile.show_available_units else 0,
         "image": _public_file_url(hero, company),
@@ -1729,9 +1824,14 @@ def building_detail_payload(
             "reserved_units": counts["reserved"],
             "sold_units": counts["sold"],
             "not_available_units": counts["not_available"],
-            "minimum_area": stats["minimum_area"],
-            "maximum_area": stats["maximum_area"],
-            "starting_price": stats["starting_price"],
+            "minimum_area": area_bounds["minimum_area"],
+            "maximum_area": area_bounds["maximum_area"],
+            # ҲАМОН қимат, ки дар боло дода мешавад — як манбаъ, як гейт.
+            # Пеш аз ин ин калид ``show_prices``-ро тамоман намепурсид, дар
+            # ҳоле ки саҳифа тамоми ``statistics``-ро ҳамчун ``<dl>`` бо
+            # барчаспи «Нархи ибтидоӣ» render мекунад — яъне хомӯш кардани
+            # парчам ҳеҷ таъсире надошт.
+            "starting_price": starting_price,
         },
         "floors": [
             _floor_summary(
@@ -1813,8 +1913,10 @@ def _unit_preview(
     show_numbers = profile.show_unit_numbers and (
         unit_profile is None or unit_profile.show_unit_number
     )
-    show_areas = profile.show_areas and (unit_profile is None or unit_profile.show_area)
-    show_prices = profile.show_prices and (unit_profile is None or unit_profile.show_price)
+    # Масоҳат ва нарх ҲАМОН ёридиҳандаро мепурсанд, ки ҷамъбасти ``statistics``
+    # мепурсад — вагарна корт ва ҷамъбаст боз аз ҳам дур мешуданд.
+    show_areas = unit_shows_area(unit, parent_shows_areas=profile.show_areas)
+    show_prices = unit_shows_price(unit, parent_shows_prices=profile.show_prices)
     show_statuses = profile.show_statuses and (unit_profile is None or unit_profile.show_status)
 
     status = map_public_unit_status(unit.status)
@@ -1894,8 +1996,8 @@ def floor_detail_payload(
                 details={"reason": "FLOOR_NOT_FOUND"},
             )
     cache_key = (
-        f"floor:{company.pk}:{locale}:{profile.pk}:{profile.row_version}:"
-        f"{get_generation(company.pk)}"
+        f"floor:v{PAYLOAD_SHAPE_VERSION}:{company.pk}:{locale}:{profile.pk}:"
+        f"{profile.row_version}:{get_generation(company.pk)}"
     )
     if not draft:
         cached = get_payload(cache_key)
@@ -1913,13 +2015,21 @@ def floor_detail_payload(
     units = list(units_qs)
     previews = [_unit_preview(unit, profile, locale, index) for index, unit in enumerate(units)]
     status_counts = Counter(row["status"] for row in previews)
-    areas = [unit.total_area for unit in units if unit.total_area is not None]
-    prices = [
-        unit.final_price or unit.current_price
-        for unit in units
-        if unit.status == Unit.Status.AVAILABLE
-        and (unit.final_price is not None or unit.current_price is not None)
-    ]
+    # Ҳарду рӯйхат маҳз аз ҳамон ду ёридиҳандае ҷамъ мешаванд, ки корти боло
+    # истифода мебарад. Пеш аз ин ин ҷо ``unit.total_area``/``unit.final_price``-и
+    # ХОМ хонда мешуд: агар дар ошёна ЯГОНА квартираи нархпинҳони дастрас
+    # мебуд, ``statistics.starting_price`` айнан нархи ӯро медод.
+    areas: list[Decimal] = []
+    prices: list[Decimal] = []
+    for unit in units:
+        area = visible_unit_area(unit, parent_shows_areas=profile.show_areas)
+        if area is not None:
+            areas.append(area)
+        if unit.status != Unit.Status.AVAILABLE:
+            continue
+        price = visible_unit_price(unit, parent_shows_prices=profile.show_prices)
+        if price is not None:
+            prices.append(price)
     rooms = Counter(unit.rooms for unit in units)
     project_public_slug = _project_public_slug(building)
     plan_image = profile.plan_image
@@ -1976,7 +2086,8 @@ def floor_detail_payload(
             ],
             "minimum_area": min(areas) if areas else None,
             "maximum_area": max(areas) if areas else None,
-            "starting_price": min(prices) if prices and profile.show_prices else None,
+            # Гейти ``show_prices`` аллакай дар ``visible_unit_price`` аст.
+            "starting_price": min(prices) if prices else None,
         },
         "units": previews,
         "legend": legend,

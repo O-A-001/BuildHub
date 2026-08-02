@@ -1,12 +1,27 @@
+// Саҳифаи SSR-и тафсилоти лоиҳа.
+//
+// REDIRECT: ҷустуҷӯи оммавии лоиҳа `public_slug__iexact` аст, бинобар ин
+// `/tg/projects/DEMO-Residence` то ин ҷо ҲАМОН саҳифаро бо коди 200 медод —
+// дубликати классикӣ, ки бюҷети crawl-и tenant-ро мехӯрд. Ҳоло ҳар шакли
+// ғайриканоникӣ 308-и доимӣ мегирад, ва slug-и бегона пеш аз 404 як бор аз
+// `/api/public/v1/site/redirect/` пурсида мешавад (Phase 4.14). Маҳз дар ин
+// ҷо, на дар backend: fetch-и SSR redirect-и HTTP-ро худаш пайгирӣ мекунад ва
+// меҳмон онро ҳеҷ гоҳ намедид.
+
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { DEFAULT_LOCALE, type Locale } from "@buildhub/i18n";
 
 import {
   fetchBootstrap,
   publicRequestContext,
+  resolutionHeaders,
 } from "../../../../lib/bootstrap";
+import {
+  fetchCanonicalPath,
+  withPreviewToken,
+} from "../../../../lib/canonicalRedirect";
 import { fetchProjectDetail } from "../../../../lib/projects";
 import { isPublicLocale } from "../../../../lib/tenant";
 import { ProjectCard } from "../../../components/ProjectCard";
@@ -140,7 +155,24 @@ export default async function ProjectDetailPage({
   const copy = text[locale];
   const preview = token(query.preview_token);
   const project = await fetchProjectDetail(locale, slug, preview, context);
-  if (!project) notFound();
+  if (!project) {
+    // Slug-и бегона метавонад slug-и КӮҲНАИ ҳамон лоиҳа бошад — пеш аз 404
+    // як бор ҳадафи каноникӣ пурсида мешавад.
+    const target = await fetchCanonicalPath({
+      kind: "project",
+      slug,
+      locale,
+      headers: resolutionHeaders(context),
+    });
+    if (target) permanentRedirect(withPreviewToken(`${context.prefix}${target}`, preview));
+    notFound();
+  }
+  if (project.slug !== slug) {
+    // Шакли ғайриканоникии ҳамон slug: ҷавоб аллакай slug-и каноникӣ дорад,
+    // пас дархости дуюм ба `/site/redirect/` беҳуда мебуд.
+    const target = `${context.prefix}/${locale}/projects/${project.slug}`;
+    permanentRedirect(withPreviewToken(target, preview));
+  }
   const number = new Intl.NumberFormat(
     locale === "tg" ? "tg-TJ" : locale === "ru" ? "ru-RU" : "en-US",
     { maximumFractionDigits: 0 },

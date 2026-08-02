@@ -3,6 +3,13 @@
 // Шакл АЙНАН ҳамонест, ки backend бармегардонад (`DETAIL_FIELDS`): агар
 // қарордод тағйир ёбад, тестҳо маҳз аз ҳамин ҷо сурх мешаванд, на аз даҳ ҷои
 // парокандаи маҷмӯа.
+//
+// Ин даъво акнун САНҶИДА мешавад: `contract.test.ts` худи
+// `apps/properties/public_detail.py::DETAIL_FIELDS`-ро мехонад ва бо калидҳои
+// `makeDetail()` муқоиса мекунад. Пештар даъво танҳо дар шарҳ буд ва фикстура
+// ду калиди воқеиро (`finishing_label`, `orientation_label`) НАДОШТ — маҳз он
+// ду, ки саҳифа бояд ба ҷои рамзи хом нишон диҳад, бинобар ин ҳеҷ тест
+// камбудии намоиши рамзи хомро дида наметавонист.
 
 import type {
   ApartmentDetail,
@@ -68,8 +75,13 @@ export function makeDetail(overrides: Partial<ApartmentDetail> = {}): ApartmentD
     unit_type: "Ду ҳуҷра",
     category: "residential",
     finishing: "turnkey",
+    // Барчаспи backend ҳамон чизест, ки ҷавоби воқеӣ дорад — рамзи хом танҳо
+    // барои `data-*` ва филтр аст.
+    finishing_label: "Калид ба даст",
     orientation: "south",
+    orientation_label: "Ҷануб",
     view_type: "park",
+    view_type_label: "Ба боғ",
     is_furnished: false,
     is_corner: true,
     is_duplex: false,

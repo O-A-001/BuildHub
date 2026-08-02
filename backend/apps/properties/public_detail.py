@@ -78,6 +78,7 @@ DETAIL_FIELDS: tuple[str, ...] = (
     "orientation",
     "orientation_label",
     "view_type",
+    "view_type_label",
     "is_furnished",
     "is_corner",
     "is_duplex",
@@ -527,6 +528,9 @@ def _detail_payload(
         "finishing_label": public_catalog.finishing_label(unit.finishing_type, locale),
         "orientation": unit.orientation,
         "orientation_label": public_catalog.orientation_label(unit.orientation, locale),
+        # Ҳамон сабаби ду сатри боло: UI ин майдонро дар ҳамон `<dl>` render
+        # мекунад, бинобар ин рамзи хом ба меҳмон намерасад.
+        "view_type_label": public_catalog.view_type_label(unit.view_type, locale),
         "view_type": unit.view_type,
         "is_furnished": unit.is_furnished,
         "is_corner": unit.is_corner,

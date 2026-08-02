@@ -11,12 +11,16 @@ import Link from "next/link";
 import type { Locale } from "@buildhub/i18n";
 
 import { ApartmentActions } from "../../components/ApartmentActions";
+import { ApartmentReservation } from "../inquiry/ApartmentReservation";
 import { Gallery } from "./Gallery";
 import { FloorPlan } from "./FloorPlan";
 import { ShareButton } from "./ShareButton";
 import { APD } from "./messages";
 import {
+  detailFinishingLabel,
   detailInitial,
+  detailOrientationLabel,
+  detailViewTypeLabel,
   detailStatusKey,
   formatArea,
   formatCount,
@@ -202,9 +206,14 @@ export function ApartmentDetail({ detail, locale, prefix, t }: ApartmentDetailPr
           />
           <Fact label={t(APD.factFloor)} value={formatFloor(detail)} />
           <Fact label={t(APD.factUnitType)} value={detail.unit_type} />
-          <Fact label={t(APD.factFinishing)} value={detail.finishing} />
-          <Fact label={t(APD.factOrientation)} value={detail.orientation} />
-          <Fact label={t(APD.factViewType)} value={detail.view_type} />
+          {/*
+            Барчасп, на рамзи ХОМ: `detail.finishing`/`detail.orientation`
+            кодҳои enum-и англисӣ мебошанд ва мустақиман дар `<dd>` баровардани
+            онҳо ба меҳмони тоҷик «turnkey»/«south» нишон медод.
+          */}
+          <Fact label={t(APD.factFinishing)} value={detailFinishingLabel(detail, t)} />
+          <Fact label={t(APD.factOrientation)} value={detailOrientationLabel(detail, t)} />
+          <Fact label={t(APD.factViewType)} value={detailViewTypeLabel(detail)} />
           <Fact label={t(APD.factAvailableFrom)} value={detail.available_from ?? ""} />
           <Fact label={t(APD.factFurnished)} value={formatFlag(detail.is_furnished, t)} />
           <Fact label={t(APD.factCorner)} value={formatFlag(detail.is_corner, t)} />
@@ -309,6 +318,17 @@ export function ApartmentDetail({ detail, locale, prefix, t }: ApartmentDetailPr
           ) : null}
         </p>
       </section>
+
+      {/*
+        Роҳи ВОҚЕИИ «меҳмон -> lead-и CRM» бо ҳамин квартира. Истиноди `/contact`
+        боло ба endpoint-и ДИГАР меравад ва квартираро ҳамроҳ намебарад,
+        бинобар ин он ҷойгузини дархости банд нест.
+
+        Компоненти клиентист ва худаш ГЕЙТи `features.reservations`-ро мехонад
+        (`useTenant`), бинобар ин саҳифаи серверӣ ҳеҷ prop-и нав намегирад ва
+        SSR-и пурраи мазмун бетағйир мемонад.
+      */}
+      <ApartmentReservation apartment={detail.slug} />
 
       <section className="apd-similar" aria-labelledby="apd-similar-title">
         <h2 id="apd-similar-title" className="apd-section-title">

@@ -29,9 +29,11 @@ CACHE. Ҳамон механизми generation-и ``apps.projects.public_cache`
 НАВ сохта нашуд, вагарна ду ҳисобкунаки такрорӣ пайдо мешуд ва яке аз онҳо
 дер ё зуд фаромӯш мегардид.
 
-БУҶЕТИ QUERY. Пурра **1 query** ба маркерҳо: шумораи хонаҳои дастрас ва нархи
-ҳадди ақал бо ``annotate`` ҳисоб мешаванд, на бо як пурсиш ба ҳар лоиҳа. Тест
-инро бо БАРОБАРӢ мебандад, то касе беэҳтиёт N+1 барнагардонад.
+БУҶЕТИ QUERY. Пурра **2 query**: як барои маркерҳои лоиҳа (шумораи хонаҳои
+дастрас ва нархи ҳадди ақал бо ``annotate`` ҳисоб мешаванд, на бо як пурсиш ба
+ҳар лоиҳа) ва як барои офисҳои Phase 4.13. Матни офис аз
+``published_snapshot``-и ҳамон сатр меояд, бинобар ин ҷадвали тарҷумаҳо хонда
+намешавад. Тест инро бо БАРОБАРӢ мебандад, то касе беэҳтиёт N+1 барнагардонад.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.projects.models import Project, ProjectPublicProfile
 from apps.projects.public_cache import get_generation, get_payload, set_payload
+from apps.properties import public_services
 from apps.properties.models import Unit
 from apps.public_site.serializers_locations import PublicLocationsResponseSerializer
 from apps.public_site.serializers_public import _public_file_url
@@ -126,6 +129,13 @@ _AVAILABLE_UNIT = Q(
     project__units__status=Unit.Status.AVAILABLE,
 )
 
+#: Ҳамон хона, вале ИЛОВАТАН бо гейти намоён будани нарх. Инварианти
+#: «filter-what-you-show»: ``marker_min_final``-и ХОМ парчами
+#: ``UnitPublicProfile.show_price``-ро сарфи назар мекард ва маркери харита
+#: нархи маҳз пинҳонкардаро медод. Қоида аз ЯГОНА ҷои марказӣ гирифта мешавад,
+#: то нусхаи панҷум пайдо нашавад.
+_PRICED_UNIT = _AVAILABLE_UNIT & public_services.unit_price_visible_q("project__units__")
+
 
 def _project_markers(company, site, locale: str) -> list[dict[str, Any]]:
     """Маркерҳои лоиҳаҳои нашршуда бо координати оммавӣ — ЯК query."""
@@ -149,8 +159,8 @@ def _project_markers(company, site, locale: str) -> list[dict[str, Any]]:
         .select_related("project", "cover_image", "hero_image", "project__cover_image")
         .annotate(
             marker_available_units=Count("project__units", filter=_AVAILABLE_UNIT, distinct=True),
-            marker_min_final=Min("project__units__final_price", filter=_AVAILABLE_UNIT),
-            marker_min_current=Min("project__units__current_price", filter=_AVAILABLE_UNIT),
+            marker_min_final=Min("project__units__final_price", filter=_PRICED_UNIT),
+            marker_min_current=Min("project__units__current_price", filter=_PRICED_UNIT),
         )
         .order_by("display_order", "public_id")
     )
@@ -203,12 +213,56 @@ def _project_markers(company, site, locale: str) -> list[dict[str, Any]]:
     return markers
 
 
-def _office_markers(company, site) -> list[dict[str, Any]]:
-    """Офиси ширкат аз ``PublicSiteSettings``.
+def _office_markers(company, site, locale: str) -> list[dict[str, Any]]:
+    """Маркерҳои офис — МАНБАИ ЯГОНА бо ``GET /api/public/v1/offices/``.
 
-    Модели офис дар Phase 4.13 меояд ва ҳамин рӯйхат васеъ мешавад — шакли
-    сатр (``kind``/``key``) ҳозирро барои он тайёр нигоҳ медорад.
+    То ин ҷо манбаи ягонаи ин рӯйхат ``PublicSiteSettings.map_lat/map_lng`` буд
+    ва модели воқеии офиси Phase 4.13 тамоман хонда намешуд. Натиҷа: ду
+    endpoint-и ОММАВӢ дар бораи ҳамон маълумот ҷавоби мухолиф медоданд —
+    ``/offices/`` ду офис, ``/locations/`` рӯйхати холӣ. Ҳоло сатр маҳз аз
+    ``services_office.office_public_row`` сохта мешавад (ҳамон функсияе, ки
+    ``/offices/`` истифода мебарад), бинобар ин ду сарҳад аз ҳам дур шуда
+    наметавонанд: ``show_map``/``show_phones``/``show_emails`` дар як ҷо татбиқ
+    мешаванд ва офиси бе координати ОММАВӢ маркер намегирад (банди 2-и
+    docstring-и модул — ҳеҷ координати сохта).
+
+    ``PublicSiteSettings`` fallback-и tenant-и КӮҲНА мемонад: агар ширкат ҳанӯз
+    ягон офиси нашршудаи 4.13 надошта бошад, харитаи он набояд холӣ шавад.
+    Ҳамин ки ҳатто ЯК офиси нашршуда пайдо шуд, манбаъ пурра ба модели 4.13
+    мегузарад — вагарна нуқтаи «head» такрори офиси асосӣ мешуд.
     """
+    # Import-и дохилифунксионалӣ: ``services_office`` худаш ``views_locations``-ро
+    # мехонад (``_external_map_url``), ва import-и сатҳи модул давраи import
+    # месохт — ҳамон қароре, ки дар ``services_office`` навишта шудааст.
+    from .services_office import office_public_row, published_offices
+
+    default_locale = str(site.default_locale)
+    markers: list[dict[str, Any]] = []
+    has_offices = False
+    for office in published_offices(company):
+        has_offices = True
+        row = office_public_row(office, locale, default_locale)
+        if row["lat"] is None or row["lng"] is None:
+            # ``show_map=False`` ё координат нест — маркер вуҷуд надорад.
+            continue
+        markers.append(
+            {
+                "kind": "office",
+                "key": row["key"],
+                "title": row["title"],
+                "address": row["address"],
+                "lat": row["lat"],
+                "lng": row["lng"],
+                # Харита як сатр ҷой дорад; рӯйхати пурра дар ``/offices/`` аст.
+                # Тартиб маънои соҳавӣ дорад — рақами аввал рақами асосист.
+                "phone": row["phones"][0] if row["phones"] else None,
+                "email": row["emails"][0] if row["emails"] else None,
+                "map_url": row["map_url"],
+                "geo_uri": row["geo_uri"],
+            }
+        )
+    if has_offices:
+        return markers
     if site.map_lat is None or site.map_lng is None:
         return []
     return [
@@ -256,7 +310,7 @@ def _bounds_and_center(
 def build_locations_payload(company, site, locale: str) -> dict[str, Any]:
     """Payload-и сериализатсияшуда (JSON-safe) — маҳз ҳамон чизе, ки view медиҳад."""
     projects = _project_markers(company, site, locale)
-    offices = _office_markers(company, site)
+    offices = _office_markers(company, site, locale)
     bounds, center = _bounds_and_center(projects, offices)
     raw = {
         "locale": locale,

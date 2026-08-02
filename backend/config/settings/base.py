@@ -358,6 +358,13 @@ REST_FRAMEWORK = {
         # Matching аз хониши оддӣ гаронтар аст (даҳҳо объект + холгузорӣ дар
         # Python), бинобар ин ҳадди он аз ``crm_read`` сахттар аст.
         "crm_matching": env("THROTTLE_CRM_MATCHING", default="60/min"),
+        # `ContactViewSet` ин ду scope-ро аз Phase 3 эълон мекард, вале rate
+        # надоштанд — яъне навиштан ва муттаҳидкунии тамос дар қабати DRF
+        # маҳдуд НАМЕшуданд. Ҳамон камбудии `public_inquiry`, танҳо дар домени
+        # дигар; system check-и нав ҳарду-ро якбора ошкор кард.
+        "crm_contact_write": env("THROTTLE_CRM_CONTACT_WRITE", default="120/min"),
+        # Муттаҳидкунӣ амали вазнин ва бебозгашт аст — ҳадди сахттар.
+        "crm_contact_merge": env("THROTTLE_CRM_CONTACT_MERGE", default="30/min"),
         # --- Вебсайти оммавӣ (Phase 4.1) ---
         # Сарҳади бе auth аст, бинобар ин калиди сатил IP мешавад (на корбар).
         # Ҳамаи endpoint-ҳои public як scope-ро истифода мебаранд. Дар SSR ҳамаи
@@ -367,6 +374,18 @@ REST_FRAMEWORK = {
         "public_bootstrap": env("THROTTLE_PUBLIC_BOOTSTRAP", default="600/min"),
         # Ҷустуҷӯи оммавӣ гаронтар аст (чанд ҷадвал + рейтинг) — ҳадди алоҳида.
         "public_search": env("THROTTLE_PUBLIC_SEARCH", default="120/min"),
+        # *** ЧАРО ИН САТР АЛОҲИДА ШАРҲ ДОРАД ***
+        # `views_inquiry.py` аз рӯзи Phase 4.9 `throttle_scope = "public_inquiry"`
+        # эълон мекард, вале ҳамин калид ин ҷо ГУМ буд. Дар чунин ҳолат
+        # `get_rate()` `None` бармегардонад ва `allow_request()` ҲАМЕША `True`
+        # медиҳад — яъне қабати HTTP-и ҳимоя барои ҳарду формаи оммавӣ
+        # (`/inquiries/` ва `/reservation-requests/`) тамоман хомӯш буд ва танҳо
+        # `antispam.enforce_rate_limits` мемонд. Огоҳии log касро бедор накард,
+        # бинобар ин ҳоло `apps.common.throttling` мавҷудияти ҳар scope-и
+        # эълоншударо ҳамчун system check талаб мекунад.
+        # POST-и меҳмон нисбат ба хониш хеле камтар бояд бошад — ин ҷо ҳадди
+        # сахт мегузорем; қабати дуюм (IP + телефон) дар `antispam` мемонад.
+        "public_inquiry": env("THROTTLE_PUBLIC_INQUIRY", default="20/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }

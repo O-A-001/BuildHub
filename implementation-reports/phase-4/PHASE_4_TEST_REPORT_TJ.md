@@ -1,7 +1,7 @@
 # Phase 4 — ҳисоботи тестҳо (рақамҳои ВОҚЕӢ)
 
-**Сана:** 2026-08-02 · **Муҳит:** stack-и dev (`docker compose`), backend дар
-контейнер, frontend аз `frontend/` дар host.
+**Сана:** 2026-08-03 (пас аз аудити 4.15 ва ислоҳҳо) · **Муҳит:** backend дар
+`backend/.venv` ва дар контейнер, frontend аз `frontend/` дар host.
 
 > Ҳар рақами ин ҳуҷҷат бо фармони НАВИШТАШУДА гирифта шудааст. Ҳеҷ рақам
 > тахмин нашудааст. Агар рақам пас аз иҷрои шумо фарқ кунад — маънои он, ки
@@ -20,8 +20,8 @@ docker compose exec -T backend python -m pytest --collect-only -q --no-header \
 
 | Нишондиҳанда | Қимат |
 |---|---|
-| Файлҳои тест | **100** |
-| Тестҳои ҷамъшуда | **3394** |
+| Файлҳои тест | **102** |
+| Тестҳои ҷамъшуда | **3442** |
 
 ### 1.2 Зермаҷмӯаи фазаи 4
 
@@ -34,11 +34,11 @@ docker compose exec -T backend python -m pytest --collect-only -q --no-header \
 
 | Гурӯҳ | Файлҳо | Тестҳо |
 |---|---|---|
-| `test_public_*` | 26 | 969 |
+| `test_public_*` | 28 | 1017 |
 | `test_apartment_*` (+ `test_apartments_performance`) | 8 | 522 |
 | `test_unit_public_*` | 3 | 174 |
 | `test_landing_featured_apartments` | 1 | 12 |
-| **Ҳамагӣ фазаи 4** | **38** | **1677** |
+| **Ҳамагӣ фазаи 4** | **40** | **1725** |
 | Ҳиссаи фазаи 4 аз маҷмӯаи пурра | — | **49.4 %** |
 
 ### 1.3 Тақсимот аз рӯи файл
@@ -92,21 +92,21 @@ docker compose exec -T backend python -m pytest --collect-only -q --no-header \
 
 | Workspace | Фармон | Файлҳо | Тестҳо |
 |---|---|---|---|
-| `@buildhub/public-site` | `npm run --workspace=@buildhub/public-site test:components` | **69** | **1117** |
-| `@buildhub/dashboard` | `npm run --workspace=@buildhub/dashboard test:components` | **79** | **1294** |
-| `@buildhub/i18n` | `npm run --workspace=@buildhub/i18n test` | **10** | **145** |
-| `@buildhub/api-client` | `npm run --workspace=@buildhub/api-client test` | **2** | **51** |
-| **Ҳамагӣ** | | **160** | **2607** |
+| `@buildhub/public-site` | `npm run --workspace=@buildhub/public-site test:components` | **78** | **1220** |
+| `@buildhub/dashboard` | `npm run --workspace=@buildhub/dashboard test:components` | **80** | **1311** |
+| `@buildhub/i18n` | `npm run --workspace=@buildhub/i18n test` | **10** | **148** |
+| `@buildhub/api-client` | `npm run --workspace=@buildhub/api-client test` | **2** | **53** |
+| **Ҳамагӣ** | | **170** | **2732** |
 
 ### 2.1 Зермаҷмӯаҳои ошкори фазаи 4 (маҳз онҳое, ки CI ҷудо медавонад)
 
 | Фармон | Файлҳо | Тестҳо |
 |---|---|---|
-| `dashboard test:components -- app/features/building-public app/features/homepage-cms app/features/offices app/features/project-public app/features/public-content app/features/unit-public app/features/website-settings` | **11** | **140** |
-| `i18n test -- src/public/__tests__` | **8** | **99** |
-| `public-site test:components -- app/components/__tests__ app/features/{apartments,apartment-detail,compare,contact,content,favorites,inquiry,map,mortgage,search} lib/__tests__` | **69** | **1117** |
+| `dashboard test:components -- app/features/building-public app/features/homepage-cms app/features/offices app/features/project-public app/features/public-content app/features/unit-public app/features/website-settings` | **12** | **157** |
+| `i18n test -- src/public/__tests__` | **8** | **100** |
+| `public-site test:components -- app/components/__tests__ app/features/{apartments,apartment-detail,compare,contact,content,favorites,inquiry,map,mortgage,search} lib/__tests__` | **78** | **1220** |
 
-> Филтри `public-site` тамоми 69 файли workspace-ро мегирад — сайти оммавӣ
+> Филтри `public-site` тамоми 78 файли workspace-ро мегирад — сайти оммавӣ
 > тамоман маҳсули фазаи 4 аст, бинобар ин ҳеҷ файли берун аз рӯйхат нест.
 > Ин ҳолати дуруст аст: ҳар файли нав ҳатман ба яке аз ин феҳристҳо меафтад.
 
@@ -118,9 +118,9 @@ docker compose exec -T backend python -m pytest --collect-only -q --no-header \
 
 | Маҷмӯа | Фармон | Файлҳо | Тестҳо |
 |---|---|---|---|
-| Пурра | `npx playwright test --list` | **41** | **186** |
+| Пурра | `npx playwright test --list` | **42** | **191** |
 | `e2e/apartments` (4.5) | `npx playwright test e2e/apartments --list` | **5** | **52** |
-| `e2e/public` (4.1–4.4) | `npx playwright test e2e/public --list` | **7** | **31** |
+| `e2e/public` (4.1–4.14) | `npx playwright test e2e/public --list` | **8** | **36** |
 | `e2e/crm` (фазаи 3) | `npx playwright test e2e/crm --list` | **17** | **75** |
 | `@slow-ci` (CPU x20) | `npx playwright test --grep "@slow-ci" --list` | **11** | **16** (аз он 13 дар `e2e/crm`) |
 
@@ -132,21 +132,43 @@ docker compose exec -T backend python -m pytest --collect-only -q --no-header \
 
 ## 4. Smoke-и фазаи 4 — `infrastructure/scripts/phase4-smoke.ps1`
 
-30 қадам бар зидди stack-и ЗИНДА. Се иҷрои ҳатмӣ (гейт):
+30 қадам бар зидди stack-и ЗИНДА (`docker compose`, порти 8081, image-ҳо аз
+коди ҷорӣ АЗ НАВ СОХТА шудаанд — код дар image *baked* аст, бинобар ин бе
+`docker compose build` санҷиш коди кӯҳнаро месанҷид).
 
 | # | Фармон | Натиҷа | Exit |
 |---|---|---|---|
-| 1 | `phase4-smoke.ps1` | **85 санҷиш PASS, 3 FAIL** · cleanup OK · 0 боқимонда | 1 |
-| 2 | `phase4-smoke.ps1 -FailAfterStep 15` | **43 санҷиш PASS, 1 FAIL** (маҳз хатои ҚАСДОНА) · cleanup OK · 0 боқимонда | 1 |
-| 3 | `phase4-smoke.ps1` | **85 санҷиш PASS, 3 FAIL** · cleanup OK · 0 боқимонда | 1 |
+| 1 | `phase4-smoke.ps1 -BaseUrl http://localhost:8081` | **PASS — 92 санҷиш**, 30 қадам · cleanup OK · **0 боқимонда** | 0 |
+| 2 | `phase4-smoke.ps1 -FailAfterStep 15` | **FAIL** — 47 санҷиш то хатои ҚАСДОНА · cleanup OK · **0 боқимонда** | 1 |
+| 3 | `phase4-smoke.ps1 -SelfTest` | **PASS** — ҳар 8 тасдиқ бо додаи дидаю дониста нодуруст FAIL дод | 0 |
 
-### 4.1 Се нокомии такроршаванда (ҳамааш камбудии МАҲСУЛ, на скрипт)
+### 4.1 Ислоҳи нашри аввали ин бахш
 
-| Нокомӣ | Сабаб | Ҳуҷҷат |
-|---|---|---|
-| `HTML-и /contact -> 500` | `OfficesView.tsx:64` функсияҳои `t`/`mapT`-ро ба компоненти клиентии `OfficeMap.tsx` мегузаронад | Матритса, банди 13.5 |
-| `HTML-и /offices -> 500` | ҳамон сабаб; танҳо ҳангоми `feature_map = true` пайдо мешавад | Матритса, банди 13.5 |
-| `ҳадди суръат бо X-Forwarded-For гурехта мешавад` | `antispam.py:154` элементи АВВАЛИ XFF-ро мегирад, nginx бошад онро илова мекунад | Матритса, «Камбудиҳои амниятӣ», банди A |
+Нашри аввал «85 санҷиш PASS, 3 FAIL» менавишт ва се нокомиро ҳамчун
+«камбудии маҳсули ҳуҷҷатнокшуда» шарҳ медод. Ин рақамҳо ва ду аз он се банд
+НОДУРУСТ буданд:
+
+* `HTML-и /contact -> 500` ва `HTML-и /offices -> 500` — иқтибоси
+  `OfficesView.tsx:64` бо `mapT={mapT}` дар ТАМОМИ таърихи repo ҳеҷ гоҳ
+  набудааст (`git log -S "mapT={mapT}"` → холӣ). Регрессияи RSC воқеан вуҷуд
+  дошт, вале ҳамон вақт аллакай ислоҳ шуда буд.
+* `ҳадди суръат бо X-Forwarded-For гурехта мешавад` — ислоҳ дар `3f56fc1`.
+
+Иҷрои ҲОЗИРА бар зидди stack-и аз нав сохташуда 92 санҷишро ПУРРА мегузарад,
+аз ҷумла маҳз ҳамон қадамҳои `/contact`, `/offices` ва ҳадди суръат.
+
+### 4.1.1 Чаро шумораи санҷишҳо аз 88 ба 92 расид
+
+Аудити 4.15 дар худи скрипт ду тасдиқи КӮР ёфт ва онҳо иваз шуданд:
+
+* қадами 2 — шарти `-or`, ки дар PowerShell ҳамеша `$true` мешуд, яъне
+  «bootstrap ширкати дурустро дод» ҲЕҶ ГОҲ намегазашт;
+* қадами 11 — `locations/` танҳо HTTP 200-ро месанҷид ва «сохтори ҷавобро
+  дод» мегуфт; ҳоло маҳз офиси ҳамин run ва маркази харита талаб мешаванд.
+
+Илова бар ин реҷаи `-SelfTest` пайдо шуд: он ҳар тасдиқро бо додаи дидаю
+дониста нодуруст мегузаронад ва талаб мекунад, ки FAIL диҳад. Ҳарду гейт дар
+CI ҳатмӣ шуданд (`production-smoke`).
 
 ### 4.2 Чиро иҷрои fault-injection исбот кард
 
@@ -204,7 +226,14 @@ docker compose exec redis sh -lc "redis-cli --scan --pattern '*public-inquiry*' 
 
 | Қабат | Тестҳо | Ҳолат |
 |---|---|---|
-| Backend (фазаи 4) | 1677 | ҷамъ мешаванд ва дар CI ҳатмӣ гардонида шудаанд |
-| Frontend component | 2607 (аз он ҷумла 1117-и сайти оммавӣ) | сабз |
-| E2E | 186 (52 каталог + 31 сайти оммавӣ + 75 CRM + …) | ҳадҳо дар CI мувофиқи маҷмӯаи воқеӣ |
-| Smoke-и зинда | 30 қадам / 88 санҷиш | 85 PASS, 3 FAIL — ҳар се камбудии ҳуҷҷатнокшудаи маҳсул |
+| Backend (ҳама) | **3442** дар 102 файл | сабз (SQLite ва PostgreSQL) |
+| Backend (фазаи 4) | **1725** дар 40 файл | ҷамъ мешаванд ва дар CI ҳатмӣ гардонида шудаанд |
+| Frontend component | **2732** = dashboard 1311 + public-site 1220 + api-client 53 + i18n 148 | сабз |
+| E2E | **191** дар 42 файл (52 каталог + 36 сайти оммавӣ + 75 CRM + …) | ҳадҳои `ci.yml` айнан ба маҷмӯаи воқеӣ баробаранд ва акнун ДУТАРАФА санҷида мешаванд |
+| Smoke-и зинда | 30 қадам / **92 санҷиш** | **PASS**, exit 0, 0 боқимонда |
+| Smoke — fault injection | `-FailAfterStep 15` | **FAIL** бо exit 1, cleanup OK, 0 боқимонда |
+| Smoke — self-test | `-SelfTest` | **PASS** — ҳар 8 тасдиқ бо додаи нодуруст FAIL дод |
+
+Ҳамаи рақамҳои боло дар як дарахти корӣ (`feat/phase-4-final-integration`)
+пас аз ислоҳҳои аудити 4.15 гирифта шудаанд. Ҳар як бо фармони навишташуда
+такроршаванда аст.

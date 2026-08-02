@@ -1,11 +1,11 @@
 // Пуркунандаи ЯГОНАи саҳифаи тафсилоти мазмун (news/blog/promotions/page).
 //
 // Ҳамон сабаби `./section.tsx`: чор route мантиқи якхела доранд (SSR,
-// preview-и имзошуда, canonical, JSON-LD, 404), ва чор нусхаи он ҳатман аз ҳам
-// дур мешуданд.
+// preview-и имзошуда, canonical, JSON-LD, 404, redirect-и каноникӣ), ва чор
+// нусхаи он ҳатман аз ҳам дур мешуданд.
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { DEFAULT_LOCALE, translate, type Locale } from "@buildhub/i18n";
 
 import {
@@ -13,6 +13,11 @@ import {
   publicRequestContext,
   resolutionHeaders,
 } from "../../../lib/bootstrap";
+import {
+  fetchCanonicalPath,
+  isRedirectKind,
+  withPreviewToken,
+} from "../../../lib/canonicalRedirect";
 import { isPublicLocale } from "../../../lib/tenant";
 
 import { fetchContentDetail } from "./api";
@@ -56,11 +61,13 @@ export async function buildArticleMetadata(
     previewToken,
   });
   const segment = config.section ? `/${config.section}` : "";
-  const canonical = `${context.origin}${context.prefix}/${locale}${segment}/${slug}`;
   if (!result.ok) {
     return { title: bootstrap?.site.name ?? "", robots: { index: false, follow: false } };
   }
   const item = result.data;
+  // `item.slug`, на `slug`-и дархостшуда: ҷустуҷӯи backend `__iexact` аст ва
+  // canonical бояд ҳамеша ба ЯК шакли роҳ ишора кунад.
+  const canonical = `${context.origin}${context.prefix}/${locale}${segment}/${item.slug}`;
   return {
     title: `${item.seo.title || item.title}${bootstrap ? ` — ${bootstrap.site.name}` : ""}`,
     description: item.seo.description,
@@ -71,7 +78,7 @@ export async function buildArticleMetadata(
       languages: Object.fromEntries(
         item.available_locales.map((alt) => [
           alt,
-          `${context.origin}${context.prefix}/${alt}${segment}/${slug}`,
+          `${context.origin}${context.prefix}/${alt}${segment}/${item.slug}`,
         ]),
       ),
     },
@@ -108,18 +115,37 @@ export async function ArticlePage({
   const previewToken = firstValue(rawQuery.preview_token);
   const t = (key: string) => translate(locale, key);
 
+  const headers = resolutionHeaders(context);
   const result = await fetchContentDetail(config.contentType, slug, {
     locale,
-    headers: resolutionHeaders(context),
+    headers,
     previewToken,
   });
-  // «Нест» ва «нашр нашуд» ҳарду 404-и якхела медиҳанд — фарқи онҳо худаш
-  // мавҷудияти draft-ро ошкор мекард.
-  if (!result.ok) notFound();
+  const segment = config.section ? `/${config.section}` : "";
+  if (!result.ok) {
+    // Пеш аз 404 як бор ҳадафи каноникӣ пурсида мешавад: slug метавонад
+    // КӮҲНА бошад (муҳаррир номро иваз кард), ва он гоҳ пайванди беруна бояд
+    // 308 гирад, на 404. `faq`/`banner` саҳифаи тафсилот надоранд, бинобар ин
+    // навъи ҳадаф guard дорад.
+    const kind = isRedirectKind(config.contentType) ? config.contentType : null;
+    const target = kind
+      ? await fetchCanonicalPath({ kind, slug, locale, headers })
+      : null;
+    if (target) permanentRedirect(withPreviewToken(`${context.prefix}${target}`, previewToken));
+    // «Нест» ва «нашр нашуд» ҳарду 404-и якхела медиҳанд — фарқи онҳо худаш
+    // мавҷудияти draft-ро ошкор мекард.
+    notFound();
+  }
 
   const item = result.data;
-  const segment = config.section ? `/${config.section}` : "";
-  const canonical = `${context.origin}${context.prefix}/${locale}${segment}/${slug}`;
+  // Ҷустуҷӯи оммавӣ `__iexact` аст, пас `/tg/news/MY-POST` то ин ҷо 200-и
+  // ДУБЛИКАТ медод. Муқоиса маҳаллист: ҷавоб аллакай slug-и каноникӣ дорад.
+  if (item.slug !== slug) {
+    const target = `${context.prefix}/${locale}${segment}/${item.slug}`;
+    permanentRedirect(withPreviewToken(target, previewToken));
+  }
+
+  const canonical = `${context.origin}${context.prefix}/${locale}${segment}/${item.slug}`;
   const backHref = config.section
     ? `${context.prefix}/${locale}/${config.section}`
     : null;

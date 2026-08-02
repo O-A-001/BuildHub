@@ -72,6 +72,7 @@ stack-и dev пас аз ~2 run-и пайдарпай қадами 12/13 бо 42
     powershell ... -File phase4-smoke.ps1 -BaseUrl http://localhost:8091
     powershell ... -File phase4-smoke.ps1 -FailAfterStep 15   # санҷиши cleanup
     powershell ... -File phase4-smoke.ps1 -CleanupOnly -RunMarker SMOKE4-260802213000-ab12cd
+    powershell ... -File phase4-smoke.ps1 -SelfTest   # исботи «тасдиқҳо кӯр нестанд», бе шабака
 
 Параметрҳо:
     -BaseUrl        сарчашмаи ҲАМАИ URL-ҳо (пешфарз http://localhost:8081 ё
@@ -86,6 +87,11 @@ stack-и dev пас аз ~2 run-и пайдарпай қадами 12/13 бо 42
                     ҷустуҷӯ мефиристад ва ~40 сония мегирад; барои ташхиси
                     тези қадамҳои дигар фоиданок аст. Дар CI ҲЕҶ ГОҲ дода
                     намешавад.
+    -SelfTest       ҲЕҶ дархости шабака намекунад: функсияҳои тасдиқро бо
+                    payload-ҳои сунъӣ (солим ва вайрон) медавонад ва талаб
+                    мекунад, ки ҳар payload-и вайрон FAIL диҳад. Ин «тасдиқи
+                    кӯр»-ро — шарте, ки ҳеҷ гоҳ намегирад — ошкор мекунад.
+                    Дар CI пеш аз smoke-и воқеӣ давонда шавад (~1 сония).
 
 МАХФИЯТ. Скрипт ҲЕҶ ГОҲ чоп намекунад: токени дастрасӣ/навсозӣ, токени
 ПЕШНАМОИШ (он дар query-и URL-и preview меистад ва дастрасии мазмуни
@@ -113,6 +119,7 @@ param(
     [int]$FailAfterStep = 0,
     [switch]$CleanupOnly,
     [switch]$SkipRateLimit,
+    [switch]$SelfTest,
     [string]$RunMarker = ""
 )
 
@@ -217,6 +224,9 @@ $script:Fixture = @{
     unitId         = ""
     unitSlug       = ""
     unitNumber     = ""
+    #: `public_id`-и корти каталог (қадами 8) — қадами 10 маҳз ҳамин объектро
+    #: дар ҷустуҷӯ талаб мекунад.
+    unitPublicId   = ""
     fileId         = ""
     contentPageId  = ""
     officeId       = ""
@@ -497,6 +507,122 @@ function Expect-PublicError {
         return
     }
     Pass "$Name (HTTP $Status, code=$code$(if ($reason) { ", reason=$reason" }))"
+}
+
+<#
+Шиносоии tenant дар `site/bootstrap/` — санҷиши ЯКУМДАРАҶАИ фазаи 4.
+
+*** ЧАРО ИН ФУНКСИЯ ПАЙДО ШУД ***
+Пештар қадами 2 як сатр буд:
+
+    if ("$($bootstrap.company.name)" -eq "$companyName" -or "$($bootstrap.site.site_name)")
+
+Он ду камбудӣ дошт.
+
+ЯКУМ (ҳозира). Дар қарордоди §5 калиди `site.site_name` УМУМАН нест: блоки
+`site` танҳо `name/tagline/status` дорад (`PublicSiteInfoSerializer`).
+Яъне операнди дуюм ҳамеша сатри холӣ, яъне $false буд — коди МУРДА, ки ҳеҷ
+чизро намесанҷид ва хонандаро ба хатогӣ мебурд.
+
+ДУЮМ (латентӣ, хатарноктар). Ҳамон лаҳзае, ки касе ба payload калиди
+`site_name` илова кунад (ё `name`-ро ба `site_name` иваз кунад), шарт ба ТАВТОЛОГИЯ
+табдил меёбад: дар PowerShell `<ҳар чӣ> -or "<сатри ғайрихолӣ>"` ҳамеша
+$true аст. Он гоҳ санҷиши муҳимтарини tenant-и фазаи 4 хомӯшона сабз мешуд
+ва вайроншавии изолятсия ноаён мемонд.
+
+Акнун СЕ тасдиқи ҷудогона меравад — ҳар яке паёми худро дорад, то нокомӣ
+сабабро НОМБАР кунад, на танҳо «ғайричашмдошт»:
+  1. `tenant.public_id` = ҳамон ширкате, ки session ба он scope шудааст.
+     Маҳз ин изолятсияи tenant-ро месанҷад (UUID аст, на ID-и пайдарпай).
+  2. `company.name` = номи ширкати login.
+  3. Блоки `site` пур аст ва `status=published` — фикстура сайтро ҳатман
+     нашр мекунад (`Initialize-PublicSite`), бинобар ин ҳар қимати дигар
+     регрессия аст.
+#>
+function Test-BootstrapIdentity {
+    param(
+        [AllowNull()]$Bootstrap,
+        [string]$ExpectedCompanyName,
+        [string]$ExpectedCompanyId
+    )
+    if ($null -eq $Bootstrap) {
+        Fail "bootstrap: ҷавоби JSON нест — шиносоии tenant санҷида нашуд"
+        return
+    }
+
+    $actualTenantId = "$($Bootstrap.tenant.public_id)"
+    if ($actualTenantId -and $actualTenantId -eq "$ExpectedCompanyId") {
+        Pass "bootstrap ҳамон tenant-ро дод, ки session ба он scope шудааст"
+    } else {
+        Fail "bootstrap tenant-и бегона дод: tenant.public_id=«$actualTenantId», интизор «$ExpectedCompanyId»"
+    }
+
+    $actualCompanyName = "$($Bootstrap.company.name)"
+    if ($actualCompanyName -eq "$ExpectedCompanyName") {
+        Pass "bootstrap номи дурусти ширкатро дод ($actualCompanyName)"
+    } else {
+        Fail "bootstrap номи ғайричашмдошти ширкат дод: «$actualCompanyName», интизор «$ExpectedCompanyName»"
+    }
+
+    $siteName = "$($Bootstrap.site.name)".Trim()
+    $siteStatus = "$($Bootstrap.site.status)"
+    if ($siteName -and $siteStatus -eq "published") {
+        Pass "блоки site пур аст (name=«$siteName», status=$siteStatus)"
+    } else {
+        Fail "блоки site нодуруст: name=«$siteName», status=«$siteStatus» (интизор номи ғайрихолӣ + published)"
+    }
+}
+
+<#
+Қадами 10: ҷустуҷӯи оммавӣ бояд МАҲЗ квартираи маркердорро диҳад.
+
+Пештар ин ҷо танҳо `Info "натиҷаҳо: count=..."` буд: `Expect-PublicOk` HTTP
+200-ро месанҷид ва натиҷа ҳатто ПУРРА ХОЛӢ буда метавонист — гейт сабз
+мемонд. Ҳол он ки қадами 8 (каталог) ошкоро талаб мекунад «маҳз 1 корт».
+
+Акнун ҳамон сахтӣ ин ҷо низ ҳаст ва иловатан объект бо `public_id` шинохта
+мешавад: каталог ва ҷустуҷӯ бояд АЙНАН ҳамон як квартираро бинанд.
+#>
+function Test-PublicSearchMarker {
+    param(
+        [AllowNull()]$Search,
+        [string]$Marker,
+        [string]$ExpectedPublicId
+    )
+    if ($null -eq $Search) {
+        Fail "ҷустуҷӯи маркер: ҷавоби JSON нест"
+        return
+    }
+    if (-not $ExpectedPublicId) {
+        # Қадами 8 `public_id`-ро нагирифт, яъне каталог аллакай ноком аст.
+        # Паёми ошкоро медиҳем, то сабаб бо «квартираи дигар» омехта нашавад.
+        Fail "ҷустуҷӯи маркер: public_id-и корти каталог маълум нест (қадами 8 ноком шуд?)"
+        return
+    }
+
+    $group = @(@($Search.groups) | Where-Object { "$($_.type)" -eq "apartments" })
+    if ($group.Count -ne 1) {
+        $kinds = (@($Search.groups) | ForEach-Object { "$($_.type)" }) -join ", "
+        Fail "ҷустуҷӯ гурӯҳи apartments надод (гурӯҳҳо: $kinds) — feature_apartments хомӯш аст?"
+        return
+    }
+    $rows = @($group[0].results)
+    if ("$($Search.counts.apartments)" -ne "1" -or $rows.Count -ne 1) {
+        Fail ("ҷустуҷӯи маркер counts.apartments=$($Search.counts.apartments), " +
+            "сатрҳо=$($rows.Count) — интизор маҳз 1 ва 1")
+        return
+    }
+
+    $row = $rows[0]
+    if ("$($row.public_id)" -ne "$ExpectedPublicId") {
+        Fail "ҷустуҷӯ квартираи дигар дод: public_id=«$($row.public_id)», интизор «$ExpectedPublicId»"
+        return
+    }
+    if ("$($row.title)" -notlike "*$Marker*") {
+        Fail "натиҷаи ҷустуҷӯ маркерро дар сарлавҳа надорад: «$($row.title)»"
+        return
+    }
+    Pass "ҷустуҷӯ маҳз квартираи маркердорро дод (public_id=$($row.public_id), count=$($Search.count))"
 }
 
 <#
@@ -1245,6 +1371,112 @@ function Connect-SmokeSession {
 }
 
 # =============================================================================
+# ХУДСАНҶӢ (-SelfTest) — исботи он, ки тасдиқҳо воқеан МЕГИРАНД
+# =============================================================================
+#
+# Smoke танҳо бар зидди stack-и зинда медавад, бинобар ин «тасдиқи кӯр» —
+# шарте, ки ҳеҷ гоҳ FAIL намедиҳад — метавонад солҳо ноаён монад. Маҳз чунин
+# ҳолат бо санҷиши bootstrap-и қадами 2 рух дод.
+#
+# `-SelfTest` ҳеҷ дархости шабака намекунад: он функсияҳои тасдиқро бо
+# payload-ҳои СУНЪӢ (ҳам солим, ҳам вайрон) медавонад ва талаб мекунад, ки
+# ҳар payload-и вайрон ҳатман FAIL диҳад. Ин фарқи «гейт кор мекунад» ва
+# «гейт хомӯш аст»-ро ошкоро мекунад.
+if ($SelfTest) {
+    Write-Host ""
+    Write-Host "BuildHub Phase-4 smoke — ХУДСАНҶИИ тасдиқҳо (бе шабака)" -ForegroundColor Cyan
+    Write-Host ""
+
+    $selfBroken = 0
+    # Ҳар ҳолат: ном, блоки скрипт ва интизории «бояд FAIL диҳад» ё не.
+    function Invoke-SelfCase([string]$Name, [scriptblock]$Body, [bool]$ExpectFail) {
+        $savedFail = $script:Fail
+        $savedPassed = $script:Passed
+        $script:Fail = 0
+        $script:Passed = 0
+        & $Body | Out-Null
+        $failed = ($script:Fail -ne 0)
+        $script:Fail = $savedFail
+        $script:Passed = $savedPassed
+        if ($failed -ne $ExpectFail) {
+            Write-Host "SELF-TEST FAIL  «$Name»: FAIL=$failed, интизор=$ExpectFail" -ForegroundColor Red
+            return 1
+        }
+        Write-Host "self-ok  $Name (FAIL=$failed)" -ForegroundColor DarkGray
+        return 0
+    }
+
+    # --- payload-и каноникии bootstrap (қарордоди §5) ---
+    $goodBootstrap = '{"tenant":{"slug":"demo","public_id":"11111111-1111-1111-1111-111111111111"},' +
+    '"site":{"name":"Сайти demo","tagline":"","status":"published"},' +
+    '"company":{"name":"Demo Company"}}' | ConvertFrom-Json
+    $goodId = "11111111-1111-1111-1111-111111111111"
+
+    $selfBroken += Invoke-SelfCase "bootstrap-и солим мегузарад" {
+        Test-BootstrapIdentity -Bootstrap $goodBootstrap -ExpectedCompanyName "Demo Company" -ExpectedCompanyId $goodId
+    } $false
+
+    # Маҳз ҳамин ҳолат бо шарти кӯҳна ХОМӮШОНА мегузашт, вақте payload калиди
+    # `site_name`-ро медошт: `-or "<сатри ғайрихолӣ>"` ҳамеша $true аст.
+    $foreignTenant = '{"tenant":{"slug":"other","public_id":"22222222-2222-2222-2222-222222222222"},' +
+    '"site":{"name":"Сайти бегона","site_name":"Сайти бегона","status":"published"},' +
+    '"company":{"name":"Ширкати БЕГОНА"}}' | ConvertFrom-Json
+    $selfBroken += Invoke-SelfCase "tenant-и бегона FAIL медиҳад" {
+        Test-BootstrapIdentity -Bootstrap $foreignTenant -ExpectedCompanyName "Demo Company" -ExpectedCompanyId $goodId
+    } $true
+
+    $emptySite = '{"tenant":{"slug":"demo","public_id":"11111111-1111-1111-1111-111111111111"},' +
+    '"site":{"name":"","tagline":"","status":"draft"},"company":{"name":"Demo Company"}}' | ConvertFrom-Json
+    $selfBroken += Invoke-SelfCase "site-и холӣ/нанашр FAIL медиҳад" {
+        Test-BootstrapIdentity -Bootstrap $emptySite -ExpectedCompanyName "Demo Company" -ExpectedCompanyId $goodId
+    } $true
+
+    $selfBroken += Invoke-SelfCase "bootstrap-и набуда FAIL медиҳад" {
+        Test-BootstrapIdentity -Bootstrap $null -ExpectedCompanyName "Demo Company" -ExpectedCompanyId $goodId
+    } $true
+
+    # --- payload-ҳои ҷустуҷӯ ---
+    $marker = "SMOKE4-260803010203-ab12cd"
+    $goodSearch = ('{"count":1,"counts":{"projects":0,"buildings":0,"apartments":1,"content":0},' +
+        '"groups":[{"type":"apartments","count":1,"results":[' +
+        '{"type":"apartments","public_id":"apt-0001","title":"Smoke ' + $marker + '"}]}]}') | ConvertFrom-Json
+    $selfBroken += Invoke-SelfCase "ҷустуҷӯи солим мегузарад" {
+        Test-PublicSearchMarker -Search $goodSearch -Marker $marker -ExpectedPublicId "apt-0001"
+    } $false
+
+    # Маҳз ин ҳолат бо коди кӯҳна хомӯшона мегузашт: HTTP 200 + натиҷаи ХОЛӢ.
+    $emptySearch = '{"count":0,"counts":{"projects":0,"buildings":0,"apartments":0,"content":0},' +
+    '"groups":[{"type":"apartments","count":0,"results":[]}]}' | ConvertFrom-Json
+    $selfBroken += Invoke-SelfCase "ҷустуҷӯи ХОЛӢ FAIL медиҳад" {
+        Test-PublicSearchMarker -Search $emptySearch -Marker $marker -ExpectedPublicId "apt-0001"
+    } $true
+
+    $otherSearch = ('{"count":1,"counts":{"projects":0,"buildings":0,"apartments":1,"content":0},' +
+        '"groups":[{"type":"apartments","count":1,"results":[' +
+        '{"type":"apartments","public_id":"apt-9999","title":"Хонаи бегона"}]}]}') | ConvertFrom-Json
+    $selfBroken += Invoke-SelfCase "ҷустуҷӯи объекти ДИГАР FAIL медиҳад" {
+        Test-PublicSearchMarker -Search $otherSearch -Marker $marker -ExpectedPublicId "apt-0001"
+    } $true
+
+    $noGroup = '{"count":0,"counts":{"projects":0,"buildings":0,"apartments":0,"content":0},"groups":[]}' | ConvertFrom-Json
+    $selfBroken += Invoke-SelfCase "набудани гурӯҳи apartments FAIL медиҳад" {
+        Test-PublicSearchMarker -Search $noGroup -Marker $marker -ExpectedPublicId "apt-0001"
+    } $true
+
+    $selfBroken += Invoke-SelfCase "public_id-и холӣ (қадами 8 ноком) FAIL медиҳад" {
+        Test-PublicSearchMarker -Search $goodSearch -Marker $marker -ExpectedPublicId ""
+    } $true
+
+    Write-Host ""
+    if ($selfBroken -ne 0) {
+        Write-Host "PHASE-4 SMOKE SELF-TEST: FAIL ($selfBroken ҳолат нодуруст) — тасдиқҳо кӯранд" -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "PHASE-4 SMOKE SELF-TEST: PASS" -ForegroundColor Green
+    exit 0
+}
+
+# =============================================================================
 # Оғоз
 # =============================================================================
 
@@ -1300,13 +1532,8 @@ Initialize-SmokeFixture
 Info "host-и оммавӣ: $($script:PublicHost)"
 
 $bootstrap = Expect-PublicOk "site/bootstrap/ (subdomain)" "/site/bootstrap/"
-if ($null -ne $bootstrap) {
-    if ("$($bootstrap.company.name)" -eq "$companyName" -or "$($bootstrap.site.site_name)") {
-        Pass "bootstrap ширкати дурустро дод"
-    } else {
-        Fail "bootstrap ширкати ғайричашмдошт дод"
-    }
-}
+Test-BootstrapIdentity -Bootstrap $bootstrap -ExpectedCompanyName $companyName `
+    -ExpectedCompanyId $script:CompanyId
 
 # Host-и ба ҳеҷ tenant тааллуқ надошта -> 404-и ЯКХЕЛА (ҳеҷ ифшои мавҷудият).
 Expect-PublicError -Name "host-и бегона -> 404 tenant_not_found" -Path "/site/bootstrap/" `
@@ -1384,6 +1611,9 @@ $catalog = Wait-PublicApi "/apartments/?search=$RunMarker"
 if ($null -ne $catalog -and $catalog.status -eq 200) {
     $cards = @($catalog.json.results)
     if ($cards.Count -eq 1 -and "$($cards[0].slug)" -eq $script:Fixture.unitSlug) {
+        # `public_id`-и ҳамин корт ба қадами 10 меравад: ҷустуҷӯ бояд АЙНАН
+        # ҳамин объектро диҳад, на танҳо «чизе».
+        $script:Fixture.unitPublicId = "$($cards[0].public_id)"
         Pass "квартираи маркердор дар каталог аст (search=$RunMarker)"
     } else {
         Fail "ҷустуҷӯи маркер $($cards.Count) сатр дод (интизор 1)"
@@ -1430,14 +1660,34 @@ Invoke-StepGate 9
 Expect-PublicError -Name "ҷустуҷӯи хеле кӯтоҳ -> 400" -Path "/search/?q=a" `
     -Status 400 -Reasons @("SEARCH_QUERY_TOO_SHORT")
 $search = Expect-PublicOk "search/?q=<marker>" "/search/?q=$RunMarker"
-if ($null -ne $search) {
-    Info "натиҷаҳои ҷустуҷӯ: count=$($search.count) квартираҳо=$($search.counts.apartments)"
-}
+Info "натиҷаҳои ҷустуҷӯ: count=$($search.count) квартираҳо=$($search.counts.apartments)"
+Test-PublicSearchMarker -Search $search -Marker $RunMarker `
+    -ExpectedPublicId $script:Fixture.unitPublicId
 Invoke-StepGate 10
 
 # --- 11. Харита ва locations -------------------------------------------------
 $locations = Expect-PublicOk "locations/ (feature_map фаъол)" "/locations/"
-if ($null -ne $locations) { Pass "locations сохтори ҷавобро дод" }
+if ($null -ne $locations) {
+    # *** ЧАРО ИН ҶО ТАСДИҚИ ВОҚЕӢ, НА «сохтори ҷавобро дод» ***
+    # Пештар ин ҷо танҳо `if ($null -ne $locations) { Pass ... }` буд, ки
+    # маънояш ҳамагӣ «HTTP 200» аст. Айнан ҳамон камбудии қадами 10 —
+    # endpoint метавонист рӯйхати ХОЛӢ диҳад (маркерҳо гум шаванд, филтри
+    # tenant шиканад) ва қадам PASS мемонд. Ҳоло маҳз офиси ҳамин run
+    # ҷустуҷӯ мешавад: ҳамон объект дар `/offices/` низ ҳаст, бинобар ин
+    # мухолифати ду endpoint-и оммавӣ фавран ошкор мешавад.
+    $officeMarker = @($locations.offices) | Where-Object { "$($_.title)" -like "*$RunMarker*" }
+    if (@($officeMarker).Count -ge 1) {
+        Pass "офиси маркердор дар locations аст (маркерҳо: $(@($locations.offices).Count))"
+    } else {
+        Fail ("офиси маркердор дар locations нест — офисҳо=$(@($locations.offices).Count), " +
+              "counts.offices=$($locations.counts.offices)")
+    }
+    if ($null -ne $locations.center -and $null -ne $locations.center.lat) {
+        Pass "locations маркази харитаро дод"
+    } else {
+        Fail "locations маркази харита надод (маркери координатдор нест?)"
+    }
+}
 $mapPage = Wait-PublicPage "/$($script:Locale)/map"
 if ($mapPage.status -eq 200) { Pass "HTML-и /map -> 200" } else { Fail "HTML-и /map -> $($mapPage.status)" }
 Invoke-StepGate 11

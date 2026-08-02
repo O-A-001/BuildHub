@@ -35,7 +35,11 @@ test.describe("units list", () => {
 
   test("moves to the next page and keeps the page in the URL", async ({ authedPage, backend }) => {
     const expected = await backend.units({ page_size: 25 });
-    test.skip(expected.count <= 25, "not enough units for a second page");
+    // `seed_property_inventory --demo` пешфарз 2 бино × 5 ошёна × 4 хона = 40
+    // воҳид месозад, яъне саҳифаи дуюм ҲАМЕША ҳаст. Пештар ин ҷо `test.skip`
+    // буд: камшавии seed сенарияро ХОМӮШОНА мегузаронид ва гейт сабз мемонд,
+    // зеро «skipped» на дар `failed` меафтад ва на дар `--min-total`.
+    expect(expected.count, "seed-и demo бояд >25 воҳид диҳад").toBeGreaterThan(25);
 
     await gotoProtected(authedPage, "/units");
     await expect(authedPage.getByText(showingFrom(1))).toBeVisible();

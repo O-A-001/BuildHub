@@ -53,6 +53,12 @@ for _sender in (
     "properties.BuildingAmenity",
     "properties.BuildingPublicDocument",
     "properties.FloorPublicProfile",
+    # Phase 4.15: парчамҳои `show_price`/`show_area`-и ЯК квартира акнун ба
+    # ҷамъбасти бино ва ошёна таъсир мерасонанд (`visible_starting_price`,
+    # `visible_area_bounds`). Бе ин сатр хомӯш кардани нарх дар муҳаррир то
+    # охири TTL ҳеҷ таъсире надошт — ҷавоби кэши кӯҳна ҳамон нархи пинҳонро
+    # бармегардонд ва соҳиб фикр мекард, ки парчам кор намекунад.
+    "properties.UnitPublicProfile",
     "properties.Building",
     "properties.Floor",
     "properties.Unit",

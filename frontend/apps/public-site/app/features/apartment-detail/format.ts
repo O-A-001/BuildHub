@@ -7,6 +7,11 @@
 
 import { formatDecimal, formatMoney, type Locale } from "@buildhub/i18n";
 
+import {
+  apartmentFinishingLabel,
+  apartmentOrientationLabel,
+  apartmentViewTypeLabel,
+} from "../apartments/facets";
 import { APD } from "./messages";
 import type { ApartmentDetail, ApartmentDetailStatus } from "./types";
 
@@ -93,4 +98,33 @@ export function formatFloor(detail: Pick<ApartmentDetail, "floor">): string {
 /** Ҳарфи аввали сарлавҳа барои ҷойгузини тасвир (сурогат намешиканад). */
 export function detailInitial(title: string): string {
   return Array.from(title.trim())[0] ?? "?";
+}
+
+// --- барчаспи enum-ҳо ---------------------------------------------------------
+//
+// ЧАРО АЗ `../apartments/facets`, НА НУСХАИ МАҲАЛЛӢ: тартиби «аввал барчаспи
+// backend, баъд луғат, баъд худи код» ҚАРОРИ ҚАРОРДОД аст (ширкат метавонад
+// ороиши худро дошта бошад, ки дар луғати мо нест). Нусхаи дуюми ҳамин тартиб
+// метавонист хомӯшона аз аслӣ фарқ кунад ва корти каталог бо саҳифаи тафсилот
+// ду матни гуногун медоданд. `facets.ts` ғайр аз `type` ҳеҷ вобастагии иҷроӣ
+// надорад, бинобар ин воридот ба bundle-и саҳифа чизе илова намекунад.
+
+/**
+ * Барчаспи ороиш барои саҳифаи тафсилот.
+ *
+ * КАМБУДИИ БАСТАШУДА: саҳифа пештар `detail.finishing`-и ХОМро мустақиман дар
+ * `<dd>` мебаровард — меҳмон дар ҳар се забон «turnkey»-и англисиро медид.
+ */
+export function detailFinishingLabel(detail: ApartmentDetail, t: Translate): string {
+  return apartmentFinishingLabel(t, detail.finishing, detail.finishing_label);
+}
+
+/** Барчаспи самт — ҳамон қоида ва ҳамон манбаъ. */
+export function detailOrientationLabel(detail: ApartmentDetail, t: Translate): string {
+  return apartmentOrientationLabel(t, detail.orientation, detail.orientation_label);
+}
+
+/** Барчаспи манзара аз тиреза — роҳи СЕЮМи ҳамон камбудӣ дар ҳамон `<dl>`. */
+export function detailViewTypeLabel(detail: ApartmentDetail): string {
+  return apartmentViewTypeLabel(detail.view_type, detail.view_type_label);
 }

@@ -21,6 +21,9 @@ import { websiteSettingsMessages } from "./websiteSettings";
 import { landingPageMessages } from "./landingPage";
 // Луғати профили оммавии объект (Phase 4.5) — ҳамон нақшаи васл.
 import { unitPublicMessages } from "./unitPublic";
+// Луғати CMS-и мазмун (Phase 4.12) ва танзимоти офисҳо (Phase 4.13).
+import { publicContentMessages } from "./publicContent";
+import { officeSettingsMessages } from "./officeSettings";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -1436,13 +1439,44 @@ const en: Dict = {
   "error.internal_error": "Internal error.",
 };
 
-// Калидҳои CRM ба луғатҳои асосӣ ҳамроҳ карда мешаванд. Ҳамаи онҳо префикси
-// `crm.` доранд, бинобар ин ҳеҷ калиди Phase 1-2 пӯшонида намешавад; тести
-// parity-и CRM инро алоҳида месанҷад.
+// Калидҳои домен ба луғатҳои асосӣ ҳамроҳ карда мешаванд. Ҳар домен префикси
+// худро дорад (`crm.`, `public.`, `publicContent.`, `officeSettings.` ва
+// ғайра), бинобар ин ҳеҷ калиди Phase 1-2 пӯшонида намешавад; parity-и ҳар
+// домен тести худро дорад.
+//
+// *** ЧАРО РӮЙХАТИ НОМДОР, НА СЕ САТРИ SPREAD ***
+//
+// Пештар ин ҷо се сатри дастии `{ ...tg, ...crmMessages.tg, ... }` меистод.
+// Файли нави луғат сохта мешуд, ба ҳар се сатр илова НАМЕШУД ва ҳеҷ гейт
+// инро намедид — модул дар диск буд, вале ҳеҷ калидаш ба `translate()`
+// намерасид. Маҳз ҳамин рӯй дод: `publicContent` (Phase 4.12) ва
+// `officeSettings` (Phase 4.13) пурра навишта шуда буданд, вале саҳифаи
+// `/content`-и dashboard ба ҷои матн `publicContent.title`-ро чоп мекард.
+//
+// Акнун реестр ЯГОНА аст ва тести `i18n.test.ts` онро бо файлҳои диск
+// муқоиса мекунад — фаромӯш кардани домен дигар хомӯшона намегузарад.
+export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dict>])[] = [
+  ["crm", crmMessages],
+  ["websiteSettings", websiteSettingsMessages],
+  ["landingPage", landingPageMessages],
+  ["public", publicMessages],
+  ["unitPublic", unitPublicMessages],
+  ["publicContent", publicContentMessages],
+  ["officeSettings", officeSettingsMessages],
+];
+
+const mergeDomains = (locale: Locale, base: Dict): Dict => {
+  const merged: Dict = { ...base };
+  for (const [, dictionary] of DOMAIN_DICTIONARIES) {
+    Object.assign(merged, dictionary[locale]);
+  }
+  return merged;
+};
+
 const DICTS: Record<Locale, Dict> = {
-  tg: { ...tg, ...crmMessages.tg, ...websiteSettingsMessages.tg, ...landingPageMessages.tg, ...publicMessages.tg, ...unitPublicMessages.tg },
-  ru: { ...ru, ...crmMessages.ru, ...websiteSettingsMessages.ru, ...landingPageMessages.ru, ...publicMessages.ru, ...unitPublicMessages.ru },
-  en: { ...en, ...crmMessages.en, ...websiteSettingsMessages.en, ...landingPageMessages.en, ...publicMessages.en, ...unitPublicMessages.en },
+  tg: mergeDomains("tg", tg),
+  ru: mergeDomains("ru", ru),
+  en: mergeDomains("en", en),
 };
 
 export function translate(locale: Locale, key: string): string {

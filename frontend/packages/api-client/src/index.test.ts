@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
   ChangeUnitPriceInput,
@@ -40,6 +41,76 @@ function stubFetch(calls: Call[], payload: unknown = { results: [] }): void {
 
 const body = (call: Call | undefined): Record<string, unknown> =>
   JSON.parse(String(call?.init?.body ?? "{}")) as Record<string, unknown>;
+
+describe("ApiClient domain registry", () => {
+  // *** ЧАРО ИН ГЕЙТ ВУҶУД ДОРАД ***
+  //
+  // `public-content.ts` (Phase 4.12) пурра навишта шуда буд ва backend-и
+  // `/public-site/content/pages/` низ тайёр буд, вале сатри васл дар
+  // constructor-и `ApiClient` гум буд. Дар натиҷа `client.publicContent`
+  // `undefined` мемонд, `resolveContentApi` ҳамеша `null` бармегардонд ва
+  // саҳифаи `/content`-и dashboard ҳатто ЯК дархост намефиристод — вале
+  // тестҳои худи модул сабз буданд, зеро онҳо factory-ро мустақим даъват
+  // мекарданд. Ҳеҷ гейти дигар модули ятимро намедид.
+  //
+  // Рӯйхати поён ҚАСДАН дастӣ навишта шудааст: агар он аз худи `ApiClient`
+  // сохта мешуд, тест кодро бо ҳамон код муқоиса мекард ва ҳамеша сабз
+  // мемонд — маҳз ҳамон хатогие, ки дар Phase 4.5 каталогро то браузер
+  // бурда буд.
+  const REQUIRED_DOMAINS = ["crm", "publicSite", "unitPublic", "publicContent"] as const;
+
+  // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар
+  // `public-site.ts` ҳамчун `publicSite.offices` васл мешавад.
+  const NESTED_FACTORIES = new Set(["createOfficeApi"]);
+  // `createFilesApi` ба `ApiClient` вобаста нест — он ҳеҷ вобастагии HTTP
+  // намегирад ва компонентҳо онро мустақим даъват мекунанд (боркунии файл
+  // тавассути presigned URL меравад, на тавассути қабати JWT-и мизоҷ).
+  const STANDALONE_FACTORIES = new Set(["createFilesApi"]);
+  const WIRED_FACTORIES = new Set([
+    "createCrmApi",
+    "createPublicSiteApi",
+    "createUnitPublicApi",
+    "createPublicContentApi",
+  ]);
+
+  const client = new ApiClient({
+    getTokens: () => ({ access: "tok", refresh: null }),
+    setTokens: () => {},
+    companyId: () => "c1",
+  });
+
+  it("exposes every required domain on the instance", () => {
+    const missing = REQUIRED_DOMAINS.filter(
+      (name) => typeof (client as unknown as Record<string, unknown>)[name] !== "object"
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("leaves no API module factory unwired", () => {
+    const modules = import.meta.glob("./*.ts", { eager: true }) as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+    const orphans: string[] = [];
+    for (const [path, module] of Object.entries(modules)) {
+      const fileName = path.split("/").pop() ?? path;
+      if (fileName === "index.ts" || fileName.endsWith(".test.ts")) continue;
+      for (const [exportName, value] of Object.entries(module)) {
+        if (typeof value !== "function") continue;
+        if (!/^create[A-Za-z]+Api$/.test(exportName)) continue;
+        if (
+          WIRED_FACTORIES.has(exportName) ||
+          NESTED_FACTORIES.has(exportName) ||
+          STANDALONE_FACTORIES.has(exportName)
+        )
+          continue;
+        orphans.push(`${fileName}: ${exportName}`);
+      }
+    }
+    expect(orphans).toEqual([]);
+  });
+});
 
 describe("ApiClient inventory endpoints", () => {
   let calls: Call[];

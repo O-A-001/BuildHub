@@ -45,9 +45,13 @@ export interface LocationsExplorerProps {
   loadCanvas?: () => Promise<ComponentType<MapCanvasProps>>;
 }
 
+// ЭЗОҲ: тағйирёбанда МАҲЗ `canvasModule` аст, на `module`. Дар модулҳое, ки
+// webpack ба CommonJS табдил медиҳад, `module` шиносаи банду басти худи
+// bundler аст ва азнавнависии он chunk-и динамикиро вайрон мекунад — маҳз
+// барои ҳамин `@next/next/no-assign-module-variable` хатои сатҳи error аст.
 const defaultLoadCanvas = async (): Promise<ComponentType<MapCanvasProps>> => {
-  const module = await import("./MapCanvas");
-  return module.MapCanvas;
+  const canvasModule = await import("./MapCanvas");
+  return canvasModule.MapCanvas;
 };
 
 export function LocationsExplorer({

@@ -68,6 +68,7 @@ import type {
 import { createCrmApi, type CrmApi } from "./crm";
 import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
 import { createUnitPublicApi, type UnitPublicApi } from "./unit-public";
+import { createPublicContentApi, type PublicContentApi } from "./public-content";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -138,6 +139,20 @@ export class ApiClient {
    */
   readonly unitPublic: UnitPublicApi;
 
+  /**
+   * API-и CMS-и мазмун (Phase 4.12) — дар `./public-content.ts`.
+   *
+   * *** ЧАРО ИН ҶО ШАРҲИ АЛОҲИДА ***
+   * Модул пурра навишта шуда буд ва backend-и `/public-site/content/pages/`
+   * низ тайёр буд, вале ин сатр гум буд — `client.publicContent` `undefined`
+   * мемонд, `resolveContentApi` ҳамеша `null` бармегардонд ва саҳифаи
+   * `/content`-и dashboard ҳеҷ гоҳ ҳатто як дархост намефиристод. Ҳеҷ гейт
+   * инро надид, зеро TypeScript аз майдони набуда шикоят намекунад, вақте ки
+   * хонанда онро тавассути `as MaybeContentClient` мехонад. Тести
+   * `index.test.ts` акнун мавҷудияти ҳар домени `ApiClient`-ро талаб мекунад.
+   */
+  readonly publicContent: PublicContentApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -160,6 +175,13 @@ export class ApiClient {
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
       patch: (p, b) => this.patch(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.publicContent = createPublicContentApi({
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      remove: (p) => this.remove(p),
       withVersion: (b, v) => this.withVersion(b, v),
     });
   }
@@ -795,3 +817,4 @@ export class ApiClient {
 export * from "./crm";
 export * from "./public-site";
 export * from "./unit-public";
+export * from "./public-content";

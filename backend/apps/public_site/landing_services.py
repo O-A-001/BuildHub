@@ -494,13 +494,17 @@ def _visible_projects_for(
                     units__building__is_active=True,
                 ),
             ),
+            # Гейти «filter-what-you-show»: нархи квартираи ``show_price=False``
+            # набояд ба ҷамъбаст афтад, вагарна нархи пинҳон аз ҳамин ҷо
+            # барқарор мешуд (ниг. ``public_services.unit_price_visible_q``).
             starting_price=Min(
                 "units__final_price",
                 filter=Q(
                     units__status=Unit.Status.AVAILABLE,
                     units__deleted_at__isnull=True,
                     units__final_price__isnull=False,
-                ),
+                )
+                & public_services.unit_price_visible_q("units__"),
             ),
         )
     )
@@ -618,7 +622,13 @@ def _project_cards(projects: list[Project], company, locale: str = "tg") -> list
             starting_price = (
                 public_profile.starting_price_override
                 if public_profile.starting_price_override is not None
-                else public_units.aggregate(value=Min("final_price"))["value"]
+                # ЯГОН гейт ин ҷо набуд: ``Min("final_price")``-и ХОМ нархи
+                # квартираи ``show_price=False``-ро мебаровард. Агар дар лоиҳа
+                # ЯГОНА квартираи дастраси нархпинҳон бошад, ``starting_price``
+                # айнан нархи ӯ мешуд.
+                else public_units.filter(public_services.unit_price_visible_q()).aggregate(
+                    value=Min("final_price")
+                )["value"]
             )
         else:
             available_count = int(getattr(project, "available_count", 0) or 0)

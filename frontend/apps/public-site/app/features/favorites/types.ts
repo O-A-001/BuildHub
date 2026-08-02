@@ -2,16 +2,20 @@
 //
 // ЧАРО ЭЪЛОНИ АЛОҲИДА, НА ВОРИДОТИ `../apartments/types`:
 //
-//   1. `app/features/apartments/types.ts` шакли ДИГАРЕ эълон мекунад
-//      (`public_slug`, `unit_number`, `floor_label`, `features: string[]`),
-//      ки бо ҷавоби ВОҚЕИИ backend мувофиқ намеояд. Ҷавоби ҳақиқии
-//      `GET /api/public/v1/apartments/` (санҷида шуд, `CARD_FIELDS`-и
-//      `apps/properties/public_catalog.py`) майдонҳои `slug`, `number`,
-//      `floor: {identifier,label,number}`, `features: {code,name,...}[]`
-//      дорад. Гузориш дар `issues` рафт; ин ҷо шакли ВОҚЕӢ эълон мешавад, то
-//      муқоиса қиматҳои дурустро нишон диҳад, на `undefined`.
+//   1. Ин ҷо ғайр аз тип МУҲОФИЗОНИ ИҶРОӢ низ ҳастанд (`parseApartmentCard`).
+//      Дилхоҳҳо кортро аз ҷавоби API мегиранд ва бо slug-и нигоҳдошташуда
+//      мутобиқ мекунанд; шакли ғайричашмдошт бояд ХОМӮШОНА партофта шавад, на
+//      ҳамчун `undefined` дар DOM намоён гардад. Дар `features/apartments`
+//      чунин қабат лозим нест — он ҷо танҳо тип аст.
 //   2. `@buildhub/types` дар public-site МАМНӮЪ аст (тести меъмории
 //      `noDashboardImport`).
+//
+// ЭЗОҲИ ТАЪРИХӢ: пештар ин ҷо навишта шуда буд, ки `../apartments/types` шакли
+// НОДУРУСТ (`public_slug`, `unit_number`, `floor_label`) эълон мекунад. Он
+// даъво дигар дуруст НЕСТ: ҳам `features/apartments/types.ts` ва ҳам
+// `packages/types/src/public-apartments.ts` акнун ба `CARD_FIELDS`-и воқеӣ
+// баробаранд ва тести drift-и `lib/__tests__/apartmentQueryContract.test.ts`
+// онро бо худи serializer-и backend месанҷад.
 //
 // Ҳар қимати пулӣ/масоҳатӣ сатри Decimal аст (§4-и қарордоди 4.5) — ҳеҷ гоҳ
 // `number`, то дақиқии Decimal нашиканад.

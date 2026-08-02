@@ -124,7 +124,13 @@ export default async function ApartmentDetailPage({ params, searchParams }: Page
   }
 
   const detail = result.data;
-  if (detail.slug.toLowerCase() !== route.slug.toLowerCase()) {
+  // *** ЧАРО МУҚОИСАИ ДАҚИҚ, НА `toLowerCase()` ***
+  // Ҷустуҷӯи backend `__iexact` аст, бинобар ин `/apartments/APT-101` ҳамон
+  // объектро меёбад ва бо муқоисаи ба ҳарфи хурд овардашуда «каноникӣ»
+  // ҳисоб мешуд — саҳифа 200-и ДУБЛИКАТ медод, на 308. Барои crawler ин ду
+  // URL-и мустақил бо мазмуни якхела аст. Ҳамон қоидае, ки барои лоиҳа,
+  // бино ва мазмуни CMS ҷорӣ шуд.
+  if (detail.slug !== route.slug) {
     const target = `${context.prefix}/${locale}/apartments/${detail.slug}`;
     permanentRedirect(previewToken ? `${target}?preview_token=${previewToken}` : target);
   }

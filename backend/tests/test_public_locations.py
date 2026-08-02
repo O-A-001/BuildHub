@@ -149,6 +149,20 @@ def place(project, *, lat="38.575000", lng="68.790000"):
     return project
 
 
+def make_public_office(company, *, name="Дафтари марказӣ", title=None, **kwargs):
+    """Офиси НАШРШУДАи Phase 4.13.
+
+    Ҳамон ёридиҳандаҳои ``tests/test_public_offices_api`` истифода мешаванд —
+    ду сарҳади оммавӣ бояд аз ЯК роҳи сохтани офис санҷида шаванд, вагарна
+    тестҳо метавонанд розӣ бошанд, дар ҳоле ки endpoint-ҳо мухолифанд.
+    """
+    from tests.test_public_offices_api import add_translations, make_office, publish
+
+    office = make_office(company, name=name, **kwargs)
+    add_translations(office, title=title or name)
+    return publish(office)
+
+
 @pytest.fixture
 def tenant(make_company):
     """Tenant-и нашршуда бо як лоиҳаи дорои координат."""
@@ -369,13 +383,31 @@ class TestVisibilityRules:
         assert len(data["offices"]) == 1
 
     def test_office_absent_without_coordinates(self, api, alpha):
+        """Офиси БЕ координати оммавӣ маркер надорад — ҳарду манбаъ.
+
+        Пеш аз ин ин тест танҳо як манбаъро мешинохт — нуқтаи
+        ``PublicSiteSettings.map_lat/map_lng``. Ҳоло маркерҳо аз модели
+        Phase 4.13 меоянд, бинобар ин ҳамон маънои дуруст ба ҲАРДУ манбаъ
+        санҷида мешавад: сатри 4.13 бе координат низ маркер намедиҳад, ва
+        танҳо пас аз он нуқтаи кӯҳнаи сайт fallback мешавад.
+        """
         site = alpha["site"]
         site.map_lat = None
         site.map_lng = None
         site.save(update_fields=["map_lat", "map_lng"])
+        office = make_public_office(alpha["company"], latitude=None, longitude=None, show_map=False)
         data = api.get(LOCATIONS, HTTP_HOST=alpha["host"]).data
         assert data["offices"] == []
         assert len(data["projects"]) == 1
+
+        # ... ва ҳамон офис БО координат маркер мегирад.
+        office.latitude = Decimal("38.510000")
+        office.longitude = Decimal("68.710000")
+        office.show_map = True
+        office.save(update_fields=["latitude", "longitude", "show_map"])
+        cache.clear()
+        refreshed = api.get(LOCATIONS, HTTP_HOST=alpha["host"]).data
+        assert [row["lat"] for row in refreshed["offices"]] == [38.51]
 
 
 # --- матн, нарх ва шумора ----------------------------------------------------
@@ -536,6 +568,129 @@ class TestNavigationLinks:
         assert data["center"] is None
 
 
+# --- офисҳои Phase 4.13 ------------------------------------------------------
+
+
+@pytest_urls
+class TestOfficeMarkers:
+    """``/locations/`` ва ``/offices/`` бояд ЯК ҳақиқатро гӯянд.
+
+    Пеш аз ин ``_office_markers`` манбаи ягонаашро дар
+    ``PublicSiteSettings.map_lat/map_lng`` дошт ва ҳеҷ импорт аз
+    ``models_office``/``services_office`` надошт: ``/offices/`` ду офис медод,
+    вале ``/locations/`` ``offices: []`` — ду endpoint-и оммавӣ дар бораи
+    ҳамон маълумот ҷавоби мухолиф медоданд.
+    """
+
+    def test_published_office_replaces_the_legacy_site_pin(self, api, alpha):
+        office = make_public_office(
+            alpha["company"],
+            title="Дафтари марказӣ",
+            latitude=Decimal("38.512345"),
+            longitude=Decimal("68.712345"),
+        )
+        data = api.get(LOCATIONS, HTTP_HOST=alpha["host"]).data
+        assert data["counts"]["offices"] == 1
+        marker = data["offices"][0]
+        assert marker["key"] == f"office:{office.public_id}"
+        assert marker["lat"] == 38.512345
+        assert marker["lng"] == 68.712345
+        # Нуқтаи кӯҳнаи сайт дигар маркери такрорӣ намесозад.
+        assert marker["key"] != "office:head"
+
+    def test_markers_agree_with_the_offices_endpoint(self, alpha):
+        from apps.public_site import services_office
+
+        for index in range(2):
+            make_public_office(
+                alpha["company"],
+                name=f"Офиси {index}",
+                title=f"Офиси {index}",
+                latitude=Decimal(f"38.5{index}0000"),
+                longitude=Decimal(f"68.7{index}0000"),
+                is_primary=index == 0,
+            )
+        locations = views_locations.build_locations_payload(alpha["company"], alpha["site"], "tg")
+        offices = services_office.build_offices_payload(alpha["company"], alpha["site"], "tg")
+        assert [row["key"] for row in locations["offices"]] == [
+            row["key"] for row in offices["results"]
+        ]
+        assert [row["title"] for row in locations["offices"]] == [
+            row["title"] for row in offices["results"]
+        ]
+        assert locations["counts"]["offices"] == offices["count"] == 2
+
+    def test_show_map_false_removes_the_marker_but_keeps_the_office(self, alpha):
+        from apps.public_site import services_office
+
+        make_public_office(alpha["company"], show_map=False)
+        locations = views_locations.build_locations_payload(alpha["company"], alpha["site"], "tg")
+        offices = services_office.build_offices_payload(alpha["company"], alpha["site"], "tg")
+        # Офис ҳаст, вале координати оммавӣ надорад -> ҳеҷ маркер, ва нуқтаи
+        # кӯҳнаи сайт ҳам барнамегардад (соҳиб харитаро ҚАСДАН хомӯш кардааст).
+        assert offices["count"] == 1
+        assert locations["offices"] == []
+        assert locations["counts"]["offices"] == 0
+
+    def test_hidden_phones_never_reach_the_map(self, api, alpha):
+        make_public_office(
+            alpha["company"],
+            phones=["+992 44 600 61 61"],
+            emails=["secret@example.tj"],
+            show_phones=False,
+            show_emails=False,
+        )
+        response = api.get(LOCATIONS, HTTP_HOST=alpha["host"])
+        marker = response.data["offices"][0]
+        assert marker["phone"] is None
+        assert marker["email"] is None
+        assert "600 61 61" not in response.content.decode()
+        assert "secret@example.tj" not in response.content.decode()
+
+    def test_unpublished_office_falls_back_to_the_site_pin(self, api, alpha):
+        from apps.public_site import services_office
+
+        office = make_public_office(alpha["company"])
+        office.refresh_from_db()
+        services_office.unpublish_office(office)
+        cache.clear()
+        data = api.get(LOCATIONS, HTTP_HOST=alpha["host"]).data
+        assert [row["key"] for row in data["offices"]] == ["office:head"]
+
+    def test_office_title_comes_from_published_snapshot(self, api, alpha):
+        from apps.public_site.models_office import PublicOfficeTranslation
+
+        office = make_public_office(alpha["company"], title="Дафтари марказӣ")
+        PublicOfficeTranslation.objects.filter(office=office, locale="tg").update(
+            title="Матни ҳанӯз нанашршуда"
+        )
+        cache.clear()
+        response = api.get(LOCATIONS, HTTP_HOST=alpha["host"])
+        assert response.data["offices"][0]["title"] == "Дафтари марказӣ [tg]"
+        assert "Матни ҳанӯз нанашршуда" not in response.content.decode()
+
+    def test_other_tenant_office_is_invisible(self, api, tenant):
+        alpha_env = tenant(name="Alpha", slug="alpha", code="P1")
+        beta_env = tenant(name="Beta", slug="beta", code="P2")
+        make_public_office(
+            beta_env["company"],
+            title="Офиси Бета",
+            latitude=Decimal("40.000000"),
+            longitude=Decimal("70.000000"),
+        )
+        response = api.get(LOCATIONS, HTTP_HOST=alpha_env["host"])
+        assert [row["key"] for row in response.data["offices"]] == ["office:head"]
+        assert "Офиси Бета" not in response.content.decode()
+
+    def test_office_marker_keys_match_the_contract(self, api, alpha):
+        make_public_office(alpha["company"])
+        marker = api.get(LOCATIONS, HTTP_HOST=alpha["host"]).data["offices"][0]
+        assert set(marker) == OFFICE_MARKER_KEYS
+        for key, value in walk(marker):
+            assert key not in FORBIDDEN_KEYS, key
+            assert str(value) != str(alpha["company"].pk)
+
+
 # --- изолятсияи tenant --------------------------------------------------------
 
 
@@ -567,6 +722,10 @@ class TestIsolation:
 @pytest_urls
 class TestCacheAndQueries:
     def test_marker_query_count_is_constant(self, alpha, tenant):
+        # Буҷет 2 query аст, на 1: як барои маркерҳои лоиҳа ва як барои
+        # офисҳои Phase 4.13 (матни офис аз ``published_snapshot`` меояд,
+        # бинобар ин ҷадвали тарҷумаҳо хонда намешавад). Маънои тест ҳамон
+        # мемонад — шумораи query аз шумораи объектҳо ВОБАСТА НЕСТ.
         with CaptureQueriesContext(connection) as small:
             payload_of(alpha)
         assert payload_of(alpha)["counts"]["projects"] == 1
@@ -577,7 +736,25 @@ class TestCacheAndQueries:
         with CaptureQueriesContext(connection) as large:
             data = views_locations.build_locations_payload(alpha["company"], alpha["site"], "tg")
         assert data["counts"]["projects"] == 4
-        assert len(large) == len(small) == 1
+        assert len(large) == len(small) == 2
+
+    def test_office_marker_query_count_is_constant(self, alpha):
+        """Офисҳои 4.13 низ N+1 намедиҳанд — ҳамон 2 query барои 3 офис."""
+        from tests.test_public_offices_api import add_translations, make_office, publish
+
+        for index in range(3):
+            office = make_office(
+                alpha["company"],
+                name=f"Офиси {index}",
+                latitude=Decimal(f"38.5{index}0000"),
+                longitude=Decimal(f"68.7{index}0000"),
+                is_primary=index == 0,
+            )
+            publish(add_translations(office, title=f"Офиси {index}"))
+        with CaptureQueriesContext(connection) as ctx:
+            data = views_locations.build_locations_payload(alpha["company"], alpha["site"], "tg")
+        assert data["counts"]["offices"] == 3
+        assert len(ctx) == 2
 
     def test_second_call_is_served_from_cache(self, alpha):
         views_locations.locations_payload(alpha["company"], alpha["site"], "tg")

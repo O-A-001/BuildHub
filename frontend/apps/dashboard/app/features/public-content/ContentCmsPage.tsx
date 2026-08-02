@@ -327,6 +327,12 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
       <section style={panel}>
         {loading ? (
           <p role="status">{t("common.loading")}</p>
+        ) : pages.length === 0 && error !== null ? (
+          // Ҳолати «холӣ» ҳангоми ХАТО дурӯғ мебуд: «ҳанӯз ҳеҷ чиз нест» ба
+          // муҳаррир мегӯяд, ки мазмун вуҷуд надорад, ҳол он ки он танҳо бор
+          // НАШУД — ва муҳаррир метавонист нусхаи дуюми ҳамон хабарро созад.
+          // Худи хато дар боло бо `role="alert"` истодааст.
+          null
         ) : pages.length === 0 ? (
           <div>
             <h2 style={{ marginTop: 0 }}>{t("publicContent.empty.title")}</h2>
@@ -437,7 +443,11 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
         <p style={{ marginTop: 16 }}>
           <button
             type="button"
-            disabled={!canManage || busy}
+            // `api === null` = adapter умуман васл нашудааст. Бе ин шарт
+            // муҳаррир метавонист муҳаррирро кушояд, ҳамаи майдонҳоро пур
+            // кунад ва «Сабт»-ро занад — `save()` ХОМӮШОНА бармегашт ва кор
+            // гум мешуд. Хатои вазъият аллакай дар боло нишон дода шудааст.
+            disabled={!canManage || busy || api === null}
             onClick={() => setEditor(editorFrom(null, type))}
           >
             {t("publicContent.action.create")}

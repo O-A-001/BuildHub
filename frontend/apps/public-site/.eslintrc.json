@@ -1,0 +1,62 @@
+{
+  // Конфиги ESLint-и сайти оммавӣ.
+  //
+  // *** ЧАРО ИН ФАЙЛ ЛОЗИМ АСТ ***
+  // То Phase 4-и ниҳоӣ `apps/public-site` — ТАМОМИ frontend-и оммавӣ — ҳеҷ
+  // гейти lint надошт: `.eslintrc*` набуд, `package.json` script-и `lint`
+  // надошт, ва `ci.yml` танҳо `@buildhub/dashboard`-ро lint мекард. Натиҷа:
+  // хатои воқеии `@next/next/no-assign-module-variable` дар
+  // `app/features/map/LocationsExplorer.tsx` моҳҳо дар шоха монд — ҳамон код
+  // дар dashboard CI-ро фавран сурх мекард.
+  //
+  // "root": true — конфиги dashboard/решаи monorepo ба ин ҷо намерасад ва
+  // баръакс; ҳар app гейти мустақили худро дорад.
+  "root": true,
+
+  // `next/typescript` (= plugin:@typescript-eslint/recommended) дидаю дониста
+  // илова шудааст ва аз конфиги dashboard зиёдтар аст:
+  //   * бе он `@typescript-eslint` умуман бор намешавад ва ҳар
+  //     `// eslint-disable-next-line @typescript-eslint/...` ба хатои
+  //     «Definition for rule ... was not found» табдил меёфт;
+  //   * `no-unused-vars`/`no-explicit-any` маҳз он чизест, ки дар коди
+  //     сервер-компонентҳои оммавӣ бетаваҷҷуҳ мемонад.
+  "extends": ["next/core-web-vitals", "next/typescript"],
+
+  "rules": {
+    // ҚАРОРИ МЕЪМОРӢ, на сустӣ — ягона қоидае, ки хомӯш карда шудааст.
+    //
+    // Ҳамаи расмҳои сайти оммавӣ URL-и имзошудаи ORIGIN-НИСБӢ доранд
+    // (`/storage/...`, ниг. commit 0042975: расмҳо маҳз аз origin-и саҳифа
+    // хизмат мешаванд, вагарна CSP онҳоро мебандад). `next/image` ин ҷо
+    // корношоям аст:
+    //   * хости tenant динамикист (`<slug>.<domain>`), бинобар ин
+    //     `images.remotePatterns` дар вақти build умуман сохта намешавад;
+    //   * optimizer-и `/_next/image` дар режими path-prefix (`/c/<slug>/`)
+    //     ба origin-и dashboard мерасад, на ба frontend-и оммавӣ.
+    // Яъне 25 огоҳии `no-img-element` ҳама false positive-и меъмориянд.
+    //
+    // ЭЗОҲ: пеш аз ин ҳамон қоида дар файлҳои алоҳида бо
+    // `// eslint-disable-next-line` пахш мешуд (ContentCard, ContentArticle) —
+    // яъне қарор аллакай гирифта шуда буд, вале пароканда ва беҳуҷҷат. Ин ҷо
+    // он ЯК ҷо ва бо асос ҷамъ шудааст. Ҳамаи қоидаҳои дигар — аз ҷумла
+    // `jsx-a11y/alt-text` — фаъол мемонанд, бинобар ин `<img>`-и бе `alt`
+    // ҳамон тавр гейтро мешиканад.
+    //
+    // Агар рӯзе optimizer барои tenant-ҳо танзим шавад — ин сатр нест шавад.
+    "@next/next/no-img-element": "off"
+  },
+
+  "overrides": [
+    {
+      // `next.config.js` модули CommonJS аст: Node онро ПЕШ аз ҳар bundler
+      // мехонад, бинобар ин `require()` дар он ягона роҳ аст, на бетаваҷҷуҳӣ.
+      // Файл дидаю дониста дар доираи lint мемонад — маҳз дар он
+      // `assetPrefix`/`outputFileTracingRoot` ҳастанд, ки як бор саҳифаи
+      // оммавиро бе асет монда буданд.
+      "files": ["next.config.js"],
+      "rules": { "@typescript-eslint/no-require-imports": "off" }
+    }
+  ],
+
+  "ignorePatterns": [".next/", "node_modules/", "next-env.d.ts", "*.tsbuildinfo"]
+}

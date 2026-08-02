@@ -8,8 +8,6 @@ import { describe, expect, it } from "vitest";
 
 import { FloorPlan } from "../FloorPlan";
 
-const t = (key: string): string => translate("tg", key);
-
 const PLAN = {
   url: "https://cdn.example.test/plan.png",
   alt: "Нақшаи хона",

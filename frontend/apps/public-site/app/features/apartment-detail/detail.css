@@ -251,6 +251,27 @@
   margin: 0;
 }
 
+/* --- дархости банд ---
+ *
+ * Худи форма услуби `../inquiry/inquiry.css`-ро дорад ва онро ҳамон компонент
+ * ворид мекунад; ин ҷо ТАНҲО ҷойгиршавии бахш танзим мешавад — такрори услуби
+ * майдонҳо ду манбаи ҳақиқат месохт.
+ */
+.apd-reservation-actions {
+  margin-block: 1rem 0;
+}
+
+.apd-reservation-form {
+  margin-block-start: 1rem;
+}
+
+/* Ҳудуди фокуси ғафс: блок `tabIndex={-1}` дорад ва пас аз кушодани форма
+   фокус мегирад — бе аломати намоён корбар ҷои худро гум мекард. */
+.apd-reservation-form:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
 /* --- монандҳо --- */
 .apd-similar-grid {
   display: grid;

@@ -1158,10 +1158,15 @@ test.describe("Phase 4.4 — биноҳои оммавӣ ва ошёнаҳо", (
     publicSite,
   }) => {
     const state = await ensurePublicBuilding(publicSite.request, publicSite);
-    test.skip(
-      state.fallbackFloor.floor === state.plannedFloor.floor,
-      "Demo project танҳо як ошёна дорад",
-    );
+    // Фикстураи `ensurePublicBuilding` ошёнаҳои 1 ва 2-ро ХУДАШ месозад,
+    // бинобар ин шарти пештараи `test.skip` коди МУРДА буд: он ҳеҷ гоҳ оташ
+    // намегирифт, вале агар фикстура вайрон мешуд, сенария хомӯшона
+    // мегузашт ва ҳеҷ гейт инро намедид. Ҳоло вайроншавии кафолат FAIL
+    // медиҳад, на skip.
+    expect(
+      state.fallbackFloor.floor,
+      "фикстура бояд ду ошёнаи ҷудогона диҳад",
+    ).not.toBe(state.plannedFloor.floor);
     await page.goto(
       `${publicSite.origin}/tg/projects/${state.project.public_slug}/buildings/` +
         `${state.profile.public_slug}/floors/${state.fallbackFloor.public_identifier}`,

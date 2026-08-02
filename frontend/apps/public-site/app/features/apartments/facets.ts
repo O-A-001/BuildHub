@@ -74,10 +74,27 @@ export function apartmentOrientationLabel(
   return enumLabel(t, "orientation", code);
 }
 
-// ЭЗОҲ: барои `view_types` барчасп сохта НАМЕШАВАД. Namespace-и
-// `public.apartments.view.*` аллакай ба намуди НАМОИШ (тӯр/рӯйхат) тааллуқ
-// дорад ва истифодаи он барои «манзара аз тиреза» ду маънои гуногунро ба як
-// калид мебаст. Ин facet дар UI ҳанӯз нишон дода намешавад.
+/**
+ * Барчаспи манзара аз тиреза (`view_type`).
+ *
+ * ЛУҒАТИ МАҲАЛЛӢ НЕСТ — ҳамон сабабе, ки дар эзоҳи поён: namespace-и
+ * `public.apartments.view.*` аллакай ба намуди НАМОИШ (тӯр/рӯйхат) тааллуқ
+ * дорад ва истифодаи он барои «манзара аз тиреза» ду маънои гуногунро ба як
+ * калид мебаст. Бинобар ин манбаи ЯГОНА барчаспи backend аст
+ * (`public_catalog.PUBLIC_VIEW_TYPE_LABELS`), ва агар он набошад, худи код
+ * бармегардад — беҳтар аз калиди нодуруст.
+ *
+ * КАМБУДИИ БАСТАШУДА: саҳифаи тафсилот `detail.view_type`-и ХОМро дар ҳамон
+ * `<dl>` render мекард, ду сатр поёнтар аз `finishing`/`orientation`, ки
+ * аллакай барчасп гирифта буданд.
+ */
+export function apartmentViewTypeLabel(code: string, backendLabel?: string | null): string {
+  const provided = (backendLabel ?? "").trim();
+  return provided !== "" ? provided : code;
+}
+
+// ЭЗОҲ: барои facet-и `view_types` (филтри каталог) барчасп сохта НАМЕШАВАД —
+// ин facet дар UI ҳанӯз нишон дода намешавад.
 
 // --- Рӯйхатҳои вариантҳо ------------------------------------------------------
 

@@ -1,8 +1,11 @@
 // Типҳои Phase 4.5 — Public Apartment Catalog (`/api/public/v1/apartments/`).
 //
-// Сарчашмаи ҳақиқат: `implementation-reports/phase-4/PHASE_4_5_CONTRACT_TJ.md`
-// (§3 — mapping-и ҳолат, §4 — сиёсати нарх, §6 — query params, sort allowlist,
-// pagination ва шакли ҷавоб).
+// ҚОИДАҲО (чаро ҳар майдон чунин аст):
+// `implementation-reports/phase-4/PHASE_4_5_CONTRACT_TJ.md` — §3 mapping-и
+// ҳолат, §4 сиёсати нарх, §6 query params, sort allowlist ва pagination.
+//
+// ШАКЛ (кадом калид воқеан меояд): ҳамеша BACKEND — ниг. блоки
+// «КАМБУДИИ БАСТАШУДА» дар поён.
 //
 // ҚОИДАҲО:
 //   * Пул ва масоҳат ҳамеша `DecimalString`-и сатрӣ мебошанд — ҳеҷ гоҳ `number`
@@ -19,6 +22,29 @@
 // дар худ такрор мекунад. Дурустии такрор бо тести drift-и
 // `apps/public-site/lib/__tests__/apartmentQueryContract.test.ts` дар CI
 // нигоҳ дошта мешавад — он ҳамин файлро мехонад ва рӯйхатҳоро муқоиса мекунад.
+//
+// *** КАМБУДИИ БАСТАШУДА (шакли ҶАВОБ) ***
+// Пештар ин файл шакли ҷавобро бо номҳои майдоне эълон мекард, ки API ҲЕҶ ГОҲ
+// намегардонад: `public_slug`, `unit_number`, `floor_number`, `unit_type_*`,
+// `ApartmentParentRef.public_id/detail_path`, `ApartmentFeatureRef.title` ва
+// `filters.rooms: number[]`. Ҳамаи онҳо аз тахмин сохта шуда буданд, на аз
+// serializer. Азбаски файл бо `export *` ба тамоми monorepo меравад, ҳар
+// истеъмолкунандаи нав `undefined`-и БЕ огоҳии компилятор мегирифт.
+//
+// САРЧАШМАИ ҲАҚИҚАТ — BACKEND, ва маҳз ин ду ҷой:
+//   * корт    -> `apps/properties/public_catalog.CARD_FIELDS` +
+//                `public_serializers.PublicApartmentCatalogCardSerializer`
+//   * филтрҳо -> `public_serializers.PublicApartmentFiltersSerializer`
+//                (echo-и филтрҳои ТАТБИҚШУДА, на вариантҳо)
+//   * вариант -> `public_serializers.PublicApartmentFilterOptionsSerializer`
+//
+// ФАРҚИ ДУ ШАКЛИ ФИЛТР — қасдан ду навъи ҷудогона:
+//   `ApartmentFilterState`  — ҳолати КЛИЕНТӢ, ҳамон чизе, ки дар URL сериализатсия
+//                             мешавад (`rooms: number[]`, `project: string[]`);
+//   `ApartmentAppliedFilters` — ЭХОи backend дар `response.filters`, ки шакли
+//                             каноникии дигар дорад (`rooms: string[]`,
+//                             `project: string`). Омехта кардани онҳо акнун
+//                             хатои компилятсия медиҳад.
 
 import type {
   DecimalString,
@@ -155,57 +181,61 @@ export type ApartmentQuery = ApartmentFilterState & {
 
 // --- натиҷаи каталог ----------------------------------------------------------
 
-/** Истинод ба волидайни оммавӣ (лоиҳа/бино/ошёна). */
+/**
+ * Истинод ба волидайни оммавӣ (лоиҳа ё бино) дар КОРТ.
+ *
+ * ТАНҲО `slug` ва `title`: `PublicApartmentParentSerializer` ду майдон дорад
+ * ва бас. Роҳи саҳифаи волид дар корт НЕСТ — истеъмолкунанда онро аз `slug`
+ * месозад. `public_id`-и волид ба сарҳади оммавӣ умуман намебарояд.
+ */
 export interface ApartmentParentRef {
-  public_id: UUID;
   slug: string;
   title: string;
-  detail_path: string;
 }
 
-/** Феатураи оммавии квартира (танҳо `is_filterable` ва нашршуда). */
+/**
+ * Ошёнаи корт — ОБЪЕКТ, на рақам (`PublicApartmentFloorSerializer`).
+ *
+ * `null` вақте `show_floor=false` ё объект умуман ошёна надорад (гараж/анбор).
+ */
+export interface ApartmentFloorRef {
+  identifier: string;
+  label: string;
+  number: number;
+}
+
+/**
+ * Феатураи оммавии квартира (`PublicApartmentFeatureSerializer`).
+ *
+ * Номи майдон `name` аст, на `title`. Барои `value_type === "boolean"` қимат
+ * сатри ХОЛИСТ — худи мавҷудияти сатр маънои «ҳа»-ро дорад; барои навъҳои
+ * дигар қимат ҳамчун сатр меояд (дар JSON ҳеҷ гоҳ float).
+ */
 export interface ApartmentFeatureRef {
   code: string;
-  title: string;
+  name: string;
+  value_type: string;
   value: string;
 }
 
 /**
- * Як сатри каталог.
+ * Як сатри каталог — АЙНАН `public_catalog.CARD_FIELDS`.
  *
  * `null` дар ҳама ҷо маънои «нашр нашудааст ё пинҳон карда шудааст»-ро дорад
- * (парчамҳои `show_*`-и `UnitPublicProfile`), на «нест».
+ * (парчамҳои `show_*`-и `UnitPublicProfile`), на «нест», ва сабаби пинҳонӣ ба
+ * берун намебарояд.
  */
 export interface ApartmentCatalogItem {
   public_id: UUID;
-  public_slug: string;
+  /** Slug-и ОММАВӢ. Калид `slug` аст — `public_slug` танҳо номи модели дохилист. */
+  slug: string;
   title: string;
   short_description: string;
 
-  /** `show_unit_number=false` -> `null`. */
-  unit_number: string | null;
+  /** Рақами квартира; `show_unit_number=false` -> `null`. */
+  number: string | null;
   /** `show_status=false` -> `null`. */
   status: PublicApartmentStatus | null;
-
-  rooms: number | null;
-  bedrooms: number | null;
-  bathrooms: number | null;
-
-  /** `show_area=false` -> ҳамаи масоҳатҳо `null`. */
-  total_area: DecimalString | null;
-  living_area: DecimalString | null;
-  kitchen_area: DecimalString | null;
-
-  /** `show_floor=false` -> `null`. */
-  floor_number: number | null;
-
-  unit_type_code: string | null;
-  unit_type_category: UnitTypeCategory | null;
-  unit_type_title: string;
-
-  finishing: FinishingType | null;
-  /** CharField-и озоди backend — луғат fallback ба қимати хом дорад. */
-  orientation: string;
 
   /** `show_price=false` -> `null` (ниг. `price_display`). */
   price: DecimalString | null;
@@ -215,11 +245,47 @@ export interface ApartmentCatalogItem {
   /** Калиди i18n ё `null`, агар нарх воқеан нишон дода шавад. */
   price_display: ApartmentPriceDisplayKey | null;
 
+  rooms: number;
+  bedrooms: number;
+  bathrooms: number;
+  balconies: number;
+
+  /** `show_area=false` -> ҳамаи масоҳатҳо `null`. */
+  total_area: DecimalString | null;
+  living_area: DecimalString | null;
+  kitchen_area: DecimalString | null;
+  /** Баландии шифт бо метр (сатри Decimal, на масоҳат). */
+  ceiling_height: DecimalString | null;
+
+  /** `show_floor=false` -> `null`. */
+  floor: ApartmentFloorRef | null;
   /** `show_project=false` -> `null`. */
   project: ApartmentParentRef | null;
   /** `show_building=false` -> `null`. */
   building: ApartmentParentRef | null;
-  floor: ApartmentParentRef | null;
+
+  /** Номи навъи объект (аллакай локализатсияшуда) ё сатри холӣ. */
+  unit_type: string;
+  /** Категорияи навъ — коди ХОМ; сатри холӣ вақте навъ таъин нашудааст. */
+  category: UnitTypeCategory | "";
+
+  /** Коди ХОМи ороиш — барои филтр ва `data-*`, ҲЕҶ ГОҲ барои чашми меҳмон. */
+  finishing: FinishingType | "";
+  /** Барчаспи локализатсияшуда ё `null` (он гоҳ луғати frontend кор мекунад). */
+  finishing_label: string | null;
+  /** CharField-и озоди backend — коди ХОМ. */
+  orientation: string;
+  /** Барчаспи локализатсияшудаи самт ё `null` (ҳамон қоидаи `finishing_label`). */
+  orientation_label: string | null;
+  view_type: string;
+
+  is_furnished: boolean;
+  is_corner: boolean;
+  is_duplex: boolean;
+  is_accessible: boolean;
+  is_featured: boolean;
+
+  available_from: ISODate | null;
 
   /** `show_features=false` -> массиви холӣ. */
   features: ApartmentFeatureRef[];
@@ -227,9 +293,35 @@ export interface ApartmentCatalogItem {
   image: string | null;
   image_alt: string;
   floor_plan: string | null;
-  is_featured: boolean;
-  available_from: ISODate | null;
   detail_path: string;
+}
+
+/**
+ * Echo-и филтрҳои ТАТБИҚШУДА (`PublicApartmentFiltersSerializer`).
+ *
+ * Ин ҳолати клиентӣ НЕСТ ва вариантҳои филтр низ НЕСТ: ин маҳз он чизест, ки
+ * backend аз дархост қабул кард, дар шакли каноникӣ. Фарқи муҳим аз
+ * `ApartmentFilterState`: `project`/`building`/`floor` як САТРанд (на массив)
+ * ва `rooms`/`bedrooms` массиви САТРанд (на адад) — `ListField(child=CharField())`.
+ */
+export interface ApartmentAppliedFilters {
+  search: string;
+  project: string;
+  building: string;
+  floor: string;
+  unit_type: string[];
+  rooms: string[];
+  bedrooms: string[];
+  min_area: DecimalString | null;
+  max_area: DecimalString | null;
+  min_price: DecimalString | null;
+  max_price: DecimalString | null;
+  currency: string;
+  status: string[];
+  finishing: string[];
+  orientation: string[];
+  features: string[];
+  available_from: ISODate | null;
 }
 
 /** Ҷавоби `GET /api/public/v1/apartments/` (қарордод §6). */
@@ -242,57 +334,108 @@ export interface ApartmentCatalogResponse {
   previous: string | null;
   results: ApartmentCatalogItem[];
   /** Echo-и НОРМАЛИЗАТСИЯШУДАи филтрҳои воқеан татбиқшуда. */
-  filters: ApartmentFilterState;
+  filters: ApartmentAppliedFilters;
   sort: ApartmentSort;
   view: ApartmentView;
 }
 
 // --- метадодаи филтрҳо --------------------------------------------------------
+//
+// Backend ҲЕҶ БАРЧАСП барои `statuses`/`finishing`/`orientations`/`view_types`
+// намедиҳад — танҳо коди ХОМ ва шумора. Барчаспро истеъмолкунанда аз луғати
+// `public.apartments.*` мегирад, бинобар ин `label` дар ин типҳо НЕСТ: майдони
+// эълоншуда, вале ҳеҷ гоҳ фиристодашуда маҳз ҳамон камбудие буд, ки ин файл
+// пештар дошт.
 
-/** Як варианти филтр бо шумораи объектҳо. */
-export interface ApartmentFacet<TValue extends string | number> {
-  value: TValue;
+/** Варианти оддӣ: коди хом + шумора (`PublicApartmentOptionSerializer`). */
+export interface ApartmentValueOption {
+  value: string;
+  count: number;
+}
+
+/** Варианти ададӣ (ҳуҷраҳо/хобгоҳҳо) — `value` МАҲЗ адад аст. */
+export interface ApartmentNumberOption {
+  value: number;
+  count: number;
+}
+
+export interface ApartmentProjectOption {
+  slug: string;
+  title: string;
+  count: number;
+}
+
+/** Бино бо истиноди БОЗГАШТ ба лоиҳа (рӯйхат ҲАМВОР аст, на лона). */
+export interface ApartmentBuildingOption {
+  slug: string;
+  /** `slug`-и лоиҳаи волид; сатри холӣ вақте лоиҳа пинҳон аст. */
+  project: string;
+  title: string;
+  count: number;
+}
+
+/** Ошёна бо истиноди БОЗГАШТ ба бино (рӯйхат ҲАМВОР аст). */
+export interface ApartmentFloorOption {
+  identifier: string;
+  /** `slug`-и бинои волид. */
+  building: string;
+  number: number;
   label: string;
   count: number;
 }
 
-/** Варианти ба волидайн вобаста (бино -> лоиҳа, ошёна -> бино). */
-export interface ApartmentScopedFacet extends ApartmentFacet<string> {
-  parent: string | null;
+export interface ApartmentUnitTypeOption {
+  code: string;
+  name: string;
+  category: string;
+  count: number;
 }
 
-/** Ҳудуди ададии филтр; `null` — маълумот нест. */
-export interface ApartmentRange {
+export interface ApartmentFeatureOption {
+  code: string;
+  name: string;
+  value_type: string;
+  count: number;
+}
+
+/** Ҳудуди масоҳат; `null` — маълумот нест. */
+export interface ApartmentAreaBounds {
   min: DecimalString | null;
   max: DecimalString | null;
 }
 
-/** Ҳудуди нарх барои ЯК валюта — табдили валюта ҳеҷ гоҳ намешавад (§4). */
-export interface ApartmentCurrencyRange extends ApartmentRange {
-  currency: string;
+/**
+ * Ҳудуди нарх — ЯК блок бо рӯйхати валютаҳо.
+ *
+ * Табдили валюта ҲЕҶ ГОҲ намешавад (§4): агар tenant зиёда аз як валюта дошта
+ * бошад, `currency_required` рост мешавад ва филтри нарх бе `currency` қабул
+ * намегардад.
+ */
+export interface ApartmentPriceBounds {
+  min: DecimalString | null;
+  max: DecimalString | null;
+  currencies: string[];
+  currency_required: boolean;
 }
 
 /** Ҷавоби `GET /api/public/v1/apartments/filter-options/`. */
 export interface ApartmentFilterOptions {
-  projects: ApartmentScopedFacet[];
-  buildings: ApartmentScopedFacet[];
-  floors: ApartmentScopedFacet[];
-  unit_types: ApartmentScopedFacet[];
-  rooms: ApartmentFacet<number>[];
-  bedrooms: ApartmentFacet<number>[];
-  statuses: ApartmentFacet<PublicApartmentStatus>[];
-  finishing: ApartmentFacet<FinishingType>[];
-  orientations: ApartmentFacet<string>[];
-  features: ApartmentFacet<string>[];
-  area: ApartmentRange;
-  currencies: string[];
-  prices: ApartmentCurrencyRange[];
-  /**
-   * `true`, агар tenant зиёда аз як валюта дошта бошад — он гоҳ филтри нарх
-   * бе `currency` қабул намешавад (қарордод §4).
-   */
-  requires_currency: boolean;
+  projects: ApartmentProjectOption[];
+  buildings: ApartmentBuildingOption[];
+  floors: ApartmentFloorOption[];
+  unit_types: ApartmentUnitTypeOption[];
+  rooms: ApartmentNumberOption[];
+  bedrooms: ApartmentNumberOption[];
+  statuses: ApartmentValueOption[];
+  /** Калид `finishing` аст (танҳо), на `finishings`. */
+  finishing: ApartmentValueOption[];
+  orientations: ApartmentValueOption[];
+  view_types: ApartmentValueOption[];
+  features: ApartmentFeatureOption[];
+  price: ApartmentPriceBounds;
+  area: ApartmentAreaBounds;
   sorts: ApartmentSort[];
   page_sizes: number[];
+  views: ApartmentView[];
   total: number;
 }

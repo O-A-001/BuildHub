@@ -10,8 +10,6 @@ import { describe, expect, it } from "vitest";
 import { Gallery } from "../Gallery";
 import { makeGalleryImage } from "./_fixtures";
 
-const t = (key: string): string => translate("tg", key);
-
 const IMAGES = [
   makeGalleryImage({ url: "https://cdn.example.test/1.jpg", alt: "Якум", kind: "cover" }),
   makeGalleryImage({ url: "https://cdn.example.test/2.jpg", alt: "Дуюм", caption: "Ошхона" }),

@@ -51,6 +51,9 @@ for _sender in (
     "projects.Project",
     "properties.Building",
     "properties.Unit",
+    # Ҳамон сабаби `apps/properties/public_cache.py`: `starting_price` ва
+    # ҳудуди масоҳати саҳифаи лоиҳа акнун ба парчами ҳар квартира вобастаанд.
+    "properties.UnitPublicProfile",
     "public_site.PublicSiteSettings",
     "files.FileObject",
 ):

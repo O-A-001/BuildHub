@@ -136,9 +136,25 @@ export interface ApartmentDetail {
   ceiling_height: string | null;
   unit_type: string;
   category: string;
+  /** Коди ХОМи ороиш (`turnkey` | …) — ҲЕҶ ГОҲ мустақиман дар UI. */
   finishing: string;
+  /**
+   * Барчаспи локализатсияшудаи ороиш аз backend.
+   *
+   * Backend ҳарду майдонро мефиристад (`public_detail.DETAIL_FIELDS`), вале ин
+   * тип пештар танҳо `finishing`-и хомро эълон мекард — бинобар ин саҳифа
+   * рамзи англисии `turnkey`-ро ҳатто дар tg/ru нишон медод ва TypeScript
+   * хаторо намедид. `null` вақте, ки backend барчасп надорад; дар он ҳолат
+   * `detailFinishingLabel` ба луғати `public.apartments.finishing.*` мегузарад.
+   */
+  finishing_label: string | null;
+  /** Коди ХОМи самт (`south` | …) — ҳамон қоидаи `finishing`. */
   orientation: string;
+  /** Барчаспи локализатсияшудаи самт (ҳамон мантиқи `finishing_label`). */
+  orientation_label: string | null;
   view_type: string;
+  /** Барчаспи локализатсияшудаи манзара (ҳамон мантиқи `finishing_label`). */
+  view_type_label: string | null;
   is_furnished: boolean;
   is_corner: boolean;
   is_duplex: boolean;

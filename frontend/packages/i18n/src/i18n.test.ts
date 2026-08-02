@@ -1,6 +1,8 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LOCALE,
+  DOMAIN_DICTIONARIES,
   errorMessage,
   formatDate,
   formatDateTime,
@@ -52,6 +54,53 @@ const ERROR_CODES = [
   "conflict",
   "internal_error",
 ];
+
+describe("domain dictionary registry", () => {
+  // *** ЧАРО ИН ТЕСТ АЗ ДИСК МЕХОНАД ***
+  //
+  // Ҳар домени нав як файли `src/<домен>.ts` бо содироти `<домен>Messages`
+  // аст. Пештар васли он се сатри дастии spread буд, ва фаромӯш кардани он
+  // ҲЕҶ гейтро сурх намекард: модул компилятсия мешуд, тестҳои худи домен
+  // сабз буданд, вале `translate()` калиди хомро бармегардонд. Маҳз ҳамин
+  // тавр `publicContent` ва `officeSettings` берун монданд.
+  //
+  // Ин ҷо интизорӣ аз ФАЙЛҲО меояд, на аз рӯйхати `index.ts` — вагарна тест
+  // ҳамон рӯйхатро бо худаш муқоиса мекард ва ҳамеша сабз мемонд.
+  it("registers every dictionary module that exists on disk", () => {
+    const modules = import.meta.glob("./*.ts", { eager: true }) as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+    const onDisk: string[] = [];
+    for (const [path, module] of Object.entries(modules)) {
+      const fileName = path.split("/").pop() ?? path;
+      if (fileName === "index.ts" || fileName.endsWith(".test.ts")) continue;
+      for (const exportName of Object.keys(module)) {
+        if (!exportName.endsWith("Messages")) continue;
+        onDisk.push(exportName.slice(0, -"Messages".length));
+      }
+    }
+
+    const registered = DOMAIN_DICTIONARIES.map(([name]) => name);
+    expect(onDisk.length).toBeGreaterThan(0);
+    // `crm` ва `public` папкаанд, на файли решагӣ — онҳо дар glob намеафтанд,
+    // бинобар ин интизорӣ зермаҷмӯаи реестр аст, на баробарии он.
+    expect(registered).toEqual(expect.arrayContaining(onDisk));
+  });
+
+  it("routes every registered dictionary key through translate()", () => {
+    const unreachable: string[] = [];
+    for (const [name, dictionary] of DOMAIN_DICTIONARIES) {
+      for (const locale of LOCALES) {
+        for (const [key, value] of Object.entries(dictionary[locale])) {
+          if (translate(locale, key) !== value) unreachable.push(`${name}/${locale}: ${key}`);
+        }
+      }
+    }
+    expect(unreachable).toEqual([]);
+  });
+});
 
 describe("i18n locales", () => {
   it("has tg as the default locale and tg/ru/en available", () => {

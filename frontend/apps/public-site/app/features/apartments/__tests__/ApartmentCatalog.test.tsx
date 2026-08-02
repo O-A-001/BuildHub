@@ -2,7 +2,7 @@
 // саҳифабандӣ, намуди намоиш ва ҳолатҳои холӣ/хато.
 
 import axe from "axe-core";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { translate } from "@buildhub/i18n";
 import { beforeEach, describe, expect, it, vi } from "vitest";

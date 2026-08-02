@@ -34,10 +34,17 @@ const REQUIRED = [
   },
   // Phase 4.1: гейтҳои public-site дар ci.yml маҳз ба ҳамин script-ҳо такя
   // мекунанд — нест шудани яке аз онҳо CI-ро фавран сурх мекунад.
+  //
+  // Phase 4 (интегратсияи ниҳоӣ): `lint` ИЛОВА шуд. То ҳол ТАМОМИ frontend-и
+  // оммавӣ бе гейти lint буд — `apps/public-site` на `.eslintrc*` дошт ва на
+  // script-и `lint`, ва ин ҷо низ ошкоро талаб намешуд. Дар натиҷа хатои
+  // воқеии `@next/next/no-assign-module-variable` дар
+  // `app/features/map/LocationsExplorer.tsx` дар шоха монд. Акнун нест
+  // шудани script-и `lint` худи муҳофизро сурх мекунад.
   {
     dir: "apps/public-site",
     name: "@buildhub/public-site",
-    scripts: ["test:components", "typecheck", "build"],
+    scripts: ["test:components", "typecheck", "lint", "build"],
   },
 ];
 

@@ -262,12 +262,16 @@ Vary: Accept, Cookie, origin
 |---|---|---|
 | `public_bootstrap` | 600/дақ | `backend/config/settings/base.py:353` |
 | `public_search` | 120/дақ | `backend/config/settings/base.py:355` |
-| `public_inquiry` | **эълон НАШУДААСТ** | `views_inquiry.py:53` scope-ро мегузорад, вале рейт дар `DEFAULT_THROTTLE_RATES` нест → бетаъсир |
+| `public_inquiry` | 20/дақ | `backend/config/settings/base.py` (`THROTTLE_PUBLIC_INQUIRY`). Дар аудити 4.15 маълум шуд, ки калид тамоман набуд ва қабати HTTP хомӯш буд; ҳоло `check_throttle_scopes` ҳар scope-и бе rate-ро дар `manage.py check` хато мекунад. |
 | antispam IP | 10/соат | `apps/public_site/antispam.py:66` |
 | antispam телефон | 5/соат | `apps/public_site/antispam.py:67` |
 
-> **КАМБУДИИ АМНИЯТӢ.** Калиди сатили ҳарду қабат аз `X-Forwarded-For`-и
-> **аввал** гирифта мешавад (`antispam.py:154`), дар ҳоле ки nginx онро ИЛОВА
-> мекунад (`nginx.conf:57`). Пас клиент калидро худаш интихоб карда, ҳадди
-> суръатро гурехта метавонад. Исботи зинда дар `phase4-smoke.ps1` қадами 29.
-> Ҳалли дуруст — `X-Real-IP` (nginx.conf:56) ё элементи охирини XFF.
+> **КАМБУДИИ АМНИЯТӢ — БАСТА (`3f56fc1`).** Калиди сатили ҳарду қабат аз
+> элементи **АВВАЛИ** `X-Forwarded-For` гирифта мешуд, дар ҳоле ки nginx онро
+> ИЛОВА мекунад (`nginx.conf:57`) — яъне клиент калидро худаш интихоб карда,
+> ҳар ҳадди суръатро бо ЯК сарлавҳа мегурехт (зинда исбот шуда буд: пас аз
+> `429` дархости нав бо XFF-и ҷаълӣ боз `200` мегирифт).
+> Ҳал: `apps/common/utils/net.py::client_ip` — элементи **ОХИРИН** →
+> `X-Real-IP` → `REMOTE_ADDR`, танҳо ҳангоми `TRUSTED_PROXY`; се нусхаи
+> алоҳидаи ҳамон камбудӣ ба ин модули ЯГОНА гузаштанд ва DRF
+> `NUM_PROXIES = 1 if TRUSTED_PROXY else 0` гирифт.

@@ -55,10 +55,17 @@ class PublicLocationCountsSerializer(serializers.Serializer):
 
 
 class PublicOfficeLocationSerializer(serializers.Serializer):
-    """Офиси ширкат — аз ``PublicSiteSettings`` (координати аллакай оммавӣ).
+    """Офиси ширкат — маркери харита.
 
-    Модели алоҳидаи офис дар Phase 4.13 меояд; то он вақт манбаъ як нуқтаи
-    ``map_lat``/``map_lng``-и сайт аст, ки ҳоло ҳам дар ``bootstrap`` оммавист.
+    Манбаъ модели ``PublicOffice`` (Phase 4.13) аст: ҳамон сатрҳое, ки
+    ``GET /api/public/v1/offices/`` медиҳад (``services_office.office_public_row``).
+    Нуқтаи ``PublicSiteSettings.map_lat``/``map_lng`` танҳо fallback-и tenant-и
+    бе офиси нашршуда мемонад.
+
+    Пеш аз Phase 4.15 ин ҷо ТАНҲО ҳамон як нуқтаи танзимот буд, дар ҳоле ки
+    4.13 аллакай модели офисро дода буд — ду endpoint-и оммавӣ дар бораи як
+    маълумот ҷавоби мухолиф медоданд (``/offices/`` ду офис, ``/locations/``
+    рӯйхати холӣ).
     """
 
     kind = serializers.CharField()

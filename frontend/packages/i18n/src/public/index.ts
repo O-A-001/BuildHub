@@ -21,6 +21,9 @@ import { favorites } from "./favorites";
 import { search } from "./search";
 import { map } from "./map";
 import { mortgage } from "./mortgage";
+import { content } from "./content";
+import { about, contact } from "./contact";
+import { inquiry } from "./inquiry";
 
 export type { PublicNamespace, PublicNamespaceEntry } from "./types";
 
@@ -32,6 +35,12 @@ export { favorites };
 export { search };
 export { map };
 export { mortgage };
+// Phase 4.12 — CMS-и мазмун (news/blog/faq/promotions/page).
+export { content };
+// Phase 4.13 — тамос, офисҳо ва «Дар бораи ширкат».
+export { about, contact };
+// Phase 4.9 — дархости оммавӣ ва дархости бандкунӣ.
+export { inquiry };
 
 /**
  * Ҳамаи namespace-ҳои сайти оммавӣ бо ном.
@@ -49,6 +58,10 @@ export const publicNamespaces: readonly PublicNamespaceEntry[] = [
   ["search", search],
   ["map", map],
   ["mortgage", mortgage],
+  ["content", content],
+  ["contact", contact],
+  ["about", about],
+  ["inquiry", inquiry],
 ];
 
 /**

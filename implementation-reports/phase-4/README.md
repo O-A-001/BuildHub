@@ -39,6 +39,7 @@
 | [`PHASE_4_PUBLIC_API_REPORT_TJ.md`](PHASE_4_PUBLIC_API_REPORT_TJ.md) | Ҳар endpoint-и фазаи 4: method, path, auth, permission, мақсад |
 | [`PHASE_4_CI_REPORT_TJ.md`](PHASE_4_CI_REPORT_TJ.md) | Гейтҳои CI, ҳадҳои шумора, smoke-и Phase 4 ва тарзи санҷиши онҳо |
 | [`PHASE_4_SEO_REPORT_TJ.md`](PHASE_4_SEO_REPORT_TJ.md) | Аудити SEO, performance ва security-и сайти оммавӣ (зерфазаи 4.14) |
+| [`PHASE_4_15_AUDIT_TJ.md`](PHASE_4_15_AUDIT_TJ.md) | **Аудити мухолифатии 4.15**: он чи ПАС АЗ «ҳама гейтҳо сабз» ёфт шуд — се ихроҷи маълумот, ду feature-и васлнашуда, ҳашт гейти нагазанда ва ду даъвои СОХТАИ худи ҳисоботҳо |
 
 ---
 
@@ -46,10 +47,10 @@
 
 | Абзор | Роҳ | Мақсад |
 |---|---|---|
-| Smoke-и фазаи 4 | `infrastructure/scripts/phase4-smoke.ps1` | 30 қадам бар зидди stack-и ЗИНДА: аз ҳалли tenant то ҳадди суръат; транзаксионӣ (fixture + cleanup + санҷиши боқимонда) |
+| Smoke-и фазаи 4 | `infrastructure/scripts/phase4-smoke.ps1` | 30 қадам / 92 санҷиш бар зидди stack-и ЗИНДА: аз ҳалли tenant то ҳадди суръат; транзаксионӣ (fixture + cleanup + санҷиши боқимонда). `-SelfTest` худи тасдиқҳоро бо додаи нодуруст месанҷад; `-FailAfterStep N` кафолати cleanup-ро |
 | Smoke-и фазаи 3 | `infrastructure/scripts/phase3-smoke.ps1` | Занҷири фурӯш (CRM) — намунае, ки smoke-и фазаи 4 аз он мерос гирифтааст |
 | Муҳофизи script-ҳо | `frontend/scripts/verify-required-scripts.mjs` | Манъи «false pass»-и `--if-present` |
-| Санҷиши ҳисоботи Playwright | `frontend/scripts/check-playwright-results.mjs` | `exit 0` ҳанӯз исбот нест: skip, кам шудани шумора ва flaky низ FAIL мешаванд |
+| Санҷиши ҳисоботи Playwright | `frontend/scripts/check-playwright-results.mjs` | `exit 0` ҳанӯз исбот нест: skip (дар ҲАМАИ маҷмӯаҳо), кам шудани шумора ва flaky низ FAIL мешаванд. Санҷиш ДУТАРАФА аст — шумораи БЕШТАР аз ҳад низ хато, то ҳадди кӯҳна ошкор шавад. `--self-test` худи скриптро месанҷад |
 
 ---
 

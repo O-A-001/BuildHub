@@ -297,6 +297,48 @@ class PublicUnitPreviewSerializer(serializers.Serializer):
     image = serializers.CharField(allow_null=True)
 
 
+class PublicFloorStatisticsSerializer(serializers.Serializer):
+    """Ҷамъбасти ошёна — ҲАР майдон ошкоро эълоншуда.
+
+    Пеш аз ин ин ҷо ``serializers.DictField()`` буд. Фарзанди пешфарзи он
+    ``_UnvalidatedField`` аст, бинобар ин ``Decimal`` БЕТАҒЙИР мегузашт ва
+    ``JSONEncoder``-и DRF онро ``float(obj)`` мекард: ``"starting_price":
+    300000.0`` дар ҳоле ки ҳамаи роҳҳои дигар сатр медиҳанд ва frontend
+    ``string | null`` эълон кардааст. Дар ҳудуди майдон ин талафоти дақиқӣ
+    ҳам медод: ``Decimal("99999999999999.99")`` дар JSON ``99999999999999.98``
+    мешуд. ``DecimalField`` пулро ҳамеша ҳамчун сатри Decimal мебарорад.
+    """
+
+    units = serializers.IntegerField()
+    available_units = serializers.IntegerField()
+    reserved_units = serializers.IntegerField()
+    sold_units = serializers.IntegerField()
+    not_available_units = serializers.IntegerField()
+    by_rooms = serializers.ListField(child=serializers.DictField())
+    minimum_area = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    maximum_area = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    starting_price = serializers.DecimalField(max_digits=16, decimal_places=2, allow_null=True)
+
+
+class PublicBuildingStatisticsSerializer(serializers.Serializer):
+    """Ҷамъбасти бино — ҳамон сабаби ``PublicFloorStatisticsSerializer``.
+
+    Саҳифаи бино тамоми ин dict-ро ҳамчун ``<dl>`` render мекунад ва ба ҳар
+    калид барчаспи худро мегузорад, бинобар ин ҳар қимати ин ҷо БЕВОСИТА ба
+    меҳмон мерасад — ҳеҷ майдони «дохилӣ» ин ҷо буда наметавонад.
+    """
+
+    floors = serializers.IntegerField()
+    apartments = serializers.IntegerField()
+    available_units = serializers.IntegerField()
+    reserved_units = serializers.IntegerField()
+    sold_units = serializers.IntegerField()
+    not_available_units = serializers.IntegerField()
+    minimum_area = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    maximum_area = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    starting_price = serializers.DecimalField(max_digits=16, decimal_places=2, allow_null=True)
+
+
 class PublicFloorDetailSerializer(serializers.Serializer):
     public_id = serializers.UUIDField()
     identifier = serializers.CharField()
@@ -305,7 +347,7 @@ class PublicFloorDetailSerializer(serializers.Serializer):
     floor_type = serializers.CharField()
     building = serializers.DictField()
     plan = serializers.DictField()
-    statistics = serializers.DictField()
+    statistics = PublicFloorStatisticsSerializer()
     units = PublicUnitPreviewSerializer(many=True)
     legend = serializers.ListField(child=serializers.DictField())
     seo = serializers.DictField()
@@ -329,7 +371,7 @@ class PublicBuildingDetailSerializer(serializers.Serializer):
     image = serializers.CharField(allow_null=True)
     image_alt = serializers.CharField()
     gallery = serializers.ListField(child=serializers.DictField())
-    statistics = serializers.DictField()
+    statistics = PublicBuildingStatisticsSerializer()
     floors = PublicFloorSummarySerializer(many=True)
     amenities = serializers.ListField(child=serializers.DictField())
     documents = serializers.ListField(child=serializers.DictField())

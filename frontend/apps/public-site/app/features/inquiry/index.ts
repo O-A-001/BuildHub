@@ -6,6 +6,10 @@
 
 export { InquiryForm, type InquiryFormProps } from "./InquiryForm";
 export { InquirySuccess, type InquirySuccessProps } from "./InquirySuccess";
+export {
+  ApartmentReservation,
+  type ApartmentReservationProps,
+} from "./ApartmentReservation";
 
 export {
   INQUIRY_PATHS,

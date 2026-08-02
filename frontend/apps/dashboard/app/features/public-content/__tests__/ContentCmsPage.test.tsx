@@ -142,6 +142,23 @@ describe("ContentCmsPage", () => {
     );
   });
 
+  it("never claims the section is empty when loading failed", async () => {
+    // «Ҳанӯз ҳеҷ чиз нест» ҳангоми хато дурӯғ аст: муҳаррир метавонад
+    // хулоса барорад, ки мазмун нест, ва нусхаи дуюми ҳамон хабарро созад.
+    renderPage(null);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.queryByText(t("publicContent.empty.title"))).not.toBeInTheDocument();
+  });
+
+  it("cannot open the editor while the adapter is missing", async () => {
+    // Бе ин шарт саҳифа муҳаррирро мекушод ва «Сабт» ХОМӮШОНА кор намекард.
+    renderPage(null);
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(
+      screen.getByRole("button", { name: t("publicContent.action.create") }),
+    ).toBeDisabled();
+  });
+
   it("shows the localised empty state, not a blank table", async () => {
     renderPage(makeApi([]));
     await waitFor(() =>

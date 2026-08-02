@@ -256,7 +256,10 @@ export function ApartmentCatalog({
   const chips = activeApartmentChips(query);
   const count = catalog.data?.count ?? 0;
   const totalPages = catalog.data?.total_pages ?? 0;
-  const items = catalog.data?.results ?? [];
+  // `?? []` дар ҳар render массиви НАВ месохт, бинобар ин `itemsKey`-и поён
+  // (useMemo) дар ҳар render аз нав ҳисоб мешуд ва `useApartmentCardTracking`
+  // impression-ҳоро бе сабаб reset мекард. useMemo истинодро устувор мекунад.
+  const items = useMemo(() => catalog.data?.results ?? [], [catalog.data]);
   const view: ApartmentView = query.view;
   const loading = catalog.status === "loading";
 

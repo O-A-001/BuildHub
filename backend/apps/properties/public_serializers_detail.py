@@ -104,6 +104,7 @@ class PublicApartmentDetailSerializer(serializers.Serializer):
     orientation = serializers.CharField(allow_blank=True)
     orientation_label = serializers.CharField(allow_null=True)
     view_type = serializers.CharField(allow_blank=True)
+    view_type_label = serializers.CharField(allow_null=True)
     is_furnished = serializers.BooleanField()
     is_corner = serializers.BooleanField()
     is_duplex = serializers.BooleanField()

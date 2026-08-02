@@ -25,7 +25,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common import exceptions as err
-from apps.common.throttling import BaseScopedRateThrottle
+from apps.common.throttling import (
+    PUBLIC_TENANT_IDENT_ATTR,
+    PublicScopedRateThrottle,
+    ThrottleScope,
+)
 from apps.public_site import cache as site_cache
 from apps.public_site import landing_services, redirects
 from apps.public_site.models import LandingPage
@@ -78,14 +82,46 @@ class PublicSiteBaseView(APIView):
 
     authentication_classes: list = []
     permission_classes = [AllowAny]
-    throttle_classes = [BaseScopedRateThrottle]
-    # Scope дар DEFAULT_THROTTLE_RATES танзим шудааст (пешфарз 120/min ба IP;
-    # корбар нест, бинобар ин калиди сатил IP мешавад).
-    throttle_scope = "public_bootstrap"
+    throttle_classes = [PublicScopedRateThrottle]
+    # Scope дар DEFAULT_THROTTLE_RATES танзим шудааст; калиди сатил ҷуфти
+    # tenant+IP аст (ниг. ``PublicScopedRateThrottle``) — корбар ин ҷо нест.
+    throttle_scope = ThrottleScope.PUBLIC_BOOTSTRAP
+
+    #: Кэши ҳалли tenant дар доираи ЯК дархост (APIView барои ҳар дархост
+    #: нусхаи нав месозад, бинобар ин ҳолати байни дархостҳо намемонад).
+    _resolved_tenant: ResolvedTenant | None
+    _tenant_is_resolved = False
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        """Tenant ПЕШ аз ``check_throttles`` ҳал мешавад.
+
+        Тартиб муҳим аст: калиди сатили throttle бояд tenant-и тасдиқшударо
+        дар бар гирад, вагарна ҳамаи tenant-ҳо (хусусан ҳамаи fetch-ҳои SSR,
+        ки аз як IP меоянд) як сатилро тақсим мекунанд. Ҳал ин ҷо ХАТО
+        намепартояд — дарвозаи нашр вазифаи ``get_public_context`` мемонад,
+        то дархости tenant-и ношинос ҳам ҳисоб шавад ва боти slug-иваз-кунанда
+        сатили нав насозад.
+        """
+        self.resolve_public_tenant(request)
+        super().initial(request, *args, **kwargs)
+
+    def resolve_public_tenant(self, request: Request) -> ResolvedTenant | None:
+        """Tenant-ро ЯК бор ҳал мекунад ва натиҷаро дар доираи дархост нигоҳ медорад.
+
+        Ҳамчунин ҷузъи tenant-и калиди throttle-ро мегузорад — маҳз аз
+        ширкати аз база тасдиқшуда, на аз матни хоми сарлавҳа.
+        """
+        if not self._tenant_is_resolved:
+            resolved = resolve_tenant(request)
+            self._resolved_tenant = resolved
+            self._tenant_is_resolved = True
+            ident = f"c{resolved.company.pk}" if resolved is not None else None
+            setattr(request, PUBLIC_TENANT_IDENT_ATTR, ident)
+        return self._resolved_tenant
 
     def get_public_context(self, request: Request) -> tuple[ResolvedTenant, str]:
         """Tenant-ро ҳал, дарвозаи нашрро месанҷад ва locale-ро интихоб мекунад."""
-        resolved = require_published_site(resolve_tenant(request))
+        resolved = require_published_site(self.resolve_public_tenant(request))
         locale = select_locale(resolved.site, request.query_params.get("locale"))
         return resolved, locale
 
@@ -320,7 +356,7 @@ class PublicHomepageView(PublicSiteBaseView):
     def get(self, request: Request) -> Response:
         preview_token = request.query_params.get("preview_token")
         if preview_token:
-            resolved = resolve_tenant(request)
+            resolved = self.resolve_public_tenant(request)
             if resolved is None or resolved.company.status != "active":
                 raise err.NotFound("Homepage not found.", code="LANDING_PAGE_NOT_FOUND")
             locale = select_locale(resolved.site, request.query_params.get("locale"))
