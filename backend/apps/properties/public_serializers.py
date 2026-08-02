@@ -337,3 +337,190 @@ class PublicBuildingDetailSerializer(serializers.Serializer):
     seo = serializers.DictField()
     cta = serializers.DictField()
     updated_at = serializers.DateTimeField()
+
+
+# --- Phase 4.5 — каталоги оммавии квартираҳо --------------------------------
+#
+# Ҳамаи serializer-ҳои поён ALLOWLIST-и ҚАТЪӢ мебошанд: ҳеҷ ``ModelSerializer``
+# ва ҳеҷ ``fields = "__all__"``. Маҷмӯи калидҳои корт бо
+# ``public_catalog.CARD_FIELDS`` як ба як мувофиқ аст ва тест маҳз ҳамин
+# баробариро месанҷад, бинобар ин майдони нав бе қарори ошкоро ба сарҳади
+# оммавӣ намебарояд.
+
+
+class PublicApartmentFeatureSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    value_type = serializers.CharField()
+    #: Барои ``boolean`` сатри холӣ (худи мавҷудият маънои «ҳа»-ро дорад);
+    #: барои навъҳои дигар қимат ҳамчун сатр — дар JSON ҳеҷ гоҳ float.
+    value = serializers.CharField(allow_blank=True)
+
+
+class PublicApartmentParentSerializer(serializers.Serializer):
+    """Лоиҳа ё бинои волидайн — ТАНҲО slug-и оммавӣ ва сарлавҳаи тарҷумашуда."""
+
+    slug = serializers.CharField()
+    title = serializers.CharField(allow_blank=True)
+
+
+class PublicApartmentFloorSerializer(serializers.Serializer):
+    identifier = serializers.CharField()
+    label = serializers.CharField(allow_blank=True)  # type: ignore[assignment]
+    number = serializers.IntegerField()
+
+
+class PublicApartmentCatalogCardSerializer(serializers.Serializer):
+    public_id = serializers.UUIDField()
+    slug = serializers.CharField()
+    title = serializers.CharField(allow_blank=True)
+    short_description = serializers.CharField(allow_blank=True)
+    number = serializers.CharField(allow_null=True)
+    status = serializers.CharField(allow_null=True)
+    #: Пул ҳамчун сатри Decimal (§4) — ҳеҷ гоҳ float.
+    price = serializers.CharField(allow_null=True)
+    price_per_m2 = serializers.CharField(allow_null=True)
+    currency = serializers.CharField(allow_null=True)
+    #: Калиди i18n («нарх пинҳон» / «нарх бо дархост») ё ``null``.
+    price_display = serializers.CharField(allow_null=True)
+    rooms = serializers.IntegerField()
+    bedrooms = serializers.IntegerField()
+    bathrooms = serializers.IntegerField()
+    balconies = serializers.IntegerField()
+    total_area = serializers.CharField(allow_null=True)
+    living_area = serializers.CharField(allow_null=True)
+    kitchen_area = serializers.CharField(allow_null=True)
+    ceiling_height = serializers.CharField(allow_null=True)
+    floor = PublicApartmentFloorSerializer(allow_null=True)
+    project = PublicApartmentParentSerializer(allow_null=True)
+    building = PublicApartmentParentSerializer(allow_null=True)
+    unit_type = serializers.CharField(allow_blank=True)
+    category = serializers.CharField(allow_blank=True)
+    finishing = serializers.CharField(allow_blank=True)
+    orientation = serializers.CharField(allow_blank=True)
+    view_type = serializers.CharField(allow_blank=True)
+    is_furnished = serializers.BooleanField()
+    is_corner = serializers.BooleanField()
+    is_duplex = serializers.BooleanField()
+    is_accessible = serializers.BooleanField()
+    is_featured = serializers.BooleanField()
+    available_from = serializers.DateField(allow_null=True)
+    features = PublicApartmentFeatureSerializer(many=True)
+    image = serializers.CharField(allow_null=True)
+    image_alt = serializers.CharField(allow_blank=True)
+    floor_plan = serializers.CharField(allow_null=True)
+    detail_path = serializers.CharField()
+
+
+class PublicApartmentFiltersSerializer(serializers.Serializer):
+    """Филтрҳои ТАТБИҚШУДА дар шакли каноникӣ (сериализатсияи детерминистӣ)."""
+
+    search = serializers.CharField(allow_blank=True)
+    project = serializers.CharField(allow_blank=True)
+    building = serializers.CharField(allow_blank=True)
+    floor = serializers.CharField(allow_blank=True)
+    unit_type = serializers.ListField(child=serializers.CharField())
+    rooms = serializers.ListField(child=serializers.CharField())
+    bedrooms = serializers.ListField(child=serializers.CharField())
+    min_area = serializers.CharField(allow_null=True)
+    max_area = serializers.CharField(allow_null=True)
+    min_price = serializers.CharField(allow_null=True)
+    max_price = serializers.CharField(allow_null=True)
+    currency = serializers.CharField(allow_blank=True)
+    status = serializers.ListField(child=serializers.CharField())
+    finishing = serializers.ListField(child=serializers.CharField())
+    orientation = serializers.ListField(child=serializers.CharField())
+    features = serializers.ListField(child=serializers.CharField())
+    available_from = serializers.CharField(allow_null=True)
+
+
+class PublicApartmentCatalogSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
+    total_pages = serializers.IntegerField()
+    next = serializers.CharField(allow_null=True)
+    previous = serializers.CharField(allow_null=True)
+    filters = PublicApartmentFiltersSerializer()
+    sort = serializers.CharField()
+    view = serializers.CharField()
+    results = PublicApartmentCatalogCardSerializer(many=True)
+
+
+class PublicApartmentOptionSerializer(serializers.Serializer):
+    value = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class PublicApartmentNumberOptionSerializer(serializers.Serializer):
+    value = serializers.IntegerField()
+    count = serializers.IntegerField()
+
+
+class PublicApartmentProjectOptionSerializer(serializers.Serializer):
+    slug = serializers.CharField()
+    title = serializers.CharField(allow_blank=True)
+    count = serializers.IntegerField()
+
+
+class PublicApartmentBuildingOptionSerializer(serializers.Serializer):
+    slug = serializers.CharField()
+    project = serializers.CharField(allow_blank=True)
+    title = serializers.CharField(allow_blank=True)
+    count = serializers.IntegerField()
+
+
+class PublicApartmentFloorOptionSerializer(serializers.Serializer):
+    identifier = serializers.CharField()
+    building = serializers.CharField(allow_blank=True)
+    number = serializers.IntegerField()
+    label = serializers.CharField(allow_blank=True)  # type: ignore[assignment]
+    count = serializers.IntegerField()
+
+
+class PublicApartmentUnitTypeOptionSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    category = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class PublicApartmentFeatureOptionSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    value_type = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class PublicApartmentPriceBoundsSerializer(serializers.Serializer):
+    min = serializers.CharField(allow_null=True)
+    max = serializers.CharField(allow_null=True)
+    currencies = serializers.ListField(child=serializers.CharField())
+    #: Агар tenant зиёда аз як валюта дошта бошад, филтри нарх бе ``currency``
+    #: қабул намешавад (табдили валюта ҲЕҶ ГОҲ иҷро намешавад).
+    currency_required = serializers.BooleanField()
+
+
+class PublicApartmentAreaBoundsSerializer(serializers.Serializer):
+    min = serializers.CharField(allow_null=True)
+    max = serializers.CharField(allow_null=True)
+
+
+class PublicApartmentFilterOptionsSerializer(serializers.Serializer):
+    projects = PublicApartmentProjectOptionSerializer(many=True)
+    buildings = PublicApartmentBuildingOptionSerializer(many=True)
+    floors = PublicApartmentFloorOptionSerializer(many=True)
+    unit_types = PublicApartmentUnitTypeOptionSerializer(many=True)
+    rooms = PublicApartmentNumberOptionSerializer(many=True)
+    bedrooms = PublicApartmentNumberOptionSerializer(many=True)
+    statuses = PublicApartmentOptionSerializer(many=True)
+    finishing = PublicApartmentOptionSerializer(many=True)
+    orientations = PublicApartmentOptionSerializer(many=True)
+    view_types = PublicApartmentOptionSerializer(many=True)
+    features = PublicApartmentFeatureOptionSerializer(many=True)
+    price = PublicApartmentPriceBoundsSerializer()
+    area = PublicApartmentAreaBoundsSerializer()
+    sorts = serializers.ListField(child=serializers.CharField())
+    page_sizes = serializers.ListField(child=serializers.IntegerField())
+    views = serializers.ListField(child=serializers.CharField())
+    total = serializers.IntegerField()

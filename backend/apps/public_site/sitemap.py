@@ -124,4 +124,30 @@ def build_sitemap_entries(site: Any) -> list[dict[str, Any]]:
                         "lastmod": building_profile.updated_at,
                     }
                 )
+    if site.feature_apartments:
+        # Phase 4.5 §52: ТАНҲО route-и БАЗАВИИ каталог.
+        #
+        # Ҳеҷ URL-и филтрдор, ҳеҷ саҳифаи 2+, ҳеҷ тартиби дигар: маҳз ҳамон
+        # вариантҳоро frontend `noindex, follow` эълон мекунад ва canonical-и
+        # ҳамаашон ба ҳамин роҳи базавӣ мебарад — sitemap набояд ба crawler
+        # чизи муқобилро пешниҳод кунад.
+        #
+        # URL-и тафсилоти хона дар Phase 4.6 меояд: route дар frontend ҳанӯз
+        # вуҷуд надорад ва sitemap ба саҳифаи набуда ишора намекунад.
+        #
+        # Шарт танҳо `feature_apartments` аст (ҳамон намунаи `projects`):
+        # саҳифа маҳз ҳамин парчамро месанҷад ва бе он 404 медиҳад. Ҳолати
+        # published будани сайт дар сатҳи view санҷида мешавад — сайти
+        # нашрнашуда умуман ба ин ҷо намерасад.
+        suffix = "/apartments"
+        for locale in locales:
+            entries.append(
+                {
+                    "route": "apartments",
+                    "locale": locale,
+                    "path": _path(locale, suffix),
+                    "alternates": [{"locale": alt, "path": _path(alt, suffix)} for alt in locales],
+                    "lastmod": site.updated_at,
+                }
+            )
     return entries

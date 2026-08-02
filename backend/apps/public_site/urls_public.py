@@ -44,6 +44,16 @@ urlpatterns = [
     path(
         "site/settings/", views_public.PublicSiteSettingsView.as_view(), name="public-site-settings"
     ),
+    path(
+        "apartments/",
+        property_views.PublicApartmentCatalogView.as_view(),
+        name="public-apartments",
+    ),
+    path(
+        "apartments/filter-options/",
+        property_views.PublicApartmentFilterOptionsView.as_view(),
+        name="public-apartment-filter-options",
+    ),
     path("site/robots/", views_public.PublicRobotsView.as_view(), name="public-site-robots"),
     path("site/sitemap/", views_public.PublicSitemapView.as_view(), name="public-site-sitemap"),
 ]
