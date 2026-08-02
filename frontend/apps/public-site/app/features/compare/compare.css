@@ -1,0 +1,197 @@
+/* Услуби ҷадвали муқоиса (Phase 4.11).
+ *
+ * КАЛИДИТАРИН қоида: скролли уфуқӣ ТАНҲО дар дохили `.cmp-scroll` аст.
+ * `body` ҳеҷ гоҳ уфуқӣ намескроллад — ҷадвал `min-width` дорад, вале
+ * лифофааш `overflow-x: auto` ва `max-width: 100%` дорад.
+ *
+ * Сарлавҳаҳо часпаканд: сатри болоӣ (квартираҳо) ва сутуни чап (хосиятҳо).
+ * Барои катаки кунҷӣ ҳарду `top` ва `left` лозим аст ва `z-index`-и болотар.
+ */
+
+.cmp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 3rem;
+}
+
+.cmp-page-heading {
+  padding: 2rem 0 0.5rem;
+}
+
+.cmp-page-heading h1 {
+  margin: 0 0 0.25rem;
+  font-family: var(--pub-font-heading, inherit);
+}
+
+.cmp-page-heading p {
+  margin: 0;
+  opacity: 0.8;
+}
+
+.cmp-notices:empty {
+  display: none;
+}
+
+.cmp-notice {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--pub-color-accent, #f59e0b) 14%, transparent);
+  font-size: 0.9rem;
+}
+
+.cmp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.cmp-count {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.cmp-hint,
+.cmp-scroll-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+/* --- лифофаи скролл --- */
+
+.cmp-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 14%, transparent);
+  border-radius: 0.75rem;
+  background: var(--pub-color-surface, #f8fafc);
+}
+
+.cmp-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  /* Ҳар сутун ҳадди аққал хонда шавад; аз ин камтар матн мешиканад. */
+  min-width: 32rem;
+}
+
+.cmp-table th,
+.cmp-table td {
+  padding: 0.6rem 0.75rem;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 10%, transparent);
+  font-size: 0.95rem;
+}
+
+.cmp-head,
+.cmp-corner {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pub-color-surface, #f8fafc);
+  font-family: var(--pub-font-heading, inherit);
+}
+
+.cmp-corner {
+  inset-inline-start: 0;
+  z-index: 3;
+}
+
+.cmp-row-head {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--pub-color-surface, #f8fafc);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cmp-head {
+  min-width: 10rem;
+}
+
+.cmp-head-title {
+  display: block;
+  padding-inline-end: 1.5rem;
+}
+
+.cmp-remove {
+  position: absolute;
+  top: 0.35rem;
+  inset-inline-end: 0.35rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 25%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cmp-remove:hover {
+  background: color-mix(in srgb, var(--pub-color-text, #0f172a) 10%, transparent);
+}
+
+.cmp-cell-empty {
+  opacity: 0.6;
+}
+
+.cmp-cell-list {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+/* --- пайванди мубодила --- */
+
+.cmp-share {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cmp-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cmp-share-row input {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 25%, transparent);
+  border-radius: 0.5rem;
+  background: var(--pub-color-background, #ffffff);
+  color: inherit;
+  font: inherit;
+}
+
+.cmp-empty,
+.cmp-error {
+  padding: 1.5rem;
+  border: 1px dashed color-mix(in srgb, var(--pub-color-text, #0f172a) 25%, transparent);
+  border-radius: 0.75rem;
+  text-align: center;
+}
+
+.cmp-empty h2,
+.cmp-error h2 {
+  margin: 0 0 0.5rem;
+  font-family: var(--pub-font-heading, inherit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmp-scroll {
+    scroll-behavior: auto;
+  }
+}
