@@ -1125,6 +1125,122 @@ class FloorPublicTranslation(UUIDModel, TimeStampedModel):
         ]
 
 
+class UnitPublicProfile(TenantOwnedModel, VersionedModel):
+    """Проексияи оммавии як объект (квартира) — draft/published.
+
+    Худи ``Unit`` аллакай ``is_public``/``is_featured`` дорад, вале онҳо
+    майдонҳои ДОХИЛИИ инвентарӣ мебошанд (филтри chessboard, ҳисоботи фурӯш).
+    Сарҳади оммавӣ бояд тоза бошад, бинобар ин ҳамон намунаи
+    ``BuildingPublicProfile``/``FloorPublicProfile`` такрор мешавад: як сатри
+    алоҳида, ки ТАНҲО он чиро нигоҳ медорад, ки ба меҳмони сайт нишон додан
+    мумкин аст, ҷамъи ``published_snapshot``-и тағйирнопазир.
+
+    ``publication_status`` се ҳолат дорад (қарордоди §2): ``draft`` —
+    ҳанӯз ҳеҷ гоҳ нашр нашудааст, ``published`` — дар каталог аст,
+    ``unpublished`` — нашр шуда буд ва баъд гирифта шуд. Фарқи draft ва
+    unpublished барои аудит ва барои интерфейси dashboard муҳим аст.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        UNPUBLISHED = "unpublished", "Unpublished"
+
+    unit = models.OneToOneField(Unit, on_delete=models.CASCADE, related_name="public_profile")
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    #: Барои роҳи оммавии сафҳаи алоҳидаи квартира (Phase 4.6).
+    public_slug = models.SlugField(max_length=120)
+    publication_status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.DRAFT
+    )
+    is_public = models.BooleanField(default=False)
+    is_featured = models.BooleanField(default=False)
+    display_order = models.PositiveIntegerField(default=0)
+    #: Сарлавҳаи оммавии бетарҷума (fallback барои ҳамаи локалҳо).
+    public_title = models.CharField(max_length=255, blank=True, default="")
+    cover_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    floor_plan_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    show_unit_number = models.BooleanField(default=True)
+    show_price = models.BooleanField(default=True)
+    show_price_per_m2 = models.BooleanField(default=True)
+    show_status = models.BooleanField(default=True)
+    show_area = models.BooleanField(default=True)
+    show_floor = models.BooleanField(default=True)
+    show_project = models.BooleanField(default=True)
+    show_building = models.BooleanField(default=True)
+    show_features = models.BooleanField(default=True)
+    published_snapshot = models.JSONField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_unit_public_profile"
+        # Тартиби пешфарз ҚАСДАН гузошта намешавад (ҳамон қарори
+        # ``BuildingPublicProfile``): селектори каталог facet-ҳоро бо
+        # ``values()``+``annotate()`` мешуморад, ва ``Meta.ordering`` ба
+        # ``GROUP BY`` сутуни зиёдатӣ илова карда, ҳисобро вайрон мекунад.
+        # Ҳар пурсиш тартиби худро ошкоро мегузорад.
+        constraints = [
+            models.UniqueConstraint(
+                Lower("public_slug"),
+                "company",
+                name="uq_unit_public_slug_company_ci",
+            )
+        ]
+        indexes = [
+            # Пурсиши асосии каталог: company + publication_status, баъд
+            # тартиби пешфарз бо display_order.
+            models.Index(fields=["company", "publication_status", "display_order"]),
+            # Блоки «Тавсияшуда» дар сафҳаи асосӣ ва sort=featured.
+            models.Index(fields=["company", "is_featured", "publication_status"]),
+            # sort=newest ва tie-breaker-и ҳатмии ҳамаи тартибҳо
+            # (display_order, published_at, public_id).
+            models.Index(fields=["company", "publication_status", "published_at"]),
+        ]
+        # Index-и алоҳида барои ``unit`` лозим НЕСТ: ``OneToOneField`` аллакай
+        # unique index месозад, ва ``public_id`` низ ``unique=True`` аст.
+
+    def __str__(self) -> str:
+        return f"unit-public:{self.public_slug}@{self.company_id}"
+
+
+class UnitPublicTranslation(UUIDModel, TimeStampedModel):
+    """Матни оммавии квартира барои як локал (tg/ru/en)."""
+
+    profile = models.ForeignKey(
+        UnitPublicProfile, on_delete=models.CASCADE, related_name="translations"
+    )
+    locale = models.CharField(max_length=5)
+    public_title = models.CharField(max_length=255)
+    short_description = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        db_table = "properties_unit_public_translation"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "locale"],
+                name="uq_unit_public_translation_locale",
+            ),
+            # Қарордод локалҳоро маҳдуд мекунад; локали нодуруст ба snapshot
+            # афтода, дар сайт сатри холӣ месохт, бинобар ин дар САТҲИ БАЗА
+            # баста мешавад (ҳам PostgreSQL ҳам SQLite ин шаклро дастгирӣ
+            # мекунанд).
+            models.CheckConstraint(
+                condition=models.Q(locale__in=["tg", "ru", "en"]),
+                name="ck_unit_public_translation_locale",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.profile_id}:{self.locale}"
+
+
 # Медиа/ҳуҷҷатҳои Лоиҳа ва Бино дар модули алоҳида таъриф шудаанд; импорт дар
 # охир аст, то Django онҳоро ҳангоми боркунии app бақайд гирад (вобастагии
 # даврӣ нест: attachment_models танҳо аз ин модул Building-ро мегирад).

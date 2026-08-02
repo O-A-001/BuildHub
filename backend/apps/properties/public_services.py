@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from copy import deepcopy
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.core import signing
@@ -33,6 +34,8 @@ from .models import (
     FloorPublicProfile,
     FloorPublicTranslation,
     Unit,
+    UnitPublicProfile,
+    UnitPublicTranslation,
 )
 
 LOCALES = ("tg", "ru", "en")
@@ -1976,3 +1979,586 @@ def invalidate_company(company_id) -> None:
     from .public_cache import invalidate_company as invalidate
 
     invalidate(company_id)
+
+
+# ---------------------------------------------------------------------------
+# Phase 4.5 — домени publication-и КВАРТИРА (Unit)
+#
+# Ҳамаи функсияҳои поён ТАНҲО ба ``UnitPublicProfile`` дахл доранд ва ҳеҷ
+# рафтори мавҷудаи бино/ошёнаро тағйир намедиҳанд. ``map_public_unit_status``-и
+# кӯҳна барои сафҳаи ошёна дар ҷои худ мемонад (он ҳолати draft/archived-ро ба
+# ``not_available`` мепартояд, зеро дар нақшаи ошёна ҳар чорхона бояд ранг
+# дошта бошад). Каталоги квартираҳо мантиқи дигар мехоҳад — чунин объект бояд
+# УМУМАН нишон дода нашавад, бинобар ин ``public_status_of`` ҷудо аст.
+# ---------------------------------------------------------------------------
+
+UNIT_ENTITY = "unit_public_profile"
+
+#: Ҳолати оммавӣ, ки маънои «ин объект ба каталог намедарояд»-ро дорад.
+PUBLIC_STATUS_EXCLUDED = "excluded"
+
+#: Ҳолатҳои оммавии дар каталог нишондодашаванда (тартиби legend).
+UNIT_PUBLIC_STATUSES: tuple[str, ...] = ("available", "reserved", "sold", "not_available")
+
+#: MAPPING-и ЯГОНАИ ҳолати дохилӣ -> ҳолати оммавӣ (қарордоди §3).
+#:
+#: Ин dict ҚАСДАН ``.get()``-и бе fallback истифода мешавад: агар ба
+#: ``Unit.Status`` ҳолати нав илова шавад ва ин ҷо фаромӯш шавад, функсия
+#: ошкоро хато медиҳад, на ин ки объектро хомӯшона «дастнорас» кунад.
+UNIT_PUBLIC_STATUS_MAP: dict[str, str] = {
+    Unit.Status.AVAILABLE: "available",
+    Unit.Status.RESERVED: "reserved",
+    Unit.Status.BOOKED: "reserved",
+    Unit.Status.SOLD: "sold",
+    Unit.Status.BLOCKED: "not_available",
+    Unit.Status.NOT_FOR_SALE: "not_available",
+    Unit.Status.DRAFT: PUBLIC_STATUS_EXCLUDED,
+    Unit.Status.CANCELLED: PUBLIC_STATUS_EXCLUDED,
+    Unit.Status.ARCHIVED: PUBLIC_STATUS_EXCLUDED,
+}
+
+#: Номи annotation-и ихтиёрӣ, ки селектори каталог (A2) метавонад ба
+#: ``Unit`` часпонад, то ``public_status_of`` барои ҳар сатр пурсиши алоҳида
+#: накунад (N+1). Агар набошад, функсия худаш як ``EXISTS`` иҷро мекунад.
+UNIT_RESERVATION_ANNOTATION = "has_active_reservation"
+
+#: Калидҳои i18n барои нарх. Backend ҲЕҶ ГОҲ матни тайёр намедиҳад — танҳо
+#: калид ё ``null``; матнро frontend мегузорад.
+UNIT_PRICE_HIDDEN_KEY = "public.apartments.price.hidden"
+UNIT_PRICE_ON_REQUEST_KEY = "public.apartments.price.on_request"
+
+_UNIT_SHOW_FIELDS: tuple[str, ...] = (
+    "show_unit_number",
+    "show_price",
+    "show_price_per_m2",
+    "show_status",
+    "show_area",
+    "show_floor",
+    "show_project",
+    "show_building",
+    "show_features",
+)
+
+
+def _unit_profile_queryset():
+    return UnitPublicProfile.objects.select_related(
+        "unit",
+        "unit__building",
+        "unit__project",
+        "unit__floor",
+        "unit__unit_type",
+        "company",
+        "cover_image",
+        "floor_plan_image",
+        "published_by",
+    ).prefetch_related("translations")
+
+
+def _unique_unit_slug(unit: Unit) -> str:
+    """Slug-и ягона дар доираи як ширкат (барои сафҳаи алоҳидаи 4.6)."""
+    building_code = unit.building.code if unit.building_id else ""
+    base = slugify(f"{building_code}-{unit.number}")[:100] or f"unit-{str(unit.pk)[:8]}"
+    if base in RESERVED_SLUGS:
+        base = f"{base}-{str(unit.pk)[:8]}"
+    candidate = base
+    suffix = 2
+    while UnitPublicProfile.objects.filter(
+        company=unit.company, public_slug__iexact=candidate
+    ).exists():
+        candidate = f"{base[: max(1, 116 - len(str(suffix)))]}-{suffix}"
+        suffix += 1
+    return candidate
+
+
+def ensure_unit_profile(unit: Unit) -> UnitPublicProfile:
+    """Профили оммавии объектро lazy месозад.
+
+    Ин функсия ҲЕҶ ГОҲ объектро нашр намекунад: сатри нав ҳамеша бо
+    ``publication_status=draft`` ва ``is_public=False`` сохта мешавад. Танҳо
+    ``publish_unit`` метавонад ҳолати нашрро тағйир диҳад.
+    """
+    profile = UnitPublicProfile.objects.filter(unit=unit).first()
+    if profile is None:
+        try:
+            profile = UnitPublicProfile.objects.create(
+                company=unit.company,
+                unit=unit,
+                public_slug=_unique_unit_slug(unit),
+                display_order=unit.sort_order,
+            )
+        except IntegrityError:
+            profile = UnitPublicProfile.objects.get(unit=unit)
+    return _unit_profile_queryset().get(pk=profile.pk)
+
+
+def _unit_has_active_reservation(unit: Unit) -> bool:
+    """Оё объект банди фаъол дорад? (қарордоди §3)."""
+    cached = getattr(unit, UNIT_RESERVATION_ANNOTATION, None)
+    if cached is not None:
+        return bool(cached)
+    from apps.reservations.models import ACTIVE_RESERVATION_STATUSES, Reservation
+
+    return Reservation.objects.filter(
+        company_id=unit.company_id,
+        unit_id=unit.pk,
+        status__in=ACTIVE_RESERVATION_STATUSES,
+        deleted_at__isnull=True,
+    ).exists()
+
+
+def public_status_of(unit: Unit) -> str:
+    """Ҳолати оммавии объект — манбаи ЯГОНАИ ҳақиқат барои каталог.
+
+    Бармегардонад яке аз ``UNIT_PUBLIC_STATUSES`` ё
+    ``PUBLIC_STATUS_EXCLUDED``. Ҳеҷ гоҳ маълумоти дохилӣ (муштарӣ, мӯҳлати
+    банд, агент, сабаби бастан) намедиҳад — танҳо як сатри кӯтоҳ.
+    """
+    if unit.deleted_at is not None or not unit.is_active:
+        return PUBLIC_STATUS_EXCLUDED
+    raw = Unit.LEGACY_STATUS_ALIASES.get(unit.status, unit.status)
+    mapped = UNIT_PUBLIC_STATUS_MAP.get(raw)
+    if mapped is None:
+        raise err.BusinessRuleViolation(
+            "Unit status has no public mapping.",
+            details={"reason": "UNIT_STATUS_NOT_MAPPED", "field": "status"},
+        )
+    if mapped == "available" and _unit_has_active_reservation(unit):
+        return "reserved"
+    return mapped
+
+
+def _money_string(value: Decimal | None) -> str | None:
+    """Пул ҳамеша ҳамчун сатри Decimal — ҲЕҶ ГОҲ float."""
+    if value is None:
+        return None
+    return str(Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def _raw_unit_price(unit: Unit) -> Decimal | None:
+    """Нархи хоми объект: ``final_price`` -> ``current_price`` -> ``base_price``."""
+    if unit.final_price is not None:
+        return unit.final_price
+    if unit.current_price is not None:
+        return unit.current_price
+    return unit.base_price
+
+
+def resolve_unit_price(unit: Unit) -> Decimal | None:
+    """Нархи ВАЛИДИ оммавӣ ё ``None``.
+
+    Нархи сифр ё манфӣ нарх нест: он дар каталог «0 сомонӣ» месохт ва дар
+    тартиби ``price_asc`` аввал меистод, бинобар ин ҳамчун «нарх нест»
+    ҳисоб мешавад (ва publish-ро мебандад — ниг. ``unit_publish_blockers``).
+    """
+    value = _raw_unit_price(unit)
+    if value is None or value <= 0:
+        return None
+    return value
+
+
+def public_price_of(unit: Unit, profile: UnitPublicProfile) -> dict[str, Any]:
+    """Сиёсати нархи оммавӣ (қарордоди §4).
+
+    ``show_price=False`` -> ``price=None`` ва ``price_display``-и калиди i18n.
+    ``price_per_m2`` ҳам ба ``show_price`` вобаста аст: вагарна нархи «пинҳон»
+    аз ``price_per_m2 × total_area`` барқарор мешуд — яъне пинҳонкунӣ бемаънӣ
+    мебуд. Валюта ҲЕҶ ГОҲ табдил дода намешавад.
+    """
+    price = resolve_unit_price(unit)
+    per_m2 = unit.price_per_m2 if (unit.price_per_m2 or 0) > 0 else None
+    exposed_price = price if profile.show_price else None
+    exposed_per_m2 = per_m2 if (profile.show_price and profile.show_price_per_m2) else None
+    if not profile.show_price:
+        display = UNIT_PRICE_HIDDEN_KEY
+    elif exposed_price is None:
+        display = UNIT_PRICE_ON_REQUEST_KEY
+    else:
+        display = None
+    exposes_money = exposed_price is not None or exposed_per_m2 is not None
+    return {
+        "price": _money_string(exposed_price),
+        "price_per_m2": _money_string(exposed_per_m2),
+        "currency": unit.currency if exposes_money else None,
+        "price_display": display,
+    }
+
+
+def _unit_price_blockers(unit: Unit, profile: UnitPublicProfile) -> list[str]:
+    blockers: list[str] = []
+    raw = _raw_unit_price(unit)
+    if raw is not None and raw <= 0:
+        blockers.append("price_invalid")
+    elif profile.show_price and raw is None:
+        blockers.append("price_missing")
+    if profile.show_price and len(_clean(unit.currency)) != 3:
+        blockers.append("currency_invalid")
+    return blockers
+
+
+def _unit_media_blockers(profile: UnitPublicProfile) -> list[str]:
+    """Медиа танҳо аз ҳамин ширкат, ғайри-private ва формати тасвир."""
+    valid_statuses = (FileObject.Status.READY, FileObject.Status.UPLOADED)
+    blockers: list[str] = []
+    for field in ("cover_image", "floor_plan_image"):
+        file_object = getattr(profile, field)
+        if file_object is None:
+            continue
+        if (
+            str(file_object.company_id) != str(profile.company_id)
+            or file_object.is_private
+            or file_object.status not in valid_statuses
+            or file_object.content_type not in PUBLIC_IMAGE_MIME_TYPES
+        ):
+            blockers.append(f"{field}_not_public")
+    return blockers
+
+
+def _unit_default_locale(profile: UnitPublicProfile) -> str:
+    site = PublicSiteSettings.objects.filter(company=profile.company).first()
+    return site.default_locale if site is not None else LOCALES[0]
+
+
+def unit_publish_blockers(profile: UnitPublicProfile) -> list[str]:
+    """Ҳамаи сабабҳои нашр нашудани объект (қарордоди §5).
+
+    Рӯйхати холӣ = объект нашр шуда метавонад. Ҳамаи шаш шарти волидайн
+    (ширкат, сайт, лоиҳа, бино, ошёна, худи объект) ва ҳамчунин нарх, медиа
+    ва матни локали пешфарз санҷида мешаванд. Ин ЯГОНА функсияест, ки
+    қоидаҳои волидайнро медонад — publish, bulk ва селектори каталог ҳама аз
+    ҳамин ҷо истифода мебаранд.
+    """
+    unit = profile.unit
+    blockers: list[str] = []
+
+    # 1) Ширкат фаъол.
+    if not profile.company.is_active:
+        blockers.append("company_inactive")
+
+    # 2) Сайти оммавӣ фаъол ва нашршуда.
+    site = PublicSiteSettings.objects.filter(company=profile.company).first()
+    if site is None or not site.is_enabled or site.status != PublicSiteSettings.Status.PUBLISHED:
+        blockers.append("site_not_published")
+
+    # 3) Лоиҳа нашршуда ва зинда.
+    project = unit.project
+    project_published = ProjectPublicProfile.objects.filter(
+        company=profile.company,
+        project=project,
+        is_public=True,
+        publication_status=ProjectPublicProfile.Status.PUBLISHED,
+    ).exists()
+    if (
+        not project_published
+        or not project.is_active
+        or project.deleted_at is not None
+        or project.status in (Project.Status.ARCHIVED, Project.Status.CANCELLED)
+    ):
+        blockers.append("parent_project_not_published")
+
+    # 4) Бино нашршуда ва зинда.
+    building = unit.building
+    building_published = BuildingPublicProfile.objects.filter(
+        company=profile.company,
+        building=building,
+        is_public=True,
+        publication_status=BuildingPublicProfile.Status.PUBLISHED,
+    ).exists()
+    if (
+        not building_published
+        or not building.is_active
+        or building.deleted_at is not None
+        or building.status in (Building.Status.ARCHIVED, Building.Status.CANCELLED)
+    ):
+        blockers.append("parent_building_not_published")
+
+    # 5) Ошёна нашршуда ва намоён. ``floor`` дар домен ихтиёрӣ аст (гараж,
+    #    анбор ва ғ. метавонанд ошёна надошта бошанд) — дар он ҳолат ин қоида
+    #    татбиқ намешавад, вагарна чунин объект ҳеҷ гоҳ нашр намешуд.
+    floor = unit.floor
+    if floor is not None:
+        floor_published = FloorPublicProfile.objects.filter(
+            company=profile.company,
+            floor=floor,
+            is_visible=True,
+            publication_status=FloorPublicProfile.Status.PUBLISHED,
+        ).exists()
+        if not floor_published or not floor.is_active or floor.deleted_at is not None:
+            blockers.append("parent_floor_not_published")
+
+    # 6) Худи объект: draft/cancelled/archived/deleted/ғайрифаъол нашр намешавад.
+    if public_status_of(unit) == PUBLIC_STATUS_EXCLUDED:
+        blockers.append("unit_not_publishable")
+
+    blockers.extend(_unit_price_blockers(unit, profile))
+    blockers.extend(_unit_media_blockers(profile))
+
+    default_locale = _unit_default_locale(profile)
+    titles = {row.locale: _clean(row.public_title) for row in profile.translations.all()}
+    if not titles.get(default_locale) and not _clean(profile.public_title):
+        blockers.append("default_locale_title")
+    return blockers
+
+
+def _unit_translation_row(row: UnitPublicTranslation) -> dict[str, str]:
+    return {
+        "public_title": row.public_title,
+        "short_description": row.short_description,
+    }
+
+
+def _unit_snapshot(profile: UnitPublicProfile) -> dict[str, Any]:
+    """Snapshot-и лаҳзаи нашр.
+
+    Дар snapshot ТАНҲО мазмуни таҳририӣ ва парчамҳои намоиш меафтанд. Нарх ва
+    ҳолат ҚАСДАН дохил намешаванд: агар онҳо ях мекарданд, квартираи
+    фурӯхташуда то нашри дубора «дастрас» менамуд ва нархи кӯҳна ба муштарӣ
+    нишон дода мешуд. Онҳо ҳамеша аз ``Unit``-и зинда хонда мешаванд.
+    """
+    snapshot: dict[str, Any] = {
+        "schema_version": 1,
+        "public_slug": profile.public_slug,
+        "public_title": profile.public_title,
+        "cover_image_id": str(profile.cover_image_id) if profile.cover_image_id else None,
+        "floor_plan_image_id": (
+            str(profile.floor_plan_image_id) if profile.floor_plan_image_id else None
+        ),
+        "translations": {
+            row.locale: _unit_translation_row(row) for row in profile.translations.all()
+        },
+    }
+    snapshot["visibility"] = {field: getattr(profile, field) for field in _UNIT_SHOW_FIELDS}
+    return snapshot
+
+
+def unit_internal_payload(profile: UnitPublicProfile) -> dict[str, Any]:
+    """Намояндагии дохилӣ (dashboard + audit). Ба сайти оммавӣ НАМЕРАВАД."""
+    payload: dict[str, Any] = {
+        "id": str(profile.pk),
+        "unit": str(profile.unit_id),
+        "building": str(profile.unit.building_id),
+        "project": str(profile.unit.project_id),
+        "floor": str(profile.unit.floor_id) if profile.unit.floor_id else None,
+        "public_id": str(profile.public_id),
+        "public_slug": profile.public_slug,
+        "publication_status": profile.publication_status,
+        "is_public": profile.is_public,
+        "is_featured": profile.is_featured,
+        "display_order": profile.display_order,
+        "public_title": profile.public_title,
+        "cover_image": str(profile.cover_image_id) if profile.cover_image_id else None,
+        "floor_plan_image": (
+            str(profile.floor_plan_image_id) if profile.floor_plan_image_id else None
+        ),
+        "published_at": profile.published_at,
+        "published_by": str(profile.published_by_id) if profile.published_by_id else None,
+        "row_version": profile.row_version,
+        "public_status": public_status_of(profile.unit),
+        "translations": [
+            {
+                "locale": row.locale,
+                "public_title": row.public_title,
+                "short_description": row.short_description,
+            }
+            for row in profile.translations.all()
+        ],
+    }
+    for field in _UNIT_SHOW_FIELDS:
+        payload[field] = getattr(profile, field)
+    return payload
+
+
+def _validate_unit_slug(profile: UnitPublicProfile, value: str) -> str:
+    raw = _clean(value).lower()
+    candidate = slugify(raw)
+    if not candidate or candidate != raw or candidate in RESERVED_SLUGS:
+        raise err.ValidationError(
+            "Unit slug is invalid.",
+            details={"reason": "UNIT_SLUG_INVALID", "field": "public_slug"},
+        )
+    if (
+        profile.publication_status == UnitPublicProfile.Status.PUBLISHED
+        and candidate != profile.public_slug
+    ):
+        raise err.BusinessRuleViolation(
+            "Published unit slug is immutable.",
+            details={"reason": "UNIT_SLUG_IMMUTABLE"},
+        )
+    if (
+        UnitPublicProfile.objects.filter(company=profile.company, public_slug__iexact=candidate)
+        .exclude(pk=profile.pk)
+        .exists()
+    ):
+        raise err.Conflict(
+            "Unit slug already exists.",
+            details={"reason": "UNIT_SLUG_CONFLICT"},
+        )
+    return candidate
+
+
+def update_unit_profile(
+    profile: UnitPublicProfile,
+    data: dict[str, Any],
+    *,
+    actor,
+    request=None,
+) -> UnitPublicProfile:
+    """Танзимоти оммавии объектро тағйир медиҳад (бе нашр).
+
+    Ҳамаи мантиқ ҳамин ҷост — қабати view/serializer танҳо шакли вуруд
+    (schema) месанҷад.
+    """
+    data = deepcopy(data)
+    expected_version = data.pop("expected_version", None)
+    if expected_version is None:
+        raise err.ValidationError(
+            "Expected unit version is required.",
+            details={"reason": "UNIT_STALE_VERSION"},
+        )
+    if "translations" in data:
+        rows = data["translations"]
+        _sanitize_translations(rows, "translations")
+        for index, row in enumerate(rows):
+            if row.get("locale") not in LOCALES:
+                raise err.ValidationError(
+                    "Unsupported public locale.",
+                    details={"reason": "UNIT_LOCALE_INVALID", "field": f"translations.{index}"},
+                )
+    with transaction.atomic():
+        locked = _unit_profile_queryset().select_for_update(of=("self",)).get(pk=profile.pk)
+        if locked.row_version != expected_version:
+            raise err.Conflict(
+                "Stale unit public profile version.",
+                details={"reason": "UNIT_STALE_VERSION"},
+            )
+        old_values = unit_internal_payload(locked)
+        if "public_slug" in data:
+            locked.public_slug = _validate_unit_slug(locked, data["public_slug"])
+        if "public_title" in data:
+            locked.public_title = _plain_text(data["public_title"], "public_title")
+        for field in ("is_featured", "display_order", *_UNIT_SHOW_FIELDS):
+            if field in data:
+                setattr(locked, field, data[field])
+        for field in ("cover_image", "floor_plan_image"):
+            if field in data:
+                setattr(
+                    locked,
+                    field,
+                    _resolve_file(
+                        company=locked.company,
+                        file_id=data[field],
+                        field=field,
+                        image=True,
+                    ),
+                )
+        if "translations" in data:
+            locked.translations.all().delete()
+            UnitPublicTranslation.objects.bulk_create(
+                [UnitPublicTranslation(profile=locked, **row) for row in data["translations"]]
+            )
+        locked.bump_version()
+        locked.save()
+        audit.record(
+            "units.public_profile_updated",
+            company=locked.company,
+            actor=actor,
+            entity_type=UNIT_ENTITY,
+            entity_id=locked.pk,
+            entity_label=locked.public_slug,
+            old_values=old_values,
+            new_values=unit_internal_payload(_unit_profile_queryset().get(pk=locked.pk)),
+            request=request,
+        )
+    invalidate_company(locked.company_id)
+    return _unit_profile_queryset().get(pk=locked.pk)
+
+
+def publish_unit(
+    profile: UnitPublicProfile,
+    *,
+    expected_version: int,
+    actor,
+    request=None,
+) -> UnitPublicProfile:
+    """Объектро ба каталоги оммавӣ мебарорад — transactional ва бо snapshot."""
+    with transaction.atomic():
+        locked = _unit_profile_queryset().select_for_update(of=("self",)).get(pk=profile.pk)
+        if locked.row_version != expected_version:
+            raise err.Conflict(
+                "Stale unit public profile version.",
+                details={"reason": "UNIT_STALE_VERSION"},
+            )
+        blockers = unit_publish_blockers(locked)
+        if blockers:
+            raise err.ValidationError(
+                "Unit cannot be published.",
+                details={
+                    "reason": "UNIT_PUBLISH_VALIDATION_FAILED",
+                    "missing": blockers,
+                },
+            )
+        locked.published_snapshot = _unit_snapshot(locked)
+        locked.publication_status = UnitPublicProfile.Status.PUBLISHED
+        locked.is_public = True
+        locked.published_at = timezone.now()
+        locked.published_by = actor
+        locked.bump_version()
+        locked.save()
+        audit.record(
+            "units.public_profile_published",
+            company=locked.company,
+            actor=actor,
+            entity_type=UNIT_ENTITY,
+            entity_id=locked.pk,
+            entity_label=locked.public_slug,
+            severity="notice",
+            request=request,
+        )
+    invalidate_company(locked.company_id)
+    return _unit_profile_queryset().get(pk=locked.pk)
+
+
+def unpublish_unit(
+    profile: UnitPublicProfile,
+    *,
+    expected_version: int,
+    actor,
+    request=None,
+) -> UnitPublicProfile:
+    """Объектро аз каталог мегирад.
+
+    ``is_featured`` низ тоза мешавад: объекти ғайриоммавӣ дар блоки
+    «Тавсияшуда» мондан наметавонад. ``published_snapshot`` нигоҳ дошта
+    мешавад — он таърихи он чизест, ки воқеан нашр шуда буд.
+    """
+    with transaction.atomic():
+        locked = UnitPublicProfile.objects.select_for_update().get(pk=profile.pk)
+        if locked.row_version != expected_version:
+            raise err.Conflict(
+                "Stale unit public profile version.",
+                details={"reason": "UNIT_STALE_VERSION"},
+            )
+        locked.publication_status = UnitPublicProfile.Status.UNPUBLISHED
+        locked.is_public = False
+        locked.is_featured = False
+        locked.bump_version()
+        locked.save(
+            update_fields=[
+                "publication_status",
+                "is_public",
+                "is_featured",
+                "row_version",
+                "updated_at",
+            ]
+        )
+        audit.record(
+            "units.public_profile_unpublished",
+            company=locked.company,
+            actor=actor,
+            entity_type=UNIT_ENTITY,
+            entity_id=locked.pk,
+            entity_label=locked.public_slug,
+            severity="notice",
+            request=request,
+        )
+    invalidate_company(locked.company_id)
+    return _unit_profile_queryset().get(pk=locked.pk)

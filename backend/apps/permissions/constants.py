@@ -409,6 +409,48 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Publish/unpublish-и профили оммавии ошёна",
     ),
+    (
+        "units.public_view_config",
+        "units",
+        "public_view_config",
+        "low",
+        "Дидани танзимоти оммавии квартира",
+    ),
+    (
+        "units.public_manage",
+        "units",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии квартира",
+    ),
+    (
+        "units.public_media_manage",
+        "units",
+        "public_media_manage",
+        "medium",
+        "Идораи медиаи оммавии квартира (муқова ва нақшаи квартира)",
+    ),
+    (
+        "units.public_preview",
+        "units",
+        "public_preview",
+        "medium",
+        "Preview-и профили оммавии квартира",
+    ),
+    (
+        "units.public_publish",
+        "units",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии квартира",
+    ),
+    (
+        "units.public_bulk_manage",
+        "units",
+        "public_bulk_manage",
+        "high",
+        "Амалиёти оммавии гурӯҳӣ бо квартираҳо",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -759,6 +801,29 @@ _BRANCH_MANAGER_CRM = _merge(
     _PUBLIC_PROJECTS_VIEW,
     _PUBLIC_BUILDINGS_VIEW,
 )
+
+# --- Phase 4.5: каталоги оммавии квартираҳо ---
+# Ҳамон зинанизоми 4.4: VIEW -> MANAGE -> FULL. Ин сатрҳо ФАҚАТ илова карда
+# мешаванд; ҳеҷ гурӯҳи мавҷуда тағйир намеёбад. ``_merge`` идемпотент аст,
+# бинобар ин такрори код рӯй намедиҳад.
+_PUBLIC_UNITS_VIEW = ["units.public_view_config"]
+_PUBLIC_UNITS_MANAGE = [
+    *_PUBLIC_UNITS_VIEW,
+    "units.public_manage",
+    "units.public_media_manage",
+    "units.public_preview",
+]
+_PUBLIC_UNITS_FULL = [
+    *_PUBLIC_UNITS_MANAGE,
+    "units.public_publish",
+    "units.public_bulk_manage",
+]
+
+# Каталоги квартираҳо ҳамон сатҳи хатарро дорад, ки профили бино: нашри нархи
+# нодуруст фавран ба муштарӣ мерасад. Бинобар ин FULL танҳо ба роҳбарият,
+# ва branch_manager фақат дида метавонад.
+_MANAGER = _merge(_MANAGER, _PUBLIC_UNITS_FULL)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_UNITS_VIEW)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
