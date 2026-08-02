@@ -37,6 +37,38 @@ jobs:
         run: python manage.py makemigrations --check --dry-run --settings=config.settings.test
       - name: Tests + coverage (SQLite)
         run: pytest --cov=apps --cov-report=term-missing
+      - name: Phase 4.5 — apartment catalog suite must exist (explicit files)
+        # Қадами боло ҳамаро медавонад, вале нест шудани ЯК файли тести 4.5-ро
+        # ХОМӮШОНА мегузаронад: pytest файли набударо намебинад ва танҳо камтар
+        # тест ҷамъ мекунад — гейт сабз мемонад, ҳол он ки каталоги оммавӣ
+        # умуман санҷида нашудааст. Ин ҷо ҳафт файл ОШКОРО номбар мешаванд
+        # (файли гумшуда -> `ERROR: file or directory not found`) ва шумораи
+        # ҷамъшуда бо ҳадди маълум муқоиса мегардад.
+        #
+        # `--collect-only` аст, на иҷрои такрорӣ: худи тестҳо аллакай дар қадами
+        # боло давиданд, ва такрори онҳо танҳо вақти CI-ро дучанд мекард.
+        # ЭЗОҲ: ҳеҷ pipe истифода намешавад. Бе `pipefail` (қадами оддии
+        # `run:` онро НАДОРАД) хатои pytest дар `pytest … | tee` гум мешуд ва
+        # маҳз ҳамин муҳофиз хомӯшона сабз мемонд.
+        run: |
+          pytest --collect-only -q --no-header \
+            tests/test_unit_public_profile.py \
+            tests/test_apartment_catalog_api.py \
+            tests/test_apartment_catalog_isolation.py \
+            tests/test_apartment_cache.py \
+            tests/test_unit_public_manage.py \
+            tests/test_unit_public_bulk.py \
+            tests/test_apartments_performance.py > /tmp/phase45.txt
+          cat /tmp/phase45.txt
+          # `--collect-only -q` барои ҳар файл як сатри `<роҳ>: <шумора>` медиҳад.
+          collected=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {sum += $2} END {print sum + 0}' /tmp/phase45.txt)
+          echo "Phase 4.5 collected: $collected"
+          # 422 тест дар лаҳзаи навиштани ин қадам (2026-08-02). Ҳадди поён
+          # каме пасттар аст, то илова кардани тест гейтро нашиканад; кам
+          # шудани шумора бошад ҳатман сурх мешавад.
+          if [ "$collected" -lt 400 ]; then
+            echo "::error::Phase 4.5 тестҳо кам шуданд: $collected < 400"; exit 1
+          fi
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
       - name: Production dependency audit (fail on any known CVE)
@@ -54,6 +86,26 @@ jobs:
           docker compose -f docker-compose.test.yml build
           docker compose -f docker-compose.test.yml up \
             --abort-on-container-exit --exit-code-from backend-test
+      - name: Phase 4.5 — performance and DB-constraint gates (named, PostgreSQL)
+        # ЧАРО қадами ҶУДОГОНА, дар ҳоле ки қадами боло ҳамаро медавонад:
+        #
+        # 1. Ин ду файл маҳз он чизеро месанҷанд, ки ТАНҲО дар PostgreSQL маъно
+        #    дорад — нақшаи иҷрои `EXPLAIN (ANALYZE, BUFFERS)`, инвентари
+        #    индексҳо (`pg_indexes`) ва маҳдудиятҳои сатҳи база
+        #    (`UniqueConstraint(Lower(...))`, `CheckConstraint`-и локал). Дар
+        #    SQLite онҳо шакли сустар доранд.
+        # 2. Гум шудани файл дар қадами боло ХОМӮШОНА мегузарад; ин ҷо номи
+        #    файл ошкор аст ва набудани он фавран хато медиҳад.
+        # 3. Номи ҷудогонаи қадам дар UI-и CI нишон медиҳад, ки маҳз ДАРВОЗАИ
+        #    performance афтод, на «ягон тест дар маҷмӯаи 3000-тестӣ».
+        #
+        # `up` -и боло контейнерҳоро хомӯш кардааст; `run` онҳоро аз нав
+        # мебардорад ва базаи тестро аз нав месозад (tmpfs — ҳамеша тоза).
+        run: |
+          docker compose -f docker-compose.test.yml run --rm backend-test \
+            python -m pytest -q \
+              tests/test_apartments_performance.py \
+              tests/test_unit_public_profile.py
       - name: Cleanup
         if: always()
         run: docker compose -f docker-compose.test.yml down -v
@@ -91,6 +143,27 @@ jobs:
       - name: Component tests (@buildhub/public-site)
         # Phase 4.1: сайти оммавӣ гейти алоҳидаи ошкоро дорад — бе --if-present.
         run: npm run --workspace=@buildhub/public-site test:components
+      - name: Component tests (Phase 4.5 apartment catalog, explicit paths)
+        # Қадамҳои боло ҳамаи тестҳои workspace-ро медавонанд, вале нест шудани
+        # маҳз файлҳои 4.5 гейтро сабз мемонад: vitest боқимондаро меёбад ва
+        # хомӯшона муваффақ мешавад. Ин ҷо ҳар маҷмӯа бо роҳи ОШКОРО даъват
+        # мешавад — vitest барои филтре, ки ҳеҷ файл наёфт, бо хато мебарояд
+        # (`--passWithNoTests` дар ҳеҷ ҷо гузошта нашудааст), бинобар ин
+        # нест/номивазшавии файл фавран сурх мешавад.
+        #
+        # `verify-required-scripts.mjs` ҳамин script-ҳоро (`test:components`,
+        # `test`) аллакай ҳамчун ҲАТМӢ месанҷад, бинобар ин ин ҷо ҳеҷ
+        # `--if-present` лозим нест ва рӯйхати он тағйир дода нашуд.
+        run: |
+          npm run --workspace=@buildhub/public-site test:components -- \
+            app/features/apartments \
+            lib/__tests__/apartmentQuery.test.ts \
+            lib/__tests__/apartmentQueryContract.test.ts
+          npm run --workspace=@buildhub/dashboard test:components -- \
+            app/features/unit-public
+          npm run --workspace=@buildhub/i18n test -- \
+            src/public/__tests__/apartments.test.ts \
+            src/public/__tests__/parity.test.ts
       - name: Type check (dashboard + api-client)
         run: |
           npm run --workspace=@buildhub/dashboard typecheck
@@ -167,8 +240,13 @@ jobs:
         # «exit 0» ҳанӯз исбот нест: skip-и хомӯш, кам шудани шумораи тестҳо ва
         # хатои глобалӣ низ бояд job-ро сурх кунанд.
         # Phase 4.1: +15 тести e2e/public — min-total мувофиқан 86 -> 101.
+        # Phase 4.5: ҳадҳо ба шумораи ВОҚЕИИ маҷмӯа оварда шуданд. Онҳо аз
+        # 4.2–4.4 боз намонда буданд (108 дар ҳоле ки маҷмӯа 186 тест дошт), ва
+        # чунин фарқ маънои муҳофизро нест мекунад: нест шудани 70 тест гейтро
+        # сабз мемонд. Рақамҳо аз `npx playwright test --list` гирифта шудаанд
+        # (2026-08-02): 186 тест дар 41 файл, аз он ҷумла 75 тест дар `e2e/crm`.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 108 --min-crm 58
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 186 --min-crm 75
       - name: Playwright E2E (public site smoke, Phase 4.1)
         # Иҷрои ҷудогонаи smoke-и сайти оммавӣ бо ҳисоботи худӣ. Seed-и махсус
         # лозим нест: фикстураи e2e/support/public.ts худаш тавассути manage
@@ -180,9 +258,27 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-public.json
         run: npx playwright test e2e/public --reporter=line,json
       - name: Verify Playwright results (public site smoke)
-        # 15 тести e2e/public; кам шудан = spec гум шуд ё фикстура шикаст.
+        # 31 тести e2e/public; кам шудан = spec гум шуд ё фикстура шикаст.
         working-directory: frontend
         run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-public.json --min-total 31 --min-crm 0 --max-flaky 0
+      - name: Playwright E2E (apartment catalog, Phase 4.5)
+        # Иҷрои ҶУДОГОНАи `e2e/apartments` бо ҳисоботи худӣ. Seed-и махсус лозим
+        # нест: `e2e/support/apartments.ts` тавассути manage API-и воқеӣ бинои
+        # алоҳидаи `E2E-APT-BUILDING`-ро бо 14 квартираи published ва 1 draft
+        # ба ҳолати каноникӣ CONVERGE мекунад (идемпотент).
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8081
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-apartments.json
+        run: npx playwright test e2e/apartments --reporter=line,json
+      - name: Verify Playwright results (apartment catalog)
+        # 52 тест дар 5 файл (`npx playwright test e2e/apartments --list`,
+        # 2026-08-02). Кам шудан = spec гум шуд ё фикстура шикаст. `--max-flaky`
+        # ин ҷо ГУЗОШТА НАМЕШАВАД: иҷрои пурра `retries=1` дорад ва дарвозаи
+        # сахти зидди race қадами `@slow-ci`-и поёнист, ки маҳз бо CPU-и
+        # сустшуда ва `--max-flaky 0` ду тести ҳамин маҷмӯаро низ медавонад.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-apartments.json --min-total 52 --min-crm 0
       - name: Playwright E2E (@slow-ci, CPU x20 throttle)
         # Тестҳои ба race ҳассос бори дуюм дар CPU-и қасдан сустшуда мераванд:
         # ҳар интизории тахминӣ маҳз ин ҷо ошкор мешавад. Flaky ин ҷо МАНЪ аст.
@@ -193,9 +289,11 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-slow-ci.json
         run: npx playwright test --grep "@slow-ci" --reporter=line,json
       - name: Verify Playwright results (@slow-ci)
-        # 13 тести tag-дор; кам шудани шумор = tag ё grep вайрон шудааст.
+        # 16 тести tag-дор: 14 дар `e2e/crm` + 2 дар `e2e/apartments`
+        # (`npx playwright test --grep "@slow-ci" --list`, 2026-08-02).
+        # Кам шудани шумор = tag ё grep вайрон шудааст.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 13 --min-crm 13 --max-flaky 0
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 16 --min-crm 14 --max-flaky 0
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
