@@ -1230,3 +1230,5 @@ export interface InventoryStats {
 export * from "./crm";
 // Типҳои Public Website Foundation (Phase 4.1) — дар `./public-site.ts`.
 export * from "./public-site";
+// Типҳои каталоги оммавии квартираҳо (Phase 4.5) — дар `./public-apartments.ts`.
+export * from "./public-apartments";

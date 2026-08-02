@@ -16,10 +16,13 @@ import { common } from "./common";
 import { errors } from "./errors";
 import { navigation } from "./navigation";
 import { pages } from "./pages";
+import { apartments } from "./apartments";
 
 export type { PublicNamespace, PublicNamespaceEntry } from "./types";
 
 export { common, errors, navigation, pages };
+// Phase 4.5 — каталоги оммавии квартираҳо.
+export { apartments };
 
 /**
  * Ҳамаи namespace-ҳои сайти оммавӣ бо ном.
@@ -32,6 +35,7 @@ export const publicNamespaces: readonly PublicNamespaceEntry[] = [
   ["navigation", navigation],
   ["errors", errors],
   ["pages", pages],
+  ["apartments", apartments],
 ];
 
 /**

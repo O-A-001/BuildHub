@@ -19,6 +19,8 @@ import { publicMessages } from "./public";
 // Луғати саҳифаи танзимоти сомонаи оммавӣ (Phase 4.1) — ҳамон нақшаи васл.
 import { websiteSettingsMessages } from "./websiteSettings";
 import { landingPageMessages } from "./landingPage";
+// Луғати профили оммавии объект (Phase 4.5) — ҳамон нақшаи васл.
+import { unitPublicMessages } from "./unitPublic";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -27,6 +29,7 @@ export const DEFAULT_LOCALE: Locale = "tg";
 export { crmErrorMessage, crmMessages, crmTimelineEventLabel } from "./crm";
 export { websiteSettingsMessages } from "./websiteSettings";
 export { landingPageMessages } from "./landingPage";
+export { unitPublicMessages } from "./unitPublic";
 
 type Dict = Record<string, string>;
 
@@ -1437,9 +1440,9 @@ const en: Dict = {
 // `crm.` доранд, бинобар ин ҳеҷ калиди Phase 1-2 пӯшонида намешавад; тести
 // parity-и CRM инро алоҳида месанҷад.
 const DICTS: Record<Locale, Dict> = {
-  tg: { ...tg, ...crmMessages.tg, ...websiteSettingsMessages.tg, ...landingPageMessages.tg, ...publicMessages.tg },
-  ru: { ...ru, ...crmMessages.ru, ...websiteSettingsMessages.ru, ...landingPageMessages.ru, ...publicMessages.ru },
-  en: { ...en, ...crmMessages.en, ...websiteSettingsMessages.en, ...landingPageMessages.en, ...publicMessages.en },
+  tg: { ...tg, ...crmMessages.tg, ...websiteSettingsMessages.tg, ...landingPageMessages.tg, ...publicMessages.tg, ...unitPublicMessages.tg },
+  ru: { ...ru, ...crmMessages.ru, ...websiteSettingsMessages.ru, ...landingPageMessages.ru, ...publicMessages.ru, ...unitPublicMessages.ru },
+  en: { ...en, ...crmMessages.en, ...websiteSettingsMessages.en, ...landingPageMessages.en, ...publicMessages.en, ...unitPublicMessages.en },
 };
 
 export function translate(locale: Locale, key: string): string {

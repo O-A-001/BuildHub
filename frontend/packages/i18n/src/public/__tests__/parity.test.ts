@@ -78,7 +78,8 @@ describe("public i18n parity", () => {
   it("registers every namespace file exactly once", () => {
     const names = publicNamespaces.map(([name]) => name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(4);
+    // 4 namespace-и Phase 4.1 + `apartments`-и Phase 4.5.
+    expect(names).toHaveLength(5);
   });
 
   it("never leaves an empty value", () => {
