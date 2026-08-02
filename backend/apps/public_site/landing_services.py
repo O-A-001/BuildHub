@@ -16,6 +16,7 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.files.models import FileObject
 from apps.projects.models import Project, ProjectPublicProfile
+from apps.properties import public_catalog, public_services
 from apps.properties.models import Building, Unit
 
 from . import cache as site_cache
@@ -525,9 +526,25 @@ def _visible_projects(section: LandingPageSection) -> list[Project]:
 def _visible_units_for(
     company, settings: dict[str, Any], manual_ids: list[Any] | None = None
 ) -> list[Unit]:
+    """Квартираҳои блоки «Featured» дар саҳифаи асосӣ.
+
+    Қарордоди Phase 4.5 §5/§111: квартира дар сарҳади оммавӣ ТАНҲО вақте
+    пайдо мешавад, ки ``UnitPublicProfile``-и он нашршуда бошад, ва ҳангоми
+    ``unpublish`` он ФАВРАН ҳам аз каталог, ҳам аз блоки «Featured» меравад.
+    Пеш аз ин ин ҷо танҳо ҳолати ИНВЕНТАРӢ санҷида мешуд — квартираи
+    нашрнашуда (ё дастӣ unpublish-шуда) дар саҳифаи асосӣ мемонд ва нарх,
+    масоҳат ва расми худро нишон медод. Ҳамон селектори каталог истифода
+    мешавад, то ду сарҳад ҳеҷ гоҳ аз ҳам дур нашаванд.
+    """
+    published_ids = set(
+        public_catalog.published_queryset(company).values_list("unit_id", flat=True)
+    )
+    if not published_ids:
+        return []
     base = (
         Unit.objects.for_company(company)
         .filter(
+            pk__in=published_ids,
             is_active=True,
             status=Unit.Status.AVAILABLE,
             project__is_active=True,
@@ -540,7 +557,7 @@ def _visible_units_for(
                 Building.Status.COMMISSIONED,
             ),
         )
-        .select_related("project", "building", "cover_image")
+        .select_related("project", "building", "cover_image", "public_profile")
     )
     if settings.get("mode") == "manual":
         ids = list(manual_ids or [])
@@ -633,23 +650,58 @@ def _project_cards(projects: list[Project], company, locale: str = "tg") -> list
     return cards
 
 
-def _apartment_cards(units: list[Unit], company) -> list[dict[str, Any]]:
-    return [
-        {
-            "key": f"{unit.project.slug or 'project'}-{unit.number}",
-            "rooms": unit.rooms,
-            "area": str(unit.total_area) if unit.total_area is not None else None,
-            "floor": unit.floor_number,
-            "project": unit.project.name,
-            "building": unit.building.name,
-            "price": str(unit.final_price) if unit.final_price is not None else None,
-            "currency": unit.currency,
-            "status": unit.status,
-            "image": _public_file_url(unit.cover_image, company),
-            "clickable": False,
-        }
-        for unit in units
-    ]
+def _apartment_cards(
+    units: list[Unit], company, settings: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Кортҳои блоки «Featured» дар саҳифаи асосӣ.
+
+    Ду сатҳи намоён будан ҷамъ карда мешаванд, ҳарду бо «ва»:
+
+    1. парчамҳои БЛОК (``settings.show_price|show_area|show_status``) — онҳо дар
+       муҳаррири саҳифа аллакай мавҷуд буданд, вале ба payload ҳеҷ гоҳ татбиқ
+       намешуданд, яъне хомӯш кардани онҳо ҳеҷ таъсире надошт;
+    2. парчамҳои ``show_*``-и ``UnitPublicProfile`` — ҳамон маънои каталог
+       (қарордоди §4): агар соҳиб нархи як квартираро пинҳон карда бошад, он
+       набояд аз тирезаи дигари ҳамон сайт намоён шавад.
+
+    Нарх маҳз тавассути ``public_services.public_price_of`` ҳисоб мешавад —
+    ҳамон манбаи ягонаи ҳақиқат, ки каталог истифода мебарад (``final_price``
+    → ``current_price`` → ``base_price``, ҳамеша сатр, ҳеҷ гоҳ float).
+    """
+    block = settings or {}
+    block_price = bool(block.get("show_price", True))
+    block_area = bool(block.get("show_area", True))
+    block_status = bool(block.get("show_status", True))
+    cards: list[dict[str, Any]] = []
+    for unit in units:
+        profile = getattr(unit, "public_profile", None)
+        price = public_services.public_price_of(unit, profile) if profile is not None else None
+        show_area = block_area and (profile is None or profile.show_area)
+        show_floor = profile is None or profile.show_floor
+        image = (profile.cover_image if profile is not None else None) or unit.cover_image
+        exposed_price = price["price"] if (price is not None and block_price) else None
+        cards.append(
+            {
+                "key": (
+                    str(profile.public_slug)
+                    if profile is not None and profile.public_slug
+                    else f"{unit.project.slug or 'project'}-{unit.pk}"
+                ),
+                "rooms": unit.rooms,
+                "area": (
+                    str(unit.total_area) if show_area and unit.total_area is not None else None
+                ),
+                "floor": unit.floor_number if show_floor else None,
+                "project": unit.project.name,
+                "building": unit.building.name,
+                "price": exposed_price,
+                "currency": (unit.currency or "") if exposed_price is not None else "",
+                "status": unit.status if block_status else "",
+                "image": _public_file_url(image, company),
+                "clickable": False,
+            }
+        )
+    return cards
 
 
 def _action(action: Any, site, features: dict[str, bool]) -> dict[str, Any] | None:
@@ -745,7 +797,7 @@ def _section_payload(
     if section.section_type == "featured_projects":
         payload["projects"] = _project_cards(_visible_projects(section), company, locale)
     elif section.section_type == "featured_apartments":
-        payload["apartments"] = _apartment_cards(_visible_units(section), company)
+        payload["apartments"] = _apartment_cards(_visible_units(section), company, settings)
     elif section.section_type == "statistics" and settings.get("mode") == "derived":
         stats = site_cache.compute_company_stats(company)
         labels = {item.get("key"): item.get("label", "") for item in translation.items}
@@ -853,7 +905,9 @@ def build_draft_payload(page: LandingPage, locale: str) -> dict[str, Any]:
                 or resolved_title
             ),
             "seo_description": resolved_seo_description[:320],
-            "og_image": _public_file_url(page.og_image, page.company),
+            # og:image → metadata-и Next.js → crawler берун аз саҳифа:
+            # суроғаи МУТЛАҚ, на роҳи origin-нисбӣ (ниг. `_public_file_url`).
+            "og_image": _public_file_url(page.og_image, page.company, absolute=True),
             "locale": locale,
             "published_at": page.published_at.isoformat() if page.published_at else None,
         },
@@ -1156,7 +1210,7 @@ def _refresh_published_dynamic(
                 settings,
                 list(source.get("featured_unit_ids") or []),
             )
-            section["apartments"] = _apartment_cards(units, page.company)
+            section["apartments"] = _apartment_cards(units, page.company, settings)
         elif section_type == "statistics" and settings.get("mode") == "derived":
             labels = {
                 item.get("key"): item.get("label", "")

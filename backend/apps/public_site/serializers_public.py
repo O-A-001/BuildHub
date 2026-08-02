@@ -20,7 +20,9 @@ media-и private) ин ҷо УМУМАН эълон нашудаанд — ро�
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
+from django.conf import settings
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
@@ -212,6 +214,16 @@ class PublicSitemapEntrySerializer(serializers.Serializer):
 
 class PublicSitemapResponseSerializer(serializers.Serializer):
     entries = PublicSitemapEntrySerializer(many=True)
+    #: Бахшҳои НОХОЛӢ (`core|projects|apartments|content`) — манбаи sitemap
+    #: index. Рӯйхат ҳамеша ҳаст, ҳатто вақте як бахш дархост шудааст: frontend
+    #: аз ҳамин мефаҳмад, ки `sitemapindex` сохтан лозим аст ё не.
+    sections = serializers.ListField(child=serializers.CharField(), required=False)
+
+
+class PublicRedirectSerializer(serializers.Serializer):
+    """Ҳадафи 301 ҳамчун роҳи ДОХИЛӢ ё ``null`` (redirect лозим нест)."""
+
+    path = serializers.CharField(allow_null=True)
 
 
 # --- Ёварҳои сохтани payload --------------------------------------------------
@@ -223,11 +235,71 @@ def _clean(value: Any) -> str | None:
     return text or None
 
 
-def _public_file_url(file_object: Any, company: Any) -> str | None:
+def _public_media_origin() -> str | None:
+    """Origin-и endpoint-и БРАУЗЕРИИ анбор (``scheme://host:port``) ё ``None``.
+
+    ``S3_PUBLIC_ENDPOINT_URL`` (масалан ``http://localhost:8081/storage``)
+    суроғаест, ки барои он presigned-и мизоҷ имзо мешавад. Аз он танҳо origin
+    гирифта мешавад — маҳз ҳамин ҷузъ муайян мекунад, кадом URL «худӣ» аст.
+
+    Танзимоти носолим/холӣ ``None`` медиҳад: дар он ҳолат ҳеҷ URL даст
+    расонида намешавад (fail-safe — рафтори пешинаи мутлақ нигоҳ дошта
+    мешавад, на роҳи вайрони нисбӣ).
+    """
+    configured = str(getattr(settings, "AWS_S3_PUBLIC_ENDPOINT_URL", "") or "").strip()
+    if not configured:
+        return None
+    parts = urlsplit(configured)
+    if not parts.scheme or not parts.netloc:
+        return None
+    return f"{parts.scheme.lower()}://{parts.netloc.lower()}"
+
+
+def _origin_relative_media_url(url: str) -> str:
+    """URL-и мутлақи анбори ХУДӢ → роҳи ORIGIN-НИСБӢ (``/storage/...``).
+
+    *** ЧАРО ИН ЛОЗИМ АСТ ***
+    ``S3_PUBLIC_ENDPOINT_URL`` хости СОБИТ дорад (``localhost:8081``), вале
+    сайти tenant аз зерсоҳа (``demo.localhost:8081``) хизмат мешавад. Барои
+    браузер инҳо ду origin-и ҷудогонаанд ва ``img-src 'self'``-и CSP расмро
+    манъ мекунад — ҳамаи суратҳои сайт бо ``naturalWidth = 0`` мемонанд.
+    nginx бошад ``/storage/``-ро дар ҲАР ДУ server block proxy мекунад, ва
+    имзои presigned (SigV2: ``AWSAccessKeyId``/``Signature``/``Expires``) ба
+    host вобаста НЕСТ — пас роҳи нисбӣ ҳам кор мекунад, ҳам same-origin аст.
+
+    *** ЧАРО ТАНҲО ХОСТИ МУВОФИҚ ***
+    URL-и хости БЕГОНА (CDN-и берунӣ, анбори дигар) даст расонида намешавад:
+    буридани origin-и он пайвандро мешикаст.
+
+    Query-и имзо ПУРРА нигоҳ дошта мешавад — бе он MinIO 403 медиҳад.
+    """
+    origin = _public_media_origin()
+    if origin is None:
+        return url
+    parts = urlsplit(url)
+    # Аллакай нисбӣ (backend-и local дар dev/тест) — ҳеҷ коре лозим нест.
+    if not parts.netloc:
+        return url
+    if f"{parts.scheme.lower()}://{parts.netloc.lower()}" != origin:
+        return url
+    relative = urlunsplit(("", "", parts.path, parts.query, parts.fragment))
+    return relative if relative.startswith("/") else f"/{relative}"
+
+
+def _public_file_url(file_object: Any, company: Any, *, absolute: bool = False) -> str | None:
     """URL-и presigned-и кӯтоҳмуддат — ТАНҲО барои файли омодаи ХУДИ ширкат.
 
     Файли ширкати дигар (ҳар гуна хатои пайванд) ҳеҷ гоҳ URL намегирад —
     ҳимояи охирини isolation дар сатҳи serializer.
+
+    ``absolute=False`` (пешфарз) роҳи ORIGIN-НИСБӢ медиҳад: маҳз он чизест,
+    ки ба ``<img>``-и дохили саҳифа лозим аст (ниг. ``_origin_relative_media_url``).
+
+    ``absolute=True`` суроғаи МУТЛАҚРО нигоҳ медорад ва ТАНҲО он ҷо даъват
+    мешавад, ки истеъмолкунанда берун аз саҳифа аст ва роҳи нисбиро ҳал карда
+    НАМЕТАВОНАД: ``og:image``/metadata (Next.js бе ``metadataBase`` роҳи
+    нисбиро ба origin-и нодуруст мебандад), ва ``favicon`` (route-и
+    ``Response.redirect`` суроғаи мутлақ талаб мекунад).
     """
     from apps.files.models import FileObject
     from apps.files.storage import get_storage
@@ -240,7 +312,10 @@ def _public_file_url(file_object: Any, company: Any) -> str | None:
         return None
     if file_object.status not in (FileObject.Status.READY, FileObject.Status.UPLOADED):
         return None
-    return get_storage().presign_download(file_object.object_key)
+    url = get_storage().presign_download(file_object.object_key)
+    if not url:
+        return None
+    return url if absolute else _origin_relative_media_url(url)
 
 
 def effective_features(site: Any) -> dict[str, bool]:
@@ -376,8 +451,13 @@ def build_bootstrap_payload(
         "branding": {
             "logo": logo_url,
             "logo_dark": _public_file_url(getattr(site, "logo_dark", None), company),
-            "favicon": _public_file_url(site.favicon, company),
-            "og_image": _public_file_url(site.og_image, company),
+            # Favicon-ро route-и `app/favicon.ico` бо `Response.redirect`
+            # мебарад — он суроғаи МУТЛАҚ талаб мекунад (роҳи нисбӣ хато
+            # мепартояд), бинобар ин ин ҷо истисно.
+            "favicon": _public_file_url(site.favicon, company, absolute=True),
+            # og:image-и сатҳи сайт ба metadata-и Next.js меравад ва онро
+            # crawler берун аз саҳифа мехонад → ҳатман МУТЛАҚ.
+            "og_image": _public_file_url(site.og_image, company, absolute=True),
         },
     }
     return dict(PublicBootstrapSerializer(raw).data)

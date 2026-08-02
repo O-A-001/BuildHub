@@ -1173,7 +1173,9 @@ def detail_payload(
             "description": trans.get("seo_description")
             or trans.get("short_description")
             or site.seo_description,
-            "image": _public_file_url(profile.og_image or hero, company),
+            # og:image → metadata-и Next.js → crawler берун аз саҳифа:
+            # суроғаи МУТЛАҚ, на роҳи origin-нисбӣ (ниг. `_public_file_url`).
+            "image": _public_file_url(profile.og_image or hero, company, absolute=True),
             "canonical_path": f"/{locale}/projects/{profile.public_slug}",
             "robots": "noindex,nofollow" if draft else "index,follow",
         },
