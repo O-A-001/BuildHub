@@ -1,0 +1,248 @@
+/* Услуби бахши «Тамос ва офисҳо» (Phase 4.13).
+ *
+ * Ҳамон қоидаҳои `../map/map.css` ва `../apartments/apartments.css`:
+ *   * ҳеҷ ранги сахткодшуда — ҳамаи рангҳо аз тағйирёбандаҳои темаи tenant
+ *     (`--pub-*`), ки `TenantProvider` мегузорад;
+ *   * ҳар ҳолати интерактивӣ `:focus-visible`-и намоён дорад — навигатсияи
+ *     клавиатурӣ набояд «нобино» бошад;
+ *   * grid ба васеъии дастрас мутобиқ мешавад, бе breakpoint-и сахт.
+ */
+
+.pub-offices {
+  margin: 2rem 0;
+}
+
+.pub-offices-heading {
+  margin-bottom: 0.5rem;
+}
+
+.pub-offices-count {
+  color: var(--pub-muted, #64748b);
+  margin-bottom: 1rem;
+}
+
+.pub-offices-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.pub-office-card {
+  background: var(--pub-surface, #f8fafc);
+  border: 1px solid var(--pub-border, #e2e8f0);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+
+/* Офиси асосӣ бо ХАТИ рангӣ ҷудо мешавад, на танҳо бо ранги матн: фарқи
+ * рангӣ дар танҳоӣ барои корбари норасоии биноии рангӣ дида намешавад. */
+.pub-office-card[data-primary="true"] {
+  border-left: 4px solid var(--pub-primary, #1d4ed8);
+}
+
+.pub-office-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.pub-office-type {
+  margin: 0.15rem 0 0;
+  color: var(--pub-muted, #64748b);
+  font-size: 0.9rem;
+}
+
+.pub-office-badge {
+  display: inline-block;
+  margin: 0.5rem 0 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--pub-primary, #1d4ed8);
+  color: #fff;
+  font-size: 0.75rem;
+}
+
+.pub-office-text {
+  margin: 0.75rem 0 0;
+}
+
+.pub-office-facts {
+  margin: 1rem 0 0;
+}
+
+.pub-office-facts > div {
+  margin-bottom: 0.6rem;
+}
+
+.pub-office-facts dt {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--pub-muted, #64748b);
+}
+
+.pub-office-facts dd {
+  margin: 0.1rem 0 0;
+}
+
+.pub-office-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pub-office-hours table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.pub-office-hours th {
+  text-align: left;
+  font-weight: 500;
+  padding: 0.15rem 0;
+}
+
+.pub-office-hours td {
+  text-align: right;
+  padding: 0.15rem 0;
+}
+
+.pub-office-hours tr[data-closed="true"] td {
+  color: var(--pub-muted, #64748b);
+}
+
+.pub-office-hours h4,
+.pub-office-directions h4 {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pub-muted, #64748b);
+}
+
+.pub-office-actions {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.pub-office-hint,
+.pub-hint {
+  color: var(--pub-muted, #64748b);
+  font-size: 0.85rem;
+}
+
+.pub-office-map {
+  margin-bottom: 1.5rem;
+}
+
+/* --- форма ---------------------------------------------------------------- */
+.pub-contact-form {
+  max-width: 34rem;
+}
+
+.pub-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+}
+
+.pub-field-check {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.pub-field input[type="text"],
+.pub-field input[type="tel"],
+.pub-field input[type="email"],
+.pub-field select,
+.pub-field textarea {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--pub-border, #cbd5e1);
+  border-radius: 0.5rem;
+  font: inherit;
+  background: var(--pub-background, #fff);
+  color: inherit;
+}
+
+.pub-field :focus-visible,
+.pub-contact-submit button:focus-visible,
+.pub-office-actions a:focus-visible {
+  outline: 3px solid var(--pub-accent, #f59e0b);
+  outline-offset: 2px;
+}
+
+.pub-contact-error {
+  border: 1px solid var(--pub-danger, #dc2626);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.pub-contact-success {
+  border: 1px solid var(--pub-primary, #1d4ed8);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+
+.pub-contact-reference code {
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.pub-contact-submit {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.pub-contact-submit button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Дом: аз чашм пинҳон, вале дар DOM мемонад. `display:none` истифода
+ * НАМЕШАВАД — баъзе ботҳо маҳз онро нишонаи дом мешуморанд ва майдонро
+ * мегузаранд. */
+.pub-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.pub-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- саҳифаи «Дар бораи мо» ------------------------------------------------ */
+.pub-about-values {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  margin: 1rem 0 2rem;
+}
+
+.pub-about-value {
+  background: var(--pub-surface, #f8fafc);
+  border: 1px solid var(--pub-border, #e2e8f0);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.pub-about-value h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
