@@ -48,6 +48,11 @@ const tg: Record<string, string> = {
   "unitPublic.save": "Нигоҳ доштан",
   "unitPublic.saved": "Тағйирот нигоҳ дошта шуд.",
   "unitPublic.preview": "Пешнамоиш",
+  // --- Phase 4.6: саҳифаи оммавии тафсилот ---
+  "unitPublic.publicPage": "Саҳифаи оммавӣ",
+  "unitPublic.publicPageOpen": "Кушодани саҳифаи оммавӣ",
+  "unitPublic.publicPageHint":
+    "Саҳифа танҳо пас аз нашр дастрас мешавад; то он вақт пешнамоишро истифода баред.",
   "unitPublic.publish": "Нашр кардан",
   "unitPublic.unpublish": "Аз нашр гирифтан",
   "unitPublic.publishedNotice": "Объект ба каталог бароварда шуд.",
@@ -179,6 +184,10 @@ const ru: Record<string, string> = {
   "unitPublic.save": "Сохранить",
   "unitPublic.saved": "Изменения сохранены.",
   "unitPublic.preview": "Предпросмотр",
+  "unitPublic.publicPage": "Публичная страница",
+  "unitPublic.publicPageOpen": "Открыть публичную страницу",
+  "unitPublic.publicPageHint":
+    "Страница доступна только после публикации; до этого используйте предпросмотр.",
   "unitPublic.publish": "Опубликовать",
   "unitPublic.unpublish": "Снять с публикации",
   "unitPublic.publishedNotice": "Объект добавлен в каталог.",
@@ -301,6 +310,10 @@ const en: Record<string, string> = {
   "unitPublic.save": "Save",
   "unitPublic.saved": "Changes saved.",
   "unitPublic.preview": "Preview",
+  "unitPublic.publicPage": "Public page",
+  "unitPublic.publicPageOpen": "Open the public page",
+  "unitPublic.publicPageHint":
+    "The page becomes available only after publishing; use the preview until then.",
   "unitPublic.publish": "Publish",
   "unitPublic.unpublish": "Unpublish",
   "unitPublic.publishedNotice": "The unit was added to the catalog.",

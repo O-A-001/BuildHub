@@ -17,8 +17,10 @@
 //      ва ҳеҷ гоҳ дар ин луғат сахткод намешавад.
 
 import type { PublicNamespace } from "./types";
+import { apartmentDetail } from "./apartmentDetail";
 
-export const apartments: PublicNamespace = {
+/** Матнҳои худи КАТАЛОГ (Phase 4.5). */
+const catalog: PublicNamespace = {
   tg: {
     // --- саҳифа ---
     "public.apartments.title": "Квартираҳо",
@@ -543,4 +545,15 @@ export const apartments: PublicNamespace = {
     "public.apartments.a11y.sort": "Sort selection",
     "public.apartments.a11y.view": "Display mode selection",
   },
+};
+
+// Phase 4.6 — саҳифаи тафсилот ҳамон домен аст, на namespace-и нав: тести
+// parity шумораи namespace-ҳоро ОШКОРО мебандад, ва ҷудо кардани `detail` ба
+// бахши мустақил маънои домениро иваз мекард. Ҳамаи калидҳои `apartmentDetail`
+// зери `public.apartments.detail.` мебошанд, бинобар ин ин ҷамъбаст ҳеҷ
+// калиди каталогро намепӯшонад.
+export const apartments: PublicNamespace = {
+  tg: { ...catalog.tg, ...apartmentDetail.tg },
+  ru: { ...catalog.ru, ...apartmentDetail.ru },
+  en: { ...catalog.en, ...apartmentDetail.en },
 };

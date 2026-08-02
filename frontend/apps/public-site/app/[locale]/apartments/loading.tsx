@@ -13,7 +13,10 @@ import "../../features/apartments/apartments.css";
 
 export default function ApartmentsLoading() {
   return (
-    <div className="pub-container apt-catalog">
+    // ДИҚҚАТ: ин ҷо `apt-catalog` НЕСТ. Он синф решаи каталоги ВОҚЕиро
+    // нишон медиҳад; такрори он дар скелет дар DOM ду унсури `.apt-catalog`
+    // месозад ва ҳар интизории E2E бо «strict mode violation» меафтад.
+    <div className="pub-container apt-catalog-loading">
       <CatalogSkeleton count={12} t={(key: string) => translate(DEFAULT_LOCALE, key)} />
     </div>
   );

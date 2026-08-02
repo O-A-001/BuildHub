@@ -35,6 +35,7 @@ from .models import (
     FloorPublicTranslation,
     Unit,
     UnitPublicProfile,
+    UnitPublicSlugHistory,
     UnitPublicTranslation,
 )
 
@@ -1751,7 +1752,9 @@ def building_detail_payload(
                 or trans.get("short_description")
                 or site.seo_description
             ),
-            "image": _public_file_url(profile.og_image or hero, company),
+            # og:image → metadata-и Next.js → crawler берун аз саҳифа:
+            # суроғаи МУТЛАҚ, на роҳи origin-нисбӣ (ниг. `_public_file_url`).
+            "image": _public_file_url(profile.og_image or hero, company, absolute=True),
             "canonical_path": (
                 f"/{locale}/projects/{project_profile.public_slug}"
                 f"/buildings/{profile.public_slug}"
@@ -1792,24 +1795,46 @@ def _unit_preview(
     locale: str,
     index: int,
 ) -> dict[str, Any]:
+    """Як корти пешнамоиши квартира дар саҳифаи ошёна (Phase 4.4).
+
+    Ду сатҳи намоён будан бо «ва» ҷамъ мешаванд:
+
+    * парчамҳои ОШЁНА (``show_unit_numbers|show_areas|show_prices|
+      show_statuses``) — қарори 4.4 барои тамоми ошёна;
+    * парчамҳои худи КВАРТИРА (``UnitPublicProfile.show_*``) — қарори 4.5
+      барои як объект.
+
+    Сатҳи дуюм пеш аз ин ин ҷо тамоман хонда намешуд: соҳиб нархи як
+    квартираро дар муҳаррири 4.5 пинҳон мекард, вале саҳифаи ошёна ҳамон
+    нархро ҳамчунон нишон медод. Квартираи БЕ профили оммавӣ рафтори 4.4-ро
+    нигоҳ медорад (ҳеҷ қарори 4.5 барои он гирифта нашудааст).
+    """
+    unit_profile = getattr(unit, "public_profile", None)
+    show_numbers = profile.show_unit_numbers and (
+        unit_profile is None or unit_profile.show_unit_number
+    )
+    show_areas = profile.show_areas and (unit_profile is None or unit_profile.show_area)
+    show_prices = profile.show_prices and (unit_profile is None or unit_profile.show_price)
+    show_statuses = profile.show_statuses and (unit_profile is None or unit_profile.show_status)
+
     status = map_public_unit_status(unit.status)
     label_locale = locale if locale in PUBLIC_STATUS_LABELS else "tg"
     image = unit.cover_image
     return {
-        "public_identifier": unit.number if profile.show_unit_numbers else f"unit-{index + 1}",
-        "number": unit.number if profile.show_unit_numbers else None,
+        "public_identifier": unit.number if show_numbers else f"unit-{index + 1}",
+        "number": unit.number if show_numbers else None,
         "rooms": unit.rooms,
-        "total_area": unit.total_area if profile.show_areas else None,
-        "living_area": unit.living_area if profile.show_areas else None,
-        "status": status if profile.show_statuses else "not_available",
+        "total_area": unit.total_area if show_areas else None,
+        "living_area": unit.living_area if show_areas else None,
+        "status": status if show_statuses else "not_available",
         "status_label": (
             PUBLIC_STATUS_LABELS[label_locale][status]
-            if profile.show_statuses
+            if show_statuses
             else PUBLIC_STATUS_LABELS[label_locale]["not_available"]
         ),
         "price": (
             unit.final_price or unit.current_price
-            if profile.show_prices and status == "available"
+            if show_prices and status == "available"
             else None
         ),
         "currency": unit.currency,
@@ -1882,7 +1907,7 @@ def floor_detail_payload(
     units_qs = (
         _public_units(building)
         .filter(floor=profile.floor)
-        .select_related("unit_type", "cover_image")
+        .select_related("unit_type", "cover_image", "public_profile")
         .order_by("position", "number", "pk")[:120]
     )
     units = list(units_qs)
@@ -2054,20 +2079,141 @@ def _unit_profile_queryset():
     ).prefetch_related("translations")
 
 
+#: Калимаҳои манъшуда барои slug-и КВАРТИРА (Phase 4.6).
+#:
+#: ``RESERVED_SLUGS``-и умумӣ роҳҳои сатҳи болоро мебандад; ин ҷо роҳҳои худи
+#: каталоги квартираҳо илова мешаванд. Маҳз ``filter-options`` ҳатмист: дар
+#: ``urls_public.py`` роҳи ``apartments/filter-options/`` ва
+#: ``apartments/<slug>/`` ҳамсоя мебошанд ва квартираи бо ҳамин slug endpoint-и
+#: метадодаи филтрҳоро мепӯшонд (ё баръакс — вобаста ба тартиби роҳҳо).
+UNIT_RESERVED_SLUGS: frozenset[str] = frozenset(
+    RESERVED_SLUGS
+    | {
+        "apartment",
+        "apartments",
+        "buildings",
+        "compare",
+        "detail",
+        "favorites",
+        "filter-options",
+        "filters",
+        "floor",
+        "new",
+        "search",
+        "similar",
+        "unit",
+        "units",
+    }
+)
+
+#: Дарозии ``UnitPublicProfile.public_slug`` (ҳамон қимати модел).
+UNIT_SLUG_MAX_LENGTH = 120
+
+#: Чандто вариант пеш аз гузаштан ба суффикси кафолатан ягона санҷида шавад.
+_UNIT_SLUG_ATTEMPTS = 12
+
+
+def _unit_slug_taken(company, candidates: list[str]) -> set[str]:
+    """Кадоме аз номзадҳо аллакай банд аст (профили зинда Ё таърихи redirect).
+
+    Ду пурсиш ҳамагӣ, новобаста аз шумораи номзад. Шакли кӯҳна («як
+    ``exists()`` ба ҳар номзад дар ҳалқаи ``while``») дар tenant-и калон, ки
+    даҳҳо квартираи ҳамномра дорад, даҳҳо query месохт.
+
+    Таърихи slug низ банд ҳисоб мешавад: агар slug-и кӯҳнаро квартираи НАВ
+    гирад, redirect-и доимии квартираи кӯҳна ба ҳадафи бегона мебурд.
+    """
+    lowered = [value.lower() for value in candidates]
+    taken = {
+        value.lower()
+        for value in UnitPublicProfile.objects.filter(
+            company=company, public_slug__in=lowered
+        ).values_list("public_slug", flat=True)
+    }
+    taken.update(
+        value.lower()
+        for value in UnitPublicSlugHistory.objects.filter(
+            company=company, slug__in=lowered, deleted_at__isnull=True
+        ).values_list("slug", flat=True)
+    )
+    return taken
+
+
+def build_unit_slug(unit: Unit, *, source: str = "") -> str:
+    """Slug-и ягона дар доираи як ширкат (роҳи ``/{locale}/apartments/<slug>``).
+
+    Манбаъ: ``source`` (одатан ``public_title``), вагарна ҷуфти «коди бино +
+    рақами квартира». Ҳарду метавонанд бо ҳам бархӯранд (ду бинои як лоиҳа
+    ҳарду квартираи ``12``), бинобар ин суффикси рақамӣ илова мешавад, ва агар
+    он ҳам нарасад — идентификатори худи объект, ки кафолатан ягона аст.
+    """
+    building_code = unit.building.code if unit.building_id else ""
+    # ``public_slug`` як ``SlugField``-и ASCII аст, ва ``slugify`` ҳарфҳои
+    # ғайрилотиниро ПАРТОФТА мефиристад: сарлавҳаи «Квартираи Люкс 5» ба «5»
+    # табдил меёфт — роҳи оммавии бемаънӣ ва қариб ҳатман бархӯранда. Бинобар
+    # ин натиҷаи хеле кӯтоҳ рад мешавад ва ҷуфти «коди бино + рақам» (ки
+    # ҳамеша лотинист) ба кор меравад.
+    candidate_base = slugify(source)[:100] if source else ""
+    base = candidate_base if len(candidate_base) >= 3 else ""
+    if not base:
+        base = slugify(f"{building_code}-{unit.number}")[:100]
+    if not base:
+        base = f"unit-{str(unit.pk)[:8]}"
+    if base in UNIT_RESERVED_SLUGS:
+        base = f"{base}-{str(unit.pk)[:8]}"
+    candidates = [base]
+    for suffix in range(2, _UNIT_SLUG_ATTEMPTS):
+        head = base[: max(1, UNIT_SLUG_MAX_LENGTH - 1 - len(str(suffix)))]
+        candidates.append(f"{head}-{suffix}")
+    taken = _unit_slug_taken(unit.company, candidates)
+    for candidate in candidates:
+        if candidate.lower() not in taken:
+            return candidate
+    return f"unit-{unit.pk}"[:UNIT_SLUG_MAX_LENGTH]
+
+
 def _unique_unit_slug(unit: Unit) -> str:
     """Slug-и ягона дар доираи як ширкат (барои сафҳаи алоҳидаи 4.6)."""
-    building_code = unit.building.code if unit.building_id else ""
-    base = slugify(f"{building_code}-{unit.number}")[:100] or f"unit-{str(unit.pk)[:8]}"
-    if base in RESERVED_SLUGS:
-        base = f"{base}-{str(unit.pk)[:8]}"
-    candidate = base
-    suffix = 2
-    while UnitPublicProfile.objects.filter(
-        company=unit.company, public_slug__iexact=candidate
-    ).exists():
-        candidate = f"{base[: max(1, 116 - len(str(suffix)))]}-{suffix}"
-        suffix += 1
-    return candidate
+    return build_unit_slug(unit)
+
+
+def record_unit_slug_change(profile: UnitPublicProfile, previous_slug: str) -> None:
+    """Slug-и кӯҳнаро ба таърихи redirect мегузорад.
+
+    Танҳо барои профиле, ки ВОҚЕАН боре нашр шуда буд (``published_at``): slug-и
+    ҳеҷ гоҳ нашрнашуда дар берун вуҷуд надошт ва redirect намехоҳад — сабти он
+    ҷадвалро бо номҳои таҳриргари дудила пур мекард.
+    """
+    previous = _clean(previous_slug).lower()
+    if not previous or profile.published_at is None or previous == profile.public_slug.lower():
+        return
+    UnitPublicSlugHistory.all_objects.update_or_create(
+        company=profile.company,
+        slug=previous,
+        defaults={"profile": profile, "deleted_at": None, "deleted_by": None},
+    )
+
+
+def unit_slug_redirect_target(company, slug: str) -> str | None:
+    """Slug-и кӯҳна -> slug-и ҷории ҳамон квартира, ё ``None``.
+
+    Профили ЗИНДА ҳамеша авлавият дорад: агар slug-и дархостшуда ҳоло ба ягон
+    профил тааллуқ дошта бошад, ин функсия умуман даъват намешавад (ниг.
+    ``public_detail``). Ҳамин тартиб ягона роҳи бехатари ҳамзистии таърих ва
+    slug-и нав аст.
+    """
+    row = (
+        UnitPublicSlugHistory.objects.select_related("profile")
+        .filter(company=company, slug__iexact=_clean(slug))
+        .order_by("-created_at")
+        .first()
+    )
+    if row is None:
+        return None
+    target = _clean(row.profile.public_slug)
+    if not target or target.lower() == _clean(slug).lower():
+        return None
+    return target
 
 
 def ensure_unit_profile(unit: Unit) -> UnitPublicProfile:
@@ -2370,7 +2516,7 @@ def unit_internal_payload(profile: UnitPublicProfile) -> dict[str, Any]:
 def _validate_unit_slug(profile: UnitPublicProfile, value: str) -> str:
     raw = _clean(value).lower()
     candidate = slugify(raw)
-    if not candidate or candidate != raw or candidate in RESERVED_SLUGS:
+    if not candidate or candidate != raw or candidate in UNIT_RESERVED_SLUGS:
         raise err.ValidationError(
             "Unit slug is invalid.",
             details={"reason": "UNIT_SLUG_INVALID", "field": "public_slug"},
@@ -2386,6 +2532,18 @@ def _validate_unit_slug(profile: UnitPublicProfile, value: str) -> str:
     if (
         UnitPublicProfile.objects.filter(company=profile.company, public_slug__iexact=candidate)
         .exclude(pk=profile.pk)
+        .exists()
+    ):
+        raise err.Conflict(
+            "Unit slug already exists.",
+            details={"reason": "UNIT_SLUG_CONFLICT"},
+        )
+    # Slug-и кӯҳнаи квартираи ДИГАР қабул намешавад: вагарна redirect-и доимии
+    # он ба саҳифаи бегона мебурд ва меҳмон бе ягон нишона объекти нодурустро
+    # мегирифт.
+    if (
+        UnitPublicSlugHistory.objects.filter(company=profile.company, slug__iexact=candidate)
+        .exclude(profile=profile)
         .exists()
     ):
         raise err.Conflict(
@@ -2432,7 +2590,11 @@ def update_unit_profile(
             )
         old_values = unit_internal_payload(locked)
         if "public_slug" in data:
+            previous_slug = locked.public_slug
             locked.public_slug = _validate_unit_slug(locked, data["public_slug"])
+            # Таърихи redirect (Phase 4.6): танҳо ҳангоми ВОҚЕАН тағйир ёфтани
+            # slug-и профили боре нашршуда — вагарна ҳеҷ query-и иловагӣ нест.
+            record_unit_slug_change(locked, previous_slug)
         if "public_title" in data:
             locked.public_title = _plain_text(data["public_title"], "public_title")
         for field in ("is_featured", "display_order", *_UNIT_SHOW_FIELDS):

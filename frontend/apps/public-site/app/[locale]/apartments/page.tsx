@@ -18,7 +18,10 @@ import { DEFAULT_LOCALE, translate, type Locale } from "@buildhub/i18n";
 
 import { fetchBootstrap, publicRequestContext, resolutionHeaders } from "../../../lib/bootstrap";
 import { isPublicLocale } from "../../../lib/tenant";
-import { fetchApartmentCatalog } from "../../features/apartments/api";
+import {
+  fetchApartmentCatalog,
+  fetchApartmentFilterOptions,
+} from "../../features/apartments/api";
 import { ApartmentCatalog } from "../../features/apartments/ApartmentCatalog";
 import { APT } from "../../features/apartments/messages";
 import { CatalogSkeleton } from "../../features/apartments/CatalogStates";
@@ -34,13 +37,15 @@ import {
 import "../../features/apartments/apartments.css";
 
 /**
- * Route-и тафсилоти хона дар Phase 4.6 меояд.
+ * Route-и тафсилоти хона (Phase 4.6) — `app/[locale]/apartments/[slug]`.
  *
- * То он вақт кортҳо ҲЕҶ ГОҲ ба роҳи набуда истинод намедиҳанд — CTA ба
- * саҳифаи тамос мебарад. Ин доимии сохт аст, на танзими tenant: route дар
- * худи app вуҷуд надорад.
+ * ФАЪОЛ шуд: route воқеан вуҷуд дорад, ва `detail_path`-и корт
+ * (`/{locale}/apartments/{slug}`) маҳз ба ҳамон сегменти route мувофиқ аст.
+ * Ин доимии СОХТ аст, на танзими tenant: агар route ягон бор бардошта шавад,
+ * ҳамин ҷо ба `false` бармегардад ва CTA боз ба саҳифаи тамос меравад —
+ * пайванди шикаста ҳеҷ гоҳ намемонад.
  */
-const APARTMENT_DETAIL_ROUTE_ENABLED = false;
+const APARTMENT_DETAIL_ROUTE_ENABLED = true;
 
 interface PageProps {
   params: Promise<{ locale: string }>;
@@ -98,12 +103,29 @@ export default async function ApartmentsPage({ params, searchParams }: PageProps
   const query = parseApartmentQuery(rawQuery);
   const previewToken = firstValue(rawQuery.preview_token);
 
-  const initial = await fetchApartmentCatalog({
-    locale,
-    query,
-    headers: resolutionHeaders(context),
-    previewToken,
-  });
+  // Каталог ва МЕТАДОДАИ филтрҳо ду endpoint-и ҶУДОГОНАанд ва ҳарду дар
+  // сервер параллел гирифта мешаванд: панели филтр аз ҳамон render-и аввал
+  // вариантҳои воқеиро дорад ва браузер дархости такрорӣ намефиристад.
+  //
+  // Нокомии метадода саҳифаро НАМЕШИКАНАД — рӯйхати натиҷаҳо ба ҳар ҳол
+  // render мешавад, танҳо панели филтр вариантҳо надорад.
+  const [initial, initialOptions] = await Promise.all([
+    fetchApartmentCatalog({
+      locale,
+      query,
+      headers: resolutionHeaders(context),
+      previewToken,
+    }),
+    fetchApartmentFilterOptions({
+      locale,
+      // Метадодаи SSR ҳамеша барои доираи ҷории лоиҳа/бино гирифта мешавад,
+      // то занҷири вобастаи филтрҳо аз аввал дуруст бошад.
+      project: query.project,
+      building: query.building,
+      headers: resolutionHeaders(context),
+      previewToken,
+    }),
+  ]);
 
   // JSON-LD (§53): танҳо route-и БАЗАВИИ индексшаванда. Ҳамон шарти
   // `generateMetadata` — вагарна саҳифаи `noindex` маълумоти сохторӣ
@@ -147,6 +169,7 @@ export default async function ApartmentsPage({ params, searchParams }: PageProps
         <ApartmentCatalog
           initialData={initial.ok ? initial.data : null}
           initialQuery={initial.ok ? query : null}
+          initialOptions={initialOptions.ok ? initialOptions.data : null}
           detailEnabled={APARTMENT_DETAIL_ROUTE_ENABLED}
           previewToken={previewToken}
         />

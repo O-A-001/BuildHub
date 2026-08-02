@@ -32,6 +32,8 @@ import {
 } from "@buildhub/types";
 
 import { useLocale } from "../../locale";
+import { pathSlugUrl, subdomainUrl } from "../website-settings/form";
+import { UnitPublicDetailLink } from "./UnitPublicDetailLink";
 import {
   apiErrorText,
   emptyUnitTranslation,
@@ -85,6 +87,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
   const [blockers, setBlockers] = useState<string[]>([]);
   const [stale, setStale] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+  const [publicSiteBase, setPublicSiteBase] = useState("");
 
   const canView = hasPermission("units.public_view_config");
   const canManage = hasPermission("units.public_manage");
@@ -121,6 +124,33 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
     if (!canView) return;
     void load();
   }, [canView, load]);
+
+  // Базаи сайти оммавӣ барои истиноди саҳифаи тафсилот (Phase 4.6).
+  //
+  // Ин дархост ЁРИРАСОН аст: агар ноком шавад, истинод намоиш дода намешавад
+  // ва муҳаррир пурра кор мекунад. Домени custom қасдан истифода намешавад —
+  // он метавонад тасдиқнашуда бошад ва истиноди мурда медод.
+  useEffect(() => {
+    if (!canView) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const settings = await client.publicSite.settings.get();
+        if (!alive) return;
+        setPublicSiteBase(
+          (subdomainUrl(settings.subdomain) || pathSlugUrl(settings.path_slug)).replace(
+            /\/+$/,
+            "",
+          ),
+        );
+      } catch {
+        if (alive) setPublicSiteBase("");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [canView, client]);
 
   // Медиаи объект ва хусусиятҳо ЁРИРАСОНанд: агар онҳо бор нашаванд, муҳаррир
   // бояд кор кунад — бинобар ин хато танҳо ин блокҳоро холӣ мемонад.
@@ -365,6 +395,13 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
               {formatDateTime(locale, profile.published_at)}
             </p>
           ) : null}
+          <UnitPublicDetailLink
+            slug={profile.public_slug}
+            published={published}
+            publicSiteBase={publicSiteBase}
+            locale={locale}
+            t={t}
+          />
         </div>
         <div className="row">
           {canPreview ? (

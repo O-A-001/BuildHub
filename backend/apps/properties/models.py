@@ -1241,6 +1241,41 @@ class UnitPublicTranslation(UUIDModel, TimeStampedModel):
         return f"{self.profile_id}:{self.locale}"
 
 
+class UnitPublicSlugHistory(TenantOwnedModel):
+    """Slug-и КӮҲНАИ як квартира — барои redirect-и доимӣ (Phase 4.6).
+
+    Slug пас аз нашр тағйирнопазир аст (``_validate_unit_slug``), вале профили
+    ``unpublished`` метавонад номи худро иваз кунад ва боз нашр шавад. Бе ин
+    ҷадвал ҳамаи истинодҳои берунӣ ба slug-и кӯҳна 404 мегирифтанд ва арзиши
+    SEO-и ҷамъшуда гум мешуд.
+
+    Маҳдудияти ``Lower(slug) + company`` кафолат медиҳад, ки як slug дар доираи
+    як tenant ду ҳадафи гуногун надошта бошад. Ҳангоми ҳалли роҳ профили ЗИНДА
+    ҳамеша авлавият дорад — сабти таърих танҳо вақте кор мекунад, ки ягон
+    профили ҷорӣ ин slug-ро надошта бошад.
+    """
+
+    profile = models.ForeignKey(
+        UnitPublicProfile, on_delete=models.CASCADE, related_name="slug_history"
+    )
+    slug = models.SlugField(max_length=120)
+
+    class Meta:
+        db_table = "properties_unit_public_slug_history"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("slug"),
+                "company",
+                name="uq_unit_public_slug_history_ci",
+            )
+        ]
+        indexes = [models.Index(fields=["company", "profile"])]
+
+    def __str__(self) -> str:
+        return f"unit-public-slug:{self.slug}@{self.company_id}"
+
+
 # Медиа/ҳуҷҷатҳои Лоиҳа ва Бино дар модули алоҳида таъриф шудаанд; импорт дар
 # охир аст, то Django онҳоро ҳангоми боркунии app бақайд гирад (вобастагии
 # даврӣ нест: attachment_models танҳо аз ин модул Building-ро мегирад).
