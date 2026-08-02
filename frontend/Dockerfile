@@ -36,10 +36,14 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # мекунад ва fetch-и браузер бояд same-origin монад (CSP: connect-src 'self').
 ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8081/api/v1
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
-# Префикси асетҳои public-site (ниг. apps/public-site/next.config.js).
-# Барои dashboard холӣ монад — config-и он инро намехонад.
-ARG PUBLIC_SITE_ASSET_PREFIX=""
-ENV PUBLIC_SITE_ASSET_PREFIX=${PUBLIC_SITE_ASSET_PREFIX}
+# *** `PUBLIC_SITE_ASSET_PREFIX` БАРТАРАФ ШУД (аудити 4.15) ***
+# Он ба `assetPrefix`-и public-site мерафт. Next 15/16 `assetPrefix`-и шакли
+# РОҲРО қабул намекунад — build бо `TypeError: Missing parameter name at 2`
+# меафтад (бо app-и минималии яксаҳифагӣ низ такрор мешавад). Бархӯрди
+# `/_next/`-и ду app дар origin-и муштарак ҳоло дар nginx ҳал мешавад:
+# `location /_next/` аввал ба dashboard меравад ва ТАНҲО ҳангоми 404 ба
+# public-site мегузарад. Ниг. `infrastructure/nginx/nginx.conf` ва
+# `frontend/apps/public-site/next.config.js`.
 # node_modules (incl. @buildhub/* symlinks -> ../packages/*) from deps.
 COPY --from=deps /app/node_modules ./node_modules
 # Full source (node_modules/.next excluded via .dockerignore). The @buildhub/*

@@ -30,7 +30,7 @@ E2E smoke (15 тести нави Playwright бар зидди stack-и зинд
 | Resolution | custom domain (verified+active) → subdomain (`PUBLIC_BASE_DOMAINS`) → `X-Public-Site-Slug` (танҳо аз frontend-и мо) → dev fallback (танҳо DEBUG); normalization: lowercase, бе порт, punycode; `X-Forwarded-Host` танҳо бо `TRUSTED_PROXY=true` |
 | Frontend (B) | `apps/public-site` (Next 15, App Router): `/[locale]`, about, contact, not-found, error, unavailable; middleware (tenant slug + locale redirect + `/c/<slug>` rewrite); theme ҳамчун CSS variables дар `<html style>` (SSR, бе flash); robots.ts/sitemap.ts; i18n `public.*` бо parity |
 | Dashboard (C) | Саҳифаи танзимоти вебсайт дар `(protected)/settings/` + feature `website-settings` (14 тест) |
-| Infra (D) | Dockerfile-и ягона бо `ARG APP`; сервиси `frontend-public` (бе порти беруна); nginx: server block-и `~^([a-z0-9-]+)\.localhost$` + `location /c/` ва `/public-site-assets/`; env-ҳои нав дар `.env.example`; CI: typecheck/test/build-и public-site + build-и image |
+| Infra (D) | Dockerfile-и ягона бо `ARG APP`; сервиси `frontend-public` (бе порти беруна); nginx: server block-и `~^([a-z0-9-]+)\.localhost$` + `location /c/` ва `/public-site-assets/` (дар 4.15 бо `location /_next/` + fallback-и `@public_site_assets` иваз шуд — ниг. `PHASE_4_15_AUDIT_TJ.md` §2.4.1); env-ҳои нав дар `.env.example`; CI: typecheck/test/build-и public-site + build-и image |
 | E2E + ҳуҷҷат (E) | `e2e/support/public.ts` (фикстураи idempotent-и publish тавассути manage API), 15 spec-и smoke дар `e2e/public/`, қадами CI + ҳамин ҳисобот |
 
 ## 4. Файлҳо ва рақамҳо

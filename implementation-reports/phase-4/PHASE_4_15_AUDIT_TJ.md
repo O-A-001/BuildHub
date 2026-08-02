@@ -7,7 +7,8 @@
 > Ҳамаи гейтҳои Phase 4 дар лаҳзаи оғози аудит САБЗ буданд: backend 3396
 > passed, mypy 302 файл тоза, ruff тоза, OpenAPI 0 огоҳӣ, component 2413,
 > Playwright 191. Бо вуҷуди ин аудит **се ихроҷи воқеии маълумот** ва **ду
-> feature-и умуман васлнашуда** ёфт.
+> feature-и умуман васлнашуда** ёфт. Ва такрори маҳаллии худи job-ҳои CI
+> як блокери ҷудогонаро ошкор кард: `docker-build` дар CI сурх буд (§2.4.1).
 
 ---
 
@@ -30,6 +31,11 @@
 мегазад). Ҳангоми шубҳа бозёфт зинда мемонад.
 
 **Натиҷа: 30 бозёфт, 29 зинда монд, 1 рад шуд.**
+
+Ба ин 29 боз ЯК блокери ҷиддӣ илова шуд, ки аудити 6-бӯъда онро НАЁФТ ва он
+танҳо ҳангоми такрори МАҲАЛЛИИ job-ҳои CI пайдо гардид (§2.4.1): job-и
+`docker-build` дар CI сурх буд, вале `docker compose build` бо сабаби кэши
+Docker ҳамеша сабз менамуд.
 
 Бозёфти радшуда: «тести қарордоди CMS тавтологист» — рад шуд, зеро дар ҳамон
 файл assert-ҳои ҚИМАТӢ ҳастанд (`assert card["detail_path"] == "/tg/blog/maqola"`),
@@ -106,6 +112,72 @@ Decimal("99999999999999.99") -> JSON 99999999999999.98   (як тийин гум
 | `.coveragerc` | `fail_under` умуман набуд — coverage log буд, на гейт |
 | `check_throttle_scopes` | вуҷуд надошт; `public_inquiry`, `crm_contact_write`, `crm_contact_merge` бе ҳадди суръат буданд |
 | ду `test.skip` | яке коди мурда, дигаре камшавии seed-ро хомӯшона мегузаронд |
+
+### 2.4.1 БЛОКЕРИ ЗАМИМАВӢ: `docker-build` дар CI сурх буд
+
+Ин бозёфт аз аудити 6-бӯъда НАЕОМАД — он ҳангоми такрори МАҲАЛЛИИ job-ҳои CI
+пайдо шуд, вақте ки ман фармони худи CI-ро иҷро кардам ба ҷои
+`docker compose build`.
+
+```
+docker build -f frontend/Dockerfile --build-arg APP=public-site   --build-arg PUBLIC_SITE_ASSET_PREFIX=/public-site-assets ./frontend
+-> Build error occurred
+-> [TypeError: Missing parameter name at 2]
+```
+
+`docker compose build frontend-public` бошад ҲАМЕША сабз менамуд. Сабаб дар
+худи хулоса буд: `#21 CACHED` — қабати `RUN npm run build` аз кэш меомад.
+Дар CI кэш вуҷуд надорад.
+
+**Сабаби решагӣ.** Phase 4.1 ба public-site
+`assetPrefix: "/public-site-assets"` дод, то дар режими path (`/c/<slug>/...`
+дар origin-и dashboard) асетҳои ду app бархӯрд накунанд. Next 15 ва 16
+`assetPrefix`-и шакли РОҲРО умуман қабул намекунанд. Ин ба коди BuildHub ҳеҷ
+рабте надорад — бо app-и МИНИМАЛИИ яксаҳифагӣ (як `page.tsx`, як `layout.tsx`,
+БЕ middleware) такрор мешавад:
+
+| Next | `assetPrefix` | Натиҷа |
+|---|---|---|
+| 15.5.0 / 15.5.21 / 15.5.22 / 16.2.12 | `/x` | **FAIL** |
+| 15.5.22 | `/a/b`, `/x/` | **FAIL** |
+| 15.5.22 | `x` (бе слэши аввал) | OK |
+| 15.5.22 | `//cdn.example.com` | OK |
+
+Гузариши амниятӣ ба Next 15.5.21 (`391d809`, 2026-07-25) аллакай дар `main`
+аст. Яъне аз ҳамон рӯз image-и `frontend-public` дар build-и БЕКЭШ сохта
+намешуд. Далели ғайримустақим, ки инро тасдиқ мекунад: контейнери КОРӢ дар
+`PUBLIC_SITE_ASSET_PREFIX` қимати ХОЛӢ дошт, вале HTML-и он ҳанӯз
+`/public-site-assets/_next/...` медод — яъне он аз қабати кэши давраи Next 14
+меомад.
+
+**Ҳал.** `assetPrefix` тамоман бартараф шуд; бархӯрд дар nginx ҳал мешавад:
+
+```nginx
+location /_next/ {
+    proxy_pass http://frontend_upstream;      # аввал dashboard
+    proxy_intercept_errors on;
+    error_page 404 = @public_site_assets;     # ва танҳо ҳангоми 404 — public
+}
+```
+
+Номи файлҳои Next аз мазмун hash мешаванд, бинобар ин ду app ҳеҷ гоҳ як роҳро
+бо мазмуни ГУНОГУН надоранд — fallback бехатар аст. Location-и кӯҳнаи
+`/public-site-assets/` нигоҳ дошта шуд, то саҳифаи кэшшудаи браузер нашиканад.
+
+Тасдиқи зинда дар ҳар се режим пас аз тағйир:
+
+```
+зерсоҳа demo.localhost   /_next/static/chunks/webpack-544d968e.js -> 200
+режими path /c/demo      ҳамон файл                               -> 200
+dashboard /login         /_next/static/chunks/webpack-c908cdea.js -> 200
+```
+
+`docker build` бо фармони АЙНАН ҳамони CI -> rc=0. Смоки зинда пас аз тағйир
+-> PASS, 92 санҷиш, 0 боқимонда.
+
+**Дарси амалиётӣ.** `docker compose build` ҳеҷ гоҳ исботи он нест, ки CI
+месозад. Барои гейт фармони ХУДИ CI лозим аст — вагарна кэши маҳаллӣ
+нокомии воқеиро моҳҳо пинҳон мекунад.
 
 ### 2.5 Ҳисоботҳо
 

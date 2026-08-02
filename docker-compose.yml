@@ -194,8 +194,12 @@ services:
         # ҚАСДАН нисбӣ: браузер бояд same-origin fetch кунад (CSP connect-src
         # 'self'); origin-и мутлақи localhost дар зерсоҳа cross-origin мешуд.
         NEXT_PUBLIC_API_BASE_URL: /api/v1
-        # Бояд бо location-и /public-site-assets/ дар nginx.conf мувофиқ бошад.
-        PUBLIC_SITE_ASSET_PREFIX: /public-site-assets
+        # `PUBLIC_SITE_ASSET_PREFIX` ҚАСДАН дода намешавад. Next 15/16
+        # `assetPrefix`-и шакли роҳро қабул намекунад ва build бо
+        # `TypeError: Missing parameter name at 2` меафтад. Бархӯрди `/_next/`
+        # -и ду app дар origin-и муштарак ҳоло дар nginx ҳал мешавад:
+        # `location /_next/` аввал ба dashboard меравад ва танҳо ҳангоми 404 ба
+        # public-site мегузарад (`@public_site_assets`).
     image: buildhub-frontend-public:local
     environment:
       NODE_ENV: production

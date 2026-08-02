@@ -533,9 +533,15 @@ jobs:
         run: docker build -f frontend/Dockerfile -t buildhub-frontend:ci ./frontend
       - name: Build frontend-public image (Phase 4.1)
         # Ҳамон Dockerfile бо APP=public-site; арг-ҳо ойинаи docker-compose.yml.
+        #
+        # *** ЧАРО ИН ҶО `PUBLIC_SITE_ASSET_PREFIX` НЕСТ ***
+        # Он то аудити 4.15 дода мешуд ва маҳз ҳамин қадам дар build-и БЕКЭШ
+        # меафтод: Next 15/16 `assetPrefix`-и шакли РОҲРО қабул намекунад
+        # (`TypeError: Missing parameter name at 2`; бо app-и минималии
+        # яксаҳифагӣ низ такрор мешавад). Маҳаллӣ ин ноаён буд, зеро
+        # `docker compose build` қабати кэши давраи Next 14-ро истифода мебурд.
         run: >-
           docker build -f frontend/Dockerfile
           --build-arg APP=public-site
           --build-arg NEXT_PUBLIC_API_BASE_URL=/api/v1
-          --build-arg PUBLIC_SITE_ASSET_PREFIX=/public-site-assets
           -t buildhub-frontend-public:ci ./frontend
