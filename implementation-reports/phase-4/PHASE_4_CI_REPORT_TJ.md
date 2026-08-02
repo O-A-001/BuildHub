@@ -22,6 +22,15 @@ python -c "import yaml, io; yaml.safe_load(io.open('.github/workflows/ci.yml', e
 | `production-smoke` | stack-и ба production монанд (порти 8091) | **нав:** «Phase 4 smoke — public website against the prod-like stack» |
 | `docker-build` | тасдиқи compose + build-и се image | `frontend-public` |
 
+> **ЭЗОҲИ 4.15 оид ба `docker-build`.** Ин job то аудити ниҳоӣ СУРХ буд ва
+> маҳаллӣ ноаён монд: `docker compose build` қабати `RUN npm run build`-ро аз
+> КЭШ мегирифт (`#21 CACHED`), дар ҳоле ки дар CI кэш нест. Сабаб —
+> `assetPrefix`-и шакли роҳ, ки Next 15/16 қабул намекунад. Тафсилот ва
+> тасдиқи амалӣ дар [`PHASE_4_15_AUDIT_TJ.md`](PHASE_4_15_AUDIT_TJ.md) §2.4.1.
+>
+> **Қоидаи амалиётӣ, ки аз ин бармеояд:** барои тасдиқи маҳаллии ин job
+> фармони ХУДИ CI лозим аст (`docker build …`), на `docker compose build`.
+
 ---
 
 ## 2. Гейти нави backend
@@ -128,7 +137,7 @@ OK: ҳамаи script-ҳои ҳатмӣ мавҷуданд (@buildhub/api-client
 | Иҷро | Фармон | Ҳисобот | `--min-total` | `--min-crm` | `--max-flaky` | Воқеӣ |
 |---|---|---|---|---|---|---|
 | Пурра | `npx playwright test` | `results-full.json` | **191** | **75** | — | 191 тест / 42 файл, 75 дар `e2e/crm` |
-| Сайти оммавӣ | `npx playwright test e2e/public` | `results-public.json` | **31** | 0 | **0** | 31 тест / 7 файл |
+| Сайти оммавӣ | `npx playwright test e2e/public` | `results-public.json` | **36** | 0 | **0** | 36 тест / 8 файл (2026-08-03) |
 | Каталоги квартираҳо | `npx playwright test e2e/apartments` | `results-apartments.json` | **52** | 0 | — | 52 тест / 5 файл |
 | `@slow-ci` (CPU x20) | `npx playwright test --grep "@slow-ci"` | `results-slow-ci.json` | **16** | **13** | **0** | 16 тест / 11 файл, 13 дар `e2e/crm` |
 
