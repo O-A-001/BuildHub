@@ -1,0 +1,378 @@
+/* Услуби бахши харита ва ҷойгиршавӣ (Phase 4.8).
+ *
+ * ҚОИДАҲО (ҳамон қоидаҳои `../apartments/apartments.css`):
+ *   * ҳамаи рангҳо аз CSS variables-и theme-и tenant (`--pub-*`) — ҳеҷ ранги
+ *     сахткодшуда, вагарна theme-и tenant кор намекард;
+ *   * воҳидҳои нисбӣ (rem/%/fr) — дар zoom-и 200% ҳеҷ ҷо скролли уфуқӣ
+ *     пайдо намешавад;
+ *   * таносуби майдони харита СОБИТ (`aspect-ratio: 16 / 10`) ва ҲАМОН
+ *     қимат дар `geo.ts` (`MAP_ASPECT_RATIO`) — вагарна проексия кашида
+ *     менамуд;
+ *   * ҳар анимация дар режими `prefers-reduced-motion` хомӯш мешавад.
+ *
+ * Файл АЗ ҶОНИБИ саҳифаи `[locale]/map/page.tsx` ворид мешавад —
+ * `app/public.css`-и муштарак даст нахӯрдааст.
+ */
+
+.pubmap-page-heading {
+  padding: 2rem 0 0.5rem;
+}
+
+.pubmap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 3rem;
+}
+
+/* --- панели болоӣ --- */
+
+.pubmap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.pubmap-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.pubmap-view-toggle {
+  display: flex;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.pubmap-view-toggle button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text) 25%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pub-color-text);
+  cursor: pointer;
+}
+
+.pubmap-view-toggle button[aria-pressed="true"] {
+  background: var(--pub-color-primary);
+  border-color: var(--pub-color-primary);
+  color: var(--pub-color-background);
+}
+
+.pubmap-hint,
+.pubmap-disclaimer {
+  margin: 0;
+  font-size: 0.85rem;
+  color: color-mix(in srgb, var(--pub-color-text) 70%, transparent);
+}
+
+/* --- майдони харита --- */
+
+.pubmap-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 48rem) {
+  .pubmap-stage {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  }
+}
+
+.pubmap-canvas {
+  position: relative;
+  /* ҲАМОН таносуб, ки `geo.ts` истифода мебарад. */
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text) 18%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--pub-color-primary) 6%, var(--pub-color-surface));
+}
+
+.pubmap-canvas-loading,
+.pubmap-canvas-empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 1rem;
+}
+
+.pubmap-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pubmap-grid line {
+  stroke: color-mix(in srgb, var(--pub-color-text) 12%, transparent);
+  stroke-width: 0.4;
+}
+
+/* --- маркерҳо --- */
+
+.pubmap-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: 40%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pub-color-text);
+  cursor: pointer;
+}
+
+.pubmap-marker-dot {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  border-radius: 999px;
+  border: 2px solid var(--pub-color-background);
+  background: var(--pub-color-primary);
+  color: var(--pub-color-background);
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  transition: transform 120ms ease-out;
+}
+
+.pubmap-marker[data-kind="office"] .pubmap-marker-dot {
+  background: var(--pub-color-accent);
+  /* Навъ ҳеҷ гоҳ ТАНҲО бо ранг фарқ намекунад: офис шакли чоркунҷа мегирад. */
+  border-radius: 0.25rem;
+}
+
+.pubmap-marker[data-kind="cluster"] .pubmap-marker-dot {
+  min-width: 1.9rem;
+  min-height: 1.9rem;
+  background: var(--pub-color-secondary);
+}
+
+.pubmap-marker[data-selected="true"] .pubmap-marker-dot,
+.pubmap-marker:hover .pubmap-marker-dot {
+  transform: scale(1.2);
+}
+
+.pubmap-marker:focus-visible {
+  outline: 3px solid var(--pub-color-accent);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+.pubmap-marker-name {
+  max-width: 100%;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--pub-color-background) 85%, transparent);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- корти пешнамоиш --- */
+
+.pubmap-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text) 18%, transparent);
+  border-radius: 0.75rem;
+  background: var(--pub-color-surface);
+}
+
+.pubmap-preview-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pubmap-preview-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pubmap-preview-close {
+  border: 0;
+  background: transparent;
+  color: var(--pub-color-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pubmap-preview-body,
+.pubmap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pubmap-preview-image {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  aspect-ratio: 8 / 5;
+}
+
+.pubmap-kind {
+  margin: 0;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--pub-color-text) 65%, transparent);
+}
+
+.pubmap-preview-item h3,
+.pubmap-list-item h3 {
+  margin: 0.15rem 0;
+  font-size: 1.05rem;
+}
+
+.pubmap-address,
+.pubmap-summary {
+  margin: 0 0 0.25rem;
+}
+
+.pubmap-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.4rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.pubmap-fact dt {
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--pub-color-text) 65%, transparent);
+}
+
+.pubmap-fact dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pubmap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.pubmap-actions button {
+  border: 1px solid color-mix(in srgb, var(--pub-color-text) 25%, transparent);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  background: transparent;
+  color: var(--pub-color-text);
+  cursor: pointer;
+}
+
+/* --- рӯйхат --- */
+
+.pubmap-list-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pubmap-list-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.pubmap-list-item {
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--pub-color-text) 15%, transparent);
+  border-radius: 0.75rem;
+  background: var(--pub-color-surface);
+}
+
+.pubmap-list-item[data-selected="true"] {
+  border-color: var(--pub-color-primary);
+  box-shadow: 0 0 0 1px var(--pub-color-primary);
+}
+
+.pubmap-empty,
+.pubmap-error {
+  padding: 1.5rem;
+  border: 1px dashed color-mix(in srgb, var(--pub-color-text) 25%, transparent);
+  border-radius: 0.75rem;
+  text-align: center;
+}
+
+/* --- варақи мобилӣ (bottom sheet) --- */
+
+.pubmap-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.pubmap-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 45%);
+}
+
+.pubmap-sheet {
+  position: relative;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--pub-color-background);
+  animation: pubmap-sheet-in 160ms ease-out;
+}
+
+@keyframes pubmap-sheet-in {
+  from {
+    transform: translateY(12%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* --- дастрасӣ --- */
+
+.pubmap-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pubmap-marker-dot,
+  .pubmap-sheet {
+    transition: none;
+    animation: none;
+  }
+}
