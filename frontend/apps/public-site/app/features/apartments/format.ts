@@ -26,9 +26,15 @@ export function apartmentMessageKey(key: string | null, fallback: string): strin
   return key !== null && key.startsWith(ALLOWED_KEY_PREFIX) ? key : fallback;
 }
 
-/** Калиди i18n-и ҳолати оммавӣ. */
-export function apartmentStatusKey(status: ApartmentStatus): string {
-  return `public.apartments.status.${status}`;
+/**
+ * Калиди i18n-и ҳолати оммавӣ.
+ *
+ * `null` маънои «профил ҳолатро нишон намедиҳад» (`show_status=false`) дорад
+ * — на «ҳолат номаълум». Дар ин ҳолат калиди ҷудогонаи `…status.hidden`
+ * бармегардад, то UI ҳеҷ гоҳ ҳолати сохта («Дастрас») нанависад.
+ */
+export function apartmentStatusKey(status: ApartmentStatus | null): string {
+  return status === null ? APT.statusHidden : `public.apartments.status.${status}`;
 }
 
 /**
@@ -45,8 +51,9 @@ const STATUS_GLYPH: Record<ApartmentStatus, string> = {
   not_available: "—",
 };
 
-export function apartmentStatusGlyph(status: ApartmentStatus): string {
-  return STATUS_GLYPH[status];
+/** `null` (ҳолат пинҳон) аломати худро дорад — на аломати `not_available`. */
+export function apartmentStatusGlyph(status: ApartmentStatus | null): string {
+  return status === null ? "○" : STATUS_GLYPH[status];
 }
 
 /** Масоҳат бо воҳиди ченак; сатри холӣ вақте қимат нест. */
@@ -73,6 +80,12 @@ export function formatApartmentPrice(
   if (item.price === null || item.price === "") {
     return t(apartmentMessageKey(item.price_display, APT.priceHidden));
   }
+  // Валюта ҳамроҳи нарх меояд; агар он ба ҳар сабаб холӣ бошад, ҳеҷ валютаи
+  // «пешфарз» тахмин карда НАМЕШАВАД (§4 — ҳеҷ табдил, ҳеҷ фарзия), балки
+  // танҳо худи адад форматкунӣ мешавад.
+  if (item.currency === null || item.currency === "") {
+    return formatDecimal(locale, item.price, 2);
+  }
   return formatMoney(locale, item.price, item.currency);
 }
 
@@ -83,9 +96,11 @@ export function formatApartmentPricePerM2(
   t: Translate,
 ): string {
   if (item.price_per_m2 === null || item.price_per_m2 === "") return "";
-  return `${formatMoney(locale, item.price_per_m2, item.currency)} ${t(
-    APT.unitPerArea,
-  )}`;
+  const amount =
+    item.currency === null || item.currency === ""
+      ? formatDecimal(locale, item.price_per_m2, 2)
+      : formatMoney(locale, item.price_per_m2, item.currency);
+  return `${amount} ${t(APT.unitPerArea)}`;
 }
 
 /**

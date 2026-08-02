@@ -44,9 +44,59 @@ export const APARTMENT_ANALYTICS_EVENTS = [
   "apartment_phone_click",
 ] as const;
 
-export type ApartmentAnalyticsEvent = (typeof APARTMENT_ANALYTICS_EVENTS)[number];
+/**
+ * Рӯйдодҳои модулҳои Phase 4.7–4.13 — ҲАМОН қабат, ҳамон се allowlist.
+ *
+ * ЧАРО ИН ҶО, НА ДАР ҲАР МОДУЛ: агар ҷустуҷӯ, харита, ипотека, интихобшуда,
+ * муқоиса ва форма ҳар кадом дарвозаи худро месохтанд, шаш ҷои гуногун пайдо
+ * мешуд, ки метавонистанд матни ҷустуҷӯ, координати корбар ё телефони муштарӣ
+ * ба tracker диҳанд. Ин ҷо ЯГОНА дарвоза аст ва ҳамон қоида кор мекунад:
+ *
+ *   * матни ҷустуҷӯ ҲЕҶ ГОҲ намеравад — танҳо `filters: ["search"]` ва
+ *     `result_bucket` (сатили шумора);
+ *   * маблағи ипотека, фоиз ва мӯҳлат намераванд — фақат худи рӯйдод;
+ *   * ном/телефон/email-и форма намеравад — фақат «форма кушода/фиристода шуд»;
+ *   * координати корбар намеравад — фақат `apartment_id`-и оммавӣ.
+ *
+ * Рӯйхат САРБАСТА аст: номи берун аз он `buildApartmentAnalyticsPayload`-ро
+ * `null` мекунад ва ҳеҷ чиз ба sink намерасад.
+ */
+export const PUBLIC_MODULE_ANALYTICS_EVENTS = [
+  // 4.7 — ҷустуҷӯи умумӣ
+  "search_perform",
+  "search_result_click",
+  // 4.8 — харита ва ҷойгиршавӣ
+  "map_open",
+  "map_marker_click",
+  // 4.10 — ипотека
+  "mortgage_calculate",
+  "mortgage_request_click",
+  // 4.11 — интихобшуда ва муқоиса
+  "favorite_add",
+  "favorite_remove",
+  "compare_add",
+  "compare_remove",
+  "compare_open",
+  // 4.9 / 4.13 — формаҳои оммавӣ
+  "inquiry_open",
+  "inquiry_submit",
+  "reservation_request_submit",
+] as const;
 
-const EVENT_SET: ReadonlySet<string> = new Set(APARTMENT_ANALYTICS_EVENTS);
+/** Ҳамаи рӯйдодҳои иҷозатдодаи сайти оммавӣ (каталог + модулҳо). */
+export const PUBLIC_ANALYTICS_EVENTS = [
+  ...APARTMENT_ANALYTICS_EVENTS,
+  ...PUBLIC_MODULE_ANALYTICS_EVENTS,
+] as const;
+
+export type ApartmentAnalyticsEvent = (typeof PUBLIC_ANALYTICS_EVENTS)[number];
+
+/** Танҳо рӯйдодҳои каталог (нигоҳ дошта шуд — қарордоди §54-и Phase 4.5). */
+export type ApartmentCatalogAnalyticsEvent = (typeof APARTMENT_ANALYTICS_EVENTS)[number];
+
+export type PublicModuleAnalyticsEvent = (typeof PUBLIC_MODULE_ANALYTICS_EVENTS)[number];
+
+const EVENT_SET: ReadonlySet<string> = new Set(PUBLIC_ANALYTICS_EVENTS);
 
 // --- Сатили шумораи натиҷа --------------------------------------------------
 
@@ -124,9 +174,39 @@ export const APARTMENT_ANALYTICS_SOURCES = [
   "list",
 ] as const;
 
-export type ApartmentAnalyticsSource = (typeof APARTMENT_ANALYTICS_SOURCES)[number];
+/**
+ * Сарчашмаҳои модулҳои 4.7–4.13.
+ *
+ * Сарчашма ба таҳлил мегӯяд «рӯйдод аз КУҶО омад», на «корбар кӣ буд» — маҳз
+ * барои ҳамин ин рӯйхат низ сарбаста аст: сатри озод метавонист роҳи саҳифа
+ * ва бо он параметрҳои шахсиро ба tracker бурда бошад.
+ */
+export const PUBLIC_MODULE_ANALYTICS_SOURCES = [
+  "search",
+  "search_results",
+  "map",
+  "mortgage",
+  "favorites",
+  "compare",
+  "inquiry",
+  "reservation",
+  "apartment_detail",
+  "project_detail",
+  "building_detail",
+  "header",
+  "footer",
+  "offices",
+] as const;
 
-const SOURCE_SET: ReadonlySet<string> = new Set(APARTMENT_ANALYTICS_SOURCES);
+/** Ҳамаи сарчашмаҳои иҷозатдода. */
+export const PUBLIC_ANALYTICS_SOURCES = [
+  ...APARTMENT_ANALYTICS_SOURCES,
+  ...PUBLIC_MODULE_ANALYTICS_SOURCES,
+] as const;
+
+export type ApartmentAnalyticsSource = (typeof PUBLIC_ANALYTICS_SOURCES)[number];
+
+const SOURCE_SET: ReadonlySet<string> = new Set(PUBLIC_ANALYTICS_SOURCES);
 
 // --- Provider-ҳо ------------------------------------------------------------
 
@@ -427,6 +507,19 @@ export interface ApartmentAnalytics {
   cardClick(input: ApartmentAnalyticsInput): void;
   phoneClick(input: ApartmentAnalyticsInput): void;
   /**
+   * Рӯйдоди модулҳои 4.7–4.13 (ҷустуҷӯ, харита, ипотека, интихобшуда,
+   * муқоиса, форма).
+   *
+   * ЯГОНА дари воридшавӣ барои ҳамаи модулҳо аст ва айнан ҳамон се allowlist-ро
+   * мегузаронад — ном, калидҳо ва ҚИМАТҲО. Номи берун аз
+   * `PUBLIC_MODULE_ANALYTICS_EVENTS` ХОМӮШОНА партофта мешавад (`false`
+   * бармегардад), то даъваткунандаи хатокор саҳифаро нашиканад ва ҳамзамон
+   * ҳеҷ маълумот берун наравад.
+   *
+   * Бармегардонад: оё рӯйдод воқеан фиристода шуд.
+   */
+  track(event: PublicModuleAnalyticsEvent, input: ApartmentAnalyticsInput): boolean;
+  /**
    * Хотираи impression-ро тоза мекунад.
    *
    * Даъват мешавад вақте маҷмӯи натиҷа воқеан ИВАЗ мешавад (филтр/саҳифа).
@@ -450,9 +543,12 @@ function disabledAnalytics(providers: readonly AnalyticsProvider[]): ApartmentAn
     cardImpression: noop,
     cardClick: noop,
     phoneClick: noop,
+    track: () => false,
     resetImpressions: noop,
   };
 }
+
+const MODULE_EVENT_SET: ReadonlySet<string> = new Set(PUBLIC_MODULE_ANALYTICS_EVENTS);
 
 /**
  * Оё analytics бояд фаъол бошад?
@@ -519,6 +615,20 @@ export function createApartmentAnalytics(
     },
     cardClick: (input) => send("apartment_card_click", input),
     phoneClick: (input) => send("apartment_phone_click", input),
+    track: (event, input) => {
+      // Дарвозаи дуқабата: ин ҷо ТАНҲО рӯйдоди модул қабул мешавад (рӯйдоди
+      // каталог методи худро дорад ва бо `track` такрор намешавад), баъд
+      // худи `buildApartmentAnalyticsPayload` allowlist-ро месанҷад.
+      if (!MODULE_EVENT_SET.has(event)) return false;
+      const payload = buildApartmentAnalyticsPayload(event, tenantId, input);
+      if (payload === null) return false;
+      try {
+        sink(payload);
+      } catch {
+        // Ҳамон қоида: хатои sink саҳифаро намешиканад.
+      }
+      return true;
+    },
     resetImpressions: () => seen.clear(),
   };
 }

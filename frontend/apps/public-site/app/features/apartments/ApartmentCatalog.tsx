@@ -44,9 +44,11 @@ import {
   type ApartmentChip,
 } from "./query";
 import { useApartmentCatalog } from "./useApartmentCatalog";
-import type { ApartmentCatalogFetcher } from "./api";
+import { useApartmentFilterOptions } from "./useApartmentFilterOptions";
+import type { ApartmentCatalogFetcher, ApartmentFilterOptionsFetcher } from "./api";
 import type {
   ApartmentCatalogResponse,
+  ApartmentFilterOptions,
   ApartmentQuery,
   ApartmentSort,
   ApartmentView,
@@ -57,10 +59,19 @@ export interface ApartmentCatalogProps {
   initialData?: ApartmentCatalogResponse | null;
   /** Ҳолати филтрҳое, ки `initialData` ба он мувофиқ аст. */
   initialQuery?: ApartmentQuery | null;
+  /**
+   * Метадодаи филтрҳо аз SSR (`/apartments/filter-options/`).
+   *
+   * Ин ЯГОНА манбаи вариантҳои филтр аст. Он ҳатман ҶУДО аз `initialData`
+   * меояд: `initialData.filters` филтрҳои ТАТБИҚШУДАРО дорад, на вариантҳоро.
+   */
+  initialOptions?: ApartmentFilterOptions | null;
   /** Route-и тафсилот (Phase 4.6) — то он вақт кортҳо истиноди мурда надоранд. */
   detailEnabled?: boolean;
-  /** Тазриқи дархост — дар тест иваз мешавад. */
+  /** Тазриқи дархости каталог — дар тест иваз мешавад. */
   fetcher?: ApartmentCatalogFetcher;
+  /** Тазриқи дархости метадода — дар тест иваз мешавад. */
+  optionsFetcher?: ApartmentFilterOptionsFetcher;
   /**
    * Навиштани URL-и нав.
    *
@@ -75,8 +86,10 @@ export interface ApartmentCatalogProps {
 export function ApartmentCatalog({
   initialData = null,
   initialQuery = null,
+  initialOptions = null,
   detailEnabled = false,
   fetcher,
+  optionsFetcher,
   onNavigate = pushApartmentUrl,
   previewToken = null,
 }: ApartmentCatalogProps) {
@@ -95,10 +108,28 @@ export function ApartmentCatalog({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const resultsRef = useRef<HTMLElement | null>(null);
 
-  // Рӯйхати валютаҳои tenant дар амал доимист; он аз ҷавоби охирин гирифта
-  // мешавад ва дар ref нигоҳ дошта мешавад, то дархост ба натиҷаи ҳамон
-  // дархост вобаста нашавад (ҳалқаи render).
-  const currenciesRef = useRef<readonly string[]>(initialData?.filters.currencies ?? []);
+  /**
+   * Метадодаи филтрҳо — дархости ҶУДОГОНА бо давраи ҳаёти худ.
+   *
+   * Он ТАНҲО вақте аз нав меравад, ки лоиҳа ё бино иваз шавад (филтрҳои
+   * вобаста), на ба ҳар тағйири саҳифа/тартиб. Нокомии он каталогро
+   * намекушад — панели филтр танҳо бе вариант мемонад.
+   */
+  const filterOptions = useApartmentFilterOptions({
+    locale,
+    project: query.project,
+    building: query.building,
+    initialData: initialOptions,
+    ...(optionsFetcher ? { fetcher: optionsFetcher } : {}),
+    previewToken,
+  });
+  const options = filterOptions.data;
+
+  // Рӯйхати валютаҳои tenant дар амал доимист; он аз МЕТАДОДА меояд (блоки
+  // `price.currencies`) ва дар ref нигоҳ дошта мешавад, то дархости каталог ба
+  // натиҷаи ҳамон дархост вобаста нашавад (ҳалқаи render).
+  const currenciesRef = useRef<readonly string[]>(initialOptions?.price.currencies ?? []);
+  if (options) currenciesRef.current = options.price.currencies;
 
   const catalog = useApartmentCatalog({
     locale,
@@ -115,9 +146,6 @@ export function ApartmentCatalog({
     ...(fetcher ? { fetcher } : {}),
     previewToken,
   });
-
-  const options = catalog.data?.filters ?? null;
-  if (options) currenciesRef.current = options.currencies;
 
   // --- Қабати рӯйдодҳо (§54) -------------------------------------------------
   //
@@ -297,6 +325,7 @@ export function ApartmentCatalog({
       <ActiveChips
         chips={chips}
         options={options}
+        query={query}
         t={t}
         onRemove={handleRemoveChip}
         onClear={handleClearFromChips}

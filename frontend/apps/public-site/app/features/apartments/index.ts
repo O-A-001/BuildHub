@@ -25,6 +25,8 @@ export {
   fetchApartmentFilterOptions,
   isAbortedApartmentError,
   type ApartmentCatalogFetcher,
+  type ApartmentFilterOptionsFetcher,
+  type ApartmentFilterOptionsRequest,
   type ApartmentRequestOptions,
 } from "./api";
 export {
@@ -33,6 +35,33 @@ export {
   type ApartmentCatalogStatus,
   type UseApartmentCatalogOptions,
 } from "./useApartmentCatalog";
+export {
+  useApartmentFilterOptions,
+  type ApartmentFilterOptionsController,
+  type ApartmentFilterOptionsStatus,
+  type UseApartmentFilterOptionsInput,
+} from "./useApartmentFilterOptions";
+export {
+  apartmentBuildingPath,
+  apartmentCurrencies,
+  apartmentFeatureText,
+  apartmentFilterValueLabel,
+  apartmentFinishingLabel,
+  apartmentFloorText,
+  apartmentOrientationLabel,
+  apartmentProjectPath,
+  apartmentStatusLabel,
+  buildingFacets,
+  featureFacets,
+  finishingFacets,
+  floorFacets,
+  numberFacets,
+  orientationFacets,
+  projectFacets,
+  statusFacets,
+  unitTypeFacets,
+  type ApartmentFacetOption,
+} from "./facets";
 export { pushApartmentUrl, replaceApartmentUrl } from "./location";
 export {
   activeApartmentChips,

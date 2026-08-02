@@ -1103,19 +1103,42 @@ export async function applyCatalogChange(
   const response = page.waitForResponse(isCatalogResponse);
   await action();
   await response;
+  // Ҳамон сабаби `openCatalog`: агар амал навигатсияи RSC-ро ба вуҷуд оварад,
+  // каталог метавонад лаҳзае дар анбори пинҳони streaming бошад.
+  await playwrightExpect(page.locator(SEL.root)).toBeVisible();
   await playwrightExpect(page.locator(SEL.root)).toHaveAttribute(
     "data-status",
     "ready",
   );
 }
 
-/** Саҳифаи каталогро мекушояд ва то ҳолати `ready` интизор мешавад. */
+/**
+ * Саҳифаи каталогро мекушояд ва то ҳолати `ready`-и ВОҚЕАН НАМОЁН интизор
+ * мешавад.
+ *
+ * *** ЧАРО `toBeVisible` ПЕШ АЗ `data-status` ЛОЗИМ АСТ ***
+ * Саҳифа `<Suspense>`-и streaming-и SSR дорад. То пурра шудани boundary React
+ * қисми тайёри HTML-ро дар анбори ПИНҲОНИ худ (`<div hidden>` дар оғози
+ * `<body>`) мегузорад ва танҳо баъд онро ба ҷои худ мекӯчонад. Он нусхаи
+ * анборӣ аллакай `data-status="ready"` дорад, бинобар ин санҷиши танҳо
+ * атрибут ҳанӯз пеш аз намоён шудани каталог сабз мешуд.
+ *
+ * Барои амалҳои маъмулӣ (click/check/fill) ин ноаён буд — Playwright худаш
+ * намоёниро интизор мешавад. Вале `locator.focus()` ТАНҲО «attached»-ро
+ * талаб мекунад: он ба нусхаи `display:none` фокус мегузошт, фокус хомӯшона
+ * гум мешуд ва тести клавиатурӣ бо «Received: inactive» меафтод.
+ *
+ * Ин интизориро САХТтар мекунад, на сустар: акнун ҳолат = «каталог дар
+ * ҳуҷҷат ҳаст, НАМОЁН аст ва `ready` аст». Ҳеҷ `waitForTimeout` илова
+ * намешавад.
+ */
 export async function openCatalog(
   page: Page,
   fixture: ApartmentFixture,
   search = "",
 ): Promise<void> {
   await page.goto(`${fixture.origin}${fixture.catalogPath}${search}`);
+  await playwrightExpect(page.locator(SEL.root)).toBeVisible();
   await playwrightExpect(page.locator(SEL.root)).toHaveAttribute(
     "data-status",
     "ready",
@@ -1144,6 +1167,27 @@ export function buildingScope(
 /** Сарлавҳаи ҳамаи кортҳои намоён (тартиб маҳфуз аст). */
 export async function cardTitles(page: Page): Promise<string[]> {
   return page.locator(SEL.cardTitle).allInnerTexts();
+}
+
+/**
+ * Рақами квартира аз сарлавҳаи корт:
+ * «Хонаи APT-E2E-101 (tg)» -> «APT-E2E-101».
+ *
+ * *** ЧАРО ИН ҶО ВА НА ДАР ҲАР SPEC ***
+ * Пештар ҳар се spec нусхаи ХУДРО дошт ва ҳар се як хел НОДУРУСТ буданд:
+ * `title.replace(/^\D+/, "")`. Он фарз мекард, ки сарлавҳа то худи рақам
+ * танҳо ҳарф дорад, вале аввалин РАҚАМИ сарлавҳа дар дохили худи префикси
+ * `APT-E2E-` ҷойгир аст (`E2E`) — бинобар ин натиҷа «2E-101 (tg)» мешуд ва
+ * 14 сенария МЕАФТОД, дар ҳоле ки филтрҳо маҳз квартираҳои ДУРУСТРО
+ * бармегардонданд. Акнун манбаъ ЯГОНА аст ва аз ҳамон `APT_UNIT_PREFIX`-и
+ * фикстура сохта мешавад.
+ *
+ * Ҳангоми номувофиқатӣ худи сарлавҳа бармегардад (на сатри холӣ), то
+ * assertion бо матни фаҳмо СУРХ шавад, на хомӯшона сабз.
+ */
+export function numbersOf(titles: string[]): string[] {
+  const pattern = new RegExp(`${APT_UNIT_PREFIX}\\d+`);
+  return titles.map((title) => title.match(pattern)?.[0] ?? title.trim());
 }
 
 /** Локатори корти квартираи мушаххас аз рӯи рақами он. */

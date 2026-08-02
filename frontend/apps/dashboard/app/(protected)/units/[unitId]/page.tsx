@@ -132,6 +132,13 @@ export default function UnitDetailPage() {
         <Link href={`/units/${unit.id}/media`}>{t("units.detail.openMedia")}</Link>
         <Link href={`/units/${unit.id}/documents`}>{t("units.detail.openDocuments")}</Link>
         <Link href={`/units/${unit.id}/pricing`}>{t("units.detail.openPricing")}</Link>
+        {/*
+          Муҳаррири профили оммавии Phase 4.5. Бе ин истинод саҳифаи
+          `/units/{id}/public` вуҷуд дошт, вале аз интерфейс ба он ҳеҷ роҳ
+          набуд — ҳамон намунаи лоиҳа ва бино («Public page» дар саҳифаи
+          тафсилот) ин ҷо ғоиб буд.
+        */}
+        <Link href={`/units/${unit.id}/public`}>{t("unitPublic.title")}</Link>
       </div>
 
       {allowed && <ActionsPanel unit={unit} allowed={allowed} onRefetch={load} />}

@@ -22,6 +22,7 @@
 //      Ин ҷо ТАНҲО ҳамон маълумоте меояд, ки аллакай дар DOM-и корт ҳаст.
 //   5. Ҳамаи қиматҳо тавассути `serializeJsonLd` мебароянд (escape-и `<`).
 
+import { apartmentBuildingPath } from "./facets";
 import type { ApartmentCatalogItem, ApartmentStatus } from "./types";
 
 /**
@@ -105,10 +106,18 @@ function currencyCode(value: string | null | undefined): string | null {
   return /^[A-Z]{3}$/.test(text) ? text : null;
 }
 
-/** Адади бутуни ғайриманфӣ ё `null`. */
+/**
+ * Адади бутуни МУСБАТ ё `null`.
+ *
+ * Backend барои `rooms`/`bedrooms`/`bathrooms` ҳамеша адад медиҳад (майдони
+ * ғайри-null), ва `0` маънои «нишон дода нашудааст» дорад, на «сифр ҳуҷра».
+ * Гузоштани `numberOfRooms: 0` ба crawler маълумоти дурӯғ медод, бинобар ин
+ * сифр ҳамчун «нест» баррасӣ мешавад — маҳз ҳамон қоидае, ки корт истифода
+ * мебарад. (Барои ошёна ин қоида ТАТБИҚ НАМЕШАВАД: партер воқеан `0` аст.)
+ */
 function counter(value: number | null | undefined): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return Number.isInteger(value) && value >= 0 ? value : null;
+  return Number.isInteger(value) && value > 0 ? value : null;
 }
 
 /**
@@ -156,7 +165,12 @@ function buildOffer(
     // Сатр, на адад — талаботи худи schema.org барои дурустии Decimal.
     price,
     priceCurrency: currency,
-    availability: APARTMENT_AVAILABILITY[item.status] ?? AVAILABILITY_FALLBACK,
+    // `status === null` = профил ҳолатро нишон намедиҳад. Дар ин ҳолат ҳам
+    // fail-safe амал мекунад: ҳолати номаълум ҲЕҶ ГОҲ `InStock` намегирад.
+    availability:
+      item.status === null
+        ? AVAILABILITY_FALLBACK
+        : (APARTMENT_AVAILABILITY[item.status] ?? AVAILABILITY_FALLBACK),
   };
   if (url !== null) offer.url = url;
   return offer;
@@ -197,15 +211,20 @@ function buildApartmentNode(
     };
   }
 
-  // `floor` вақте `show_floor=false` бошад `null` меояд — ҳамон тавр
-  // намебарояд.
-  const floor = item.floor;
-  if (typeof floor === "number" && Number.isFinite(floor)) node.floorLevel = String(floor);
+  // `floor` ОБЪЕКТ аст ва вақте `show_floor=false` бошад `null` меояд.
+  // `floorLevel`-и schema.org рақами ошёнаро мехоҳад, на барчаспи матниро.
+  const floorNumber = item.floor?.number;
+  if (typeof floorNumber === "number" && Number.isFinite(floorNumber)) {
+    node.floorLevel = String(floorNumber);
+  }
 
   const buildingTitle = item.building ? text(item.building.title) : null;
   if (buildingTitle !== null) {
     const place: Record<string, unknown> = { "@type": "Place", name: buildingTitle };
-    const buildingUrl = absolutePath(options.siteBase, item.building?.detail_path);
+    // Корт роҳи бинороро НАМЕДИҲАД (backend танҳо `slug`+`title` мефиристад);
+    // он аз route-и воқеии сайт сохта мешавад ва танҳо вақте, ки лоиҳа низ
+    // намоён аст — route-и бино зери лоиҳа ҷойгир аст.
+    const buildingUrl = absolutePath(options.siteBase, apartmentBuildingPath(item, options.locale));
     if (buildingUrl !== null) place.url = buildingUrl;
     node.containedInPlace = place;
   }

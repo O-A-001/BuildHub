@@ -17,7 +17,15 @@
   padding: 2rem 0 0.5rem;
 }
 
-.apt-catalog {
+/* `.apt-catalog` ЯГОНА нишонаи решаи каталоги ВОҚЕӢ аст (он `data-status`
+   дорад ва E2E маҳз бо ҳамин селектор «омодагӣ»-ро интизор мешавад).
+   Скелети `loading.tsx` бояд ҲАМОН намуди зоҳириро дошта бошад, вале НЕ
+   ҳамон синфро: вагарна дар DOM ду `.apt-catalog` пайдо мешавад ва
+   `locator('.apt-catalog')` бо «strict mode violation» меафтад — маҳз ҳамин
+   43 сенарияи E2E-ро мешикаст. Ҳамон қоидае, ки барои корт аллакай риоя
+   мешавад (`div.apt-card-skeleton` ↔ `article.apt-card`). */
+.apt-catalog,
+.apt-catalog-loading {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -394,10 +402,15 @@
   overflow-wrap: anywhere;
 }
 
+/* «Нарх бо дархост» бо ҲАҶМ ва ВАЗНИ ҳарф аз нархи воқеӣ фарқ мекунад —
+   БЕ `opacity`. Пештар ин ҷо `opacity: 0.85` буд ва маҳз он контрастро аз
+   4.5:1 поён мебурд: axe дар drawer-и экрани хурд `color-contrast`-и
+   ҷиддӣ (4.2:1, #8f57ef рӯи #f8fafc) мегирифт. Ранг аз брендинги tenant
+   меояд (`--pub-color-primary`), бинобар ин шаффофият назар ба ранги собит
+   хатарноктар аст: он ҳар рангро ба ҳудуди ноаён наздик мекунад. */
 .apt-card-price[data-hidden-price="true"] {
   font-size: 1rem;
   font-weight: 600;
-  opacity: 0.85;
 }
 
 .apt-card-price-m2 {

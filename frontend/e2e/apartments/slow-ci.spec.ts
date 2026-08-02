@@ -22,14 +22,11 @@ import {
   expect,
   field,
   isCatalogResponse,
+  numbersOf,
   openCatalog,
   optionBox,
   throttleCpu,
 } from "../support/apartments";
-
-function numbersOf(titles: string[]): string[] {
-  return titles.map((title) => title.replace(/^\D+/, "").trim());
-}
 
 test.describe("Phase 4.5 — регрессияи runner-и суст", () => {
   test.beforeEach(async ({ page }) => {

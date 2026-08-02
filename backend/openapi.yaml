@@ -200,6 +200,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicApartmentCatalog'
           description: ''
+  /api/public/v1/apartments/{slug}/:
+    get:
+      operationId: public_apartment_detail
+      description: 'Тафсилоти як квартираи нашршуда: лоиҳа/бино/ошёна, ҳолати оммавӣ,
+        нарх ва нарх ба м² (нархи пинҳон -> null), масоҳатҳо, хусусиятҳо, галерея,
+        нақшаи ошёна, брошюраи оммавӣ ва квартираҳои монанд. Майдони `slug` ҲАМЕША
+        slug-и каноникӣ аст: slug-и кӯҳна тавассути таърихи redirect ҳал мешавад ва
+        саҳифа redirect-и доимӣ мекунад. Хатоҳо: 404 `apartment_not_public` / `tenant_not_found`
+        / `site_not_published`, 401 `apartment_preview_invalid` / `apartment_preview_expired`,
+        429 `rate_limited`.'
+      parameters:
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: tg|ru|en; бе он — default_locale-и сайт.
+      - in: query
+        name: preview_token
+        schema:
+          type: string
+        description: Токени пешнамоиш (signed); ҷавоб no-store ва noindex мешавад.
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - public-apartments
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApartmentDetail'
+          description: ''
   /api/public/v1/apartments/filter-options/:
     get:
       operationId: public_apartments_filter_options
@@ -262,6 +299,133 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicCompanyResponse'
           description: ''
+  /api/public/v1/content/{content_type}/:
+    get:
+      operationId: public_content_list
+      description: 'Рӯйхати саҳифанокшудаи мазмуни НАШРШУДА (news|blog|faq|promotion|banner|page).
+        Ҷавоб пурра аз snapshot меояд. Хатоҳо: 404 tenant_not_found / site_not_published
+        / feature disabled, 400 барои sort/page_size-и нодуруст, 404 барои саҳифаи
+        берун аз ҳудуд.'
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+      - in: path
+        name: content_type
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: featured
+        schema:
+          type: boolean
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: Локали дархост (tg|ru|en); бе он — default_locale-и сайт.
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          enum:
+          - 12
+          - 24
+          - 36
+          - 48
+      - in: query
+        name: sort
+        schema:
+          type: string
+          enum:
+          - featured
+          - newest
+          - oldest
+          - order
+      tags:
+      - public-content
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicContentList'
+          description: ''
+  /api/public/v1/content/{content_type}/{slug}/:
+    get:
+      operationId: public_content_detail
+      description: 'Тафсилоти як воҳиди мазмун. Бе токен — ТАНҲО snapshot-и нашршуда.
+        Бо токени эътибордор — мазмуни ЗИНДАи draft бо Cache-Control: no-store ва
+        X-Robots-Tag: noindex.'
+      parameters:
+      - in: path
+        name: content_type
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: Локали дархост (tg|ru|en); бе он — default_locale-и сайт.
+      - in: query
+        name: preview_token
+        schema:
+          type: string
+        description: Токени кӯтоҳмуддати имзошуда аз manage API.
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - public-content
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicContentDetail'
+          description: ''
+  /api/public/v1/content/banners/:
+    get:
+      operationId: public_content_banners
+      description: Баннерҳои нашршудаи ҷойгиршавии додашуда (ҳадди 20).
+      parameters:
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: Локали дархост (tg|ru|en); бе он — default_locale-и сайт.
+      - in: query
+        name: placement
+        schema:
+          type: string
+          enum:
+          - catalog_top
+          - home_bottom
+          - home_top
+          - sidebar
+      tags:
+      - public-content
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicContentBannerList'
+          description: ''
   /api/public/v1/homepage/:
     get:
       operationId: public_homepage
@@ -291,6 +455,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicLandingPage'
+          description: ''
+  /api/public/v1/inquiries/:
+    post:
+      operationId: public_inquiry_create
+      description: 'Муроҷиати оммавӣ аз формаи сайт. Ризоият ҲАТМИСТ. Квартира ва
+        лоиҳа танҳо бо `public_slug` зикр мешаванд (ID-и хом қабул намешавад). Дархост
+        дар CRM занҷири Contact → Lead → UnitInterest → Activity месозад. Ҷавоб танҳо
+        рақами истинод ва калидҳои i18n дорад — ҳеҷ маълумот дар бораи ҳолати квартира.
+        Такрори ҳамон форма сатри нав НАМЕСОЗАД (200 бо ҳамон рақам). Хатоҳо: 400
+        `validation_error`, 404 `not_found` (форма хомӯш) / `apartment_not_public`,
+        404 `tenant_not_found` / `site_not_published`, 429 `rate_limited`.'
+      tags:
+      - public-inquiry
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicInquiryCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublicInquiryCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublicInquiryCreateRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSubmissionResponse'
+          description: ''
+  /api/public/v1/locations/:
+    get:
+      operationId: public_locations
+      description: 'Координатҳои ОММАВИИ tenant барои харита: лоиҳаҳои нашршуда бо
+        `show_location=True` ва офиси ширкат. Ҳар маркер суроғаи матнӣ, истиноди берунаи
+        навигатсия (`map_url`, `geo_uri`) ва роҳи тафсилот дорад, бинобар ин ҳеҷ маълумот
+        ТАНҲО дар харита намемонад. Лоиҳаи бе координат ё бо `show_location=False`
+        умуман бармегардонида намешавад — координати «тахминӣ» сохта намешавад. Хатоҳо:
+        404 `not_found` (feature_map хомӯш), 404 `tenant_not_found` / `site_not_published`
+        / `company_suspended`, 400 `locale_not_supported`, 429 `rate_limited`.'
+      parameters:
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: tg|ru|en; бе он — default_locale-и сайт.
+      tags:
+      - public-site
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicLocationsResponse'
+          description: ''
+  /api/public/v1/offices/:
+    get:
+      operationId: public_offices
+      description: 'Рӯйхати офисҳои нашршудаи ширкат бо суроға, тамос, соатҳои корӣ
+        ва координати оммавӣ. Офиси `show_map=False` координат НАМЕГИРАД; `show_phones`/`show_emails`/`show_working_hours`
+        ҳамон тавр блоки худро тамоман мебанданд. Матн аз snapshot-и НАШРШУДА меояд.
+        Хатоҳо: 404 `tenant_not_found` / `site_not_published` / `company_suspended`,
+        400 `locale_not_supported`, 429 `rate_limited`.'
+      parameters:
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: tg|ru|en; бе он — default_locale-и сайт.
+      tags:
+      - public-site
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicOfficesResponse'
           description: ''
   /api/public/v1/projects/:
     get:
@@ -507,6 +756,142 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicProjectDetail'
           description: ''
+  /api/public/v1/reservation-requests/:
+    post:
+      operationId: public_reservation_request_create
+      description: 'Дархости банди квартира аз сайти оммавӣ. Банди тасдиқшуда СОХТА
+        НАМЕШАВАД: дархост ҳолати `new` мегирад ва то тасдиқи менеҷер ҳолати квартира
+        тағйир намеёбад. `apartment` (public_slug) ҲАТМИСТ; квартираи нанашршуда ё
+        аз tenant-и дигар 404 медиҳад. Агар квартира аллакай банд/фурӯхта бошад, ҷавоб
+        ҲАМОН ҷавоби муваффақият аст — сарҳади оммавӣ ҳолати инвентарро ошкор намекунад.
+        Хатоҳо: 400 `validation_error`, 404 `not_found` (feature хомӯш) / `apartment_not_public`,
+        429 `rate_limited`.'
+      tags:
+      - public-inquiry
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicReservationRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublicReservationRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublicReservationRequestCreateRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSubmissionResponse'
+          description: ''
+  /api/public/v1/search/:
+    get:
+      operationId: public_search
+      description: 'Ҷустуҷӯи ягона дар лоиҳаҳо, биноҳо, квартираҳо ва мазмуни саҳифаи
+        асосӣ. Натиҷаҳо аз рӯи навъ ГУРӮҲБАНДӢ мешаванд ва ҳар гурӯҳ шумораи умумии
+        худро дорад. Танҳо мазмуни НАШРШУДА: матн ҳамеша аз `published_snapshot` меояд,
+        квартираҳо аз ҳамон selector-и каталоги Phase 4.5 мегузаранд. Навъе, ки филтри
+        додашударо иҷро карда наметавонад, аз натиҷа хориҷ мешавад (масалан `?rooms=3`
+        блоки `content`-ро мебарорад). Мисол: `?q=tower&types=projects,apartments&rooms=2,3&page_size=20`.
+        Хатоҳо: 400 `public_search_invalid_query` / `public_search_invalid_filter`
+        / `locale_not_supported`, 404 `public_search_page_out_of_range` / `tenant_not_found`
+        / `site_not_published` / `company_suspended`, 429 `rate_limited`.'
+      parameters:
+      - in: query
+        name: city
+        schema:
+          type: string
+        description: Шаҳри лоиҳа (мувофиқати пурра).
+      - in: query
+        name: currency
+        schema:
+          type: string
+        description: Коди ISO-и 3-ҳарфа. Дар tenant-и дуволюта филтри нарх бе он рад
+          мешавад — табдили валюта ҲЕҶ ГОҲ иҷро намешавад.
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: tg|ru|en; бе он — default_locale-и сайт.
+      - in: query
+        name: max_area
+        schema:
+          type: string
+        description: Масоҳати ҳадди аксар (Decimal).
+      - in: query
+        name: max_price
+        schema:
+          type: string
+        description: Нархи ҳадди аксар (Decimal).
+      - in: query
+        name: min_area
+        schema:
+          type: string
+        description: Масоҳати ҳадди ақал (Decimal).
+      - in: query
+        name: min_price
+        schema:
+          type: string
+        description: Нархи ҳадди ақал (Decimal).
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Аз 1; берун аз ҳудуд → 404.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          enum:
+          - 10
+          - 20
+          - 30
+          - 50
+        description: Пешфарз 20.
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: public_slug-и лоиҳа.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: 'Матни ҷустуҷӯ: аз 2 то 200 аломат пас аз каноникикунонӣ.'
+        required: true
+      - in: query
+        name: rooms
+        schema:
+          type: string
+        description: '`1,2` ё `4+` (чор ва зиёда) — танҳо квартираҳо.'
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: '`available|reserved|sold|not_available` (бо вергул) — танҳо
+          квартираҳо.'
+      - in: query
+        name: types
+        schema:
+          type: string
+        description: 'Навъҳо бо вергул: `projects,buildings,apartments,content`. Бе
+          он — ҳамаи навъҳои дастраси сайт.'
+      tags:
+      - public-search
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSearch'
+          description: ''
   /api/public/v1/site/bootstrap/:
     get:
       operationId: public_site_bootstrap
@@ -534,6 +919,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublicBootstrap'
+          description: ''
+  /api/public/v1/site/redirect/:
+    get:
+      operationId: public_site_redirect
+      description: 'Роҳи каноникии дохилии объект барои 301, ё `null` агар redirect
+        лозим набошад (объект вуҷуд надорад ё роҳ аллакай каноникӣ аст). Ҳарду ҳолат
+        қасдан фарқ надоранд — сарҳади оммавӣ мавҷудияти объекти нонамоёнро ошкор
+        намекунад. Хатоҳо: 404 tenant_not_found / site_not_published / company_suspended,
+        400 locale_not_supported.'
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: project|building|apartment|news|blog|promotion|page
+        required: true
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: Локали дархост (tg|ru|en). Бе параметр — default_locale-и сайт;
+          локали дастгиринашаванда → 400 locale_not_supported.
+      - in: query
+        name: project_slug
+        schema:
+          type: string
+        description: Танҳо барои `kind=building` — slug-и лоиҳаи волид.
+      - in: query
+        name: slug
+        schema:
+          type: string
+        description: Slug-и дархостшуда (кӯҳна ё дар шакли ғайриканоникӣ).
+        required: true
+      tags:
+      - public-site
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicRedirect'
           description: ''
   /api/public/v1/site/robots/:
     get:
@@ -581,9 +1009,18 @@ paths:
   /api/public/v1/site/sitemap/:
     get:
       operationId: public_site_sitemap
-      description: 'Рӯйхати URL-ҳои фаъоли сайт (танҳо shell-и home/about/contact)
-        бо alternates-и ҳамаи локалҳои дастгиришаванда — XML-ро frontend месозад.
+      description: 'Рӯйхати URL-ҳои ИНДЕКСШАВАНДАИ сайт бо alternates-и ҳамаи локалҳои
+        дастгиришаванда — XML-ро frontend месозад. Роҳҳои `noindex` (ҷустуҷӯ, муқоиса,
+        интихобшуда, ошёна) ва ҳар URL-и филтрдор/саҳифабандӣшуда ҚАСДАН нестанд.
+        Майдони `sections` рӯйхати бахшҳои нохолиро медиҳад — манбаи sitemap index.
         Хатоҳо: 404 tenant_not_found / site_not_published / company_suspended.'
+      parameters:
+      - in: query
+        name: section
+        schema:
+          type: string
+        description: Бахши sitemap (core|projects|apartments|content). Бе он — ҳамаи
+          бахшҳо якҷоя. Бахши ношинос рӯйхати холӣ медиҳад.
       tags:
       - public-site
       security:
@@ -9579,6 +10016,418 @@ paths:
               schema:
                 $ref: '#/components/schemas/Project'
           description: ''
+  /api/v1/public-site/content/categories/:
+    get:
+      operationId: public_site_content_categories_list
+      description: Рубрикаҳои мазмун (дар доираи як навъ).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - public-site-content
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContentCategoryReadList'
+          description: ''
+    post:
+      operationId: public_site_content_categories_create
+      description: Рубрикаҳои мазмун (дар доираи як навъ).
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentCategoryReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContentCategoryReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContentCategoryReadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentCategoryRead'
+          description: ''
+  /api/v1/public-site/content/categories/{id}/:
+    get:
+      operationId: public_site_content_categories_retrieve
+      description: Рубрикаҳои мазмун (дар доираи як навъ).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content category.
+        required: true
+      tags:
+      - public-site-content
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentCategoryRead'
+          description: ''
+    patch:
+      operationId: public_site_content_categories_partial_update
+      description: Рубрикаҳои мазмун (дар доираи як навъ).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content category.
+        required: true
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedContentCategoryReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedContentCategoryReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedContentCategoryReadRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentCategoryRead'
+          description: ''
+    delete:
+      operationId: public_site_content_categories_destroy
+      description: Рубрикаҳои мазмун (дар доираи як навъ).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content category.
+        required: true
+      tags:
+      - public-site-content
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/public-site/content/pages/:
+    get:
+      operationId: public_site_content_pages_list
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - public-site-content
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContentPageReadList'
+          description: ''
+    post:
+      operationId: public_site_content_pages_create
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
+  /api/v1/public-site/content/pages/{id}/:
+    get:
+      operationId: public_site_content_pages_retrieve
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content page.
+        required: true
+      tags:
+      - public-site-content
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
+    patch:
+      operationId: public_site_content_pages_partial_update
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content page.
+        required: true
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedContentPageReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedContentPageReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedContentPageReadRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
+    delete:
+      operationId: public_site_content_pages_destroy
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content page.
+        required: true
+      tags:
+      - public-site-content
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/public-site/content/pages/{id}/preview/:
+    post:
+      operationId: public_site_content_pages_preview_create
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content page.
+        required: true
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
+  /api/v1/public-site/content/pages/{id}/publish/:
+    post:
+      operationId: public_site_content_pages_publish_create
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content page.
+        required: true
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
+  /api/v1/public-site/content/pages/{id}/unpublish/:
+    post:
+      operationId: public_site_content_pages_unpublish_create
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public content page.
+        required: true
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
+  /api/v1/public-site/content/pages/reorder/:
+    post:
+      operationId: public_site_content_pages_reorder_create
+      description: CRUD-и мазмун + preview/publish/unpublish/reorder.
+      tags:
+      - public-site-content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContentPageReadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPageRead'
+          description: ''
   /api/v1/public-site/domains/:
     get:
       operationId: public_site_domains_list
@@ -10215,6 +11064,355 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/public-site/offices/:
+    get:
+      operationId: public_site_offices_list
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOfficeManageList'
+          description: ''
+    post:
+      operationId: public_site_offices_create
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+  /api/v1/public-site/offices/{public_id}/:
+    get:
+      operationId: public_site_offices_retrieve
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+    patch:
+      operationId: public_site_offices_partial_update
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOfficeManageRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+    delete:
+      operationId: public_site_offices_destroy
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/public-site/offices/{public_id}/publish/:
+    post:
+      operationId: public_site_offices_publish_create
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+  /api/v1/public-site/offices/{public_id}/translations/:
+    post:
+      operationId: public_site_offices_translations_create
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+    put:
+      operationId: public_site_offices_translations_update
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+  /api/v1/public-site/offices/{public_id}/unpublish/:
+    post:
+      operationId: public_site_offices_unpublish_create
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
+  /api/v1/public-site/offices/reorder/:
+    post:
+      operationId: public_site_offices_reorder_create
+      description: |-
+        Идоракунии офисҳо: CRUD, тартиб, тарҷума, publish/unpublish.
+
+        ``lookup_field`` ``public_id`` аст, на ``pk``: dashboard низ бо
+        идентификатори оммавӣ кор мекунад, то ҳеҷ компонент тасодуфан ID-и
+        дохилиро ба URL-и оммавӣ набарорад.
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfficeManageRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficeManage'
+          description: ''
   /api/v1/public-site/settings/:
     get:
       operationId: public_site_settings_retrieve
@@ -18049,6 +19247,331 @@ components:
           type: boolean
           writeOnly: true
           default: false
+    ContentCategoryRead:
+      type: object
+      properties:
+        id:
+          type: string
+        content_type:
+          type: string
+        slug:
+          type: string
+        name_tg:
+          type: string
+        name_ru:
+          type: string
+        name_en:
+          type: string
+        order:
+          type: integer
+        is_active:
+          type: boolean
+        row_version:
+          type: integer
+      required:
+      - content_type
+      - id
+      - is_active
+      - name_en
+      - name_ru
+      - name_tg
+      - order
+      - row_version
+      - slug
+    ContentCategoryReadRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        content_type:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+        name_tg:
+          type: string
+        name_ru:
+          type: string
+        name_en:
+          type: string
+        order:
+          type: integer
+        is_active:
+          type: boolean
+        row_version:
+          type: integer
+      required:
+      - content_type
+      - id
+      - is_active
+      - name_en
+      - name_ru
+      - name_tg
+      - order
+      - row_version
+      - slug
+    ContentPageRead:
+      type: object
+      description: Шакли dashboard — ошкоро эълоншуда (барои OpenAPI ва тестҳои шакл).
+      properties:
+        id:
+          type: string
+        public_id:
+          type: string
+        content_type:
+          type: string
+        slug:
+          type: string
+        status:
+          type: string
+        category:
+          type: string
+          nullable: true
+        display_order:
+          type: integer
+        is_featured:
+          type: boolean
+        cover_image:
+          type: string
+          nullable: true
+        og_image:
+          type: string
+          nullable: true
+        publish_at:
+          type: string
+          format: date-time
+          nullable: true
+        unpublish_at:
+          type: string
+          format: date-time
+          nullable: true
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_badge:
+          type: string
+        banner_placement:
+          type: string
+        banner_link_url:
+          type: string
+        row_version:
+          type: integer
+        publish_blockers:
+          type: array
+          items:
+            type: string
+        translations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentTranslationRead'
+      required:
+      - banner_link_url
+      - banner_placement
+      - category
+      - content_type
+      - cover_image
+      - display_order
+      - id
+      - is_featured
+      - og_image
+      - promo_badge
+      - promo_ends_at
+      - promo_starts_at
+      - public_id
+      - publish_at
+      - publish_blockers
+      - published_at
+      - row_version
+      - slug
+      - status
+      - translations
+      - unpublish_at
+    ContentPageReadRequest:
+      type: object
+      description: Шакли dashboard — ошкоро эълоншуда (барои OpenAPI ва тестҳои шакл).
+      properties:
+        id:
+          type: string
+          minLength: 1
+        public_id:
+          type: string
+          minLength: 1
+        content_type:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        category:
+          type: string
+          nullable: true
+          minLength: 1
+        display_order:
+          type: integer
+        is_featured:
+          type: boolean
+        cover_image:
+          type: string
+          nullable: true
+          minLength: 1
+        og_image:
+          type: string
+          nullable: true
+          minLength: 1
+        publish_at:
+          type: string
+          format: date-time
+          nullable: true
+        unpublish_at:
+          type: string
+          format: date-time
+          nullable: true
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_badge:
+          type: string
+        banner_placement:
+          type: string
+        banner_link_url:
+          type: string
+        row_version:
+          type: integer
+        publish_blockers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        translations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentTranslationReadRequest'
+      required:
+      - banner_link_url
+      - banner_placement
+      - category
+      - content_type
+      - cover_image
+      - display_order
+      - id
+      - is_featured
+      - og_image
+      - promo_badge
+      - promo_ends_at
+      - promo_starts_at
+      - public_id
+      - publish_at
+      - publish_blockers
+      - published_at
+      - row_version
+      - slug
+      - status
+      - translations
+      - unpublish_at
+    ContentTranslationRead:
+      type: object
+      description: |-
+        Тарҷумаи шакли dashboard.
+
+        Майдонҳо ОШКОРО номбар шудаанд; ``_TRANSLATION_FIELDS_GUARD`` поинтар
+        кафолат медиҳад, ки ин рӯйхат аз ``services_content.TRANSLATION_FIELDS``
+        ақиб намонад — вагарна майдони нави мазмун дар dashboard хомӯшона гум мешуд.
+      properties:
+        locale:
+          type: string
+        row_version:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        body_html:
+          type: string
+        seo_title:
+          type: string
+        seo_description:
+          type: string
+        cta_label:
+          type: string
+        cta_url:
+          type: string
+        image_alt:
+          type: string
+      required:
+      - body_html
+      - cta_label
+      - cta_url
+      - image_alt
+      - locale
+      - row_version
+      - seo_description
+      - seo_title
+      - summary
+      - title
+    ContentTranslationReadRequest:
+      type: object
+      description: |-
+        Тарҷумаи шакли dashboard.
+
+        Майдонҳо ОШКОРО номбар шудаанд; ``_TRANSLATION_FIELDS_GUARD`` поинтар
+        кафолат медиҳад, ки ин рӯйхат аз ``services_content.TRANSLATION_FIELDS``
+        ақиб намонад — вагарна майдони нави мазмун дар dashboard хомӯшона гум мешуд.
+      properties:
+        locale:
+          type: string
+          minLength: 1
+        row_version:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        body_html:
+          type: string
+        seo_title:
+          type: string
+        seo_description:
+          type: string
+        cta_label:
+          type: string
+        cta_url:
+          type: string
+        image_alt:
+          type: string
+      required:
+      - body_html
+      - cta_label
+      - cta_url
+      - image_alt
+      - locale
+      - row_version
+      - seo_description
+      - seo_title
+      - summary
+      - title
     ConvertLeadRequest:
       type: object
       description: Конверсия ба deal. Ҳамаи майдонҳо ихтиёрӣанд — пешфарзҳо аз худи
@@ -21455,6 +22978,262 @@ components:
       - code
       - purpose
       - target
+    OfficeManage:
+      type: object
+      description: |-
+        Намоиши ДОХИЛИИ офис барои dashboard.
+
+        Ин ҷо ҳолати нашр ҲАСТ (таҳриргар бояд онро бубинад), вале ``id``-и хоми
+        база ҳамоно НЕСТ: dashboard низ бо ``public_id`` кор мекунад, то ҳеҷ
+        компонент тасодуфан идентификатори дохилиро ба URL-и оммавӣ набарорад.
+      properties:
+        public_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        office_type:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        postal_code:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phones:
+          type: array
+          items:
+            type: string
+        emails:
+          type: array
+          items:
+            type: string
+        working_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOfficeHours'
+        display_order:
+          type: integer
+        is_primary:
+          type: boolean
+        show_map:
+          type: boolean
+        show_phones:
+          type: boolean
+        show_emails:
+          type: boolean
+        show_working_hours:
+          type: boolean
+        publication_status:
+          type: string
+        is_public:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        row_version:
+          type: integer
+        translations:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OfficeTranslation'
+        publish_blockers:
+          type: array
+          items:
+            type: string
+      required:
+      - address
+      - city
+      - country
+      - display_order
+      - district
+      - emails
+      - is_primary
+      - is_public
+      - latitude
+      - longitude
+      - name
+      - office_type
+      - phones
+      - postal_code
+      - public_id
+      - publication_status
+      - publish_blockers
+      - published_at
+      - region
+      - row_version
+      - show_emails
+      - show_map
+      - show_phones
+      - show_working_hours
+      - translations
+      - working_hours
+    OfficeManageRequest:
+      type: object
+      description: |-
+        Намоиши ДОХИЛИИ офис барои dashboard.
+
+        Ин ҷо ҳолати нашр ҲАСТ (таҳриргар бояд онро бубинад), вале ``id``-и хоми
+        база ҳамоно НЕСТ: dashboard низ бо ``public_id`` кор мекунад, то ҳеҷ
+        компонент тасодуфан идентификатори дохилиро ба URL-и оммавӣ набарорад.
+      properties:
+        public_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        office_type:
+          type: string
+          minLength: 1
+        address:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        postal_code:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phones:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        emails:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        working_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOfficeHoursRequest'
+        display_order:
+          type: integer
+        is_primary:
+          type: boolean
+        show_map:
+          type: boolean
+        show_phones:
+          type: boolean
+        show_emails:
+          type: boolean
+        show_working_hours:
+          type: boolean
+        publication_status:
+          type: string
+          minLength: 1
+        is_public:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        row_version:
+          type: integer
+        translations:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OfficeTranslationRequest'
+        publish_blockers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - address
+      - city
+      - country
+      - display_order
+      - district
+      - emails
+      - is_primary
+      - is_public
+      - latitude
+      - longitude
+      - name
+      - office_type
+      - phones
+      - postal_code
+      - public_id
+      - publication_status
+      - publish_blockers
+      - published_at
+      - region
+      - row_version
+      - show_emails
+      - show_map
+      - show_phones
+      - show_working_hours
+      - translations
+      - working_hours
+    OfficeTranslation:
+      type: object
+      description: Тарҷумаи як локал — ҳам барои хондан, ҳам барои навиштан.
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        address_line:
+          type: string
+          maxLength: 512
+        description:
+          type: string
+          maxLength: 500
+        directions:
+          type: string
+          maxLength: 500
+      required:
+      - title
+    OfficeTranslationRequest:
+      type: object
+      description: Тарҷумаи як локал — ҳам барои хондан, ҳам барои навиштан.
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        address_line:
+          type: string
+          maxLength: 512
+        description:
+          type: string
+          maxLength: 500
+        directions:
+          type: string
+          maxLength: 500
+      required:
+      - title
     Opportunity:
       type: object
       properties:
@@ -22339,6 +24118,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ContactList'
+    PaginatedContentCategoryReadList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentCategoryRead'
+    PaginatedContentPageReadList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentPageRead'
     PaginatedDealStageList:
       type: object
       required:
@@ -22684,6 +24509,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+    PaginatedOfficeManageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfficeManage'
     PaginatedOpportunityListList:
       type: object
       required:
@@ -23672,6 +25520,102 @@ components:
           type: boolean
           writeOnly: true
           default: false
+    PatchedContentCategoryReadRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        content_type:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+        name_tg:
+          type: string
+        name_ru:
+          type: string
+        name_en:
+          type: string
+        order:
+          type: integer
+        is_active:
+          type: boolean
+        row_version:
+          type: integer
+    PatchedContentPageReadRequest:
+      type: object
+      description: Шакли dashboard — ошкоро эълоншуда (барои OpenAPI ва тестҳои шакл).
+      properties:
+        id:
+          type: string
+          minLength: 1
+        public_id:
+          type: string
+          minLength: 1
+        content_type:
+          type: string
+          minLength: 1
+        slug:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          minLength: 1
+        category:
+          type: string
+          nullable: true
+          minLength: 1
+        display_order:
+          type: integer
+        is_featured:
+          type: boolean
+        cover_image:
+          type: string
+          nullable: true
+          minLength: 1
+        og_image:
+          type: string
+          nullable: true
+          minLength: 1
+        publish_at:
+          type: string
+          format: date-time
+          nullable: true
+        unpublish_at:
+          type: string
+          format: date-time
+          nullable: true
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        promo_badge:
+          type: string
+        banner_placement:
+          type: string
+        banner_link_url:
+          type: string
+        row_version:
+          type: integer
+        publish_blockers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        translations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentTranslationReadRequest'
     PatchedDealStageUpdateRequest:
       type: object
       description: Навсозии марҳилаи қубур.
@@ -24032,6 +25976,92 @@ components:
           minLength: 1
           maxLength: 40
           pattern: ^[-a-zA-Z0-9_]+$
+    PatchedOfficeManageRequest:
+      type: object
+      description: |-
+        Намоиши ДОХИЛИИ офис барои dashboard.
+
+        Ин ҷо ҳолати нашр ҲАСТ (таҳриргар бояд онро бубинад), вале ``id``-и хоми
+        база ҳамоно НЕСТ: dashboard низ бо ``public_id`` кор мекунад, то ҳеҷ
+        компонент тасодуфан идентификатори дохилиро ба URL-и оммавӣ набарорад.
+      properties:
+        public_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        office_type:
+          type: string
+          minLength: 1
+        address:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        postal_code:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        phones:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        emails:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        working_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOfficeHoursRequest'
+        display_order:
+          type: integer
+        is_primary:
+          type: boolean
+        show_map:
+          type: boolean
+        show_phones:
+          type: boolean
+        show_emails:
+          type: boolean
+        show_working_hours:
+          type: boolean
+        publication_status:
+          type: string
+          minLength: 1
+        is_public:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        row_version:
+          type: integer
+        translations:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/OfficeTranslationRequest'
+        publish_blockers:
+          type: array
+          items:
+            type: string
+            minLength: 1
     PatchedOpportunityWriteRequest:
       type: object
       description: '``stage`` ва ``status`` дар ин ҷо нестанд — ниг. docstring-и модул.'
@@ -24798,6 +26828,18 @@ components:
       - code
       - id
       - name
+    PreferredContactTimeEnum:
+      enum:
+      - any
+      - morning
+      - afternoon
+      - evening
+      type: string
+      description: |-
+        * `any` - Any time
+        * `morning` - Morning
+        * `afternoon` - Afternoon
+        * `evening` - Evening
     PresignUploadRequest:
       type: object
       properties:
@@ -25688,6 +27730,32 @@ components:
       required:
       - max
       - min
+    PublicApartmentBreadcrumb:
+      type: object
+      properties:
+        label:
+          type: string
+        path:
+          type: string
+      required:
+      - label
+      - path
+    PublicApartmentBrochure:
+      type: object
+      properties:
+        url:
+          type: string
+        title:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+      required:
+      - content_type
+      - size
+      - title
+      - url
     PublicApartmentBuildingOption:
       type: object
       properties:
@@ -25851,8 +27919,14 @@ components:
           type: string
         finishing:
           type: string
+        finishing_label:
+          type: string
+          nullable: true
         orientation:
           type: string
+        orientation_label:
+          type: string
+          nullable: true
         view_type:
           type: string
         is_furnished:
@@ -25895,6 +27969,7 @@ components:
       - detail_path
       - features
       - finishing
+      - finishing_label
       - floor
       - floor_plan
       - image
@@ -25908,6 +27983,7 @@ components:
       - living_area
       - number
       - orientation
+      - orientation_label
       - price
       - price_display
       - price_per_m2
@@ -25921,6 +27997,220 @@ components:
       - total_area
       - unit_type
       - view_type
+    PublicApartmentDetail:
+      type: object
+      properties:
+        public_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        short_description:
+          type: string
+        description:
+          type: string
+        number:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        price:
+          type: string
+          nullable: true
+        price_per_m2:
+          type: string
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        price_display:
+          type: string
+          nullable: true
+        rooms:
+          type: integer
+        bedrooms:
+          type: integer
+        bathrooms:
+          type: integer
+        balconies:
+          type: integer
+        total_area:
+          type: string
+          nullable: true
+        living_area:
+          type: string
+          nullable: true
+        kitchen_area:
+          type: string
+          nullable: true
+        balcony_area:
+          type: string
+          nullable: true
+        terrace_area:
+          type: string
+          nullable: true
+        ceiling_height:
+          type: string
+          nullable: true
+        unit_type:
+          type: string
+        category:
+          type: string
+        finishing:
+          type: string
+        finishing_label:
+          type: string
+          nullable: true
+        orientation:
+          type: string
+        orientation_label:
+          type: string
+          nullable: true
+        view_type:
+          type: string
+        is_furnished:
+          type: boolean
+        is_corner:
+          type: boolean
+        is_duplex:
+          type: boolean
+        is_accessible:
+          type: boolean
+        is_featured:
+          type: boolean
+        available_from:
+          type: string
+          format: date
+          nullable: true
+        project:
+          allOf:
+          - $ref: '#/components/schemas/PublicApartmentParentDetail'
+          nullable: true
+        building:
+          allOf:
+          - $ref: '#/components/schemas/PublicApartmentParentDetail'
+          nullable: true
+        floor:
+          allOf:
+          - $ref: '#/components/schemas/PublicApartmentFloor'
+          nullable: true
+        gallery:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicApartmentGalleryItem'
+        floor_plan:
+          $ref: '#/components/schemas/PublicApartmentFloorPlan'
+        brochure:
+          allOf:
+          - $ref: '#/components/schemas/PublicApartmentBrochure'
+          nullable: true
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicApartmentFeature'
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicApartmentBreadcrumb'
+        catalog_path:
+          type: string
+        seo:
+          $ref: '#/components/schemas/PublicApartmentDetailSeo'
+        cta:
+          $ref: '#/components/schemas/PublicApartmentDetailCta'
+        similar:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicApartmentCatalogCard'
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - available_from
+      - balconies
+      - balcony_area
+      - bathrooms
+      - bedrooms
+      - breadcrumbs
+      - brochure
+      - building
+      - catalog_path
+      - category
+      - ceiling_height
+      - cta
+      - currency
+      - description
+      - features
+      - finishing
+      - finishing_label
+      - floor
+      - floor_plan
+      - gallery
+      - is_accessible
+      - is_corner
+      - is_duplex
+      - is_featured
+      - is_furnished
+      - kitchen_area
+      - living_area
+      - number
+      - orientation
+      - orientation_label
+      - price
+      - price_display
+      - price_per_m2
+      - project
+      - public_id
+      - rooms
+      - seo
+      - short_description
+      - similar
+      - slug
+      - status
+      - terrace_area
+      - title
+      - total_area
+      - unit_type
+      - updated_at
+      - view_type
+    PublicApartmentDetailCta:
+      type: object
+      properties:
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        contact_path:
+          type: string
+      required:
+      - contact_path
+      - email
+      - phone
+    PublicApartmentDetailSeo:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+          nullable: true
+        canonical_path:
+          type: string
+        robots:
+          type: string
+      required:
+      - canonical_path
+      - description
+      - image
+      - robots
+      - title
     PublicApartmentFeature:
       type: object
       properties:
@@ -26143,6 +28433,36 @@ components:
       - identifier
       - label
       - number
+    PublicApartmentFloorPlan:
+      type: object
+      properties:
+        url:
+          type: string
+          nullable: true
+        alt:
+          type: string
+        available:
+          type: boolean
+      required:
+      - alt
+      - available
+      - url
+    PublicApartmentGalleryItem:
+      type: object
+      properties:
+        url:
+          type: string
+        alt:
+          type: string
+        caption:
+          type: string
+        kind:
+          type: string
+      required:
+      - alt
+      - caption
+      - kind
+      - url
     PublicApartmentNumberOption:
       type: object
       properties:
@@ -26173,6 +28493,26 @@ components:
           type: string
       required:
       - slug
+      - title
+    PublicApartmentParentDetail:
+      type: object
+      description: |-
+        Хулосаи лоиҳа/бино — slug, сарлавҳа, тавсифи кӯтоҳ ва роҳи саҳифа.
+
+        Ҳеҷ ID-и дохилӣ: ``slug`` ягона идентификатори оммавист.
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        detail_path:
+          type: string
+      required:
+      - detail_path
+      - slug
+      - summary
       - title
     PublicApartmentPriceBounds:
       type: object
@@ -26525,6 +28865,238 @@ components:
       - telegram
       - whatsapp
       - youtube
+    PublicContentBanner:
+      type: object
+      properties:
+        placement:
+          type: string
+        link_url:
+          type: string
+          nullable: true
+      required:
+      - link_url
+      - placement
+    PublicContentBannerList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicContentCard'
+      required:
+      - results
+    PublicContentCard:
+      type: object
+      description: Корти рӯйхат. ``public_id`` UUID-и ҶУДОГОНА аст, на PK-и дохилӣ.
+      properties:
+        public_id:
+          type: string
+        slug:
+          type: string
+        content_type:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        image:
+          type: string
+          nullable: true
+        image_alt:
+          type: string
+        published_at:
+          type: string
+          nullable: true
+        is_featured:
+          type: boolean
+        category:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentCategoryRef'
+          nullable: true
+        detail_path:
+          type: string
+          nullable: true
+        promo:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentPromo'
+          nullable: true
+        banner:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentBanner'
+          nullable: true
+        cta:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentCta'
+          nullable: true
+      required:
+      - banner
+      - category
+      - content_type
+      - cta
+      - detail_path
+      - image
+      - image_alt
+      - is_featured
+      - promo
+      - public_id
+      - published_at
+      - slug
+      - summary
+      - title
+    PublicContentCategoryRef:
+      type: object
+      description: Категорияи корт — ТАНҲО slug ва матни намоён, ҳеҷ ID.
+      properties:
+        slug:
+          type: string
+        label:
+          type: string
+      required:
+      - label
+      - slug
+    PublicContentCta:
+      type: object
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+      required:
+      - label
+      - url
+    PublicContentDetail:
+      type: object
+      description: Тафсилот = корт + матни бой + SEO + локалҳои дастрас.
+      properties:
+        public_id:
+          type: string
+        slug:
+          type: string
+        content_type:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        image:
+          type: string
+          nullable: true
+        image_alt:
+          type: string
+        published_at:
+          type: string
+          nullable: true
+        is_featured:
+          type: boolean
+        category:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentCategoryRef'
+          nullable: true
+        detail_path:
+          type: string
+          nullable: true
+        promo:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentPromo'
+          nullable: true
+        banner:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentBanner'
+          nullable: true
+        cta:
+          allOf:
+          - $ref: '#/components/schemas/PublicContentCta'
+          nullable: true
+        body_html:
+          type: string
+        seo:
+          $ref: '#/components/schemas/PublicContentSeo'
+        locale:
+          type: string
+        available_locales:
+          type: array
+          items:
+            type: string
+      required:
+      - available_locales
+      - banner
+      - body_html
+      - category
+      - content_type
+      - cta
+      - detail_path
+      - image
+      - image_alt
+      - is_featured
+      - locale
+      - promo
+      - public_id
+      - published_at
+      - seo
+      - slug
+      - summary
+      - title
+    PublicContentList:
+      type: object
+      properties:
+        content_type:
+          type: string
+        locale:
+          type: string
+        count:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicContentCard'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicContentCategoryRef'
+      required:
+      - categories
+      - content_type
+      - count
+      - locale
+      - page
+      - page_size
+      - results
+      - total_pages
+    PublicContentPromo:
+      type: object
+      properties:
+        badge:
+          type: string
+        starts_at:
+          type: string
+          nullable: true
+        ends_at:
+          type: string
+          nullable: true
+      required:
+      - badge
+      - ends_at
+      - starts_at
+    PublicContentSeo:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        og_image:
+          type: string
+          nullable: true
+      required:
+      - description
+      - og_image
+      - title
     PublicFeatures:
       type: object
       properties:
@@ -26654,6 +29226,61 @@ components:
       - number
       - public_id
       - units_count
+    PublicInquiryCreateRequest:
+      type: object
+      description: Вуруди ``POST /api/public/v1/inquiries/``.
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 300
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        email:
+          type: string
+          default: ''
+          maxLength: 254
+        preferred_language:
+          type: string
+          maxLength: 8
+        message:
+          type: string
+          default: ''
+          maxLength: 4000
+        consent:
+          type: boolean
+        marketing_consent:
+          type: boolean
+          default: false
+        source_page:
+          type: string
+          maxLength: 1024
+        campaign:
+          type: string
+          maxLength: 256
+        idempotency_key:
+          type: string
+          maxLength: 128
+        company_website:
+          type: string
+          default: ''
+          maxLength: 256
+        topic:
+          oneOf:
+          - $ref: '#/components/schemas/TopicEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        apartment:
+          type: string
+          maxLength: 140
+        project:
+          type: string
+          maxLength: 140
+      required:
+      - consent
+      - full_name
+      - phone
     PublicLandingContent:
       type: object
       properties:
@@ -26773,6 +29400,51 @@ components:
       required:
       - default
       - supported
+    PublicLocationCounts:
+      type: object
+      description: Шумораи маркерҳо аз рӯи навъ — барои тугмаи list/map ва a11y.
+      properties:
+        projects:
+          type: integer
+        offices:
+          type: integer
+        total:
+          type: integer
+      required:
+      - offices
+      - projects
+      - total
+    PublicLocationsResponse:
+      type: object
+      description: Ҷавоби ``GET /api/public/v1/locations/``.
+      properties:
+        locale:
+          type: string
+        center:
+          allOf:
+          - $ref: '#/components/schemas/PublicMapPoint'
+          nullable: true
+        bounds:
+          allOf:
+          - $ref: '#/components/schemas/PublicMapBounds'
+          nullable: true
+        counts:
+          $ref: '#/components/schemas/PublicLocationCounts'
+        offices:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOfficeLocation'
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicProjectLocation'
+      required:
+      - bounds
+      - center
+      - counts
+      - locale
+      - offices
+      - projects
     PublicMap:
       type: object
       properties:
@@ -26784,6 +29456,40 @@ components:
           type: number
           format: double
           nullable: true
+      required:
+      - lat
+      - lng
+    PublicMapBounds:
+      type: object
+      description: Чорчӯбаи ҳамаи маркерҳо — то frontend zoom-ро худаш ҳисоб накунад.
+      properties:
+        north:
+          type: number
+          format: double
+        south:
+          type: number
+          format: double
+        east:
+          type: number
+          format: double
+        west:
+          type: number
+          format: double
+      required:
+      - east
+      - north
+      - south
+      - west
+    PublicMapPoint:
+      type: object
+      description: Як нуқтаи харита (маркази пешфарзи харита).
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
       required:
       - lat
       - lng
@@ -26867,6 +29573,193 @@ components:
       - required_feature
       - route
       - updated_at
+    PublicOffice:
+      type: object
+      description: Як офиси ОММАВӢ.
+      properties:
+        key:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        office_type:
+          type: string
+        is_primary:
+          type: boolean
+        title:
+          type: string
+        description:
+          type: string
+        directions:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        postal_code:
+          type: string
+        lat:
+          type: number
+          format: double
+          nullable: true
+        lng:
+          type: number
+          format: double
+          nullable: true
+        phones:
+          type: array
+          items:
+            type: string
+        emails:
+          type: array
+          items:
+            type: string
+        working_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOfficeHours'
+        map_url:
+          type: string
+          nullable: true
+        geo_uri:
+          type: string
+          nullable: true
+      required:
+      - address
+      - city
+      - country
+      - description
+      - directions
+      - district
+      - emails
+      - geo_uri
+      - is_primary
+      - key
+      - lat
+      - lng
+      - map_url
+      - office_type
+      - phones
+      - postal_code
+      - public_id
+      - region
+      - title
+      - working_hours
+    PublicOfficeHours:
+      type: object
+      description: |-
+        Як рӯзи ҷадвали корӣ.
+
+        ``opens``/``closes`` барои рӯзи истироҳат сатри ХОЛӢ мешаванд, на ``null``:
+        ҷадвал ҳамеша як шакл дорад ва frontend шохаи ``null``-и алоҳида намехоҳад.
+      properties:
+        day:
+          type: integer
+          maximum: 6
+          minimum: 0
+        is_closed:
+          type: boolean
+        opens:
+          type: string
+        closes:
+          type: string
+      required:
+      - closes
+      - day
+      - is_closed
+      - opens
+    PublicOfficeHoursRequest:
+      type: object
+      description: |-
+        Як рӯзи ҷадвали корӣ.
+
+        ``opens``/``closes`` барои рӯзи истироҳат сатри ХОЛӢ мешаванд, на ``null``:
+        ҷадвал ҳамеша як шакл дорад ва frontend шохаи ``null``-и алоҳида намехоҳад.
+      properties:
+        day:
+          type: integer
+          maximum: 6
+          minimum: 0
+        is_closed:
+          type: boolean
+        opens:
+          type: string
+        closes:
+          type: string
+      required:
+      - closes
+      - day
+      - is_closed
+      - opens
+    PublicOfficeLocation:
+      type: object
+      description: |-
+        Офиси ширкат — аз ``PublicSiteSettings`` (координати аллакай оммавӣ).
+
+        Модели алоҳидаи офис дар Phase 4.13 меояд; то он вақт манбаъ як нуқтаи
+        ``map_lat``/``map_lng``-и сайт аст, ки ҳоло ҳам дар ``bootstrap`` оммавист.
+      properties:
+        kind:
+          type: string
+        key:
+          type: string
+        title:
+          type: string
+        address:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        map_url:
+          type: string
+        geo_uri:
+          type: string
+      required:
+      - address
+      - email
+      - geo_uri
+      - key
+      - kind
+      - lat
+      - lng
+      - map_url
+      - phone
+      - title
+    PublicOfficesResponse:
+      type: object
+      description: Ҷавоби ``GET /api/public/v1/offices/``.
+      properties:
+        locale:
+          type: string
+        count:
+          type: integer
+        primary_key:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOffice'
+      required:
+      - count
+      - locale
+      - primary_key
+      - results
     PublicProjectCard:
       type: object
       properties:
@@ -27108,6 +30001,152 @@ components:
       - status
       - title
       - updated_at
+    PublicProjectLocation:
+      type: object
+      description: Маркери лоиҳа — ҳамон маълумоте, ки корти каталоги 4.3 медиҳад.
+      properties:
+        kind:
+          type: string
+        key:
+          type: string
+        public_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        short_description:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        status:
+          type: string
+        available_units:
+          type: integer
+        starting_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+        image:
+          type: string
+          nullable: true
+        image_alt:
+          type: string
+        detail_path:
+          type: string
+        map_url:
+          type: string
+        geo_uri:
+          type: string
+      required:
+      - address
+      - available_units
+      - city
+      - country
+      - currency
+      - detail_path
+      - district
+      - geo_uri
+      - image
+      - image_alt
+      - key
+      - kind
+      - lat
+      - lng
+      - map_url
+      - public_id
+      - region
+      - short_description
+      - slug
+      - starting_price
+      - status
+      - title
+    PublicRedirect:
+      type: object
+      description: Ҳадафи 301 ҳамчун роҳи ДОХИЛӢ ё ``null`` (redirect лозим нест).
+      properties:
+        path:
+          type: string
+          nullable: true
+      required:
+      - path
+    PublicReservationRequestCreateRequest:
+      type: object
+      description: Вуруди ``POST /api/public/v1/reservation-requests/``.
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 300
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        email:
+          type: string
+          default: ''
+          maxLength: 254
+        preferred_language:
+          type: string
+          maxLength: 8
+        message:
+          type: string
+          default: ''
+          maxLength: 4000
+        consent:
+          type: boolean
+        marketing_consent:
+          type: boolean
+          default: false
+        source_page:
+          type: string
+          maxLength: 1024
+        campaign:
+          type: string
+          maxLength: 256
+        idempotency_key:
+          type: string
+          maxLength: 128
+        company_website:
+          type: string
+          default: ''
+          maxLength: 256
+        apartment:
+          type: string
+          minLength: 1
+          maxLength: 140
+        financing_type:
+          oneOf:
+          - $ref: '#/components/schemas/FinancingTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        preferred_contact_time:
+          oneOf:
+          - $ref: '#/components/schemas/PreferredContactTimeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+      required:
+      - apartment
+      - consent
+      - full_name
+      - phone
     PublicRobots:
       type: object
       description: Сиёсати robots ҳамчун JSON — matni robots.txt-ро frontend месозад.
@@ -27119,6 +30158,166 @@ components:
       required:
       - follow
       - index
+    PublicSearch:
+      type: object
+      properties:
+        query:
+          type: string
+        types:
+          type: array
+          items:
+            type: string
+        filters:
+          $ref: '#/components/schemas/PublicSearchFilters'
+        counts:
+          $ref: '#/components/schemas/PublicSearchCounts'
+        count:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicSearchGroup'
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicSearchSuggestion'
+      required:
+      - count
+      - counts
+      - filters
+      - groups
+      - next
+      - page
+      - page_size
+      - previous
+      - query
+      - suggestions
+      - total_pages
+      - types
+    PublicSearchCounts:
+      type: object
+      description: Шумора барои ҲАР навъ; навъи хомӯш ё нодастрас ``0`` мегирад.
+      properties:
+        projects:
+          type: integer
+        buildings:
+          type: integer
+        apartments:
+          type: integer
+        content:
+          type: integer
+      required:
+      - apartments
+      - buildings
+      - content
+      - projects
+    PublicSearchFilters:
+      type: object
+      description: Филтрҳои ТАТБИҚШУДА дар шакли каноникӣ.
+      properties:
+        project:
+          type: string
+        city:
+          type: string
+        rooms:
+          type: array
+          items:
+            type: string
+        min_price:
+          type: string
+          nullable: true
+        max_price:
+          type: string
+          nullable: true
+        currency:
+          type: string
+        min_area:
+          type: string
+          nullable: true
+        max_area:
+          type: string
+          nullable: true
+        status:
+          type: array
+          items:
+            type: string
+      required:
+      - city
+      - currency
+      - max_area
+      - max_price
+      - min_area
+      - min_price
+      - project
+      - rooms
+      - status
+    PublicSearchGroup:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicSearchResult'
+      required:
+      - count
+      - results
+      - type
+    PublicSearchResult:
+      type: object
+      description: Як натиҷа — маҳз ``search.RESULT_FIELDS``.
+      properties:
+        type:
+          type: string
+        public_id:
+          type: string
+        title:
+          type: string
+        subtitle:
+          type: string
+        url:
+          type: string
+        image:
+          type: string
+          nullable: true
+        meta:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - image
+      - meta
+      - public_id
+      - subtitle
+      - title
+      - type
+      - url
+    PublicSearchSuggestion:
+      type: object
+      description: Пешниҳод — сарлавҳаи натиҷаи ВОҚЕИИ оммавӣ, на матни худи корбар.
+      properties:
+        text:
+          type: string
+        type:
+          type: string
+      required:
+      - text
+      - type
     PublicSeo:
       type: object
       properties:
@@ -27529,6 +30728,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicSitemapEntry'
+        sections:
+          type: array
+          items:
+            type: string
       required:
       - entries
     PublicStats:
@@ -27544,6 +30747,32 @@ components:
       - active_projects
       - completed_projects
       - delivered_units
+    PublicSubmissionResponse:
+      type: object
+      description: |-
+        Ҷавоби ягонаи ҳарду форма.
+
+        ``reference`` метавонад ``null`` бошад — маҳз ҳамин ҳолат вақте рӯй
+        медиҳад, ки дархост ҳамчун боти эҳтимолӣ хомӯшона партофта шуд. Рақами
+        СОХТА ҳеҷ гоҳ бармегардад: он ба корбари воқеӣ дурӯғ мегуфт, ки паёмаш
+        расид, ва ҳеҷ ҷустуҷӯи баъдӣ онро намеёфт.
+      properties:
+        reference:
+          type: string
+          nullable: true
+        status:
+          type: string
+        message_key:
+          type: string
+        next_steps:
+          type: array
+          items:
+            type: string
+      required:
+      - message_key
+      - next_steps
+      - reference
+      - status
     PublicTenant:
       type: object
       description: 'Шиносоии оммавии tenant: танҳо slug ва UUID-и оммавӣ.'
@@ -29515,6 +32744,22 @@ components:
       required:
       - access
       - csrf_token
+    TopicEnum:
+      enum:
+      - general
+      - apartment
+      - project
+      - callback
+      - viewing
+      - mortgage
+      type: string
+      description: |-
+        * `general` - General question
+        * `apartment` - Apartment
+        * `project` - Project
+        * `callback` - Call back
+        * `viewing` - Viewing
+        * `mortgage` - Mortgage
     Unit:
       type: object
       description: |-

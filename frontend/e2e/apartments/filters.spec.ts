@@ -12,13 +12,10 @@ import {
   cardTitles,
   expect,
   field,
+  numbersOf,
   openCatalog,
   optionBox,
 } from "../support/apartments";
-
-function numbersOf(titles: string[]): string[] {
-  return titles.map((title) => title.replace(/^\D+/, "").trim());
-}
 
 /** Рақамҳои квартираҳое, ки ба шарт мувофиқанд (интизории ҳисобшуда). */
 function expectedNumbers(

@@ -396,8 +396,13 @@ class PublicApartmentCatalogCardSerializer(serializers.Serializer):
     building = PublicApartmentParentSerializer(allow_null=True)
     unit_type = serializers.CharField(allow_blank=True)
     category = serializers.CharField(allow_blank=True)
+    #: Рамзи ХОМ — барои филтр ва ``data-*``, на барои чашми меҳмон.
     finishing = serializers.CharField(allow_blank=True)
+    #: Барчаспи локализатсияшуда ё ``null``. UI ҲЕҶ ГОҲ рамзи хомро намебарорад
+    #: ва рӯйхати худии тарҷумаи enum-ро нигоҳ намедорад.
+    finishing_label = serializers.CharField(allow_null=True)
     orientation = serializers.CharField(allow_blank=True)
+    orientation_label = serializers.CharField(allow_null=True)
     view_type = serializers.CharField(allow_blank=True)
     is_furnished = serializers.BooleanField()
     is_corner = serializers.BooleanField()

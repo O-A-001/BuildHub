@@ -95,19 +95,54 @@ export const fetchApartmentCatalog: ApartmentCatalogFetcher = async ({
   return requestJson<ApartmentCatalogResponse>(`/apartments/?${params}`, signal, headers);
 };
 
-/** `GET /api/public/v1/apartments/filter-options/` — метадодаи филтрҳо. */
-export async function fetchApartmentFilterOptions(options: {
+export interface ApartmentFilterOptionsRequest {
   locale: string;
+  /**
+   * Лоиҳаи интихобшуда — рӯйхати биноҳоро маҳдуд мекунад (филтрҳои вобаста).
+   * Ин ЯГОНА роҳи гирифтани биноҳои дурусти як лоиҳа аст.
+   */
+  project?: string;
+  /** Бинои интихобшуда — рӯйхати ошёнаҳоро маҳдуд мекунад. */
+  building?: string;
   signal?: AbortSignal;
   headers?: Record<string, string>;
-}): Promise<ApartmentApiResult<ApartmentFilterOptions>> {
-  const params = new URLSearchParams({ locale: options.locale });
+  /** Токени пешнамоиш — метадода низ бояд ҳамон маҷмӯаро бубинад. */
+  previewToken?: string | null;
+}
+
+/** Fetcher-и метадода; дар тест иваз мешавад. */
+export type ApartmentFilterOptionsFetcher = (
+  options: ApartmentFilterOptionsRequest,
+) => Promise<ApartmentApiResult<ApartmentFilterOptions>>;
+
+/**
+ * `GET /api/public/v1/apartments/filter-options/` — метадодаи филтрҳо.
+ *
+ * ЭЗОҲ: ин ЯГОНА манбаи ВАРИАНТҲОИ филтр аст. Ҷавоби каталог дар калиди
+ * `filters` филтрҳои ТАТБИҚШУДАРО дорад, на вариантҳоро — омехта кардани
+ * онҳо саҳифаро мешиканад.
+ */
+export const fetchApartmentFilterOptions: ApartmentFilterOptionsFetcher = async ({
+  locale,
+  project,
+  building,
+  signal,
+  headers,
+  previewToken,
+}) => {
+  const params = new URLSearchParams({ locale });
+  // Занҷири вобастагӣ: бино танҳо дар доираи лоиҳа маъно дорад, ошёна —
+  // танҳо дар доираи бино. Қимати холӣ ба query намеравад, то калиди cache-и
+  // backend беҳуда дуқабата нашавад.
+  if (project) params.set("project", project);
+  if (project && building) params.set("building", building);
+  if (previewToken) params.set("preview_token", previewToken);
   return requestJson<ApartmentFilterOptions>(
     `/apartments/filter-options/?${params.toString()}`,
-    options.signal,
-    options.headers,
+    signal,
+    headers,
   );
-}
+};
 
 /** Оё хато натиҷаи бекоркунии дархост аст (набояд ба корбар нишон дода шавад)? */
 export function isAbortedApartmentError(code: string): boolean {

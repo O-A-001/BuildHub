@@ -85,7 +85,20 @@ SUBDOMAIN_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 
 # --- Навигатсия ---------------------------------------------------------------
 #: Роҳҳои дохилии иҷозатдодаи сайти оммавӣ (қарордоди §4).
-ROUTE_ALLOWLIST: tuple[str, ...] = ("home", "projects", "apartments", "about", "contact")
+ROUTE_ALLOWLIST: tuple[str, ...] = (
+    "home",
+    "projects",
+    "apartments",
+    "about",
+    "contact",
+    # Phase 4.7/4.8/4.10/4.11 — ҳар яке feature-парчами худро дорад, бинобар ин
+    # банди меню танҳо вақте намоён мешавад, ки feature фаъол бошад.
+    "search",
+    "map",
+    "mortgage",
+    "favorites",
+    "compare",
+)
 
 #: Калидҳои feature-и сайти оммавӣ — айнан ҳамон шакли bootstrap (§5).
 FEATURE_KEYS: tuple[str, ...] = (

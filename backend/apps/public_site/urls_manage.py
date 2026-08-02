@@ -7,6 +7,7 @@ router; доменҳо ва навигатсия ViewSet-ҳои муқаррар
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .urls_content import content_manage_urlpatterns
 from .views_manage import (
     CompanyDomainViewSet,
     LandingFeaturedOptionsViewSet,
@@ -15,9 +16,12 @@ from .views_manage import (
     PublicNavigationItemViewSet,
     PublicSiteSettingsViewSet,
 )
+from .views_office import PublicOfficeViewSet
 
 router = DefaultRouter()
 router.register("domains", CompanyDomainViewSet, basename="public-site-domain")
+# Phase 4.13 — офисҳои оммавӣ (CRUD, тартиб, тарҷума, publish/unpublish).
+router.register("offices", PublicOfficeViewSet, basename="public-site-office")
 router.register("navigation", PublicNavigationItemViewSet, basename="public-site-navigation")
 router.register("homepage/sections", LandingSectionViewSet, basename="public-site-homepage-section")
 router.register(
@@ -27,6 +31,8 @@ router.register(
 )
 
 urlpatterns = [
+    # Manage-и CMS (4.12) — router дар модули худи он сохта мешавад.
+    *content_manage_urlpatterns,
     path(
         "homepage/",
         LandingPageViewSet.as_view({"get": "retrieve", "patch": "partial_update"}),

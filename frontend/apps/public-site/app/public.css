@@ -1571,3 +1571,80 @@ main {
     grid-column: 2;
   }
 }
+
+/* --- Амалҳои зуди header ва амалҳои квартира (васли мавҷи 1) ---
+ *
+ * Танҳо `pub-*`-и муштарак ин ҷост; услуби худи тугмаҳо дар
+ * `features/favorites/favorites.css` ва `features/compare/compare.css` мемонад.
+ */
+.pub-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pub-header-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--pub-color-text);
+  white-space: nowrap;
+}
+.pub-header-action:hover {
+  background: rgba(0, 0, 0, 0.05);
+  text-decoration: none;
+}
+.pub-header-action-glyph {
+  font-size: 1.1em;
+  line-height: 1;
+}
+.pub-header-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--pub-color-primary, #1d4ed8);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+/* Ҳисобкунаки холӣ ҷои беҳуда намегирад ва диққатро намекашад. */
+.pub-header-action[data-count="0"] .pub-header-count {
+  background: transparent;
+  color: var(--pub-color-text);
+  opacity: 0.6;
+}
+.pub-mobile-panel .pub-header-action {
+  display: flex;
+}
+
+.pub-apartment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.pub-apartment-mortgage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  color: var(--pub-color-text);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+.pub-apartment-mortgage:hover {
+  background: rgba(0, 0, 0, 0.05);
+  text-decoration: none;
+}
+.pub-apartment-mortgage-glyph {
+  font-weight: 700;
+}

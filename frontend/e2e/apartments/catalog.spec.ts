@@ -16,13 +16,9 @@ import {
   cardTitles,
   expect,
   field,
+  numbersOf,
   openCatalog,
 } from "../support/apartments";
-
-/** Тартиби рақами квартира дар сарлавҳаи корт («Хонаи APT-E2E-101»). */
-function numbersOf(titles: string[]): string[] {
-  return titles.map((title) => title.replace(/^\D+/, "").trim());
-}
 
 test.describe("Phase 4.5 — каталоги квартираҳо", () => {
   test("каталоги tenant ҳамаи квартираҳои нашршударо нишон медиҳад", async ({

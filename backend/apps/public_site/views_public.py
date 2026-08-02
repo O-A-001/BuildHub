@@ -27,7 +27,7 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.throttling import BaseScopedRateThrottle
 from apps.public_site import cache as site_cache
-from apps.public_site import landing_services
+from apps.public_site import landing_services, redirects
 from apps.public_site.models import LandingPage
 from apps.public_site.resolution import (
     ResolvedTenant,
@@ -39,11 +39,12 @@ from apps.public_site.serializers_landing import PublicLandingPageSerializer
 from apps.public_site.serializers_public import (
     PublicBootstrapSerializer,
     PublicCompanyResponseSerializer,
+    PublicRedirectSerializer,
     PublicRobotsSerializer,
     PublicSitemapResponseSerializer,
     PublicSiteSettingsResponseSerializer,
 )
-from apps.public_site.sitemap import build_sitemap_entries
+from apps.public_site.sitemap import build_sitemap_entries, sitemap_sections
 
 #: Барои браузер/CDN: ҷавобҳои оммавӣ кӯтоҳмуддат cache мешаванд; манбаи
 #: асосии тезкорӣ cache-и худи backend аст (Redis, TTL-и калонтар).
@@ -200,20 +201,97 @@ class PublicSitemapView(PublicSiteBaseView):
     @extend_schema(
         tags=["public-site"],
         operation_id="public_site_sitemap",
+        parameters=[
+            OpenApiParameter(
+                name="section",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "Бахши sitemap (core|projects|apartments|content). Бе он — "
+                    "ҳамаи бахшҳо якҷоя. Бахши ношинос рӯйхати холӣ медиҳад."
+                ),
+            )
+        ],
         responses=PublicSitemapResponseSerializer,
         description=(
-            "Рӯйхати URL-ҳои фаъоли сайт (танҳо shell-и home/about/contact) "
-            "бо alternates-и ҳамаи локалҳои дастгиришаванда — XML-ро frontend "
-            "месозад. Хатоҳо: 404 tenant_not_found / site_not_published / "
+            "Рӯйхати URL-ҳои ИНДЕКСШАВАНДАИ сайт бо alternates-и ҳамаи "
+            "локалҳои дастгиришаванда — XML-ро frontend месозад. Роҳҳои "
+            "`noindex` (ҷустуҷӯ, муқоиса, интихобшуда, ошёна) ва ҳар URL-и "
+            "филтрдор/саҳифабандӣшуда ҚАСДАН нестанд. Майдони `sections` "
+            "рӯйхати бахшҳои нохолиро медиҳад — манбаи sitemap index. "
+            "Хатоҳо: 404 tenant_not_found / site_not_published / "
             "company_suspended."
         ),
     )
     def get(self, request: Request) -> Response:
         resolved, _locale = self.get_public_context(request)
-        data = PublicSitemapResponseSerializer(
-            {"entries": build_sitemap_entries(resolved.site)}
-        ).data
+        # Бахши ношинос ҚАСДАН 400 намедиҳад: параметр аз URL-и оммавӣ меояд ва
+        # crawler-и хато набояд хатои сервер бигирад — `urlset`-и холӣ ҷавоби
+        # дурусти семантикист.
+        section = (request.query_params.get("section") or "").strip().lower() or None
+        payload = {
+            "entries": build_sitemap_entries(resolved.site, section),
+            "sections": sitemap_sections(resolved.site),
+        }
+        data = PublicSitemapResponseSerializer(payload).data
         return self.conditional_response(request, data)
+
+
+class PublicRedirectView(PublicSiteBaseView):
+    """``GET /api/public/v1/site/redirect/`` — роҳи каноникии як объект.
+
+    Ҷавоб ҲАМЕША роҳи ДОХИЛӢ аст (``/{locale}/...``), ҳеҷ гоҳ URL-и мутлақ:
+    ҳадафи аз база омада набояд ба ``Location``-и берунӣ табдил ёбад
+    (муҳофизи open redirect — ниг. ``redirects.is_safe_public_path``).
+    """
+
+    @extend_schema(
+        tags=["public-site"],
+        operation_id="public_site_redirect",
+        parameters=[
+            OpenApiParameter(
+                name="kind",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="project|building|apartment|news|blog|promotion|page",
+            ),
+            OpenApiParameter(
+                name="slug",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=True,
+                description="Slug-и дархостшуда (кӯҳна ё дар шакли ғайриканоникӣ).",
+            ),
+            OpenApiParameter(
+                name="project_slug",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="Танҳо барои `kind=building` — slug-и лоиҳаи волид.",
+            ),
+            _LOCALE_PARAM,
+        ],
+        responses=PublicRedirectSerializer,
+        description=(
+            "Роҳи каноникии дохилии объект барои 301, ё `null` агар redirect "
+            "лозим набошад (объект вуҷуд надорад ё роҳ аллакай каноникӣ аст). "
+            "Ҳарду ҳолат қасдан фарқ надоранд — сарҳади оммавӣ мавҷудияти "
+            "объекти нонамоёнро ошкор намекунад. Хатоҳо: 404 tenant_not_found "
+            "/ site_not_published / company_suspended, 400 locale_not_supported."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        resolved, locale = self.get_public_context(request)
+        target = redirects.resolve_redirect(
+            resolved.site,
+            kind=(request.query_params.get("kind") or "").strip().lower(),
+            slug=request.query_params.get("slug"),
+            locale=locale,
+            project_slug=request.query_params.get("project_slug"),
+        )
+        return self.conditional_response(request, {"path": target})
 
 
 class PublicHomepageView(PublicSiteBaseView):

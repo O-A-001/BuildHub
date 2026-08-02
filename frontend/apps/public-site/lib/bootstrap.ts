@@ -11,6 +11,7 @@ import {
   PUBLIC_PREFIX_HEADER,
   PUBLIC_SLUG_HEADER,
   normalizeHost,
+  parseBaseDomains,
 } from "./tenant";
 import { isSiteBootstrap, type SiteBootstrap } from "./types";
 
@@ -29,18 +30,59 @@ export interface PublicRequestContext {
   origin: string;
 }
 
+/**
+ * Host-и ЭЪТИМОДНОКИ дархост.
+ *
+ * ЧАРО ИН ФУНКСИЯ ВУҶУД ДОРАД: `X-Forwarded-Host` сарлавҳаи ОДДИИ дархост аст
+ * — nginx-и мо (`infrastructure/nginx/nginx.conf`) онро на мегузорад ва на
+ * пок мекунад, пас ҳар меҳмон метавонад онро худаш фиристад. То ин ҷо маҳз
+ * ҳамон қимат ба `origin` мерафт, ва як дархости оддӣ
+ *
+ *     curl -H 'X-Forwarded-Host: evil.tld' http://demo.localhost/tg
+ *
+ * саҳифаро бо `<link rel="canonical" href="http://evil.tld/tg">`,
+ * ҳамон hreflang, ҳамон `og:url` ва ҳамон `@id`-и JSON-LD бармегардонд —
+ * заҳролудкунии каноникӣ. Дар омехта бо cache (Next Data Cache ё CDN) ин
+ * ҳолат на ба як дархост, балки ба ҳамаи меҳмонон мерасид. Ҳамин қимат ба
+ * `resolutionHeaders` низ мерафт, яъне ба backend ҳамчун host-и tenant.
+ *
+ * ҚОИДА: сарлавҳаи `Host`-ро nginx худаш мегузорад (`proxy_set_header Host
+ * $host`) — ин ЯГОНА манбаи эътимоднок аст. `X-Forwarded-Host` танҳо вақте
+ * қабул мешавад, ки он бо ҳамон host мувофиқ ояд ё зерсоҳаи яке аз
+ * `PUBLIC_BASE_DOMAINS` бошад (муҳити CDN-и худӣ). Ҳар қимати дигар ПАРТОФТА
+ * мешавад ва host-и воқеӣ ба кор меравад — на хато, чунки саҳифа бояд кор
+ * кунад, вале бо шахсияти ДУРУСТИ худ.
+ */
+export function trustedHost(
+  forwarded: string | null | undefined,
+  direct: string | null | undefined,
+): string | null {
+  const trusted = normalizeHost(direct);
+  const candidate = normalizeHost(forwarded);
+  if (candidate === null) return trusted;
+  if (candidate === trusted) return trusted;
+  const baseDomains = parseBaseDomains(process.env.PUBLIC_BASE_DOMAINS);
+  const allowed = baseDomains.some(
+    (base) => candidate === base || candidate.endsWith(`.${base}`),
+  );
+  return allowed ? candidate : trusted;
+}
+
 /** Контекстро аз сарлавҳаҳои дархости ҷорӣ мехонад (танҳо сервер). */
 export async function publicRequestContext(): Promise<PublicRequestContext> {
   const requestHeaders = await headers();
   const slug = requestHeaders.get(PUBLIC_SLUG_HEADER);
   const prefix = requestHeaders.get(PUBLIC_PREFIX_HEADER) ?? "";
-  const rawHost =
-    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
-  const host = normalizeHost(rawHost);
-  const proto = requestHeaders.get("x-forwarded-proto") ?? "http";
-  const origin = host
-    ? `${proto}://${rawHost?.trim().toLowerCase() ?? host}`
-    : "";
+  const host = trustedHost(
+    requestHeaders.get("x-forwarded-host"),
+    requestHeaders.get("host"),
+  );
+  // `x-forwarded-proto`-ро nginx ҲАМЕША мегузорад (`$scheme`), пас он
+  // эътимоднок аст; вале қимати ғайричашмдошт ба URL-и вайрон меовард,
+  // бинобар ин allowlist-и ду схема.
+  const rawProto = (requestHeaders.get("x-forwarded-proto") ?? "http").trim().toLowerCase();
+  const proto = rawProto === "https" ? "https" : "http";
+  const origin = host ? `${proto}://${host}` : "";
   return { slug: slug && slug !== "" ? slug : null, prefix, host, origin };
 }
 

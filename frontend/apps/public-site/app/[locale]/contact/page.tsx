@@ -1,16 +1,37 @@
-// Саҳифаи «Тамос» (қарордод §7.4): контактҳои воқеӣ аз bootstrap — телефон,
-// почта, шабакаҳои иҷтимоӣ, суроға ва координатҳо ҳамчун матн. Агар tenant
-// ҳанӯз ҳеҷ контакте нашр накарда бошад, матни возеҳи системавӣ меояд.
+// Саҳифаи «Тамос» (Phase 4.13 — васеъкунии shell-и Phase 4.1).
+//
+// Мазмуни ВОҚЕӢ: каналҳои тамос аз bootstrap, офисҳои нашршуда аз
+// `GET /api/public/v1/offices/` ва ФОРМАИ МУРОҶИАТ.
+//
+// Форма ба `POST /api/public/v1/inquiries/`-и Phase 4.9 меравад — роҳи дуюм
+// сохта НАШУДААСТ (ниг. `app/features/contact/api.ts`). Форма ТАНҲО вақте
+// нишон дода мешавад, ки `features.contact_form` фаъол бошад: вагарна ҳар
+// фиристодан 404 мегирифт ва корбар сабабро намефаҳмид.
+//
+// SEO: route параметр надорад — саҳифа ҳамеша `index/follow` аст ва
+// `canonical` ба худи ҳамин роҳ ишора мекунад.
 
 import type { Metadata } from "next";
 import React from "react";
-import { DEFAULT_LOCALE, translate, type Locale } from "@buildhub/i18n";
+import { DEFAULT_LOCALE, type Locale } from "@buildhub/i18n";
 
-import { fetchBootstrap } from "../../../lib/bootstrap";
+import { fetchBootstrap, publicRequestContext, resolutionHeaders } from "../../../lib/bootstrap";
 import { socialLinks } from "../../../lib/navigation";
 import { isPublicLocale } from "../../../lib/tenant";
+import {
+  CONTACT,
+  ContactForm,
+  OfficesView,
+  fetchOffices,
+  mailtoHref,
+  resolveTranslate,
+  telHref,
+} from "../../features/contact";
 
-interface PageParams {
+import "../../features/map/map.css";
+import "../../features/contact/contact.css";
+
+interface PageProps {
   params: Promise<{ locale: string }>;
 }
 
@@ -18,79 +39,121 @@ function pageLocale(raw: string): Locale {
   return isPublicLocale(raw) ? raw : DEFAULT_LOCALE;
 }
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
-  const { locale: rawLocale } = await params;
-  const bootstrap = await fetchBootstrap();
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const [{ locale: rawLocale }, bootstrap, context] = await Promise.all([
+    params,
+    fetchBootstrap(),
+    publicRequestContext(),
+  ]);
   const locale = pageLocale(rawLocale);
-  const title = translate(locale, "public.pages.contact.title");
-  return { title: bootstrap ? `${title} — ${bootstrap.site.name}` : title };
+  const t = resolveTranslate(locale);
+  const canonical = `${context.origin}${context.prefix}/${locale}/contact`;
+  const title = `${t(CONTACT.pageTitle)}${bootstrap ? ` — ${bootstrap.site.name}` : ""}`;
+  return {
+    title,
+    description: t(CONTACT.pageMetaDescription),
+    alternates: { canonical },
+  };
 }
 
-export default async function ContactPage({ params }: PageParams) {
-  const { locale: rawLocale } = await params;
-  const bootstrap = await fetchBootstrap();
+export default async function ContactPage({ params }: PageProps) {
+  const [{ locale: rawLocale }, bootstrap, context] = await Promise.all([
+    params,
+    fetchBootstrap(),
+    publicRequestContext(),
+  ]);
   if (!bootstrap) return null;
+
   const locale = pageLocale(rawLocale);
+  const t = resolveTranslate(locale);
+  const officesResult = await fetchOffices(locale, { headers: resolutionHeaders(context) });
+  const offices = officesResult.ok ? officesResult.data.results : [];
 
   const { company } = bootstrap;
   const contacts = company.contacts;
   const social = socialLinks(contacts);
-  const hasCoordinates = company.map?.lat !== null && company.map?.lng !== null;
-  const hasAnything = Boolean(
-    contacts.phone || contacts.email || company.address || social.length > 0
-  );
+  const hasChannels = Boolean(contacts.phone || contacts.email || company.address);
+  // «Ҳеҷ чиз нашр нашудааст» маънои ҳақиқӣ дорад ТАНҲО вақте ки на канал, на
+  // офис ва на форма вуҷуд надорад — вагарна саҳифа ба корбар дурӯғ мегуфт.
+  const hasAnything = hasChannels || social.length > 0 || offices.length > 0;
+  const formEnabled = bootstrap.features.contact_form === true;
+  const sourcePage = `${context.prefix}/${locale}/contact`;
 
   return (
     <div className="pub-container pub-section">
-      <h1>{translate(locale, "public.pages.contact.title")}</h1>
+      <header>
+        <p className="landing-eyebrow">{company.name}</p>
+        <h1>{t(CONTACT.pageTitle)}</h1>
+        <p>{t(CONTACT.pageSubtitle)}</p>
+      </header>
 
-      {hasAnything ? (
-        <>
-          <p>{translate(locale, "public.pages.contact.intro")}</p>
+      {hasChannels ? (
+        <section aria-labelledby="contact-channels">
+          <h2 id="contact-channels">{t(CONTACT.channelsTitle)}</h2>
           <ul className="pub-contact-list">
             {contacts.phone ? (
               <li>
-                <strong>{translate(locale, "public.common.phone")}:</strong>{" "}
-                <a href={`tel:${contacts.phone.replace(/[^\d+]/g, "")}`}>{contacts.phone}</a>
+                <strong>{t(CONTACT.officePhones)}:</strong>{" "}
+                <a href={telHref(contacts.phone)}>{contacts.phone}</a>
               </li>
             ) : null}
             {contacts.email ? (
               <li>
-                <strong>{translate(locale, "public.common.email")}:</strong>{" "}
-                <a href={`mailto:${contacts.email}`}>{contacts.email}</a>
+                <strong>{t(CONTACT.officeEmails)}:</strong>{" "}
+                <a href={mailtoHref(contacts.email)}>{contacts.email}</a>
               </li>
             ) : null}
             {company.address ? (
               <li>
-                <strong>{translate(locale, "public.common.address")}:</strong> {company.address}
-              </li>
-            ) : null}
-            {hasCoordinates ? (
-              <li>
-                <strong>{translate(locale, "public.common.coordinates")}:</strong>{" "}
-                {company.map.lat}, {company.map.lng}
+                <strong>{t(CONTACT.officeAddress)}:</strong> {company.address}
               </li>
             ) : null}
           </ul>
+        </section>
+      ) : null}
 
-          {social.length > 0 ? (
-            <>
-              <h2>{translate(locale, "public.common.social")}</h2>
-              <ul className="pub-contact-list">
-                {social.map((item) => (
-                  <li key={item.key}>
-                    <a href={item.href} target="_blank" rel="noopener noreferrer">
-                      {item.key}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
+      {social.length > 0 ? (
+        <section aria-labelledby="contact-social">
+          <h2 id="contact-social">{t(CONTACT.socialTitle)}</h2>
+          <ul className="pub-contact-list">
+            {social.map((item) => (
+              <li key={item.key}>
+                <a href={item.href} target="_blank" rel="noopener noreferrer">
+                  {item.key}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {offices.length > 0 ? (
+        <>
+          <OfficesView
+            offices={offices}
+            t={t}
+            locale={locale}
+            heading={t(CONTACT.officesTitle)}
+          />
+          <p>
+            {/* `routeHref` истифода намешавад: `offices` дар `PublicRoute`-и
+                `lib/navigation.ts` нест ва он файл дар ин фаза даст расонида
+                намешавад (илова кардани route дар `needs` дархост шудааст).
+                Роҳ ҳамон сохти он аст: префикси tenant + локал + route. */}
+            <a href={`${context.prefix}/${locale}/offices`}>{t(CONTACT.officesLink)}</a>
+          </p>
         </>
-      ) : (
-        <p>{translate(locale, "public.pages.contact.empty")}</p>
-      )}
+      ) : null}
+
+      {formEnabled ? (
+        <section aria-labelledby="contact-form-title">
+          <h2 id="contact-form-title">{t(CONTACT.formTitle)}</h2>
+          <p>{t(CONTACT.formSubtitle)}</p>
+          <ContactForm locale={locale} sourcePage={sourcePage} />
+        </section>
+      ) : null}
+
+      {!hasAnything && !formEnabled ? <p>{t(CONTACT.pageEmpty)}</p> : null}
     </div>
   );
 }

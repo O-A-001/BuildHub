@@ -187,7 +187,9 @@ CARD_FIELDS: tuple[str, ...] = (
     "unit_type",
     "category",
     "finishing",
+    "finishing_label",
     "orientation",
+    "orientation_label",
     "view_type",
     "is_furnished",
     "is_corner",
@@ -201,6 +203,86 @@ CARD_FIELDS: tuple[str, ...] = (
     "floor_plan",
     "detail_path",
 )
+
+#: Версияи ШАКЛИ payload-и оммавӣ. Ба калиди cache меафтад, бинобар ин пас аз
+#: тағйири қарордод (илова/ҳазфи майдон) ҷавоби кӯҳнаи cache ЗИНДА намемонад.
+#: Бе он деплойи ин коммит то охири TTL корти БЕ ``finishing_label`` медод ва
+#: браузер маҳз ҳамон хатои «майдони нест»-ро такрор мекард.
+PAYLOAD_SHAPE_VERSION = "s2"
+
+#: Локали захиравии барчасп — ҳамон қоидаи ``PUBLIC_STATUS_LABELS``-и 4.4.
+LABEL_FALLBACK_LOCALE = "tg"
+
+#: ЯГОНА манбаи барчаспи ``finishing``. Калидҳо айнан ``FinishingType.values``
+#: мебошанд; тести қарордод баробарии ин ду маҷмӯъро месанҷад, бинобар ин
+#: қимати нави enum бе тарҷума ба сарҳади оммавӣ намебарояд.
+PUBLIC_FINISHING_LABELS: dict[str, dict[str, str]] = {
+    "tg": {
+        "none": "Бе ороиш",
+        "rough": "Ороиши дағал",
+        "pre_finished": "Пеш аз ороиш",
+        "finished": "Ороишшуда",
+        "turnkey": "Калид ба даст",
+        "designer": "Ороиши дизайнерӣ",
+    },
+    "ru": {
+        "none": "Без отделки",
+        "rough": "Черновая отделка",
+        "pre_finished": "Предчистовая",
+        "finished": "С отделкой",
+        "turnkey": "Под ключ",
+        "designer": "Дизайнерская",
+    },
+    "en": {
+        "none": "No finishing",
+        "rough": "Rough finishing",
+        "pre_finished": "Pre-finished",
+        "finished": "Finished",
+        "turnkey": "Turnkey",
+        "designer": "Designer finishing",
+    },
+}
+
+#: ЯГОНА манбаи барчаспи ``orientation``. Бархилофи ``finishing``, майдони
+#: ``Unit.orientation`` ``choices`` НАДОРАД — он матни озод аст ва tenant
+#: метавонад «Шимолу шарқ»-и худро нависад. Бинобар ин рамзи КАНОНӢ тарҷума
+#: мешавад, вале матни ношиноси холинабуда ҳамчун ҳаст бармегардад: гум
+#: кардани он ба ҷои барчасп маънои дигаргун кардани маълумоти соҳиб мебуд.
+PUBLIC_ORIENTATION_LABELS: dict[str, dict[str, str]] = {
+    "tg": {
+        "north": "Шимол",
+        "north_east": "Шимолу шарқ",
+        "east": "Шарқ",
+        "south_east": "Ҷанубу шарқ",
+        "south": "Ҷануб",
+        "south_west": "Ҷанубу ғарб",
+        "west": "Ғарб",
+        "north_west": "Шимолу ғарб",
+        "multiple": "Ба чанд тараф",
+    },
+    "ru": {
+        "north": "Север",
+        "north_east": "Северо-восток",
+        "east": "Восток",
+        "south_east": "Юго-восток",
+        "south": "Юг",
+        "south_west": "Юго-запад",
+        "west": "Запад",
+        "north_west": "Северо-запад",
+        "multiple": "На несколько сторон",
+    },
+    "en": {
+        "north": "North",
+        "north_east": "North-east",
+        "east": "East",
+        "south_east": "South-east",
+        "south": "South",
+        "south_west": "South-west",
+        "west": "West",
+        "north_west": "North-west",
+        "multiple": "Multiple sides",
+    },
+}
 
 # ``output_field``-и annotation-ҳо; ``Any`` аст, зеро django-stubs
 # ``DecimalField``-ро generic мешуморад ва ин ҷо параметри навъ маъно надорад.
@@ -392,8 +474,13 @@ def _feature_present_q() -> Q:
     )
 
 
-def _base_queryset(company, *, preview: bool = False) -> QuerySet[UnitPublicProfile]:
-    """Ҳамаи қоидаҳои волидайни §5 ҳамчун ЯК queryset.
+def published_queryset(company, *, preview: bool = False) -> QuerySet[UnitPublicProfile]:
+    """Ҳамаи қоидаҳои волидайни §5 ҳамчун ЯК queryset (БЕ annotation-ҳо).
+
+    Ин ягона ҷоест, ки «квартира оммавист» гуфта мешавад. Ҳар сарҳади дигаре,
+    ки квартира нишон медиҳад (каталог, блоки «Featured» дар саҳифаи асосӣ),
+    маҳз ҳаминро истифода мебарад — вагарна як сарҳад unpublish-ро эҳтиром
+    мекунад ва дигаре не (қарордод §5 ва §111).
 
     ``preview=True`` ТАНҲО дарвозаи нашри худи профилро суст мекунад (то
     таҳриргар draft-и худро бубинад). Қоидаҳои волидайн (лоиҳа/бино/ошёна) ва
@@ -443,7 +530,12 @@ def _base_queryset(company, *, preview: bool = False) -> QuerySet[UnitPublicProf
             unit__floor__public_profile__publication_status=FloorPublicProfile.Status.PUBLISHED,
         )
     )
-    return _annotate(queryset)
+    return queryset
+
+
+def _base_queryset(company, *, preview: bool = False) -> QuerySet[UnitPublicProfile]:
+    """``published_queryset`` + annotation-ҳои каталог (филтр/тартиб/корт)."""
+    return _annotate(published_queryset(company, preview=preview))
 
 
 def _annotate(queryset: QuerySet[UnitPublicProfile]) -> QuerySet[UnitPublicProfile]:
@@ -916,6 +1008,36 @@ def _decimal_out(value: Decimal | None) -> str | None:
     return str(value)
 
 
+def _enum_label(labels: dict[str, dict[str, str]], value: Any, locale: str) -> str | None:
+    """Барчаспи локализатсияшудаи як рамз — ЯГОНА нуқтаи ҳисоб.
+
+    Се ҳолат ва ҳар се қасдан:
+
+    * қимат холӣ → ``None``. Сатри холӣ баргардонидан хатогӣ мебуд: UI фарқи
+      «нишон дода нашудааст» ва «барчасп ёфт нашуд»-ро гум мекард.
+    * рамзи шинос → тарҷума бо локали дархостшуда, вагарна бо
+      ``LABEL_FALLBACK_LOCALE``.
+    * рамзи ношиноси холинабуда → худи матн. Ин танҳо ба ``orientation``
+      дахл дорад (майдони матни озод); барои ``finishing`` тести қарордод
+      кафолат медиҳад, ки чунин ҳолат вуҷуд надорад.
+    """
+    code = str(value or "").strip()
+    if not code:
+        return None
+    table = labels.get(locale) or labels[LABEL_FALLBACK_LOCALE]
+    return table.get(code) or labels[LABEL_FALLBACK_LOCALE].get(code) or code
+
+
+def finishing_label(value: Any, locale: str) -> str | None:
+    """Барчаспи ``finishing`` — корт, тафсилот ва ҳар истеъмолкунандаи оянда."""
+    return _enum_label(PUBLIC_FINISHING_LABELS, value, locale)
+
+
+def orientation_label(value: Any, locale: str) -> str | None:
+    """Барчаспи ``orientation`` — ҳамон ЯГОНА манбаъ."""
+    return _enum_label(PUBLIC_ORIENTATION_LABELS, value, locale)
+
+
 def _feature_rows(unit: Unit) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     types = UnitFeatureDefinition.ValueType
@@ -1021,7 +1143,9 @@ def build_card(
         "unit_type": unit.unit_type.name if unit.unit_type_id and unit.unit_type else "",
         "category": unit.unit_type.category if unit.unit_type_id and unit.unit_type else "",
         "finishing": unit.finishing_type,
+        "finishing_label": finishing_label(unit.finishing_type, locale),
         "orientation": unit.orientation,
+        "orientation_label": orientation_label(unit.orientation, locale),
         "view_type": unit.view_type,
         "is_furnished": unit.is_furnished,
         "is_corner": unit.is_corner,
@@ -1143,7 +1267,10 @@ def _cache_key(company, locale: str, parts: dict[str, Any], *, prefix: str) -> s
     )
     digest = hashlib.sha1(canonical.encode(), usedforsecurity=False).hexdigest()
     generation = f"{get_generation(company.pk)}-{get_apartments_generation(company.pk)}"
-    return f"apt:{prefix}:{company.pk}:{generation}:{locale}:{digest}"
+    # ``PAYLOAD_SHAPE_VERSION`` ба ОХИР меафтад, то сегментҳои мавҷуда (tenant,
+    # ду generation, локал) дар ҳамон ҷои худ монанд — вале ҷавоби cache-и
+    # шакли кӯҳна пас аз деплой дигар хонда намешавад.
+    return f"apt:{prefix}:{company.pk}:{generation}:{locale}:{digest}:{PAYLOAD_SHAPE_VERSION}"
 
 
 def _site_of(company) -> PublicSiteSettings:

@@ -14,9 +14,18 @@ import {
   setTestLocation,
 } from "../../../components/__tests__/_harness/nextNavigation";
 import { ApartmentCatalog } from "../ApartmentCatalog";
-import type { ApartmentCatalogFetcher, ApartmentRequestOptions } from "../api";
+import type {
+  ApartmentCatalogFetcher,
+  ApartmentFilterOptionsFetcher,
+  ApartmentFilterOptionsRequest,
+  ApartmentRequestOptions,
+} from "../api";
 import { parseApartmentQuery } from "../query";
-import type { ApartmentCatalogResponse, ApartmentQuery } from "../types";
+import type {
+  ApartmentCatalogResponse,
+  ApartmentFilterOptions,
+  ApartmentQuery,
+} from "../types";
 import { makeApartment, makeCatalogResponse, makeFilterOptions } from "./_fixtures";
 
 const t = (key: string): string => translate("tg", key);
@@ -37,6 +46,25 @@ function makeFetcher(response: ApartmentCatalogResponse): Harness {
   return { calls, fetcher };
 }
 
+/**
+ * Fetcher-и МЕТАДОДА.
+ *
+ * Метадода endpoint-и ҶУДОГОНА дорад (`/apartments/filter-options/`), бинобар
+ * ин ҳар mount-и тест онро низ тазриқ мекунад — вагарна компонент ба `fetch`-и
+ * воқеӣ мерафт.
+ */
+function makeOptionsFetcher(data: ApartmentFilterOptions = makeFilterOptions()): {
+  calls: ApartmentFilterOptionsRequest[];
+  fetcher: ApartmentFilterOptionsFetcher;
+} {
+  const calls: ApartmentFilterOptionsRequest[] = [];
+  const fetcher: ApartmentFilterOptionsFetcher = async (options) => {
+    calls.push(options);
+    return { ok: true, data };
+  };
+  return { calls, fetcher };
+}
+
 function queryFor(search: string): ApartmentQuery {
   return parseApartmentQuery(new URLSearchParams(search));
 }
@@ -48,6 +76,9 @@ function mount(
     initial?: ApartmentCatalogResponse | null;
     fetcher?: ApartmentCatalogFetcher;
     detailEnabled?: boolean;
+    filterOptions?: ApartmentFilterOptions;
+    /** `null` = метадодаи SSR нест, компонент онро худаш мегирад. */
+    initialOptions?: ApartmentFilterOptions | null;
   } = {},
 ) {
   resetNavigation(search === "" ? BASE : `${BASE}?${search}`);
@@ -55,16 +86,22 @@ function mount(
   const harness = makeFetcher(response);
   const fetcher = options.fetcher ?? harness.fetcher;
   const initial = options.initial === undefined ? response : options.initial;
+  const filterOptions = options.filterOptions ?? makeFilterOptions();
+  const optionsHarness = makeOptionsFetcher(filterOptions);
+  const initialOptions =
+    options.initialOptions === undefined ? filterOptions : options.initialOptions;
   const view = renderWithTenant(
     <ApartmentCatalog
       initialData={initial}
       initialQuery={initial ? queryFor(search) : null}
+      initialOptions={initialOptions}
       fetcher={fetcher}
+      optionsFetcher={optionsHarness.fetcher}
       onNavigate={setTestLocation}
       detailEnabled={options.detailEnabled ?? false}
     />,
   );
-  return { ...view, calls: harness.calls };
+  return { ...view, calls: harness.calls, optionsCalls: optionsHarness.calls };
 }
 
 /**
@@ -93,22 +130,30 @@ function trackedNavigate(url: string): void {
 
 function mountTracked(
   search: string,
-  options: { response?: ApartmentCatalogResponse; initial?: ApartmentCatalogResponse | null } = {},
+  options: {
+    response?: ApartmentCatalogResponse;
+    initial?: ApartmentCatalogResponse | null;
+    filterOptions?: ApartmentFilterOptions;
+  } = {},
 ) {
   resetNavigation(search === "" ? BASE : `${BASE}?${search}`);
   currentUrlRef = search === "" ? BASE : `${BASE}?${search}`;
   const response = options.response ?? makeCatalogResponse();
   const harness = makeFetcher(response);
   const initial = options.initial === undefined ? response : options.initial;
+  const filterOptions = options.filterOptions ?? makeFilterOptions();
+  const optionsHarness = makeOptionsFetcher(filterOptions);
   const view = renderWithTenant(
     <ApartmentCatalog
       initialData={initial}
       initialQuery={initial ? queryFor(search) : null}
+      initialOptions={filterOptions}
       fetcher={harness.fetcher}
+      optionsFetcher={optionsHarness.fetcher}
       onNavigate={trackedNavigate}
     />,
   );
-  return { ...view, calls: harness.calls };
+  return { ...view, calls: harness.calls, optionsCalls: optionsHarness.calls };
 }
 
 describe("ApartmentCatalog — ҳолат аз URL", () => {
@@ -333,10 +378,19 @@ describe("ApartmentCatalog — ҳолатҳои канорӣ", () => {
   });
 
   it("нархи бе валюта ҳангоми якчанд валютаи tenant ба backend намеравад", async () => {
-    const multi = makeCatalogResponse({
-      filters: makeFilterOptions({ currencies: ["TJS", "USD"] }),
+    // Валютаҳо аз МЕТАДОДА меоянд (`price.currencies`), на аз блоки
+    // `filters`-и ҷавоби каталог — он филтрҳои татбиқшударо дорад.
+    const multiCurrency = makeFilterOptions({
+      price: {
+        min: "210000.00",
+        max: "1450000.00",
+        currencies: ["TJS", "USD"],
+        currency_required: true,
+      },
     });
-    const { calls, container } = mount("min_price=100000", { response: multi, initial: multi });
+    const { calls, container } = mount("min_price=100000", {
+      filterOptions: multiCurrency,
+    });
     expect(calls).toHaveLength(0);
     expect(container.querySelector(".apt-filter-hint")?.textContent).toBe(
       t(APT.currencyRequired),
@@ -373,13 +427,81 @@ describe("ApartmentCatalog — намуди рӯйхат", () => {
   });
 });
 
-describe("ApartmentCatalog — тазриқи fetcher", () => {
-  it("filter-options аз ҳамон ҷавоби каталог гирифта мешавад (дархости иловагӣ нест)", async () => {
+describe("ApartmentCatalog — метадодаи филтрҳо", () => {
+  // ЭЗОҲ: пештар ин ҷо тасдиқ мешуд, ки «filter-options аз ҳамон ҷавоби
+  // каталог гирифта мешавад». Маҳз ҳамон тасдиқ КАМБУДӢ буд: блоки
+  // `catalog.filters` филтрҳои ТАТБИҚШУДАРО дорад, на вариантҳоро, ва панели
+  // филтр рӯи `options.area.min` меафтод. Ҳоло вариантҳо аз endpoint-и худӣ
+  // меоянд ва тест маҳз ҳаминро тасдиқ мекунад.
+
+  it("вариантҳои филтр аз метадода меоянд, на аз блоки `filters`-и каталог", async () => {
     const spy = vi.fn(async () => ({ ok: true as const, data: makeCatalogResponse() }));
     mount("rooms=2", { initial: null, fetcher: spy });
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
-    expect(
-      screen.getByRole("checkbox", { name: /Балкон/ }),
-    ).toBeInTheDocument();
+    // «Балкон» ТАНҲО дар метадода ҳаст (`features[].name`).
+    expect(screen.getByRole("checkbox", { name: /Балкон/ })).toBeInTheDocument();
+  });
+
+  it("бе метадодаи SSR як дархости метадода мефиристад", async () => {
+    const { optionsCalls } = mount("", { initialOptions: null });
+    await waitFor(() => expect(optionsCalls).toHaveLength(1));
+    expect(optionsCalls[0]?.locale).toBe("tg");
+    expect(optionsCalls[0]?.project).toBe("");
+  });
+
+  it("бо метадодаи SSR дархости такрорӣ намефиристад", async () => {
+    const { optionsCalls, calls } = mount("");
+    await waitFor(() => expect(calls).toHaveLength(0));
+    expect(optionsCalls).toHaveLength(0);
+  });
+
+  it("тағйири лоиҳа метадодаро аз нав мегирад (филтрҳои вобаста)", async () => {
+    const user = userEvent.setup();
+    const { optionsCalls } = mountTracked("");
+    expect(optionsCalls).toHaveLength(0);
+
+    await user.selectOptions(screen.getByLabelText(t(APT.project)), "navruz");
+
+    await waitFor(() => expect(optionsCalls).toHaveLength(1));
+    expect(optionsCalls[0]?.project).toBe("navruz");
+    // Бино ҳанӯз интихоб нашудааст — он ба дархост намеравад.
+    expect(optionsCalls[0]?.building).toBe("");
+  });
+
+  it("тағйири саҳифа метадодаро аз нав НАМЕГИРАД", async () => {
+    const user = userEvent.setup();
+    const paged = makeCatalogResponse({
+      results: [makeApartment()],
+      count: 50,
+      total_pages: 3,
+    });
+    const { optionsCalls } = mountTracked("", { response: paged });
+    const nav = screen.getByRole("navigation", { name: t(APT.paginationLabel) });
+    await user.click(within(nav).getByRole("link", { name: `${t(APT.paginationPage)} 2` }));
+    expect(optionsCalls).toHaveLength(0);
+  });
+
+  it("нокомии метадода каталогро НАМЕШИКАНАД", async () => {
+    const failing: ApartmentFilterOptionsFetcher = async () => ({
+      ok: false,
+      error: { code: "internal_error", message: "boom", status: 500 },
+    });
+    const response = makeCatalogResponse();
+    resetNavigation(BASE);
+    renderWithTenant(
+      <ApartmentCatalog
+        initialData={response}
+        initialQuery={queryFor("")}
+        initialOptions={null}
+        fetcher={makeFetcher(response).fetcher}
+        optionsFetcher={failing}
+        onNavigate={setTestLocation}
+      />,
+    );
+    // Рӯйхати натиҷаҳо ба ҳар ҳол render мешавад ва ҳеҷ экрани хато нест.
+    await waitFor(() =>
+      expect(screen.getByRole("list", { name: t(APT.resultsTitle) })).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

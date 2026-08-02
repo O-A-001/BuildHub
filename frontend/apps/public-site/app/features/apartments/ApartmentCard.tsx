@@ -1,6 +1,13 @@
 import Link from "next/link";
 import type { Locale } from "@buildhub/i18n";
 
+import { ApartmentActions } from "../../components/ApartmentActions";
+import {
+  apartmentFeatureText,
+  apartmentFinishingLabel,
+  apartmentFloorText,
+  apartmentOrientationLabel,
+} from "./facets";
 import {
   apartmentImageAlt,
   apartmentInitial,
@@ -51,6 +58,7 @@ export function ApartmentCard({
     detailEnabled && item.detail_path ? `${prefix}${item.detail_path}` : null;
   const contactHref = `${prefix}/${locale}/contact`;
   const statusLabel = t(apartmentStatusKey(item.status));
+  const floorText = apartmentFloorText(item);
   const price = formatApartmentPrice(locale, item, t);
   const pricePerM2 = formatApartmentPricePerM2(locale, item, t);
   const titleId = `apt-title-${item.public_id}`;
@@ -87,9 +95,17 @@ export function ApartmentCard({
             <span aria-hidden="true">★</span> {t(APT.cardFeatured)}
           </span>
         ) : null}
-        <span className="apt-badge apt-status" data-status={item.status}>
-          <span aria-hidden="true">{apartmentStatusGlyph(item.status)}</span> {statusLabel}
-        </span>
+        {/*
+          `status === null` маънои «профил ҳолатро нишон намедиҳад» дорад —
+          дар ин ҳолат нишона тамоман render НАМЕШАВАД. Навиштани «Ҳолат
+          нишон дода намешавад» рӯи корт шавқовар нест ва ҷои муфидро
+          мегирад; худи набудани нишона аллакай ҳамон маъноро дорад.
+        */}
+        {item.status === null ? null : (
+          <span className="apt-badge apt-status" data-status={item.status}>
+            <span aria-hidden="true">{apartmentStatusGlyph(item.status)}</span> {statusLabel}
+          </span>
+        )}
       </div>
 
       <div className="apt-card-body">
@@ -97,9 +113,9 @@ export function ApartmentCard({
           {detailHref ? <Link href={detailHref}>{item.title}</Link> : item.title}
         </h3>
 
-        {item.unit_number ? (
+        {item.number ? (
           <p className="apt-card-number">
-            {t(APT.cardUnitNumber)}: {item.unit_number}
+            {t(APT.cardUnitNumber)}: {item.number}
           </p>
         ) : null}
 
@@ -110,17 +126,18 @@ export function ApartmentCard({
         </p>
 
         <dl className="apt-card-facts">
-          <Fact
-            label={t(APT.cardRooms)}
-            value={item.rooms === null ? "" : String(item.rooms)}
-          />
+          {/*
+            Ададҳо ҳамеша меоянд (backend `IntegerField`-и ғайри-null медиҳад).
+            Сифр маънои «нест» дорад ва банди беарзиш намесозад.
+          */}
+          <Fact label={t(APT.cardRooms)} value={item.rooms > 0 ? String(item.rooms) : ""} />
           <Fact
             label={t(APT.cardBedrooms)}
-            value={item.bedrooms === null ? "" : String(item.bedrooms)}
+            value={item.bedrooms > 0 ? String(item.bedrooms) : ""}
           />
           <Fact
             label={t(APT.cardBathrooms)}
-            value={item.bathrooms === null ? "" : String(item.bathrooms)}
+            value={item.bathrooms > 0 ? String(item.bathrooms) : ""}
           />
           <Fact
             label={t(APT.cardArea)}
@@ -134,17 +151,15 @@ export function ApartmentCard({
             label={t(APT.cardKitchenArea)}
             value={formatApartmentArea(locale, item.kitchen_area, t)}
           />
-          <Fact
-            label={t(APT.cardFloor)}
-            value={item.floor_label ?? (item.floor === null ? "" : String(item.floor))}
-          />
+          {/* `floor` ОБЪЕКТ аст — танҳо матни он ба DOM меравад. */}
+          <Fact label={t(APT.cardFloor)} value={floorText} />
           <Fact
             label={t(APT.cardFinishing)}
-            value={item.finishing_label ?? item.finishing ?? ""}
+            value={apartmentFinishingLabel(t, item.finishing, item.finishing_label)}
           />
           <Fact
             label={t(APT.cardOrientation)}
-            value={item.orientation_label ?? item.orientation ?? ""}
+            value={apartmentOrientationLabel(t, item.orientation, item.orientation_label)}
           />
           <Fact
             label={t(APT.cardAvailableFrom)}
@@ -152,10 +167,17 @@ export function ApartmentCard({
           />
         </dl>
 
-        {item.feature_labels.length > 0 ? (
+        {/*
+          Хусусиятҳо РӮЙХАТИ ОБЪЕКТанд (`code`/`name`/`value_type`/`value`).
+          `code` калиди устувори React аст — он дар доираи як объект ягона аст,
+          бинобар ин index-и массив лозим нест.
+        */}
+        {item.features.length > 0 ? (
           <ul className="apt-card-features" aria-label={t(APT.cardFeatures)}>
-            {item.feature_labels.map((label, index) => (
-              <li key={`${item.public_id}-feature-${item.features[index] ?? index}`}>{label}</li>
+            {item.features.map((feature) => (
+              <li key={`${item.public_id}-feature-${feature.code}`}>
+                {apartmentFeatureText(feature)}
+              </li>
             ))}
           </ul>
         ) : null}
@@ -177,6 +199,23 @@ export function ApartmentCard({
             <span className="pub-visually-hidden"> — {item.title}</span>
           </Link>
         </p>
+
+        {/*
+          Амалҳои корбар (дилхоҳ, муқоиса, калкулятор). Идентификатор МАҲЗ
+          `slug`-и корт аст — ҳамон калиде, ки саҳифаҳои `/favorites` ва
+          `/compare` барои барқарорсозӣ ба API мефиристанд. `public_id` ҳеҷ
+          гоҳ ба нигоҳдорӣ намеравад.
+
+          Худи компонент гейти feature-ҳоро мекунад: агар ҳамаи се хомӯш
+          бошанд, ҳеҷ чиз render намешавад ва тарҳи корт бетағйир мемонад.
+        */}
+        <ApartmentActions
+          slug={item.slug}
+          title={item.title}
+          price={item.price}
+          currency={item.currency}
+          className="apt-card-actions"
+        />
       </div>
     </article>
   );

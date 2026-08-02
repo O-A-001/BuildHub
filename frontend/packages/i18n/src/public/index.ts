@@ -17,12 +17,21 @@ import { errors } from "./errors";
 import { navigation } from "./navigation";
 import { pages } from "./pages";
 import { apartments } from "./apartments";
+import { favorites } from "./favorites";
+import { search } from "./search";
+import { map } from "./map";
+import { mortgage } from "./mortgage";
 
 export type { PublicNamespace, PublicNamespaceEntry } from "./types";
 
 export { common, errors, navigation, pages };
 // Phase 4.5 — каталоги оммавии квартираҳо.
 export { apartments };
+// Phase 4.11 — дилхоҳҳо ва муқоиса.
+export { favorites };
+export { search };
+export { map };
+export { mortgage };
 
 /**
  * Ҳамаи namespace-ҳои сайти оммавӣ бо ном.
@@ -36,6 +45,10 @@ export const publicNamespaces: readonly PublicNamespaceEntry[] = [
   ["errors", errors],
   ["pages", pages],
   ["apartments", apartments],
+  ["favorites", favorites],
+  ["search", search],
+  ["map", map],
+  ["mortgage", mortgage],
 ];
 
 /**

@@ -465,6 +465,24 @@ class TestCatalogShape:
         for card in payload["results"]:
             assert set(card) == set(public_catalog.CARD_FIELDS)
 
+    def test_allowlist_pairs_every_raw_enum_with_a_label(self):
+        """Ҳар рамзи хоми enum ҷуфти ``*_label``-и худро дорад.
+
+        Пеш аз ин корт танҳо ``finishing``/``orientation``-и ХОМ медод ва UI
+        маҷбур мешуд рӯйхати худии тарҷумаро нигоҳ дорад — ду манбаи ҳақиқат,
+        ки ногузир аз ҳам ҷудо мешуданд.
+        """
+        fields = set(public_catalog.CARD_FIELDS)
+        assert {"finishing", "finishing_label", "orientation", "orientation_label"} <= fields
+
+    def test_enum_labels_are_localized_and_null_when_empty(self, api, catalog):
+        payload = get_catalog(api, "?locale=ru")
+        finished = next(row for row in payload["results"] if row["finishing"] == "finished")
+        assert finished["finishing_label"] == "С отделкой"
+        assert finished["orientation_label"] == "Север"
+        blank = next(row for row in payload["results"] if row["finishing"] == "")
+        assert blank["finishing_label"] is None
+
     def test_no_forbidden_internal_key_is_present(self, api, catalog):
         payload = get_catalog(api)
         for card in payload["results"]:

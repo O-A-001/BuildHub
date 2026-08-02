@@ -8,14 +8,23 @@
 // худро дорад, ва вобастагии лоиҳа -> бино -> ошёна ҳам дар DOM (ғайрифаъол
 // шудани select) ва ҳам дар ҳолат (тоза шудани фарзанд) татбиқ мешавад.
 
+import {
+  apartmentCurrencies,
+  buildingFacets,
+  featureFacets,
+  finishingFacets,
+  floorFacets,
+  numberFacets,
+  orientationFacets,
+  projectFacets,
+  statusFacets,
+  unitTypeFacets,
+  type ApartmentFacetOption,
+} from "./facets";
 import { APT } from "./messages";
 import { apartmentPriceCurrencyMissing } from "./query";
 import type { Translate } from "./format";
-import type {
-  ApartmentFacetOption,
-  ApartmentFilterOptions,
-  ApartmentQuery,
-} from "./types";
+import type { ApartmentFilterOptions, ApartmentQuery } from "./types";
 
 export interface FilterFieldsProps {
   query: ApartmentQuery;
@@ -81,12 +90,13 @@ export function FilterFields({
   onChange,
   idPrefix,
 }: FilterFieldsProps) {
-  const projects = options?.projects ?? [];
-  const selectedProject = projects.find((project) => project.value === query.project) ?? null;
-  const buildings = selectedProject?.buildings ?? [];
-  const selectedBuilding = buildings.find((building) => building.value === query.building) ?? null;
-  const floors = selectedBuilding?.floors ?? [];
-  const currencies = options?.currencies ?? [];
+  // Занҷири вобастагӣ АЗ ХОЛАТИ ФИЛТР меояд, на аз он ки метадода расидааст:
+  // вагарна ҳангоми боркунии рӯйхати нави биноҳо select лаҳзае «мемурд» ва
+  // фокуси корбар гум мешуд.
+  const projects = projectFacets(options);
+  const buildings = buildingFacets(options, query.project);
+  const floors = floorFacets(options, query.building);
+  const currencies = apartmentCurrencies(options);
   const currencyMissing = apartmentPriceCurrencyMissing(query, currencies);
   const currencyHintId = `${idPrefix}-currency-hint`;
   const allLabel = t(APT.any);
@@ -132,7 +142,7 @@ export function FilterFields({
             id={`${idPrefix}-building`}
             name="building"
             value={query.building}
-            disabled={selectedProject === null}
+            disabled={query.project === ""}
             onChange={(event) => onChange({ building: event.currentTarget.value })}
           >
             <option value="">{allLabel}</option>
@@ -150,7 +160,7 @@ export function FilterFields({
             id={`${idPrefix}-floor`}
             name="floor"
             value={query.floor}
-            disabled={selectedBuilding === null}
+            disabled={query.building === ""}
             onChange={(event) => onChange({ floor: event.currentTarget.value })}
           >
             <option value="">{allLabel}</option>
@@ -171,7 +181,7 @@ export function FilterFields({
             onChange={(event) => onChange({ unit_type: event.currentTarget.value })}
           >
             <option value="">{allLabel}</option>
-            {(options?.unit_types ?? []).map((unitType) => (
+            {unitTypeFacets(options).map((unitType) => (
               <option key={unitType.value} value={unitType.value}>
                 {unitType.label} ({unitType.count})
               </option>
@@ -184,7 +194,7 @@ export function FilterFields({
         legend={t(APT.rooms)}
         name="rooms"
         idPrefix={idPrefix}
-        options={options?.rooms ?? []}
+        options={numberFacets(options?.rooms)}
         selected={query.rooms}
         onToggle={(value, checked) => onChange({ rooms: toggleValue(query.rooms, value, checked) })}
       />
@@ -193,7 +203,7 @@ export function FilterFields({
         legend={t(APT.bedrooms)}
         name="bedrooms"
         idPrefix={idPrefix}
-        options={options?.bedrooms ?? []}
+        options={numberFacets(options?.bedrooms)}
         selected={query.bedrooms}
         onToggle={(value, checked) =>
           onChange({ bedrooms: toggleValue(query.bedrooms, value, checked) })
@@ -305,7 +315,7 @@ export function FilterFields({
         legend={t(APT.status)}
         name="status"
         idPrefix={idPrefix}
-        options={options?.statuses ?? []}
+        options={statusFacets(options, t)}
         selected={query.status}
         onToggle={(value, checked) =>
           onChange({ status: toggleValue(query.status, value, checked) })
@@ -316,7 +326,7 @@ export function FilterFields({
         legend={t(APT.finishing)}
         name="finishing"
         idPrefix={idPrefix}
-        options={options?.finishings ?? []}
+        options={finishingFacets(options, t)}
         selected={query.finishing}
         onToggle={(value, checked) =>
           onChange({ finishing: toggleValue(query.finishing, value, checked) })
@@ -327,7 +337,7 @@ export function FilterFields({
         legend={t(APT.orientation)}
         name="orientation"
         idPrefix={idPrefix}
-        options={options?.orientations ?? []}
+        options={orientationFacets(options, t)}
         selected={query.orientation}
         onToggle={(value, checked) =>
           onChange({ orientation: toggleValue(query.orientation, value, checked) })
@@ -338,7 +348,7 @@ export function FilterFields({
         legend={t(APT.features)}
         name="features"
         idPrefix={idPrefix}
-        options={options?.features ?? []}
+        options={featureFacets(options)}
         selected={query.features}
         onToggle={(value, checked) =>
           onChange({ features: toggleValue(query.features, value, checked) })

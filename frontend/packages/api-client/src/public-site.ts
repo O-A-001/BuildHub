@@ -42,6 +42,10 @@ import type {
   UUID,
 } from "@buildhub/types";
 import type { QueryParams } from "./index";
+// Phase 4.13 — офисҳои оммавӣ. DTO-ҳо ва худи factory дар модули
+// ҷудогонаи `./office-settings` зиндагӣ мекунанд (файли агенти 4.13);
+// ин ҷо танҳо як сатри васлкунӣ аст, то `index.ts` даст нахӯрад.
+import { createOfficeApi } from "./office-settings";
 
 /**
  * Амалиётҳои HTTP, ки домени public-site лозим дорад.
@@ -106,6 +110,9 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
         );
       },
     },
+
+    /** Офисҳои оммавӣ (Phase 4.13) — CRUD, тартиб, тарҷума, нашр. */
+    offices: createOfficeApi(http),
 
     domains: {
       list(

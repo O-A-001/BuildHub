@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Locale } from "@buildhub/i18n";
 
+import { apartmentFloorText } from "./facets";
 import {
   apartmentStatusGlyph,
   apartmentStatusKey,
@@ -75,10 +76,15 @@ export function CatalogList({
                 data-apartment-id={item.public_id}
               >
                 <th scope="row" data-label={headers[0]}>
+                  {/*
+                    `number` вақте `show_unit_number=false` `null` аст — дар
+                    ин ҳолат сарлавҳаи объект нишон дода мешавад, то сатр ҳеҷ
+                    гоҳ бе номи дастрас намонад.
+                  */}
                   {detailHref ? (
-                    <Link href={detailHref}>{item.unit_number ?? item.title}</Link>
+                    <Link href={detailHref}>{item.number ?? item.title}</Link>
                   ) : (
-                    (item.unit_number ?? item.title)
+                    (item.number ?? item.title)
                   )}
                   {item.is_featured ? (
                     <span className="apt-badge apt-badge-featured">
@@ -91,19 +97,26 @@ export function CatalogList({
                     .filter((part): part is string => Boolean(part))
                     .join(" · ")}
                 </td>
-                <td data-label={headers[2]}>{item.rooms === null ? "—" : item.rooms}</td>
+                <td data-label={headers[2]}>{item.rooms > 0 ? item.rooms : "—"}</td>
                 <td data-label={headers[3]}>
                   {formatApartmentArea(locale, item.total_area, t) || "—"}
                 </td>
-                <td data-label={headers[4]}>
-                  {item.floor_label ?? (item.floor === null ? "—" : item.floor)}
-                </td>
+                {/*
+                  `floor` ОБЪЕКТ аст (`{identifier,label,number}`). Гузоштани
+                  худи он ба JSX хатои «Objects are not valid as a React
+                  child» медод ва тамоми рӯйхатро мешикаст.
+                */}
+                <td data-label={headers[4]}>{apartmentFloorText(item) || "—"}</td>
                 <td data-label={headers[5]}>{formatApartmentPrice(locale, item, t)}</td>
                 <td data-label={headers[6]}>
-                  <span className="apt-status" data-status={item.status}>
-                    <span aria-hidden="true">{apartmentStatusGlyph(item.status)}</span>{" "}
-                    {t(apartmentStatusKey(item.status))}
-                  </span>
+                  {item.status === null ? (
+                    "—"
+                  ) : (
+                    <span className="apt-status" data-status={item.status}>
+                      <span aria-hidden="true">{apartmentStatusGlyph(item.status)}</span>{" "}
+                      {t(apartmentStatusKey(item.status))}
+                    </span>
+                  )}
                 </td>
               </tr>
             );

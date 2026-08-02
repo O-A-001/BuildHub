@@ -47,6 +47,14 @@ export const APT = {
   currency: "public.apartments.filters.currency",
   currencyRequired: "public.apartments.filters.currencyRequired",
   status: "public.apartments.filters.status",
+  /**
+   * Ҳолати ПИНҲОН (`show_status=false` -> backend `status: null` медиҳад).
+   *
+   * Калиди ҷудогона лозим аст, зеро `apartmentStatusKey` барои ҳолати воқеӣ
+   * калидро аз худи қимат месозад, вале барои `null` ягон қимат нест — ва
+   * тахмини «дастрас» дурӯғи хатарнок мебуд.
+   */
+  statusHidden: "public.apartments.status.hidden",
   finishing: "public.apartments.filters.finishing",
   orientation: "public.apartments.filters.orientation",
   features: "public.apartments.filters.features",

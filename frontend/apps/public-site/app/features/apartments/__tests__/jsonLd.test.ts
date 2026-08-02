@@ -270,13 +270,14 @@ describe("buildApartmentCatalogJsonLd — майдонҳои хона", () => {
   });
 
   it("майдонҳои пинҳон (null) умуман намебароянд", () => {
+    // Шакли backend: `number` (на `unit_number`), ададҳо `0` (на `null`) ва
+    // `floor` ОБЪЕКТ (на рақам + барчаспи ҷудогона).
     const hidden = makeApartment({
-      unit_number: null,
-      rooms: null,
-      bedrooms: null,
-      bathrooms: null,
+      number: null,
+      rooms: 0,
+      bedrooms: 0,
+      bathrooms: 0,
       floor: null,
-      floor_label: null,
       total_area: null,
       image: null,
       building: null,
@@ -319,8 +320,11 @@ describe("buildApartmentCatalogJsonLd — майдонҳои хона", () => {
 
   it("ошёнаи 0 (партер) сарфи назар намешавад", () => {
     const graph = buildApartmentCatalogJsonLd(
-      options({ items: [makeApartment({ floor: 0 })] }),
+      options({
+        items: [makeApartment({ floor: { identifier: "floor-0", label: "Партер", number: 0 } })],
+      }),
     );
+    // `floorLevel` аз РАҚАМи ошёна сохта мешавад, на аз барчаспи матнӣ.
     expect(apartmentNode(graph).floorLevel).toBe("0");
   });
 

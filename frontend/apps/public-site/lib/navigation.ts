@@ -16,6 +16,11 @@ const ALWAYS_ON_ROUTES: readonly PublicRoute[] = ["home", "about", "contact"];
 const ROUTE_FEATURE: Partial<Record<PublicRoute, keyof PublicFeatures>> = {
   projects: "projects",
   apartments: "apartments",
+  search: "apartments",
+  map: "map",
+  mortgage: "mortgage",
+  favorites: "favorites",
+  compare: "compare",
 };
 
 /** Оё route бо маҷмӯи feature-ҳои ҷорӣ дастрас аст? */

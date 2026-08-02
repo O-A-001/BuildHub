@@ -44,7 +44,14 @@ export type PublicRoute =
   | "projects"
   | "apartments"
   | "about"
-  | "contact";
+  | "contact"
+  // Phase 4.7/4.8/4.10/4.11 — ҳар яке бо feature-парчами худ дар меню пайдо
+  // мешавад; ҳамон рӯйхат дар backend `validators.ROUTE_ALLOWLIST`.
+  | "search"
+  | "map"
+  | "mortgage"
+  | "favorites"
+  | "compare";
 
 export interface PublicNavigationNode {
   key: string;

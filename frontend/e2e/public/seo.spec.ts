@@ -22,6 +22,12 @@ const EXPECTED_PATHS = [
   "/tg/projects",
   "/ru/projects",
   "/en/projects",
+  // Phase 4.5 §52: route-и БАЗАВИИ каталоги квартираҳо ба sitemap ворид шуд.
+  // То 4.5 ин ҷо `not.toContain("/apartments")` буд — он вақт саҳифа вуҷуд
+  // надошт ва sitemap ба роҳи набуда ишора намекард.
+  "/tg/apartments",
+  "/ru/apartments",
+  "/en/apartments",
 ] as const;
 
 test.describe("Сайти оммавӣ — SEO (robots + sitemap)", () => {
@@ -52,7 +58,17 @@ test.describe("Сайти оммавӣ — SEO (robots + sitemap)", () => {
     // Detail-и лоиҳаҳои published метавонад шумораро зиёд кунад.
     const locCount = (body.match(/<loc>/g) ?? []).length;
     expect(locCount).toBeGreaterThanOrEqual(EXPECTED_PATHS.length);
-    expect(body).not.toContain("/apartments");
+
+    // §52: аз ХУДИ каталог ТАНҲО роҳи базавӣ меояд — як бор ба ҳар locale.
+    // Ҳеҷ URL-и филтрдор ва ҳеҷ саҳифаи 2+: маҳз ҳамон вариантҳоро саҳифа
+    // `noindex, follow` эълон мекунад ва canonical-и ҳамаашон ба ҳамин роҳи
+    // базавӣ мебарад — sitemap набояд ба crawler сигнали зиддунақиз диҳад.
+    // (Роҳҳои ТАФСИЛОТИ квартира ба Phase 4.6 тааллуқ доранд ва ин ҷо
+    // санҷида намешаванд.)
+    expect(body).not.toContain("/apartments?");
+    expect(body).not.toContain("page=");
+    const apartmentLocs = (body.match(/\/apartments<\/loc>/g) ?? []).length;
+    expect(apartmentLocs).toBe(3);
 
     // hreflang alternates барои ҳар се locale
     for (const locale of ["tg", "ru", "en"]) {

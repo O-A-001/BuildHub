@@ -692,3 +692,34 @@ class Partner(TenantOwnedModel, VersionedModel):
                 errors["logo"] = "Logo is not ready for public use."
         if errors:
             raise DjangoValidationError(errors)
+
+
+# Phase 4.12 — CMS-и мазмуни оммавӣ (хабар, блог, FAQ, аксия, баннер,
+# саҳифаи статикӣ). Ҳамон сабаби ``models_office``: Django ТАНҲО
+# ``models.py``-ро худкор import мекунад, бинобар ин моделҳои модули
+# ҷудогона бе ҳамин як сатр ба реестр ва ба migration-ҳо намерасиданд.
+from .models_content import (  # noqa: E402,F401
+    PublicContentCategory,
+    PublicContentPage,
+    PublicContentTranslation,
+)
+
+# --- Phase 4.9 — дархостҳои оммавӣ ------------------------------------------
+# Моделҳо дар модули ҷудогона (``models_inquiry.py``) зиндагӣ мекунанд, вале
+# Django реестри худро танҳо аз ``<app>.models`` пур мекунад. Бе ин import
+# синфҳо ҳеҷ гоҳ сабт намешуданд ва migration/queryset кор намекард. Ҳамаи
+# майдонҳо ва шарҳҳо дар ҳамон файланд — ин ҷо танҳо васлкунӣ аст.
+from .models_inquiry import (  # noqa: E402,F401  (васли реестр, на re-export)
+    PublicInquiry,
+    PublicRequestKind,
+    PublicRequestLanguage,
+    PublicRequestNumberSequence,
+    PublicRequestStatus,
+    PublicReservationRequest,
+)
+
+# --- Phase 4.13 — офисҳои оммавӣ ---------------------------------------------
+# Ҳамон сабаби блокҳои боло: Django реестри худро танҳо аз ``<app>.models`` пур
+# мекунад, бинобар ин моделҳои ``models_office.py`` бе ин як сатр ба реестр ва
+# ба migration-ҳо намерасиданд. Ҳеҷ мантиқ ин ҷо такрор намешавад.
+from .models_office import PublicOffice, PublicOfficeTranslation  # noqa: E402,F401

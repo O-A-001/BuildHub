@@ -6,6 +6,7 @@
 // Матни чип аз метадодаи филтрҳо гирифта мешавад (label-и локализатсияшуда),
 // на аз коди хом — вагарна корбар `finishing=turnkey`-ро медид.
 
+import { apartmentFilterValueLabel } from "./facets";
 import { APT } from "./messages";
 import type { ApartmentChip } from "./query";
 import type { Translate } from "./format";
@@ -14,44 +15,30 @@ import type { ApartmentFilterOptions, ApartmentQuery } from "./types";
 export interface ActiveChipsProps {
   chips: ApartmentChip[];
   options: ApartmentFilterOptions | null;
+  /** Ҳолати ҷорӣ — барои ҳалли биною ошёна дар доираи волидашон. */
+  query: ApartmentQuery;
   t: Translate;
   onRemove: (chip: ApartmentChip) => void;
   onClear: () => void;
 }
 
-/** Матни хонданашавандаи қимат -> label-и локализатсияшуда. */
+/**
+ * Матни хонданашавандаи қимат -> label-и локализатсияшуда.
+ *
+ * Ҳалли барчасп пурра ба `facets.ts` вогузор шудааст: маҳз ҳамон ҷо ҳам
+ * рӯйхатҳои ҳамвори backend ва ҳам калидҳои i18n-и enum ҷамъ шудаанд, бинобар
+ * ин чип ва панели филтр ҲАМЕША ЯК матнро нишон медиҳанд.
+ */
 export function chipValueLabel(
   chip: ApartmentChip,
   options: ApartmentFilterOptions | null,
+  query: ApartmentQuery,
+  t: Translate,
 ): string {
-  if (!options) return chip.rawValue;
-  const search = (
-    field: keyof ApartmentQuery,
-    list: { value: string; label: string }[],
-  ): string | null => (chip.field === field
-    ? (list.find((item) => item.value === chip.rawValue)?.label ?? null)
-    : null);
-
-  const projects = options.projects;
-  const buildings = projects.flatMap((project) => project.buildings);
-  const floors = buildings.flatMap((building) => building.floors);
-
-  return (
-    search("project", projects) ??
-    search("building", buildings) ??
-    search("floor", floors) ??
-    search("unit_type", options.unit_types) ??
-    search("rooms", options.rooms) ??
-    search("bedrooms", options.bedrooms) ??
-    search("status", options.statuses) ??
-    search("finishing", options.finishings) ??
-    search("orientation", options.orientations) ??
-    search("features", options.features) ??
-    chip.rawValue
-  );
+  return apartmentFilterValueLabel(chip.field, chip.rawValue, options, t, query);
 }
 
-export function ActiveChips({ chips, options, t, onRemove, onClear }: ActiveChipsProps) {
+export function ActiveChips({ chips, options, query, t, onRemove, onClear }: ActiveChipsProps) {
   if (chips.length === 0) return null;
   return (
     <div className="apt-chips" role="group" aria-label={t(APT.chipsTitle)}>
@@ -61,7 +48,7 @@ export function ActiveChips({ chips, options, t, onRemove, onClear }: ActiveChip
           const field = chip.qualifierKey
             ? `${t(chip.labelKey)} ${t(chip.qualifierKey)}`
             : t(chip.labelKey);
-          const label = `${field}: ${chipValueLabel(chip, options)}`;
+          const label = `${field}: ${chipValueLabel(chip, options, query, t)}`;
           return (
             <li key={chip.id}>
               <button

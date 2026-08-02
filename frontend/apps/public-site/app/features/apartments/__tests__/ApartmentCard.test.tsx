@@ -2,18 +2,49 @@
 // медиаи набуда ва CTA-и бе route-и шикаста.
 
 import axe from "axe-core";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { formatMoney, translate } from "@buildhub/i18n";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import type { PublicFeatures } from "../../../../lib/types";
+import {
+  getSelectionStore,
+  publicStorageKey,
+  resetPublicStorageForTests,
+} from "../../../../lib/storage";
+import { makeBootstrap, renderWithTenant } from "../../../components/__tests__/_harness/fixtures";
+import { FAVORITES_LIMIT } from "../../favorites";
 import { APT } from "../messages";
 import { ApartmentCard } from "../ApartmentCard";
 import { makeApartment } from "./_fixtures";
 
 const t = (key: string): string => translate("tg", key);
 
-function renderCard(overrides = {}, props: { detailEnabled?: boolean } = {}) {
-  return render(
+/**
+ * Муқоисаи ДУРУСТи номи дастрас.
+ *
+ * Матни пинҳони тугма метавонад фосилаи дугона диҳад (қисми холии
+ * `showLabel`), бинобар ин фосилаҳо муқаррар мешаванд — вале муқоиса ҳамон
+ * баробарии ПУРРА мемонад, на `contains`.
+ */
+function accName(expected: string) {
+  return (name: string): boolean =>
+    name.replace(/\s+/g, " ").replace(/\s*—\s*/, " — ").trim() === expected;
+}
+
+/**
+ * Корт ҳоло `ApartmentActions`-и клиентиро дар бар мегирад, бинобар ин
+ * контексти tenant ҳатмист (ҳамон тавре ки `PublicShell` дар маҳсулот
+ * медиҳад). Пешфарзи фикстура — ҲАМАИ feature-ҳо хомӯш, яъне тестҳои кӯҳна
+ * ҳамон кортро мебинанд, ки пештар.
+ */
+function renderCard(
+  overrides = {},
+  props: { detailEnabled?: boolean; features?: Partial<PublicFeatures> } = {},
+) {
+  const bootstrap = makeBootstrap();
+  if (props.features) bootstrap.features = { ...bootstrap.features, ...props.features };
+  return renderWithTenant(
     <ApartmentCard
       item={makeApartment(overrides)}
       locale="tg"
@@ -21,8 +52,19 @@ function renderCard(overrides = {}, props: { detailEnabled?: boolean } = {}) {
       t={t}
       detailEnabled={props.detailEnabled ?? false}
     />,
+    { bootstrap, locale: "tg", prefix: "/c/demo" },
   );
 }
+
+beforeEach(() => {
+  window.localStorage.clear();
+  resetPublicStorageForTests();
+});
+
+afterEach(() => {
+  window.localStorage.clear();
+  resetPublicStorageForTests();
+});
 
 describe("ApartmentCard", () => {
   it("ҳамаи майдонҳои қарордодро нишон медиҳад", () => {
@@ -139,19 +181,24 @@ describe("ApartmentCard", () => {
   it("тарҷумаи дароз пурра render мешавад ва матн бурида намешавад", () => {
     const longTitle = "Хонаи семоҳаи васеъ бо айвони панорамӣ ва манзараи кӯҳҳои Помир";
     const longFeature = "Системаи бехатарии сершумораи муосир бо назорати видеоӣ";
-    renderCard({ title: longTitle, feature_labels: [longFeature], features: ["security"] });
+    renderCard({
+      title: longTitle,
+      features: [
+        { code: "security", name: longFeature, value_type: "boolean", value: "" },
+      ],
+    });
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent(longTitle);
     expect(screen.getByText(longFeature)).toBeInTheDocument();
   });
 
   it("майдонҳои холӣ тамоман render намешаванд", () => {
+    // Шакли backend: ададҳо `0` мешаванд (на `null`), хусусиятҳо массиви холӣ.
     const { container } = renderCard({
-      bedrooms: null,
-      bathrooms: null,
+      bedrooms: 0,
+      bathrooms: 0,
       living_area: null,
       kitchen_area: null,
       available_from: null,
-      feature_labels: [],
       features: [],
     });
     expect(container.querySelector(".apt-card-features")).toBeNull();
@@ -161,6 +208,104 @@ describe("ApartmentCard", () => {
 
   it("вайронии дастрасӣ надорад (axe)", async () => {
     const { container } = renderCard({ is_featured: true });
+    const result = await axe.run(container);
+    expect(result.violations).toEqual([]);
+  });
+
+  // --- васли амалҳо (дилхоҳ, муқоиса, калкулятор) ---
+
+  it("бе feature-и мувофиқ ҳеҷ амали иловагӣ намедиҳад", () => {
+    const { container } = renderCard();
+    expect(container.querySelector(".pub-apartment-actions")).toBeNull();
+    expect(container.querySelector(".fav-button")).toBeNull();
+    expect(container.querySelector(".cmp-button")).toBeNull();
+  });
+
+  it("тугмаи дилхоҳ бо slug-и ВОҚЕИИ корт кор мекунад", () => {
+    const { container } = renderCard({}, { features: { favorites: true } });
+    const button = container.querySelector(".fav-button");
+    expect(button).not.toBeNull();
+    expect(button).toHaveAttribute("data-apartment-id", "navruz-a-101");
+    expect(button).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(button as HTMLElement);
+
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(
+      getSelectionStore(publicStorageKey("acme", "favorites"), FAVORITES_LIMIT).getSnapshot(),
+    ).toEqual(["navruz-a-101"]);
+  });
+
+  it("тугмаи муқоиса ҳамон slug-ро мегирад", () => {
+    const { container } = renderCard({}, { features: { compare: true } });
+    const button = container.querySelector(".cmp-button");
+    expect(button).toHaveAttribute("data-apartment-id", "navruz-a-101");
+  });
+
+  it("ID-и дохилӣ ба нигоҳдорӣ ва ба DOM намеравад", () => {
+    const { container } = renderCard(
+      {},
+      { features: { favorites: true, compare: true, mortgage: true } },
+    );
+    const actions = container.querySelector(".pub-apartment-actions");
+    expect(actions?.innerHTML).not.toContain("apt-0001");
+  });
+
+  it("номи дастраси ҳар тугма номи квартираро дар бар мегирад", () => {
+    renderCard({}, { features: { favorites: true, compare: true } });
+    expect(
+      screen.getByRole("button", {
+        name: accName(`${t("public.favorites.add")} — Хонаи 2-хонагӣ`),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: accName(`${t("public.favorites.compare.add")} — Хонаи 2-хонагӣ`),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("slug-и холии корт тугмаҳоро тамоман render намекунад", () => {
+    // Backend `slug`-и ғайри-null медиҳад, вале ҷавоби вайрон метавонад
+    // онро холӣ орад — дар ин ҳолат тугмаҳо бе идентификатор мемонанд.
+    const { container } = renderCard(
+      { slug: "" },
+      { features: { favorites: true, compare: true } },
+    );
+    expect(container.querySelector(".fav-button")).toBeNull();
+    expect(container.querySelector(".cmp-button")).toBeNull();
+  });
+
+  it("истиноди калкулятор нарх ва асъори кортро мебарад", () => {
+    renderCard({}, { features: { mortgage: true } });
+    const link = screen.getByRole("link", {
+      name: accName(`${t("public.navigation.mortgageCalc")} — Хонаи 2-хонагӣ`),
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "/c/demo/tg/mortgage?apartment=navruz-a-101&currency=TJS&price=480000.00",
+    );
+  });
+
+  it("нархи пинҳон ба URL-и калкулятор НАМЕАФТАД", () => {
+    renderCard(
+      { price: null, price_per_m2: null, price_display: "public.apartments.price.onRequest" },
+      { features: { mortgage: true } },
+    );
+    const link = screen.getByRole("link", {
+      name: accName(`${t("public.navigation.mortgageCalc")} — Хонаи 2-хонагӣ`),
+    });
+    const href = link.getAttribute("href") ?? "";
+    expect(href).toBe("/c/demo/tg/mortgage?apartment=navruz-a-101");
+    expect(href).not.toContain("price");
+    expect(href).not.toContain("currency");
+  });
+
+  it("бо ҳамаи амалҳо низ вайронии дастрасӣ надорад (axe)", async () => {
+    const { container } = renderCard(
+      {},
+      { features: { favorites: true, compare: true, mortgage: true } },
+    );
     const result = await axe.run(container);
     expect(result.violations).toEqual([]);
   });

@@ -45,7 +45,13 @@ test.describe("Сайти оммавӣ — tenant-и published", () => {
       nav.getByRole("link", { name: "Тамос", exact: true }),
     ).toBeVisible();
     await expect(nav.getByRole("link", { name: "Лоиҳаҳо" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Хонаҳо" })).toHaveCount(0);
+    // Phase 4.5: каталоги квартираҳо сохта шуд ва фикстура парчами
+    // `feature_apartments`-ро фаъол мекунад, бинобар ин пункти «Хонаҳо» ҳоло
+    // ҲАСТ. То 4.5 ин ҷо `toHaveCount(0)` буд — он вақт саҳифа вуҷуд надошт ва
+    // меню набояд ба роҳи набуда мебурд.
+    const apartments = nav.getByRole("link", { name: "Хонаҳо" });
+    await expect(apartments).toBeVisible();
+    await expect(apartments).toHaveAttribute("href", "/tg/apartments");
   });
 
   test("роҳи бе locale ба забони пешфарзи система redirect мешавад", async ({
