@@ -375,13 +375,21 @@ def _guard_project(*, company, project) -> None:
         raise err.ConstructionWrongTenant(details={"entity": "project"})
 
 
-def _guard_no_dependency_cycle(*, task_id, predecessor_ids: set[Any]) -> None:
+def _guard_no_dependency_cycle(*, company, task_id, predecessor_ids: set[Any]) -> None:
     """Занҷири вобастагӣ набояд ба худи вазифа баргардад.
 
     Давра дар ин ҷо на «зебоии график», балки қулфи мурда аст: ҳар ду вазифа
     интизори дигаре мешуданд ва ҳеҷ кадоме ҳеҷ гоҳ ба ``in_progress``
     намегузашт. BFS аз рӯи пешгузаштагон меравад — ҳамон самте, ки санҷиши
     вобастагӣ истифода мебарад.
+
+    *** ЧАРО ``for_company`` ДАР ХУДИ ПУРСИШ ***
+
+    Бе он BFS метавонист ба сатри ширкати ДИГАР барояд ва занҷири «беруна»
+    ба ширкати ҷорӣ хатои ``dependency_cycle_detected`` медод — яъне
+    маълумоти ширкати бегона ба ҷавоби ин ширкат таъсир мекард. Гарчанде
+    пайванди cross-tenant аз API сохта намешавад, санҷиши амниятӣ набояд ба
+    «дар ҷои дигар аллакай манъ шудааст» такя кунад.
     """
     if task_id in predecessor_ids:
         raise err.DependencyCycleDetected(
@@ -392,7 +400,8 @@ def _guard_no_dependency_cycle(*, task_id, predecessor_ids: set[Any]) -> None:
     while frontier:
         seen |= frontier
         parents = set(
-            ConstructionTask.objects.filter(successors__id__in=frontier)
+            ConstructionTask.objects.for_company(company)
+            .filter(successors__id__in=frontier)
             .values_list("id", flat=True)
             .distinct()
         )
@@ -420,7 +429,7 @@ def resolve_predecessors(
             )
     if task_id is not None:
         _guard_no_dependency_cycle(
-            task_id=task_id, predecessor_ids={item.pk for item in predecessors}
+            company=company, task_id=task_id, predecessor_ids={item.pk for item in predecessors}
         )
     return predecessors
 
@@ -934,6 +943,14 @@ def transition_task(
         locked.status = to_status
         locked.updated_by = actor
         locked.row_version += 1
+        # Гузариш САНАҲОИ ВОҚЕИРО худаш мегузорад (``actual_start_date`` ҳангоми
+        # оғоз, ``actual_end_date`` ҳангоми хотима), бинобар ин ҳатто вазифае,
+        # ки пеш аз ин дуруст буд, метавонад пас аз ин ҷойгузорӣ тартиби
+        # санаҳоро вайрон кунад — масалан санаи оғози ОЯНДА + санаи анҷоми
+        # имрӯза. Бе ин дарвоза навишт ба ``ck_task_actual_date_order`` мерасид
+        # ва корбар ба ҷои 422-и фаҳмо «server error»-и 500 мегирифт (ҳамон
+        # сабабе, ки дар docstring-и ``_guard_planned_dates`` тавсиф шудааст).
+        _guard_date_order(locked)
         locked.save(update_fields=sorted(set(update_fields)))
 
         history = _record_history(
@@ -1200,7 +1217,15 @@ def add_comment(
 
 
 def follow_task(*, task: ConstructionTask, actor, user, request=None) -> TaskFollower:
-    """Корбарро ба нозирони вазифа илова мекунад (идемпотент)."""
+    """Корбарро ба нозирони вазифа илова мекунад (идемпотент).
+
+    ``_guard_mutable`` ҳамон дарвозаи ``add_comment`` ва
+    ``request_attachment_upload`` аст: ба шохаи «пӯшида» (вазифа, лоиҳа ё
+    гиреҳи WBS-и бойгонишуда) сатри нав навишта намешавад. Бе он сабти нав ба
+    вазифаи бойгонишуда ворид мешуд ва инварианти домен танҳо дар се ҷои чорум
+    риоя мешуд.
+    """
+    _guard_mutable(task)
     guard_active_member(company=task.company, user=user, field="user")
     existing = task.followers.filter(user=user).first()
     if existing is not None:
@@ -1213,7 +1238,13 @@ def follow_task(*, task: ConstructionTask, actor, user, request=None) -> TaskFol
 
 
 def unfollow_task(*, task: ConstructionTask, actor, user, request=None) -> None:
-    """Корбарро аз нозирон мебарорад (идемпотент)."""
+    """Корбарро аз нозирон мебарорад (идемпотент).
+
+    Дарвоза ҳамон аст, ки дар ``follow_task``: ``soft_delete`` низ навишт аст.
+    Агар танҳо иловакунӣ баста мешуд, рӯйхати нозирони вазифаи бойгонишуда
+    боз ҳам тағйирёбанда мемонд ва «бойгонӣ = ҳолати яхкардашуда» дурӯғ мешуд.
+    """
+    _guard_mutable(task)
     follower = task.followers.filter(user=user).first()
     if follower is None:
         return

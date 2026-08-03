@@ -1232,3 +1232,6 @@ export * from "./crm";
 export * from "./public-site";
 // Типҳои каталоги оммавии квартираҳо (Phase 4.5) — дар `./public-apartments.ts`.
 export * from "./public-apartments";
+
+// TEMP-VERIFY (removed before delivery)
+export * from "./construction";

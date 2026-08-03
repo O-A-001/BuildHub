@@ -14,6 +14,15 @@ cross-tenant 404), иҷозат (`HasPermission`) ва табдили шакл.
 `wbs/{id}/` барои амалҳои сатҳи гиреҳ. Ҷудокунӣ қасдан аст: сохтани гиреҳ бе
 лоиҳа маъно надорад, вале кӯчонидан ва бойгонӣ ба лоиҳа ниёз надоранд ва
 такрори `projectId` дар URL ду манбаи ҳақиқат месохт.
+
+*** ЧАРО `ConstructionProjectWbsViewSet` @action НАДОРАД ***
+
+`apps/construction/urls.py` ин viewset-ро НЕ ба router месабад, балки бо
+`path(... as_view({"get": "list", "post": "create"}))` васл мекунад ва калиди
+URL-и он `project_id` аст, на `pk`. Номи метод ҳамон ҷо қарордод мешавад:
+агар ин ҷо `@action def wbs` мебуд, DRF дар лаҳзаи дархост
+`AttributeError: no attribute 'list'` мепартофт ва endpoint 500 медод — маҳз
+ҳамон камбудӣ, ки тестҳои бо URLconf-и ХУСУСӢ навишташуда намебинанд.
 """
 
 from __future__ import annotations
@@ -24,6 +33,7 @@ from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
@@ -52,6 +62,21 @@ from .serializers_wbs import (
 
 _TRUTHY = {"1", "true", "yes", "on"}
 
+#: Иҷозати ҳар action-и `ConstructionProjectWbsViewSet`. Калидҳо МАҲЗ ҳамон
+#: номҳоянд, ки `apps/construction/urls.py` дар `as_view({...})` месабад.
+_PROJECT_WBS_PERMISSIONS: dict[str, str] = {
+    "list": "construction.view",
+    "create": "construction.plan",
+    "reorder": "construction.plan",
+}
+
+#: Коди «ҳеҷ кас надорад». `authz.has_permission` барои коди номаълум ҳамеша
+#: `False` медиҳад, бинобар ин пешфарзи харитаи боло БАСТА аст. Ин муҳим аст:
+#: `HasPermission` қимати холиро ҳамчун ИҶОЗАТ мешуморад
+#: (`apps/common/permissions_drf.py`), яъне `return None`-и пешфарз ҳар action-и
+#: навро бе ягон санҷиш мекушод.
+_PERMISSION_DENY_ALL = "construction.__unmapped_action__"
+
 
 def _wants_archived(request: Any) -> bool:
     # Ҳангоми сохтани схемаи OpenAPI дархост вуҷуд надорад — бе ин муҳофизат
@@ -74,7 +99,11 @@ def _company_project(request: Any, project_id: Any) -> Project:
 
 
 class ConstructionProjectWbsViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
-    """Дарахти WBS дар доираи як лоиҳа: рӯйхат, сохтан ва тартиб."""
+    """Дарахти WBS дар доираи як лоиҳа: рӯйхат, сохтан ва тартиб.
+
+    Номҳои action (`list`/`create`/`reorder`) қарордоди `urls.py` мебошанд —
+    ниг. шарҳи модул.
+    """
 
     queryset = Project.objects.all()
     serializer_class = WbsNodeSerializer
@@ -84,50 +113,40 @@ class ConstructionProjectWbsViewSet(TenantScopedViewSetMixin, viewsets.GenericVi
     filter_backends: list = []
     http_method_names = ["get", "post", "head", "options"]
 
-    def get_required_permission(self, request) -> str | None:
-        if self.action == "wbs":
-            return "construction.view" if request.method == "GET" else "construction.plan"
-        if self.action == "wbs_reorder":
-            return "construction.plan"
-        return None
+    def get_required_permission(self, request) -> str:
+        action_name = getattr(self, "action", None)
+        mapped = _PROJECT_WBS_PERMISSIONS.get(action_name or "")
+        if mapped:
+            return mapped
+        # `action is None` танҳо барои OPTIONS рух медиҳад (дар `action_map`
+        # калиди `options` нест) — он хониши метадода аст ва ҳамон иҷозати
+        # хонишро мегирад. Ҳар чизи дигар БАСТА мемонад.
+        if action_name is None and request.method in SAFE_METHODS:
+            return "construction.view"
+        return _PERMISSION_DENY_ALL
 
     def get_serializer_class(self):  # type: ignore[override]
-        request = getattr(self, "request", None)
-        if self.action == "wbs" and request is not None and request.method == "POST":
+        if self.action == "create":
             return WbsNodeCreateSerializer
-        if self.action == "wbs_reorder":
+        if self.action == "reorder":
             return WbsReorderSerializer
         return WbsNodeSerializer
 
+    def _project(self) -> Project:
+        """Лоиҳаи URL дар доираи ширкат.
+
+        Калид `project_id` аст (роҳи собити `projects/<uuid:project_id>/wbs/`);
+        `pk` ҳамчун захира мемонад, то васли router-ӣ низ кор кунад.
+        """
+        raw = self.kwargs.get("project_id", self.kwargs.get("pk"))
+        return _company_project(self.request, raw)
+
     @extend_schema(
         tags=["construction-wbs"],
-        methods=["GET"],
         responses=WbsNodeSerializer(many=True),
     )
-    @extend_schema(
-        tags=["construction-wbs"],
-        methods=["POST"],
-        request=WbsNodeCreateSerializer,
-        responses=WbsNodeSerializer,
-    )
-    @action(detail=True, methods=["get", "post"], url_path="wbs")
-    def wbs(self, request, pk=None):
-        project = self.get_object()
-        if request.method == "POST":
-            write = WbsNodeCreateSerializer(data=request.data)
-            write.is_valid(raise_exception=True)
-            node = services_wbs.create_node(
-                project,
-                actor=request.user,
-                request=request,
-                **{
-                    key: value
-                    for key, value in write.validated_data.items()
-                    if not (key == "weight" and value is None)
-                },
-            )
-            return Response(WbsNodeSerializer(node).data, status=201)
-
+    def list(self, request, *args, **kwargs):
+        project = self._project()
         queryset = services_wbs.project_nodes(project)
         if not _wants_archived(request):
             queryset = queryset.filter(archived_at__isnull=True).exclude(
@@ -145,12 +164,32 @@ class ConstructionProjectWbsViewSet(TenantScopedViewSetMixin, viewsets.GenericVi
 
     @extend_schema(
         tags=["construction-wbs"],
+        request=WbsNodeCreateSerializer,
+        responses=WbsNodeSerializer,
+    )
+    def create(self, request, *args, **kwargs):
+        project = self._project()
+        write = WbsNodeCreateSerializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        node = services_wbs.create_node(
+            project,
+            actor=request.user,
+            request=request,
+            **{
+                key: value
+                for key, value in write.validated_data.items()
+                if not (key == "weight" and value is None)
+            },
+        )
+        return Response(WbsNodeSerializer(node).data, status=201)
+
+    @extend_schema(
+        tags=["construction-wbs"],
         request=WbsReorderSerializer,
         responses=WbsNodeSerializer(many=True),
     )
-    @action(detail=True, methods=["post"], url_path="wbs/reorder")
-    def wbs_reorder(self, request, pk=None):
-        project = self.get_object()
+    def reorder(self, request, *args, **kwargs):
+        project = self._project()
         write = WbsReorderSerializer(data=request.data)
         write.is_valid(raise_exception=True)
         parent_id = write.validated_data["parent"]

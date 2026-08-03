@@ -34,6 +34,18 @@ EXPECTED_TASKS = [
     "apps.crm.tasks_exports.cleanup_expired_exports",
     # reservations
     "apps.reservations.tasks.expire_reservations",
+    # construction — модули иловагӣ `tasks_maintenance`, бинобар ин ҳамон
+    # доми `process_crm_import`: бе re-export дар `tasks.py` worker онҳоро
+    # намебинад ва beat ба номи мавҷуднабуда ишора мекунад.
+    "apps.construction.tasks_maintenance.mark_overdue_construction_tasks",
+    "apps.construction.tasks_maintenance.notify_due_tasks",
+    "apps.construction.tasks_maintenance.notify_upcoming_milestones",
+    "apps.construction.tasks_maintenance.mark_missed_milestones",
+    "apps.construction.tasks_maintenance.find_missing_daily_reports",
+    "apps.construction.tasks_maintenance.notify_overdue_defects",
+    "apps.construction.tasks_maintenance.notify_pending_inspections",
+    "apps.construction.tasks_maintenance.notify_pending_document_reviews",
+    "apps.construction.tasks_maintenance.refresh_construction_analytics_cache",
 ]
 
 

@@ -1,14 +1,13 @@
 """Phase 5.4 — ҳисоботи рӯзонаи объект (``apps.construction``).
 
-**Дар бораи URL.** ``apps/construction/urls.py`` файли МУШТАРАКи оркестратор
-аст ва router-и ин домен ҳанӯз дар он сабт нашудааст (васлкунии як сатрӣ дар
-``needs_from_orchestrator`` дархост шудааст). То он васл тестҳо URLconf-и худи
-ҳамин модулро тавассути ``settings.ROOT_URLCONF`` истифода мебаранд ва роҳҳоро
-МАҲЗ дар ҳамон префикси ниҳоӣ (``/api/v1/construction/``) mount мекунанд —
-бинобар ин пас аз васл шудан ҳеҷ тест тағйир намеёбад.
-
-``config.urls`` низ дохил мешавад: ҳалли tenant, middleware ва коркарди хато
-қисми қарордоданд ва тести «нисфи стек» арзиш надошт.
+**Дар бораи URL — қоидаи ҷиддӣ.** Ин файл ҲЕҶ ГОҲ URLconf-и худро намесозад
+ва ``settings.ROOT_URLCONF``-ро иваз намекунад. Пештар маҳз ҳамин ҳилла
+(router-и маҳаллӣ + ``ROOT_URLCONF = __name__``) ба тестҳо иҷозат медод, ки
+сабз бошанд, дар ҳоле ки домен ба барномаи воқеӣ ВАСЛ НАШУДА буд — ҳамон
+камбудие, ки дар Phase 4.5 каталогро то браузер бурд. Ҳоло ҳамаи дархостҳо
+аз URLconf-и ВОҚЕИИ лоиҳа (``config.urls`` → ``apps.common.api.urls_v1`` →
+``apps.construction.urls``) мегузаранд, бинобар ин канда шудани сабти router
+фавран сурх мешавад (ниг. ``test_routes_are_mounted_in_the_project_urlconf``).
 
 Ҳар тест ЯК кафолати мушаххасро мустаҳкам мекунад: ягонагии рӯз/баст (ҳам дар
 service, ҳам дар база), матритсаи гузариш, қулфи ҳисоботи супоридашуда,
@@ -25,12 +24,13 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.apps import apps as django_apps
 from django.db import IntegrityError, transaction
-from django.urls import include, path
+from django.urls import reverse
 from django.utils import timezone
-from rest_framework.routers import DefaultRouter
 
 from apps.audit.models import AuditEvent
+from apps.common import exceptions as err
 from apps.construction.models import (
     ConstructionLocation,
     ConstructionProjectSettings,
@@ -46,34 +46,17 @@ from apps.construction.models_daily import (
     DailyReportWorkerEntry,
     DailySiteReport,
 )
-from apps.construction.views_daily import DailySiteReportViewSet
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
-from config.urls import urlpatterns as project_urlpatterns
 
 pytestmark = pytest.mark.django_db
-
-# --- URLconf-и тестӣ (ниг. docstring-и модул) --------------------------------
-_router = DefaultRouter()
-_router.register("daily-reports", DailySiteReportViewSet, basename="construction-daily-report")
-
-urlpatterns = [
-    path("api/v1/construction/", include(_router.urls)),
-    *project_urlpatterns,
-]
 
 URL = "/api/v1/construction/daily-reports/"
 
 #: Рақами ягона барои constraint-и ``uq_project_company_code``.
 _SEQ = {"project": 0}
-
-
-@pytest.fixture(autouse=True)
-def _urlconf(settings):
-    """Ҳамаи тестҳои ин файл роҳҳои болоро мебинанд."""
-    settings.ROOT_URLCONF = __name__
 
 
 # --- ёридиҳандаҳо ------------------------------------------------------------
@@ -414,12 +397,46 @@ def test_worker_entry_exposes_man_hours(make_company, auth_client):
     assert Decimal(data["worker_entries"][0]["man_hours"]) == Decimal("37.50")
 
 
-def test_material_note_creates_no_stock_movement(make_company, auth_client):
-    """Қайди мавод МУШОҲИДА аст — ҳеҷ ҳуҷҷати анбор намесозад."""
+#: Моделҳое, ки сохтани ҳисобот бо қайди мавод ҲАҚ дорад ба онҳо сатр илова
+#: кунад. Рӯйхат ДАСТӢ навишта шудааст — маҳз ин рӯйхат кафолати «қайди мавод
+#: ҳуҷҷати анбор намесозад»-ро нигоҳ медорад. Агар рӯзе дар ``services_daily``
+#: навиштан ба модели ҳаракати анбор (ё ба ҳар модели дигар) илова шавад,
+#: диффи поён онро ҳатман нишон медиҳад ва тест бо НОМИ он модел сурх мешавад.
+_MODELS_A_REPORT_MAY_TOUCH: frozenset[str] = frozenset(
+    {
+        "construction.DailySiteReport",
+        "construction.DailyReportMaterialNote",
+        "construction.ConstructionStatusHistory",
+        "audit.AuditEvent",
+    }
+)
+
+
+def _row_counts() -> dict[str, int]:
+    """Шумораи сатрҳои ҲАМАИ моделҳои лоиҳа — снапшоти пеш/баъд.
+
+    ``_base_manager`` истифода мешавад, на ``objects``: manager-и пешфарз
+    сатрҳои нарм-ҳазфшударо пинҳон мекунад ва навиштани ноаён метавонад аз
+    назар дур монад.
+    """
+    return {model._meta.label: model._base_manager.count() for model in django_apps.get_models()}
+
+
+def test_material_note_touches_no_model_outside_the_daily_report(make_company, auth_client):
+    """Қайди мавод МУШОҲИДА аст — ҳеҷ ҳуҷҷати анбор (ва ҳеҷ модели дигар) намесозад.
+
+    Тести пештара тавтология буд: он ``DailyReportMaterialNote.objects.count()``
+    -ро месанҷид, яъне ХУДИ ҳамон моделро. Ҳатто агар service ҳаракати анбор
+    месохт, он сабз мемонд. Ин ҷо диффи ПУРРАИ базаи додаҳо гирифта мешавад,
+    бинобар ин навиштани ҳар модели бегона фавран ошкор мешавад.
+    """
     company, owner, _ = make_company("Alpha", slug="alpha")
     project = _project(company)
+    client = auth_client(owner, company)
+
+    before = _row_counts()
     data = _make_report(
-        auth_client(owner, company),
+        client,
         project,
         material_notes=[
             {
@@ -430,11 +447,14 @@ def test_material_note_creates_no_stock_movement(make_company, auth_client):
             }
         ],
     )
+    after = _row_counts()
+
     note = DailyReportMaterialNote.objects.get(report_id=data["id"])
     assert note.kind == "shortage"
-    # Дар домени ҳисоботи рӯзона ҳеҷ модели ҳаракати анбор ламс намешавад:
-    # ягона сатри сохташуда худи қайд аст.
-    assert DailyReportMaterialNote.objects.count() == 1
+    assert note.quantity == Decimal("2.000")
+
+    touched = {label for label, count in after.items() if count != before.get(label, 0)}
+    assert touched == _MODELS_A_REPORT_MAY_TOUCH, f"моделҳои ғайричашмдошт: {sorted(touched)}"
 
 
 # =============================================================================
@@ -1354,3 +1374,660 @@ def test_issue_resolved_at_is_set_by_server(make_company, auth_client):
     rows = {row["description"]: row for row in data["issues"]}
     assert rows["Ҳалшуда"]["resolved_at"] is not None
     assert rows["Кушода"]["resolved_at"] is None
+
+
+# =============================================================================
+# И. Васлшавии роҳҳо ба барномаи ВОҚЕӢ
+# =============================================================================
+def test_routes_are_mounted_in_the_project_urlconf():
+    """Роҳҳо дар URLconf-и ВОҚЕИИ лоиҳа мавҷуданд, на дар URLconf-и тестӣ.
+
+    Ин ягона тестест, ки канда шудани сатри ``router.register(...)`` дар
+    ``apps/construction/urls.py``-и МУШТАРАК-ро мустақиман мегирад. Ҳамаи
+    тестҳои дигари ин файл низ аз ҳамин URLconf мегузаранд, вале ин ҷо
+    роҳи КОНКРЕТӢ ҳарф ба ҳарф муқоиса мешавад: тағйири префикс ё номи
+    сегмент қарордоди клиентро мешиканад ва бояд сурх шавад.
+    """
+    report_id = uuid.uuid4()
+    assert reverse("construction-daily-report-list") == URL
+    assert reverse("construction-daily-report-detail", args=[report_id]) == f"{URL}{report_id}/"
+    for action, segment in (
+        ("submit", "submit"),
+        ("approve", "approve"),
+        ("reject", "reject"),
+        ("reopen", "reopen"),
+        ("duplicate", "duplicate"),
+        ("history", "history"),
+        ("request-attachment", "attachments"),
+        ("complete-attachment", "attachments-complete"),
+        ("remove-attachment", "attachments-remove"),
+        ("attachment-download-url", "attachments-download-url"),
+    ):
+        assert (
+            reverse(f"construction-daily-report-{action}", args=[report_id])
+            == f"{URL}{report_id}/{segment}/"
+        )
+
+
+def test_daily_report_is_reachable_over_the_real_prefix(make_company, auth_client):
+    """Роҳи ``/api/v1/construction/daily-reports/`` дар ҳақиқат ҷавоб медиҳад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    resp = auth_client(owner, company).get(URL)
+    assert resp.status_code == 200, resp.json()
+
+
+# =============================================================================
+# Й. МАТРИТСАИ ГУЗАРИШ — литерали МУСТАҚИЛ
+# =============================================================================
+# *** ЧАРО ИН ҶО ЛИТЕРАЛИ ДАСТӢ АСТ ***
+#
+# Тесте, ки матритсаро аз ``services_daily.ALLOWED_TRANSITIONS`` мегирад,
+# ТАВТОЛОГИЯ аст: он ҳар тағйири матритсаро (аз ҷумла тағйири тасодуфиро)
+# ҳамчун «дуруст» қабул мекунад. Санҷиши ҳақиқӣ: реализатсияро тамоман
+# хомӯш кардан ва дидан, ки тестҳо сурх мешаванд.
+#
+# Бинобар ин рӯйхати поён ДАСТӢ навишта шудааст ва аз ҳеҷ модули service
+# import НАМЕШАВАД. Ҳар ҷуфти (аз, ба)-и БЕРУН аз он ҳатман МАНЪ мешавад.
+_ALLOWED_MATRIX: dict[str, frozenset[str]] = {
+    "draft": frozenset({"submitted"}),
+    "submitted": frozenset({"approved", "rejected", "reopened"}),
+    "approved": frozenset({"reopened"}),
+    "rejected": frozenset({"submitted"}),
+    "reopened": frozenset({"submitted"}),
+}
+
+#: Ҳамаи ҳолатҳои домен — низ дастӣ, то илова шудани ҳолати нав бе тест
+#: нагузарад (ниг. ``test_matrix_literal_covers_every_model_status``).
+_ALL_STATUSES: tuple[str, ...] = ("draft", "submitted", "approved", "rejected", "reopened")
+
+#: Ҳолати мақсад -> action-и HTTP. ``draft`` action надорад — ба он бо
+#: гузариш расидан мумкин нест ва маҳз ҳамин қоида санҷида мешавад.
+_ACTION_FOR: dict[str, str] = {
+    "submitted": "submit",
+    "approved": "approve",
+    "rejected": "reject",
+    "reopened": "reopen",
+}
+
+
+def _matrix_actors(company, auth_client, make_user, tag: str):
+    """Муаллиф (engineer) ва тасдиқкунанда (owner) — ҷудо, вагарна ҷудоии
+    вазифа матритсаро пӯшонда мемонад."""
+    author = make_user(f"matrix-{tag}@example.com")
+    _member(company, author, "engineer")
+    return auth_client(author, company), author
+
+
+def _drive_to(status: str, *, company, author_client, owner_client) -> dict:
+    """Ҳисоботро бо роҳҳои ИҶОЗАТДОДАШУДА то ҳолати додашуда мебарад.
+
+    Ҳар даъват лоиҳаи НАВ месозад: калиди ягонагӣ (лоиҳа+сана+баст) як аст ва
+    ҳисоботҳои гуногун набояд ба ҳам халал расонанд.
+    """
+    project = _project(company)
+    data = _make_report(author_client, project)
+    if status == "draft":
+        return data
+    data = _post(
+        author_client, data["id"], "submit", {"expected_version": data["row_version"]}
+    ).json()
+    if status == "submitted":
+        return data
+    if status == "rejected":
+        return _post(
+            owner_client,
+            data["id"],
+            "reject",
+            {"expected_version": data["row_version"], "reason": "сабаби рад"},
+        ).json()
+    if status == "reopened":
+        return _post(
+            owner_client,
+            data["id"],
+            "reopen",
+            {"expected_version": data["row_version"], "reason": "сабаби кушодан"},
+        ).json()
+    if status == "approved":
+        return _post(
+            owner_client, data["id"], "approve", {"expected_version": data["row_version"]}
+        ).json()
+    raise AssertionError(f"ҳолати номаълум: {status}")
+
+
+def test_matrix_literal_covers_every_model_status():
+    """Литерали дастӣ бо ҳолатҳои ВОҚЕИИ модел мувофиқ аст.
+
+    Бе ин санҷиш илова шудани ҳолати нав ба ``DailyReportStatus`` ноаён
+    мемонд: матритса санҷида мешуд, вале ҳолати нав дар он умуман набуд.
+    """
+    assert set(_ALL_STATUSES) == set(DailySiteReport.Status.values)
+    assert set(_ALLOWED_MATRIX) == set(_ALL_STATUSES)
+
+
+def test_forbidden_transitions_are_refused_at_the_service_door(make_company, make_user):
+    """ҲАР ҷуфти берун аз литерал дар ``services_daily.transition`` рад мешавад.
+
+    Маҳз қабати service санҷида мешавад, зеро он ЯГОНА дари гузариш аст: ба
+    ``draft`` умуман action-и HTTP нест, вале роҳи барномавӣ ҳаст ва он низ
+    бояд баста бошад. ``has_permission`` ҳамеша ``True`` мегардонад ва актёр
+    муаллиф НЕСТ — то на иҷозат ва на ҷудоии вазифа хатои матритсаро
+    пӯшонда натавонад.
+    """
+    from apps.construction import services_daily as services
+
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    author = make_user("matrix-svc@example.com")
+    _member(company, author, "engineer")
+
+    checked = 0
+    for source in _ALL_STATUSES:
+        report = _service_report_in(source, company=company, author=author)
+        for target in _ALL_STATUSES:
+            if target in _ALLOWED_MATRIX[source]:
+                continue
+            with pytest.raises(err.DailyReportTransitionInvalid) as raised:
+                services.transition(
+                    report=report,
+                    to_status=target,
+                    actor=owner,
+                    expected_version=report.row_version,
+                    reason="сабаб",
+                    has_permission=lambda _code: True,
+                )
+            assert raised.value.details["from"] == source
+            assert raised.value.details["to"] == target
+            report.refresh_from_db()
+            assert report.status == source, f"{source}->{target} ҳолатро тағйир дод"
+            checked += 1
+    # 5 ҳолат × 5 мақсад − 7 ҷуфти иҷозатдодашуда = 18 ҷуфти манъ.
+    assert checked == 18
+
+
+def _service_report_in(status: str, *, company, author) -> DailySiteReport:
+    """Сатри ҳисоботро БЕВОСИТА дар ҳолати додашуда месозад.
+
+    Ин ҷо service даъват НАМЕШАВАД: барои санҷиши матритса ҳолати ибтидоӣ
+    бояд аз худи матритса вобаста набошад.
+    """
+    report = DailySiteReport.objects.create(
+        company=company,
+        project=_project(company),
+        report_date=_today(-1),
+        shift="day",
+        author=author,
+        status=status,
+        reject_reason="сабаби кӯҳна" if status == "rejected" else "",
+        submitted_at=timezone.now() if status in ("submitted", "approved") else None,
+        approved_at=timezone.now() if status == "approved" else None,
+    )
+    return report
+
+
+def test_forbidden_transitions_are_refused_over_http(make_company, auth_client, make_user):
+    """Ҳамон литерал дар сатҳи HTTP — view матритсаро дур зада наметавонад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    author_client, _author = _matrix_actors(company, auth_client, make_user, "http-neg")
+    owner_client = auth_client(owner, company)
+
+    checked = 0
+    for source in _ALL_STATUSES:
+        data = _drive_to(
+            source, company=company, author_client=author_client, owner_client=owner_client
+        )
+        for target, action in _ACTION_FOR.items():
+            if target in _ALLOWED_MATRIX[source]:
+                continue
+            resp = _post(
+                owner_client,
+                data["id"],
+                action,
+                {"expected_version": data["row_version"], "reason": "сабаб"},
+            )
+            assert resp.status_code == 422, f"{source}->{target}: {resp.status_code} {resp.json()}"
+            assert _error(resp)["code"] == "daily_report_transition_invalid"
+            assert sorted(_error(resp)["details"]["allowed"]) == sorted(_ALLOWED_MATRIX[source])
+            assert DailySiteReport.objects.get(pk=data["id"]).status == source
+            checked += 1
+    # 5 ҳолат × 4 action − 7 ҷуфти иҷозатдодашуда = 13 ҷуфти манъ.
+    assert checked == 13
+
+
+def test_allowed_transitions_really_work_over_http(make_company, auth_client, make_user):
+    """Тарафи МУСБАТИ ҳамон литерал: ҳар ҷуфти иҷозатдодашуда кор мекунад.
+
+    Бе он матритсаи «ҳама чиз манъ» низ тестҳои манфиро мегузаронд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    author_client, _author = _matrix_actors(company, auth_client, make_user, "http-pos")
+    owner_client = auth_client(owner, company)
+
+    checked = 0
+    for source, targets in _ALLOWED_MATRIX.items():
+        for target in sorted(targets):
+            data = _drive_to(
+                source, company=company, author_client=author_client, owner_client=owner_client
+            )
+            resp = _post(
+                owner_client,
+                data["id"],
+                _ACTION_FOR[target],
+                {"expected_version": data["row_version"], "reason": "сабаб"},
+            )
+            assert resp.status_code == 200, f"{source}->{target}: {resp.json()}"
+            assert resp.json()["status"] == target
+            checked += 1
+    assert checked == 7
+
+
+def test_every_matrix_transition_writes_history(make_company, auth_client, make_user):
+    """Ҳар гузариши ИҶОЗАТДОДАШУДА сатри ``ConstructionStatusHistory`` мемонад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    author_client, _author = _matrix_actors(company, auth_client, make_user, "hist")
+    owner_client = auth_client(owner, company)
+
+    for source, targets in _ALLOWED_MATRIX.items():
+        for target in sorted(targets):
+            data = _drive_to(
+                source, company=company, author_client=author_client, owner_client=owner_client
+            )
+            before = ConstructionStatusHistory.objects.filter(entity_id=data["id"]).count()
+            resp = _post(
+                owner_client,
+                data["id"],
+                _ACTION_FOR[target],
+                {"expected_version": data["row_version"], "reason": "сабаб"},
+            )
+            assert resp.status_code == 200, resp.json()
+            rows = ConstructionStatusHistory.objects.filter(entity_id=data["id"]).order_by(
+                "occurred_at"
+            )
+            assert rows.count() == before + 1, f"{source}->{target} таърих нанавишт"
+            last = rows.last()
+            assert (last.from_status, last.to_status) == (source, target)
+            assert last.entity_type == "daily_report"
+
+
+# =============================================================================
+# К. Пайванди сурат → монеа (replace-all-и монеаҳо додаро гум намекунад)
+# =============================================================================
+def _attach(client, report: dict, *, filename="foto.jpg", content_type="image/jpeg", issue=None):
+    """Замимаро бор мекунад ва ҷавоби ``attachment``-ро бармегардонад."""
+    body = {
+        "expected_version": report["row_version"],
+        "filename": filename,
+        "content_type": content_type,
+        "size": 1024,
+    }
+    if issue is not None:
+        body["issue"] = issue
+    resp = _post(client, report["id"], "attachments", body)
+    assert resp.status_code == 201, resp.json()
+    return resp.json()["attachment"]
+
+
+def _detail(client, report_id) -> dict:
+    resp = client.get(f"{URL}{report_id}/")
+    assert resp.status_code == 200, resp.json()
+    return resp.json()
+
+
+def test_resending_an_issue_with_its_id_keeps_the_photo_linked(make_company, auth_client):
+    """Таҳрири рӯйхати монеаҳо пайванди сурат→монеаро НАМЕШИКАНАД.
+
+    Пештар ``_replace_children`` ҳазфи САХТ мезад, collector-и Django
+    ``DailyReportAttachment.issue``-ро (``SET_NULL``) холӣ мекард ва сурат
+    ХОМӮШОНА бесоҳиб мемонд — бе ҳеҷ роҳи барқарорсозӣ, зеро endpoint-и
+    навсозии замима вуҷуд надорад.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"severity": "high", "description": "Бетон дер"}])
+    issue_id = data["issues"][0]["id"]
+    attachment = _attach(client, data, issue=issue_id)
+
+    fresh = _detail(client, data["id"])
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {
+            "expected_version": fresh["row_version"],
+            "issues": [
+                {"id": issue_id, "severity": "critical", "description": "Бетон дер"},
+                {"severity": "low", "description": "Монеаи нав"},
+            ],
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+
+    rows = {row["id"]: row for row in resp.json()["issues"]}
+    assert issue_id in rows, "ID-и монеаи мавҷуда бояд НАТАҒЙИР монад"
+    assert rows[issue_id]["severity"] == "critical"
+    assert len(rows) == 2
+    assert DailyReportAttachment.objects.get(pk=attachment["id"]).issue_id == uuid.UUID(issue_id)
+
+
+def test_issue_update_in_place_keeps_the_original_resolved_at(make_company, auth_client):
+    """Такрори ҳамон рӯйхат соати ҳалро ба ҳозира намекӯчонад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"description": "Ҳалшуда", "resolved": True}])
+    issue = data["issues"][0]
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {
+            "expected_version": data["row_version"],
+            "issues": [{"id": issue["id"], "description": "Ҳалшуда", "resolved": True}],
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["issues"][0]["resolved_at"] == issue["resolved_at"]
+
+
+def test_issue_reopened_in_place_clears_resolved_at(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"description": "Ҳалшуда", "resolved": True}])
+    issue_id = data["issues"][0]["id"]
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {
+            "expected_version": data["row_version"],
+            "issues": [{"id": issue_id, "description": "Ҳалшуда", "resolved": False}],
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["issues"][0]["resolved"] is False
+    assert resp.json()["issues"][0]["resolved_at"] is None
+
+
+def test_dropping_an_issue_that_still_has_a_photo_is_refused(make_company, auth_client):
+    """Гумшавии дода ҳеҷ гоҳ ХОМӮШ нест — хатои ошкори домен дода мешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"description": "Бетон дер"}])
+    issue_id = data["issues"][0]["id"]
+    attachment = _attach(client, data, issue=issue_id)
+
+    fresh = _detail(client, data["id"])
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {"expected_version": fresh["row_version"], "issues": []},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["code"] == "conflict"
+    assert _error(resp)["details"]["reason"] == "issue_has_attachments"
+    assert _error(resp)["details"]["issues"] == [issue_id]
+    # Ҳеҷ чиз тағйир наёфт: на монеа, на пайванди сурат.
+    assert DailyReportIssue.objects.filter(pk=issue_id).exists()
+    assert DailyReportAttachment.objects.get(pk=attachment["id"]).issue_id == uuid.UUID(issue_id)
+
+
+def test_resending_an_issue_without_id_while_a_photo_points_at_it_is_refused(
+    make_company, auth_client
+):
+    """Ҳамон payload-и «бе id» — маҳз ҳамин ҳолат пештар додаро хомӯш мекушт."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"severity": "high", "description": "Бетон дер"}])
+    issue_id = data["issues"][0]["id"]
+    attachment = _attach(client, data, issue=issue_id)
+
+    fresh = _detail(client, data["id"])
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {
+            "expected_version": fresh["row_version"],
+            "issues": [{"severity": "high", "description": "Бетон дер"}],
+        },
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "issue_has_attachments"
+    assert DailyReportAttachment.objects.get(pk=attachment["id"]).issue_id == uuid.UUID(issue_id)
+
+
+def test_issues_without_photos_are_still_replaced_wholesale(make_company, auth_client):
+    """Монеаи бе сурат ҳамон қоидаи replace-all-ро нигоҳ медорад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"description": "Кӯҳна"}])
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {"expected_version": data["row_version"], "issues": [{"description": "Нав"}]},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+    assert [row["description"] for row in resp.json()["issues"]] == ["Нав"]
+    assert DailyReportIssue.objects.filter(report_id=data["id"]).count() == 1
+
+
+def test_issue_id_of_another_report_is_404(make_company, auth_client):
+    """ID-и монеаи ҳисоботи дигар мавҷудияти худро ошкор намекунад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    first = _make_report(client, project, report_date=_today(-1), issues=[{"description": "А"}])
+    second = _make_report(client, project, report_date=_today(-2))
+    resp = client.patch(
+        f"{URL}{second['id']}/",
+        {
+            "expected_version": second["row_version"],
+            "issues": [{"id": first["issues"][0]["id"], "description": "Дуздида"}],
+        },
+        format="json",
+    )
+    assert resp.status_code == 404, resp.json()
+    assert _error(resp)["details"]["field"] == "issues"
+    # Монеаи ҳисоботи аввал даст нахӯрд.
+    assert DailyReportIssue.objects.filter(report_id=first["id"]).count() == 1
+
+
+def test_unknown_issue_id_is_404(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {
+            "expected_version": data["row_version"],
+            "issues": [{"id": str(uuid.uuid4()), "description": "Аз ҳеҷ ҷо"}],
+        },
+        format="json",
+    )
+    assert resp.status_code == 404, resp.json()
+
+
+# =============================================================================
+# Л. Замима: қулфи оптимистӣ ва бардоштан
+# =============================================================================
+def test_attachment_upload_bumps_the_report_version(make_company, auth_client):
+    """Боркунӣ payload-и detail-ро тағйир медиҳад — version бояд бардошта шавад.
+
+    Бе ин бардошт клиенти дорои version-и N илова шудани суратро умуман
+    намедид ва ҳамон ``expected_version`` шумораи номаҳдуди боркуниро иҷозат
+    медод — яъне қулфи оптимистӣ барои ин роҳ сохта буд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    _attach(client, data)
+
+    fresh = _detail(client, data["id"])
+    assert fresh["row_version"] > data["row_version"]
+    assert len(fresh["attachments"]) == 1
+
+
+def test_second_upload_with_the_same_version_is_409(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    _attach(client, data)
+    stale = _post(
+        client,
+        data["id"],
+        "attachments",
+        {
+            "expected_version": data["row_version"],
+            "filename": "duyum.jpg",
+            "content_type": "image/jpeg",
+            "size": 512,
+        },
+    )
+    assert stale.status_code == 409, stale.json()
+    assert _error(stale)["code"] == "stale_version"
+
+
+def test_attachment_can_be_removed_from_an_open_report(make_company, auth_client):
+    """Сурати ХАТО роҳи бардоштан дорад — вагарна он абадӣ дар ҳисобот мемонд."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    attachment = _attach(client, data)
+    file_id = attachment["file"]
+
+    fresh = _detail(client, data["id"])
+    resp = _post(
+        client,
+        data["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"]},
+    )
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["attachments"] == []
+    assert resp.json()["row_version"] > fresh["row_version"]
+    # Сатр НАРМ ҳазф шуд (таърих мемонад), файл ба тозакунии storage рафт.
+    assert not DailyReportAttachment.objects.filter(pk=attachment["id"]).exists()
+    assert DailyReportAttachment.all_objects.get(pk=attachment["id"]).deleted_at is not None
+    assert FileObject.all_objects.get(pk=file_id).status == FileObject.Status.DELETED
+
+
+def test_attachment_removal_is_audited(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    attachment = _attach(client, data)
+    _post(
+        client,
+        data["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"]},
+    )
+    assert AuditEvent.objects.filter(
+        action="construction_daily_report_attachment.removed", entity_id=attachment["id"]
+    ).exists()
+
+
+def test_attachment_cannot_be_removed_from_a_submitted_report(make_company, auth_client):
+    """Ҳисоботи қулфшуда далели ҳуқуқист — сурати он бардошта намешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    attachment = _attach(client, data)
+    fresh = _detail(client, data["id"])
+    submitted = _post(
+        client, data["id"], "submit", {"expected_version": fresh["row_version"]}
+    ).json()
+    assert submitted["status"] == "submitted"
+
+    resp = _post(
+        client,
+        data["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"]},
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["code"] == "immutable_record"
+    assert DailyReportAttachment.objects.filter(pk=attachment["id"]).exists()
+
+
+def test_attachment_removal_requires_the_current_version(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    attachment = _attach(client, data)
+    resp = _post(
+        client,
+        data["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"] + 5},
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["code"] == "stale_version"
+    assert DailyReportAttachment.objects.filter(pk=attachment["id"]).exists()
+
+
+def test_attachment_of_another_report_cannot_be_removed(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    first = _make_report(client, project, report_date=_today(-1))
+    second = _make_report(client, project, report_date=_today(-2))
+    attachment = _attach(client, first)
+    resp = _post(
+        client,
+        second["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"]},
+    )
+    assert resp.status_code == 404, resp.json()
+    assert DailyReportAttachment.objects.filter(pk=attachment["id"]).exists()
+
+
+def test_contractor_cannot_remove_an_attachment(make_company, auth_client, make_user):
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project)
+    attachment = _attach(client, data)
+    contractor = make_user("sub3@example.com")
+    _member(company, contractor, "contractor")
+    resp = _post(
+        auth_client(contractor, company),
+        data["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"]},
+    )
+    assert resp.status_code == 403, resp.json()
+    assert _error(resp)["details"]["required_permission"] == "construction.manage"
+
+
+def test_removing_the_photo_frees_its_issue_for_deletion(make_company, auth_client):
+    """Роҳи пурраи барқарорсозӣ: сурат бардошта шуд → монеа ҳазф мешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+    client = auth_client(owner, company)
+    data = _make_report(client, project, issues=[{"description": "Бетон дер"}])
+    issue_id = data["issues"][0]["id"]
+    attachment = _attach(client, data, issue=issue_id)
+
+    removed = _post(
+        client,
+        data["id"],
+        "attachments-remove",
+        {"attachment": attachment["id"], "expected_version": attachment["row_version"]},
+    )
+    assert removed.status_code == 200, removed.json()
+    resp = client.patch(
+        f"{URL}{data['id']}/",
+        {"expected_version": removed.json()["row_version"], "issues": []},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["issues"] == []
+    assert not DailyReportIssue.objects.filter(pk=issue_id).exists()

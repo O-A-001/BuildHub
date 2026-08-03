@@ -294,9 +294,12 @@ class ConstructionTaskCreateSerializer(serializers.Serializer):
     responsible_user = serializers.PrimaryKeyRelatedField(
         queryset=User.objects.all(), required=False, allow_null=True
     )
-    predecessors = serializers.PrimaryKeyRelatedField(
-        queryset=ConstructionTask.objects.all(), many=True, required=False
-    )
+    #: Қоидаи №2-и docstring: вазифаи ширкати дигар умуман дар queryset нест,
+    #: бинобар ин ҳамон хатои «вуҷуд надорад»-ро мегирад, ки UUID-и қалбакӣ.
+    #: Бе ин маҳдудият коди хато фарқ мекард (404 ``construction_wrong_tenant``
+    #: дар муқобили 400 ``validation_error``) ва ҳамин фарқ оракули мавҷудият
+    #: месохт — «ин ID дар система ҳаст, вале аз они шумо нест».
+    predecessors = TenantPrimaryKeyRelatedField(ConstructionTask, many=True, required=False)
 
 
 class ConstructionTaskUpdateSerializer(serializers.Serializer):
@@ -325,9 +328,8 @@ class ConstructionTaskUpdateSerializer(serializers.Serializer):
     )
     wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
     location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
-    predecessors = serializers.PrimaryKeyRelatedField(
-        queryset=ConstructionTask.objects.all(), many=True, required=False
-    )
+    #: Ҳамон сабаби ``ConstructionTaskCreateSerializer.predecessors``.
+    predecessors = TenantPrimaryKeyRelatedField(ConstructionTask, many=True, required=False)
 
 
 class TaskTransitionSerializer(serializers.Serializer):

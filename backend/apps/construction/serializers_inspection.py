@@ -368,8 +368,13 @@ class InspectionApproveResponseSerializer(serializers.Serializer):
 
 
 # --- далелҳо ва боркунӣ ------------------------------------------------------
-class EvidenceUploadRequestSerializer(serializers.Serializer):
-    """Дархости боркунии далел — ``item_key`` ихтиёрӣ (акси умумии объект)."""
+class EvidenceUploadRequestSerializer(ExpectedVersionSerializer):
+    """Дархости боркунии далел — ``item_key`` ихтиёрӣ (акси умумии объект).
+
+    ``expected_version``-и САНҶИШ (на далел) ҳатмист: дарвозаи ин amal ҳолати
+    санҷиш аст ва он бояд дар дохили қулф санҷида шавад — ниг.
+    ``services_inspection.request_evidence_upload``.
+    """
 
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(max_length=120)

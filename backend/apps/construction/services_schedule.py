@@ -18,7 +18,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -40,6 +40,7 @@ from .models_schedule import (
     ScheduleBaselineEntry,
     ScheduleEntry,
     TaskDependency,
+    WorkingCalendar,
 )
 
 #: Ҳудуди «қариб критикӣ» дар рӯзҳои корӣ. Се рӯз аз таҷрибаи сохтмон меояд:
@@ -49,6 +50,17 @@ NEAR_CRITICAL_DAYS = 3
 
 MILESTONE_ENTITY = "construction_milestone"
 SCHEDULE_ENTITY = "construction_schedule"
+
+#: Танзимоти ҷадвал, ки тавассути PATCH иваз мешаванд.
+SCHEDULE_SETTING_FIELDS: tuple[str, ...] = ("name", "calendar", "data_date", "notes")
+
+#: Майдонҳое, ки дар ҷадвали ҚУЛФШУДА ҳам навсозӣ мешаванд. Маҳз ҳамин ваъдаи
+#: ҳолати `locked` аст: нақша яхбаста мешавад, вале ҳаёти воқеии объект давом
+#: мекунад ва `forecast_end` барои ҳамин ҳаст, ки лағжиш БЕ дасти нақша сабт
+#: шавад (ниг. `models_schedule.ScheduleEntry.forecast_end`).
+LOCKED_EDITABLE_DATE_FIELDS: frozenset[str] = frozenset(
+    {"actual_start", "actual_end", "forecast_end"}
+)
 
 #: Матритсаи гузариши marra. `achieved` ниҳоист: марраи расида боз кушода
 #: намешавад — вагарна таърихи KPI маънои худро гум мекунад. Хатои воқеиро
@@ -171,6 +183,76 @@ def ensure_schedule(company: Any, project: Any, *, actor: Any = None) -> Constru
     return schedule
 
 
+def assert_milestone_owner(company: Any, user: Any) -> None:
+    """Соҳиби marra бояд узви ФАЪОЛи ҳамин ширкат бошад.
+
+    Санҷиш маҳз дар қабати service аст, на дар serializer: ID-и корбар — бар
+    хилофи объекти tenant-owned — дар queryset-и филтршуда «худ аз худ» ноаён
+    намешавад. Бе ин дарвоза UUID-и корбари ширкати БЕГОНА қабул мешуд ва
+    ҷавоби тафсилот почтаи ӯро ошкор мекард (ҳамон қарордоди
+    `services_task.py` ва `services_inspection.py`).
+    """
+    if user is None:
+        return
+    from apps.memberships.models import Membership
+
+    is_member = Membership.objects.filter(
+        company=company,
+        user=user,
+        status=Membership.Status.ACTIVE,
+        deleted_at__isnull=True,
+    ).exists()
+    if not is_member:
+        raise err.CrossTenantReference(
+            "Соҳиби marra бояд узви фаъоли ҳамин ширкат бошад.",
+            details={"field": "owner", "entity": "user", "user_id": str(user.pk)},
+        )
+
+
+def _plan_frozen_conflict(status: str, *, action: str, **extra: Any) -> err.Conflict:
+    if status == ConstructionSchedule.Status.ARCHIVED:
+        return err.Conflict(
+            "Ҷадвали бойгонӣ тағйир дода намешавад.",
+            details={"reason": "schedule_archived", "action": action, "status": status, **extra},
+        )
+    return err.Conflict(
+        "Нақшаи қулфшуда танҳо санаҳои воқеиро қабул мекунад.",
+        details={
+            "reason": "schedule_locked",
+            "action": action,
+            "status": status,
+            "editable_fields": sorted(LOCKED_EDITABLE_DATE_FIELDS),
+            **extra,
+        },
+    )
+
+
+def assert_plan_editable(schedule: ConstructionSchedule, *, action: str) -> None:
+    """Сохтори нақша танҳо дар `draft`/`active` тағйир меёбад.
+
+    Бе ин дарвоза `status` танҳо як тамға буд: модел «нақша қулф шуд» мегуфт,
+    вале сатри нав, вобастагии нав ва ҳазфи вобастагӣ озодона мегузаштанд —
+    яъне қоидаи домен фақат дар шарҳ вуҷуд дошт.
+    """
+    status = schedule.status
+    if status in (ConstructionSchedule.Status.LOCKED, ConstructionSchedule.Status.ARCHIVED):
+        raise _plan_frozen_conflict(status, action=action)
+
+
+def assert_entry_dates_editable(
+    schedule: ConstructionSchedule, *, fields: Iterable[str], action: str = "update_entry"
+) -> None:
+    """Дар ҷадвали қулфшуда танҳо санаҳои ВОҚЕӢ ва пешбинӣ навсозӣ мешаванд."""
+    status = schedule.status
+    if status == ConstructionSchedule.Status.ARCHIVED:
+        raise _plan_frozen_conflict(status, action=action)
+    if status != ConstructionSchedule.Status.LOCKED:
+        return
+    blocked = sorted(set(fields) - LOCKED_EDITABLE_DATE_FIELDS)
+    if blocked:
+        raise _plan_frozen_conflict(status, action=action, fields=blocked)
+
+
 def _assert_node_usable(node: WorkBreakdownNode, project: Any) -> None:
     """Гиреҳ бояд ба ҳамин лоиҳа тааллуқ дошта бошад ва бойгонӣ набошад."""
     if node.project_id != project.id:
@@ -181,6 +263,122 @@ def _assert_node_usable(node: WorkBreakdownNode, project: Any) -> None:
         raise err.WbsMoveInvalid(
             "Гиреҳи бойгонӣ дар нақша иштирок карда наметавонад.",
             details={"node_id": str(node.pk), "reason": "archived"},
+        )
+
+
+# =============================================================================
+# Тақвим — ягонагӣ
+# =============================================================================
+_CALENDAR_TABLE = "construction_working_calendar"
+
+#: `(номи constraint, сутунҳои он, майдони ҷавоб, паём)`.
+#:
+#: Ду шакли паём нигоҳ дошта мешавад, зеро дар PostgreSQL хатои база НОМИ
+#: constraint-ро дорад, дар SQLite бошад — танҳо рӯйхати сутунҳоро. Агар танҳо
+#: ном санҷида мешуд, дар SQLite ҳамон 500-и кӯҳна бармегашт.
+_CALENDAR_CONSTRAINTS: tuple[tuple[str, frozenset[str], str, str], ...] = (
+    (
+        "uq_working_calendar_project_override",
+        frozenset({"company_id", "project_id"}),
+        "project",
+        "Барои ин лоиҳа тақвими алоҳида аллакай мавҷуд аст.",
+    ),
+    (
+        "uq_working_calendar_code",
+        frozenset({"company_id", "code"}),
+        "code",
+        "Тақвим бо ин код аллакай мавҷуд аст.",
+    ),
+    (
+        "uq_working_calendar_company_default",
+        frozenset({"company_id"}),
+        "is_default",
+        "Дар ширкат танҳо ЯК тақвими пешфарз мешавад.",
+    ),
+)
+
+
+def _unique_columns(text: str) -> frozenset[str] | None:
+    """Сутунҳои SQLite-ро аз паёми `UNIQUE constraint failed: …` мебарорад."""
+    marker = "UNIQUE constraint failed: "
+    if marker not in text:
+        return None
+    tail = text.split(marker, 1)[1].splitlines()[0]
+    columns: set[str] = set()
+    for chunk in tail.split(","):
+        table, _, column = chunk.strip().rpartition(".")
+        if table != _CALENDAR_TABLE:
+            return None
+        columns.add(column)
+    return frozenset(columns)
+
+
+def map_calendar_integrity_error(exc: Exception) -> err.Conflict | None:
+    """`IntegrityError`-и тақвимро ба 409-и домен табдил медиҳад.
+
+    Constraint-и база манбаи ниҳоии ҳақиқат аст (ду transaction-и ҳамзамон),
+    вале ба корбар бояд паёми фаҳмо расад, на 500 — ҳамон қарордоди
+    `apps/properties/services.map_floor_integrity_error`.
+    """
+    text = str(exc)
+    columns = _unique_columns(text)
+    for name, expected_columns, field_name, message in _CALENDAR_CONSTRAINTS:
+        if name in text or (columns is not None and columns == expected_columns):
+            return err.Conflict(
+                message,
+                details={"reason": "duplicate", "field": field_name, "constraint": name},
+            )
+    return None
+
+
+def assert_calendar_unique(
+    company: Any,
+    *,
+    code: str,
+    project: Any = None,
+    is_default: bool = False,
+    exclude_pk: Any = None,
+) -> None:
+    """Ҳар СЕ маҳдудияти ягонагии тақвимро ПЕШ аз навиштан месанҷад.
+
+    Пешсанҷиш паёми фаҳмо медиҳад; маҳдудияти база ҳимояи охирин мемонад
+    (ниг. `map_calendar_integrity_error`).
+    """
+    base = WorkingCalendar.objects.for_company(company)
+    if exclude_pk is not None:
+        base = base.exclude(pk=exclude_pk)
+    if code and base.filter(code=code).exists():
+        raise err.Conflict(
+            "Тақвим бо ин код аллакай мавҷуд аст.",
+            details={
+                "reason": "duplicate",
+                "field": "code",
+                "code": code,
+                "constraint": "uq_working_calendar_code",
+            },
+        )
+    if project is not None and base.filter(project=project).exists():
+        raise err.Conflict(
+            "Барои ин лоиҳа тақвими алоҳида аллакай мавҷуд аст.",
+            details={
+                "reason": "duplicate",
+                "field": "project",
+                "project_id": str(project.pk),
+                "constraint": "uq_working_calendar_project_override",
+            },
+        )
+    if (
+        is_default
+        and project is None
+        and base.filter(is_default=True, project__isnull=True).exists()
+    ):
+        raise err.Conflict(
+            "Дар ширкат танҳо ЯК тақвими пешфарз мешавад.",
+            details={
+                "reason": "duplicate",
+                "field": "is_default",
+                "constraint": "uq_working_calendar_company_default",
+            },
         )
 
 
@@ -246,6 +444,95 @@ def change_schedule_status(
         new_values={"status": to_status},
         reason=reason,
         severity="notice",
+        request=request,
+    )
+    return locked
+
+
+def _setting_value(value: Any) -> Any:
+    """Қимати танзимот дар шакли барои audit хондашаванда."""
+    if value is None or isinstance(value, str | int | bool):
+        return value
+    if isinstance(value, date):
+        return value.isoformat()
+    return str(getattr(value, "pk", value))
+
+
+def create_schedule(
+    company: Any, project: Any, *, actor: Any = None, request: Any = None, **fields: Any
+) -> ConstructionSchedule:
+    """Ҷадвали лоиҳаро месозад ва танзимоти аввалро ҳамон ҷо менависад.
+
+    Сохтани ҷадвал қарори нақшавист (кадом тақвим, кадом `data_date`), бинобар
+    ин сатри audit ҳатмист — бе он ин қадами аввал дар ҳеҷ ҷо намемонд.
+    """
+    changes = {name: value for name, value in fields.items() if name in SCHEDULE_SETTING_FIELDS}
+    with transaction.atomic():
+        schedule = ensure_schedule(company, project, actor=actor)
+        if changes:
+            for name, value in changes.items():
+                setattr(schedule, name, value)
+            schedule.updated_by = actor
+            schedule.save(update_fields=[*changes, "updated_by", "updated_at"])
+    audit.record(
+        f"{SCHEDULE_ENTITY}.created",
+        company=company,
+        actor=actor,
+        entity_type=SCHEDULE_ENTITY,
+        entity_id=schedule.pk,
+        entity_label=str(schedule)[:255],
+        new_values={
+            "project_id": str(project.pk),
+            "status": schedule.status,
+            **{name: _setting_value(value) for name, value in changes.items()},
+        },
+        severity="notice",
+        request=request,
+    )
+    return schedule
+
+
+def update_schedule(
+    schedule: ConstructionSchedule,
+    *,
+    expected_version: int,
+    actor: Any = None,
+    request: Any = None,
+    **fields: Any,
+) -> ConstructionSchedule:
+    """Танзимоти ҷадвалро бо қулф, дарвозаи қулфи нақша ва audit иваз мекунад."""
+    changes = {name: value for name, value in fields.items() if name in SCHEDULE_SETTING_FIELDS}
+    with transaction.atomic():
+        locked = lock_and_check(
+            ConstructionSchedule,
+            pk=schedule.pk,
+            company=schedule.company,
+            expected_version=expected_version,
+            entity_type=SCHEDULE_ENTITY,
+        )
+        if locked.status == ConstructionSchedule.Status.ARCHIVED:
+            raise _plan_frozen_conflict(locked.status, action="update_schedule")
+        # Иваз кардани тақвим ҲАР давомнокӣ ва ҳар санаи critical path-ро аз нав
+        # ҳисоб мекунад — яъне ин тағйири НАҚША аст, на танзими зоҳирӣ.
+        if locked.status == ConstructionSchedule.Status.LOCKED and "calendar" in changes:
+            raise _plan_frozen_conflict(
+                locked.status, action="update_schedule", fields=["calendar"]
+            )
+        before = {name: _setting_value(getattr(locked, name)) for name in changes}
+        for name, value in changes.items():
+            setattr(locked, name, value)
+        locked.updated_by = actor
+        locked.row_version += 1
+        locked.save(update_fields=[*changes, "updated_by", "row_version", "updated_at"])
+    audit.record(
+        f"{SCHEDULE_ENTITY}.updated",
+        company=locked.company,
+        actor=actor,
+        entity_type=SCHEDULE_ENTITY,
+        entity_id=locked.pk,
+        entity_label=str(locked)[:255],
+        old_values=before,
+        new_values={name: _setting_value(getattr(locked, name)) for name in changes},
         request=request,
     )
     return locked
@@ -346,6 +633,7 @@ def create_entry(
     **dates: Any,
 ) -> ScheduleEntry:
     """Сатри нави ҷадвал барои як гиреҳи WBS."""
+    assert_plan_editable(schedule, action="create_entry")
     _assert_node_usable(node, schedule.project)
     spec = calendar_for(schedule)
     checked = validate_entry_dates(spec, **dates)
@@ -396,6 +684,7 @@ def update_entry(
     **changes: Any,
 ) -> ScheduleEntry:
     """Санаҳои сатрро бо қулф ва санҷиши version навсозӣ мекунад."""
+    assert_entry_dates_editable(entry.schedule, fields=changes.keys())
     spec = calendar_for(entry.schedule)
     date_fields = (
         "planned_start",
@@ -516,6 +805,9 @@ def create_dependency(
             expected_version=expected_version,
             entity_type=SCHEDULE_ENTITY,
         )
+        # Дарвоза БАЪД аз қулф: ҳолати сатри қулфшуда манбаи ҳақиқат аст, на
+        # нусхаи дар view хондашуда.
+        assert_plan_editable(locked_schedule, action="create_dependency")
         duplicate = (
             TaskDependency.objects.for_company(schedule.company)
             .filter(predecessor=predecessor, successor=successor)
@@ -589,6 +881,7 @@ def delete_dependency(
             expected_version=expected_version,
             entity_type=SCHEDULE_ENTITY,
         )
+        assert_plan_editable(locked_schedule, action="delete_dependency")
         dependency.soft_delete(by=actor)
         locked_schedule.row_version += 1
         locked_schedule.updated_by = actor
@@ -737,6 +1030,11 @@ def capture_baseline(
             expected_version=expected_version,
             entity_type=SCHEDULE_ENTITY,
         )
+        # `locked` snapshot-ро МАНЪ намекунад: baseline нақшаро тағйир намедиҳад,
+        # балки онро сурат мегирад — қулф кардан ва баъд baseline гирифтан маҳз
+        # тартиби кории нақшакаш аст. Ҷадвали БОЙГОНӢ бошад мурда аст.
+        if locked_schedule.status == ConstructionSchedule.Status.ARCHIVED:
+            raise _plan_frozen_conflict(locked_schedule.status, action="capture_baseline")
         active = (
             ScheduleBaseline.objects.for_company(schedule.company)
             .filter(schedule=locked_schedule, is_active=True)

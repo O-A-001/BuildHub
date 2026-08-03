@@ -45,6 +45,13 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # import) so open dashboards can refresh live.
         await self.send_json({"type": "inventory", "data": event["payload"]})
 
+    async def construction_event(self, event):
+        # Company-scoped construction change (task / daily report / progress /
+        # inspection / defect / document / milestone). Ҳамон канали
+        # `company.<id>` — гурӯҳи нав лозим нест, бинобар ин изолятсияи
+        # tenant ҳамон аст, ки барои inventory аллакай санҷида шудааст.
+        await self.send_json({"type": "construction", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership

@@ -1,10 +1,18 @@
 """Phase 5.6 — санҷиш ва назорати сифат: API, домен ва бехатарӣ.
 
-**Дар бораи ROOT_URLCONF.** ``apps/construction/urls.py`` дар ин фаза файли
-МУШТАРАК аст (ҳашт агент ҳамзамон кор мекунанд) ва аз ҷониби ин агент таҳрир
-намешавад. Роҳҳо маҳз дар ҳамон префикси ``/api/v1/construction/`` васл
-мешаванд, ки ``apps/common/api/urls_v1.py`` аллакай дорад — бинобар ин пас аз
-сабти router аз ҷониби оркестратор ҳеҷ тест ва ҳеҷ URL тағйир намеёбад.
+**Дар бораи ROOT_URLCONF.** Ин файл URLconf-и ХУСУСӢ НАДОРАД ва маркери
+override-и URLconf-и pytest-ро истифода НАМЕБАРАД. Ҳамаи роҳҳо аз
+ROOT_URLCONF-и ВОҚЕИИ production гирифта мешаванд — маҳз ҳамон реестре, ки
+браузер мебинад (``apps/construction/urls.py`` → ``apps/common/api/urls_v1.py``).
+
+URLconf-и маҳаллӣ дарвозаи асосиро хомӯш мекард: router-и тестӣ ViewSet-ро
+БЕВОСИТА сабт мекард, бинобар ин ҳама сабз мемонд, ҳатто агар дар
+``urls.py``-и воқеӣ сабт тамоман набошад ё action номи дигар дошта бошад —
+маҳз ҳамин камбудӣ дар Phase 4.5 хатогиро то браузер бурда буд.
+
+Роҳҳо бо ``django.urls.reverse`` ва ``basename``-и router сохта мешаванд, на
+бо сатри дастӣ: ҳангоми тағйири префикс ё номи action тест худаш сурх мешавад,
+ба ҷои он ки хомӯшона 404 гирад.
 
 **Дар бораи ҷадвалҳо.** Migration-и ягонаи wave-ро оркестратор месозад
 (``makemigrations`` барои агентҳо манъ аст). То он ҷадвалҳои домени 5.6 бо
@@ -30,11 +38,11 @@ from datetime import date, timedelta
 import pytest
 from django.db import connection
 from django.db.models.signals import post_migrate
-from django.urls import include, path
+from django.urls import reverse
 from django.utils import timezone
-from rest_framework.routers import DefaultRouter
 
 from apps.audit.models import AuditEvent
+from apps.common import exceptions as err
 from apps.construction.models import ConstructionLocation, ConstructionStatusHistory
 from apps.construction.models_inspection import (
     Inspection,
@@ -50,35 +58,36 @@ from apps.construction.models_inspection import (
 from apps.construction.services_inspection import (
     TRANSITIONS,
     allowed_transitions,
+    create_certificate,
     failed_items_for_defects,
-)
-from apps.construction.views_inspection import (
-    InspectionTemplateViewSet,
-    InspectionViewSet,
-    QualityCertificateViewSet,
 )
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
 
-# --- URLconf-и тестӣ (ниг. docstring-и модул) --------------------------------
-_router = DefaultRouter()
-_router.register(
-    "inspection-templates", InspectionTemplateViewSet, basename="construction-inspection-template"
-)
-_router.register("inspections", InspectionViewSet, basename="construction-inspection")
-_router.register("certificates", QualityCertificateViewSet, basename="construction-certificate")
+pytestmark = pytest.mark.django_db
 
-urlpatterns = [path("api/v1/construction/", include(_router.urls))]
+# --- Роҳҳо аз ROOT_URLCONF-и ВОҚЕӢ (ниг. docstring-и модул) -------------------
+#: ``basename``-ҳо маҳз ҳамонанд, ки ``apps/construction/urls.py`` сабт кардааст.
+TEMPLATES_URL = reverse("construction-inspection-template-list")
+INSPECTIONS_URL = reverse("construction-inspection-list")
+CERTIFICATES_URL = reverse("construction-certificate-list")
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.urls("tests.test_construction_inspections"),
-]
 
-TEMPLATES_URL = "/api/v1/construction/inspection-templates/"
-INSPECTIONS_URL = "/api/v1/construction/inspections/"
-CERTIFICATES_URL = "/api/v1/construction/certificates/"
+def _template_url(template_id, action: str = "detail") -> str:
+    """Роҳи шаблон: ``detail`` ё номи ``@action``-и router."""
+    return reverse(f"construction-inspection-template-{action}", kwargs={"pk": str(template_id)})
+
+
+def _inspection_url(inspection_id, action: str = "detail", **extra) -> str:
+    """Роҳи санҷиш; ``extra`` барои роҳҳои дусегмента (``evidence_id``)."""
+    return reverse(f"construction-inspection-{action}", kwargs={"pk": str(inspection_id), **extra})
+
+
+def _certificate_url(certificate_id, action: str = "detail") -> str:
+    """Роҳи сертификат: ``detail`` ё номи ``@action``-и router."""
+    return reverse(f"construction-certificate-{action}", kwargs={"pk": str(certificate_id)})
+
 
 #: Моделҳое, ки то migration-и ягона бо ``schema_editor`` сохта мешаванд.
 _MODELS = (
@@ -160,7 +169,7 @@ def _create_inspection(client, project, template=None, **extra):
 def _schedule(client, inspection, inspector, *, when=None):
     when = when or (timezone.now() + timedelta(days=1))
     resp = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/schedule/",
+        _inspection_url(inspection["id"], "schedule"),
         {
             "expected_version": inspection["row_version"],
             "scheduled_at": when.isoformat(),
@@ -174,7 +183,7 @@ def _schedule(client, inspection, inspector, *, when=None):
 
 def _start(client, inspection):
     resp = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/start/",
+        _inspection_url(inspection["id"], "start"),
         {"expected_version": inspection["row_version"]},
         format="json",
     )
@@ -191,7 +200,7 @@ def _ready_inspection(client, project, template, inspector):
 
 def _submit(client, inspection, items, **extra):
     body = {"expected_version": inspection["row_version"], "items": items, **extra}
-    return client.post(f"{INSPECTIONS_URL}{inspection['id']}/submit-results/", body, format="json")
+    return client.post(_inspection_url(inspection["id"], "submit-results"), body, format="json")
 
 
 def _error(resp) -> dict:
@@ -201,8 +210,9 @@ def _error(resp) -> dict:
 def _upload_evidence(client, inspection, *, item_key="", filename="foto.jpg"):
     """Ҷараёни пурраи далел: presign → complete (файл ``ready`` мешавад)."""
     resp = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/request-evidence-upload/",
+        _inspection_url(inspection["id"], "request-evidence-upload"),
         {
+            "expected_version": inspection["row_version"],
             "filename": filename,
             "content_type": "image/jpeg",
             "size": 2048,
@@ -214,7 +224,7 @@ def _upload_evidence(client, inspection, *, item_key="", filename="foto.jpg"):
     assert resp.status_code == 201, resp.json()
     evidence = resp.json()["evidence"]
     done = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/evidence/{evidence['id']}/complete/",
+        _inspection_url(inspection["id"], "complete-evidence-upload", evidence_id=evidence["id"]),
         {"expected_version": evidence["row_version"]},
         format="json",
     )
@@ -269,7 +279,7 @@ def test_template_item_change_bumps_version(make_company, auth_client):
     client = auth_client(owner, company)
     template = _create_template(client)
     resp = client.patch(
-        f"{TEMPLATES_URL}{template['id']}/",
+        _template_url(template["id"]),
         {
             "expected_version": template["row_version"],
             "items": [{"code": "B1", "title": "Банди нав"}],
@@ -286,7 +296,7 @@ def test_template_update_with_stale_version_conflicts(make_company, auth_client)
     client = auth_client(owner, company)
     template = _create_template(client)
     resp = client.patch(
-        f"{TEMPLATES_URL}{template['id']}/",
+        _template_url(template["id"]),
         {"expected_version": 99, "name": "Дигар"},
         format="json",
     )
@@ -299,7 +309,7 @@ def test_template_archive_hides_it_from_default_list(make_company, auth_client):
     client = auth_client(owner, company)
     template = _create_template(client)
     resp = client.post(
-        f"{TEMPLATES_URL}{template['id']}/archive/",
+        _template_url(template["id"], "archive"),
         {"expected_version": template["row_version"], "reason": "Кӯҳна шуд"},
         format="json",
     )
@@ -324,7 +334,7 @@ def test_template_of_other_tenant_is_not_found(make_company, auth_client):
     company_b, owner_b, _ = make_company("Beta", slug="beta-tpl8")
     foreign = _create_template(auth_client(owner_b, company_b))
     client_a = auth_client(owner_a, company_a)
-    assert client_a.get(f"{TEMPLATES_URL}{foreign['id']}/").status_code == 404
+    assert client_a.get(_template_url(foreign["id"])).status_code == 404
     assert foreign["id"] not in {row["id"] for row in client_a.get(TEMPLATES_URL).json()["results"]}
 
 
@@ -348,14 +358,14 @@ def test_template_edit_does_not_change_existing_inspection(make_company, auth_cl
     inspection = _create_inspection(client, _project(company), template)
 
     client.patch(
-        f"{TEMPLATES_URL}{template['id']}/",
+        _template_url(template["id"]),
         {
             "expected_version": template["row_version"],
             "items": [{"code": "Z9", "title": "Банди тамоман дигар"}],
         },
         format="json",
     )
-    fresh = client.get(f"{INSPECTIONS_URL}{inspection['id']}/").json()
+    fresh = client.get(_inspection_url(inspection["id"])).json()
     assert [item["key"] for item in fresh["template_snapshot"]["items"]] == ["A1", "A2"]
     assert fresh["template_version"] == 1
 
@@ -459,10 +469,10 @@ def test_inspection_of_other_tenant_is_not_found(make_company, auth_client):
     client_b = auth_client(owner_b, company_b)
     foreign = _create_inspection(client_b, _project(company_b))
     client_a = auth_client(owner_a, company_a)
-    assert client_a.get(f"{INSPECTIONS_URL}{foreign['id']}/").status_code == 404
+    assert client_a.get(_inspection_url(foreign["id"])).status_code == 404
     assert (
         client_a.post(
-            f"{INSPECTIONS_URL}{foreign['id']}/start/", {"expected_version": 1}, format="json"
+            _inspection_url(foreign["id"], "start"), {"expected_version": 1}, format="json"
         ).status_code
         == 404
     )
@@ -470,7 +480,7 @@ def test_inspection_of_other_tenant_is_not_found(make_company, auth_client):
 
 def test_random_uuid_is_not_found(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha-ins9")
-    resp = auth_client(owner, company).get(f"{INSPECTIONS_URL}{uuid.uuid4()}/")
+    resp = auth_client(owner, company).get(_inspection_url(uuid.uuid4()))
     assert resp.status_code == 404
 
 
@@ -502,6 +512,254 @@ def test_contractor_can_read_but_not_create(make_company, make_user, auth_client
 # =============================================================================
 # Матритсаи гузариш
 # =============================================================================
+#: Ҷадвали МУСТАҚИЛи гузаришҳои иҷозатдодашуда — ДАСТӢ навишта шудааст ва
+#: қасдан аз ``services_inspection`` ИМПОРТ НАМЕШАВАД.
+#:
+#: Агар тест матритсаро аз худи реализатсия мегирифт, ҳар хатои матритса
+#: «дуруст» менамуд ва тест ҳамеша сабз мемонд — маҳз ҳамин камбудӣ дар
+#: Phase 4.5 хатогиро то браузер бурда буд. Бинобар ин ин ҷо ду чиз ҷудо
+#: санҷида мешавад: (1) реализатсия бо ин литерал баробар аст, (2) ҲАР ҷуфти
+#: (from, to)-и БЕРУН аз ин литерал аз ҲАМАИ endpoint-ҳое, ки ба ҳамон ҳолат
+#: мебаранд, 409 мегирад.
+_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"scheduled", "cancelled"},
+    "scheduled": {"in_progress", "cancelled"},
+    "in_progress": {"passed", "failed", "conditional", "cancelled"},
+    "passed": {"in_progress"},
+    "failed": {"in_progress"},
+    "conditional": {"in_progress"},
+    "cancelled": set(),
+}
+
+#: Кадом amali API ба кадом ҳолат мебарад. ``draft`` қасдан НЕСТ: ягон endpoint
+#: санҷишро ба ``draft`` барнамегардонад — танҳо сохтан онро таъин мекунад.
+_ROUTES_TO: dict[str, tuple[str, ...]] = {
+    "scheduled": ("schedule",),
+    "in_progress": ("start", "reopen"),
+    "passed": ("submit-results",),
+    "failed": ("submit-results",),
+    "conditional": ("submit-results",),
+    "cancelled": ("cancel",),
+}
+
+#: Ҷавобҳое, ки ҳар натиҷаи ниҳоиро медиҳанд (шаблони пешфарз: A1 критикӣ).
+_ITEMS_FOR = {
+    "passed": [
+        {"item_key": "A1", "result": "pass"},
+        {"item_key": "A2", "result": "pass"},
+    ],
+    "failed": [
+        {"item_key": "A1", "result": "fail", "severity": "critical"},
+        {"item_key": "A2", "result": "pass"},
+    ],
+    "conditional": [
+        {"item_key": "A1", "result": "pass"},
+        {"item_key": "A2", "result": "fail", "severity": "minor"},
+    ],
+}
+
+
+def _inspection_in_status(client, company, inspector, status: str) -> dict:
+    """Санҷишро ТАНҲО тавассути API ба ҳолати додашуда мебарад."""
+    inspection = _create_inspection(
+        client, _project(company), _create_template(client), inspector=str(inspector.id)
+    )
+    if status == InspectionStatus.DRAFT:
+        return inspection
+    if status == InspectionStatus.CANCELLED:
+        resp = client.post(
+            _inspection_url(inspection["id"], "cancel"),
+            {"expected_version": inspection["row_version"], "reason": "Объект дастнорас"},
+            format="json",
+        )
+        assert resp.status_code == 200, resp.json()
+        return resp.json()
+    inspection = _schedule(client, inspection, inspector)
+    if status == InspectionStatus.SCHEDULED:
+        return inspection
+    inspection = _start(client, inspection)
+    if status == InspectionStatus.IN_PROGRESS:
+        return inspection
+    extra = {}
+    if status == InspectionStatus.CONDITIONAL:
+        extra["conditions_due_at"] = (timezone.now() + timedelta(days=7)).isoformat()
+    resp = _submit(client, inspection, _ITEMS_FOR[status], outcome=status, **extra)
+    assert resp.status_code == 200, resp.json()
+    return resp.json()
+
+
+def _attempt_transition(client, inspection: dict, target: str, route: str, inspector):
+    """Кӯшиши расидан ба ``target`` тавассути маҳз ҳамон endpoint."""
+    version = inspection["row_version"]
+    if route == "schedule":
+        return client.post(
+            _inspection_url(inspection["id"], "schedule"),
+            {
+                "expected_version": version,
+                "scheduled_at": (timezone.now() + timedelta(days=2)).isoformat(),
+                "inspector": str(inspector.id),
+            },
+            format="json",
+        )
+    if route == "start":
+        return client.post(
+            _inspection_url(inspection["id"], "start"),
+            {"expected_version": version},
+            format="json",
+        )
+    if route == "reopen":
+        return client.post(
+            _inspection_url(inspection["id"], "reopen"),
+            {"expected_version": version, "reason": "Кӯшиши матритса"},
+            format="json",
+        )
+    if route == "cancel":
+        return client.post(
+            _inspection_url(inspection["id"], "cancel"),
+            {"expected_version": version, "reason": "Кӯшиши матритса"},
+            format="json",
+        )
+    assert route == "submit-results", route
+    extra = {}
+    if target == InspectionStatus.CONDITIONAL:
+        extra["conditions_due_at"] = (timezone.now() + timedelta(days=7)).isoformat()
+    return _submit(client, inspection, _ITEMS_FOR[target], outcome=target, **extra)
+
+
+def test_implementation_matrix_equals_the_independent_literal():
+    """Реализатсия набояд аз ҷадвали дастӣ дур равад (детектори drift)."""
+    assert {status: set(targets) for status, targets in TRANSITIONS.items()} == _ALLOWED_TRANSITIONS
+
+
+def test_matrix_advertises_only_targets_that_have_an_endpoint(make_company, auth_client):
+    """``allowed_transitions`` ба клиент танҳо гузаришҳои ВОҚЕИро эълон кунад.
+
+    Пештар ``scheduled`` ҳолати ``draft``-ро эълон мекард, ҳол он ки ягон
+    endpoint санҷишро ба ``draft`` барнамегардонад — UI тугмаи бе amal месохт.
+    """
+    for current, targets in _ALLOWED_TRANSITIONS.items():
+        unreachable = sorted(targets - set(_ROUTES_TO))
+        assert unreachable == [], (current, unreachable)
+
+    company, owner, _ = make_company("Alpha", slug="alpha-tr6")
+    client = auth_client(owner, company)
+    draft = _create_inspection(client, _project(company), _create_template(client))
+    assert draft["allowed_transitions"] == sorted(_ALLOWED_TRANSITIONS["draft"])
+    scheduled = _schedule(client, draft, owner)
+    assert scheduled["allowed_transitions"] == sorted(_ALLOWED_TRANSITIONS["scheduled"])
+    assert "draft" not in scheduled["allowed_transitions"]
+
+
+@pytest.mark.parametrize("current", sorted(_ALLOWED_TRANSITIONS))
+def test_every_forbidden_transition_is_rejected(make_company, auth_client, current):
+    """Ҳар ҷуфти (from, to)-и берун аз ҷадвали дастӣ — 409 ва сатр бетағйир."""
+    company, owner, _ = make_company("Alpha", slug=f"alpha-mx-{current}")
+    client = auth_client(owner, company)
+    inspection = _inspection_in_status(client, company, owner, current)
+    assert inspection["status"] == current
+
+    attempts = 0
+    for target in sorted(set(_ALLOWED_TRANSITIONS) - _ALLOWED_TRANSITIONS[current]):
+        for route in _ROUTES_TO.get(target, ()):
+            resp = _attempt_transition(client, inspection, target, route, owner)
+            context = (current, target, route, resp.status_code)
+            assert resp.status_code == 409, (context, resp.json())
+            assert _error(resp)["code"] == "invalid_status_transition", (context, resp.json())
+            attempts += 1
+    assert attempts > 0
+
+    fresh = client.get(_inspection_url(inspection["id"])).json()
+    assert fresh["status"] == current
+    assert fresh["row_version"] == inspection["row_version"]
+
+
+def test_start_cannot_reopen_a_finished_inspection(make_company, make_user, auth_client):
+    """``start`` роҳи дуюми ``reopen`` НЕСТ — ҳатто барои санҷиши тасдиқшуда.
+
+    Матритса ``passed → in_progress``-ро барои ``reopen`` иҷозат медиҳад;
+    бе дарвозаи ҷудогона ҳамон роҳ ба ``start`` мекушод: бе сабаб, бе
+    ``reopened_count``, бе иҷозати ``construction.approve`` — ва ``started_at``-и
+    нав дар назди ``completed_at``-и кӯҳна constraint-и базаро мешикаст, яъне
+    корбар 500 мегирифт.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-tr7")
+    inspector = make_user("inspector-tr7@example.com")
+    _member(company, inspector, "engineer")
+    client = auth_client(owner, company)
+    done = _passed_inspection(client, company, owner, inspector)
+    approved = client.post(
+        _inspection_url(done["id"], "approve"),
+        {"expected_version": done["row_version"], "decision": "approved"},
+        format="json",
+    ).json()["inspection"]
+    assert approved["approved_at"] is not None
+
+    resp = client.post(
+        _inspection_url(done["id"], "start"),
+        {"expected_version": approved["row_version"]},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "inspection_finalized"
+
+    fresh = client.get(_inspection_url(done["id"])).json()
+    assert fresh["status"] == InspectionStatus.PASSED
+    assert fresh["approved_at"] is not None
+    assert fresh["reopened_count"] == 0
+
+
+def test_reopen_before_the_inspection_is_finished_is_rejected(make_company, auth_client):
+    """``reopen``-и санҷиши ҳанӯз ОҒОЗНАШУДА манъ аст.
+
+    Матритса ``scheduled → in_progress``-ро барои ``start`` иҷозат медиҳад.
+    Бе дарвозаи ҷудогона ``reopen`` ҳамон роҳро мегирифт ва санҷишро БЕ ЯГОН
+    ``InspectionItemResult`` ба ``in_progress`` мебурд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-tr8")
+    client = auth_client(owner, company)
+    scheduled = _inspection_in_status(client, company, owner, InspectionStatus.SCHEDULED)
+    resp = client.post(
+        _inspection_url(scheduled["id"], "reopen"),
+        {"expected_version": scheduled["row_version"], "reason": "Пеш аз оғоз"},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "not_completed"
+
+    fresh = client.get(_inspection_url(scheduled["id"])).json()
+    assert fresh["status"] == InspectionStatus.SCHEDULED
+    assert fresh["reopened_count"] == 0
+    assert fresh["item_results"] == []
+
+
+def test_results_without_materialized_rows_never_become_passed(make_company, auth_client):
+    """Ҷамъбаст аз сатрҳои ВОҚЕӢ ҳисоб мешавад, на аз payload.
+
+    Агар сатрҳо набошанд, ``summarize`` ҷадвали холӣ медод ва дарвозаи банди
+    критикӣ хомӯш мешуд: ду банди афтодаи критикӣ ба ``passed`` мебаромад.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-tr9")
+    client = auth_client(owner, company)
+    started = _ready_inspection(client, _project(company), _create_template(client), owner)
+    InspectionItemResult.objects.filter(inspection_id=started["id"]).delete()
+
+    resp = _submit(
+        client,
+        started,
+        [
+            {"item_key": "A1", "result": "fail", "severity": "critical"},
+            {"item_key": "A2", "result": "fail", "severity": "critical"},
+        ],
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "result_rows_out_of_sync"
+    assert _error(resp)["details"]["missing_rows"] == ["A1", "A2"]
+
+    fresh = client.get(_inspection_url(started["id"])).json()
+    assert fresh["status"] == InspectionStatus.IN_PROGRESS
+    assert fresh["completed_at"] is None
+
+
 def test_transition_matrix_is_closed_and_cancel_is_terminal():
     assert TRANSITIONS[InspectionStatus.CANCELLED] == frozenset()
     assert allowed_transitions(InspectionStatus.DRAFT) == ["cancelled", "scheduled"]
@@ -515,7 +773,7 @@ def test_start_from_draft_is_rejected(make_company, auth_client):
     client = auth_client(owner, company)
     inspection = _create_inspection(client, _project(company), _create_template(client))
     resp = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/start/",
+        _inspection_url(inspection["id"], "start"),
         {"expected_version": inspection["row_version"]},
         format="json",
     )
@@ -540,7 +798,7 @@ def test_start_with_stale_version_conflicts(make_company, auth_client):
     inspection = _create_inspection(client, _project(company), _create_template(client))
     inspection = _schedule(client, inspection, owner)
     resp = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/start/", {"expected_version": 1}, format="json"
+        _inspection_url(inspection["id"], "start"), {"expected_version": 1}, format="json"
     )
     assert resp.status_code == 409
     assert _error(resp)["code"] == "stale_version"
@@ -552,7 +810,7 @@ def test_schedule_requires_assign_permission(make_company, make_user, auth_clien
     contractor = make_user("contractor2@example.com")
     _member(company, contractor, "contractor")
     resp = auth_client(contractor, company).post(
-        f"{INSPECTIONS_URL}{inspection['id']}/schedule/",
+        _inspection_url(inspection["id"], "schedule"),
         {
             "expected_version": inspection["row_version"],
             "scheduled_at": (timezone.now() + timedelta(days=1)).isoformat(),
@@ -568,14 +826,14 @@ def test_cancel_requires_reason_and_is_terminal(make_company, auth_client):
     client = auth_client(owner, company)
     inspection = _create_inspection(client, _project(company), _create_template(client))
     no_reason = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/cancel/",
+        _inspection_url(inspection["id"], "cancel"),
         {"expected_version": inspection["row_version"]},
         format="json",
     )
     assert no_reason.status_code == 400
 
     cancelled = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/cancel/",
+        _inspection_url(inspection["id"], "cancel"),
         {"expected_version": inspection["row_version"], "reason": "Объект дастнорас"},
         format="json",
     )
@@ -583,7 +841,7 @@ def test_cancel_requires_reason_and_is_terminal(make_company, auth_client):
     assert cancelled.json()["status"] == InspectionStatus.CANCELLED
 
     reopened = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/reopen/",
+        _inspection_url(inspection["id"], "reopen"),
         {"expected_version": cancelled.json()["row_version"], "reason": "Аз нав"},
         format="json",
     )
@@ -782,7 +1040,7 @@ def test_reopened_conditional_clears_deadline_when_it_passes(make_company, auth_
     assert conditional["conditions_due_at"] is not None
 
     reopened = client.post(
-        f"{INSPECTIONS_URL}{conditional['id']}/reopen/",
+        _inspection_url(conditional["id"], "reopen"),
         {"expected_version": conditional["row_version"], "reason": "Қолаб ислоҳ шуд"},
         format="json",
     ).json()
@@ -803,7 +1061,7 @@ def test_editable_fields_exclude_conditions_due_at(make_company, auth_client):
     client = auth_client(owner, company)
     inspection = _create_inspection(client, _project(company), _create_template(client))
     resp = client.patch(
-        f"{INSPECTIONS_URL}{inspection['id']}/",
+        _inspection_url(inspection["id"]),
         {
             "expected_version": inspection["row_version"],
             "conditions_due_at": timezone.now().isoformat(),
@@ -862,7 +1120,7 @@ def test_finalized_inspection_is_immutable(make_company, auth_client):
         ],
     ).json()
     resp = client.patch(
-        f"{INSPECTIONS_URL}{done['id']}/",
+        _inspection_url(done["id"]),
         {"expected_version": done["row_version"], "title": "Номи нав"},
         format="json",
     )
@@ -934,7 +1192,7 @@ def test_uploaded_evidence_unblocks_submit(make_company, auth_client):
     evidence = _upload_evidence(client, started, item_key="W1")
     assert evidence["file_status"] == "ready"
 
-    fresh = client.get(f"{INSPECTIONS_URL}{started['id']}/").json()
+    fresh = client.get(_inspection_url(started["id"])).json()
     resp = _submit(client, fresh, [{"item_key": "W1", "result": "pass"}])
     assert resp.status_code == 200, resp.json()
     assert resp.json()["status"] == InspectionStatus.PASSED
@@ -948,7 +1206,7 @@ def test_evidence_response_hides_raw_storage_path(make_company, auth_client):
     assert "object_key" not in evidence
     assert "bucket" not in evidence
     resp = client.post(
-        f"{INSPECTIONS_URL}{started['id']}/evidence/{evidence['id']}/download-url/",
+        _inspection_url(started["id"], "evidence-download-url", evidence_id=evidence["id"]),
         {},
         format="json",
     )
@@ -961,8 +1219,13 @@ def test_evidence_rejects_extension_mismatch(make_company, auth_client):
     client = auth_client(owner, company)
     started = _ready_inspection(client, _project(company), _create_template(client), owner)
     resp = client.post(
-        f"{INSPECTIONS_URL}{started['id']}/request-evidence-upload/",
-        {"filename": "foto.exe", "content_type": "image/jpeg", "size": 100},
+        _inspection_url(started["id"], "request-evidence-upload"),
+        {
+            "expected_version": started["row_version"],
+            "filename": "foto.exe",
+            "content_type": "image/jpeg",
+            "size": 100,
+        },
         format="json",
     )
     assert resp.status_code == 415
@@ -978,7 +1241,7 @@ def test_evidence_of_other_inspection_is_not_found(make_company, auth_client):
     second = _ready_inspection(client, project, template, owner)
     evidence = _upload_evidence(client, first, item_key="A1")
     resp = client.post(
-        f"{INSPECTIONS_URL}{second['id']}/evidence/{evidence['id']}/download-url/",
+        _inspection_url(second["id"], "evidence-download-url", evidence_id=evidence["id"]),
         {},
         format="json",
     )
@@ -989,21 +1252,98 @@ def test_evidence_upload_blocked_on_finished_inspection(make_company, auth_clien
     company, owner, _ = make_company("Alpha", slug="alpha-ev6")
     client = auth_client(owner, company)
     started = _ready_inspection(client, _project(company), _create_template(client), owner)
-    _submit(
+    done = _submit(
         client,
         started,
         [
             {"item_key": "A1", "result": "pass"},
             {"item_key": "A2", "result": "pass"},
         ],
-    )
+    ).json()
     resp = client.post(
-        f"{INSPECTIONS_URL}{started['id']}/request-evidence-upload/",
-        {"filename": "foto.jpg", "content_type": "image/jpeg", "size": 100},
+        _inspection_url(started["id"], "request-evidence-upload"),
+        {
+            "expected_version": done["row_version"],
+            "filename": "foto.jpg",
+            "content_type": "image/jpeg",
+            "size": 100,
+        },
         format="json",
     )
     assert resp.status_code == 409
     assert _error(resp)["details"]["reason"] == "inspection_finalized"
+
+
+def test_evidence_upload_requires_expected_version(make_company, auth_client):
+    """Дархости далел ҳам mutation аст — бе version қабул намешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha-ev7")
+    client = auth_client(owner, company)
+    started = _ready_inspection(client, _project(company), _create_template(client), owner)
+    resp = client.post(
+        _inspection_url(started["id"], "request-evidence-upload"),
+        {"filename": "foto.jpg", "content_type": "image/jpeg", "size": 100},
+        format="json",
+    )
+    assert resp.status_code == 400
+    assert _error(resp)["code"] == "validation_error"
+    assert any(item.get("field") == "expected_version" for item in _error(resp)["details"])
+    assert InspectionEvidence.objects.filter(inspection_id=started["id"]).count() == 0
+
+
+def test_evidence_upload_rejects_stale_version(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha-ev8")
+    client = auth_client(owner, company)
+    started = _ready_inspection(client, _project(company), _create_template(client), owner)
+    resp = client.post(
+        _inspection_url(started["id"], "request-evidence-upload"),
+        {
+            "expected_version": started["row_version"] + 5,
+            "filename": "foto.jpg",
+            "content_type": "image/jpeg",
+            "size": 100,
+        },
+        format="json",
+    )
+    assert resp.status_code == 409
+    assert _error(resp)["code"] == "stale_version"
+    assert InspectionEvidence.objects.filter(inspection_id=started["id"]).count() == 0
+
+
+def test_evidence_upload_loses_the_race_to_a_concurrent_submit(make_company, auth_client):
+    """Далел ба санҷиши аллакай ҶАМЪБАСТШУДА баста намешавад.
+
+    Ин ҳамон рақобати воқеист: клиент version-и то ``submit``-ро дар даст
+    дорад. Бе қулф ва бе version ҳолат аз объекти кӯҳна хонда мешуд ва далел
+    пас аз қабули санҷиш илова мегардид — яъне ҳуҷҷати сифат баъд аз имзо
+    иваз мешуд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-ev9")
+    client = auth_client(owner, company)
+    started = _ready_inspection(client, _project(company), _create_template(client), owner)
+    stale_version = started["row_version"]
+    done = _submit(
+        client,
+        started,
+        [
+            {"item_key": "A1", "result": "pass"},
+            {"item_key": "A2", "result": "pass"},
+        ],
+    ).json()
+    assert done["status"] == InspectionStatus.PASSED
+
+    resp = client.post(
+        _inspection_url(started["id"], "request-evidence-upload"),
+        {
+            "expected_version": stale_version,
+            "filename": "foto.jpg",
+            "content_type": "image/jpeg",
+            "size": 100,
+        },
+        format="json",
+    )
+    assert resp.status_code == 409
+    assert _error(resp)["code"] == "stale_version"
+    assert InspectionEvidence.objects.filter(inspection_id=started["id"]).count() == 0
 
 
 # =============================================================================
@@ -1026,7 +1366,7 @@ def test_self_approval_is_forbidden(make_company, make_user, auth_client):
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, owner)
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": done["row_version"], "decision": "approved"},
         format="json",
     )
@@ -1041,7 +1381,7 @@ def test_another_user_can_approve(make_company, make_user, auth_client):
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, inspector)
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": done["row_version"], "decision": "approved", "comment": "Қабул"},
         format="json",
     )
@@ -1058,7 +1398,7 @@ def test_rejection_returns_inspection_to_in_progress(make_company, make_user, au
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, inspector)
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {
             "expected_version": done["row_version"],
             "decision": "rejected",
@@ -1078,7 +1418,7 @@ def test_rejection_requires_comment(make_company, make_user, auth_client):
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, inspector)
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": done["row_version"], "decision": "rejected"},
         format="json",
     )
@@ -1091,7 +1431,7 @@ def test_approve_requires_completed_inspection(make_company, auth_client):
     client = auth_client(owner, company)
     inspection = _create_inspection(client, _project(company), _create_template(client))
     resp = client.post(
-        f"{INSPECTIONS_URL}{inspection['id']}/approve/",
+        _inspection_url(inspection["id"], "approve"),
         {"expected_version": inspection["row_version"], "decision": "approved"},
         format="json",
     )
@@ -1105,7 +1445,7 @@ def test_approve_requires_approve_permission(make_company, make_user, auth_clien
     _member(company, inspector, "engineer")
     done = _passed_inspection(auth_client(owner, company), company, owner, inspector)
     resp = auth_client(inspector, company).post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": done["row_version"], "decision": "approved"},
         format="json",
     )
@@ -1118,7 +1458,7 @@ def test_reopen_requires_reason(make_company, auth_client):
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, owner)
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/reopen/",
+        _inspection_url(done["id"], "reopen"),
         {"expected_version": done["row_version"]},
         format="json",
     )
@@ -1130,7 +1470,7 @@ def test_reopen_counts_and_writes_history(make_company, auth_client):
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, owner)
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/reopen/",
+        _inspection_url(done["id"], "reopen"),
         {"expected_version": done["row_version"], "reason": "Банди A2 аз нав санҷида шавад"},
         format="json",
     )
@@ -1157,12 +1497,12 @@ def test_approved_inspection_cannot_be_reopened(make_company, make_user, auth_cl
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, inspector)
     approved = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": done["row_version"], "decision": "approved"},
         format="json",
     ).json()["inspection"]
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/reopen/",
+        _inspection_url(done["id"], "reopen"),
         {"expected_version": approved["row_version"], "reason": "Хато буд"},
         format="json",
     )
@@ -1177,12 +1517,12 @@ def test_double_approval_is_rejected(make_company, make_user, auth_client):
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, inspector)
     approved = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": done["row_version"], "decision": "approved"},
         format="json",
     ).json()["inspection"]
     resp = client.post(
-        f"{INSPECTIONS_URL}{done['id']}/approve/",
+        _inspection_url(done["id"], "approve"),
         {"expected_version": approved["row_version"], "decision": "approved"},
         format="json",
     )
@@ -1191,12 +1531,41 @@ def test_double_approval_is_rejected(make_company, make_user, auth_client):
 
 
 def test_history_endpoint_returns_every_transition(make_company, auth_client):
+    """ҲАР гузариш сатри худро дорад — на танҳо сатри охирин.
+
+    Санҷиши пештара танҳо ``[-1] == "draft"`` буд: хомӯш кардани сабти таърих
+    маҳз барои ``scheduled`` ва ``in_progress`` онро САБЗ мемонд.
+    """
     company, owner, _ = make_company("Alpha", slug="alpha-hi1")
     client = auth_client(owner, company)
     done = _passed_inspection(client, company, owner, owner)
-    resp = client.get(f"{INSPECTIONS_URL}{done['id']}/history/")
+    reopened = client.post(
+        _inspection_url(done["id"], "reopen"),
+        {"expected_version": done["row_version"], "reason": "Банди A2 такрор шавад"},
+        format="json",
+    )
+    assert reopened.status_code == 200, reopened.json()
+    resp = client.get(_inspection_url(done["id"], "history"))
     assert resp.status_code == 200
-    assert [row["to_status"] for row in resp.json()][-1] == "draft"
+    rows = resp.json()
+    # Тартиб ХРОНОЛОГӢ ва пурра — ҳар як гузариши амалишуда.
+    assert [row["to_status"] for row in rows] == [
+        "draft",
+        "scheduled",
+        "in_progress",
+        "passed",
+        "in_progress",
+    ]
+    assert [row["from_status"] for row in rows] == [
+        "",
+        "draft",
+        "scheduled",
+        "in_progress",
+        "passed",
+    ]
+    assert rows[-1]["reason"].startswith("Банди A2")
+    assert all(row["changed_by"] == str(owner.id) for row in rows)
+    assert all(row["occurred_at"] for row in rows)
 
 
 def test_lifecycle_is_audited(make_company, auth_client):
@@ -1221,12 +1590,20 @@ def test_evidence_complete_requires_expected_version(make_company, auth_client):
     client = auth_client(owner, company)
     started = _ready_inspection(client, _project(company), _create_template(client), owner)
     created = client.post(
-        f"{INSPECTIONS_URL}{started['id']}/request-evidence-upload/",
-        {"filename": "foto.jpg", "content_type": "image/jpeg", "size": 512, "item_key": "A1"},
+        _inspection_url(started["id"], "request-evidence-upload"),
+        {
+            "expected_version": started["row_version"],
+            "filename": "foto.jpg",
+            "content_type": "image/jpeg",
+            "size": 512,
+            "item_key": "A1",
+        },
         format="json",
     ).json()["evidence"]
     resp = client.post(
-        f"{INSPECTIONS_URL}{started['id']}/evidence/{created['id']}/complete/", {}, format="json"
+        _inspection_url(started["id"], "complete-evidence-upload", evidence_id=created["id"]),
+        {},
+        format="json",
     )
     assert resp.status_code == 400
     assert _error(resp)["code"] == "validation_error"
@@ -1288,7 +1665,7 @@ def test_certificate_cannot_be_issued_without_real_file(make_company, auth_clien
         CERTIFICATES_URL, _certificate_payload(_project(company)), format="json"
     ).json()
     resp = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/issue/",
+        _certificate_url(cert["id"], "issue"),
         {"expected_version": cert["row_version"]},
         format="json",
     )
@@ -1303,7 +1680,7 @@ def test_certificate_issued_after_upload(make_company, auth_client):
         CERTIFICATES_URL, _certificate_payload(_project(company)), format="json"
     ).json()
     upload = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/request-upload/",
+        _certificate_url(cert["id"], "request-upload"),
         {
             "expected_version": cert["row_version"],
             "filename": "sertifikat.pdf",
@@ -1317,7 +1694,7 @@ def test_certificate_issued_after_upload(make_company, auth_client):
     assert upload.json()["upload"]["method"] == "PUT"
 
     done = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/complete-upload/",
+        _certificate_url(cert["id"], "complete-upload"),
         {"expected_version": cert["row_version"]},
         format="json",
     )
@@ -1326,7 +1703,7 @@ def test_certificate_issued_after_upload(make_company, auth_client):
     assert cert["file_status"] == "ready"
 
     issued = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/issue/",
+        _certificate_url(cert["id"], "issue"),
         {"expected_version": cert["row_version"]},
         format="json",
     )
@@ -1344,7 +1721,7 @@ def test_certificate_issue_requires_approve_permission(make_company, make_user, 
     engineer = make_user("eng-c6@example.com")
     _member(company, engineer, "engineer")
     resp = auth_client(engineer, company).post(
-        f"{CERTIFICATES_URL}{cert['id']}/issue/",
+        _certificate_url(cert["id"], "issue"),
         {"expected_version": cert["row_version"]},
         format="json",
     )
@@ -1360,21 +1737,21 @@ def test_certificate_revoke_requires_reason_and_is_terminal(make_company, auth_c
     ).json()
     assert (
         client.post(
-            f"{CERTIFICATES_URL}{cert['id']}/revoke/",
+            _certificate_url(cert["id"], "revoke"),
             {"expected_version": cert["row_version"]},
             format="json",
         ).status_code
         == 400
     )
     revoked = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/revoke/",
+        _certificate_url(cert["id"], "revoke"),
         {"expected_version": cert["row_version"], "reason": "Ҳуҷҷат ҷаълӣ баромад"},
         format="json",
     )
     assert revoked.status_code == 200, revoked.json()
     assert revoked.json()["status"] == "revoked"
     again = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/revoke/",
+        _certificate_url(cert["id"], "revoke"),
         {"expected_version": revoked.json()["row_version"], "reason": "Такрор"},
         format="json",
     )
@@ -1405,9 +1782,9 @@ def test_certificate_of_other_tenant_is_not_found(make_company, auth_client):
         .json()
     )
     client_a = auth_client(owner_a, company_a)
-    assert client_a.get(f"{CERTIFICATES_URL}{foreign['id']}/").status_code == 404
+    assert client_a.get(_certificate_url(foreign["id"])).status_code == 404
     resp = client_a.post(
-        f"{CERTIFICATES_URL}{foreign['id']}/issue/", {"expected_version": 1}, format="json"
+        _certificate_url(foreign["id"], "issue"), {"expected_version": 1}, format="json"
     )
     assert resp.status_code == 404
 
@@ -1419,7 +1796,7 @@ def test_certificate_upload_rejects_disallowed_type(make_company, auth_client):
         CERTIFICATES_URL, _certificate_payload(_project(company)), format="json"
     ).json()
     resp = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/request-upload/",
+        _certificate_url(cert["id"], "request-upload"),
         {
             "expected_version": cert["row_version"],
             "filename": "malware.exe",
@@ -1439,9 +1816,9 @@ def test_certificate_cannot_be_deleted_or_edited(make_company, auth_client):
     cert = client.post(
         CERTIFICATES_URL, _certificate_payload(_project(company)), format="json"
     ).json()
-    assert client.delete(f"{CERTIFICATES_URL}{cert['id']}/").status_code == 405
+    assert client.delete(_certificate_url(cert["id"])).status_code == 405
     patched = client.patch(
-        f"{CERTIFICATES_URL}{cert['id']}/",
+        _certificate_url(cert["id"]),
         {"expected_version": cert["row_version"], "issuer": "Дигар"},
         format="json",
     )
@@ -1455,7 +1832,7 @@ def test_certificate_issue_writes_status_history(make_company, auth_client):
         CERTIFICATES_URL, _certificate_payload(_project(company)), format="json"
     ).json()
     upload = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/request-upload/",
+        _certificate_url(cert["id"], "request-upload"),
         {
             "expected_version": cert["row_version"],
             "filename": "akt.pdf",
@@ -1465,12 +1842,12 @@ def test_certificate_issue_writes_status_history(make_company, auth_client):
         format="json",
     ).json()["certificate"]
     done = client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/complete-upload/",
+        _certificate_url(cert["id"], "complete-upload"),
         {"expected_version": upload["row_version"]},
         format="json",
     ).json()
     client.post(
-        f"{CERTIFICATES_URL}{cert['id']}/issue/",
+        _certificate_url(cert["id"], "issue"),
         {"expected_version": done["row_version"]},
         format="json",
     )
@@ -1478,6 +1855,148 @@ def test_certificate_issue_writes_status_history(make_company, auth_client):
         entity_type="construction_quality_certificate", entity_id=cert["id"]
     ).order_by("occurred_at")
     assert [row.to_status for row in rows] == ["draft", "issued"]
+
+
+def _issued_certificate(client, project) -> dict:
+    """Ҷараёни пурраи сертификат: draft → файли ``ready`` → ``issued``."""
+    cert = client.post(CERTIFICATES_URL, _certificate_payload(project), format="json").json()
+    upload = client.post(
+        _certificate_url(cert["id"], "request-upload"),
+        {
+            "expected_version": cert["row_version"],
+            "filename": "sertifikat.pdf",
+            "content_type": "application/pdf",
+            "size": 4096,
+        },
+        format="json",
+    )
+    assert upload.status_code == 201, upload.json()
+    cert = upload.json()["certificate"]
+    done = client.post(
+        _certificate_url(cert["id"], "complete-upload"),
+        {"expected_version": cert["row_version"]},
+        format="json",
+    )
+    assert done.status_code == 200, done.json()
+    cert = done.json()
+    issued = client.post(
+        _certificate_url(cert["id"], "issue"),
+        {"expected_version": cert["row_version"]},
+        format="json",
+    )
+    assert issued.status_code == 200, issued.json()
+    return issued.json()
+
+
+def test_issued_certificate_cannot_lose_its_document(make_company, auth_client):
+    """Сертификати ``issued`` ҳуҷҷати худро гум карда НАМЕТАВОНАД.
+
+    Пештар ин ҷо танҳо ``revoked`` баста буд: дархости ДУЮМи боркунӣ ба
+    сертификати додашуда файлро ба объекти НАВи ``pending`` иваз мекард —
+    ҳолат ``issued`` мемонд, вале ``download-url`` 404 медод.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-c14")
+    client = auth_client(owner, company)
+    issued = _issued_certificate(client, _project(company))
+    assert issued["status"] == "issued"
+    assert issued["file_status"] == "ready"
+
+    again = client.post(
+        _certificate_url(issued["id"], "request-upload"),
+        {
+            "expected_version": issued["row_version"],
+            "filename": "digar.pdf",
+            "content_type": "application/pdf",
+            "size": 2048,
+        },
+        format="json",
+    )
+    assert again.status_code == 409, again.json()
+    assert _error(again)["details"]["reason"] == "certificate_not_draft"
+    assert _error(again)["details"]["status"] == "issued"
+
+    fresh = client.get(_certificate_url(issued["id"])).json()
+    assert fresh["status"] == "issued"
+    assert fresh["file_status"] == "ready"
+    assert fresh["file"] == issued["file"]
+    download = client.post(_certificate_url(issued["id"], "download-url"), {}, format="json")
+    assert download.status_code == 200, download.json()
+    assert download.json()["expires_in"] > 0
+
+
+def test_revoked_certificate_still_refuses_a_new_file(make_company, auth_client):
+    company, owner, _ = make_company("Alpha", slug="alpha-c15")
+    client = auth_client(owner, company)
+    cert = client.post(
+        CERTIFICATES_URL, _certificate_payload(_project(company)), format="json"
+    ).json()
+    revoked = client.post(
+        _certificate_url(cert["id"], "revoke"),
+        {"expected_version": cert["row_version"], "reason": "Ҳуҷҷат ҷаълӣ баромад"},
+        format="json",
+    ).json()
+    resp = client.post(
+        _certificate_url(cert["id"], "request-upload"),
+        {
+            "expected_version": revoked["row_version"],
+            "filename": "sertifikat.pdf",
+            "content_type": "application/pdf",
+            "size": 1024,
+        },
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "certificate_not_draft"
+    assert _error(resp)["details"]["status"] == "revoked"
+
+
+def test_certificate_number_is_checked_on_the_stored_value(make_company):
+    """Санҷиши такрор ва навишт бояд ЯК қиматро бинанд.
+
+    Рақам дар база 128 аломат аст. Пештар санҷиш ба матни ПУРРА мерафт, вале
+    навишт ба ``number[:128]`` — ду рақами дарозтар аз ҳад санҷишро мегузаштанд
+    ва дуюмаш ба ``uq_quality_certificate_number`` мезад, яъне ба ҷои 409-и
+    домен ``IntegrityError`` (500) мешуд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-c16")
+    project = _project(company)
+    base = "CERT-" + "7" * 130
+    common = {"issuer": "Лабораторияи давлатӣ", "issue_date": date(2026, 1, 15)}
+    create_certificate(
+        company=company, actor=owner, project=project, data={"number": f"{base}-AAA", **common}
+    )
+    with pytest.raises(err.Conflict) as excinfo:
+        create_certificate(
+            company=company, actor=owner, project=project, data={"number": f"{base}-BBB", **common}
+        )
+    assert excinfo.value.details["reason"] == "duplicate_number"
+    assert QualityCertificate.objects.filter(company=company).count() == 1
+
+
+def test_duplicate_number_race_becomes_conflict_not_integrity_error(make_company, monkeypatch):
+    """Ҳимояи ОХИРИН — constraint-и база, на танҳо санҷиши Python.
+
+    Дар рақобати воқеӣ сатри ҳамзамон то commit НОНАМОЁН аст, бинобар ин
+    санҷиши Python онро намебинад. Ин ҷо маҳз ҳамон нонамоёнӣ моделсозӣ
+    мешавад: натиҷа бояд ҳамон 409-и домен бошад, на ``IntegrityError``.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-c17")
+    project = _project(company)
+    data = {
+        "number": "CERT-RACE-001",
+        "issuer": "Лабораторияи давлатӣ",
+        "issue_date": date(2026, 3, 1),
+    }
+    create_certificate(company=company, actor=owner, project=project, data=dict(data))
+    monkeypatch.setattr(
+        QualityCertificate.objects,
+        "for_company",
+        lambda company: QualityCertificate.objects.none(),
+    )
+    with pytest.raises(err.Conflict) as excinfo:
+        create_certificate(company=company, actor=owner, project=project, data=dict(data))
+    assert excinfo.value.details["reason"] == "duplicate_number"
+    assert QualityCertificate.objects.filter(company=company).count() == 1
 
 
 def test_expired_certificate_is_reported_by_date(make_company, auth_client):
@@ -1492,4 +2011,4 @@ def test_expired_certificate_is_reported_by_date(make_company, auth_client):
     stored = QualityCertificate.objects.get(pk=cert["id"])
     assert stored.status == "draft"
     assert stored.is_expired() is True
-    assert client.get(f"{CERTIFICATES_URL}{cert['id']}/").json()["is_expired"] is True
+    assert client.get(_certificate_url(cert["id"])).json()["is_expired"] is True

@@ -938,10 +938,20 @@ def reopen_defect(
     has_permission: PermissionCheck | None = None,
     request: Any = None,
 ) -> tuple[ConstructionDefect, ConstructionStatusHistory]:
-    """Бозкушоии нуқс — сабаб ҲАТМист.
+    """Бозкушоии нуқс — сабаб ҲАТМист ва бойгонӣ бардошта мешавад.
 
     Бозкушоӣ эътирофи он аст, ки қарори пешина хато буд. Бе сабаб он ҳамчун
     «система худаш кард» менамуд ва ҳеҷ кас ҷавобгар намемонд.
+
+    *** ЧАРО ``archived_at`` ТОЗА МЕШАВАД ***
+
+    Нуқси басташуда метавонад БОЙГОНӢ шуда бошад, вале ``verified`` ва
+    ``rejected`` ҳарду бозкушоӣ мешаванд. Агар ``archived_at`` дар ҷои худ
+    мемонд, нуқс ҳолати КОРИИ ``reopened``-ро мегирифт ва ҳамзамон аз
+    ``GET /defects/`` ва аз ``?is_open=true`` нопадид мешуд — яъне кори зинда
+    хомӯшона гум мешуд ва танҳо бо ``include_archived=true`` дида мешуд.
+    Бозкушоӣ маънои «ин кор боз зинда аст»-ро дорад, бинобар ин бойгонӣ
+    ҳамроҳи он бардошта мешавад ва ин факт дар таърих сабт мегардад.
     """
     _require_permission(has_permission, MANAGE_PERMISSION)
     if not (reason or "").strip():
@@ -958,12 +968,14 @@ def reopen_defect(
         current = locked.status
         _assert_transition(current, DefectStatus.REOPENED)
 
+        was_archived = locked.archived_at is not None
         locked.status = DefectStatus.REOPENED
         locked.reopened_count += 1
         locked.resolved_at = None
         locked.resolved_by = None
         locked.verified_at = None
         locked.verified_by = None
+        locked.archived_at = None
         locked.updated_by = actor
         locked.row_version += 1
         locked.save(
@@ -974,6 +986,7 @@ def reopen_defect(
                 "resolved_by",
                 "verified_at",
                 "verified_by",
+                "archived_at",
                 "updated_by",
                 "row_version",
                 "updated_at",
@@ -985,7 +998,7 @@ def reopen_defect(
             to_status=DefectStatus.REOPENED,
             actor=actor,
             reason=reason,
-            metadata={"reopened_count": locked.reopened_count},
+            metadata={"reopened_count": locked.reopened_count, "unarchived": was_archived},
         )
 
     _audit(
@@ -993,8 +1006,8 @@ def reopen_defect(
         locked,
         actor=actor,
         request=request,
-        old={"status": current},
-        new={"status": DefectStatus.REOPENED},
+        old={"status": current, "archived": was_archived},
+        new={"status": DefectStatus.REOPENED, "archived": False},
         reason=reason,
         severity="warning",
     )
@@ -1018,6 +1031,14 @@ def archive_defect(
     надидааст, бо ``DefectVerificationRequired`` рад мешавад: маҳз ҳамин
     роҳ буд, ки нуқс «ҳал шуд» гуфта пӯшида мешуд ва харидор онро баъди
     таҳвил меёфт.
+
+    *** ЧАРО БОЙГОНИИ ТАКРОРӢ РАД МЕШАВАД ***
+
+    ``archived_at`` санаи ВОҚЕИИ бастани нуқс аст ва маҳз он дар акти таҳвил
+    ва дар ҳисоби мӯҳлати кафолат истифода мешавад. Даъвати такрорӣ онро бе
+    ягон осор аз нав менавишт, яъне нуқси моҳи январ баста шуда «моҳи июн
+    баста шуд» менамуд. Барои дубора бастан роҳи ошкоро ҳаст: ``reopen`` →
+    кор → ``verify`` → ``archive``, ва ҳар қадами он дар таърих мемонад.
     """
     _require_permission(has_permission, ARCHIVE_PERMISSION)
 
@@ -1029,6 +1050,15 @@ def archive_defect(
             expected_version=expected_version,
             entity_type=ENTITY,
         )
+        if locked.archived_at is not None:
+            raise err.Conflict(
+                "Нуқс аллакай бойгонӣ шудааст.",
+                details={
+                    "reason": "already_archived",
+                    "entity": ENTITY,
+                    "archived_at": locked.archived_at.isoformat(),
+                },
+            )
         if locked.status not in CLOSED_STATUSES:
             raise err.DefectVerificationRequired(
                 details={
@@ -1056,6 +1086,54 @@ def archive_defect(
 # =============================================================================
 # Шарҳ, далел ва ҷустуҷӯи рамз
 # =============================================================================
+# *** ЛАҲЗАИ МӮҲР ***
+#
+# Модул шарҳро қасдан ТАҲРИРНОПАЗИР кардааст, то timeline боварибахш монад.
+# Вале «илова кардан» низ ҳамон қадар хатарнок аст, агар марз надошта бошад:
+# бе он ба нуқси бекоршуда сурати «баъд» гузошта мешуд ва нуқси басташуда
+# «ислоҳшуда» менамуд. Ду марзи ҷудогона гузошта шудааст:
+#
+# * ДАЛЕЛ бо БАСТАНИ нуқс (``verified``/``rejected``/``cancelled``) ях мекунад.
+#   Далел ҳуҷҷати моддии кор аст ва пас аз қарори ниҳоӣ ҷои нав надорад: дар
+#   модел танҳо ``before``/``after`` ҳаст, «сурати қабул» умуман вуҷуд надорад.
+# * ШАРҲ то лаҳзаи БОЙГОНӢ кушода мемонад. Худи қарори бастан аксар вақт
+#   муҳокима талаб мекунад ва ``reason``-и ``reopen`` маҳз ба ҳамон муҳокима
+#   такя мекунад; бастани шарҳ дар ин лаҳза одамонро маҷбур мекард нуқсро
+#   танҳо барои як ҷумла аз нав кушоянд. Нуқси БОЙГОНӢшуда бошад сабти
+#   мӯҳршуда аст — ба он на шарҳ ва на далел илова намешавад.
+#
+# ``complete_evidence_upload`` қасдан БЕ марз мемонад: он далели аллакай
+# ИҶОЗАТДОДАШУДАро танҳо ба ҳолати ``ready`` мебарад ва бастани он файли
+# нимкораро дар анбор ҳамчун партов мегузошт.
+def _assert_not_archived(defect: ConstructionDefect, *, field: str) -> None:
+    """Ба сабти БОЙГОНӢшуда чизе илова намешавад."""
+    if defect.archived_at is not None:
+        raise err.BusinessRuleViolation(
+            "Нуқси бойгонӣшуда пурра карда намешавад.",
+            details={
+                "reason": "defect_archived",
+                "entity": ENTITY,
+                "field": field,
+                "archived_at": defect.archived_at.isoformat(),
+            },
+        )
+
+
+def _assert_accepts_evidence(defect: ConstructionDefect) -> None:
+    """Далел танҳо то лаҳзаи БАСТАНИ нуқс қабул мешавад."""
+    _assert_not_archived(defect, field="file")
+    if defect.status in CLOSED_STATUSES:
+        raise err.BusinessRuleViolation(
+            "Ба нуқси басташуда далели нав илова намешавад.",
+            details={
+                "reason": "defect_closed",
+                "entity": ENTITY,
+                "status": defect.status,
+                "allowed_statuses": sorted(OPEN_STATUSES),
+            },
+        )
+
+
 def add_comment(
     defect: ConstructionDefect,
     *,
@@ -1065,6 +1143,7 @@ def add_comment(
     request: Any = None,
 ) -> DefectComment:
     """Шарҳи нав. Шарҳ таҳрир намешавад — timeline бояд боварибахш монад."""
+    _assert_not_archived(defect, field="body")
     text = (body or "").strip()
     if not text:
         raise err.ValidationError("Матни шарҳ холӣ аст.", details={"field": "body"})
@@ -1098,7 +1177,11 @@ def request_evidence_upload(
     Сурати нуқс метавонад дохили квартираи фурӯхташуда, чеҳраи коргар ё
     ҳуҷҷати шартномаро дар бар гирад — бинобар ин дар модули сохтмон файли
     оммавӣ умуман вуҷуд надорад.
+
+    Марз ПЕШ аз ``initiate_upload`` санҷида мешавад: вагарна дархости радшуда
+    дар анбор ва дар ``FileObject`` як сатри партови нимкора мемонд.
     """
+    _assert_accepts_evidence(defect)
     file_object, presign = file_services.initiate_upload(
         company=defect.company,
         uploaded_by=actor,

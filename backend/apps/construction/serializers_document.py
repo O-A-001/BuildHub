@@ -18,8 +18,11 @@
 
 from __future__ import annotations
 
+from typing import Any, NoReturn
+
 from rest_framework import serializers
 
+from apps.common import exceptions as err
 from apps.projects.models import Project
 
 from .models import ConstructionLocation
@@ -233,12 +236,41 @@ class ConstructionStatusHistorySerializer(serializers.Serializer):
 
 
 # --- Дархостҳо ---------------------------------------------------------------
+class OpaqueReferenceField(serializers.PrimaryKeyRelatedField):
+    """FK-и дархост: «умуман нест» ва «дар ширкати дигар ҳаст» ЯК ҷавоб медиҳанд.
+
+    Queryset қасдан бе tenant мемонад (қарордоди Phase 5: коди ошкорои
+    `construction_wrong_tenant`, санҷиш дар қабати service). Вале то ин ҷо
+    ду роҳ ду ҷавоби ГУНОГУН медоданд: ID-и ширкати бегона → 404
+    `construction_wrong_tenant` (аз service), ID-и вуҷуднадошта → 400
+    `validation_error` бо `does_not_exist`. Ҳамин фарқ oracle-и мавҷудияти
+    байнитенантӣ буд — доштани UUID кифоя буд, то тасдиқ шавад, ки он дар
+    ширкати дигар ВОҚЕАН ҳаст.
+
+    Ҳоло ҳарду роҳ ҳамон 404-и ягона медиҳанд. `incorrect_type` (payload-и
+    нодуруст) ҳамчун хатои валидатсия мемонад: он дар бораи мавҷудият чизе
+    намегӯяд.
+    """
+
+    def __init__(self, *args: Any, entity: str, **kwargs: Any) -> None:
+        self.entity = entity
+        super().__init__(*args, **kwargs)
+
+    def fail(self, key: str, **kwargs: Any) -> NoReturn:
+        if key == "does_not_exist":
+            raise err.ConstructionWrongTenant(details={"entity": self.entity})
+        super().fail(key, **kwargs)
+
+
 class ConstructionDocumentCreateSerializer(serializers.Serializer):
     """Сохтани ҳуҷҷат. `status` вуҷуд надорад — ҳолат амал аст, на майдон."""
 
-    project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all())
-    location = serializers.PrimaryKeyRelatedField(
-        queryset=ConstructionLocation.objects.all(), required=False, allow_null=True
+    project = OpaqueReferenceField(queryset=Project.objects.all(), entity="project")
+    location = OpaqueReferenceField(
+        queryset=ConstructionLocation.objects.all(),
+        entity="construction_location",
+        required=False,
+        allow_null=True,
     )
     document_number = serializers.CharField(max_length=64)
     title = serializers.CharField(max_length=255)
@@ -263,8 +295,11 @@ class ConstructionDocumentUpdateSerializer(serializers.Serializer):
     confidentiality = serializers.ChoiceField(
         choices=DocumentConfidentiality.choices, required=False
     )
-    location = serializers.PrimaryKeyRelatedField(
-        queryset=ConstructionLocation.objects.all(), required=False, allow_null=True
+    location = OpaqueReferenceField(
+        queryset=ConstructionLocation.objects.all(),
+        entity="construction_location",
+        required=False,
+        allow_null=True,
     )
 
 
@@ -316,8 +351,11 @@ class IssueSerializer(serializers.Serializer):
 
 class SupersedeSerializer(serializers.Serializer):
     expected_version = serializers.IntegerField(min_value=0)
-    superseded_by = serializers.PrimaryKeyRelatedField(
-        queryset=ConstructionDocument.objects.all(), required=False, allow_null=True
+    superseded_by = OpaqueReferenceField(
+        queryset=ConstructionDocument.objects.all(),
+        entity="superseded_by",
+        required=False,
+        allow_null=True,
     )
     reason = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
 
@@ -336,7 +374,7 @@ class ExpectedVersionSerializer(serializers.Serializer):
 class TransmittalCreateSerializer(serializers.Serializer):
     """Сохтани transmittal ҳамроҳ бо сатрҳои тақсимот дар ЯК дархост."""
 
-    project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all())
+    project = OpaqueReferenceField(queryset=Project.objects.all(), entity="project")
     transmittal_number = serializers.CharField(max_length=64)
     subject = serializers.CharField(max_length=255)
     note = serializers.CharField(required=False, allow_blank=True, default="")

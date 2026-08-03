@@ -15,6 +15,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .views_analytics import ANALYTICS_URLPATTERNS
 from .views_daily import DailySiteReportViewSet
 from .views_defect import ConstructionDefectViewSet
 from .views_document import ConstructionDocumentViewSet, DocumentTransmittalViewSet
@@ -100,14 +101,25 @@ _PROJECT_SCOPED = [
         ConstructionProjectWbsViewSet.as_view({"post": "reorder"}),
         name="construction-project-wbs-reorder",
     ),
+    # ЭЗОҲ: `ProjectProgressViewSet` қасдан `retrieve` НАДОРАД — рӯйхати
+    # лоиҳаҳо дар `apps.projects` аст ва такрори он ду манбаи ҳақиқат медод.
+    # Номи action бояд АЙНАН бо методи viewset мувофиқ бошад, вагарна
+    # `manage.py spectacular` бо `AttributeError` меафтад (маҳз ҳамин рӯй дод).
     path(
         "projects/<uuid:project_id>/progress/",
-        ProjectProgressViewSet.as_view({"get": "retrieve"}),
+        ProjectProgressViewSet.as_view({"get": "progress"}),
         name="construction-project-progress",
+    ),
+    path(
+        "projects/<uuid:project_id>/progress/snapshots/",
+        ProjectProgressViewSet.as_view({"get": "snapshots", "post": "capture_snapshot"}),
+        name="construction-project-progress-snapshots",
     ),
 ]
 
 urlpatterns: list = [
+    # Analytics ва timeline — роҳҳои СОБИТ, бинобар ин пеш аз router.
+    *ANALYTICS_URLPATTERNS,
     *SCHEDULE_URLPATTERNS,
     *_PROJECT_SCOPED,
     path("", include(router.urls)),

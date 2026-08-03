@@ -20,9 +20,11 @@ router кор мефармояд ва `self.action`-ро дуруст мегуз
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.urls import path
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
@@ -158,11 +160,13 @@ class ProjectScheduleViewSet(ProjectScopedMixin, viewsets.ViewSet):
             data=request.data, context=self.get_serializer_context()
         )
         write.is_valid(raise_exception=True)
-        schedule = svc.ensure_schedule(request.company, project, actor=request.user)
-        for name, value in write.validated_data.items():
-            setattr(schedule, name, value)
-        schedule.updated_by = request.user
-        schedule.save()
+        schedule = svc.create_schedule(
+            request.company,
+            project,
+            actor=request.user,
+            request=request,
+            **write.validated_data,
+        )
         return Response(_schedule_payload(schedule), status=201)
 
     @extend_schema(
@@ -178,20 +182,14 @@ class ProjectScheduleViewSet(ProjectScopedMixin, viewsets.ViewSet):
             data=request.data, partial=True, context=self.get_serializer_context()
         )
         write.is_valid(raise_exception=True)
-        with transaction.atomic():
-            locked = lock_and_check(
-                ConstructionSchedule,
-                pk=schedule.pk,
-                company=request.company,
-                expected_version=expected,
-                entity_type=svc.SCHEDULE_ENTITY,
-            )
-            for name, value in write.validated_data.items():
-                setattr(locked, name, value)
-            locked.updated_by = request.user
-            locked.row_version += 1
-            locked.save()
-        return Response(_schedule_payload(locked))
+        updated = svc.update_schedule(
+            schedule,
+            expected_version=expected,
+            actor=request.user,
+            request=request,
+            **write.validated_data,
+        )
+        return Response(_schedule_payload(updated))
 
     @extend_schema(
         tags=[TAG],
@@ -308,6 +306,8 @@ class ScheduleEntryViewSet(ProjectScopedMixin, TenantScopedViewSetMixin, viewset
     def destroy(self, request, project_id=None, pk=None):
         expected = parse_expected_version(request.data)
         entry = self.get_object()
+        # Ҳазфи сатр ҳам тағйири СОХТОРИ нақша аст — ҳамон дарвозаи `create`.
+        svc.assert_plan_editable(entry.schedule, action="delete_entry")
         with transaction.atomic():
             locked = lock_and_check(
                 ScheduleEntry,
@@ -341,6 +341,12 @@ class ConstructionMilestoneViewSet(
         "change_status": "construction.manage",
         "destroy": "construction.archive",
     }
+    # PUT қасдан манъ аст: marra майдонҳои ҳисобшуда дорад (`status` танҳо
+    # тавассути `change-status` иваз мешавад) ва навсозии ПУРРА онҳоро
+    # хомӯшона нест мекард. Бе ин сатр router `put -> update`-ро васл мекард ва
+    # он ЯГОНА амали навишти БЕ иҷозат мемонд — гейти
+    # `tests/test_construction_routing.py` маҳз ҳаминро гирифт.
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "is_critical"]
     ordering_fields = ["planned_date", "name", "status"]
     ordering = ["planned_date", "name"]
@@ -419,6 +425,9 @@ class ConstructionMilestoneViewSet(
     def perform_create(self, serializer):
         project = self.get_project()
         schedule = self.get_schedule(required=False)
+        # `owner` FK ба `User` аст — queryset-и tenant-scoped онро НАМЕПӮШАД
+        # (ниг. `services_schedule.assert_milestone_owner`).
+        svc.assert_milestone_owner(self.request.company, serializer.validated_data.get("owner"))
         instance = serializer.save(
             company=self.request.company,
             project=project,
@@ -427,6 +436,10 @@ class ConstructionMilestoneViewSet(
             updated_by=self.request.user,
         )
         self._record("created", instance, new={"name": instance.name}, severity="notice")
+
+    def perform_update(self, serializer):
+        svc.assert_milestone_owner(self.request.company, serializer.validated_data.get("owner"))
+        super().perform_update(serializer)
 
 
 # =============================================================================
@@ -571,6 +584,24 @@ class ScheduleBaselineViewSet(
 # =============================================================================
 # Тақвим
 # =============================================================================
+@contextmanager
+def _calendar_integrity_guard() -> Iterator[None]:
+    """Маҳдудияти ягонагии тақвим бояд 409 диҳад, на 500.
+
+    `transaction.atomic()` ин ҷо ҲАТМИСТ: пас аз `IntegrityError` transaction
+    вайроншуда мемонад ва бе savepoint ҳар пурсиши минбаъда низ хато медод —
+    яъне ҷавоби «фаҳмо» умуман сохта намешуд.
+    """
+    try:
+        with transaction.atomic():
+            yield
+    except IntegrityError as exc:
+        mapped = svc.map_calendar_integrity_error(exc)
+        if mapped is None:
+            raise
+        raise mapped from exc
+
+
 class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     """Тақвимҳои корӣ ва рӯзҳои истиснои онҳо."""
 
@@ -596,9 +627,37 @@ class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         return WorkingCalendarWriteSerializer
 
     def get_required_permission(self, request):
+        # Роҳҳои иловагӣ дар `required_permissions` нестанд ва бе ин харита
+        # `HasPermission` онҳоро БЕ ягон иҷозат мегузаронд.
         if self.action == "non_working_days":
             return "construction.view" if request.method == "GET" else "construction.plan"
+        if self.action == "non_working_day_delete":
+            return "construction.plan"
+        if self.action == "preview":
+            return "construction.view"
         return self.required_permissions.get(self.action)
+
+    def perform_create(self, serializer):
+        data = serializer.validated_data
+        svc.assert_calendar_unique(
+            self.request.company,
+            code=data.get("code", ""),
+            project=data.get("project"),
+            is_default=data.get("is_default", False),
+        )
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        data = serializer.validated_data
+        svc.assert_calendar_unique(
+            self.request.company,
+            code=data.get("code", instance.code),
+            project=data.get("project", instance.project),
+            is_default=data.get("is_default", instance.is_default),
+            exclude_pk=instance.pk,
+        )
+        super().perform_update(serializer)
 
     @extend_schema(tags=[TAG], responses=WorkingCalendarSerializer(many=True))
     def list(self, request, *args, **kwargs):
@@ -612,13 +671,15 @@ class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         tags=[TAG], request=WorkingCalendarWriteSerializer, responses=WorkingCalendarSerializer
     )
     def create(self, request, *args, **kwargs):
-        return super().create(request, *args, **kwargs)
+        with _calendar_integrity_guard():
+            return super().create(request, *args, **kwargs)
 
     @extend_schema(
         tags=[TAG], request=WorkingCalendarWriteSerializer, responses=WorkingCalendarSerializer
     )
     def partial_update(self, request, *args, **kwargs):
-        return super().update(request, partial=True)
+        with _calendar_integrity_guard():
+            return super().update(request, partial=True)
 
     @extend_schema(tags=[TAG], request=ScheduleGraphVersionSerializer, responses=None)
     def destroy(self, request, *args, **kwargs):
@@ -641,13 +702,33 @@ class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         responses=NonWorkingDaySerializer,
     )
     def non_working_days(self, request, pk=None):
+        """Рӯзи истисно маънои ТАМОМИ тақвимро иваз мекунад.
+
+        Бинобар ин он ҳамон қоидаи mutation-и муҳимро дорад: `expected_version`
+        + қулфи сатри тақвим + бумпи `row_version`. Бе бумп клиенте, ки версияи
+        тақвимро кеш кардааст, тағйири маънои онро умуман намедид, ва ду
+        нақшакаш метавонистанд ҳамзамон рӯзи идона илова кунанд.
+        """
+        if request.method != "POST":
+            calendar = self.get_object()
+            days = NonWorkingDay.objects.for_company(request.company).filter(calendar=calendar)
+            return Response(NonWorkingDaySerializer(days.order_by("day"), many=True).data)
+
+        expected = parse_expected_version(request.data)
+        write = NonWorkingDayWriteSerializer(data=request.data)
+        write.is_valid(raise_exception=True)
         calendar = self.get_object()
-        if request.method == "POST":
-            write = NonWorkingDayWriteSerializer(data=request.data)
-            write.is_valid(raise_exception=True)
+        with transaction.atomic():
+            locked = lock_and_check(
+                WorkingCalendar,
+                pk=calendar.pk,
+                company=request.company,
+                expected_version=expected,
+                entity_type=self.audit_entity,
+            )
             existing = (
                 NonWorkingDay.objects.for_company(request.company)
-                .filter(calendar=calendar, day=write.validated_data["day"])
+                .filter(calendar=locked, day=write.validated_data["day"])
                 .exists()
             )
             if existing:
@@ -655,25 +736,39 @@ class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
                     "Барои ин сана истиснои тақвим аллакай ҳаст.",
                     details={"reason": "duplicate", "day": str(write.validated_data["day"])},
                 )
-            day = write.save(company=request.company, calendar=calendar)
-            self._record("exception_added", calendar, new={"day": str(day.day)})
-            return Response(NonWorkingDaySerializer(day).data, status=201)
-        days = NonWorkingDay.objects.for_company(request.company).filter(calendar=calendar)
-        return Response(NonWorkingDaySerializer(days.order_by("day"), many=True).data)
+            day = write.save(company=request.company, calendar=locked)
+            self._bump_calendar(locked)
+        self._record("exception_added", locked, new={"day": str(day.day)})
+        return Response(NonWorkingDaySerializer(day).data, status=201)
 
-    @extend_schema(tags=[TAG], responses=None)
+    @extend_schema(tags=[TAG], request=ScheduleGraphVersionSerializer, responses=None)
     def non_working_day_delete(self, request, pk=None, day_id=None):
+        expected = parse_expected_version(request.data)
         calendar = self.get_object()
-        day = (
-            NonWorkingDay.objects.for_company(request.company)
-            .filter(calendar=calendar, pk=day_id)
-            .first()
-        )
-        if day is None:
-            raise err.NotFound()
-        day.soft_delete(by=request.user)
-        self._record("exception_removed", calendar, old={"day": str(day.day)})
+        with transaction.atomic():
+            locked = lock_and_check(
+                WorkingCalendar,
+                pk=calendar.pk,
+                company=request.company,
+                expected_version=expected,
+                entity_type=self.audit_entity,
+            )
+            day = (
+                NonWorkingDay.objects.for_company(request.company)
+                .filter(calendar=locked, pk=day_id)
+                .first()
+            )
+            if day is None:
+                raise err.NotFound()
+            day.soft_delete(by=request.user)
+            self._bump_calendar(locked)
+        self._record("exception_removed", locked, old={"day": str(day.day)})
         return Response(status=204)
+
+    def _bump_calendar(self, calendar: WorkingCalendar) -> None:
+        calendar.row_version += 1
+        calendar.updated_by = self.request.user
+        calendar.save(update_fields=["row_version", "updated_by", "updated_at"])
 
     @extend_schema(tags=[TAG], responses=WorkingCalendarPreviewSerializer)
     def preview(self, request, pk=None):

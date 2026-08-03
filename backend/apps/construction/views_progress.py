@@ -50,9 +50,9 @@ from .serializers_progress import (
     ProgressEvidenceUploadSerializer,
     ProgressMeasurementCreateSerializer,
     ProgressMeasurementSerializer,
+    ProgressRejectSerializer,
     ProgressReverseSerializer,
     ProgressSnapshotSerializer,
-    ProgressTransitionSerializer,
     ProgressUpdateCreateSerializer,
     ProgressUpdateEditSerializer,
     ProgressUpdateSerializer,
@@ -207,7 +207,7 @@ class ProgressUpdateViewSet(
 
     @extend_schema(
         tags=["construction"],
-        request=ProgressTransitionSerializer,
+        request=ProgressApproveSerializer,
         responses=ProgressUpdateSerializer,
     )
     @action(detail=True, methods=["post"])
@@ -231,15 +231,13 @@ class ProgressUpdateViewSet(
 
     @extend_schema(
         tags=["construction"],
-        request=ProgressTransitionSerializer,
+        request=ProgressRejectSerializer,
         responses=ProgressUpdateSerializer,
     )
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         """Эълонро рад мекунад — сабаб ҳатмист."""
-        return self._transition_response(
-            request, ProgressStatus.REJECTED, ProgressTransitionSerializer
-        )
+        return self._transition_response(request, ProgressStatus.REJECTED, ProgressRejectSerializer)
 
     @extend_schema(
         tags=["construction"],
@@ -378,15 +376,13 @@ class ProgressMeasurementViewSet(
 
     @extend_schema(
         tags=["construction"],
-        request=ProgressTransitionSerializer,
+        request=ProgressRejectSerializer,
         responses=ProgressMeasurementSerializer,
     )
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         """Ченкуниро рад мекунад — сабаб ҳатмист."""
-        return self._transition_response(
-            request, ProgressStatus.REJECTED, ProgressTransitionSerializer
-        )
+        return self._transition_response(request, ProgressStatus.REJECTED, ProgressRejectSerializer)
 
     @extend_schema(
         tags=["construction"],
@@ -516,10 +512,21 @@ class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     ViewSet-и БЕ ``list``/``retrieve``: рӯйхати лоиҳаҳо аллакай дар
     ``apps.projects`` вуҷуд дорад ва такрори он ду манбаи ҳақиқат медод. Ин ҷо
     танҳо роҳҳои иловагии домени сохтмон сабт мешаванд.
+
+    *** ЧАРО ``lookup_url_kwarg = "project_id"`` ***
+
+    Ин viewset дар router сабт НАМЕШАВАД — ``apps/construction/urls.py`` онро
+    бо ``path("projects/<uuid:project_id>/progress/", …)`` васл мекунад, яъне
+    kwarg-и URL ``project_id`` аст, на ``pk``. Бе ин ду сатр endpoint дар
+    production ``TypeError: progress() got an unexpected keyword argument
+    'project_id'`` (500) медод, дар ҳоле ки тестҳо бо URLconf-и худсохт сабз
+    буданд. Ҳоло сигнатураи ҳар action ва ``get_object`` ҳарду ҳамон номи
+    kwarg-и роҳи ВОҚЕИРО мегиранд.
     """
 
     queryset = Project.objects.all()
     permission_classes = [HasPermission]
+    lookup_url_kwarg = "project_id"
     required_permissions = {
         "progress": services.VIEW_PERMISSION,
         "snapshots": services.VIEW_PERMISSION,
@@ -528,7 +535,7 @@ class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
 
     @extend_schema(tags=["construction"], responses=ProjectProgressReportSerializer)
     @action(detail=True, methods=["get"])
-    def progress(self, request, pk=None):
+    def progress(self, request, project_id=None):
         """Ҷамъбасти дарахт + нақша бар зидди воқеӣ."""
         project = self.get_object()
         report = rollup.project_progress_report(
@@ -538,7 +545,7 @@ class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
 
     @extend_schema(tags=["construction"], responses=ProgressSnapshotSerializer(many=True))
     @action(detail=True, methods=["get"])
-    def snapshots(self, request, pk=None):
+    def snapshots(self, request, project_id=None):
         """Суратҳои таърихии ҷамъбаст (танҳо сатҳи лоиҳа)."""
         project = self.get_object()
         rows = (
@@ -555,7 +562,7 @@ class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         operation_id="construction_project_capture_snapshot",
     )
     @action(detail=True, methods=["post"], url_path="capture-snapshot")
-    def capture_snapshot(self, request, pk=None):
+    def capture_snapshot(self, request, project_id=None):
         """Ҷамъбасти имрӯзро дар сурати таърихӣ мебандад."""
         project = self.get_object()
         rows = rollup.capture_snapshots(

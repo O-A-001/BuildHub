@@ -503,7 +503,13 @@ class DocumentTransmittalViewSet(
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return super().get_queryset().select_related("project")
+        # Мактуб рӯйхати ҳуҷҷатҳояшро (UUID-и ҳуҷҷат ва ревизия) ошкоро нишон
+        # медиҳад, бинобар ин ҳамон филтри махфияти `documents/` ин ҷо низ ҳатмист
+        # — вагарна ҳуҷҷати confidential аз ин роҳ «пайдо» мешуд.
+        return services.restrict_visible_transmittals(
+            super().get_queryset().select_related("project"),
+            has_permission=self.has_construction_permission,
+        )
 
     def get_serializer_class(self):
         if self.action == "list":

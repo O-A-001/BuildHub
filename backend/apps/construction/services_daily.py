@@ -274,13 +274,17 @@ def _resolve_work_targets(*, company, project, rows: Sequence[dict]) -> dict[str
     return {"wbs_node": nodes, "location": locations}
 
 
+#: Калидҳое, ки ба конструктори модел НАМЕРАВАНД: ``wbs_node``/``location``
+#: аз ``targets`` меоянд, ``resolved_at`` вақти сервер аст ва ``id`` танҳо
+#: нишондиҳандаи сатри МАВҶУДА мебошад (ниг. ``_replace_issues``).
+_ROW_META_KEYS: frozenset[str] = frozenset({"id", "wbs_node", "location", "resolved_at"})
+
+
 def _child_instance(*, name: str, report: DailySiteReport, actor, index: int, row: dict, targets):
     """Як сатри коллексияро месозад (бе навиштан)."""
     model = CHILD_MODELS[name]
     payload: dict[str, Any] = {
-        key: value
-        for key, value in row.items()
-        if key not in ("wbs_node", "location", "resolved_at")
+        key: value for key, value in row.items() if key not in _ROW_META_KEYS
     }
     payload.setdefault("sort_order", index)
     if name == "work_entries":
@@ -309,6 +313,9 @@ def _replace_children(
     мекунад ва дар амал ба «сатри гумшуда» меорад. Ҳазфи сахт аст, на нарм:
     сатр бе ҳисоботи худ ҳеҷ маъное надорад ва таърихи он дар
     ``ConstructionStatusHistory`` ва audit мемонад.
+
+    ИСТИСНО: ``issues`` аз ин роҳ НАМЕГУЗАРАД — ба он замима истинод мекунад,
+    бинобар ин он ``_replace_issues``-и ҷойбаҷойро дорад.
     """
     CHILD_MODELS[name].objects.filter(report=report).delete()
     if not rows:
@@ -323,6 +330,112 @@ def _replace_children(
     )
 
 
+#: Майдонҳои сатри монеа, ки ҳангоми навсозии ҶОЙБАҶОЙ навишта мешаванд.
+_ISSUE_UPDATE_FIELDS: tuple[str, ...] = (
+    "severity",
+    "description",
+    "resolved",
+    "resolved_at",
+    "sort_order",
+    "updated_by",
+    "row_version",
+    "updated_at",
+)
+
+
+def _replace_issues(*, report: DailySiteReport, rows: Sequence[dict], actor) -> None:
+    """Монеаҳоро иваз мекунад, вале сатри МАВҶУДАРО нигоҳ медорад.
+
+    *** ЧАРО МАҲЗ ИН КОЛЛЕКСИЯ ИСТИСНОСТ ***
+
+    Ҳамаи коллексияҳои дигар replace-all мебошанд ва ин дуруст аст: ба сатри
+    кор ё техника ҳеҷ кас истинод намекунад. Ба монеа ИСТИНОД ҲАСТ —
+    ``DailyReportAttachment.issue``. Ҳазфи сахти монеа collector-и Django-ро
+    ба кор меандозад ва он пайвандро ``SET_NULL`` мекунад: сурати монеа
+    ХОМӮШОНА «бесоҳиб» мемонд ва роҳи барқарорсозӣ вуҷуд надошт (endpoint-и
+    навсозии замима нест). Маҳз бинобар ин сатри монеа ID-и устувор дорад:
+    агар клиент ``id``-ро баргардонад, ҳамон сатр ҷойбаҷой навсозӣ мешавад.
+
+    Сатре, ки клиент нафиристодааст, ҳазф мешавад — вале ТАНҲО агар ба он
+    ҳеҷ замима истинод накунад. Дар акси ҳол хатои ошкори домен дода мешавад,
+    то гумшавии дода ҳеҷ гоҳ хомӯш набошад.
+    """
+    existing: dict[Any, DailyReportIssue] = {
+        row.pk: row for row in DailyReportIssue.objects.filter(report=report)
+    }
+    kept: set[Any] = set()
+    updates: list[DailyReportIssue] = []
+    creates: list[DailyReportIssue] = []
+    now = timezone.now()
+
+    for index, row in enumerate(rows):
+        raw_id = row.get("id")
+        if raw_id is None:
+            creates.append(
+                _child_instance(
+                    name="issues", report=report, actor=actor, index=index, row=row, targets={}
+                )
+            )
+            continue
+        current = existing.get(raw_id)
+        if current is None:
+            # ID-и сатри бегона (ё аллакай ҳазфшуда) — 404, на «майдон нодуруст»:
+            # мавҷудияти сатри ҳисоботи дигар набояд ошкор шавад.
+            raise err.NotFound(details={"field": "issues", "issue": str(raw_id)})
+        kept.add(current.pk)
+        updates.append(_updated_issue(current, row=row, index=index, actor=actor, now=now))
+
+    _delete_unreferenced_issues(report=report, doomed=set(existing) - kept)
+    if updates:
+        DailyReportIssue.objects.bulk_update(updates, list(_ISSUE_UPDATE_FIELDS))
+    if creates:
+        DailyReportIssue.objects.bulk_create(creates)
+
+
+def _updated_issue(
+    issue: DailyReportIssue, *, row: dict, index: int, actor, now
+) -> DailyReportIssue:
+    """Майдонҳои сатри монеаро мегузорад (бе навиштан)."""
+    issue.severity = row.get("severity", issue.severity)
+    issue.description = row.get("description", issue.description)
+    resolved = bool(row.get("resolved", issue.resolved))
+    if resolved:
+        # Вақти ҳали ҚАБЛӢ нигоҳ дошта мешавад: такрори ҳамон рӯйхат набояд
+        # соати ҳалро ба ҳозира кӯчонад.
+        issue.resolved_at = issue.resolved_at or now
+    else:
+        issue.resolved_at = None
+    issue.resolved = resolved
+    issue.sort_order = row.get("sort_order", index)
+    issue.updated_by = actor
+    issue.row_version += 1
+    # ``bulk_update`` ``auto_now``-ро ба кор намеандозад — дастӣ гузошта мешавад.
+    issue.updated_at = now
+    return issue
+
+
+def _delete_unreferenced_issues(*, report: DailySiteReport, doomed: set) -> None:
+    """Монеаҳои нафиристодаро ҳазф мекунад — агар сурат ба онҳо набандад."""
+    if not doomed:
+        return
+    blocked = sorted(
+        str(pk)
+        for pk in DailyReportAttachment.objects.filter(
+            report=report, issue_id__in=doomed
+        ).values_list("issue_id", flat=True)
+    )
+    if blocked:
+        raise err.Conflict(
+            "Монеа замимаи вобаста дорад — аввал замимаро бардоред.",
+            details={
+                "reason": "issue_has_attachments",
+                "field": "issues",
+                "issues": blocked,
+            },
+        )
+    DailyReportIssue.objects.filter(report=report, pk__in=doomed).delete()
+
+
 def _apply_children(
     *, report: DailySiteReport, children: dict[str, list[dict]], actor, company
 ) -> None:
@@ -332,11 +445,16 @@ def _apply_children(
     work_rows = children.get("work_entries") or []
     targets = _resolve_work_targets(company=company, project=report.project, rows=work_rows)
     for name in CHILD_MODELS:
-        if name in children:
+        if name not in children:
+            continue
+        rows = children[name] or []
+        if name == "issues":
+            _replace_issues(report=report, rows=rows, actor=actor)
+        else:
             _replace_children(
                 report=report,
                 name=name,
-                rows=children[name] or [],
+                rows=rows,
                 actor=actor,
                 targets=targets,
             )
@@ -829,6 +947,18 @@ def _copy_children(*, source: DailySiteReport, target: DailySiteReport, actor) -
 
 
 # --- замимаҳо ----------------------------------------------------------------
+def _bump_report(report: DailySiteReport, actor) -> None:
+    """``row_version``-и сарлавҳаро мебардорад — ҳар тағйири payload-и detail.
+
+    Замима сатри мустақил аст, вале дар ``DailySiteReportSerializer`` дохили
+    ҳисобот бармегардад. Агар version бардошта нашавад, қулфи оптимистии
+    ҳисобот ба тағйири массиви ``attachments`` кӯр мемонад.
+    """
+    report.updated_by = actor
+    report.row_version += 1
+    report.save(update_fields=["updated_by", "row_version", "updated_at"])
+
+
 def _extension(filename: str) -> str:
     stem, dot, ext = filename.rpartition(".")
     if not dot or not stem:
@@ -878,6 +1008,12 @@ def request_attachment_upload(
 
     Замима ба ҳисоботи ҚУЛФШУДА илова намешавад: акси дирӯза баъди тасдиқ
     маънои тағйири далели тасдиқшударо дорад.
+
+    ``row_version``-и ҲИСОБОТ бардошта мешавад: массиви ``attachments`` қисми
+    payload-и detail аст, бинобар ин боркунӣ намоиши ҳисоботро тағйир медиҳад.
+    Бе ин бардошт қулфи оптимистӣ сохта мебуд — як ``expected_version``
+    шумораи номаҳдуди боркуниро иҷозат медод ва клиенти дорои version-и N
+    тағйирро умуман намедид.
     """
     normalized = validate_attachment_meta(filename=filename, content_type=content_type)
     with transaction.atomic():
@@ -909,6 +1045,7 @@ def request_attachment_upload(
             created_by=actor,
             updated_by=actor,
         )
+        _bump_report(locked, actor)
         audit.record(
             f"{ATTACHMENT_ENTITY}.upload_requested",
             company=locked.company,
@@ -965,6 +1102,63 @@ def complete_attachment_upload(
             request=request,
         )
     return locked
+
+
+def remove_attachment(
+    *,
+    attachment: DailyReportAttachment,
+    actor,
+    expected_version: int,
+    request=None,
+) -> DailySiteReport:
+    """Замимаро аз ҳисоботи КУШОДА мебарорад ва файлро ба ҳазф медиҳад.
+
+    *** ЧАРО ИН АМАЛ ЛОЗИМ АСТ ***
+
+    Бе он сурати ХАТО (масалан акси объекти дигар ё маълумоти шахсӣ) абадӣ
+    дар ҳисобот мемонд: ``DELETE`` дар viewset хомӯш аст ва ``file`` бо
+    ``PROTECT`` баста шудааст, яъне худи ``FileObject`` низ дар storage
+    боқӣ мемонд. Ҳамин амал ягона роҳи тозакунӣ аст.
+
+    Тартиби қулф ЯКХЕЛА бо ``update_report`` аст — аввал ҳисобот, баъд замима:
+    тартиби баръакс бо таҳрири ҳамзамон deadlock медод.
+    """
+    with transaction.atomic():
+        report = (
+            DailySiteReport.objects.for_company(attachment.company)
+            .select_for_update()
+            .filter(pk=attachment.report_id)
+            .first()
+        )
+        if report is None:
+            raise err.NotFound(details={"entity": "daily_report"})
+        _ensure_editable(report)
+        locked = lock_and_check(
+            DailyReportAttachment,
+            pk=attachment.pk,
+            company=attachment.company,
+            expected_version=expected_version,
+            entity_type=ATTACHMENT_ENTITY,
+        )
+        file_object = locked.file
+        filename = file_object.original_filename
+        # Сатр НАРМ ҳазф мешавад (таърих мемонад), вале худи файл ба тозакунии
+        # storage дода мешавад: файли хусусии бесоҳиб хатари ошкоршавист.
+        locked.soft_delete(by=actor)
+        file_services.delete_file(file_object, by=actor, request=request)
+        _bump_report(report, actor)
+        audit.record(
+            f"{ATTACHMENT_ENTITY}.removed",
+            company=report.company,
+            actor=actor,
+            entity_type=ATTACHMENT_ENTITY,
+            entity_id=locked.pk,
+            entity_label=filename[:255],
+            old_values={"report": str(report.pk), "file_id": str(file_object.pk)},
+            severity="warning",
+            request=request,
+        )
+    return report
 
 
 def attachment_download_url(

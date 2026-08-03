@@ -6,12 +6,13 @@
 бастани нуқс пеш аз тасдиқ манъ аст ва чаро рамзи чопшаванда ҳеҷ маълумоти
 домен дар худ надорад.
 
-**Дар бораи URL.** Дар Phase 5 сабти router ба ОРКЕСТРАТОР тааллуқ дорад
-(``apps/construction/urls.py``), бинобар ин ин ҷо URLconf-и маҳаллӣ истифода
-мешавад. Тартиб қасдан чунин аст: аввал URLconf-и ВОҚЕИИ лоиҳа, баъд router-и
-маҳаллӣ. Ҳамин ки оркестратор ``defects``-ро дар router-и воқеӣ сабт кунад,
-ҳамаи тестҳо худ ба худ ба роҳи воқеӣ мегузаранд ва router-и маҳаллӣ дигар ҳеҷ
-дархостро намегирад — яъне ин файл васли воқеиро НАМЕПӮШОНАД.
+**Дар бораи URL.** Ин файл URLconf-и ХУСУСИ худро НАДОРАД ва маркери
+ивазкунандаи URLconf-ро (ниг. ``tests/test_construction_routing.py``) истифода
+намебарад. Ҳамаи роҳҳо аз ``ROOT_URLCONF``-и ВОҚЕИИ барнома тавассути
+``django.urls.reverse`` бо ``basename``-и router (``construction-defect``)
+гирифта мешаванд. Сабаб: URLconf-и маҳаллӣ routing-и production-ро пинҳон
+мекард — 725 тест сабз буд, дар ҳоле ки endpoint дар браузер 500 медод. Бо
+``reverse`` ҳар тағйири роҳ ё номи action фавран ҳамин ҷо сурх мешавад.
 
 **Дар бораи import-и моделҳои ҳамсоя.** ``ConstructionDefect`` ба ``Inspection``
 (5.6) ва ``ConstructionTask`` (5.3) истиноди lazy (сатрӣ) дорад. Ҳарду модул
@@ -27,9 +28,8 @@ from types import SimpleNamespace
 
 import pytest
 from django.db import IntegrityError, transaction
-from django.urls import include, path
+from django.urls import reverse
 from django.utils import timezone
-from rest_framework.routers import DefaultRouter
 
 from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
@@ -52,25 +52,18 @@ from apps.construction.models_defect import (
     DefectStatus,
     DefectVerification,
 )
-from apps.construction.views_defect import ConstructionDefectViewSet
 from apps.memberships.models import Membership
 from apps.notifications.models import Notification
 from apps.permissions.models import Permission, Role, RolePermission
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
 
-# --- URLconf-и тестӣ (ниг. docstring-и модул) --------------------------------
-_router = DefaultRouter()
-_router.register("defects", ConstructionDefectViewSet, basename="construction-defect")
+pytestmark = [pytest.mark.django_db]
 
-urlpatterns = [
-    path("api/v1/", include("apps.common.api.urls_v1")),
-    path("api/v1/construction/", include(_router.urls)),
-]
-
-pytestmark = [pytest.mark.django_db, pytest.mark.urls(__name__)]
-
-URL = "/api/v1/construction/defects/"
+#: Роҳи ВОҚЕИИ production, аз ``ROOT_URLCONF`` гирифта шудааст (ниг. docstring).
+#: Ҳамаи роҳҳои detail/action аз ҳамин реша сохта мешаванд, бинобар ин кӯчонидани
+#: сабти router фавран дар ҳамаи тестҳо дида мешавад.
+URL = reverse("construction-defect-list")
 
 S = DefectStatus
 
@@ -98,6 +91,40 @@ EXPECTED_MATRIX = {
     S.REJECTED: {S.REOPENED},
     S.CANCELLED: set(),
 }
+
+#: Ҳамаи ҳолатҳо — калидҳои ҳамон literal-и ДАСТӢ, на ``DefectStatus.choices``.
+#: Агар ба модел ҳолати нав илова шаваду ба ин ҷо не,
+#: ``test_hand_written_matrix_covers_every_model_status`` фавран сурх мешавад.
+ALL_STATUSES = tuple(EXPECTED_MATRIX)
+
+#: Ҷуфтҳои МАНЪшуда = ҳамаи ҷуфтҳои имконпазир МИНУС literal-и болоӣ.
+#: Маҳз ин рӯйхат матритсаро ВОҚЕАН месанҷад: literal аз ``services`` гирифта
+#: НАМЕШАВАД, бинобар ин хомӯш кардани ``_assert_transition`` даҳҳо тестро сурх
+#: мекунад, на онки ҳама сабз монанд.
+FORBIDDEN_PAIRS = [
+    (source, target)
+    for source in ALL_STATUSES
+    for target in ALL_STATUSES
+    if target not in EXPECTED_MATRIX[source]
+]
+
+#: Ҳолатҳое, ки endpoint-и МАХСУС надоранд — гузариши онҳо аз ``status`` меравад.
+GENERIC_TARGETS = (S.OPEN, S.IN_PROGRESS, S.READY_FOR_REVIEW, S.REJECTED, S.CANCELLED)
+
+#: Ҷуфтҳои ИҶОЗАТДОДАШУДАи endpoint-и умумӣ — санҷиши тарафи муқобил:
+#: матритса набояд аз ҳад ЗИЁД маҳдуд бошад, вагарна кор дар сайт меистад.
+ALLOWED_GENERIC_PAIRS = [
+    (source, target)
+    for source in ALL_STATUSES
+    for target in GENERIC_TARGETS
+    if target in EXPECTED_MATRIX[source]
+]
+
+#: ЯГОНА ҷуфти манъшуда, ки хатогӣ намедиҳад: азнавтаъинкунӣ ГУЗАРИШ нест —
+#: `assign` масъулро иваз мекунад ва ҳолатро даст намезанад (ниг.
+#: ``assign_defect``). Барои ҳамин ин ҷо на хато, балки «ҳолат тағйир наёфт»
+#: санҷида мешавад.
+REASSIGNMENT_PAIR = (S.ASSIGNED, S.ASSIGNED)
 
 _SEQ = {"n": 0}
 
@@ -195,6 +222,129 @@ def _to_verified(defect, resolver, verifier):
     return defect
 
 
+def _to_archived(defect, actor):
+    """Нуқси БАСТАро ба бойгонӣ мебарад."""
+    return services.archive_defect(
+        defect,
+        expected_version=defect.row_version,
+        actor=actor,
+        has_permission=_allow_all,
+    )
+
+
+def _defect_in_status(env, status):
+    """Нуқсеро дар ҳолати ХОСТАШУДА месозад — танҳо аз роҳи қабати service.
+
+    Ҳар як ҳолати матритса бояд воқеан сохта шавад, вагарна «санҷиши матритса»
+    ба ҷои рафтори воқеӣ танҳо як dict-ро месанҷид.
+    """
+    defect = _defect(env.company, env.project, env.location, env.foreman)
+    if status == S.OPEN:
+        return defect
+    if status == S.ASSIGNED:
+        defect, _assignment = services.assign_defect(
+            defect,
+            assignee=env.inspector,
+            expected_version=defect.row_version,
+            actor=env.foreman,
+            has_permission=_allow_all,
+        )
+        return defect
+    if status in (S.REJECTED, S.CANCELLED):
+        defect, _history = services.change_defect_status(
+            defect,
+            to_status=status,
+            expected_version=defect.row_version,
+            actor=env.foreman,
+            reason="сабаби омодасозӣ",
+            has_permission=_allow_all,
+        )
+        return defect
+
+    defect = _to_in_progress(defect, env.foreman)
+    if status == S.IN_PROGRESS:
+        return defect
+    if status == S.READY_FOR_REVIEW:
+        defect, _history = services.change_defect_status(
+            defect,
+            to_status=S.READY_FOR_REVIEW,
+            expected_version=defect.row_version,
+            actor=env.foreman,
+            has_permission=_allow_all,
+        )
+        return defect
+
+    defect, _history = services.resolve_defect(
+        defect,
+        expected_version=defect.row_version,
+        actor=env.foreman,
+        note="Ислоҳ карда шуд",
+        has_permission=_allow_all,
+    )
+    if status == S.RESOLVED:
+        return defect
+
+    defect, _verification = services.verify_defect(
+        defect,
+        expected_version=defect.row_version,
+        actor=env.inspector,
+        passed=True,
+        has_permission=_allow_all,
+    )
+    if status == S.VERIFIED:
+        return defect
+    if status == S.REOPENED:
+        defect, _history = services.reopen_defect(
+            defect,
+            expected_version=defect.row_version,
+            actor=env.inspector,
+            reason="аз нав кушода шуд",
+            has_permission=_allow_all,
+        )
+        return defect
+    raise AssertionError(f"ҳолати нашинохта: {status}")
+
+
+def _attempt_transition(env, defect, to_status):
+    """Гузаришро аз ҲАМОН endpoint-и API мекӯшад, ки масъули ин ҳолат аст.
+
+    Кӯшиш маҳз аз рӯи HTTP меравад, на аз функсияи service: сӯрохи Phase 4.5
+    маҳз дар он ҷо буд, ки санҷиш то қабати воқеии дархост нарасида буд.
+    """
+    version = defect.row_version
+    if to_status == S.ASSIGNED:
+        return env.client.post(
+            f"{URL}{defect.pk}/assign/",
+            {"assigned_to": str(env.inspector.pk), "expected_version": version},
+            format="json",
+        )
+    if to_status == S.RESOLVED:
+        return env.client.post(
+            f"{URL}{defect.pk}/resolve/",
+            {"note": "Ислоҳ карда шуд", "expected_version": version},
+            format="json",
+        )
+    if to_status == S.VERIFIED:
+        # Тасдиқкунанда ҳатман шахси ДИГАР аст, вагарна ба ҷои хатои матритса
+        # хатои «худқабулкунӣ» мебаромад ва санҷиш маънои дигар мегирифт.
+        return env.inspector_client.post(
+            f"{URL}{defect.pk}/verify/",
+            {"passed": True, "expected_version": version},
+            format="json",
+        )
+    if to_status == S.REOPENED:
+        return env.client.post(
+            f"{URL}{defect.pk}/reopen/",
+            {"reason": "сабаби бозкушоӣ", "expected_version": version},
+            format="json",
+        )
+    return env.client.post(
+        f"{URL}{defect.pk}/status/",
+        {"to_status": to_status, "reason": "сабаби гузариш", "expected_version": version},
+        format="json",
+    )
+
+
 def _error(response):
     return response.json()["error"]
 
@@ -236,6 +386,65 @@ def other(make_company, make_user, auth_client):
         location=location,
         client=auth_client(owner, company),
     )
+
+
+# =============================================================================
+# 0. Қарордоди routing — ҳамаи роҳҳои поён воқеӣ мебошанд
+# =============================================================================
+#: Ҳар суффикси action, ки тестҳои ин файл мезананд → (метод, номи action-и view).
+#: Литерал ДАСТӢ навишта шудааст: агар ``urls.py`` ё ``url_path``-и view иваз
+#: шавад, ин ҷо сурх мешавад, на он ки даҳҳо тест «404»-и норавшан гиранд.
+ACTION_ROUTES = {
+    "": ("get", "retrieve"),
+    "assign/": ("post", "assign"),
+    "resolve/": ("post", "resolve"),
+    "verify/": ("post", "verify"),
+    "reopen/": ("post", "reopen"),
+    "status/": ("post", "change_status"),
+    "archive/": ("post", "archive"),
+    "history/": ("get", "history"),
+    "comments/": ("get", "comments"),
+    "evidence/": ("get", "evidence"),
+    "allowed-actions/": ("get", "allowed_actions"),
+}
+
+_SAMPLE_PK = "00000000-0000-0000-0000-000000000001"
+
+
+@pytest.mark.parametrize(("suffix", "expected"), sorted(ACTION_ROUTES.items()))
+def test_defect_action_paths_resolve_in_the_real_urlconf(suffix, expected):
+    """Ҳар роҳи ин файл дар URLconf-и ВОҚЕӢ ҳал мешавад ва ба action-и мавҷуд мерасад.
+
+    Маҳз ин санҷиш камбудии Phase 4.5/WBS-ро мегирад: роҳ метавонад ҳал шавад,
+    вале ба номи action-и НАМАВҶУД васл бошад — он гоҳ production
+    ``AttributeError`` медиҳад, дар ҳоле ки тест бо URLconf-и худӣ сабз аст.
+    """
+    from django.urls import resolve
+
+    from apps.construction.views_defect import ConstructionDefectViewSet
+
+    method, action = expected
+    match = resolve(f"{URL}{_SAMPLE_PK}/{suffix}")
+    assert match.func.cls is ConstructionDefectViewSet
+    assert match.func.actions[method] == action
+    assert hasattr(ConstructionDefectViewSet, action)
+
+
+def test_defect_list_and_by_code_paths_resolve_in_the_real_urlconf():
+    """Роҳи рӯйхат ва роҳи регулярии ``by-code`` низ воқеӣ мебошанд."""
+    from django.urls import resolve
+
+    from apps.construction.views_defect import ConstructionDefectViewSet
+
+    listing = resolve(URL)
+    assert listing.func.cls is ConstructionDefectViewSet
+    assert listing.func.actions["get"] == "list"
+    assert listing.func.actions["post"] == "create"
+
+    by_code = resolve(f"{URL}by-code/D-ABCDEFGH/")
+    assert by_code.func.cls is ConstructionDefectViewSet
+    assert by_code.func.actions["get"] == "by_code"
+    assert by_code.kwargs["short_code"] == "D-ABCDEFGH"
 
 
 # =============================================================================
@@ -311,6 +520,78 @@ def test_transition_matrix_matches_hand_written_snapshot():
     """Матритса дастӣ такрор шудааст — тағйири тасодуфӣ фавран дида мешавад."""
     actual = {status: set(targets) for status, targets in services.DEFECT_TRANSITIONS.items()}
     assert actual == {status: set(targets) for status, targets in EXPECTED_MATRIX.items()}
+
+
+def test_hand_written_matrix_covers_every_model_status():
+    """Literal-и дастӣ ҳамаи ҳолатҳои моделро дар бар мегирад.
+
+    Бе ин санҷиш ҳолати нави модел аз гашти манъкунӣ берун мемонд ва «ҳамаи
+    ҷуфтҳои дигар манъанд» дурӯғ мешуд.
+    """
+    assert set(ALL_STATUSES) == {value for value, _label in DefectStatus.choices}
+    assert len(FORBIDDEN_PAIRS) == len(ALL_STATUSES) ** 2 - sum(
+        len(targets) for targets in EXPECTED_MATRIX.values()
+    )
+
+
+@pytest.mark.parametrize(("from_status", "to_status"), FORBIDDEN_PAIRS)
+def test_forbidden_transition_is_refused_end_to_end(env, from_status, to_status):
+    """ҲАР ҷуфти берун аз literal-и дастӣ аз API рад мешавад ва ҳолатро намеканад.
+
+    Ин ягона санҷишест, ки матритсаро ВОҚЕАН иҷро мекунад: нуқс дар ҳолати
+    воқеӣ сохта мешавад, дархости воқеии HTTP меравад ва баъд ҳам ҳолати сатр
+    ва ҳам набудани сатри таърих санҷида мешавад.
+    """
+    defect = _defect_in_status(env, from_status)
+    assert defect.status == from_status
+
+    response = _attempt_transition(env, defect, to_status)
+
+    if (from_status, to_status) == REASSIGNMENT_PAIR:
+        # Азнавтаъинкунӣ — на гузариш; ниг. шарҳи ``REASSIGNMENT_PAIR``.
+        assert response.status_code == 200
+    else:
+        assert response.status_code == 422, (from_status, to_status, response.content)
+        assert _error(response)["code"] == "defect_transition_invalid"
+
+    defect.refresh_from_db()
+    assert defect.status == from_status
+    assert not ConstructionStatusHistory.objects.filter(
+        entity_type=services.ENTITY,
+        entity_id=defect.pk,
+        from_status=from_status,
+        to_status=to_status,
+    ).exists()
+
+
+@pytest.mark.parametrize(("from_status", "to_status"), ALLOWED_GENERIC_PAIRS)
+def test_allowed_generic_transition_is_accepted_end_to_end(env, from_status, to_status):
+    """Ҳар ҷуфти ИҶОЗАТДОДАШУДАи endpoint-и умумӣ воқеан кор мекунад.
+
+    Тарафи муқобили гашти манъкунӣ: матритсаи «ҳама чиз манъ» ҳам ҳамаи
+    санҷишҳои манъро мегузаронд, вале кори сайтро мебаст.
+    """
+    defect = _defect_in_status(env, from_status)
+    response = env.client.post(
+        f"{URL}{defect.pk}/status/",
+        {
+            "to_status": to_status,
+            "reason": "сабаби гузариш",
+            "expected_version": defect.row_version,
+        },
+        format="json",
+    )
+    assert response.status_code == 200, (from_status, to_status, response.content)
+    assert response.json()["status"] == to_status
+
+    defect.refresh_from_db()
+    assert defect.status == to_status
+    assert ConstructionStatusHistory.objects.filter(
+        entity_type=services.ENTITY,
+        entity_id=defect.pk,
+        from_status=from_status,
+        to_status=to_status,
+    ).exists()
 
 
 def test_cancelled_is_terminal(env):
@@ -968,6 +1249,123 @@ def test_archive_of_cancelled_defect_is_allowed(env):
     assert archived.archived_at is not None
 
 
+@pytest.mark.parametrize("closed_status", [S.VERIFIED, S.REJECTED])
+def test_reopen_lifts_the_archive_and_returns_work_to_the_list(env, closed_status):
+    """Бозкушоии нуқси БОЙГОНӢшуда бойгониро мебардорад.
+
+    Бе ин, нуқс ба ҳолати КОРИИ ``reopened`` мегузашт ва ҳамзамон аз ҳамаи
+    рӯйхатҳо нопадид мешуд: кори зинда хомӯшона гум мешавад — маҳз ҳамон
+    фалокате, ки ``_assert_member`` барои таъинот пешгирӣ мекунад.
+    """
+    defect = _to_archived(_defect_in_status(env, closed_status), env.foreman)
+    assert defect.archived_at is not None
+
+    response = env.client.post(
+        f"{URL}{defect.pk}/reopen/",
+        {"reason": "Тарқиш дубора пайдо шуд", "expected_version": defect.row_version},
+        format="json",
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == S.REOPENED
+    assert body["archived_at"] is None
+
+    defect.refresh_from_db()
+    assert defect.archived_at is None
+
+    default_ids = {row["id"] for row in env.client.get(URL).json()["results"]}
+    assert str(defect.pk) in default_ids
+    open_ids = {row["id"] for row in env.client.get(f"{URL}?is_open=true").json()["results"]}
+    assert str(defect.pk) in open_ids
+
+    row = ConstructionStatusHistory.objects.get(
+        entity_type=services.ENTITY, entity_id=defect.pk, to_status=S.REOPENED
+    )
+    assert row.metadata["unarchived"] is True
+
+
+def test_reopen_of_live_defect_does_not_claim_unarchiving(env):
+    """Нуқси ғайрибойгонӣ дар таърих «бойгонӣ бардошта шуд» намегирад."""
+    defect = _to_verified(
+        _defect(env.company, env.project, env.location, env.foreman), env.foreman, env.inspector
+    )
+    services.reopen_defect(
+        defect,
+        expected_version=defect.row_version,
+        actor=env.inspector,
+        reason="Тарқиш дубора пайдо шуд",
+        has_permission=_allow_all,
+    )
+    row = ConstructionStatusHistory.objects.get(
+        entity_type=services.ENTITY, entity_id=defect.pk, to_status=S.REOPENED
+    )
+    assert row.metadata["unarchived"] is False
+
+
+def test_archiving_an_already_archived_defect_is_refused(env):
+    """Бойгонии ТАКРОРӢ санаи воқеии бастани нуқсро аз нав менависад — манъ аст.
+
+    Маҳз ҳамин сана дар акти таҳвил ва дар баҳси кафолат истифода мешавад.
+    """
+    defect = _to_archived(
+        _to_verified(
+            _defect(env.company, env.project, env.location, env.foreman),
+            env.foreman,
+            env.inspector,
+        ),
+        env.foreman,
+    )
+    first_archived_at = defect.archived_at
+    version_before = defect.row_version
+
+    response = env.client.post(
+        f"{URL}{defect.pk}/archive/",
+        {"expected_version": version_before},
+        format="json",
+    )
+    assert response.status_code == 409
+    body = _error(response)
+    assert body["details"]["reason"] == "already_archived"
+
+    defect.refresh_from_db()
+    assert defect.archived_at == first_archived_at
+    assert defect.row_version == version_before
+
+
+def test_reopened_defect_can_be_archived_again_with_a_fresh_date(env):
+    """Пас аз бозкушоӣ ва бастани нав бойгонӣ боз кор мекунад.
+
+    Ҳимояи такрор набояд ба «як бор бойгонӣ — то абад» табдил ёбад.
+    """
+    defect = _to_archived(
+        _to_verified(
+            _defect(env.company, env.project, env.location, env.foreman),
+            env.foreman,
+            env.inspector,
+        ),
+        env.foreman,
+    )
+    first_archived_at = defect.archived_at
+    defect, _history = services.reopen_defect(
+        defect,
+        expected_version=defect.row_version,
+        actor=env.inspector,
+        reason="Тарқиш дубора пайдо шуд",
+        has_permission=_allow_all,
+    )
+    defect = _to_resolved(defect, env.foreman)
+    defect, _verification = services.verify_defect(
+        defect,
+        expected_version=defect.row_version,
+        actor=env.inspector,
+        passed=True,
+        has_permission=_allow_all,
+    )
+    defect = _to_archived(defect, env.foreman)
+    assert defect.archived_at is not None
+    assert defect.archived_at != first_archived_at
+
+
 # =============================================================================
 # 10. Огоҳиномаи нуқси критикӣ
 # =============================================================================
@@ -1236,6 +1634,85 @@ def test_evidence_complete_marks_file_ready(env):
     )
     assert response.status_code == 200
     assert response.json()["file_status"] == "ready"
+
+
+def _post_evidence(env, defect, *, kind=DefectEvidence.Kind.AFTER):
+    return env.client.post(
+        f"{URL}{defect.pk}/evidence/",
+        {
+            "kind": kind,
+            "filename": "after.jpg",
+            "content_type": "image/jpeg",
+            "size": 4096,
+        },
+        format="json",
+    )
+
+
+@pytest.mark.parametrize("closed_status", [S.VERIFIED, S.REJECTED, S.CANCELLED])
+def test_evidence_cannot_be_added_to_a_closed_defect(env, closed_status):
+    """Далел бо бастани нуқс ЯХ мекунад.
+
+    Далел ҳуҷҷати МОДДИИ кор аст: илова кардани сурати «баъд» ба нуқси
+    қабулшуда/радшуда/бекоршуда маънои тағйир додани далели акти таҳвил пас аз
+    имзо шуданашро дошт.
+    """
+    defect = _defect_in_status(env, closed_status)
+    response = _post_evidence(env, defect)
+    assert response.status_code == 422
+    body = _error(response)
+    assert body["code"] == "business_rule_violation"
+    assert body["details"]["reason"] == "defect_closed"
+    assert body["details"]["status"] == closed_status
+    # Файл ҳатто presign ҳам нашудааст — вагарна дар анбор партов мемонд.
+    assert DefectEvidence.objects.filter(defect=defect).count() == 0
+
+
+def test_evidence_cannot_be_added_to_an_archived_defect(env):
+    """Нуқси бойгонӣшуда сабти МӮҲРШУДА аст."""
+    defect = _to_archived(_defect_in_status(env, S.VERIFIED), env.foreman)
+    response = _post_evidence(env, defect)
+    assert response.status_code == 422
+    assert _error(response)["details"]["reason"] == "defect_archived"
+    assert DefectEvidence.objects.filter(defect=defect).count() == 0
+
+
+def test_comment_cannot_be_added_to_an_archived_defect(env):
+    """Ба сабти мӯҳршуда шарҳ ҳам илова намешавад."""
+    defect = _to_archived(_defect_in_status(env, S.VERIFIED), env.foreman)
+    # Шарҳи ҳангоми ``resolve`` навишташуда аллакай ҳаст — маҳз ҳамин рақам
+    # набояд тағйир ёбад, вагарна санҷиш «сифр» -и тасодуфиро месанҷид.
+    before = DefectComment.objects.filter(defect=defect).count()
+    response = env.client.post(
+        f"{URL}{defect.pk}/comments/",
+        {"body": "Пас аз имзои акт навишта шуд"},
+        format="json",
+    )
+    assert response.status_code == 422
+    body = _error(response)
+    assert body["code"] == "business_rule_violation"
+    assert body["details"]["reason"] == "defect_archived"
+    assert DefectComment.objects.filter(defect=defect).count() == before
+    assert not DefectComment.objects.filter(
+        defect=defect, body="Пас аз имзои акт навишта шуд"
+    ).exists()
+
+
+def test_comment_on_a_closed_but_not_archived_defect_is_deliberately_allowed(env):
+    """Марзи ҚАСДӢ: то лаҳзаи бойгонӣ муҳокима кушода мемонад.
+
+    Худи қарори бастан аксар вақт муҳокима талаб мекунад ва ``reason``-и
+    бозкушоӣ маҳз ба ҳамон муҳокима такя мекунад. Бастани шарҳ дар ин лаҳза
+    одамонро маҷбур мекард, ки нуқсро танҳо барои як ҷумла аз нав кушоянд.
+    """
+    defect = _defect_in_status(env, S.CANCELLED)
+    response = env.client.post(
+        f"{URL}{defect.pk}/comments/",
+        {"body": "Бо муштарӣ мувофиқа шуд"},
+        format="json",
+    )
+    assert response.status_code == 201
+    assert DefectComment.objects.filter(defect=defect).count() == 1
 
 
 # =============================================================================

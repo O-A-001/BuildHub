@@ -1,12 +1,12 @@
 """Phase 5.5 — пешрафт, ченкунӣ, далел ва ҷамъбаст (rollup).
 
-**Дар бораи ``ROOT_URLCONF``.** ``apps/construction/urls.py`` файли МУШТАРАКИ
-оркестратор аст ва аз ҷониби ин агент таҳрир намешавад. Router ин ҷо МАҲЗ бо
-ҳамон префикс (``/api/v1/construction/``) ва ҳамон номҳо сохта мешавад, ки
-оркестратор сабт хоҳад кард, бинобар ин пас аз васл ҳеҷ URL ва ҳеҷ тест тағйир
-намеёбад — тестҳо аллакай ҳамон роҳҳои воқеиро мезананд. ``config.urls`` низ
-дохил мешавад: ҳалли tenant, middleware ва коркарди хато қисми ҳамон кафолатанд
-ва тести «нисфи стек» арзиш надошт.
+**Дар бораи ``ROOT_URLCONF``.** Ин файл URLconf-и ХУСУСИ худро НАМЕСОЗАД.
+Ҳамаи роҳҳо аз ``ROOT_URLCONF``-и ВОҚЕИИ барнома (``config.urls`` →
+``apps.common.api.urls_v1`` → ``apps.construction.urls``) бо ``reverse``
+гирифта мешаванд. Сабаб: URLconf-и маҳаллӣ роҳи воқеиро иваз мекард ва тестҳо
+сабз мемонданд, ҳатто вақте ки endpoint дар production меафтод (маҳз ҳамин
+дар домени WBS рӯй дод). ``reverse`` бо ``basename``-и router кор мекунад —
+агар роҳе ном иваз кунад ё нест шавад, ин файл ФАВРАН сурх мешавад.
 
 Ҳар тест ЯК кафолати мушаххасро мустаҳкам мекунад: ҷудокунии tenant, иҷозат,
 version-и кӯҳна, матритсаи гузариш, леджери бозгардонӣ, идемпотентӣ, ҳисоби
@@ -16,17 +16,17 @@ version-и кӯҳна, матритсаи гузариш, леджери боз�
 from __future__ import annotations
 
 import datetime as dt
+import re
 import uuid
 from decimal import Decimal
 
 import pytest
-from django.test import override_settings
-from django.urls import include, path
+from django.urls import reverse
 from django.utils import timezone
-from rest_framework.routers import DefaultRouter
 
 from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
+from apps.construction import models_progress
 from apps.construction import services_progress as services
 from apps.construction import services_rollup as rollup
 from apps.construction.models import (
@@ -45,44 +45,60 @@ from apps.construction.models_progress import (
     ProgressStatus,
     ProgressUpdate,
 )
-from apps.construction.views_progress import (
-    ProgressEvidenceViewSet,
-    ProgressMeasurementViewSet,
-    ProgressUpdateViewSet,
-    ProjectProgressViewSet,
-)
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
 from apps.properties.models import Building
-from config.urls import urlpatterns as project_urlpatterns
 
 pytestmark = pytest.mark.django_db
 
-# --- URLconf-и тестӣ (ниг. docstring-и модул) --------------------------------
-_router = DefaultRouter()
-_router.register("progress-updates", ProgressUpdateViewSet, basename="construction-progress-update")
-_router.register("measurements", ProgressMeasurementViewSet, basename="construction-measurement")
-_router.register(
-    "progress-evidence", ProgressEvidenceViewSet, basename="construction-progress-evidence"
-)
-_router.register("projects", ProjectProgressViewSet, basename="construction-project-progress")
+# --- Роҳҳо аз URLconf-и ВОҚЕӢ (ниг. docstring-и модул) ------------------------
+#
+# Ҳеҷ роҳ дастӣ навишта намешавад: ҳама аз ``reverse`` бо ҳамон ``basename``-е
+# меоянд, ки ``apps/construction/urls.py`` сабт кардааст. Агар префикс ё номи
+# action иваз шавад, ин ҷо ``NoReverseMatch`` мебарояд — на «сабзи бардурӯғ».
 
-urlpatterns = [
-    path("api/v1/construction/", include(_router.urls)),
-    *project_urlpatterns,
-]
 
-progress_urls = override_settings(ROOT_URLCONF=__name__)
+def UPDATES() -> str:
+    """``/api/v1/construction/progress-updates/``"""
+    return reverse("construction-progress-update-list")
 
-UPDATES = "/api/v1/construction/progress-updates/"
-MEASUREMENTS = "/api/v1/construction/measurements/"
-EVIDENCE = "/api/v1/construction/progress-evidence/"
+
+def UPDATE(pk, action: str | None = None) -> str:
+    """Сатри алоҳидаи эълон ё action-и он (``submit``/``approve``/…)."""
+    name = "construction-progress-update-" + (action or "detail")
+    return reverse(name, args=[pk])
+
+
+def MEASUREMENTS() -> str:
+    """``/api/v1/construction/measurements/``"""
+    return reverse("construction-measurement-list")
+
+
+def MEASUREMENT(pk, action: str | None = None) -> str:
+    name = "construction-measurement-" + (action or "detail")
+    return reverse(name, args=[pk])
+
+
+def EVIDENCE() -> str:
+    """``/api/v1/construction/progress-evidence/``"""
+    return reverse("construction-progress-evidence-list")
+
+
+def EVIDENCE_ITEM(pk, action: str | None = None) -> str:
+    name = "construction-progress-evidence-" + (action or "detail")
+    return reverse(name, args=[pk])
 
 
 def PROJECT_PROGRESS(project_id) -> str:
-    return f"/api/v1/construction/projects/{project_id}/progress/"
+    """Роҳи лоиҳа-scoped, ки дар ``urls.py`` бо ``path()`` васл шудааст."""
+    return reverse("construction-project-progress", args=[project_id])
+
+
+def PROJECT_SNAPSHOTS(project_id) -> str:
+    """GET → ``snapshots``, POST → ``capture_snapshot`` (ҳамон як роҳ)."""
+    return reverse("construction-project-progress-snapshots", args=[project_id])
 
 
 #: Callable-и иҷозат барои даъватҳои мустақими service дар тестҳо.
@@ -260,7 +276,6 @@ def world(make_company, make_user):
 # =============================================================================
 # 1. Ҷудокунии tenant
 # =============================================================================
-@progress_urls
 @pytest.mark.isolation
 def test_foreign_progress_update_returns_404(world, make_company, auth_client, make_user):
     other_company, other_owner, _ = make_company("Other", slug=f"other-{uuid.uuid4().hex[:8]}")
@@ -269,10 +284,9 @@ def test_foreign_progress_update_returns_404(world, make_company, auth_client, m
     foreign = _declare(other_company, other_project, other_node, "40", other_owner)
 
     client = auth_client(world["owner"], world["company"])
-    assert client.get(f"{UPDATES}{foreign.pk}/").status_code == 404
+    assert client.get(UPDATE(foreign.pk)).status_code == 404
 
 
-@progress_urls
 @pytest.mark.isolation
 def test_foreign_measurement_returns_404(world, make_company, auth_client):
     other_company, other_owner, _ = make_company("Other", slug=f"other-{uuid.uuid4().hex[:8]}")
@@ -283,17 +297,15 @@ def test_foreign_measurement_returns_404(world, make_company, auth_client):
     )
 
     client = auth_client(world["owner"], world["company"])
-    assert client.get(f"{MEASUREMENTS}{foreign.pk}/").status_code == 404
+    assert client.get(MEASUREMENT(foreign.pk)).status_code == 404
 
 
-@progress_urls
 @pytest.mark.isolation
 def test_random_uuid_returns_404(world, auth_client):
     client = auth_client(world["owner"], world["company"])
-    assert client.get(f"{UPDATES}{uuid.uuid4()}/").status_code == 404
+    assert client.get(UPDATE(uuid.uuid4())).status_code == 404
 
 
-@progress_urls
 @pytest.mark.isolation
 def test_list_never_shows_other_tenant_rows(world, make_company, auth_client):
     other_company, other_owner, _ = make_company("Other", slug=f"other-{uuid.uuid4().hex[:8]}")
@@ -303,12 +315,11 @@ def test_list_never_shows_other_tenant_rows(world, make_company, auth_client):
     _declare(world["company"], world["project"], world["t1"], "10", world["owner"])
 
     client = auth_client(world["owner"], world["company"])
-    body = client.get(UPDATES).json()
+    body = client.get(UPDATES()).json()
     percents = {item["percent"] for item in body["results"]}
     assert percents == {"10.00"}
 
 
-@progress_urls
 @pytest.mark.isolation
 def test_create_with_cross_tenant_node_is_rejected(world, make_company, auth_client):
     other_company, _owner, _ = make_company("Other", slug=f"other-{uuid.uuid4().hex[:8]}")
@@ -316,7 +327,9 @@ def test_create_with_cross_tenant_node_is_rejected(world, make_company, auth_cli
     other_node = _node(other_company, other_project, "X4")
 
     client = auth_client(world["owner"], world["company"])
-    resp = client.post(UPDATES, {"wbs_node": str(other_node.pk), "percent": "10.00"}, format="json")
+    resp = client.post(
+        UPDATES(), {"wbs_node": str(other_node.pk), "percent": "10.00"}, format="json"
+    )
     # Гиреҳи tenant-и дигар умуман дар queryset нест — маълумоти он ошкор
     # намешавад, дархост дар қабати санҷиш меафтад.
     assert resp.status_code == 400
@@ -355,23 +368,20 @@ def test_location_from_another_project_is_invalid(world):
 # =============================================================================
 # 2. Иҷозатҳо
 # =============================================================================
-@progress_urls
 @pytest.mark.security
 def test_view_only_role_cannot_create_update(world, auth_client):
     client = auth_client(world["viewer"], world["company"])
-    resp = client.post(UPDATES, {"wbs_node": str(world["t1"].pk), "percent": "5"}, format="json")
+    resp = client.post(UPDATES(), {"wbs_node": str(world["t1"].pk), "percent": "5"}, format="json")
     assert resp.status_code == 403
     assert resp.json()["error"]["details"]["required_permission"] == "construction.manage"
 
 
-@progress_urls
 @pytest.mark.security
 def test_view_only_role_can_list(world, auth_client):
     client = auth_client(world["viewer"], world["company"])
-    assert client.get(UPDATES).status_code == 200
+    assert client.get(UPDATES()).status_code == 200
 
 
-@progress_urls
 @pytest.mark.security
 def test_manage_role_cannot_approve(world, auth_client):
     row = _declare(
@@ -386,7 +396,7 @@ def test_manage_role_cannot_approve(world, auth_client):
     )
     client = auth_client(world["engineer"], world["company"])
     resp = client.post(
-        f"{UPDATES}{row.pk}/approve/", {"expected_version": row.row_version}, format="json"
+        UPDATE(row.pk, "approve"), {"expected_version": row.row_version}, format="json"
     )
     assert resp.status_code == 403
     assert resp.json()["error"]["details"]["required_permission"] == "construction.approve"
@@ -432,31 +442,29 @@ def test_reverse_requires_approve_permission(world):
 # =============================================================================
 # 3. Optimistic locking
 # =============================================================================
-@progress_urls
 def test_stale_version_on_approve_returns_409(world, auth_client):
     row = _declare(
         world["company"], world["project"], world["t1"], "30", world["owner"], approve=False
     )
     client = auth_client(world["owner"], world["company"])
     resp = client.post(
-        f"{UPDATES}{row.pk}/submit/", {"expected_version": row.row_version}, format="json"
+        UPDATE(row.pk, "submit"), {"expected_version": row.row_version}, format="json"
     )
     assert resp.status_code == 200
     # Version-и кӯҳна: сатр аллакай бо ``submit`` як қадам пеш рафт.
     stale = client.post(
-        f"{UPDATES}{row.pk}/approve/", {"expected_version": row.row_version}, format="json"
+        UPDATE(row.pk, "approve"), {"expected_version": row.row_version}, format="json"
     )
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "stale_version"
 
 
-@progress_urls
 def test_missing_expected_version_is_rejected(world, auth_client):
     row = _declare(
         world["company"], world["project"], world["t1"], "30", world["owner"], approve=False
     )
     client = auth_client(world["owner"], world["company"])
-    resp = client.post(f"{UPDATES}{row.pk}/submit/", {}, format="json")
+    resp = client.post(UPDATE(row.pk, "submit"), {}, format="json")
     assert resp.status_code == 400
 
 
@@ -493,6 +501,244 @@ def test_stale_version_on_measurement_transition_raises(world):
 # =============================================================================
 # 4. Матритсаи гузариш
 # =============================================================================
+#
+# *** ЧАРО ҶАДВАЛИ ДАСТӢ, НА IMPORT АЗ SERVICE ***
+#
+# Тесте, ки матритсаро аз худи реализатсия мегирад, ҳеҷ чизро санҷида
+# наметавонад: ҳар тағйир — ҳатто тағйири хатогӣ — «дуруст» баромада мемонад.
+# Бинобар ин ҷадвали зерин ДАСТӢ навишта шудааст ва аз ``services_progress``
+# ВОРИД НАМЕШАВАД. Агар касе матритсаи service-ро иваз кунад, ин тест сурх
+# мешавад ва ӯ бояд ҚАСДАН ҳарду ҷойро иваз кунад.
+#
+# Ҷадвал рафтори API-и ОММАВИРО тасвир мекунад
+# (``transition_progress_update`` / ``transition_measurement``), на луғати
+# дохилиро: ``approved → reversed`` дар луғати дохилӣ ҳаст, вале аз ин ду
+# функсия дастрас НЕСТ — бозгардонӣ сатри НАВ месозад ва роҳи ҷудогона дорад
+# (``reverse_*``).
+_ALL_STATUSES: tuple[str, ...] = ("draft", "submitted", "approved", "rejected", "reversed")
+
+_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"submitted", "rejected"},
+    "submitted": {"draft", "approved", "rejected"},
+    "approved": set(),
+    "rejected": {"draft"},
+    "reversed": set(),
+}
+
+#: Ҷуфтҳое, ки БЕ сабаб қабул намешаванд — низ дастӣ.
+_REASON_REQUIRED_PAIRS: set[tuple[str, str]] = {
+    ("draft", "rejected"),
+    ("submitted", "rejected"),
+}
+
+#: Ҳадафҳое, ки иҷозати ҶУДОГОНАИ ``construction.approve`` мехоҳанд — низ дастӣ.
+_APPROVE_ONLY_TARGETS: set[str] = {"approved", "reversed"}
+
+#: Нақшаи бузург, то 25 сатри матритса ҳеҷ гоҳ ба сиёсати over-plan нарасад.
+_MATRIX_PLAN = Decimal("1000000")
+
+
+def _update_in_status(world, status: str) -> ProgressUpdate:
+    """Эълони НАВ дар ҳолати додашуда."""
+    actor = world["owner"]
+    row = services.record_progress_update(
+        company=world["company"],
+        project=world["project"],
+        wbs_node=world["t1"],
+        actor=actor,
+        percent="30",
+    )
+    if status == ProgressStatus.DRAFT:
+        return row
+    if status == ProgressStatus.REJECTED:
+        return services.transition_progress_update(
+            instance=row,
+            to_status=ProgressStatus.REJECTED,
+            expected_version=row.row_version,
+            actor=actor,
+            reason="рад",
+            has_permission=ALLOW,
+        )
+    row = services.transition_progress_update(
+        instance=row,
+        to_status=ProgressStatus.SUBMITTED,
+        expected_version=row.row_version,
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    if status == ProgressStatus.SUBMITTED:
+        return row
+    row = services.transition_progress_update(
+        instance=row,
+        to_status=ProgressStatus.APPROVED,
+        expected_version=row.row_version,
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    if status == ProgressStatus.APPROVED:
+        return row
+    original, _reversal = services.reverse_progress_update(
+        instance=row,
+        expected_version=row.row_version,
+        reason="бозгардонӣ",
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    return original
+
+
+def _measurement_in_status(world, status: str) -> ProgressMeasurement:
+    """Ченкунии НАВ дар ҳолати додашуда."""
+    actor = world["owner"]
+    row, _created = services.record_measurement(
+        company=world["company"],
+        project=world["project"],
+        wbs_node=world["t1"],
+        unit=MeasurementUnit.CUBIC_METER,
+        planned_quantity=_MATRIX_PLAN,
+        completed_quantity=Decimal("1"),
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    if status == ProgressStatus.DRAFT:
+        return row
+    if status == ProgressStatus.REJECTED:
+        return services.transition_measurement(
+            instance=row,
+            to_status=ProgressStatus.REJECTED,
+            expected_version=row.row_version,
+            actor=actor,
+            reason="рад",
+            has_permission=ALLOW,
+        )
+    row = services.transition_measurement(
+        instance=row,
+        to_status=ProgressStatus.SUBMITTED,
+        expected_version=row.row_version,
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    if status == ProgressStatus.SUBMITTED:
+        return row
+    row = services.transition_measurement(
+        instance=row,
+        to_status=ProgressStatus.APPROVED,
+        expected_version=row.row_version,
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    if status == ProgressStatus.APPROVED:
+        return row
+    original, _reversal = services.reverse_measurement(
+        instance=row,
+        expected_version=row.row_version,
+        reason="бозгардонӣ",
+        actor=actor,
+        has_permission=ALLOW,
+    )
+    return original
+
+
+def _matrix_deviations(world, kind: str) -> list[str]:
+    """Ҳар ҷуфти (from, to)-ро бо ҷадвали дастӣ муқоиса мекунад.
+
+    Сабаб ҲАМЕША дода мешавад: вагарна талаби сабаб метавонист набудани худи
+    санҷиши матритсаро пӯшонад (``approved → reversed`` маҳз ҳамин тавр аз назар
+    дур мемонд).
+    """
+    if kind == "update":
+        build, transition = _update_in_status, services.transition_progress_update
+    else:
+        build, transition = _measurement_in_status, services.transition_measurement
+
+    deviations: list[str] = []
+    for from_status in _ALL_STATUSES:
+        for to_status in _ALL_STATUSES:
+            row = build(world, from_status)
+            expected_ok = to_status in _ALLOWED_TRANSITIONS[from_status]
+            try:
+                moved = transition(
+                    instance=row,
+                    to_status=to_status,
+                    expected_version=row.row_version,
+                    actor=world["owner"],
+                    reason="санҷиши матритса",
+                    has_permission=ALLOW,
+                )
+            except err.AppError as exc:
+                if expected_ok:
+                    deviations.append(f"{kind} {from_status}→{to_status}: МАНЪ ({exc.code})")
+                else:
+                    row.refresh_from_db()
+                    if row.status != from_status:
+                        deviations.append(f"{kind} {from_status}→{to_status}: сатр тағйир ёфт")
+                continue
+            if not expected_ok:
+                deviations.append(f"{kind} {from_status}→{to_status}: ИҶОЗАТ дода шуд")
+            elif moved.status != to_status:
+                deviations.append(f"{kind} {from_status}→{to_status}: ба {moved.status} расид")
+    return deviations
+
+
+def test_progress_update_transition_matrix_matches_independent_table(world):
+    """Ҳар ҷуфти берун аз ҷадвали дастӣ бояд МАНЪ бошад."""
+    assert _matrix_deviations(world, "update") == []
+
+
+def test_measurement_transition_matrix_matches_independent_table(world):
+    assert _matrix_deviations(world, "measurement") == []
+
+
+def test_reason_requirement_matches_independent_table(world):
+    """Талаби сабаб маҳз барои ҷуфтҳои ҷадвали дастӣ — на камтар, на бештар."""
+    deviations: list[str] = []
+    for from_status in _ALL_STATUSES:
+        for to_status in sorted(_ALLOWED_TRANSITIONS[from_status]):
+            row = _update_in_status(world, from_status)
+            needs_reason = (from_status, to_status) in _REASON_REQUIRED_PAIRS
+            try:
+                services.transition_progress_update(
+                    instance=row,
+                    to_status=to_status,
+                    expected_version=row.row_version,
+                    actor=world["owner"],
+                    reason="",
+                    has_permission=ALLOW,
+                )
+            except err.ValidationError as exc:
+                if not needs_reason or exc.details.get("field") != "reason":
+                    deviations.append(f"{from_status}→{to_status}: {exc.details}")
+                continue
+            if needs_reason:
+                deviations.append(f"{from_status}→{to_status}: БЕ сабаб гузашт")
+    assert deviations == []
+
+
+def test_extra_permission_matches_independent_table(world):
+    """``construction.approve`` маҳз барои ҳадафҳои ҷадвали дастӣ талаб мешавад."""
+    deviations: list[str] = []
+    for from_status in _ALL_STATUSES:
+        for to_status in sorted(_ALLOWED_TRANSITIONS[from_status]):
+            row = _update_in_status(world, from_status)
+            needs_approve = to_status in _APPROVE_ONLY_TARGETS
+            try:
+                services.transition_progress_update(
+                    instance=row,
+                    to_status=to_status,
+                    expected_version=row.row_version,
+                    actor=world["owner"],
+                    reason="санҷиш",
+                    has_permission=DENY,
+                )
+            except err.PermissionDenied as exc:
+                if not needs_approve:
+                    deviations.append(f"{from_status}→{to_status}: {exc.details}")
+                continue
+            if needs_approve:
+                deviations.append(f"{from_status}→{to_status}: БЕ construction.approve гузашт")
+    assert deviations == []
+
+
 def test_draft_cannot_jump_straight_to_approved(world):
     row = _declare(
         world["company"], world["project"], world["t1"], "30", world["owner"], approve=False
@@ -740,6 +986,128 @@ def test_pending_rows_count_towards_plan_check(world):
         )
 
 
+def test_inflated_plan_cannot_bypass_over_plan_policy(world):
+    """Роҳи гурез: дар сатри НАВ нақшаи калонтар навиштан.
+
+    Пеш аз ислоҳ санҷиш ҷамъро бо нақшаи ҲАМОН дархост муқоиса мекард, бинобар
+    ин корбари дорои танҳо ``construction.manage`` барои гузаштан аз нақша
+    кофӣ буд, ки рақами нақшаро калон нависад — ва ҳамон рақам (нақша аз сатри
+    ОХИРИН гирифта мешавад) нақшаи расмии гиреҳ мешуд.
+    """
+    _measure(
+        world["company"],
+        world["project"],
+        world["t1"],
+        planned="100",
+        completed="80",
+        actor=world["owner"],
+    )
+    with pytest.raises(err.PermissionDenied) as excinfo:
+        services.record_measurement(
+            company=world["company"],
+            project=world["project"],
+            wbs_node=world["t1"],
+            unit=MeasurementUnit.CUBIC_METER,
+            planned_quantity=Decimal("1000"),
+            completed_quantity=Decimal("50"),
+            actor=world["engineer"],
+            has_permission=DENY,
+        )
+    assert excinfo.value.details["reason"] == "plan_change"
+    assert excinfo.value.details["required_permission"] == "construction.approve"
+    assert excinfo.value.details["established_quantity"] == "100.0000"
+    totals = services.ledger_totals(company=world["company"], wbs_node=world["t1"])
+    assert totals == {
+        "approved": Decimal("80.0000"),
+        "pending": Decimal("80.0000"),
+        "planned": Decimal("100.0000"),
+    }
+
+
+def test_plan_cannot_be_wiped_to_zero_without_approve_permission(world):
+    """``planned_quantity=0`` санҷиши over-plan-ро тамоман хомӯш мекард."""
+    _measure(
+        world["company"],
+        world["project"],
+        world["t1"],
+        planned="100",
+        completed="80",
+        actor=world["owner"],
+    )
+    with pytest.raises(err.PermissionDenied) as excinfo:
+        services.record_measurement(
+            company=world["company"],
+            project=world["project"],
+            wbs_node=world["t1"],
+            unit=MeasurementUnit.CUBIC_METER,
+            planned_quantity=Decimal("0"),
+            completed_quantity=Decimal("500"),
+            actor=world["engineer"],
+            has_permission=DENY,
+        )
+    assert excinfo.value.details["reason"] == "plan_change"
+
+
+def test_plan_change_with_approve_permission_is_recorded(world):
+    """Ивази нақша иҷозат дорад, вале ҳатман ИЗ мегузорад."""
+    _measure(
+        world["company"],
+        world["project"],
+        world["t1"],
+        planned="100",
+        completed="80",
+        actor=world["owner"],
+    )
+    row, created = services.record_measurement(
+        company=world["company"],
+        project=world["project"],
+        wbs_node=world["t1"],
+        unit=MeasurementUnit.CUBIC_METER,
+        planned_quantity=Decimal("1000"),
+        completed_quantity=Decimal("50"),
+        actor=world["owner"],
+        has_permission=ALLOW,
+    )
+    assert created is True
+    history = ConstructionStatusHistory.objects.get(
+        entity_type=services.ENTITY_MEASUREMENT, entity_id=row.pk
+    )
+    assert history.metadata["planned_quantity_changed"] == {
+        "from": "100.0000",
+        "to": "1000.0000",
+    }
+    assert AuditEvent.objects.filter(
+        entity_type=services.ENTITY_MEASUREMENT,
+        entity_id=str(row.pk),
+        action="progress_measurement.plan_changed",
+    ).exists()
+
+
+def test_repeating_the_established_plan_is_not_a_plan_change(world):
+    """Дастгоҳи майдон ҳамон нақшаро такрор мефиристад — ин ҳодиса нест."""
+    _measure(
+        world["company"],
+        world["project"],
+        world["t1"],
+        planned="100",
+        completed="10",
+        actor=world["owner"],
+    )
+    row, created = services.record_measurement(
+        company=world["company"],
+        project=world["project"],
+        wbs_node=world["t1"],
+        unit=MeasurementUnit.CUBIC_METER,
+        planned_quantity=Decimal("100.0000"),
+        completed_quantity=Decimal("20"),
+        actor=world["engineer"],
+        has_permission=DENY,
+    )
+    assert created is True
+    assert row.cumulative == Decimal("30.0000")
+    assert not AuditEvent.objects.filter(action="progress_measurement.plan_changed").exists()
+
+
 def test_quantities_are_stored_as_decimal(world):
     row = _measure(
         world["company"],
@@ -871,7 +1239,54 @@ def test_same_key_on_another_node_is_a_separate_measurement(world):
     assert ProgressMeasurement.objects.filter(idempotency_key="shared-key").count() == 2
 
 
-@progress_urls
+def test_concurrent_duplicate_key_returns_existing_row(world, monkeypatch):
+    """Такрори ҲАМЗАМОН набояд 500 диҳад.
+
+    Пеш аз ислоҳ ҷустуҷӯи сатри мавҷуда БЕРУН аз transaction буд: ду такрори
+    ҳамзамон ҳарду аз пеш-санҷиш мегузаштанд ва дуюмаш ба
+    ``uq_progress_meas_idem_key`` бархӯрда ``IntegrityError``-и коркарднашуда
+    медод. Ин ҷо сатри ҷуфт МАҲЗ пас аз пеш-санҷиш (дар ``ledger_totals``)
+    пайдо мешавад — ҳамон тартиби воқеии мусобиқа, вале детерминистӣ.
+    """
+    real_totals = services.ledger_totals
+    state = {"injected": False}
+
+    def _inject_then_totals(*, company, wbs_node):
+        if not state["injected"]:
+            state["injected"] = True
+            ProgressMeasurement.objects.create(
+                company=world["company"],
+                project=world["project"],
+                wbs_node=world["t1"],
+                unit=MeasurementUnit.CUBIC_METER,
+                planned_quantity=Decimal("100.0000"),
+                completed_quantity=Decimal("20.0000"),
+                previous_quantity=Decimal("0.0000"),
+                increment=Decimal("20.0000"),
+                cumulative=Decimal("20.0000"),
+                status=ProgressStatus.DRAFT,
+                measured_at=timezone.now(),
+                idempotency_key="race-1",
+            )
+        return real_totals(company=company, wbs_node=wbs_node)
+
+    monkeypatch.setattr(services, "ledger_totals", _inject_then_totals)
+    row, created = services.record_measurement(
+        company=world["company"],
+        project=world["project"],
+        wbs_node=world["t1"],
+        unit=MeasurementUnit.CUBIC_METER,
+        planned_quantity=Decimal("100"),
+        completed_quantity=Decimal("20"),
+        actor=world["owner"],
+        idempotency_key="race-1",
+        has_permission=ALLOW,
+    )
+    assert created is False
+    assert row.idempotency_key == "race-1"
+    assert ProgressMeasurement.objects.filter(idempotency_key="race-1").count() == 1
+
+
 def test_idempotent_repeat_over_api_returns_200(world, auth_client):
     client = auth_client(world["owner"], world["company"])
     payload = {
@@ -881,8 +1296,8 @@ def test_idempotent_repeat_over_api_returns_200(world, auth_client):
         "completed_quantity": "15.0000",
         "idempotency_key": "abc-1",
     }
-    first = client.post(MEASUREMENTS, payload, format="json")
-    second = client.post(MEASUREMENTS, payload, format="json")
+    first = client.post(MEASUREMENTS(), payload, format="json")
+    second = client.post(MEASUREMENTS(), payload, format="json")
     assert first.status_code == 201
     assert second.status_code == 200
     assert first.json()["id"] == second.json()["id"]
@@ -914,7 +1329,6 @@ def test_approved_update_cannot_be_edited(world):
     assert excinfo.value.details["reason"] == "immutable_status"
 
 
-@progress_urls
 def test_measurement_api_has_no_patch(world, auth_client):
     row = _measure(
         world["company"],
@@ -926,7 +1340,7 @@ def test_measurement_api_has_no_patch(world, auth_client):
         approve=False,
     )
     client = auth_client(world["owner"], world["company"])
-    resp = client.patch(f"{MEASUREMENTS}{row.pk}/", {"note": "x"}, format="json")
+    resp = client.patch(MEASUREMENT(row.pk), {"note": "x"}, format="json")
     assert resp.status_code == 405
 
 
@@ -1039,7 +1453,6 @@ def test_reversal_writes_history_for_both_rows(world):
     ).exists()
 
 
-@progress_urls
 def test_reverse_endpoint_returns_both_rows(world, auth_client):
     row = _measure(
         world["company"],
@@ -1051,7 +1464,7 @@ def test_reverse_endpoint_returns_both_rows(world, auth_client):
     )
     client = auth_client(world["owner"], world["company"])
     resp = client.post(
-        f"{MEASUREMENTS}{row.pk}/reverse/",
+        MEASUREMENT(row.pk, "reverse"),
         {"expected_version": row.row_version, "reason": "ислоҳи ҳисоб"},
         format="json",
     )
@@ -1322,7 +1735,6 @@ def test_forecast_is_none_when_velocity_is_meaningless(world):
 # =============================================================================
 # 10. API-и ҳисоботи лоиҳа
 # =============================================================================
-@progress_urls
 def test_project_progress_endpoint_returns_tree_and_variance(world, auth_client):
     _declare(world["company"], world["project"], world["t1"], "100", world["owner"])
     client = auth_client(world["owner"], world["company"])
@@ -1335,7 +1747,6 @@ def test_project_progress_endpoint_returns_tree_and_variance(world, auth_client)
     assert "schedule_delay_days" in body and "at_risk" in body
 
 
-@progress_urls
 @pytest.mark.isolation
 def test_project_progress_of_other_tenant_is_404(world, make_company, auth_client):
     other_company, _owner, _ = make_company("Other", slug=f"other-{uuid.uuid4().hex[:8]}")
@@ -1344,7 +1755,6 @@ def test_project_progress_of_other_tenant_is_404(world, make_company, auth_clien
     assert client.get(PROJECT_PROGRESS(other_project.pk)).status_code == 404
 
 
-@progress_urls
 def test_project_progress_rejects_bad_as_of(world, auth_client):
     client = auth_client(world["owner"], world["company"])
     resp = client.get(f"{PROJECT_PROGRESS(world['project'].pk)}?as_of=05-01-2026")
@@ -1352,7 +1762,6 @@ def test_project_progress_rejects_bad_as_of(world, auth_client):
     assert resp.json()["error"]["details"]["field"] == "as_of"
 
 
-@progress_urls
 @pytest.mark.security
 def test_project_progress_needs_view_permission(world, make_user, auth_client):
     outsider = make_user(f"out-{uuid.uuid4().hex[:8]}@example.com")
@@ -1361,6 +1770,47 @@ def test_project_progress_needs_view_permission(world, make_user, auth_client):
     resp = client.get(PROJECT_PROGRESS(world["project"].pk))
     assert resp.status_code == 403
     assert resp.json()["error"]["details"]["required_permission"] == "construction.view"
+
+
+def test_project_snapshots_endpoint_lists_and_captures(world, auth_client):
+    """Роҳи дуюми лоиҳа-scoped — ҳамон синфи камбудӣ, ҳеҷ тест онро намезад.
+
+    ``projects/<uuid:project_id>/progress/snapshots/`` ду action-и ҷудогонаро
+    васл мекунад (``snapshots`` барои GET, ``capture_snapshot`` барои POST).
+    Ҳарду низ kwarg-и ``project_id`` мегиранд ва мисли ``progress`` дар
+    production 500 медоданд, вале ягон тест ба ин роҳ намерасид.
+    """
+    _declare(world["company"], world["project"], world["t1"], "100", world["owner"])
+    client = auth_client(world["owner"], world["company"])
+
+    empty = client.get(PROJECT_SNAPSHOTS(world["project"].pk))
+    assert empty.status_code == 200
+    assert empty.json() == []
+
+    captured = client.post(PROJECT_SNAPSHOTS(world["project"].pk), {}, format="json")
+    assert captured.status_code == 201
+
+    listed = client.get(PROJECT_SNAPSHOTS(world["project"].pk))
+    assert listed.status_code == 200
+    assert [item["actual_progress"] for item in listed.json()] == ["25.00"]
+
+
+@pytest.mark.isolation
+def test_project_snapshots_of_other_tenant_is_404(world, make_company, auth_client):
+    other_company, _owner, _ = make_company("Other", slug=f"other-{uuid.uuid4().hex[:8]}")
+    other_project = _project(other_company)
+    client = auth_client(world["owner"], world["company"])
+    assert client.get(PROJECT_SNAPSHOTS(other_project.pk)).status_code == 404
+
+
+@pytest.mark.security
+def test_capture_snapshot_needs_manage_permission(world, auth_client):
+    """GET иҷозати ``view`` дорад, вале POST бояд ``construction.manage`` талаб кунад."""
+    client = auth_client(world["viewer"], world["company"])
+    assert client.get(PROJECT_SNAPSHOTS(world["project"].pk)).status_code == 200
+    resp = client.post(PROJECT_SNAPSHOTS(world["project"].pk), {}, format="json")
+    assert resp.status_code == 403
+    assert resp.json()["error"]["details"]["required_permission"] == "construction.manage"
 
 
 # =============================================================================
@@ -1497,7 +1947,6 @@ def test_evidence_filename_is_sanitized(world):
     assert evidence.file.original_filename == "passwd.jpg"
 
 
-@progress_urls
 def test_evidence_api_flow_upload_complete_download(world, auth_client):
     """Ҳамон ҷараён, вале аз болои HTTP — то виҷет ва иҷозат ҳам санҷида шаванд."""
     row = _declare(
@@ -1505,7 +1954,7 @@ def test_evidence_api_flow_upload_complete_download(world, auth_client):
     )
     client = auth_client(world["owner"], world["company"])
     created = client.post(
-        EVIDENCE,
+        EVIDENCE(),
         {
             "progress_update": str(row.pk),
             "kind": ProgressEvidence.Kind.PHOTO,
@@ -1523,19 +1972,18 @@ def test_evidence_api_flow_upload_complete_download(world, auth_client):
 
     evidence_id = body["evidence"]["id"]
     completed = client.post(
-        f"{EVIDENCE}{evidence_id}/complete/",
+        EVIDENCE_ITEM(evidence_id, "complete"),
         {"expected_version": body["evidence"]["row_version"]},
         format="json",
     )
     assert completed.status_code == 200
     assert completed.json()["file_status"] == FileObject.Status.READY
 
-    download = client.get(f"{EVIDENCE}{evidence_id}/download/")
+    download = client.get(EVIDENCE_ITEM(evidence_id, "download"))
     assert download.status_code == 200
     assert download.json()["expires_in"] > 0
 
 
-@progress_urls
 @pytest.mark.security
 def test_evidence_upload_needs_manage_permission(world, auth_client):
     row = _declare(
@@ -1543,7 +1991,7 @@ def test_evidence_upload_needs_manage_permission(world, auth_client):
     )
     client = auth_client(world["viewer"], world["company"])
     resp = client.post(
-        EVIDENCE,
+        EVIDENCE(),
         {
             "progress_update": str(row.pk),
             "filename": "a.jpg",
@@ -1639,11 +2087,93 @@ def test_creation_and_approval_are_audited(world):
     assert {"progress_update.created", "progress_update.approved"} <= actions
 
 
-@progress_urls
+def test_reject_endpoint_of_update_accepts_documented_payload(world, auth_client):
+    """``reject/`` маҳз ``expected_version`` + ``reason`` мехоҳад.
+
+    Пеш аз ислоҳ view serializer-и умумии гузаришро мегирифт, ки дар он
+    ``to_status`` майдони ҲАТМӢ буд, вале худи view онро мепартофт ва ҳамеша
+    ``rejected`` мефиристод — яъне маҳз ҳамон payload-е, ки дар ҳуҷҷат навишта
+    шудааст, 400 мегирифт. Ҳеҷ тест ин роҳро намезад: ҳамаи тестҳои рад танҳо
+    қабати service-ро мезаданд.
+    """
+    row = _declare(
+        world["company"], world["project"], world["t1"], "30", world["owner"], approve=False
+    )
+    client = auth_client(world["owner"], world["company"])
+    submitted = client.post(
+        UPDATE(row.pk, "submit"), {"expected_version": row.row_version}, format="json"
+    )
+    assert submitted.status_code == 200
+    rejected = client.post(
+        UPDATE(row.pk, "reject"),
+        {"expected_version": submitted.json()["row_version"], "reason": "аксҳо нестанд"},
+        format="json",
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == ProgressStatus.REJECTED
+    approval = ProgressApproval.objects.get(progress_update=row)
+    assert approval.decision == ProgressStatus.REJECTED
+    assert approval.note == "аксҳо нестанд"
+
+
+def test_reject_endpoint_of_measurement_accepts_documented_payload(world, auth_client):
+    row = _measure(
+        world["company"],
+        world["project"],
+        world["t1"],
+        planned="100",
+        completed="20",
+        actor=world["owner"],
+        approve=False,
+    )
+    client = auth_client(world["owner"], world["company"])
+    submitted = client.post(
+        MEASUREMENT(row.pk, "submit"), {"expected_version": row.row_version}, format="json"
+    )
+    assert submitted.status_code == 200
+    rejected = client.post(
+        MEASUREMENT(row.pk, "reject"),
+        {"expected_version": submitted.json()["row_version"], "reason": "ҳаҷм тасдиқ нашуд"},
+        format="json",
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == ProgressStatus.REJECTED
+
+
+def test_reject_endpoint_without_reason_fails_on_the_domain_rule(world, auth_client):
+    """Рад бе сабаб бояд аз ҚОИДАИ ДОМЕН афтад, на аз майдони гумшудаи serializer.
+
+    Фарқ дар шакли ``details`` дида мешавад: хатои домен луғат аст
+    (``{"field": "reason", "from": …, "to": …}``), хатои serializer бошад массив.
+    """
+    row = _declare(
+        world["company"], world["project"], world["t1"], "30", world["owner"], approve=False
+    )
+    client = auth_client(world["owner"], world["company"])
+    resp = client.post(
+        UPDATE(row.pk, "reject"), {"expected_version": row.row_version}, format="json"
+    )
+    assert resp.status_code == 400
+    details = resp.json()["error"]["details"]
+    assert details == {
+        "field": "reason",
+        "from": ProgressStatus.DRAFT,
+        "to": ProgressStatus.REJECTED,
+    }
+    assert ProgressUpdate.objects.get(pk=row.pk).status == ProgressStatus.DRAFT
+
+
+def test_module_docstrings_reference_existing_rollup_functions():
+    """Истиноди ``services_rollup.X`` дар docstring бояд воқеан вуҷуд дошта бошад."""
+    names = set(re.findall(r"services_rollup\.([A-Za-z_][A-Za-z0-9_]*)", models_progress.__doc__))
+    assert names
+    assert sorted(name for name in names if not hasattr(rollup, name)) == []
+
+
 def test_full_api_flow_from_draft_to_approved(world, auth_client):
     client = auth_client(world["owner"], world["company"])
     created = client.post(
-        UPDATES,
+        UPDATES(),
         {"wbs_node": str(world["t1"].pk), "percent": "45.00", "note": "девор"},
         format="json",
     )
@@ -1651,12 +2181,10 @@ def test_full_api_flow_from_draft_to_approved(world, auth_client):
     row_id = created.json()["id"]
     version = created.json()["row_version"]
 
-    submitted = client.post(
-        f"{UPDATES}{row_id}/submit/", {"expected_version": version}, format="json"
-    )
+    submitted = client.post(UPDATE(row_id, "submit"), {"expected_version": version}, format="json")
     assert submitted.status_code == 200
     approved = client.post(
-        f"{UPDATES}{row_id}/approve/",
+        UPDATE(row_id, "approve"),
         {"expected_version": submitted.json()["row_version"]},
         format="json",
     )

@@ -1,26 +1,28 @@
 """Phase 5.3 — вазифаҳои сохтмон: матритса, рӯйхати санҷиш, вобастагӣ, амният.
 
-*** ЧАРО ИН ФАЙЛ URLconf-и ХУДРО ДОРАД ***
+*** ЧАРО ИН ФАЙЛ URLconf-и ХУДРО НАДОРАД ***
 
-``apps/construction/urls.py`` дар ин фаза файли МУШТАРАК аст (ҳашт агент
-ҳамзамон кор мекунанд) ва аз ҷониби ин агент таҳрир намешавад — сабти
-router ба оркестратор тааллуқ дорад. То он васл, тестҳо ҳамин модулро ҳамчун
-``ROOT_URLCONF`` истифода мебаранд ва роҳҳоро МАҲЗ дар ҳамон префикс
-(``/api/v1/construction/``) mount мекунанд, ки ``apps/common/api/urls_v1.py``
-истифода мебарад. Пас аз васл шудани router ҳеҷ URL ва ҳеҷ тест тағйир
-намеёбад — тестҳо ҳозир ҳам ҳамон роҳҳои ВОҚЕИРО мезананд.
+Пештар ин файл бо маркери бекоркунии URLconf router-и ХУДРО эълон мекард.
+Натиҷа маълум буд: тестҳо роҳҳои сунъии ХУДРО месанҷиданд, на роҳҳои ВОҚЕИИ
+production. Маҳз ҳамин сӯрохӣ дар домени WBS 72 тести сабзро паҳлӯи endpoint-и
+500-диҳанда нигоҳ дошт ва дар Phase 4.5 камбудиро то браузер бурд.
 
-``config.urls`` низ дохил мешавад: гейти иҷозат аз ҳалли tenant, middleware ва
-коркарди хато вобаста аст ва тести «нисфи стек» арзиш надошт.
+Ҳоло ҳеҷ URLconf-и маҳаллӣ нест. Ҳамаи роҳҳо тавассути ``django.urls.reverse``
+аз ``apps/construction/urls.py``-и ВОҚЕӢ (basename-и router:
+``construction-task``) гирифта мешаванд. Агар касе роҳро иваз кунад ё
+action-ро нест кунад, ``reverse`` ҳамон лаҳза ``NoReverseMatch`` медиҳад — на
+ин ки тест хомӯшона сабз бимонад.
 """
 
 from __future__ import annotations
 
+import inspect
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.common import exceptions as err
 from apps.construction import services_task
@@ -38,24 +40,27 @@ from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
-from config.urls import urlpatterns as project_urlpatterns
 
-_router = DefaultRouter()
-_router.register("tasks", ConstructionTaskViewSet, basename="construction-task")
+pytestmark = [pytest.mark.django_db]
 
-urlpatterns = [
-    path("api/v1/construction/", include(_router.urls)),
-    *project_urlpatterns,
-]
+#: Префикси router-и воқеӣ; ``reverse`` онро аз ``config.urls`` мегирад.
+BASENAME = "construction-task"
 
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.test_construction_tasks")]
-
-URL = "/api/v1/construction/tasks/"
 S = ConstructionTask.Status
 
 
+def _route(action: str, **kwargs) -> str:
+    """Роҳи ВОҚЕИИ action-и viewset — сахтдастӣ навишта намешавад."""
+    return reverse(f"{BASENAME}-{action}", kwargs=kwargs)
+
+
 def _detail(task_id) -> str:
-    return f"{URL}{task_id}/"
+    return _route("detail", pk=str(task_id))
+
+
+#: Роҳи рӯйхат. Дар вақти import ``reverse`` бехатар аст: pytest-django
+#: танзимотро пеш аз ҷамъоварӣ бор мекунад.
+URL = _route("list")
 
 
 def _member(company, user, role="engineer"):
@@ -89,7 +94,7 @@ def _transition(client, task, to_status, *, version=None, **extra):
         "expected_version": task.row_version if version is None else version,
         **extra,
     }
-    return client.post(f"{_detail(task.pk)}transition/", payload, format="json")
+    return client.post(_route("transition", pk=str(task.pk)), payload, format="json")
 
 
 def _error(response) -> str:
@@ -107,21 +112,102 @@ def work(make_company):
 # 1. Матритсаи ПУРРАИ гузариш
 # =============================================================================
 ALL_STATUSES = list(S.values)
+
+#: *** МАТРИТСАИ МУСТАҚИЛ — ДАСТӢ НАВИШТАШУДА, БЕ IMPORT АЗ SERVICE ***
+#:
+#: Ин dict қасдан аз ``services_task.TRANSITIONS`` ҳосил НАМЕшавад. Агар
+#: рӯйхатҳои «иҷозат» ва «манъ» аз худи реализатсия ҳосил мешуданд, санҷиш
+#: тавтологӣ мебуд: кушодани як гузариши манъшуда ҳамзамон рӯйхати «манъ»-ро
+#: кӯтоҳ мекард ва ҳамаи тестҳо сабз мемонданд. Маҳз ҳамин сӯрохӣ хатарнок
+#: аст, зеро дарвозаи ``construction.approve`` танҳо ба ҷуфти
+#: ``(completed, verified)`` баста аст — як калиди иловагӣ дар матритса
+#: тасдиқро бе эълони иҷро имконпазир мекунад.
+#:
+#: Ҳар тағйири дидаву дониста дар домен бояд ИН ҶО низ дастӣ навишта шавад —
+#: маҳз ҳамин ду навишти мустақил санҷишро воқеӣ мекунад.
+EXPECTED_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"planned", "cancelled"},
+    "planned": {"draft", "ready", "on_hold", "cancelled"},
+    "ready": {"planned", "in_progress", "blocked", "on_hold", "cancelled"},
+    "in_progress": {"blocked", "on_hold", "completed", "cancelled"},
+    "blocked": {"in_progress", "on_hold", "cancelled"},
+    "on_hold": {"ready", "in_progress", "cancelled"},
+    "completed": {"verified", "in_progress"},
+    "verified": {"in_progress"},
+    "cancelled": {"planned"},
+}
+
+#: Гузаришҳое, ки САБАБИ ҳатмӣ мехоҳанд — низ дастӣ.
+EXPECTED_REASON_REQUIRED: set[tuple[str, str]] = {
+    ("draft", "cancelled"),
+    ("planned", "cancelled"),
+    ("planned", "on_hold"),
+    ("ready", "blocked"),
+    ("ready", "on_hold"),
+    ("ready", "cancelled"),
+    ("in_progress", "blocked"),
+    ("in_progress", "on_hold"),
+    ("in_progress", "cancelled"),
+    ("blocked", "on_hold"),
+    ("blocked", "cancelled"),
+    ("on_hold", "cancelled"),
+    ("completed", "in_progress"),
+    ("verified", "in_progress"),
+    ("cancelled", "planned"),
+}
+
+#: ЯГОНА ҷуфте, ки иҷозати ИЛОВАГӢ мехоҳад. Ҳар ҷуфти дигар набояд дарвозаи
+#: иловагӣ дошта бошад — вагарна «худам кардам, худам қабул кардам».
+EXPECTED_EXTRA_PERMISSION: dict[tuple[str, str], str] = {
+    ("completed", "verified"): "construction.approve",
+}
+
 ALLOWED_PAIRS = sorted(
-    (source, target) for source, targets in services_task.TRANSITIONS.items() for target in targets
+    (source, target) for source, targets in EXPECTED_TRANSITIONS.items() for target in targets
 )
 FORBIDDEN_PAIRS = sorted(
     (source, target)
     for source in ALL_STATUSES
     for target in ALL_STATUSES
-    if target not in services_task.TRANSITIONS.get(source, frozenset())
+    if target not in EXPECTED_TRANSITIONS.get(source, set())
 )
 
 
-def test_matrix_covers_every_status():
-    """Ҳар ҳолат бояд дар матритса калид дошта бошад — фаромӯшӣ = дари кушода."""
-    assert set(services_task.TRANSITIONS) == set(ALL_STATUSES)
+def test_matrix_literal_covers_every_status():
+    """Литерали мустақил бояд ҲАР ҳолати домениро дар бар гирад.
+
+    Рақамҳо ошкоро сабт мешаванд: агар матритса васеъ ё танг шавад ва касе
+    литералро «мувофиқ» кунад, ҳамин ҷамъбаст фарқро нишон медиҳад.
+    """
+    assert set(EXPECTED_TRANSITIONS) == set(ALL_STATUSES)
     assert len(ALLOWED_PAIRS) + len(FORBIDDEN_PAIRS) == len(ALL_STATUSES) ** 2
+    assert len(ALLOWED_PAIRS) == 25
+    assert len(FORBIDDEN_PAIRS) == 56
+
+
+@pytest.mark.parametrize("source", ALL_STATUSES)
+def test_service_matrix_matches_independent_literal(source):
+    """Матритсаи реализатсия бояд ба литерали дастӣ ДАҚИҚ баробар бошад.
+
+    Ин тест базаро намезанад — вале маҳз он гузариши иловагии «хомӯшона
+    иловашуда»-ро фавран сурх мекунад.
+    """
+    assert set(services_task.allowed_status_targets(source)) == EXPECTED_TRANSITIONS[source]
+
+
+@pytest.mark.parametrize(("source", "target"), ALLOWED_PAIRS, ids=lambda v: str(v))
+def test_extra_permission_gate_matches_independent_literal(source, target):
+    """Дарвозаи иҷозати иловагӣ танҳо дар ҷуфти эълоншуда бошад."""
+    expected = EXPECTED_EXTRA_PERMISSION.get((source, target))
+    assert services_task.transition_extra_permission(source, target) == expected
+
+
+@pytest.mark.parametrize(("source", "target"), ALLOWED_PAIRS, ids=lambda v: str(v))
+def test_reason_requirement_matches_independent_literal(source, target):
+    """Талаби сабаб низ бо литерали дастӣ муқоиса мешавад, на бо худи код."""
+    assert services_task.transition_requires_reason(source, target) is (
+        (source, target) in EXPECTED_REASON_REQUIRED
+    )
 
 
 @pytest.mark.parametrize(("source", "target"), ALLOWED_PAIRS, ids=lambda v: str(v))
@@ -303,7 +389,7 @@ def test_completed_allowed_after_required_item_completed(make_company, auth_clie
     item = _checklist(task)
     client = auth_client(owner, company)
     done = client.post(
-        f"{_detail(task.pk)}checklist/{item.pk}/complete/",
+        _route("complete-checklist-item", pk=str(task.pk), item_id=str(item.pk)),
         {"expected_version": task.row_version},
         format="json",
     )
@@ -321,14 +407,14 @@ def test_checklist_item_cannot_be_completed_twice(make_company, auth_client):
     item = _checklist(task)
     client = auth_client(owner, company)
     first = client.post(
-        f"{_detail(task.pk)}checklist/{item.pk}/complete/",
+        _route("complete-checklist-item", pk=str(task.pk), item_id=str(item.pk)),
         {"expected_version": task.row_version},
         format="json",
     )
     assert first.status_code == 200
     task.refresh_from_db()
     second = client.post(
-        f"{_detail(task.pk)}checklist/{item.pk}/complete/",
+        _route("complete-checklist-item", pk=str(task.pk), item_id=str(item.pk)),
         {"expected_version": task.row_version},
         format="json",
     )
@@ -344,7 +430,7 @@ def test_checklist_item_of_another_task_is_not_found(make_company, auth_client):
     stranger = _checklist(other)
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}checklist/{stranger.pk}/complete/",
+        _route("complete-checklist-item", pk=str(task.pk), item_id=str(stranger.pk)),
         {"expected_version": task.row_version},
         format="json",
     )
@@ -357,7 +443,7 @@ def test_checklist_add_bumps_task_version(make_company, auth_client):
     task = _task(company, project)
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}checklist/",
+        _route("checklist", pk=str(task.pk)),
         {"expected_version": task.row_version, "text": "Тозагии майдон", "is_required": True},
         format="json",
     )
@@ -679,7 +765,7 @@ def test_assign_sets_responsible_and_crew(make_company, make_user, auth_client):
     task = _task(company, project)
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}assign/",
+        _route("assign", pk=str(task.pk)),
         {
             "expected_version": task.row_version,
             "responsible_user": str(worker.pk),
@@ -749,6 +835,24 @@ def test_owner_can_verify(make_company, auth_client):
     assert resp.json()["status"] == S.VERIFIED
 
 
+def test_verified_unreachable_without_completed_even_for_owner(make_company, auth_client):
+    """Тасдиқ бе эълони иҷро — тавассути ROУТИ ВОҚЕИИ HTTP низ манъ.
+
+    Соҳиб ``construction.approve`` дорад, бинобар ин дарвозаи иҷозат ӯро
+    намеистонад — ягона монеа матритса аст. Агар касе ба ``in_progress``
+    ҳадафи ``verified``-ро илова кунад, маҳз ҳамин тест сурх мешавад.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    task = _force(_task(company, _project(company)), S.IN_PROGRESS)
+    client = auth_client(owner, company)
+    resp = _transition(client, task, S.VERIFIED, reason="сабаб")
+    assert resp.status_code == 422, resp.json()
+    assert _error(resp) == "task_transition_invalid"
+    task.refresh_from_db()
+    assert task.status == S.IN_PROGRESS
+    assert task.verified_at is None
+
+
 def test_employee_without_construction_view_gets_403(make_company, make_user, auth_client):
     company, _owner, _ = make_company("Acme", slug="acme")
     user = make_user("emp@example.com")
@@ -779,7 +883,7 @@ def test_engineer_cannot_archive(make_company, make_user, auth_client):
     task = _task(company, project)
     client = auth_client(engineer, company)
     resp = client.post(
-        f"{_detail(task.pk)}archive/", {"expected_version": task.row_version}, format="json"
+        _route("archive", pk=str(task.pk)), {"expected_version": task.row_version}, format="json"
     )
     assert resp.status_code == 403
     assert resp.json()["error"]["details"]["required_permission"] == "construction.archive"
@@ -793,7 +897,7 @@ def test_contractor_cannot_assign(make_company, make_user, auth_client):
     task = _task(company, project)
     client = auth_client(user, company)
     resp = client.post(
-        f"{_detail(task.pk)}assign/", {"expected_version": task.row_version}, format="json"
+        _route("assign", pk=str(task.pk)), {"expected_version": task.row_version}, format="json"
     )
     assert resp.status_code == 403
     assert resp.json()["error"]["details"]["required_permission"] == "construction.assign"
@@ -865,7 +969,7 @@ def test_cross_tenant_history_is_not_visible(make_company, auth_client):
     company_b, _, _ = make_company("Beta", slug="beta")
     foreign = _task(company_b, _project(company_b))
     client = auth_client(owner_a, company_a)
-    assert client.get(f"{_detail(foreign.pk)}history/").status_code == 404
+    assert client.get(_route("history", pk=str(foreign.pk))).status_code == 404
 
 
 # =============================================================================
@@ -876,7 +980,7 @@ def test_transition_requires_expected_version(make_company, auth_client):
     task = _force(_task(company, _project(company)), S.READY)
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}transition/", {"to_status": S.IN_PROGRESS}, format="json"
+        _route("transition", pk=str(task.pk)), {"to_status": S.IN_PROGRESS}, format="json"
     )
     assert resp.status_code == 400
     assert _error(resp) == "expected_version_required"
@@ -914,10 +1018,52 @@ def test_invalid_expected_version_rejected(make_company, auth_client):
     assert _error(resp) == "invalid_expected_version"
 
 
-def test_row_version_bumped_by_every_mutation(work):
+#: Ҳамаи функсияҳои хидматӣ, ки ``expected_version`` мегиранд. Литерали
+#: ДАСТӢ: агар mutation-и нави версиядор пайдо шавад ва ин ҷо навишта нашавад,
+#: ``test_versioned_mutation_inventory_is_complete`` фавран сурх мешавад.
+VERSIONED_MUTATIONS: set[str] = {
+    "add_checklist_item",
+    "archive_task",
+    "assign_task",
+    "complete_checklist_item",
+    "restore_task",
+    "transition_task",
+    "update_task",
+}
+
+
+def test_versioned_mutation_inventory_is_complete():
+    """Рӯйхати mutation-ҳои версиядор бояд бо худи модул мувофиқ бошад.
+
+    Бе ин санҷиш номи «ҳар mutation» дар тести поён ваъдаи холӣ мемонд:
+    функсияи нав бидуни тест илова мешуд ва ҳеҷ чиз сурх намешуд.
+    """
+    found = {
+        name
+        for name, obj in vars(services_task).items()
+        # ``__module__`` ҳатмист: ``lock_and_check`` низ ``expected_version``
+        # мегирад, вале он ёрирасони муштарак аст, на mutation-и ин домен.
+        if inspect.isfunction(obj)
+        and obj.__module__ == services_task.__name__
+        and not name.startswith("_")
+        and "expected_version" in inspect.signature(obj).parameters
+    }
+    assert found == VERSIONED_MUTATIONS
+
+
+def test_row_version_bumped_by_every_mutation(work, make_user):
+    """ҲАР mutation-и версиядор бояд ``row_version``-ро маҳз як воҳид барад.
+
+    Тартиб қасдан як занҷири ягона аст: агар яке аз mutation-ҳо version-ро
+    набардорад, ҳамаи қадамҳои баъдӣ бо ``StaleVersion`` меафтанд — яъне
+    камбудӣ пинҳон намемонад.
+    """
     company, owner, project = work
+    worker = make_user("versioned@example.com")
+    _member(company, worker)
     task = _force(_task(company, project), S.READY)
     start = task.row_version
+
     task, _ = services_task.transition_task(
         task=task, to_status=S.IN_PROGRESS, expected_version=task.row_version, actor=owner
     )
@@ -926,6 +1072,28 @@ def test_row_version_bumped_by_every_mutation(work):
         task=task, expected_version=task.row_version, actor=owner, fields={"title": "Дигар"}
     )
     assert task.row_version == start + 2
+    task = services_task.assign_task(
+        task=task, expected_version=task.row_version, actor=owner, assignees=[worker]
+    )
+    assert task.row_version == start + 3
+    item = services_task.add_checklist_item(
+        task=task, expected_version=task.row_version, actor=owner, text="Санҷиши арматура"
+    )
+    task.refresh_from_db()
+    assert task.row_version == start + 4
+    services_task.complete_checklist_item(
+        task=task, item_id=item.pk, expected_version=task.row_version, actor=owner
+    )
+    task.refresh_from_db()
+    assert task.row_version == start + 5
+    task = services_task.archive_task(
+        task=task, expected_version=task.row_version, actor=owner, reason="Санҷиш"
+    )
+    assert task.row_version == start + 6
+    task = services_task.restore_task(
+        task=task, expected_version=task.row_version, actor=owner, reason="Санҷиш"
+    )
+    assert task.row_version == start + 7
 
 
 def test_stale_in_memory_copy_cannot_win(work):
@@ -1001,7 +1169,7 @@ def test_archive_then_restore_roundtrip(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     archived = client.post(
-        f"{_detail(task.pk)}archive/",
+        _route("archive", pk=str(task.pk)),
         {"expected_version": task.row_version, "reason": "Такрор"},
         format="json",
     )
@@ -1009,7 +1177,7 @@ def test_archive_then_restore_roundtrip(make_company, auth_client):
     assert archived.json()["archived_at"] is not None
     version = archived.json()["row_version"]
     restored = client.post(
-        f"{_detail(task.pk)}restore/", {"expected_version": version}, format="json"
+        _route("restore", pk=str(task.pk)), {"expected_version": version}, format="json"
     )
     assert restored.status_code == 200
     assert restored.json()["archived_at"] is None
@@ -1020,7 +1188,7 @@ def test_archived_task_hidden_from_list_but_reachable_by_id(make_company, auth_c
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     client.post(
-        f"{_detail(task.pk)}archive/", {"expected_version": task.row_version}, format="json"
+        _route("archive", pk=str(task.pk)), {"expected_version": task.row_version}, format="json"
     )
     ids = {row["id"] for row in client.get(URL).json()["results"]}
     assert str(task.pk) not in ids
@@ -1082,7 +1250,7 @@ def test_history_endpoint_returns_rows(make_company, auth_client):
     task = _force(_task(company, _project(company)), S.READY)
     client = auth_client(owner, company)
     assert _transition(client, task, S.IN_PROGRESS).status_code == 200
-    resp = client.get(f"{_detail(task.pk)}history/")
+    resp = client.get(_route("history", pk=str(task.pk)))
     assert resp.status_code == 200
     rows = resp.json()["results"] if isinstance(resp.json(), dict) else resp.json()
     assert any(row["to_status"] == S.IN_PROGRESS for row in rows)
@@ -1108,7 +1276,7 @@ def test_comment_with_script_is_rejected(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}comments/",
+        _route("comments", pk=str(task.pk)),
         {"body": "<script>alert(1)</script> салом"},
         format="json",
     )
@@ -1129,7 +1297,7 @@ def test_comment_strips_harmless_html(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}comments/", {"body": "<b>Бетон</b> тайёр"}, format="json"
+        _route("comments", pk=str(task.pk)), {"body": "<b>Бетон</b> тайёр"}, format="json"
     )
     assert resp.status_code == 201, resp.json()
     assert resp.json()["body"] == "Бетон тайёр"
@@ -1139,8 +1307,8 @@ def test_comment_listed_after_create(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     task = _task(company, _project(company))
     client = auth_client(owner, company)
-    client.post(f"{_detail(task.pk)}comments/", {"body": "Аввалин шарҳ"}, format="json")
-    listed = client.get(f"{_detail(task.pk)}comments/")
+    client.post(_route("comments", pk=str(task.pk)), {"body": "Аввалин шарҳ"}, format="json")
+    listed = client.get(_route("comments", pk=str(task.pk)))
     assert listed.status_code == 200
     rows = listed.json()["results"] if isinstance(listed.json(), dict) else listed.json()
     assert [row["body"] for row in rows] == ["Аввалин шарҳ"]
@@ -1172,11 +1340,11 @@ def test_follow_and_unfollow_are_idempotent(make_company, make_user, auth_client
     watcher = make_user("watch@example.com")
     _member(company, watcher)
     client = auth_client(owner, company)
-    url = f"{_detail(task.pk)}followers/"
+    url = _route("followers", pk=str(task.pk))
     assert client.post(url, {"user": str(watcher.pk)}, format="json").status_code == 201
     assert client.post(url, {"user": str(watcher.pk)}, format="json").status_code == 201
     assert TaskFollower.objects.filter(task=task, user=watcher).count() == 1
-    off = f"{_detail(task.pk)}unfollow/"
+    off = _route("unfollow", pk=str(task.pk))
     assert client.post(off, {"user": str(watcher.pk)}, format="json").status_code == 204
     assert client.post(off, {"user": str(watcher.pk)}, format="json").status_code == 204
     assert TaskFollower.objects.filter(task=task, user=watcher).count() == 0
@@ -1190,6 +1358,64 @@ def test_follower_must_be_active_member(work, make_user):
         services_task.follow_task(task=task, actor=owner, user=outsider)
 
 
+def test_follow_rejected_on_archived_task(work, make_user):
+    """Нозир ба вазифаи БОЙГОНИШУДА илова намешавад — ҳамон дарвозаи ``add_comment``."""
+    company, owner, project = work
+    watcher = make_user("w-arch@example.com")
+    _member(company, watcher)
+    task = _task(company, project)
+    task = services_task.archive_task(task=task, expected_version=task.row_version, actor=owner)
+    with pytest.raises(err.Conflict) as exc:
+        services_task.follow_task(task=task, actor=owner, user=watcher)
+    assert exc.value.details["reason"] == "task_archived"
+    assert TaskFollower.objects.filter(task=task).count() == 0
+
+
+def test_unfollow_rejected_on_archived_task(work, make_user):
+    """Хориҷ кардани нозир низ mutation аст — дар бойгонӣ манъ."""
+    company, owner, project = work
+    watcher = make_user("w-arch2@example.com")
+    _member(company, watcher)
+    task = _task(company, project)
+    services_task.follow_task(task=task, actor=owner, user=watcher)
+    task = services_task.archive_task(task=task, expected_version=task.row_version, actor=owner)
+    with pytest.raises(err.Conflict) as exc:
+        services_task.unfollow_task(task=task, actor=owner, user=watcher)
+    assert exc.value.details["reason"] == "task_archived"
+    assert TaskFollower.objects.filter(task=task, user=watcher).count() == 1
+
+
+def test_follow_rejected_when_project_archived(work, make_user):
+    """Бойгонии ВОЛИДАЙН низ дарвозаро мебандад — на танҳо бойгонии худи вазифа."""
+    company, owner, project = work
+    watcher = make_user("w-arch3@example.com")
+    _member(company, watcher)
+    task = _task(company, project)
+    Project.objects.filter(pk=project.pk).update(status=Project.Status.ARCHIVED)
+    task.refresh_from_db()
+    with pytest.raises(err.Conflict) as exc:
+        services_task.follow_task(task=task, actor=owner, user=watcher)
+    assert exc.value.details["parent"] == "project"
+
+
+def test_follow_on_archived_task_returns_409_over_api(make_company, make_user, auth_client):
+    """Ҳамон дарвоза дар роҳи ВОҚЕИИ HTTP — 409, на 201."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    watcher = make_user("w-api@example.com")
+    _member(company, watcher)
+    task = _task(company, _project(company))
+    client = auth_client(owner, company)
+    archived = client.post(
+        _route("archive", pk=str(task.pk)), {"expected_version": task.row_version}, format="json"
+    )
+    assert archived.status_code == 200, archived.json()
+    resp = client.post(
+        _route("followers", pk=str(task.pk)), {"user": str(watcher.pk)}, format="json"
+    )
+    assert resp.status_code == 409, resp.json()
+    assert resp.json()["error"]["details"]["reason"] == "task_archived"
+
+
 # =============================================================================
 # 15. Замимаҳо (ҳамаи файлҳо PRIVATE)
 # =============================================================================
@@ -1198,7 +1424,7 @@ def test_attachment_upload_creates_private_file(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}attachments/",
+        _route("attachments", pk=str(task.pk)),
         {"kind": "photo", "filename": "armatura.jpg", "content_type": "image/jpeg", "size": 2048},
         format="json",
     )
@@ -1209,7 +1435,9 @@ def test_attachment_upload_creates_private_file(make_company, auth_client):
     assert "armatura.jpg" not in stored.object_key
     attachment_id = resp.json()["attachment"]["id"]
     done = client.post(
-        f"{_detail(task.pk)}attachments/{attachment_id}/complete/", {}, format="json"
+        _route("complete-attachment", pk=str(task.pk), attachment_id=str(attachment_id)),
+        {},
+        format="json",
     )
     assert done.status_code == 200
     assert done.json()["file_status"] == "ready"
@@ -1220,7 +1448,7 @@ def test_attachment_extension_must_match_mime(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}attachments/",
+        _route("attachments", pk=str(task.pk)),
         {"kind": "photo", "filename": "shell.png", "content_type": "image/jpeg", "size": 10},
         format="json",
     )
@@ -1233,7 +1461,7 @@ def test_attachment_kind_restricts_content_type(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     resp = client.post(
-        f"{_detail(task.pk)}attachments/",
+        _route("attachments", pk=str(task.pk)),
         {"kind": "photo", "filename": "plan.pdf", "content_type": "application/pdf", "size": 10},
         format="json",
     )
@@ -1248,11 +1476,11 @@ def test_attachment_of_other_task_returns_404(make_company, auth_client):
     other = _task(company, project, title="Дигар")
     client = auth_client(owner, company)
     created = client.post(
-        f"{_detail(other.pk)}attachments/",
+        _route("attachments", pk=str(other.pk)),
         {"kind": "photo", "filename": "a.jpg", "content_type": "image/jpeg", "size": 5},
         format="json",
     ).json()["attachment"]["id"]
-    resp = client.get(f"{_detail(task.pk)}attachments/{created}/download/")
+    resp = client.get(_route("download-attachment", pk=str(task.pk), attachment_id=str(created)))
     assert resp.status_code == 404
 
 
@@ -1364,12 +1592,15 @@ def test_allowed_actions_match_service_matrix(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     task = _force(_task(company, _project(company)), S.IN_PROGRESS)
     client = auth_client(owner, company)
-    resp = client.get(f"{_detail(task.pk)}allowed-actions/")
+    resp = client.get(_route("allowed-actions", pk=str(task.pk)))
     assert resp.status_code == 200
     targets = {row["to_status"] for row in resp.json()}
-    assert targets == set(services_task.TRANSITIONS[S.IN_PROGRESS])
+    # Муқоиса бо литерали МУСТАҚИЛ, на бо ``services_task.TRANSITIONS``:
+    # вагарна васеъшавии матритса ҳамзамон интизории тестро васеъ мекард.
+    assert targets == EXPECTED_TRANSITIONS[S.IN_PROGRESS]
     blocked_gate = next(row for row in resp.json() if row["to_status"] == S.BLOCKED)
     assert blocked_gate["requires_reason"] is True
+    assert S.VERIFIED not in targets
 
 
 def test_list_filters_by_status(make_company, auth_client):
@@ -1387,3 +1618,206 @@ def test_delete_method_is_not_allowed(make_company, auth_client):
     task = _task(company, _project(company))
     client = auth_client(owner, company)
     assert client.delete(_detail(task.pk)).status_code == 405
+
+
+# =============================================================================
+# 17. Санаҳои ВОҚЕӢ ҳангоми гузариш — ``IntegrityError`` набояд 500 диҳад
+# =============================================================================
+def test_completion_with_future_actual_start_is_domain_error(work):
+    """Хотима санаи анҷомро ХУДАШ мегузорад — тартиб бояд ПЕШ аз навишт санҷида шавад.
+
+    ``transition_task`` ба ``actual_end_date`` санаи имрӯзро мегузорад. Агар
+    ``actual_start_date``-и ОЯНДА сабт шуда бошад, натиҷа маҳдудияти базавии
+    ``ck_task_actual_date_order``-ро мешиканад ва корбар «server error»-и 500
+    мегирад. Ин ҷо интизорӣ хатои ФАҲМОИ домен аст.
+    """
+    company, owner, project = work
+    task = _force(_task(company, project), S.IN_PROGRESS)
+    future = timezone.now().date() + timedelta(days=30)
+    task = services_task.update_task(
+        task=task,
+        expected_version=task.row_version,
+        actor=owner,
+        fields={"actual_start_date": future},
+    )
+    with pytest.raises(err.ScheduleDateInvalid) as exc:
+        services_task.transition_task(
+            task=task, to_status=S.COMPLETED, expected_version=task.row_version, actor=owner
+        )
+    assert exc.value.details["field"] == "actual_end_date"
+    task.refresh_from_db()
+    assert task.status == S.IN_PROGRESS
+    assert task.actual_end_date is None
+
+
+def test_completion_with_future_actual_start_returns_422_not_500(make_company, auth_client):
+    """Ҳамон роҳ тавассути HTTP: 422-и фаҳмо, на 500-и ``internal_error``."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    task = _force(_task(company, _project(company)), S.IN_PROGRESS)
+    client = auth_client(owner, company)
+    future = (timezone.now().date() + timedelta(days=30)).isoformat()
+    patched = client.patch(
+        _detail(task.pk),
+        {"expected_version": task.row_version, "actual_start_date": future},
+        format="json",
+    )
+    assert patched.status_code == 200, patched.json()
+    task.refresh_from_db()
+    resp = _transition(client, task, S.COMPLETED)
+    assert resp.status_code == 422, resp.json()
+    assert _error(resp) == "schedule_date_invalid"
+    task.refresh_from_db()
+    assert task.status == S.IN_PROGRESS
+
+
+def test_start_with_earlier_actual_end_is_domain_error(work):
+    """Оғоз санаи оғозро мегузорад — он набояд аз санаи анҷоми сабтшуда дертар бошад."""
+    company, owner, project = work
+    task = _force(_task(company, project), S.READY)
+    task = services_task.update_task(
+        task=task,
+        expected_version=task.row_version,
+        actor=owner,
+        fields={"actual_end_date": date(2020, 1, 1)},
+    )
+    with pytest.raises(err.ScheduleDateInvalid) as exc:
+        services_task.transition_task(
+            task=task, to_status=S.IN_PROGRESS, expected_version=task.row_version, actor=owner
+        )
+    assert exc.value.details["reason"] == "end_before_start"
+    task.refresh_from_db()
+    assert task.status == S.READY
+    assert task.started_at is None
+
+
+def test_normal_completion_still_sets_actual_end_date(work):
+    """Назорати муқобил: дарвозаи нав роҳи МУҚАРРАРИИ хотимаро намебандад."""
+    company, owner, project = work
+    task = _force(_task(company, project), S.IN_PROGRESS)
+    task = services_task.update_task(
+        task=task,
+        expected_version=task.row_version,
+        actor=owner,
+        fields={"actual_start_date": date(2026, 1, 10)},
+    )
+    task, _ = services_task.transition_task(
+        task=task, to_status=S.COMPLETED, expected_version=task.row_version, actor=owner
+    )
+    assert task.status == S.COMPLETED
+    assert task.actual_end_date == timezone.now().date()
+
+
+# =============================================================================
+# 18. ``predecessors`` — маҳдудияти tenant дар serializer ва дар санҷиши давра
+# =============================================================================
+def _create_payload(project, **extra) -> dict:
+    return {"project": str(project.pk), "title": "Кори нав", **extra}
+
+
+def test_foreign_predecessor_is_indistinguishable_from_missing_one(make_company, auth_client):
+    """UUID-и ширкати дигар ва UUID-и НЕСТ бояд ЯК ҷавоб диҳанд.
+
+    Фарқи коди хато («аз они шумо нест» ва «умуман нест») оракули мавҷудият
+    месозад: дар як дархост тасдиқ мешавад, ки чунин сатр дар система ҳаст.
+    """
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, _, _ = make_company("Beta", slug="beta")
+    project = _project(company_a)
+    foreign = _task(company_b, _project(company_b), title="Бегона")
+    client = auth_client(owner_a, company_a)
+    with_foreign = client.post(
+        URL, _create_payload(project, predecessors=[str(foreign.pk)]), format="json"
+    )
+    with_ghost = client.post(
+        URL,
+        _create_payload(project, predecessors=["11111111-1111-4111-8111-111111111111"]),
+        format="json",
+    )
+    assert with_foreign.status_code == with_ghost.status_code == 400
+    assert _error(with_foreign) == _error(with_ghost) == "validation_error"
+    assert ConstructionTask.objects.filter(company=company_a).count() == 0
+
+
+def test_foreign_predecessor_on_patch_is_indistinguishable_from_missing_one(
+    make_company, auth_client
+):
+    """Ҳамон қоида барои ``PATCH`` — ҳарду роҳи навишт як дарвоза доранд."""
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, _, _ = make_company("Beta", slug="beta")
+    project = _project(company_a)
+    task = _task(company_a, project)
+    foreign = _task(company_b, _project(company_b), title="Бегона")
+    client = auth_client(owner_a, company_a)
+    with_foreign = client.patch(
+        _detail(task.pk),
+        {"expected_version": task.row_version, "predecessors": [str(foreign.pk)]},
+        format="json",
+    )
+    with_ghost = client.patch(
+        _detail(task.pk),
+        {
+            "expected_version": task.row_version,
+            "predecessors": ["11111111-1111-4111-8111-111111111111"],
+        },
+        format="json",
+    )
+    assert with_foreign.status_code == with_ghost.status_code == 400
+    assert _error(with_foreign) == _error(with_ghost) == "validation_error"
+    assert task.predecessors.count() == 0
+
+
+def test_same_company_predecessor_still_accepted_over_api(make_company, auth_client):
+    """Назорати муқобил: пешгузаштаи ҲАМОН ширкат бояд корӣ бимонад."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    earlier = _task(company, project, title="Кофтуков")
+    client = auth_client(owner, company)
+    resp = client.post(URL, _create_payload(project, predecessors=[str(earlier.pk)]), format="json")
+    assert resp.status_code == 201, resp.json()
+    assert resp.json()["predecessor_ids"] == [str(earlier.pk)]
+
+
+def test_dependency_cycle_scan_ignores_other_company_rows(make_company):
+    """Санҷиши давра бояд ТАНҲО дар дохили ширкат гардад.
+
+    Занҷир ин ҷо қасдан танҳо тавассути сатри ширкати ДИГАР баста мешавад.
+    Бе ``for_company()`` пурсиши BFS онро мебинад ва ба ширкати Alpha хатои
+    «давра» медиҳад — яъне маълумоти ширкати Beta ба ҷавоби Alpha таъсир
+    мекунад.
+    """
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, _, _ = make_company("Beta", slug="beta")
+    project_a = _project(company_a)
+    first = _task(company_a, project_a, title="Як")
+    middle = _task(company_a, project_a, title="Ду")
+    foreign = _task(company_b, _project(company_b), title="Бегона")
+    # Пайванди дастӣ (аз API имконнопазир): first → foreign → middle.
+    foreign.predecessors.set([first])
+    middle.predecessors.set([foreign])
+    updated = services_task.update_task(
+        task=first,
+        expected_version=first.row_version,
+        actor=owner_a,
+        fields={},
+        predecessors=[middle],
+    )
+    assert [item.pk for item in updated.predecessors.all()] == [middle.pk]
+
+
+def test_dependency_cycle_inside_company_still_detected(work):
+    """Назорати муқобил: давраи ВОҚЕИИ дохилиширкатӣ бояд ёфта шавад."""
+    company, owner, project = work
+    first = _task(company, project, title="Як")
+    middle = _task(company, project, title="Ду")
+    last = _task(company, project, title="Се")
+    middle.predecessors.set([first])
+    last.predecessors.set([middle])
+    with pytest.raises(err.DependencyCycleDetected) as exc:
+        services_task.update_task(
+            task=first,
+            expected_version=first.row_version,
+            actor=owner,
+            fields={},
+            predecessors=[last],
+        )
+    assert exc.value.details["reason"] == "cycle"

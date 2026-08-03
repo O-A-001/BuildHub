@@ -25,7 +25,6 @@ from .models_progress import (
     ProgressMeasurement,
     ProgressMethod,
     ProgressSnapshot,
-    ProgressStatus,
     ProgressUpdate,
 )
 
@@ -190,15 +189,24 @@ class ProgressMeasurementCreateSerializer(serializers.Serializer):
 
 
 # --- Гузариш ва бозгардонӣ ---------------------------------------------------
-class ProgressTransitionSerializer(ExpectedVersionSerializer):
-    """Гузариши ҳолат: ҳадаф + сабаб (барои рад ҳатмӣ)."""
+#
+# ``to_status`` дар ҳеҷ як аз ин serializer-ҳо НЕСТ ва ин қасдан аст: ҳар
+# гузариш endpoint-и худро дорад (``submit``/``approve``/``reject``/``reverse``)
+# ва иҷозати худро. Serializer-и умумии «ҳадафро худат нависӣ» боре вуҷуд дошт
+# ва view ҳамон майдонро мепартофт — натиҷа payload-и ҳуҷҷатнокшуда 400 мегирифт.
+class ProgressApproveSerializer(ExpectedVersionSerializer):
+    """Тасдиқ — ҳадаф ҳамеша ``approved``, бинобар ин танҳо эзоҳ мемонад."""
 
-    to_status = serializers.ChoiceField(choices=ProgressStatus.choices)
     reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
 
 
-class ProgressApproveSerializer(ExpectedVersionSerializer):
-    """Тасдиқ — ҳадаф ҳамеша ``approved``, бинобар ин танҳо эзоҳ мемонад."""
+class ProgressRejectSerializer(ExpectedVersionSerializer):
+    """Рад — ҳадаф ҳамеша ``rejected``.
+
+    ҲАТМӢ будани сабаб ин ҷо санҷида НАМЕШАВАД: он аз ҷуфти (from → to) вобаста
+    аст, яъне қоидаи домен аст ва дар ``services_progress._REASON_REQUIRED``
+    мемонад — вагарна ду нусхаи ҳамон қоида пайдо мешуд.
+    """
 
     reason = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
 

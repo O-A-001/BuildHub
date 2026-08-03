@@ -6,12 +6,15 @@
 403), чаро ҳар боркашӣ сатри audit мегузорад, чаро `object_key`-и хом ба ҷавоб
 намебарояд ва чаро ҳуҷҷати махфӣ барои корбари беиҷозат УМУМАН вуҷуд надорад.
 
-**Дар бораи URL.** `apps/construction/urls.py` файли ОРКЕСТРАТОР аст ва router-и
-он ҳанӯз холист. То васлкунӣ маҷмӯа URLconf-и худро тавассути `override_settings`
-истифода мебарад ва роҳҳоро МАҲЗ дар ҳамон префикси воқеӣ
-(`/api/v1/construction/`) mount мекунад — бинобар ин пас аз васл ҳеҷ тест ва ҳеҷ
-URL тағйир намеёбад. `config.urls` низ дохил мешавад, то tenancy, middleware ва
-коркарди хато ҳамон қубури воқеӣ бошанд.
+**Дар бораи URL.** Ин маҷмӯа URLconf-и ХУСУСӢ НАДОРАД ва ҳеҷ гоҳ набояд дошта
+бошад. Ҳар суроға тавассути `django.urls.reverse` аз реестри ВОҚЕИИ
+`apps/construction/urls.py` гирифта мешавад.
+
+Сабаб таърихист: URLconf-и маҳаллӣ роҳҳои production-ро иваз мекард ва тестҳо
+сабз буданд, дар ҳоле ки `GET /api/v1/construction/projects/<uuid>/wbs/` дар
+production `AttributeError: … has no attribute 'list'` медод — зеро дар
+`urls.py`-и воқеӣ action-и ДИГАР васл шуда буд. Бо `reverse` ҳар тағйири ном ё
+роҳ ҳамин ҷо фавран сурх мешавад, на дар браузери корбар.
 
 **Дар бораи ҷадвалҳо.** Migration-и Phase 5 ягона аст ва онро оркестратор
 месозад (`makemigrations` барои агентҳо манъ). То он вақт fixture-и
@@ -26,11 +29,10 @@ import json
 import uuid
 
 import pytest
-from django.db import connections
+from django.db import IntegrityError, connections
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
-from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from django.urls import reverse
 
 from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
@@ -48,31 +50,34 @@ from apps.construction.models_document import (
     DocumentType,
     TransmittalStatus,
 )
-from apps.construction.views_document import (
-    ConstructionDocumentViewSet,
-    DocumentTransmittalViewSet,
-)
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.notifications.models import Notification
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
-from config.urls import urlpatterns as project_urlpatterns
 
 pytestmark = pytest.mark.django_db
 
-# --- URLconf-и маҷмӯа (ниг. docstring-и модул) -------------------------------
-_router = DefaultRouter()
-_router.register("documents", ConstructionDocumentViewSet, basename="construction-document")
-_router.register("transmittals", DocumentTransmittalViewSet, basename="construction-transmittal")
+# --- Суроғаҳо аз реестри ВОҚЕӢ (ниг. docstring-и модул) ----------------------
+DOCUMENTS_URL = reverse("construction-document-list")
+TRANSMITTALS_URL = reverse("construction-transmittal-list")
 
-urlpatterns = [
-    path("api/v1/construction/", include(_router.urls)),
-    *project_urlpatterns,
-]
 
-DOCUMENTS_URL = "/api/v1/construction/documents/"
-TRANSMITTALS_URL = "/api/v1/construction/transmittals/"
+def _doc(document_id, action: str | None = None, **kwargs) -> str:
+    """Суроғаи ҳуҷҷат аз router-и воқеӣ; `action` — номи роҳ (бо дефис)."""
+    name = "construction-document-detail" if action is None else f"construction-document-{action}"
+    return reverse(name, kwargs={"pk": str(document_id), **kwargs})
+
+
+def _tr(transmittal_id, action: str | None = None, **kwargs) -> str:
+    """Ҳамон чиз барои transmittal."""
+    name = (
+        "construction-transmittal-detail"
+        if action is None
+        else f"construction-transmittal-{action}"
+    )
+    return reverse(name, kwargs={"pk": str(transmittal_id), **kwargs})
+
 
 #: Checksum-ҳои намунавии hex (дарозии md5) — формати дуруст.
 CHECKSUM = "d41d8cd98f00b204e9800998ecf8427e"
@@ -112,11 +117,6 @@ def _ensure_document_tables(sender, using: str | None = None, **kwargs) -> None:
     with connection.schema_editor() as editor:
         for model in missing:
             editor.create_model(model)
-
-
-@pytest.fixture(autouse=True)
-def _urlconf(settings):
-    settings.ROOT_URLCONF = __name__
 
 
 # --- ёридиҳандаҳо ------------------------------------------------------------
@@ -180,7 +180,7 @@ def _add_revision(client, document_id: str, version: int, **extra):
         "checksum": extra.pop("checksum", CHECKSUM),
         **extra,
     }
-    return client.post(f"{DOCUMENTS_URL}{document_id}/revisions/", body, format="json")
+    return client.post(_doc(document_id, "revisions"), body, format="json")
 
 
 def _reload(document_id: str) -> ConstructionDocument:
@@ -197,7 +197,7 @@ def _ready_document(client, project, **extra) -> tuple[str, str]:
     revision_id = revision.json()["revision"]["id"]
     version = _reload(document_id).row_version
     completed = client.post(
-        f"{DOCUMENTS_URL}{document_id}/revisions/{revision_id}/complete/",
+        _doc(document_id, "complete-revision", revision_id=revision_id),
         {"expected_version": version, "checksum": CHECKSUM},
         format="json",
     )
@@ -210,13 +210,13 @@ def _approved_document(client, project, approver_user, **extra) -> tuple[str, st
     document_id, revision_id = _ready_document(client, project, **extra)
     version = _reload(document_id).row_version
     submitted = client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {"expected_version": version, "approver_ids": [str(approver_user.pk)]},
         format="json",
     )
     assert submitted.status_code == 200, submitted.json()
     approved = client.post(
-        f"{DOCUMENTS_URL}{document_id}/approve/",
+        _doc(document_id, "approve"),
         {"expected_version": submitted.json()["row_version"]},
         format="json",
     )
@@ -434,7 +434,7 @@ def test_patch_updates_metadata_and_bumps_version(make_company, auth_client):
     created = _create_document(client, project).json()
 
     resp = client.patch(
-        f"{DOCUMENTS_URL}{created['id']}/",
+        _doc(created["id"]),
         {"expected_version": created["row_version"], "title": "Нақшаи ислоҳшуда"},
         format="json",
     )
@@ -452,7 +452,7 @@ def test_patch_with_stale_version_is_conflict(make_company, auth_client):
     created = _create_document(client, project).json()
 
     resp = client.patch(
-        f"{DOCUMENTS_URL}{created['id']}/",
+        _doc(created["id"]),
         {"expected_version": created["row_version"] + 5, "title": "X"},
         format="json",
     )
@@ -468,7 +468,7 @@ def test_patch_without_expected_version_is_rejected(make_company, auth_client):
     project = _project(company)
     created = _create_document(client, project).json()
 
-    resp = client.patch(f"{DOCUMENTS_URL}{created['id']}/", {"title": "X"}, format="json")
+    resp = client.patch(_doc(created["id"]), {"title": "X"}, format="json")
 
     assert resp.status_code == 400
     assert _error(resp)["code"] == "expected_version_required"
@@ -481,7 +481,7 @@ def test_delete_is_not_allowed(make_company, auth_client):
     project = _project(company)
     created = _create_document(client, project).json()
 
-    resp = client.delete(f"{DOCUMENTS_URL}{created['id']}/")
+    resp = client.delete(_doc(created["id"]))
 
     assert resp.status_code == 405
 
@@ -577,7 +577,7 @@ def test_complete_revision_rejects_mismatched_checksum(make_company, auth_client
     version = _reload(created["id"]).row_version
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{created['id']}/revisions/{revision['revision']['id']}/complete/",
+        _doc(created["id"], "complete-revision", revision_id=revision["revision"]["id"]),
         {"expected_version": version, "checksum": CHECKSUM_OTHER},
         format="json",
     )
@@ -595,7 +595,7 @@ def test_complete_revision_is_idempotent(make_company, auth_client):
     version = _reload(document_id).row_version
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/revisions/{revision_id}/complete/",
+        _doc(document_id, "complete-revision", revision_id=revision_id),
         {"expected_version": version},
         format="json",
     )
@@ -626,7 +626,7 @@ def test_revision_list_is_scoped_to_document(make_company, auth_client):
     first, _rev = _ready_document(client, project)
     second, _rev2 = _ready_document(client, project)
 
-    resp = client.get(f"{DOCUMENTS_URL}{first}/revisions/")
+    resp = client.get(_doc(first, "revisions"))
 
     assert resp.status_code == 200
     assert [row["document"] for row in resp.json()] == [first]
@@ -640,14 +640,17 @@ def test_submit_review_creates_pending_approvals_and_notifies(make_company, auth
     """Фиристодан ба баррасӣ сатрҳои интизорӣ ва огоҳиномаи дохилӣ месозад."""
     company, owner, _ = make_company("Alpha", slug="alpha")
     reviewer = make_user()
-    _member(company, reviewer, "engineer")
+    # Нақш маҳз `director` аст, зеро тасдиқкунанда бояд `construction.approve`
+    # дошта бошад (ниг. `test_submit_review_rejects_approver_without_permission`):
+    # муҳандис ҳамчун тасдиқкунанда ҳуҷҷатро дар `under_review` банд мемонд.
+    _member(company, reviewer, "director")
     client = auth_client(owner, company)
     project = _project(company)
     document_id, revision_id = _ready_document(client, project)
     version = _reload(document_id).row_version
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {"expected_version": version, "approver_ids": [str(reviewer.pk)]},
         format="json",
     )
@@ -670,7 +673,7 @@ def test_submit_review_requires_current_revision(make_company, auth_client):
     created = _create_document(client, project).json()
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{created['id']}/submit-review/",
+        _doc(created["id"], "submit-review"),
         {"expected_version": created["row_version"], "approver_ids": [str(owner.pk)]},
         format="json",
     )
@@ -690,7 +693,7 @@ def test_submit_review_rejects_recipient_from_another_company(make_company, auth
     document_id, _revision_id = _ready_document(client, project)
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {
             "expected_version": _reload(document_id).row_version,
             "approver_ids": [str(outsider.pk)],
@@ -712,14 +715,14 @@ def test_approve_by_non_listed_user_is_denied(make_company, auth_client, make_us
     document_id, _revision_id = _ready_document(client, project)
     version = _reload(document_id).row_version
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {"expected_version": version, "approver_ids": [str(owner.pk)]},
         format="json",
     )
 
     other_client = auth_client(stranger, company)
     resp = other_client.post(
-        f"{DOCUMENTS_URL}{document_id}/approve/",
+        _doc(document_id, "approve"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -739,7 +742,7 @@ def test_document_is_approved_only_after_every_approver_decides(
     project = _project(company)
     document_id, _revision_id = _ready_document(client, project)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {
             "expected_version": _reload(document_id).row_version,
             "approver_ids": [str(owner.pk), str(second.pk)],
@@ -748,7 +751,7 @@ def test_document_is_approved_only_after_every_approver_decides(
     )
 
     first = client.post(
-        f"{DOCUMENTS_URL}{document_id}/approve/",
+        _doc(document_id, "approve"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -757,7 +760,7 @@ def test_document_is_approved_only_after_every_approver_decides(
 
     second_client = auth_client(second, company)
     final = second_client.post(
-        f"{DOCUMENTS_URL}{document_id}/approve/",
+        _doc(document_id, "approve"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -772,7 +775,7 @@ def test_reject_requires_reason_and_moves_to_rejected(make_company, auth_client)
     project = _project(company)
     document_id, _revision_id = _ready_document(client, project)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {
             "expected_version": _reload(document_id).row_version,
             "approver_ids": [str(owner.pk)],
@@ -781,14 +784,14 @@ def test_reject_requires_reason_and_moves_to_rejected(make_company, auth_client)
     )
 
     blank = client.post(
-        f"{DOCUMENTS_URL}{document_id}/reject/",
+        _doc(document_id, "reject"),
         {"expected_version": _reload(document_id).row_version, "reason": ""},
         format="json",
     )
     assert blank.status_code == 400
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/reject/",
+        _doc(document_id, "reject"),
         {"expected_version": _reload(document_id).row_version, "reason": "Андозаҳо нодурустанд"},
         format="json",
     )
@@ -804,7 +807,7 @@ def test_issue_requires_approved_document(make_company, auth_client):
     document_id, _revision_id = _ready_document(client, project)
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/issue/",
+        _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -821,7 +824,7 @@ def test_issue_freezes_current_revision(make_company, auth_client):
     document_id, revision_id = _approved_document(client, project, owner)
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/issue/",
+        _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -843,7 +846,7 @@ def test_issued_revision_row_cannot_be_saved_again(make_company, auth_client):
     project = _project(company)
     document_id, revision_id = _approved_document(client, project, owner)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/issue/",
+        _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -865,7 +868,7 @@ def test_issued_document_refuses_new_revision(make_company, auth_client):
     project = _project(company)
     document_id, _revision_id = _approved_document(client, project, owner)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/issue/",
+        _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -884,14 +887,14 @@ def test_supersede_links_replacement_and_stamps_date(make_company, auth_client):
     project = _project(company)
     old_id, _rev = _approved_document(client, project, owner)
     client.post(
-        f"{DOCUMENTS_URL}{old_id}/issue/",
+        _doc(old_id, "issue"),
         {"expected_version": _reload(old_id).row_version},
         format="json",
     )
     new_id, _rev2 = _ready_document(client, project)
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{old_id}/supersede/",
+        _doc(old_id, "supersede"),
         {
             "expected_version": _reload(old_id).row_version,
             "superseded_by": new_id,
@@ -913,13 +916,13 @@ def test_supersede_by_itself_is_rejected(make_company, auth_client):
     project = _project(company)
     document_id, _rev = _approved_document(client, project, owner)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/issue/",
+        _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/supersede/",
+        _doc(document_id, "supersede"),
         {"expected_version": _reload(document_id).row_version, "superseded_by": document_id},
         format="json",
     )
@@ -936,7 +939,7 @@ def test_supersede_requires_issued_document(make_company, auth_client):
     document_id, _rev = _ready_document(client, project)
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{document_id}/supersede/",
+        _doc(document_id, "supersede"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -954,7 +957,7 @@ def test_archive_hides_document_from_list_but_keeps_detail(make_company, auth_cl
     created = _create_document(client, project).json()
 
     resp = client.post(
-        f"{DOCUMENTS_URL}{created['id']}/archive/",
+        _doc(created["id"], "archive"),
         {"expected_version": created["row_version"], "reason": "Нолозим"},
         format="json",
     )
@@ -964,7 +967,7 @@ def test_archive_hides_document_from_list_but_keeps_detail(make_company, auth_cl
     assert resp.json()["archived_at"] is not None
     listed = client.get(DOCUMENTS_URL).json()["results"]
     assert created["id"] not in [row["id"] for row in listed]
-    assert client.get(f"{DOCUMENTS_URL}{created['id']}/").status_code == 200
+    assert client.get(_doc(created["id"])).status_code == 200
 
 
 def test_every_transition_writes_status_history(make_company, auth_client):
@@ -974,7 +977,7 @@ def test_every_transition_writes_status_history(make_company, auth_client):
     project = _project(company)
     document_id, _rev = _approved_document(client, project, owner)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/issue/",
+        _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -1001,7 +1004,7 @@ def test_history_endpoint_returns_transitions(make_company, auth_client):
     project = _project(company)
     document_id, _rev = _ready_document(client, project)
 
-    resp = client.get(f"{DOCUMENTS_URL}{document_id}/history/")
+    resp = client.get(_doc(document_id, "history"))
 
     assert resp.status_code == 200
     assert resp.json()[0]["to_status"] == DocumentStatus.DRAFT
@@ -1018,7 +1021,7 @@ def test_foreign_tenant_cannot_see_document(make_company, auth_client):
     document_id, _rev = _ready_document(client_a, _project(company_a))
 
     client_b = auth_client(owner_b, company_b)
-    detail = client_b.get(f"{DOCUMENTS_URL}{document_id}/")
+    detail = client_b.get(_doc(document_id))
     listed = client_b.get(DOCUMENTS_URL)
 
     assert detail.status_code == 404
@@ -1033,7 +1036,7 @@ def test_foreign_tenant_download_url_is_404(make_company, auth_client):
     document_id, revision_id = _ready_document(client_a, _project(company_a))
 
     client_b = auth_client(owner_b, company_b)
-    resp = client_b.get(f"{DOCUMENTS_URL}{document_id}/revisions/{revision_id}/download-url/")
+    resp = client_b.get(_doc(document_id, "revision-download-url", revision_id=revision_id))
 
     assert resp.status_code == 404
 
@@ -1046,7 +1049,7 @@ def test_revision_of_another_document_is_404(make_company, auth_client):
     first, _rev = _ready_document(client, project)
     _second, other_revision = _ready_document(client, project)
 
-    resp = client.get(f"{DOCUMENTS_URL}{first}/revisions/{other_revision}/download-url/")
+    resp = client.get(_doc(first, "revision-download-url", revision_id=other_revision))
 
     assert resp.status_code == 404
 
@@ -1058,7 +1061,7 @@ def test_download_url_is_short_lived_and_audited(make_company, auth_client, sett
     project = _project(company)
     document_id, revision_id = _ready_document(client, project)
 
-    resp = client.get(f"{DOCUMENTS_URL}{document_id}/revisions/{revision_id}/download-url/")
+    resp = client.get(_doc(document_id, "revision-download-url", revision_id=revision_id))
 
     assert resp.status_code == 200, resp.json()
     assert resp.json()["expires_in"] == settings.FILE_SIGNED_URL_TTL
@@ -1078,9 +1081,9 @@ def test_object_key_never_appears_in_responses_or_audit(make_company, auth_clien
     document_id, revision_id = _ready_document(client, project)
     object_key = ConstructionDocumentRevision.objects.get(pk=revision_id).file.object_key
 
-    detail = client.get(f"{DOCUMENTS_URL}{document_id}/")
-    revisions = client.get(f"{DOCUMENTS_URL}{document_id}/revisions/")
-    client.get(f"{DOCUMENTS_URL}{document_id}/revisions/{revision_id}/download-url/")
+    detail = client.get(_doc(document_id))
+    revisions = client.get(_doc(document_id, "revisions"))
+    client.get(_doc(document_id, "revision-download-url", revision_id=revision_id))
 
     assert object_key not in json.dumps(detail.json())
     assert object_key not in json.dumps(revisions.json())
@@ -1118,7 +1121,7 @@ def test_confidential_document_is_invisible_without_permission(
 
     assert public["id"] in listed
     assert secret["id"] not in listed
-    assert viewer.get(f"{DOCUMENTS_URL}{secret['id']}/").status_code == 404
+    assert viewer.get(_doc(secret["id"])).status_code == 404
 
 
 def test_restricted_document_needs_manage_permission(make_company, auth_client, make_user):
@@ -1133,12 +1136,8 @@ def test_restricted_document_needs_manage_permission(make_company, auth_client, 
         client, project, confidentiality=DocumentConfidentiality.RESTRICTED
     ).json()
 
-    assert (
-        auth_client(controller, company).get(f"{DOCUMENTS_URL}{document['id']}/").status_code == 404
-    )
-    assert (
-        auth_client(engineer, company).get(f"{DOCUMENTS_URL}{document['id']}/").status_code == 200
-    )
+    assert auth_client(controller, company).get(_doc(document["id"])).status_code == 404
+    assert auth_client(engineer, company).get(_doc(document["id"])).status_code == 200
 
 
 def test_confidential_download_is_blocked_for_lower_clearance(make_company, auth_client, make_user):
@@ -1153,7 +1152,7 @@ def test_confidential_download_is_blocked_for_lower_clearance(make_company, auth
     )
 
     resp = auth_client(engineer, company).get(
-        f"{DOCUMENTS_URL}{document_id}/revisions/{revision_id}/download-url/"
+        _doc(document_id, "revision-download-url", revision_id=revision_id)
     )
 
     assert resp.status_code == 404
@@ -1168,7 +1167,7 @@ def test_approve_requires_approve_permission(make_company, auth_client, make_use
     project = _project(company)
     document_id, _rev = _ready_document(client, project)
     client.post(
-        f"{DOCUMENTS_URL}{document_id}/submit-review/",
+        _doc(document_id, "submit-review"),
         {
             "expected_version": _reload(document_id).row_version,
             "approver_ids": [str(engineer.pk)],
@@ -1177,7 +1176,7 @@ def test_approve_requires_approve_permission(make_company, auth_client, make_use
     )
 
     resp = auth_client(engineer, company).post(
-        f"{DOCUMENTS_URL}{document_id}/approve/",
+        _doc(document_id, "approve"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
     )
@@ -1196,7 +1195,7 @@ def test_archive_requires_archive_permission(make_company, auth_client, make_use
     created = _create_document(client, project).json()
 
     resp = auth_client(engineer, company).post(
-        f"{DOCUMENTS_URL}{created['id']}/archive/",
+        _doc(created["id"], "archive"),
         {"expected_version": created["row_version"]},
         format="json",
     )
@@ -1227,7 +1226,7 @@ def test_read_only_role_can_list_revisions(make_company, auth_client, make_user)
     project = _project(company)
     document_id, _rev = _ready_document(client, project)
 
-    resp = auth_client(controller, company).get(f"{DOCUMENTS_URL}{document_id}/revisions/")
+    resp = auth_client(controller, company).get(_doc(document_id, "revisions"))
 
     assert resp.status_code == 200
     assert len(resp.json()) == 1
@@ -1238,7 +1237,7 @@ def test_unknown_document_id_is_404(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
 
-    assert client.get(f"{DOCUMENTS_URL}{uuid.uuid4()}/").status_code == 404
+    assert client.get(_doc(uuid.uuid4())).status_code == 404
 
 
 # =============================================================================
@@ -1334,7 +1333,7 @@ def test_issue_transmittal_notifies_every_recipient_once(make_company, auth_clie
     transmittal = _create_transmittal(client, project, [doc_a, doc_b], [recipient]).json()
 
     resp = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": transmittal["row_version"]},
         format="json",
     )
@@ -1362,13 +1361,13 @@ def test_issue_transmittal_twice_is_rejected(make_company, auth_client, make_use
     document_id, _rev = _ready_document(client, project)
     transmittal = _create_transmittal(client, project, [document_id], [recipient]).json()
     issued = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": transmittal["row_version"]},
         format="json",
     ).json()
 
     resp = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": issued["row_version"]},
         format="json",
     )
@@ -1392,20 +1391,20 @@ def test_acknowledge_closes_transmittal_when_everyone_confirms(
         client, project, [document_id], [first_user, second_user]
     ).json()
     issued = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": transmittal["row_version"]},
         format="json",
     ).json()
 
     first = auth_client(first_user, company).post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/acknowledge/",
+        _tr(transmittal["id"], "acknowledge"),
         {"expected_version": issued["row_version"]},
         format="json",
     )
     assert first.json()["status"] == TransmittalStatus.ISSUED
 
     second = auth_client(second_user, company).post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/acknowledge/",
+        _tr(transmittal["id"], "acknowledge"),
         {"expected_version": first.json()["row_version"]},
         format="json",
     )
@@ -1427,13 +1426,13 @@ def test_acknowledge_only_touches_own_rows(make_company, auth_client, make_user)
         client, project, [document_id], [first_user, second_user]
     ).json()
     issued = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": transmittal["row_version"]},
         format="json",
     ).json()
 
     auth_client(first_user, company).post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/acknowledge/",
+        _tr(transmittal["id"], "acknowledge"),
         {"expected_version": issued["row_version"]},
         format="json",
     )
@@ -1457,13 +1456,13 @@ def test_acknowledge_by_non_recipient_is_404(make_company, auth_client, make_use
     document_id, _rev = _ready_document(client, project)
     transmittal = _create_transmittal(client, project, [document_id], [recipient]).json()
     issued = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": transmittal["row_version"]},
         format="json",
     ).json()
 
     resp = auth_client(stranger, company).post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/acknowledge/",
+        _tr(transmittal["id"], "acknowledge"),
         {"expected_version": issued["row_version"]},
         format="json",
     )
@@ -1482,7 +1481,7 @@ def test_transmittal_stale_version_is_conflict(make_company, auth_client, make_u
     transmittal = _create_transmittal(client, project, [document_id], [recipient]).json()
 
     resp = client.post(
-        f"{TRANSMITTALS_URL}{transmittal['id']}/issue/",
+        _tr(transmittal["id"], "issue"),
         {"expected_version": transmittal["row_version"] + 7},
         format="json",
     )
@@ -1502,7 +1501,7 @@ def test_transmittal_of_another_tenant_is_404(make_company, auth_client, make_us
     document_id, _rev = _ready_document(client_a, project)
     transmittal = _create_transmittal(client_a, project, [document_id], [recipient]).json()
 
-    resp = auth_client(owner_b, company_b).get(f"{TRANSMITTALS_URL}{transmittal['id']}/")
+    resp = auth_client(owner_b, company_b).get(_tr(transmittal["id"]))
 
     assert resp.status_code == 404
 
@@ -1542,9 +1541,671 @@ def test_distributions_endpoint_shows_who_received_which_revision(
     document_id, revision_id = _ready_document(client, project)
     _create_transmittal(client, project, [document_id], [recipient])
 
-    resp = client.get(f"{DOCUMENTS_URL}{document_id}/distributions/")
+    resp = client.get(_doc(document_id, "distributions"))
 
     assert resp.status_code == 200
     assert len(resp.json()) == 1
     assert resp.json()[0]["revision"] == revision_id
     assert resp.json()[0]["recipient"] == str(recipient.pk)
+
+
+# =============================================================================
+# G) МАТРИТСАИ ГУЗАРИШ — санҷиши РАФТОРӢ, на хондани луғати реализатсия
+# =============================================================================
+#: Ҳолатҳои ҳуҷҷат — ДАСТӢ навишта шудаанд.
+ALL_STATUSES: frozenset[str] = frozenset(
+    {"draft", "under_review", "approved", "rejected", "issued", "superseded", "archived"}
+)
+
+#: Матритсаи гузариши ИҶОЗАТДОДАШУДА — ДАСТӢ навишта шудааст ва аз
+#: `services_document.ALLOWED_TRANSITIONS` ҚАСДАН ИМПОРТ НАМЕШАВАД.
+#:
+#: Сабаб. Тесте, ки матритсаро аз ХУДИ реализатсия мегирад, ҳар тағйири онро
+#: ҳамроҳ «тасдиқ» мекунад — яъне ҳеҷ чизро намебандад. Санҷиши мутатсионӣ инро
+#: рӯйирост нишон дод: хомӯш кардани ПУРРАИ `_assert_transition` аз 73 тест
+#: ҳамагӣ ЯК тестро мешикаст. Бинобар ин ин ҷо матритса дастӣ навишта шудааст ва
+#: ҳар ҷуфти (аз, ба)-и БЕРУН аз он ҳамчун МАНЪ тавассути HTTP санҷида мешавад.
+EXPECTED_TRANSITIONS: dict[str, frozenset[str]] = {
+    "draft": frozenset({"under_review", "archived"}),
+    "under_review": frozenset({"approved", "rejected", "draft", "archived"}),
+    "approved": frozenset({"issued", "draft", "archived"}),
+    "rejected": frozenset({"draft", "archived"}),
+    "issued": frozenset({"superseded", "archived"}),
+    "superseded": frozenset({"archived"}),
+    "archived": frozenset(),
+}
+
+#: `draft → draft` гузариш НЕСТ: `add_revision` дар ҳуҷҷати `draft` ревизия
+#: меафзояд ва ҳолатро тамоман даст намезанад. Ягона ҷуфти худ-ба-худи қонунӣ.
+_NON_TRANSITION = ("draft", "draft")
+
+_FORBIDDEN_PAIRS = [
+    (current, target)
+    for current in sorted(EXPECTED_TRANSITIONS)
+    for target in sorted(ALL_STATUSES)
+    if target not in EXPECTED_TRANSITIONS[current] and (current, target) != _NON_TRANSITION
+]
+_ALLOWED_PAIRS = [
+    (current, target)
+    for current in sorted(EXPECTED_TRANSITIONS)
+    for target in sorted(EXPECTED_TRANSITIONS[current])
+]
+
+#: Кодҳое, ки рад кардани гузаришро ифода мекунанд. `issue` коди мушаххаси
+#: `document_not_approved`-ро медиҳад (қасдан — клиент бояд «аввал тасдиқ
+#: кунед»-ро нишон диҳад), боқимонда — коди умумии матритса.
+_REFUSAL_CODES = frozenset({"invalid_state_transition", "document_not_approved"})
+
+
+def _drive_to_status(client, project, approver, status: str) -> str:
+    """Ҳуҷҷатро ба ҳолати додашуда мебарад ва `id`-и онро бармегардонад."""
+    if status == "archived":
+        # Бойгонӣ аз `draft` — кӯтоҳтарин роҳ ва ҳолати ТЕРМИНАЛӢ.
+        document_id, _rev = _ready_document(client, project)
+        assert (
+            client.post(
+                _doc(document_id, "archive"),
+                {"expected_version": _reload(document_id).row_version},
+                format="json",
+            ).status_code
+            == 200
+        )
+        return document_id
+    if status == "draft":
+        document_id, _rev = _ready_document(client, project)
+        return document_id
+    if status in ("under_review", "approved", "rejected", "issued", "superseded"):
+        document_id, _rev = _ready_document(client, project)
+        assert (
+            client.post(
+                _doc(document_id, "submit-review"),
+                {
+                    "expected_version": _reload(document_id).row_version,
+                    "approver_ids": [str(approver.pk)],
+                },
+                format="json",
+            ).status_code
+            == 200
+        )
+        if status == "under_review":
+            return document_id
+        if status == "rejected":
+            assert (
+                client.post(
+                    _doc(document_id, "reject"),
+                    {"expected_version": _reload(document_id).row_version, "reason": "Ислоҳ кунед"},
+                    format="json",
+                ).status_code
+                == 200
+            )
+            return document_id
+        assert (
+            client.post(
+                _doc(document_id, "approve"),
+                {"expected_version": _reload(document_id).row_version},
+                format="json",
+            ).status_code
+            == 200
+        )
+        if status == "approved":
+            return document_id
+        assert (
+            client.post(
+                _doc(document_id, "issue"),
+                {"expected_version": _reload(document_id).row_version},
+                format="json",
+            ).status_code
+            == 200
+        )
+        if status == "issued":
+            return document_id
+        assert (
+            client.post(
+                _doc(document_id, "supersede"),
+                {"expected_version": _reload(document_id).row_version},
+                format="json",
+            ).status_code
+            == 200
+        )
+        return document_id
+    raise AssertionError(f"ҳолати номаълум: {status}")
+
+
+def _attempt_transition(client, document_id: str, target: str, approver):
+    """Амали API-и ба ҳолати `target` мувофиқро иҷро мекунад."""
+    version = _reload(document_id).row_version
+    if target == "under_review":
+        return client.post(
+            _doc(document_id, "submit-review"),
+            {"expected_version": version, "approver_ids": [str(approver.pk)]},
+            format="json",
+        )
+    if target == "approved":
+        return client.post(
+            _doc(document_id, "approve"),
+            {"expected_version": version},
+            format="json",
+        )
+    if target == "rejected":
+        return client.post(
+            _doc(document_id, "reject"),
+            {"expected_version": version, "reason": "Андозаҳо нодурустанд"},
+            format="json",
+        )
+    if target == "issued":
+        return client.post(_doc(document_id, "issue"), {"expected_version": version}, format="json")
+    if target == "superseded":
+        return client.post(
+            _doc(document_id, "supersede"), {"expected_version": version}, format="json"
+        )
+    if target == "archived":
+        return client.post(
+            _doc(document_id, "archive"), {"expected_version": version}, format="json"
+        )
+    if target == "draft":
+        # Ба `draft` танҳо ревизияи НАВ бармегардонад (тасдиқи кӯҳна бекор).
+        return _add_revision(client, document_id, version, revision_code="Z9")
+    raise AssertionError(f"ҳолати номаълум: {target}")
+
+
+def test_expected_matrix_covers_every_document_status():
+    """Ҳолати НАВ бе навсозии матритсаи дастӣ ба даст намеояд."""
+    assert set(DocumentStatus.values) == ALL_STATUSES
+    assert set(EXPECTED_TRANSITIONS) == ALL_STATUSES
+    assert EXPECTED_TRANSITIONS["archived"] == frozenset()
+
+
+@pytest.mark.parametrize(("current", "target"), _FORBIDDEN_PAIRS, ids=lambda value: str(value))
+def test_forbidden_transition_is_refused(make_company, auth_client, current, target):
+    """Ҳар гузариши БЕРУН аз матритсаи дастӣ рад мешавад ва ҳолатро намеканад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id = _drive_to_status(client, project, owner, current)
+    assert _reload(document_id).status == current
+
+    resp = _attempt_transition(client, document_id, target, owner)
+
+    assert resp.status_code in (409, 422), (current, target, resp.status_code, resp.json())
+    assert _error(resp)["code"] in _REFUSAL_CODES, (current, target, _error(resp))
+    # Кафолати аслӣ: ҳолат НАҶУНБИД. Коди хато метавонад иваз шавад, вале ин не.
+    assert _reload(document_id).status == current
+
+
+@pytest.mark.parametrize(("current", "target"), _ALLOWED_PAIRS, ids=lambda value: str(value))
+def test_allowed_transition_succeeds(make_company, auth_client, current, target):
+    """Тарафи дуюми матритса: гузаришҳои иҷозатдодашуда ВОҚЕАН кор мекунанд.
+
+    Бе ин тест «ҳама чиз манъ» низ аз тести боло мегузашт.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id = _drive_to_status(client, project, owner, current)
+
+    resp = _attempt_transition(client, document_id, target, owner)
+
+    assert resp.status_code in (200, 201), (current, target, resp.status_code, resp.json())
+    assert _reload(document_id).status == target
+
+
+# =============================================================================
+# H) `complete_revision` — ивазкунии ревизияи ҷорӣ қарори домен аст
+# =============================================================================
+def _pending_revision(client, document_id: str, code: str = "B") -> str:
+    """Ревизияи нав бо файли ҳанӯз БОРКАРДАНАШУДА."""
+    resp = _add_revision(client, document_id, _reload(document_id).row_version, revision_code=code)
+    assert resp.status_code == 201, resp.json()
+    return resp.json()["revision"]["id"]
+
+
+def _complete(client, document_id: str, revision_id: str, checksum: str = CHECKSUM):
+    return client.post(
+        _doc(document_id, "complete-revision", revision_id=revision_id),
+        {"expected_version": _reload(document_id).row_version, "checksum": checksum},
+        format="json",
+    )
+
+
+def test_complete_revision_cannot_change_current_of_issued_document(make_company, auth_client):
+    """Нусхаи дар МАЙДОН буда хомӯшона иваз намешавад — 409, на 200."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, revision_a = _ready_document(client, project)
+    revision_b = _pending_revision(client, document_id)
+    _drive_issue(client, document_id, owner)
+    assert _reload(document_id).status == DocumentStatus.ISSUED
+
+    resp = _complete(client, document_id, revision_b)
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "current_revision_locked"
+    document = _reload(document_id)
+    assert str(document.current_revision_id) == revision_a
+    assert document.current_revision.is_immutable is True
+
+
+def test_complete_revision_cannot_change_current_during_review(make_company, auth_client):
+    """Дар `under_review` ивази ревизия сатрҳои тасдиқро ЯТИМ мемонд."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, revision_a = _ready_document(client, project)
+    revision_b = _pending_revision(client, document_id)
+    assert (
+        client.post(
+            _doc(document_id, "submit-review"),
+            {"expected_version": _reload(document_id).row_version, "approver_ids": [str(owner.pk)]},
+            format="json",
+        ).status_code
+        == 200
+    )
+
+    resp = _complete(client, document_id, revision_b)
+
+    assert resp.status_code == 409, resp.json()
+    assert str(_reload(document_id).current_revision_id) == revision_a
+    # Ҷараён БАНД намемонад: тасдиқ баъд аз ин ҳам кор мекунад.
+    approved = client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": _reload(document_id).row_version},
+        format="json",
+    )
+    assert approved.status_code == 200, approved.json()
+    assert approved.json()["status"] == DocumentStatus.APPROVED
+
+
+def test_complete_revision_cannot_revert_to_older_revision(make_company, auth_client):
+    """Ревизияи аллакай анҷомёфта аз нав `current` намешавад — бе таърих ҳам."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, revision_a = _ready_document(client, project)
+    revision_b = _pending_revision(client, document_id)
+    assert _complete(client, document_id, revision_b).status_code == 200
+    assert str(_reload(document_id).current_revision_id) == revision_b
+
+    resp = _complete(client, document_id, revision_a)
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "revision_already_completed"
+    assert str(_reload(document_id).current_revision_id) == revision_b
+
+
+def test_complete_revision_of_archived_document_is_refused(make_company, auth_client):
+    """Ҳуҷҷати бойгонишуда ревизияи ҷории худро дигар иваз намекунад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, revision_a = _ready_document(client, project)
+    revision_b = _pending_revision(client, document_id)
+    assert (
+        client.post(
+            _doc(document_id, "archive"),
+            {"expected_version": _reload(document_id).row_version},
+            format="json",
+        ).status_code
+        == 200
+    )
+
+    resp = _complete(client, document_id, revision_b)
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["status"] == DocumentStatus.ARCHIVED
+    assert str(_reload(document_id).current_revision_id) == revision_a
+
+
+def _drive_issue(client, document_id: str, approver) -> None:
+    """`draft → under_review → approved → issued` бо як даъватгар."""
+    assert (
+        client.post(
+            _doc(document_id, "submit-review"),
+            {
+                "expected_version": _reload(document_id).row_version,
+                "approver_ids": [str(approver.pk)],
+            },
+            format="json",
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            _doc(document_id, "approve"),
+            {"expected_version": _reload(document_id).row_version},
+            format="json",
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            _doc(document_id, "issue"),
+            {"expected_version": _reload(document_id).row_version},
+            format="json",
+        ).status_code
+        == 200
+    )
+
+
+# =============================================================================
+# I) Тасдиқкунанда бояд ВОҚЕАН тасдиқ карда тавонад
+# =============================================================================
+def test_submit_review_rejects_approver_without_permission(make_company, auth_client, make_user):
+    """Тасдиқкунандаи бе `construction.approve` рад мешавад — дар ЛАҲЗАИ таъинот.
+
+    Вагарна ҳуҷҷат ба `under_review` мегузашт, ки аз он ҳеҷ кас баромада
+    наметавонист: номбаршуда аз `HasPermission` 403 мегирифт, ҳар каси дигар —
+    `not_an_approver`.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    weak = make_user()
+    _member(company, weak, "contractor")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(client, project)
+
+    resp = client.post(
+        _doc(document_id, "submit-review"),
+        {"expected_version": _reload(document_id).row_version, "approver_ids": [str(weak.pk)]},
+        format="json",
+    )
+
+    assert resp.status_code == 400, resp.json()
+    assert _error(resp)["details"]["reason"] == "approver_cannot_approve"
+    assert _error(resp)["details"]["required_permission"] == "construction.approve"
+    assert str(weak.pk) in _error(resp)["details"]["users"]
+    # Ҳолат ва сатрҳои тасдиқ бетағйир мемонанд — ҳуҷҷат банд намешавад.
+    assert _reload(document_id).status == DocumentStatus.DRAFT
+    assert not ConstructionDocumentApproval.objects.filter(document_id=document_id).exists()
+
+
+def test_submit_review_rejects_mixed_approver_list(make_company, auth_client, make_user):
+    """Як тасдиқкунандаи нодуруст тамоми рӯйхатро рад мекунад — на қисман."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    weak = make_user()
+    _member(company, weak, "contractor")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(client, project)
+
+    resp = client.post(
+        _doc(document_id, "submit-review"),
+        {
+            "expected_version": _reload(document_id).row_version,
+            "approver_ids": [str(owner.pk), str(weak.pk)],
+        },
+        format="json",
+    )
+
+    assert resp.status_code == 400
+    assert _reload(document_id).status == DocumentStatus.DRAFT
+    assert not ConstructionDocumentApproval.objects.filter(document_id=document_id).exists()
+
+
+# =============================================================================
+# J) Transmittal — махфият ва ҳуҷҷати хотимаёфта
+# =============================================================================
+def test_transmittal_with_confidential_document_is_invisible(make_company, auth_client, make_user):
+    """Мактуби ҳамроҳӣ UUID-и ҳуҷҷати махфиро ошкор намекунад — 404, на 200."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    outsider, recipient = make_user(), make_user()
+    _member(company, outsider, "contractor")
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    secret_id, _rev = _ready_document(
+        client, project, confidentiality=DocumentConfidentiality.CONFIDENTIAL
+    )
+    transmittal = _create_transmittal(
+        client, project, [secret_id], [recipient], subject="Бастаи махфӣ"
+    ).json()
+    viewer = auth_client(outsider, company)
+    # Назорати мусбат: ҳуҷҷат аллакай аз `documents/` пинҳон аст.
+    assert viewer.get(_doc(secret_id)).status_code == 404
+
+    listed = viewer.get(TRANSMITTALS_URL)
+    detail = viewer.get(_tr(transmittal["id"]))
+
+    assert [row["id"] for row in listed.json()["results"]] == []
+    assert detail.status_code == 404
+    assert secret_id not in json.dumps(listed.json())
+
+
+def test_transmittal_of_internal_document_stays_visible(make_company, auth_client, make_user):
+    """Филтри махфият мактуби ОДДИРО намебандад — вагарна он бефоида мешуд."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    outsider, recipient = make_user(), make_user()
+    _member(company, outsider, "contractor")
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(
+        client, project, confidentiality=DocumentConfidentiality.INTERNAL
+    )
+    transmittal = _create_transmittal(client, project, [document_id], [recipient]).json()
+
+    viewer = auth_client(outsider, company)
+
+    assert viewer.get(_tr(transmittal["id"])).status_code == 200
+    assert [row["id"] for row in viewer.get(TRANSMITTALS_URL).json()["results"]] == [
+        transmittal["id"]
+    ]
+
+
+def test_transmittal_hides_letter_when_only_one_document_is_confidential(
+    make_company, auth_client, make_user
+):
+    """Як ҳуҷҷати махфӣ дар рӯйхат тамоми мактубро мебандад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    outsider, recipient = make_user(), make_user()
+    _member(company, outsider, "contractor")
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    public_id, _rev = _ready_document(
+        client, project, confidentiality=DocumentConfidentiality.INTERNAL
+    )
+    secret_id, _rev2 = _ready_document(
+        client, project, confidentiality=DocumentConfidentiality.CONFIDENTIAL
+    )
+    transmittal = _create_transmittal(client, project, [public_id, secret_id], [recipient]).json()
+
+    viewer = auth_client(outsider, company)
+
+    assert viewer.get(_tr(transmittal["id"])).status_code == 404
+    assert secret_id not in json.dumps(viewer.get(TRANSMITTALS_URL).json())
+
+
+def test_transmittal_refuses_archived_document(make_company, auth_client, make_user):
+    """Ҳуҷҷати бойгонишуда ҳамчун ҳуҷҷати РАСМӢ фиристода намешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    recipient = make_user()
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(client, project)
+    assert (
+        client.post(
+            _doc(document_id, "archive"),
+            {"expected_version": _reload(document_id).row_version},
+            format="json",
+        ).status_code
+        == 200
+    )
+
+    resp = _create_transmittal(client, project, [document_id], [recipient])
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "document_finalized"
+    assert _error(resp)["details"]["status"] == DocumentStatus.ARCHIVED
+    assert not ConstructionDocumentDistribution.objects.filter(document_id=document_id).exists()
+
+
+def test_transmittal_refuses_superseded_document(make_company, auth_client, make_user):
+    """Ҳуҷҷати расман бекоршуда низ фиристода намешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    recipient = make_user()
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(client, project)
+    _drive_issue(client, document_id, owner)
+    assert (
+        client.post(
+            _doc(document_id, "supersede"),
+            {"expected_version": _reload(document_id).row_version},
+            format="json",
+        ).status_code
+        == 200
+    )
+
+    resp = _create_transmittal(client, project, [document_id], [recipient])
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "document_finalized"
+    assert _error(resp)["details"]["status"] == DocumentStatus.SUPERSEDED
+
+
+def test_transmittal_still_accepts_issued_document(make_company, auth_client, make_user):
+    """Назорати мусбат: ҳуҷҷати бароваршуда бе мамониат фиристода мешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    recipient = make_user()
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(client, project)
+    _drive_issue(client, document_id, owner)
+
+    resp = _create_transmittal(client, project, [document_id], [recipient])
+
+    assert resp.status_code == 201, resp.json()
+
+
+# =============================================================================
+# K) Изолятсия — «нест» ва «дар ширкати дигар» бояд ЯК ҷавоб диҳанд
+# =============================================================================
+def test_unknown_and_foreign_superseded_by_are_indistinguishable(make_company, auth_client):
+    """Ду коди гуногун oracle-и мавҷудияти байнитенантӣ буд — акнун як код."""
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, owner_b, _ = make_company("Beta", slug="beta")
+    client = auth_client(owner_a, company_a)
+    project_a, project_b = _project(company_a), _project(company_b)
+    document_id, _rev = _ready_document(client, project_a)
+    _drive_issue(client, document_id, owner_a)
+    foreign_id = _create_document(auth_client(owner_b, company_b), project_b).json()["id"]
+
+    foreign = client.post(
+        _doc(document_id, "supersede"),
+        {"expected_version": _reload(document_id).row_version, "superseded_by": foreign_id},
+        format="json",
+    )
+    unknown = client.post(
+        _doc(document_id, "supersede"),
+        {"expected_version": _reload(document_id).row_version, "superseded_by": str(uuid.uuid4())},
+        format="json",
+    )
+
+    assert foreign.status_code == unknown.status_code == 404
+    assert _error(foreign)["code"] == _error(unknown)["code"] == "construction_wrong_tenant"
+    assert _error(foreign)["details"] == _error(unknown)["details"]
+    assert _reload(document_id).status == DocumentStatus.ISSUED
+
+
+def test_unknown_and_foreign_project_are_indistinguishable(make_company, auth_client):
+    """Ҳамон қоида барои `project`-и сохтани ҳуҷҷат."""
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, _owner_b, _ = make_company("Beta", slug="beta")
+    client = auth_client(owner_a, company_a)
+
+    foreign = _create_document(client, _project(company_b))
+    unknown = client.post(
+        DOCUMENTS_URL,
+        {
+            "project": str(uuid.uuid4()),
+            "document_number": _document_number(),
+            "title": "Нақша",
+        },
+        format="json",
+    )
+
+    assert foreign.status_code == unknown.status_code == 404
+    assert _error(foreign)["code"] == _error(unknown)["code"] == "construction_wrong_tenant"
+    assert _error(foreign)["details"] == _error(unknown)["details"] == {"entity": "project"}
+
+
+# =============================================================================
+# L) Ягонагии рақам — `IntegrityError` ҳеҷ гоҳ 500 намешавад
+# =============================================================================
+def test_duplicate_document_number_race_is_conflict_not_500(make_company, auth_client, monkeypatch):
+    """Тирезаи race: санҷиши барномавӣ гузашт, вале база рад кард → 409, на 500.
+
+    Санҷиши барномавӣ қасдан хомӯш карда мешавад — маҳз ҳамин ҳолат ҳангоми ду
+    дархости ҲАМЗАМОН рӯй медиҳад (ҳарду сатри ҳанӯз навишта нашударо
+    намебинанд). Бе `try/except IntegrityError` ҷавоб 500 мебуд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    assert _create_document(client, project, document_number="ZZ-77").status_code == 201
+    monkeypatch.setattr(services, "_assert_document_number_free", lambda **kwargs: None)
+
+    resp = _create_document(client, project, document_number="ZZ-77")
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["code"] == "conflict"
+    assert _error(resp)["details"]["reason"] == "duplicate_document_number"
+    assert (
+        ConstructionDocument.objects.filter(project=project, document_number="ZZ-77").count() == 1
+    )
+
+
+def test_duplicate_transmittal_number_race_is_conflict_not_500(
+    make_company, auth_client, make_user, monkeypatch
+):
+    """Ҳамон кафолат барои рақами transmittal."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    recipient = make_user()
+    _member(company, recipient, "engineer")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _rev = _ready_document(client, project)
+    assert (
+        _create_transmittal(
+            client, project, [document_id], [recipient], transmittal_number="TR-77"
+        ).status_code
+        == 201
+    )
+    monkeypatch.setattr(services, "_assert_transmittal_number_free", lambda **kwargs: None)
+
+    resp = _create_transmittal(
+        client, project, [document_id], [recipient], transmittal_number="TR-77"
+    )
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "duplicate_transmittal_number"
+    assert (
+        DocumentTransmittal.objects.filter(project=project, transmittal_number="TR-77").count() == 1
+    )
+
+
+def test_unrelated_integrity_error_is_not_masked_as_duplicate(make_company, monkeypatch):
+    """`IntegrityError`-и БЕГОНА ба «рақам такрор аст» табдил намеёбад.
+
+    Вагарна нуқсони воқеии база ҳамчун хатои оддии домен пинҳон мешуд ва ҳеҷ
+    кас онро намедид. Даъват мустақим ба қабати service меравад — қабати HTTP
+    ҳар истиснои коркарднашударо ба 500 табдил медиҳад ва навъи аслиро мепӯшонд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    project = _project(company)
+
+    def _boom(*args, **kwargs):
+        raise IntegrityError("FOREIGN KEY constraint failed")
+
+    monkeypatch.setattr(ConstructionDocument.objects, "create", _boom)
+
+    with pytest.raises(IntegrityError):
+        services.create_document(
+            company=company,
+            actor=owner,
+            data={"project": project, "document_number": _document_number(), "title": "Нақша"},
+        )

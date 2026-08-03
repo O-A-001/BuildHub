@@ -32,6 +32,7 @@ from .models_daily import DailyReportAttachment, DailySiteReport
 from .serializers_daily import (
     DailyReportAttachmentCompleteSerializer,
     DailyReportAttachmentCreatedSerializer,
+    DailyReportAttachmentRemoveSerializer,
     DailyReportAttachmentSerializer,
     DailyReportAttachmentUploadSerializer,
     DailyReportDownloadUrlSerializer,
@@ -71,6 +72,7 @@ class DailySiteReportViewSet(
         "duplicate": services.MANAGE_PERMISSION,
         "request_attachment": services.MANAGE_PERMISSION,
         "complete_attachment": services.MANAGE_PERMISSION,
+        "remove_attachment": services.MANAGE_PERMISSION,
         "approve": services.APPROVE_PERMISSION,
         "reject": services.APPROVE_PERMISSION,
         "reopen": services.APPROVE_PERMISSION,
@@ -319,6 +321,31 @@ class DailySiteReportViewSet(
         return Response(
             DailyReportAttachmentSerializer(updated, context=self.get_serializer_context()).data
         )
+
+    @extend_schema(
+        tags=["construction-daily-reports"],
+        request=DailyReportAttachmentRemoveSerializer,
+        responses=DailySiteReportSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="attachments-remove")
+    def remove_attachment(self, request, pk=None):
+        """Замимаро мебардорад — танҳо аз ҳисоботи КУШОДА.
+
+        ``POST``, на ``DELETE``: дар ин viewset ``DELETE`` умуман хомӯш аст
+        (ҳисобот ҳуҷҷати ҳуқуқист) ва бардоштани замима ``expected_version``
+        мехоҳад, ки дар body меояд.
+        """
+        report = self.get_object()
+        payload = DailyReportAttachmentRemoveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        attachment = self._attachment(report, payload.validated_data["attachment"])
+        updated = services.remove_attachment(
+            attachment=attachment,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            request=request,
+        )
+        return self._render(updated)
 
     @extend_schema(
         tags=["construction-daily-reports"],

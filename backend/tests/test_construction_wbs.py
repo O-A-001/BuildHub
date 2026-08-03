@@ -1,38 +1,30 @@
 """Phase 5.1 — WBS, ҷойгиршавӣ ва шаблонҳо.
 
-*** ЧАРО URL-ҳо ДАР ХУДИ ИН МОДУЛ ЭЪЛОН МЕШАВАНД ***
+*** ЧАРО ИН ҶО `pytest.mark.urls` НЕСТ ***
 
-`apps/construction/urls.py` дар ин фаза файли МУШТАРАК аст (ҳашт агент
-ҳамзамон кор мекунанд) ва танҳо оркестратор ба он `router.register` илова
-мекунад. То он лаҳза тестҳо ҳамин URLconf-ро тавассути `pytest.mark.urls`
-истифода мебаранд. Он роҳҳоро МАҲЗ дар ҳамон префикси воқеӣ
-(`/api/v1/construction/`) mount мекунад, ки `apps/common/api/urls_v1.py`
-аллакай дорад — бинобар ин пас аз васл шудани router ҳеҷ URL ва ҳеҷ тест
-тағйир намеёбад.
+Қаблан ин модул URLconf-и ХУСУСИ худро эълон мекард ва viewset-ҳоро ба
+`DefaultRouter` месабт. Он «ҳамон чизро» месанҷид, вале НЕ ҳамон чизеро, ки
+корбар мегирад: `apps/construction/urls.py` `ConstructionProjectWbsViewSet`-ро
+на бо router, балки бо
+`path("projects/<uuid:project_id>/wbs/", …as_view({"get": "list", …}))`
+васл мекунад. Router action-и `wbs`-ро месохт, production бошад `list`-ро
+талаб мекард — ва endpoint-и воқеӣ бо `AttributeError` 500 медод, дар ҳоле ки
+ҳамаи тестҳо сабз буданд. Ҳамон синфи камбудӣ, ки дар Phase 4.5 каталогро то
+браузер бурда буд.
 
-*** ЧАРО ҶАДВАЛҲОИ ШАБЛОН БА `post_migrate` ПАЙВАСТ МЕШАВАНД ***
-
-Migration барои тамоми wave-и Phase 5 ЯГОНА аст ва онро оркестратор месозад
-(ниг. `needs_from_orchestrator`). Модели шаблон аллакай ҳаст, вале ҷадвали он
-ҳанӯз дар ягон migration нест — ва Django ҳангоми сохтани базаи тестӣ мазмуни
-ҳамаи моделҳои сабтшударо serialize мекунад, бинобар ин НАБУДАНИ ҷадвал тамоми
-session-ро дар `django_db_setup` мекушад, на танҳо тестҳои шаблонро.
-
-Барои ҳамин ҷадвалҳо маҳз дар `post_migrate` сохта мешаванд: он дар дохили
-`create_test_db` ПЕШ аз serialize кор мекунад. Receiver идемпотент аст — вай
-ҷадвали мавҷударо ламс намекунад, бинобар ин пас аз пайдо шудани migration
-ҳамин файл бе ЯГОН тағйир кор мекунад ва ҳамон рафторро месанҷад.
+Барои ҳамин ин ҷо ROOT_URLCONF-и ВОҚЕӢ истифода мешавад. Ҳар тағйири
+`urls.py`, ки номи action ё калиди URL-ро иваз кунад, фавран дар ҳамин файл
+сурх мешавад.
 """
 
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest import mock
 
 import pytest
-from django.db import connection
-from django.db.models.signals import post_migrate
-from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from django.db import IntegrityError
+from django.urls import reverse
 
 from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
@@ -48,26 +40,12 @@ from apps.construction.models_template import (
     WbsTemplateApplication,
     WbsTemplateNode,
 )
-from apps.construction.views_wbs import (
-    ConstructionLocationViewSet,
-    ConstructionProjectWbsViewSet,
-    WbsNodeViewSet,
-    WbsTemplateViewSet,
-)
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
 from apps.properties.models import Block, Building, Entrance, Floor, Unit
 
-_router = DefaultRouter()
-_router.register("projects", ConstructionProjectWbsViewSet, basename="construction-project-wbs")
-_router.register("wbs", WbsNodeViewSet, basename="construction-wbs")
-_router.register("locations", ConstructionLocationViewSet, basename="construction-location")
-_router.register("templates", WbsTemplateViewSet, basename="construction-template")
-
-urlpatterns = [path("api/v1/construction/", include(_router.urls))]
-
-pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.test_construction_wbs")]
+pytestmark = [pytest.mark.django_db]
 
 WBS_URL = "/api/v1/construction/wbs/"
 LOCATIONS_URL = "/api/v1/construction/locations/"
@@ -78,21 +56,27 @@ def _project_wbs_url(project_id) -> str:
     return f"/api/v1/construction/projects/{project_id}/wbs/"
 
 
-_TEMPLATE_MODELS = (WbsTemplate, WbsTemplateNode, WbsTemplateApplication)
+#: *** МАТРИТСАИ ГУЗАРИШ — ЛИТЕРАЛИ МУСТАҚИЛ ***
+#:
+#: Ин dict ДАСТӢ навишта шудааст ва аз `services_wbs.STATUS_TRANSITIONS`
+#: import НАМЕШАВАД. Тесте, ки матритсаро аз ҳамон коде мегирад, ки месанҷад,
+#: ҳеҷ чизро исбот намекунад: ҳар вайронкунии матритса ҳамзамон «интизорӣ»-ро
+#: низ иваз мекард ва тест ҳамеша сабз мемонд.
+_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"active", "archived"},
+    "active": {"draft", "completed", "archived"},
+    "completed": {"active", "archived"},
+    "archived": {"draft"},
+}
+_ALL_STATUSES: tuple[str, ...] = ("draft", "active", "completed", "archived")
 
-
-def _ensure_template_tables(sender=None, **kwargs) -> None:
-    """Ҷадвали набударо месозад — ниг. docstring-и модул."""
-    existing = set(connection.introspection.table_names())
-    missing = [model for model in _TEMPLATE_MODELS if model._meta.db_table not in existing]
-    if not missing:
-        return
-    with connection.schema_editor() as editor:
-        for model in missing:
-            editor.create_model(model)
-
-
-post_migrate.connect(_ensure_template_tables, dispatch_uid="construction_wbs_template_tables")
+#: Роҳи расидан ба ҳар ҳолат аз `draft`-и ибтидоӣ (танҳо гузаришҳои иҷозатдода).
+_ROUTE_TO_STATUS: dict[str, tuple[str, ...]] = {
+    "draft": (),
+    "active": ("active",),
+    "completed": ("active", "completed"),
+    "archived": ("archived",),
+}
 
 
 # --- ёридиҳандаҳо ------------------------------------------------------------
@@ -167,6 +151,138 @@ def _unit(company, project, building, *, floor=None, number="12") -> Unit:
 
 def _error(response) -> dict:
     return response.json()["error"]
+
+
+def _drive_to_status(node: WorkBreakdownNode, status: str) -> WorkBreakdownNode:
+    """Гиреҳро аз `draft` то ҳолати додашуда мебарад — танҳо бо роҳи иҷозатдода."""
+    for step in _ROUTE_TO_STATUS[status]:
+        node, _history = services_wbs.change_status(
+            node, to_status=step, expected_version=node.row_version
+        )
+    assert node.status == status
+    return node
+
+
+# =============================================================================
+# Васли URL-и ВОҚЕӢ (регрессия: action-и viewset ба `urls.py` мувофиқ аст)
+# =============================================================================
+def test_project_wbs_routes_resolve_in_production_urlconf(make_company, auth_client):
+    """`projects/{id}/wbs/` бояд аз ROOT_URLCONF кор кунад, на аз router-и тестӣ.
+
+    Ин тест ҳамон роҳеро мезанад, ки браузер мезанад. Бе он номи action дар
+    `views_wbs` ва номи action дар `urls.py` метавонанд аз ҳам ҷудо шаванд ва
+    endpoint дар production 500 диҳад, дар ҳоле ки тестҳо сабзанд.
+    """
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    assert reverse("construction-project-wbs", kwargs={"project_id": project.id}) == (
+        _project_wbs_url(project.id)
+    )
+    assert reverse("construction-project-wbs-reorder", kwargs={"project_id": project.id}) == (
+        f"{_project_wbs_url(project.id)}reorder/"
+    )
+
+    client = auth_client(owner, company)
+    listed = client.get(_project_wbs_url(project.id))
+    assert listed.status_code == 200, listed.content
+    assert listed.json()["results"] == []
+
+    created = client.post(
+        _project_wbs_url(project.id), {"code": "01", "name": "Тайёрӣ"}, format="json"
+    )
+    assert created.status_code == 201, created.content
+
+    second = client.post(
+        _project_wbs_url(project.id), {"code": "02", "name": "Кофтуков"}, format="json"
+    )
+    assert second.status_code == 201, second.content
+
+    reordered = client.post(
+        f"{_project_wbs_url(project.id)}reorder/",
+        {"parent": None, "ordered_ids": [second.json()["id"], created.json()["id"]]},
+        format="json",
+    )
+    assert reordered.status_code == 200, reordered.content
+    assert [row["id"] for row in reordered.json()] == [second.json()["id"], created.json()["id"]]
+
+
+def test_project_wbs_list_requires_view_permission(make_company, make_user, auth_client):
+    """Роҳи ВОҚЕӢ иҷозатро талаб мекунад — на fail-open.
+
+    `HasPermission` қимати холиро ҳамчун ИҶОЗАТ мешуморад, бинобар ин харитаи
+    action бояд маҳз номҳои `urls.py`-ро дошта бошад. Агар харита ба номи
+    кӯҳна (`wbs`) нигоҳ мекард, ин ҷо 200 меомад.
+    """
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    employee = make_user("nobody@example.com")
+    _member(company, employee, "employee")
+    client = auth_client(employee, company)
+    denied = client.get(_project_wbs_url(project.id))
+    assert denied.status_code == 403
+    assert _error(denied)["details"]["required_permission"] == "construction.view"
+
+
+def test_project_wbs_create_and_reorder_require_plan_permission(
+    make_company, make_user, auth_client
+):
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    node = _node(project, "01")
+    contractor = make_user("sub2@example.com")
+    _member(company, contractor, "contractor")
+    client = auth_client(contractor, company)
+
+    denied_create = client.post(
+        _project_wbs_url(project.id), {"code": "02", "name": "Ду"}, format="json"
+    )
+    assert denied_create.status_code == 403
+    assert _error(denied_create)["details"]["required_permission"] == "construction.plan"
+
+    denied_reorder = client.post(
+        f"{_project_wbs_url(project.id)}reorder/",
+        {"parent": None, "ordered_ids": [str(node.id)]},
+        format="json",
+    )
+    assert denied_reorder.status_code == 403
+    assert _error(denied_reorder)["details"]["required_permission"] == "construction.plan"
+
+
+def test_project_wbs_permission_map_covers_every_wired_action():
+    """Ҳар action-и `urls.py` бояд дар харитаи иҷозат бошад, вагарна БАСТА.
+
+    Пешфарзи `get_required_permission` набояд `None` бошад: `None` дар
+    `HasPermission` маънои ИҶОЗАТ дорад ва ҳар action-и оянда бе санҷиш
+    кушода мемонад.
+    """
+    from apps.construction import urls as construction_urls
+    from apps.construction.views_wbs import ConstructionProjectWbsViewSet
+
+    wired: set[str] = set()
+    for route in construction_urls.urlpatterns:
+        callback = getattr(route, "callback", None)
+        initkwargs = getattr(callback, "initkwargs", None)
+        cls = getattr(callback, "cls", None)
+        if cls is not ConstructionProjectWbsViewSet:
+            continue
+        assert initkwargs is not None
+        wired |= set((getattr(callback, "actions", None) or {}).values())
+    assert wired, "ҳеҷ роҳи `ConstructionProjectWbsViewSet` дар `urls.py` ёфт нашуд"
+
+    view = ConstructionProjectWbsViewSet()
+    for action_name in wired:
+        assert hasattr(view, action_name), f"метод `{action_name}` дар viewset нест"
+        view.action = action_name
+        request = mock.Mock(method="POST")
+        code = view.get_required_permission(request)
+        assert code, f"action `{action_name}` бе иҷозат мондааст"
+        assert code.startswith("construction."), code
+
+    # action-и номаълум БАСТА мемонад.
+    view.action = "some_future_action"
+    assert view.get_required_permission(mock.Mock(method="POST")) == (
+        "construction.__unmapped_action__"
+    )
 
 
 # =============================================================================
@@ -545,6 +661,72 @@ def test_archived_node_hidden_from_list_unless_requested(make_company, auth_clie
         "results"
     ]
     assert {row["id"] for row in with_archived} == {str(visible.id), str(hidden.id)}
+
+
+def test_status_matrix_literal_covers_every_declared_status():
+    """Литерали тест бояд ҳамаи ҳолатҳои МОДЕЛро пӯшонад.
+
+    Бе ин санҷиш илова шудани ҳолати нав ба модел ду тести матритсаро
+    хомӯшона нопурра мекард — ҷуфтҳои нав тамоман санҷида намешуданд.
+    """
+    assert set(_ALL_STATUSES) == set(WorkBreakdownNode.Status.values)
+    assert set(_ALLOWED_TRANSITIONS) == set(_ALL_STATUSES)
+    assert set(_ROUTE_TO_STATUS) == set(_ALL_STATUSES)
+    for source, targets in _ALLOWED_TRANSITIONS.items():
+        assert targets <= set(_ALL_STATUSES), source
+        assert source not in targets, source
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    sorted(
+        (source, target) for source, targets in _ALLOWED_TRANSITIONS.items() for target in targets
+    ),
+)
+def test_status_matrix_allows_every_declared_transition(make_company, source, target):
+    """Ҳар ҷуфти литерали МУСТАҚИЛ бояд гузарад ва сатри таърих нависад."""
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    node = _drive_to_status(_node(project, "01"), source)
+
+    updated, history = services_wbs.change_status(
+        node, to_status=target, expected_version=node.row_version, reason="матритса"
+    )
+
+    assert updated.status == target
+    assert (history.from_status, history.to_status) == (source, target)
+    assert (updated.archived_at is not None) is (target == "archived")
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    sorted(
+        (source, target)
+        for source in _ALL_STATUSES
+        for target in _ALL_STATUSES
+        if target not in _ALLOWED_TRANSITIONS[source]
+    ),
+)
+def test_status_matrix_blocks_every_undeclared_transition(make_company, source, target):
+    """Ҳар ҷуфти БЕРУН аз литерал бояд манъ шавад — ҳолат ва таърих нашикананд."""
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    node = _drive_to_status(_node(project, "01"), source)
+    history_before = ConstructionStatusHistory.objects.filter(
+        entity_type=services_wbs.ENTITY_TYPE, entity_id=node.pk
+    ).count()
+
+    with pytest.raises(err.InvalidStatusTransition):
+        services_wbs.change_status(node, to_status=target, expected_version=node.row_version)
+
+    node.refresh_from_db()
+    assert node.status == source
+    assert (
+        ConstructionStatusHistory.objects.filter(
+            entity_type=services_wbs.ENTITY_TYPE, entity_id=node.pk
+        ).count()
+        == history_before
+    )
 
 
 def test_status_matrix_blocks_draft_to_completed(make_company, auth_client):
@@ -1159,6 +1341,55 @@ def test_template_apply_under_parent_offsets_depth(make_company):
     assert child.path.startswith(f"/{anchor.id}/")
 
 
+def test_template_apply_under_parent_appends_after_existing_children(make_company):
+    """Решаҳои шаблон ба ОХИРИ фарзандони мавҷуда мераванд, на дар БАЙНИ онҳо.
+
+    `create_node` қоидаи ошкор дорад: гиреҳи нав ба охири ҳамсоягон меравад.
+    Татбиқи шаблон бояд ҳамон қоидаро эҳтиром кунад — вагарна `sort_order`
+    такрорӣ мешавад ва бо `Meta.ordering` дарахти шаблон бо фарзандони мавҷуда
+    печида менамояд.
+    """
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    template, _nodes = _template(company, code="TWO", spec=(("A", None), ("B", None)))
+    anchor = _node(project, "01")
+    _node(project, "01.1", parent=anchor)
+    _node(project, "01.2", parent=anchor)
+
+    services_wbs.apply_template(template, project, dry_run=False, parent=anchor)
+
+    children = list(
+        WorkBreakdownNode.objects.filter(project=project, parent=anchor).order_by(
+            "sort_order", "code"
+        )
+    )
+    codes = [row.code for row in children]
+    orders = [row.sort_order for row in children]
+    assert codes == ["01.1", "01.2", "A", "B"], codes
+    assert len(set(orders)) == len(orders), f"sort_order такрорӣ: {list(zip(codes, orders))}"
+
+
+def test_template_apply_at_root_appends_after_existing_roots(make_company):
+    """Ҳамон қоида дар сатҳи реша — назорати мусбати тести боло."""
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    template, _nodes = _template(company, code="TWO", spec=(("A", None), ("B", None)))
+    _node(project, "01")
+    _node(project, "02")
+
+    services_wbs.apply_template(template, project, dry_run=False)
+
+    roots = list(
+        WorkBreakdownNode.objects.filter(project=project, parent__isnull=True).order_by(
+            "sort_order", "code"
+        )
+    )
+    codes = [row.code for row in roots]
+    orders = [row.sort_order for row in roots]
+    assert codes == ["01", "02", "A", "B"], codes
+    assert len(set(orders)) == len(orders), f"sort_order такрорӣ: {list(zip(codes, orders))}"
+
+
 def test_template_apply_suffixes_duplicate_codes(make_company):
     company, owner, _ = make_company("Алфа", slug="alfa")
     project = _project(company)
@@ -1261,6 +1492,73 @@ def test_template_apply_rejects_empty_template(make_company):
     template = WbsTemplate.objects.create(company=company, code="EMPTY", name="Холӣ")
     with pytest.raises(err.ValidationError):
         services_wbs.apply_template(template, project, dry_run=True)
+
+
+# =============================================================================
+# Race-и коди ягона: `IntegrityError` ҳеҷ гоҳ ба корбар 500 намедиҳад
+# =============================================================================
+def test_create_node_code_race_becomes_domain_error(make_company):
+    """Санҷиши код берун аз қулф аст — санҷиши охирин index-и база мемонад.
+
+    Ду дархости ҳамзамон бо ҳамон код ҳарду аз `_assert_code_free` мегузаранд.
+    `mock` маҳз ҳамон тирезаро моделсозӣ мекунад.
+    """
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    _node(project, "01")
+
+    with (
+        mock.patch.object(services_wbs, "_assert_code_free", return_value=None),
+        pytest.raises(err.ValidationError) as excinfo,
+    ):
+        _node(project, "01", name="Такрор")
+
+    assert excinfo.value.http_status == 400
+    assert excinfo.value.details["field"] == "code"
+    assert not isinstance(excinfo.value, IntegrityError)
+    assert WorkBreakdownNode.objects.filter(project=project, code="01").count() == 1
+
+
+def test_update_node_code_race_becomes_domain_error(make_company):
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    _node(project, "01")
+    second = _node(project, "02")
+
+    with (
+        mock.patch.object(services_wbs, "_assert_code_free", return_value=None),
+        pytest.raises(err.ValidationError) as excinfo,
+    ):
+        services_wbs.update_node(second, expected_version=second.row_version, code="01")
+
+    assert excinfo.value.http_status == 400
+    second.refresh_from_db()
+    assert second.code == "02"
+
+
+def test_template_apply_code_race_becomes_domain_error(make_company):
+    """Нақшаи кодҳо берун аз қулф ҳисоб мешавад — `bulk_create` бояд 500 надиҳад."""
+    company, owner, _ = make_company("Алфа", slug="alfa")
+    project = _project(company)
+    template, _nodes = _template(company)
+    _node(project, "1")
+    real_plan = services_wbs._template_plan
+
+    def _stale_plan(tpl, prj, parent_node):
+        nodes, code_map, base_depth = real_plan(tpl, prj, parent_node)
+        # Рақиб коди «1»-ро пас аз ҳисоби нақша сохт: харитаи кӯҳна боқӣ монд.
+        return nodes, dict.fromkeys(code_map, "1"), base_depth
+
+    with (
+        mock.patch.object(services_wbs, "_template_plan", _stale_plan),
+        pytest.raises(err.ValidationError) as excinfo,
+    ):
+        services_wbs.apply_template(template, project, dry_run=False, idempotency_key="race-1")
+
+    assert excinfo.value.http_status == 400
+    assert excinfo.value.details["field"] == "code"
+    assert WorkBreakdownNode.objects.filter(project=project).count() == 1
+    assert not WbsTemplateApplication.objects.filter(project=project).exists()
 
 
 def test_template_detail_exposes_nodes(make_company, auth_client):

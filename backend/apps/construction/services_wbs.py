@@ -272,6 +272,13 @@ def _load_responsible_user(project: Project, user: Any) -> Any:
     return user
 
 
+def _duplicate_code(code: str) -> err.ValidationError:
+    return err.ValidationError(
+        "Коди гиреҳ дар ин лоиҳа аллакай истифода шудааст.",
+        details={"field": "code", "code": code},
+    )
+
+
 def _assert_code_free(project: Project, code: str, *, exclude_pk: Any = None) -> None:
     query = WorkBreakdownNode.objects.for_company_id(project.company_id).filter(
         project_id=project.id, code=code
@@ -279,10 +286,7 @@ def _assert_code_free(project: Project, code: str, *, exclude_pk: Any = None) ->
     if exclude_pk is not None:
         query = query.exclude(pk=exclude_pk)
     if query.exists():
-        raise err.ValidationError(
-            "Коди гиреҳ дар ин лоиҳа аллакай истифода шудааст.",
-            details={"field": "code", "code": code},
-        )
+        raise _duplicate_code(code)
 
 
 # --- сохтани гиреҳ -----------------------------------------------------------
@@ -333,24 +337,35 @@ def create_node(
             highest = siblings.aggregate(value=Max("sort_order"))["value"]
             sort_order = 0 if highest is None else int(highest) + 1
 
-        node = WorkBreakdownNode.objects.create(
-            company_id=project.company_id,
-            project=project,
-            stage=stage_obj,
-            parent=parent_node,
-            path=child_path(parent_node),
-            depth=depth,
-            node_type=node_type,
-            code=code,
-            name=name,
-            description=description or "",
-            sort_order=int(sort_order),
-            status=_STATUS.DRAFT,
-            weight=weight_value,
-            responsible_user=owner,
-            created_by=actor,
-            updated_by=actor,
-        )
+        # `_assert_code_free` берун аз қулфи сатр кор мекунад (сатр ҳанӯз
+        # вуҷуд надорад ва қулф кардани он имконнопазир аст), бинобар ин ду
+        # дархости ҳамзамон бо ҳамон код ҳарду аз он мегузаранд ва
+        # `uq_wbs_project_code` бозандаро мепартояд. Бе ин табдил корбар 500
+        # мегирифт — на паёми фаҳмо. Savepoint-и дохилӣ лозим аст: пас аз
+        # `IntegrityError` пайвастагӣ то rollback-и ошкоро истифоданашаванда
+        # мемонад.
+        try:
+            with transaction.atomic():
+                node = WorkBreakdownNode.objects.create(
+                    company_id=project.company_id,
+                    project=project,
+                    stage=stage_obj,
+                    parent=parent_node,
+                    path=child_path(parent_node),
+                    depth=depth,
+                    node_type=node_type,
+                    code=code,
+                    name=name,
+                    description=description or "",
+                    sort_order=int(sort_order),
+                    status=_STATUS.DRAFT,
+                    weight=weight_value,
+                    responsible_user=owner,
+                    created_by=actor,
+                    updated_by=actor,
+                )
+        except IntegrityError as exc:
+            raise _duplicate_code(code) from exc
     _audit(
         "created",
         node,
@@ -455,7 +470,13 @@ def update_node(
 
         locked.updated_by = actor
         locked.row_version += 1
-        locked.save(update_fields=[*changed, "updated_by", "row_version", "updated_at"])
+        # Ҳамон race, ки дар `create_node`: `_assert_code_free` сатри РАҚИБРО
+        # қулф карда наметавонад — санҷиши охирин `uq_wbs_project_code` аст.
+        try:
+            with transaction.atomic():
+                locked.save(update_fields=[*changed, "updated_by", "row_version", "updated_at"])
+        except IntegrityError as exc:
+            raise _duplicate_code(str(locked.code)) from exc
 
     _audit(
         "updated",
@@ -958,14 +979,19 @@ def _create_application(
 
         template_nodes, code_map, base_depth = _template_plan(template, project, parent_node)
         base_path = child_path(parent_node)
-        base_sort = 0
-        if parent_node is None:
-            highest = (
-                WorkBreakdownNode.objects.for_company_id(project.company_id)
-                .filter(project_id=project.id, parent__isnull=True)
-                .aggregate(value=Max("sort_order"))["value"]
-            )
-            base_sort = 0 if highest is None else int(highest) + 1
+        # Решаҳои шаблон ба ОХИРИ ҳамсоягони мавҷуда мераванд — ҳам дар решаи
+        # лоиҳа, ҳам дар зери волидайни ВОҚЕӢ. Ҳисоб набояд танҳо барои реша
+        # бошад: агар `base_sort` барои волидайни фарзанддор `0` мемонд,
+        # гиреҳҳои шаблон `sort_order`-и фарзандони мавҷударо такрор мекарданд
+        # ва бо `Meta.ordering = [project, path, sort_order, code]` дар БАЙНИ
+        # онҳо печида менамуданд. `parent=None` худаш ба `parent IS NULL`
+        # табдил мешавад, бинобар ин ду шоха лозим нест.
+        highest = (
+            WorkBreakdownNode.objects.for_company_id(project.company_id)
+            .filter(project_id=project.id, parent=parent_node)
+            .aggregate(value=Max("sort_order"))["value"]
+        )
+        base_sort = 0 if highest is None else int(highest) + 1
 
         created: dict[str, WorkBreakdownNode] = {}
         rows: list[WorkBreakdownNode] = []
@@ -1005,7 +1031,18 @@ def _create_application(
             created[str(row.id)] = node
             rows.append(node)
 
-        WorkBreakdownNode.objects.bulk_create(rows)
+        # Нақшаи кодҳо (`taken`) берун аз ҳар қулф гирифта шуд, бинобар ин
+        # дархости ҳамзамон метавонад ҳамон кодро пеш аз мо созад. Ин ҳолати
+        # ДОМЕН аст (клиент бояд такрор кунад), на хатои сервер — бе табдил
+        # `bulk_create` ба 500 мерафт.
+        try:
+            with transaction.atomic():
+                WorkBreakdownNode.objects.bulk_create(rows)
+        except IntegrityError as exc:
+            raise err.ValidationError(
+                "Кодҳои шаблон бо гиреҳҳои мавҷуда бархӯрд карданд; такрор кунед.",
+                details={"field": "code", "template": str(template.id)},
+            ) from exc
         application = WbsTemplateApplication.objects.create(
             company_id=project.company_id,
             template=template,

@@ -28,7 +28,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -216,9 +216,21 @@ def _check_permission(has_permission: Any, code: str | None) -> None:
 
 
 def _record_history(
-    *, instance: Any, entity_type: str, from_status: str, to_status: str, reason: str, actor
+    *,
+    instance: Any,
+    entity_type: str,
+    from_status: str,
+    to_status: str,
+    reason: str,
+    actor,
+    metadata: dict[str, Any] | None = None,
 ) -> ConstructionStatusHistory:
-    """Сатри таърих барои ҳар гузариш — бе истисно."""
+    """Сатри таърих барои ҳар гузариш — бе истисно.
+
+    ``metadata`` барои ҳодисаҳое, ки на танҳо ҳолатро, балки ШАРТИ сатрро иваз
+    мекунанд (масалан ивази миқдори нақшавӣ) — то далели «чӣ иваз шуд» дар
+    ҳамон сатри таърих бошад, на танҳо дар журнали audit.
+    """
     return ConstructionStatusHistory.objects.create(
         company_id=instance.company_id,
         project_id=instance.project_id,
@@ -228,7 +240,7 @@ def _record_history(
         to_status=to_status,
         reason=(reason or "")[:1000],
         changed_by=actor,
-        metadata={"row_version": instance.row_version},
+        metadata={"row_version": instance.row_version, **(metadata or {})},
     )
 
 
@@ -295,6 +307,15 @@ def ledger_totals(*, company, wbs_node) -> dict[str, Decimal]:
         if status in EFFECTIVE_STATUSES:
             approved += Decimal(increment)
     return {"approved": q4(approved), "pending": q4(pending), "planned": q4(planned)}
+
+
+def _find_by_idempotency_key(company: Any, node: Any, key: str) -> ProgressMeasurement | None:
+    """Сатри мавҷуда бо ҳамон калиди идемпотентӣ дар доираи ҳамон гиреҳ."""
+    return (
+        ProgressMeasurement.objects.for_company(company)
+        .filter(wbs_node=node, idempotency_key=key)
+        .first()
+    )
 
 
 def record_progress_update(
@@ -714,7 +735,12 @@ def record_measurement(
 
     Идемпотентӣ: дастгоҳи майдон офлайн кор мекунад ва пас аз барқарорсозии
     алоқа ҳамон ченкуниро такрор мефиристад. Бо калиди якхела сатри МАВҶУДА
-    бармегардад — на дубликат ва на хато.
+    бармегардад — на дубликат ва на хато. Санҷиш ва INSERT дар ЯК transaction
+    мебошанд ва бархӯрди калид ба сатри мавҷуда табдил меёбад, на ба 500.
+
+    ``planned_quantity`` вуруди озод НЕСТ: агар гиреҳ аллакай нақша дошта
+    бошад, рақами дигар ивази нақша ҳисоб мешавад ва иҷозати
+    ``construction.approve`` мехоҳад (ниг. шарҳи дохилӣ).
     """
     if unit not in MeasurementUnit.values:
         raise err.ProgressMeasurementInvalid(
@@ -740,19 +766,41 @@ def record_measurement(
         )
 
     key = (idempotency_key or "").strip()[:128]
-    if key:
-        existing = (
-            ProgressMeasurement.objects.for_company(company)
-            .filter(wbs_node=node, idempotency_key=key)
-            .first()
-        )
-        if existing is not None:
-            return existing, False
 
     with transaction.atomic():
+        # Санҷиши идемпотентӣ ДОХИЛИ transaction аст. Берун аз он ду такрори
+        # ҳамзамони як калид ҳарду аз пеш-санҷиш мегузаштанд ва дуюмаш ба
+        # ``uq_progress_meas_idem_key`` бархӯрда ба корбар 500 медод — маҳз
+        # ҳамон дастгоҳи офлайн, ки ин функсия бояд ӯро наҷот диҳад.
+        if key:
+            existing = _find_by_idempotency_key(company, node, key)
+            if existing is not None:
+                return existing, False
+
         totals = ledger_totals(company=company, wbs_node=node)
+        established = totals["planned"]
         previous = totals["pending"]
         cumulative = q4(previous + completed)
+
+        # Нақшаи гиреҳ ҳуҷҷати нархгузорист, на майдони озоди ҳар сатр. Агар
+        # ҳар ченкунии нав метавонист онро иваз кунад, санҷиши «аз нақша
+        # гузашт» умуман маънӣ надошт: корбар барои гузаштан танҳо дар сатри
+        # худ рақами калонтари нақша менавишт ва ҳамон рақам (ниг.
+        # ``services_rollup._fetch_quantities`` — нақша аз сатри ОХИРИН) нақшаи
+        # расмии гиреҳ мешуд. Бинобар ин ивази нақша ҳамон иҷозатеро мехоҳад,
+        # ки худи аз нақша гузаштан.
+        plan_changed = established > ZERO and planned != established
+        if plan_changed and not (has_permission and has_permission(APPROVE_PERMISSION)):
+            raise err.PermissionDenied(
+                details={
+                    "required_permission": APPROVE_PERMISSION,
+                    "reason": "plan_change",
+                    "established_quantity": str(established),
+                    "requested_quantity": str(planned),
+                    "wbs_node_id": str(node.pk),
+                }
+            )
+
         if planned > ZERO and cumulative > planned:
             # Сиёсат: аз нақша гузаштан бе иҷозати тасдиқ манъ. Ҳаҷми зиёдатӣ
             # ба пудратчӣ пул аст, бинобар ин қарорро касе қабул мекунад, ки
@@ -768,26 +816,42 @@ def record_measurement(
                 )
             _check_permission(has_permission, APPROVE_PERMISSION)
 
-        instance = ProgressMeasurement.objects.create(
-            company=company,
-            project=project,
-            wbs_node=node,
-            task_id=task_id,
-            location=location_row,
-            unit=unit,
-            planned_quantity=planned,
-            completed_quantity=completed,
-            previous_quantity=previous,
-            increment=completed,
-            cumulative=cumulative,
-            note=(note or "")[:4000],
-            status=ProgressStatus.DRAFT,
-            measured_by=actor,
-            measured_at=measured_at or timezone.now(),
-            idempotency_key=key,
-            created_by=actor,
-            updated_by=actor,
-        )
+        try:
+            # Savepoint: бархӯрди калид набояд тамоми transaction-ро заҳролуд
+            # кунад — пас аз он мо бояд боз як пурсиш карда тавонем.
+            with transaction.atomic():
+                instance = ProgressMeasurement.objects.create(
+                    company=company,
+                    project=project,
+                    wbs_node=node,
+                    task_id=task_id,
+                    location=location_row,
+                    unit=unit,
+                    planned_quantity=planned,
+                    completed_quantity=completed,
+                    previous_quantity=previous,
+                    increment=completed,
+                    cumulative=cumulative,
+                    note=(note or "")[:4000],
+                    status=ProgressStatus.DRAFT,
+                    measured_by=actor,
+                    measured_at=measured_at or timezone.now(),
+                    idempotency_key=key,
+                    created_by=actor,
+                    updated_by=actor,
+                )
+        except IntegrityError as exc:
+            # Ҷуфти ҳамзамон байни пеш-санҷиш ва INSERT commit шуд. Ин ҳолати
+            # МУНТАЗАРА аст, на садама: ҷавоб ҳамон сатри мавҷуда мешавад.
+            if key:
+                duplicate = _find_by_idempotency_key(company, node, key)
+                if duplicate is not None:
+                    return duplicate, False
+            raise err.ProgressMeasurementInvalid(
+                "Сабти ченкунӣ ба маҳдудияти база бархӯрд.",
+                details={"reason": "integrity_conflict", "wbs_node_id": str(node.pk)},
+            ) from exc
+
         _record_history(
             instance=instance,
             entity_type=ENTITY_MEASUREMENT,
@@ -795,6 +859,11 @@ def record_measurement(
             to_status=ProgressStatus.DRAFT,
             reason="",
             actor=actor,
+            metadata=(
+                {"planned_quantity_changed": {"from": str(established), "to": str(planned)}}
+                if plan_changed
+                else None
+            ),
         )
         audit.record(
             f"{ENTITY_MEASUREMENT}.created",
@@ -812,6 +881,20 @@ def record_measurement(
             severity="notice",
             request=request,
         )
+        if plan_changed:
+            audit.record(
+                f"{ENTITY_MEASUREMENT}.plan_changed",
+                company=company,
+                actor=actor,
+                entity_type=ENTITY_MEASUREMENT,
+                entity_id=instance.pk,
+                entity_label=str(instance)[:255],
+                old_values={"planned_quantity": str(established)},
+                new_values={"planned_quantity": str(planned)},
+                severity="warning",
+                metadata={"wbs_node_id": str(node.pk)},
+                request=request,
+            )
     return instance, True
 
 

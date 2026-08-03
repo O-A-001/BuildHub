@@ -241,8 +241,17 @@ class MaterialNoteWriteSerializer(serializers.Serializer):
 
 
 class IssueWriteSerializer(serializers.Serializer):
-    """Монеаи рӯз. ``resolved_at`` аз клиент қабул намешавад — вақти сервер."""
+    """Монеаи рӯз. ``resolved_at`` аз клиент қабул намешавад — вақти сервер.
 
+    ``id`` ягона майдони «ID-и сатр» дар тамоми ин файл аст ва ин ҚАСДАН
+    истисно мебошад: ба монеа замима (сурат) истинод мекунад. Агар клиент
+    ``id``-и хондашударо баргардонад, ҳамон сатр ҷойбаҷой навсозӣ мешавад ва
+    пайванди сурат нигоҳ дошта мешавад; бе он сатр аз нав сохта мешуд ва
+    сурат бесоҳиб мемонд. Дар коллексияҳои дигар чунин майдон НЕСТ — ба онҳо
+    ҳеҷ кас истинод намекунад.
+    """
+
+    id = serializers.UUIDField(required=False)
     severity = serializers.ChoiceField(
         choices=DailyReportIssue.Severity.choices,
         required=False,
@@ -455,6 +464,17 @@ class DailyReportAttachmentCompleteSerializer(serializers.Serializer):
     attachment = serializers.UUIDField()
     expected_version = serializers.IntegerField(min_value=0)
     checksum = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
+
+
+class DailyReportAttachmentRemoveSerializer(serializers.Serializer):
+    """Бардоштани замима — ``expected_version``-и ЗАМИМА, на ҳисобот.
+
+    ``checksum`` ин ҷо маъно надорад, бинобар ин serializer-и алоҳида аст:
+    майдони изофӣ дар қарордоди ҳазф корбарро гумроҳ мекунад.
+    """
+
+    attachment = serializers.UUIDField()
+    expected_version = serializers.IntegerField(min_value=0)
 
 
 # --- ҷавобҳои сохта (барои OpenAPI) ------------------------------------------

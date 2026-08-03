@@ -25,7 +25,7 @@ from datetime import datetime
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -72,10 +72,19 @@ TEMPLATE_PERMISSION = "construction.template_manage"
 #: Матритсаи гузариши ҳолати санҷиш. ``cancelled`` НИҲОӢ аст: санҷиши
 #: бекоршуда таърих аст, барқарор кардани он маънои иваз кардани таърихро
 #: медод — ба ҷои он санҷиши НАВ сохта мешавад.
+#:
+#: *** ЧАРО ``scheduled → draft`` ИН ҶО НЕСТ ***
+#:
+#: Матритса на ораз, балки ЭЪЛОНИ оммавист: ``allowed_transitions`` мустақиман
+#: ба ``InspectionSerializer.allowed_transitions`` мебарояд ва UI аз он тугма
+#: месозад. ``draft``-ро ҳеҷ service таъин намекунад (танҳо
+#: ``create_inspection``), бинобар ин нигоҳ доштани он ба корбар тугмаи
+#: «баргаштан ба draft»-и БЕ endpoint нишон медод — маҳз ҳамон роҳе, ки дар
+#: Phase 4.5 хатогиро то браузер бурда буд.
 TRANSITIONS: dict[str, frozenset[str]] = {
     InspectionStatus.DRAFT: frozenset({InspectionStatus.SCHEDULED, InspectionStatus.CANCELLED}),
     InspectionStatus.SCHEDULED: frozenset(
-        {InspectionStatus.IN_PROGRESS, InspectionStatus.DRAFT, InspectionStatus.CANCELLED}
+        {InspectionStatus.IN_PROGRESS, InspectionStatus.CANCELLED}
     ),
     InspectionStatus.IN_PROGRESS: frozenset(
         {
@@ -674,6 +683,16 @@ def start_inspection(
     Сатрҳо маҳз ин ҷо (на ҳангоми сохтан) сохта мешаванд: то оғоз шаблон ҳанӯз
     иваз шуда метавонад ва санҷиш метавонад умуман бекор шавад — сохтани
     бармаҳали даҳҳо сатри холӣ маънӣ надошт.
+
+    *** ЧАРО ИН ҶО ``_assert_mutable`` ЛОЗИМ АСТ ***
+
+    Матритса гузариши ``passed → in_progress``-ро иҷозат медиҳад, зеро он ба
+    ``reopen`` тааллуқ дорад. Вале ``start`` ҳамон ҳадафро дорад — бе ин
+    дарвоза ``POST /start/`` санҷиши анҷомёфта (ҳатто ТАСДИҚШУДА)-ро бе сабаб,
+    бе зиёдшавии ``reopened_count`` ва бе иҷозати ``construction.approve`` аз
+    нав мекушод ва ``completed_at``-и кӯҳна нисбат ба ``started_at``-и нав
+    constraint-и ``ck_inspection_completed_after_start``-ро мешикаст — яъне
+    корбар ба ҷои хатои домен 500 мегирифт.
     """
     with transaction.atomic():
         locked = lock_and_check(
@@ -683,7 +702,10 @@ def start_inspection(
             expected_version=expected_version,
             entity_type=ENTITY_INSPECTION,
         )
+        # Тартиб муҳим аст: аввал матритса (то ``cancelled`` коди устувори
+        # ``invalid_status_transition`` гирад), баъд дарвозаи ниҳоӣ будан.
         assert_transition(locked.status, InspectionStatus.IN_PROGRESS)
+        _assert_mutable(locked)
         items = locked.snapshot_items
         if not items:
             raise err.ValidationError(
@@ -790,8 +812,24 @@ def derive_outcome(results: list[InspectionItemResult]) -> tuple[str, list[str]]
 def _apply_result_rows(
     locked: Inspection, provided: dict[str, dict], *, actor
 ) -> list[InspectionItemResult]:
-    """Ҷавобҳоро ба сатрҳои натиҷа менависад ва рӯйхати навшударо бармегардонад."""
+    """Ҷавобҳоро ба сатрҳои натиҷа менависад ва рӯйхати навшударо бармегардонад.
+
+    Пеш аз ҳар навишт мувофиқати сатрҳо ва ҷавобҳо санҷида мешавад: ҷамъбаст
+    (``summarize``) ва дарвозаи банди критикӣ маҳз аз ҳамин сатрҳо ҳисоб
+    мешаванд, бинобар ин сатри НАБУДА ҷавоби «афтод»-ро хомӯшона ба ҷамъбасти
+    холӣ табдил медод.
+    """
     rows = list(InspectionItemResult.objects.filter(inspection=locked).order_by("sort_order"))
+    keys = {row.item_key for row in rows}
+    if keys != set(provided):
+        raise err.Conflict(
+            "Сатрҳои натиҷаи санҷиш нопурраанд — санҷиш дуруст оғоз нашудааст.",
+            details={
+                "reason": "result_rows_out_of_sync",
+                "missing_rows": sorted(set(provided) - keys),
+                "unexpected_rows": sorted(keys - set(provided)),
+            },
+        )
     now = timezone.now()
     for row in rows:
         payload = provided[row.item_key]
@@ -1162,6 +1200,21 @@ def reopen_inspection(
                 details={"reason": "approved_immutable", "inspection_id": str(locked.pk)},
             )
         assert_transition(locked.status, InspectionStatus.IN_PROGRESS)
+        # Матритса ``scheduled → in_progress``-ро иҷозат медиҳад, вале он роҳи
+        # ``start`` аст, на ``reopen``. Бе ин дарвоза ``reopen``-и санҷиши ҳанӯз
+        # ОҒОЗНАШУДА онро ба ``in_progress`` мебурд, ки ягон
+        # ``InspectionItemResult`` надорад — ва ``submit_results`` баъдӣ ҳатто
+        # банди критикии афтодаро ба ҷамъбасти холӣ табдил дода, ба ``passed``
+        # мебаровард (дарвозаи ``InspectionCriticalFailure`` тамоман хомӯш).
+        if locked.status not in (
+            InspectionStatus.PASSED,
+            InspectionStatus.FAILED,
+            InspectionStatus.CONDITIONAL,
+        ):
+            raise err.Conflict(
+                "Танҳо санҷиши анҷомёфта аз нав кушода мешавад.",
+                details={"reason": "not_completed", "status": locked.status},
+            )
         previous = locked.status
         locked.status = InspectionStatus.IN_PROGRESS
         locked.completed_at = None
@@ -1316,6 +1369,7 @@ def request_evidence_upload(
     filename: str,
     content_type: str,
     size: int,
+    expected_version: int,
     item_key: str = "",
     caption: str = "",
     request=None,
@@ -1324,29 +1378,43 @@ def request_evidence_upload(
 
     Далел танҳо то анҷоми санҷиш илова мешавад — акси «баъд аз қабул» ҳуҷҷати
     сифатро беэътибор мекард.
+
+    *** ЧАРО ИН ҶО ҲАМ ҚУЛФ ВА ``expected_version`` ҲАСТ ***
+
+    Ҳолати санҷиш дарвозаи ҳамин amal аст. Агар он аз объекти ҚУЛФНАШУДАи дар
+    хотира хонда шавад, ``submit-results``/``cancel``-и ҳамзамон метавонад маҳз
+    байни санҷиш ва навишт ҷой гирад — ва далел ба санҷиши аллакай НИҲОӢ баста
+    мешуд. Ҳамон занҷири ҳатмии модул: қулф → version → қоида → навишт.
     """
-    _assert_mutable(inspection)
-    if inspection.status not in (InspectionStatus.SCHEDULED, InspectionStatus.IN_PROGRESS):
-        raise err.Conflict(
-            "Далел танҳо ба санҷиши нақшашуда ё ҷорӣ илова мешавад.",
-            details={"reason": "inspection_not_active", "status": inspection.status},
-        )
     clean_name, normalized = validate_file_meta(
         filename=filename, content_type=content_type, size=size, allowed=EVIDENCE_CONTENT_TYPES
     )
-    item_result = None
-    if item_key:
-        item_result = InspectionItemResult.objects.filter(
-            inspection=inspection, item_key=item_key
-        ).first()
-        if item_result is None:
-            raise err.ValidationError(
-                "Банди санҷиш ёфт нашуд — далел ба он баста намешавад.",
-                details={"field": "item_key", "item_key": item_key},
-            )
     with transaction.atomic():
-        file_object, presign = file_services.initiate_upload(
+        locked = lock_and_check(
+            Inspection,
+            pk=inspection.pk,
             company=inspection.company,
+            expected_version=expected_version,
+            entity_type=ENTITY_INSPECTION,
+        )
+        _assert_mutable(locked)
+        if locked.status not in (InspectionStatus.SCHEDULED, InspectionStatus.IN_PROGRESS):
+            raise err.Conflict(
+                "Далел танҳо ба санҷиши нақшашуда ё ҷорӣ илова мешавад.",
+                details={"reason": "inspection_not_active", "status": locked.status},
+            )
+        item_result = None
+        if item_key:
+            item_result = InspectionItemResult.objects.filter(
+                inspection=locked, item_key=item_key
+            ).first()
+            if item_result is None:
+                raise err.ValidationError(
+                    "Банди санҷиш ёфт нашуд — далел ба он баста намешавад.",
+                    details={"field": "item_key", "item_key": item_key},
+                )
+        file_object, presign = file_services.initiate_upload(
+            company=locked.company,
             uploaded_by=actor,
             filename=clean_name,
             content_type=normalized,
@@ -1356,8 +1424,8 @@ def request_evidence_upload(
             request=request,
         )
         evidence = InspectionEvidence.objects.create(
-            company=inspection.company,
-            inspection=inspection,
+            company=locked.company,
+            inspection=locked,
             item_result=item_result,
             file=file_object,
             caption=str(caption or "")[:255],
@@ -1366,13 +1434,13 @@ def request_evidence_upload(
         )
         audit.record(
             f"{ENTITY_EVIDENCE}.upload_requested",
-            company=inspection.company,
+            company=locked.company,
             actor=actor,
             entity_type=ENTITY_EVIDENCE,
             entity_id=evidence.pk,
             entity_label=clean_name,
             new_values={
-                "inspection_id": str(inspection.pk),
+                "inspection_id": str(locked.pk),
                 "item_key": item_key,
                 "content_type": normalized,
                 "size": int(size),
@@ -1441,6 +1509,30 @@ def evidence_download_url(*, evidence: InspectionEvidence, actor, request=None) 
 
 
 # --- сертификатҳои сифат -----------------------------------------------------
+def _duplicate_number(number: str) -> err.Conflict:
+    """Хатои ЯГОНАи такрори рақам — ҳам аз санҷиш, ҳам аз ``IntegrityError``.
+
+    Ҳарду роҳ бояд АЙНАН ҳамон бадана диҳанд, вагарна клиент вобаста ба он ки
+    рақобат буд ё не, ду ҷавоби гуногун мегирифт.
+    """
+    return err.Conflict(
+        "Сертификат бо ин рақам аллакай сабт шудааст.",
+        details={"reason": "duplicate_number", "number": number},
+    )
+
+
+def _is_duplicate_number_error(exc: IntegrityError) -> bool:
+    """Оё ``IntegrityError`` маҳз аз ``uq_quality_certificate_number`` аст?
+
+    Матн аз рӯи база фарқ мекунад: PostgreSQL номи constraint-ро медиҳад,
+    SQLite танҳо ҷадвал ва сутунро (ниг. ``apps/common/exceptions.py``,
+    ``ReservationConflict``). Ҳарду ҳолат «unique» ва «number» доранд, вале
+    хатои ``CheckConstraint``-и ҳамин ҷадвал — не.
+    """
+    text = str(exc).lower()
+    return "unique" in text and "number" in text
+
+
 def create_certificate(
     *, company, actor, project, data: dict, inspection: Inspection | None = None, request=None
 ) -> QualityCertificate:
@@ -1463,15 +1555,13 @@ def create_certificate(
                 "Танҳо санҷиши гузашта сертификат мегирад.",
                 details={"field": "inspection", "status": inspection.status},
             )
-    number = str(data["number"]).strip()
+    # Рақам ЯК бор нормализатсия мешавад ва минбаъд ҳамин қимат ҳам санҷида,
+    # ҳам навишта мешавад: пештар санҷиш ба матни ПУРРА, вале навишт ба
+    # ``number[:128]`` мерафт — рақами дарозтар аз ҳад санҷишро мегузашт ва
+    # баъд ба constraint мезад.
+    number = str(data["number"]).strip()[:128]
     if not number:
         raise err.ValidationError("Рақами сертификат ҳатмист.", details={"field": "number"})
-    duplicate = QualityCertificate.objects.for_company(company).filter(number=number).exists()
-    if duplicate:
-        raise err.Conflict(
-            "Сертификат бо ин рақам аллакай сабт шудааст.",
-            details={"reason": "duplicate_number", "number": number},
-        )
     issue_date = data["issue_date"]
     expires_at = data.get("expires_at")
     if expires_at is not None and expires_at <= issue_date:
@@ -1480,20 +1570,36 @@ def create_certificate(
             details={"field": "expires_at", "issue_date": str(issue_date)},
         )
     with transaction.atomic():
-        certificate = QualityCertificate.objects.create(
-            company=company,
-            project=project,
-            inspection=inspection,
-            number=number[:128],
-            certificate_type=data.get("certificate_type") or "other",
-            issuer=str(data["issuer"]).strip()[:255],
-            issue_date=issue_date,
-            expires_at=expires_at,
-            notes=str(data.get("notes") or ""),
-            status=CertificateStatus.DRAFT,
-            created_by=actor,
-            updated_by=actor,
-        )
+        # Санҷиши такрор ва навишт дар ЯК transaction: берун аз он ду дархости
+        # ҳамзамон ҳарду аз санҷиш мегузаштанд ва дуюмаш ба
+        # ``uq_quality_certificate_number`` мезад — яъне 500 ба ҷои 409.
+        if QualityCertificate.objects.for_company(company).filter(number=number).exists():
+            raise _duplicate_number(number)
+        try:
+            # Savepoint-и дохилӣ: ``IntegrityError`` transaction-ро вайрон
+            # мекунад, бинобар ин бе он ҳатто хатои тозаи домен низ то commit
+            # намерасид.
+            with transaction.atomic():
+                certificate = QualityCertificate.objects.create(
+                    company=company,
+                    project=project,
+                    inspection=inspection,
+                    number=number,
+                    certificate_type=data.get("certificate_type") or "other",
+                    issuer=str(data["issuer"]).strip()[:255],
+                    issue_date=issue_date,
+                    expires_at=expires_at,
+                    notes=str(data.get("notes") or ""),
+                    status=CertificateStatus.DRAFT,
+                    created_by=actor,
+                    updated_by=actor,
+                )
+        except IntegrityError as exc:
+            # Ҳимояи ОХИРИН — ниг. эзоҳи боло. Танҳо constraint-и рақам ба
+            # хатои домен табдил меёбад; ҳар чизи дигар бояд боло барояд.
+            if not _is_duplicate_number_error(exc):
+                raise
+            raise _duplicate_number(number) from exc
         _record_history(
             entity_type=ENTITY_CERTIFICATE,
             entity_id=certificate.pk,
@@ -1528,7 +1634,17 @@ def request_certificate_upload(
     expected_version: int,
     request=None,
 ) -> tuple[QualityCertificate, dict]:
-    """Боркунии скани сертификатро оғоз мекунад (файли ПРИВАТ)."""
+    """Боркунии скани сертификатро оғоз мекунад (файли ПРИВАТ).
+
+    *** ЧАРО ТАНҲО ``draft`` ***
+
+    ``issue_certificate`` кафолат медиҳад, ки сертификати ``issued`` ҳатман
+    файли ``ready`` дорад. Пештар ин ҷо танҳо ``revoked`` баста буд, бинобар ин
+    дархости ДУЮМи боркунӣ ба сертификати аллакай ДОДАШУДА иҷозат дошт ва
+    ``file`` ба объекти НАВи ``pending`` иваз мешуд: ҳолат ``issued`` мемонд,
+    вале ``download-url`` 404 медод — яъне ҳуҷҷати расмии боркашиданашаванда.
+    Роҳи ислоҳ ``revoke`` + сабти НАВ аст (ҳамон қоидаи «PATCH вуҷуд надорад»).
+    """
     clean_name, normalized = validate_file_meta(
         filename=filename, content_type=content_type, size=size, allowed=CERTIFICATE_CONTENT_TYPES
     )
@@ -1540,10 +1656,14 @@ def request_certificate_upload(
             expected_version=expected_version,
             entity_type=ENTITY_CERTIFICATE,
         )
-        if locked.status == CertificateStatus.REVOKED:
+        if locked.status != CertificateStatus.DRAFT:
             raise err.Conflict(
-                "Сертификати бекоршуда файли нав қабул намекунад.",
-                details={"reason": "revoked", "certificate_id": str(locked.pk)},
+                "Танҳо сертификати draft файл қабул мекунад.",
+                details={
+                    "reason": "certificate_not_draft",
+                    "status": locked.status,
+                    "certificate_id": str(locked.pk),
+                },
             )
         file_object, presign = file_services.initiate_upload(
             company=locked.company,

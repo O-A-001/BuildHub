@@ -41,7 +41,8 @@ from datetime import date
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -166,6 +167,11 @@ REVISABLE_STATUSES: frozenset[str] = frozenset(
         DocumentStatus.REJECTED,
     }
 )
+
+#: Ҳолатҳои ХОТИМАЁФТА — сабти таърихӣ пас аз хотима на таҳрир мешавад ва на
+#: расман фиристода мешавад. Ҳамон маҷмӯа дар `update_document` ва
+#: `create_transmittal` кор мекунад, то ду ҷо аз ҳам дур наравад.
+FINALIZED_STATUSES: frozenset[str] = frozenset({DocumentStatus.SUPERSEDED, DocumentStatus.ARCHIVED})
 
 #: Навъҳои огоҳиномаи дохилӣ (provider-и берунӣ сохта НАМЕШАВАД —
 #: `apps.notifications.services.notify` аллакай қубури ягонаи мавҷуда аст).
@@ -325,6 +331,55 @@ def _resolve_recipients(*, company, user_ids: list[Any]):
     return [found[str(uid)] for uid in unique_ids]
 
 
+def _resolve_approvers(*, company, user_ids: list[Any]):
+    """Тасдиқкунандагон — узви ФАЪОЛ ВА дорои иҷозати `construction.approve`.
+
+    Санҷиши узвият танҳо кофӣ НЕСТ. Endpoint-и `approve`/`reject` дар
+    `views_document.required_permissions` ба `construction.approve` баста аст,
+    бинобар ин корбари бе ин иҷозат ҳатто ҳамчун тасдиқкунандаи НОМБАРШУДА
+    қарор гузошта наметавонад — ӯ 403 мегирад. Каси дигар низ наметавонад:
+    `_decide` сатри `ConstructionDocumentApproval`-и худи даъватгарро талаб
+    мекунад. Дар натиҷа ҳуҷҷат дар `under_review` банд мемонд ва ягона роҳи
+    баромадан боркунии ревизияи нав ё бойгонӣ буд. Бинобар ин номувофиқатӣ маҳз
+    дар ЛАҲЗАИ ТАЪИНОТ рад мешавад, на пас аз он ки ҳолат аллакай иваз шуд.
+    """
+    from apps.memberships.models import Membership
+    from apps.permissions.services import authz
+
+    unique_ids = list(dict.fromkeys(user_ids))
+    if not unique_ids:
+        raise err.ValidationError(
+            "Ақаллан як тасдиқкунанда лозим аст.", details={"field": "approver_ids"}
+        )
+    memberships = {
+        str(row.user_id): row
+        for row in Membership.objects.filter(
+            company=company, user_id__in=unique_ids, status=Membership.Status.ACTIVE
+        ).select_related("user")
+    }
+    # Тартиб муҳим аст: «нест дар ин ширкат» ПЕШ аз «иҷозат надорад», вагарна
+    # ҷавоб мегуфт, ки корбари ширкати бегона умуман вуҷуд дорад.
+    missing = [str(uid) for uid in unique_ids if str(uid) not in memberships]
+    if missing:
+        raise err.ConstructionWrongTenant(details={"entity": "recipient", "missing": missing})
+    weak = [
+        str(uid)
+        for uid in unique_ids
+        if not authz.has_permission(memberships[str(uid)], APPROVE_PERMISSION)
+    ]
+    if weak:
+        raise err.ValidationError(
+            "Тасдиқкунандаи интихобшуда иҷозати тасдиқи ҳуҷҷат надорад.",
+            details={
+                "field": "approver_ids",
+                "reason": "approver_cannot_approve",
+                "required_permission": APPROVE_PERMISSION,
+                "users": weak,
+            },
+        )
+    return [memberships[str(uid)].user for uid in unique_ids]
+
+
 # --- Намоён будани сатрҳо ----------------------------------------------------
 def restrict_visible(queryset, *, has_permission: Callable[[str], bool], include_archived=False):
     """Сатрҳои болои сатҳи иҷозати корбарро аз queryset ХОРИҶ мекунад.
@@ -354,6 +409,37 @@ def visible_documents(*, company, has_permission: Callable[[str], bool], include
     return restrict_visible(
         queryset, has_permission=has_permission, include_archived=include_archived
     )
+
+
+def restrict_visible_transmittals(queryset, *, has_permission: Callable[[str], bool]):
+    """Transmittal-ро аз queryset ХОРИҶ мекунад, агар ЯГОН ҳуҷҷати он болотар бошад.
+
+    Мактуби ҳамроҳӣ мазмуни ҳуҷҷатро не, вале рӯйхати онро ошкоро нишон медиҳад:
+    `DocumentTransmittalSerializer.distributions` UUID-и ҳуҷҷат ва ревизияро
+    медиҳад, ва мавзӯи худи мактуб низ дар доираи ҳамон ҳуҷҷатҳо навишта
+    мешавад. Бе ин филтр кафолати домен — «ҳуҷҷати confidential барои корбари
+    беиҷозат УМУМАН вуҷуд надорад» — дурӯғ мебуд: ҳуҷҷат аз `documents/` пинҳон,
+    вале ҳамон UUID аз `transmittals/` дастрас мешуд.
+
+    Қоида ҚАТЪӢ аст: як ҳуҷҷати нонамоён тамоми мактубро мебандад. Мактуб як
+    ҳуҷҷати расмии ЯКПОРЧА аст — «ҳамин мактуб ҳаст, вале як сатри он барои шумо
+    нест» худаш эълони мавҷудияти он сатр мебуд.
+    """
+    denied = [
+        level for level, code in CONFIDENTIALITY_PERMISSION.items() if not has_permission(code)
+    ]
+    if not denied:
+        return queryset
+    hidden = ConstructionDocumentDistribution.objects.filter(
+        transmittal=OuterRef("pk"), document__confidentiality__in=denied
+    )
+    return queryset.filter(~Exists(hidden))
+
+
+def visible_transmittals(*, company, has_permission: Callable[[str], bool]):
+    """Queryset-и transmittal-ҳое, ки корбари ҷорӣ дида метавонад."""
+    queryset = DocumentTransmittal.objects.for_company(company).select_related("project")
+    return restrict_visible_transmittals(queryset, has_permission=has_permission)
 
 
 def assert_can_read(
@@ -453,6 +539,85 @@ def _audit(action: str, document: ConstructionDocument, *, actor, request, **kwa
     )
 
 
+# --- Ягонагии рақам ----------------------------------------------------------
+def _lock_project_numbering(project) -> None:
+    """Сатри лоиҳаро қулф мекунад — рақам маҳз дар доираи ЛОИҲА ягона аст.
+
+    Чаро на танҳо `IntegrityError`. Санҷиши такрор `iexact` аст (`DR-1` ва
+    `dr-1` як рақаманд), вале `UniqueConstraint`-и база ҳарфи калон/хурдро ФАРҚ
+    мекунад. Бинобар ин ду дархости ҲАМЗАМОН бо `dr-1` ва `DR-1` ҳарду аз
+    санҷиш мегузаштанд ва база низ онҳоро намегирифт — ду ҳуҷҷат бо ЯК рақами
+    мантиқӣ. Қулфи сатри лоиҳа ин дархостҳоро пай дар пай мекунад, бинобар ин
+    дуюмаш сатри аввалро МЕБИНАД ва 409 мегирад.
+
+    Дар SQLite `select_for_update` no-op аст (ҳамон қарордоди
+    `apps/common/versioning.py`), дар PostgreSQL қулфи воқеии сатр.
+    """
+    from apps.projects.models import Project
+
+    Project.objects.select_for_update().filter(pk=project.pk).first()
+
+
+def _duplicate_document_number(number: str) -> err.Conflict:
+    """Хатои ЯГОНАи такрори рақам — ҳам аз санҷиш, ҳам аз `IntegrityError`.
+
+    Ҳарду роҳ бояд АЙНАН ҳамон бадана диҳанд, вагарна клиент вобаста ба он ки
+    рақобат буд ё не, ду ҷавоби гуногун мегирифт.
+    """
+    return err.Conflict(
+        "Дар ин лоиҳа ҳуҷҷат бо ҳамин рақам аллакай ҳаст.",
+        details={
+            "field": "document_number",
+            "reason": "duplicate_document_number",
+            "number": number,
+        },
+    )
+
+
+def _duplicate_transmittal_number(number: str) -> err.Conflict:
+    """Ҳамон қоида барои рақами transmittal."""
+    return err.Conflict(
+        "Дар ин лоиҳа transmittal бо ҳамин рақам аллакай ҳаст.",
+        details={
+            "field": "transmittal_number",
+            "reason": "duplicate_transmittal_number",
+            "number": number,
+        },
+    )
+
+
+def _assert_document_number_free(*, company, project, number: str) -> None:
+    """Қабати ЯКУМ: санҷиши барномавии такрор (`iexact`, бо қулфи лоиҳа)."""
+    if (
+        ConstructionDocument.objects.for_company(company)
+        .filter(project=project, document_number__iexact=number)
+        .exists()
+    ):
+        raise _duplicate_document_number(number)
+
+
+def _assert_transmittal_number_free(*, company, project, number: str) -> None:
+    """Ҳамон қабати якум барои рақами transmittal."""
+    if (
+        DocumentTransmittal.objects.for_company(company)
+        .filter(project=project, transmittal_number__iexact=number)
+        .exists()
+    ):
+        raise _duplicate_transmittal_number(number)
+
+
+def _is_duplicate_number_error(exc: IntegrityError) -> bool:
+    """Оё `IntegrityError` маҳз аз constraint-и рақам аст?
+
+    Матн аз рӯи база фарқ мекунад: PostgreSQL номи constraint-ро медиҳад
+    (`uq_condoc_project_number`), SQLite танҳо ҷадвал ва сутунро. Ҳарду ҳолат
+    «unique» ва «number» доранд, вале хатои `CheckConstraint`-и ҳамин ҷадвал —
+    не. Ҳамон намунаи `services_inspection._is_duplicate_number_error`.
+    """
+    text = str(exc).lower()
+    return "unique" in text and "number" in text
+
+
 # --- Сохтан ва навсозии ҳуҷҷат -----------------------------------------------
 def create_document(*, company, actor, data: dict[str, Any], request=None) -> ConstructionDocument:
     """Ҳуҷҷати нав ҳамеша дар ҳолати `draft` бе ревизия таваллуд мешавад.
@@ -467,52 +632,60 @@ def create_document(*, company, actor, data: dict[str, Any], request=None) -> Co
     number = (data.get("document_number") or "").strip()
     if not number:
         raise err.ValidationError("Рақами ҳуҷҷат ҳатмист.", details={"field": "document_number"})
-    if (
-        ConstructionDocument.objects.for_company(company)
-        .filter(project=project, document_number__iexact=number)
-        .exists()
-    ):
-        raise err.Conflict(
-            "Дар ин лоиҳа ҳуҷҷат бо ҳамин рақам аллакай ҳаст.",
-            details={"field": "document_number", "reason": "duplicate_document_number"},
+    # Қулф, санҷиш ва навишт дар ЯК transaction: берун аз он ду дархости
+    # ҳамзамон ҳарду аз санҷиш мегузаштанд ва дуюмаш ба
+    # `uq_condoc_project_number` мезад — яъне 500 ба ҷои 409.
+    with transaction.atomic():
+        _lock_project_numbering(project)
+        _assert_document_number_free(company=company, project=project, number=number)
+        try:
+            # Savepoint-и дохилӣ: `IntegrityError` transaction-ро вайрон мекунад,
+            # бинобар ин бе он ҳатто хатои тозаи домен низ то commit намерасид.
+            with transaction.atomic():
+                document = ConstructionDocument.objects.create(
+                    company=company,
+                    project=project,
+                    location=location,
+                    document_number=number,
+                    title=(data.get("title") or "").strip(),
+                    description=data.get("description") or "",
+                    doc_type=data.get("doc_type") or DocumentType.DRAWING,
+                    discipline=data.get("discipline") or ConstructionDocument.Discipline.GENERAL,
+                    confidentiality=data.get("confidentiality") or DocumentConfidentiality.INTERNAL,
+                    # Муаллиф ҳамеша даъватгар аст: «касе дигар онро сохт» дар
+                    # назорати ҳуҷҷат далели бардурӯғ месохт.
+                    author=actor,
+                    status=DocumentStatus.DRAFT,
+                    created_by=actor,
+                    updated_by=actor,
+                )
+        except IntegrityError as exc:
+            # Ҳимояи ОХИРИН. Танҳо constraint-и рақам ба хатои домен табдил
+            # меёбад; ҳар чизи дигар бояд боло барояд — вагарна нуқсони воқеӣ
+            # ҳамчун «рақам такрор аст» пинҳон мешуд.
+            if not _is_duplicate_number_error(exc):
+                raise
+            raise _duplicate_document_number(number) from exc
+        _record_history(
+            entity_type=ENTITY,
+            instance=document,
+            from_status="",
+            to_status=DocumentStatus.DRAFT,
+            actor=actor,
+            reason="created",
         )
-    document = ConstructionDocument.objects.create(
-        company=company,
-        project=project,
-        location=location,
-        document_number=number,
-        title=(data.get("title") or "").strip(),
-        description=data.get("description") or "",
-        doc_type=data.get("doc_type") or DocumentType.DRAWING,
-        discipline=data.get("discipline") or ConstructionDocument.Discipline.GENERAL,
-        confidentiality=data.get("confidentiality") or DocumentConfidentiality.INTERNAL,
-        # Муаллиф ҳамеша даъватгар аст: «касе дигар онро сохт» дар назорати
-        # ҳуҷҷат далели бардурӯғ месохт.
-        author=actor,
-        status=DocumentStatus.DRAFT,
-        created_by=actor,
-        updated_by=actor,
-    )
-    _record_history(
-        entity_type=ENTITY,
-        instance=document,
-        from_status="",
-        to_status=DocumentStatus.DRAFT,
-        actor=actor,
-        reason="created",
-    )
-    _audit(
-        "created",
-        document,
-        actor=actor,
-        request=request,
-        severity="notice",
-        new_values={
-            "document_number": document.document_number,
-            "doc_type": document.doc_type,
-            "confidentiality": document.confidentiality,
-        },
-    )
+        _audit(
+            "created",
+            document,
+            actor=actor,
+            request=request,
+            severity="notice",
+            new_values={
+                "document_number": document.document_number,
+                "doc_type": document.doc_type,
+                "confidentiality": document.confidentiality,
+            },
+        )
     return document
 
 
@@ -550,7 +723,7 @@ def update_document(
             expected_version=expected_version,
             entity_type=ENTITY,
         )
-        if locked.status in (DocumentStatus.SUPERSEDED, DocumentStatus.ARCHIVED):
+        if locked.status in FINALIZED_STATUSES:
             raise err.Conflict(
                 "Ҳуҷҷати хотимаёфта таҳрир намешавад.",
                 details={"status": locked.status, "reason": "document_finalized"},
@@ -742,6 +915,36 @@ def complete_revision(
         )
         if file_object is None:
             raise err.NotFound()
+        if locked_document.current_revision_id != locked_revision.pk:
+            # Ин даъват ревизияи ҶОРИРО иваз мекунад — ва маҳз ҳамин ҷо ягона
+            # роҳи гардиши матритсаи гузариш буд: `complete` на `REVISABLE_STATUSES`
+            # медид, на «танҳо ба пеш». Оқибатҳо: ревизияи ҳуҷҷати БАРОВАРДАШУДА
+            # хомӯшона иваз мешуд (нусхаи майдон дигар мешуд, вале `is_immutable`
+            # ба ревизияи кӯҳна мемонд) ва дар `under_review` сатрҳои
+            # `ConstructionDocumentApproval` ба ревизияи кӯҳна ЯТИМ мемонданд —
+            # аз он ҳолат на approve имконпазир буд, на reject.
+            if locked_document.status != DocumentStatus.DRAFT:
+                raise err.AppError(
+                    "Ревизияи ҷории ҳуҷҷат дар ин ҳолат иваз намешавад.",
+                    code=ErrorCode.INVALID_STATE_TRANSITION,
+                    details={
+                        "status": locked_document.status,
+                        "expected": DocumentStatus.DRAFT,
+                        "reason": "current_revision_locked",
+                    },
+                )
+            if file_object.status == FileObject.Status.READY:
+                # Ревизияе, ки аллакай як бор анҷом ёфтааст ва ҷорӣ НЕСТ, аз нав
+                # ҷорӣ намешавад: ин «анҷоми боркунӣ» набуда, бозгашти ХОМӮШИ
+                # ревизияи ҷорӣ ба нусхаи кӯҳна мебуд — бе ҳеҷ сатри таърих.
+                raise err.Conflict(
+                    "Ревизия аллакай анҷом ёфтааст ва аз нав ҷорӣ намешавад.",
+                    details={
+                        "reason": "revision_already_completed",
+                        "revision_id": str(locked_revision.pk),
+                        "current_revision_id": str(locked_document.current_revision_id or ""),
+                    },
+                )
         if file_object.status != FileObject.Status.READY:
             if file_object.status not in (FileObject.Status.PENDING, FileObject.Status.UPLOADED):
                 raise err.Conflict(
@@ -834,7 +1037,7 @@ def submit_review(
                 "Ҳуҷҷат ревизияи ҷорӣ надорад.",
                 details={"field": "current_revision", "reason": "revision_required"},
             )
-        approvers = _resolve_recipients(company=locked.company, user_ids=approver_ids)
+        approvers = _resolve_approvers(company=locked.company, user_ids=approver_ids)
         _apply_transition(
             locked,
             DocumentStatus.UNDER_REVIEW,
@@ -1255,15 +1458,6 @@ def create_transmittal(
         raise err.ValidationError(
             "Рақами transmittal ҳатмист.", details={"field": "transmittal_number"}
         )
-    if (
-        DocumentTransmittal.objects.for_company(company)
-        .filter(project=project, transmittal_number__iexact=number)
-        .exists()
-    ):
-        raise err.Conflict(
-            "Дар ин лоиҳа transmittal бо ҳамин рақам аллакай ҳаст.",
-            details={"field": "transmittal_number", "reason": "duplicate_transmittal_number"},
-        )
     if not documents:
         raise err.ValidationError("Ақаллан як ҳуҷҷат лозим аст.", details={"field": "document_ids"})
     for document in documents:
@@ -1273,21 +1467,44 @@ def create_transmittal(
             raise err.ConstructionLocationInvalid(
                 details={"field": "document_ids", "reason": "different_project"}
             )
+        if document.status in FINALIZED_STATUSES:
+            # Transmittal «ЯГОНА далели расмии он ки чӣ дода шуд» аст. Ҳуҷҷати
+            # бойгонишуда аз истифода гирифта шудааст, ҳуҷҷати `superseded`
+            # расман бекор шуда ва ивазкунанда дорад — фиристодани ҳарду ҳамчун
+            # ҳуҷҷати расмӣ маҳз ҳамон далелро дурӯғ мекард.
+            raise err.Conflict(
+                "Ҳуҷҷати хотимаёфта расман фиристода намешавад.",
+                details={
+                    "field": "document_ids",
+                    "reason": "document_finalized",
+                    "document_id": str(document.pk),
+                    "status": document.status,
+                },
+            )
     recipients = _resolve_recipients(company=company, user_ids=recipient_ids)
 
     with transaction.atomic():
-        transmittal = DocumentTransmittal.objects.create(
-            company=company,
-            project=project,
-            transmittal_number=number,
-            subject=(data.get("subject") or "").strip(),
-            note=data.get("note") or "",
-            purpose=data.get("purpose") or DocumentTransmittal.Purpose.FOR_INFORMATION,
-            due_date=data.get("due_date"),
-            status=TransmittalStatus.DRAFT,
-            created_by=actor,
-            updated_by=actor,
-        )
+        # Ҳамон қоидаи `create_document`: қулфи лоиҳа + санҷиш + savepoint.
+        _lock_project_numbering(project)
+        _assert_transmittal_number_free(company=company, project=project, number=number)
+        try:
+            with transaction.atomic():
+                transmittal = DocumentTransmittal.objects.create(
+                    company=company,
+                    project=project,
+                    transmittal_number=number,
+                    subject=(data.get("subject") or "").strip(),
+                    note=data.get("note") or "",
+                    purpose=data.get("purpose") or DocumentTransmittal.Purpose.FOR_INFORMATION,
+                    due_date=data.get("due_date"),
+                    status=TransmittalStatus.DRAFT,
+                    created_by=actor,
+                    updated_by=actor,
+                )
+        except IntegrityError as exc:
+            if not _is_duplicate_number_error(exc):
+                raise
+            raise _duplicate_transmittal_number(number) from exc
         for document in documents:
             revision = _distributable_revision(document)
             for recipient in recipients:

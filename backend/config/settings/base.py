@@ -185,6 +185,10 @@ CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 # ``config/celery.py`` онро тавассути ``config_from_object`` мехонад ва дигар
 # нусхаи дуюми ҷадвал надорад; вагарна task-и нав ба settings илова мешуду дар
 # худи app хомӯшона гум мешуд.
+#: TTL-и кэши ҷамъбасти analytics-и сохтмон (сония). Кӯтоҳ аст, зеро
+#: dashboard бояд пас аз навсозии ҳолат зуд тоза шавад.
+CONSTRUCTION_ANALYTICS_CACHE_TTL = env.int("CONSTRUCTION_ANALYTICS_CACHE_TTL", default=60)
+
 CELERY_BEAT_SCHEDULE = {
     "cleanup-expired-otp": {
         "task": "apps.authentication.tasks.cleanup_expired_otp",
@@ -255,6 +259,56 @@ CELERY_BEAT_SCHEDULE = {
     "crm-exports-cleanup-expired": {
         "task": "apps.crm.tasks_exports.cleanup_expired_exports",
         "schedule": crontab(minute="30", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # --- Phase 5: идоракунии сохтмон -------------------------------------
+    # Ҳамаашон идемпотентанд ва аз рӯи tenant batch кор мекунанд. Соатҳо
+    # қасдан ҷудо карда шуданд: се вазифаи огоҳинома субҳи барвақт мераванд,
+    # то корманд рӯзро бо рӯйхати тайёр оғоз кунад, ва вазифаҳои сангини
+    # ҳисоб дар шаб.
+    "construction-mark-overdue-tasks": {
+        "task": "apps.construction.tasks_maintenance.mark_overdue_construction_tasks",
+        "schedule": crontab(minute="5", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "construction-notify-due-tasks": {
+        "task": "apps.construction.tasks_maintenance.notify_due_tasks",
+        "schedule": crontab(minute="10", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-upcoming-milestones": {
+        "task": "apps.construction.tasks_maintenance.notify_upcoming_milestones",
+        "schedule": crontab(minute="20", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-mark-missed-milestones": {
+        "task": "apps.construction.tasks_maintenance.mark_missed_milestones",
+        "schedule": crontab(minute="30", hour="0"),
+        "options": {"queue": "maintenance"},
+    },
+    "construction-find-missing-daily-reports": {
+        "task": "apps.construction.tasks_maintenance.find_missing_daily_reports",
+        "schedule": crontab(minute="40", hour="7"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-overdue-defects": {
+        "task": "apps.construction.tasks_maintenance.notify_overdue_defects",
+        "schedule": crontab(minute="50", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-pending-inspections": {
+        "task": "apps.construction.tasks_maintenance.notify_pending_inspections",
+        "schedule": crontab(minute="55", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-pending-document-reviews": {
+        "task": "apps.construction.tasks_maintenance.notify_pending_document_reviews",
+        "schedule": crontab(minute="15", hour="7"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-refresh-analytics-cache": {
+        "task": "apps.construction.tasks_maintenance.refresh_construction_analytics_cache",
+        "schedule": crontab(minute="0", hour="*/2"),
         "options": {"queue": "maintenance"},
     },
 }

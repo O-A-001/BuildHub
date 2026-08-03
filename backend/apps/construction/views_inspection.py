@@ -448,6 +448,7 @@ class InspectionViewSet(
             filename=data["filename"],
             content_type=data["content_type"],
             size=data["size"],
+            expected_version=data["expected_version"],
             item_key=data.get("item_key", ""),
             caption=data.get("caption", ""),
             request=request,
@@ -518,12 +519,21 @@ class InspectionViewSet(
     @extend_schema(tags=["construction-inspections"], responses=None)
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):
-        """Таърихи гузаришҳои ҳолат аз ``ConstructionStatusHistory``."""
+        """Таърихи гузаришҳои ҳолат аз ``ConstructionStatusHistory``.
+
+        Тартиб ХРОНОЛОГӢ ва ОШКОР аст. Ду сабаб: таърих аз боло ба поён хонда
+        мешавад (``draft`` → … → ҳолати ҷорӣ), ва ``Meta.ordering``-и
+        ``ConstructionStatusHistory`` дар файли МУШТАРАКи домен аст — такя ба
+        он маънои онро дошт, ки тағйири бегона тартиби ҷавоби ин endpoint-ро
+        хомӯшона чаппа мекунад.
+        """
         from .models import ConstructionStatusHistory
 
         inspection = self.get_object()
-        rows = ConstructionStatusHistory.objects.for_company(request.company).filter(
-            entity_type=services.ENTITY_INSPECTION, entity_id=inspection.pk
+        rows = (
+            ConstructionStatusHistory.objects.for_company(request.company)
+            .filter(entity_type=services.ENTITY_INSPECTION, entity_id=inspection.pk)
+            .order_by("occurred_at", "id")
         )
         return Response(
             [

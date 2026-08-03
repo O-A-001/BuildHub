@@ -1,12 +1,16 @@
 """Phase 5.2 — ҷадвал, marra, вобастагӣ, baseline, тақвим ва critical path.
 
-*** ЧАРО ИН ФАЙЛ `urlpatterns`-и ХУДРО ДОРАД ***
+*** ЧАРО ИН ФАЙЛ URLconf-и ХУДРО НАДОРАД ***
 
-`apps/construction/urls.py` ба оркестратор тааллуқ дорад ва то сабти
-`SCHEDULE_URLPATTERNS` роҳҳо дар ROOT_URLCONF нестанд. `pytest.mark.urls`
-ҳамон роҳҳоро БО ҲАМОН префикс васл мекунад ва боқимондаи ROOT_URLCONF-и
-воқеиро нигоҳ медорад. Пас аз сабти оркестратор ин ҷо чизе тағйир намеёбад —
-роҳ ҳамон роҳ мемонад ва тест ҳамон чизро месанҷад.
+Пештар ин ҷо блоки `urlpatterns`-и маҳаллӣ ва маркери URLconf-иваз-кунандаи
+pytest буд. Он роҳҳоро худаш васл мекард, бинобар ин тестҳо routing-и ВОҚЕИИ
+production-ро намесанҷиданд: ҳамаи тестҳо сабз буданд, дар ҳоле ки endpoint-и
+воқеӣ метавонист `AttributeError` диҳад (маҳз ҳамин дар домени WBS рӯй дод).
+
+Ҳоло ҳар URL аз `django.urls.reverse` бо номи роҳи ВОҚЕИИ
+`apps/construction/urls.py` гирифта мешавад. Агар роҳ ё action иваз шавад,
+`reverse` фавран `NoReverseMatch` медиҳад ва тест сурх мешавад — на он ки
+хомӯшона роҳи кӯҳнаро санҷад.
 """
 
 from __future__ import annotations
@@ -19,8 +23,9 @@ from zoneinfo import ZoneInfo
 import pytest
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.urls import include, path
+from django.urls import reverse
 
+from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
 from apps.construction import services_calendar as cal
 from apps.construction import services_schedule as svc
@@ -35,21 +40,11 @@ from apps.construction.models_schedule import (
     TaskDependency,
     WorkingCalendar,
 )
-from apps.construction.views_schedule import SCHEDULE_URLPATTERNS
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
-from config.urls import urlpatterns as _root_urlpatterns
 
-urlpatterns = [
-    path("api/v1/construction/", include(SCHEDULE_URLPATTERNS)),
-    *_root_urlpatterns,
-]
-
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.urls("tests.test_construction_schedule"),
-]
+pytestmark = [pytest.mark.django_db]
 
 # --- санаҳои собит (ҳама дар гузашта, то қоидаи «санаи воқеӣ дар оянда» халал
 # нарасонад). 2026-03-02 душанбе, 03-06 ҷумъа, 03-07 шанбе, 03-09 душанбе.
@@ -80,24 +75,91 @@ def _node(company, project, code, name=None, **kwargs):
     )
 
 
+# --- Роҳҳо: ҳамаашон аз номи роҳи ВОҚЕӢ (`apps/construction/urls.py`) --------
 def _sched_url(project_id) -> str:
-    return f"/api/v1/construction/projects/{project_id}/schedule/"
+    return reverse("construction-schedule-detail", kwargs={"project_id": project_id})
+
+
+def _sched_status_url(project_id) -> str:
+    return reverse("construction-schedule-change-status", kwargs={"project_id": project_id})
+
+
+def _critical_path_url(project_id) -> str:
+    return reverse("construction-schedule-critical-path", kwargs={"project_id": project_id})
 
 
 def _entries_url(project_id) -> str:
-    return f"{_sched_url(project_id)}entries/"
+    return reverse("construction-schedule-entry-list", kwargs={"project_id": project_id})
+
+
+def _entry_url(project_id, entry_id) -> str:
+    return reverse(
+        "construction-schedule-entry-detail",
+        kwargs={"project_id": project_id, "pk": entry_id},
+    )
 
 
 def _deps_url(project_id) -> str:
-    return f"/api/v1/construction/projects/{project_id}/dependencies/"
+    return reverse("construction-dependency-list", kwargs={"project_id": project_id})
+
+
+def _dep_url(project_id, dependency_id) -> str:
+    return reverse(
+        "construction-dependency-detail",
+        kwargs={"project_id": project_id, "pk": dependency_id},
+    )
 
 
 def _milestones_url(project_id) -> str:
-    return f"/api/v1/construction/projects/{project_id}/milestones/"
+    return reverse("construction-milestone-list", kwargs={"project_id": project_id})
+
+
+def _milestone_url(project_id, milestone_id) -> str:
+    return reverse(
+        "construction-milestone-detail",
+        kwargs={"project_id": project_id, "pk": milestone_id},
+    )
+
+
+def _milestone_status_url(project_id, milestone_id) -> str:
+    return reverse(
+        "construction-milestone-change-status",
+        kwargs={"project_id": project_id, "pk": milestone_id},
+    )
 
 
 def _baselines_url(project_id) -> str:
-    return f"/api/v1/construction/projects/{project_id}/baselines/"
+    return reverse("construction-baseline-list", kwargs={"project_id": project_id})
+
+
+def _baseline_compare_url(project_id, baseline_id) -> str:
+    return reverse(
+        "construction-baseline-compare",
+        kwargs={"project_id": project_id, "pk": baseline_id},
+    )
+
+
+def _calendars_url() -> str:
+    return reverse("construction-calendar-list")
+
+
+def _calendar_url(calendar_id) -> str:
+    return reverse("construction-calendar-detail", kwargs={"pk": calendar_id})
+
+
+def _calendar_preview_url(calendar_id) -> str:
+    return reverse("construction-calendar-preview", kwargs={"pk": calendar_id})
+
+
+def _exceptions_url(calendar_id) -> str:
+    return reverse("construction-calendar-exceptions", kwargs={"pk": calendar_id})
+
+
+def _exception_url(calendar_id, day_id) -> str:
+    return reverse(
+        "construction-calendar-exception-detail",
+        kwargs={"pk": calendar_id, "day_id": day_id},
+    )
 
 
 def _version(client, project_id) -> int:
@@ -106,6 +168,45 @@ def _version(client, project_id) -> int:
 
 def _code(response) -> str:
     return response.json()["error"]["code"]
+
+
+def _details(response) -> dict:
+    return response.json()["error"]["details"]
+
+
+# =============================================================================
+# 0. Қарордоди роҳ — URL-и ВОҚЕӢ, на URL-и хаёлии тест
+# =============================================================================
+def test_reversed_paths_match_the_published_contract():
+    """`reverse` бояд АЙНАН ҳамон роҳеро диҳад, ки frontend ба он муроҷиат мекунад.
+
+    `reverse` худ аз худ танҳо мегӯяд «ин ном ҳал шуд». Агар касе роҳро аз
+    `schedule/` ба `plan/` иваз кунад, ҳамаи тестҳои поён боз сабз мемонанд,
+    вале браузер 404 мегирад. Ин ҷо шакли ошкорои роҳ мехкӯб карда мешавад.
+    """
+    project_id = "11111111-1111-1111-1111-111111111111"
+    row_id = "22222222-2222-2222-2222-222222222222"
+    base = f"/api/v1/construction/projects/{project_id}/"
+    assert _sched_url(project_id) == f"{base}schedule/"
+    assert _sched_status_url(project_id) == f"{base}schedule/change-status/"
+    assert _critical_path_url(project_id) == f"{base}schedule/critical-path/"
+    assert _entries_url(project_id) == f"{base}schedule/entries/"
+    assert _entry_url(project_id, row_id) == f"{base}schedule/entries/{row_id}/"
+    assert _deps_url(project_id) == f"{base}dependencies/"
+    assert _dep_url(project_id, row_id) == f"{base}dependencies/{row_id}/"
+    assert _milestones_url(project_id) == f"{base}milestones/"
+    assert _milestone_url(project_id, row_id) == f"{base}milestones/{row_id}/"
+    assert _milestone_status_url(project_id, row_id) == f"{base}milestones/{row_id}/change-status/"
+    assert _baselines_url(project_id) == f"{base}baselines/"
+    assert _baseline_compare_url(project_id, row_id) == f"{base}baselines/{row_id}/compare/"
+    calendars = "/api/v1/construction/calendars/"
+    assert _calendars_url() == calendars
+    assert _calendar_url(row_id) == f"{calendars}{row_id}/"
+    assert _calendar_preview_url(row_id) == f"{calendars}{row_id}/preview/"
+    assert _exceptions_url(row_id) == f"{calendars}{row_id}/non-working-days/"
+    assert _exception_url(row_id, project_id) == (
+        f"{calendars}{row_id}/non-working-days/{project_id}/"
+    )
 
 
 @pytest.fixture
@@ -379,7 +480,7 @@ def test_duplicate_entry_for_the_same_node_conflicts(world):
 
 def test_entry_update_requires_the_current_version(world):
     entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
-    url = f"{_entries_url(world['project'].id)}{entry_id}/"
+    url = _entry_url(world["project"].id, entry_id)
     stale = world["client"].patch(
         url, {"planned_end": NEXT_MON.isoformat(), "expected_version": 99}, format="json"
     )
@@ -395,7 +496,7 @@ def test_entry_update_requires_the_current_version(world):
 def test_entry_update_revalidates_against_stored_dates(world):
     """PATCH-и як майдон бояд бо санаҳои МАВҶУДА якҷоя санҷида шавад."""
     entry_id = _add_entry(world, "A-010", planned_start=NEXT_MON, planned_end=NEXT_WED).json()["id"]
-    url = f"{_entries_url(world['project'].id)}{entry_id}/"
+    url = _entry_url(world["project"].id, entry_id)
     resp = world["client"].patch(
         url, {"planned_end": MON.isoformat(), "expected_version": 1}, format="json"
     )
@@ -405,7 +506,7 @@ def test_entry_update_revalidates_against_stored_dates(world):
 
 def test_schedule_status_matrix_blocks_illegal_jump(world):
     client, project = world["client"], world["project"]
-    url = f"{_sched_url(project.id)}change-status/"
+    url = _sched_status_url(project.id)
     bad = client.post(url, {"to_status": "locked", "expected_version": 1}, format="json")
     # `invalid_status_transition` коди умумии мавҷуд аст ва 409 медиҳад (marra
     # коди худро дорад — `milestone_transition_invalid`, 422).
@@ -416,7 +517,7 @@ def test_schedule_status_matrix_blocks_illegal_jump(world):
 
 def test_schedule_status_change_writes_history(world):
     client, project = world["client"], world["project"]
-    url = f"{_sched_url(project.id)}change-status/"
+    url = _sched_status_url(project.id)
     ok = client.post(url, {"to_status": "active", "expected_version": 1}, format="json")
     assert ok.status_code == 200, ok.json()
     assert ConstructionStatusHistory.objects.filter(
@@ -426,7 +527,7 @@ def test_schedule_status_change_writes_history(world):
 
 def test_schedule_archive_requires_a_reason(world):
     client, project = world["client"], world["project"]
-    url = f"{_sched_url(project.id)}change-status/"
+    url = _sched_status_url(project.id)
     resp = client.post(url, {"to_status": "archived", "expected_version": 1}, format="json")
     assert resp.status_code == 400
     assert _code(resp) == "validation_error"
@@ -520,7 +621,7 @@ def test_dependency_lag_outside_the_allowed_range_is_rejected(world):
 def test_dependency_delete_is_soft_and_bumps_the_version(world):
     dependency_id = _add_dep(world, "A-010", "B-020", 1).json()["id"]
     resp = world["client"].delete(
-        f"{_deps_url(world['project'].id)}{dependency_id}/",
+        _dep_url(world["project"].id, dependency_id),
         {"expected_version": 2},
         format="json",
     )
@@ -548,7 +649,7 @@ def _add_milestone(world, name="Супоридани блок", planned=FRI, **k
 
 
 def _change_milestone(world, milestone_id, **payload):
-    url = f"{_milestones_url(world['project'].id)}{milestone_id}/change-status/"
+    url = _milestone_status_url(world["project"].id, milestone_id)
     return world["client"].post(url, payload, format="json")
 
 
@@ -562,7 +663,7 @@ def test_milestone_is_created_and_listed(world):
 
 def test_milestone_exposes_its_allowed_transitions(world):
     milestone_id = _add_milestone(world).json()["id"]
-    detail = world["client"].get(f"{_milestones_url(world['project'].id)}{milestone_id}/")
+    detail = world["client"].get(_milestone_url(world["project"].id, milestone_id))
     assert set(detail.json()["allowed_transitions"]) == {
         "at_risk",
         "achieved",
@@ -648,7 +749,7 @@ def test_milestone_status_change_needs_the_current_version(world):
 def test_milestone_status_cannot_be_patched_directly(world):
     milestone_id = _add_milestone(world).json()["id"]
     resp = world["client"].patch(
-        f"{_milestones_url(world['project'].id)}{milestone_id}/",
+        _milestone_url(world["project"].id, milestone_id),
         {"status": "achieved", "expected_version": 1},
         format="json",
     )
@@ -762,12 +863,12 @@ def test_baseline_compare_reports_the_slip_in_working_days(world):
     baseline_id = _capture(world, 1).json()["id"]
     entry = ScheduleEntry.objects.get(node__code="A-010")
     world["client"].patch(
-        f"{_entries_url(world['project'].id)}{entry.id}/",
+        _entry_url(world["project"].id, entry.id),
         {"planned_end": NEXT_WED.isoformat(), "expected_version": 1},
         format="json",
     )
     resp = world["client"].post(
-        f"{_baselines_url(world['project'].id)}{baseline_id}/compare/", {}, format="json"
+        _baseline_compare_url(world["project"].id, baseline_id), {}, format="json"
     )
     assert resp.status_code == 200, resp.json()
     body = resp.json()
@@ -785,7 +886,7 @@ def test_baseline_compare_marks_a_node_added_after_the_snapshot(world):
     _add_entry(world, "B-020", planned_start=NEXT_MON, planned_end=NEXT_WED)
     body = (
         world["client"]
-        .post(f"{_baselines_url(world['project'].id)}{baseline_id}/compare/", {}, format="json")
+        .post(_baseline_compare_url(world["project"].id, baseline_id), {}, format="json")
         .json()
     )
     assert body["summary"]["added"] == 1
@@ -796,7 +897,7 @@ def test_baseline_compare_marks_a_node_added_after_the_snapshot(world):
 # 6. Critical path
 # =============================================================================
 def _critical(world):
-    return world["client"].get(f"{_sched_url(world['project'].id)}critical-path/")
+    return world["client"].get(_critical_path_url(world["project"].id))
 
 
 def _by_code(payload):
@@ -860,7 +961,7 @@ def test_finished_predecessor_unblocks_its_successor(world):
     _chain(world)
     entry = ScheduleEntry.objects.get(node__code="A-010")
     resp = world["client"].patch(
-        f"{_entries_url(world['project'].id)}{entry.id}/",
+        _entry_url(world["project"].id, entry.id),
         {
             "actual_start": MON.isoformat(),
             "actual_end": FRI.isoformat(),
@@ -877,7 +978,7 @@ def test_critical_path_reports_a_missed_deadline(world):
     _chain(world)
     entry = ScheduleEntry.objects.get(node__code="C-030")
     world["client"].patch(
-        f"{_entries_url(world['project'].id)}{entry.id}/",
+        _entry_url(world["project"].id, entry.id),
         {"deadline": NEXT_MON.isoformat(), "expected_version": 1},
         format="json",
     )
@@ -956,7 +1057,7 @@ def test_cross_tenant_entry_is_not_found(world, make_company, auth_client):
     other_company, other_owner, _m = make_company("Beta", slug="beta")
     other_project = Project.objects.create(company=other_company, name="B", code="B1")
     intruder = auth_client(other_owner, other_company)
-    resp = intruder.get(f"{_entries_url(other_project.id)}{entry_id}/")
+    resp = intruder.get(_entry_url(other_project.id, entry_id))
     assert resp.status_code == 404
 
 
@@ -966,7 +1067,7 @@ def test_cross_tenant_calendar_is_not_found(world, make_company, auth_client):
     )
     _other_company, other_owner, _m = make_company("Beta", slug="beta")
     intruder = auth_client(other_owner, _other_company)
-    resp = intruder.get(f"/api/v1/construction/calendars/{calendar.id}/")
+    resp = intruder.get(_calendar_url(calendar.id))
     assert resp.status_code == 404
 
 
@@ -996,7 +1097,7 @@ def test_contractor_cannot_move_a_milestone(world, make_user, auth_client):
     _member(world["company"], contractor, "contractor")
     client = auth_client(contractor, world["company"])
     resp = client.post(
-        f"{_milestones_url(world['project'].id)}{milestone_id}/change-status/",
+        _milestone_status_url(world["project"].id, milestone_id),
         {"to_status": "at_risk", "expected_version": 1},
         format="json",
     )
@@ -1007,28 +1108,30 @@ def test_contractor_cannot_move_a_milestone(world, make_user, auth_client):
 def test_calendar_crud_and_exception_days(world):
     client = world["client"]
     created = client.post(
-        "/api/v1/construction/calendars/",
+        _calendars_url(),
         {"code": "CO", "name": "Тақвими ширкат", "working_days": [0, 1, 2, 3, 4]},
         format="json",
     )
     assert created.status_code == 201, created.json()
     calendar_id = created.json()["id"]
     added = client.post(
-        f"/api/v1/construction/calendars/{calendar_id}/non-working-days/",
-        {"day": WED.isoformat(), "name": "Наврӯз"},
+        _exceptions_url(calendar_id),
+        {"day": WED.isoformat(), "name": "Наврӯз", "expected_version": 1},
         format="json",
     )
     assert added.status_code == 201, added.json()
     duplicate = client.post(
-        f"/api/v1/construction/calendars/{calendar_id}/non-working-days/",
-        {"day": WED.isoformat(), "name": "Такрор"},
+        _exceptions_url(calendar_id),
+        {"day": WED.isoformat(), "name": "Такрор", "expected_version": 2},
         format="json",
     )
     assert duplicate.status_code == 409
-    listed = client.get(f"/api/v1/construction/calendars/{calendar_id}/non-working-days/")
+    listed = client.get(_exceptions_url(calendar_id))
     assert [row["day"] for row in listed.json()] == [WED.isoformat()]
     removed = client.delete(
-        f"/api/v1/construction/calendars/{calendar_id}/non-working-days/{added.json()['id']}/"
+        _exception_url(calendar_id, added.json()["id"]),
+        {"expected_version": 2},
+        format="json",
     )
     assert removed.status_code == 204
     assert NonWorkingDay.objects.count() == 0
@@ -1036,7 +1139,7 @@ def test_calendar_crud_and_exception_days(world):
 
 def test_calendar_rejects_an_invalid_weekday_mask(world):
     resp = world["client"].post(
-        "/api/v1/construction/calendars/",
+        _calendars_url(),
         {"code": "BAD", "name": "Хато", "working_days": [0, 9]},
         format="json",
     )
@@ -1046,7 +1149,7 @@ def test_calendar_rejects_an_invalid_weekday_mask(world):
 
 def test_calendar_rejects_an_unknown_timezone(world):
     resp = world["client"].post(
-        "/api/v1/construction/calendars/",
+        _calendars_url(),
         {
             "code": "TZ",
             "name": "Хато",
@@ -1064,16 +1167,632 @@ def test_calendar_preview_resolves_the_exception_days(world):
         company=world["company"], code="CO", name="Ширкат", working_days=[0, 1, 2, 3, 4]
     )
     NonWorkingDay.objects.create(company=world["company"], calendar=calendar, day=WED, name="Ид")
-    body = world["client"].get(f"/api/v1/construction/calendars/{calendar.id}/preview/").json()
+    body = world["client"].get(_calendar_preview_url(calendar.id)).json()
     assert body["holidays"] == [WED.isoformat()]
     assert body["working_days"] == [0, 1, 2, 3, 4]
 
 
 def test_milestone_soft_delete_needs_the_current_version(world):
     milestone_id = _add_milestone(world).json()["id"]
-    url = f"{_milestones_url(world['project'].id)}{milestone_id}/"
+    url = _milestone_url(world["project"].id, milestone_id)
     stale = world["client"].delete(url, {"expected_version": 9}, format="json")
     assert stale.status_code == 409
     ok = world["client"].delete(url, {"expected_version": 1}, format="json")
     assert ok.status_code == 204
     assert ConstructionMilestone.objects.filter(pk=milestone_id).count() == 0
+
+
+# =============================================================================
+# 8. Соҳиби marra — истиноди cross-tenant
+# =============================================================================
+def test_milestone_owner_from_the_same_company_is_accepted(world, make_user):
+    mate = make_user("planner@example.com")
+    _member(world["company"], mate)
+    resp = _add_milestone(world, owner=str(mate.id))
+    assert resp.status_code == 201, resp.json()
+    assert resp.json()["owner"] == str(mate.id)
+
+
+def test_milestone_owner_from_another_company_is_rejected(world, make_company):
+    """UUID-и корбари ширкати бегона набояд ба сатри tenant-и мо ворид шавад."""
+    _other_company, other_owner, _m = make_company("Beta", slug="beta")
+    resp = _add_milestone(world, owner=str(other_owner.id))
+    assert resp.status_code == 400, resp.json()
+    assert _code(resp) == "cross_tenant_reference"
+    assert _details(resp)["field"] == "owner"
+    assert ConstructionMilestone.objects.filter(project=world["project"]).count() == 0
+
+
+def test_milestone_owner_patch_cannot_cross_the_tenant_border(world, make_company):
+    milestone_id = _add_milestone(world).json()["id"]
+    _other_company, other_owner, _m = make_company("Beta", slug="beta")
+    resp = world["client"].patch(
+        _milestone_url(world["project"].id, milestone_id),
+        {"owner": str(other_owner.id), "expected_version": 1},
+        format="json",
+    )
+    assert resp.status_code == 400, resp.json()
+    assert _code(resp) == "cross_tenant_reference"
+    assert ConstructionMilestone.objects.get(pk=milestone_id).owner_id is None
+
+
+def test_milestone_owner_response_never_leaks_a_foreign_user(world, make_company):
+    """Ҳатто агар сатр аз паси API сохта шавад, API набояд онро қабул кунад."""
+    _other_company, other_owner, _m = make_company("Beta", slug="beta")
+    created = _add_milestone(world, owner=str(other_owner.id))
+    assert created.status_code == 400
+    listed = world["client"].get(_milestones_url(world["project"].id))
+    assert listed.json()["results"] == []
+
+
+def test_milestone_owner_must_be_an_active_member(world, make_user):
+    """Аъзои ғайрифаъол имзои масъулро бе маъно мекунад."""
+    former = make_user("former@example.com")
+    membership = _member(world["company"], former)
+    membership.status = Membership.Status.SUSPENDED
+    membership.save(update_fields=["status"])
+    resp = _add_milestone(world, owner=str(former.id))
+    assert resp.status_code == 400
+    assert _code(resp) == "cross_tenant_reference"
+
+
+# =============================================================================
+# 9. Нақшаи қулфшуда ва ҷадвали бойгонӣ
+# =============================================================================
+def _set_status(world, to_status, version, reason="Қарори нақшавӣ"):
+    return world["client"].post(
+        _sched_status_url(world["project"].id),
+        {"to_status": to_status, "expected_version": version, "reason": reason},
+        format="json",
+    )
+
+
+def _lock_plan(world):
+    """draft -> active -> locked; версияи ҷории ҷадвалро бармегардонад."""
+    version = _version(world["client"], world["project"].id)
+    active = _set_status(world, "active", version)
+    assert active.status_code == 200, active.json()
+    locked = _set_status(world, "locked", active.json()["row_version"])
+    assert locked.status_code == 200, locked.json()
+    return locked.json()["row_version"]
+
+
+def _archive_plan(world):
+    version = _version(world["client"], world["project"].id)
+    archived = _set_status(world, "archived", version, reason="Лоиҳа баста шуд")
+    assert archived.status_code == 200, archived.json()
+    return archived.json()["row_version"]
+
+
+def _patch_entry(world, entry_id, version, **fields):
+    payload = {"expected_version": version}
+    payload.update(fields)
+    return world["client"].patch(_entry_url(world["project"].id, entry_id), payload, format="json")
+
+
+def test_locked_plan_refuses_a_planned_date_change(world):
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    _lock_plan(world)
+    resp = _patch_entry(world, entry_id, 1, planned_end=NEXT_WED.isoformat())
+    assert resp.status_code == 409, resp.json()
+    assert _code(resp) == "conflict"
+    assert _details(resp)["reason"] == "schedule_locked"
+    assert _details(resp)["fields"] == ["planned_end"]
+    stored = ScheduleEntry.objects.get(pk=entry_id)
+    assert (stored.planned_end, stored.duration_days) == (FRI, 5)
+
+
+def test_locked_plan_refuses_a_deadline_change(world):
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    _lock_plan(world)
+    resp = _patch_entry(world, entry_id, 1, deadline=NEXT_WED.isoformat())
+    assert resp.status_code == 409
+    assert _details(resp)["reason"] == "schedule_locked"
+
+
+def test_locked_plan_still_accepts_the_actual_dates(world):
+    """Маҳз ҳамин ваъдаи `locked` аст: санаҳои ВОҚЕӢ навсозӣ мешаванд."""
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    _lock_plan(world)
+    resp = _patch_entry(
+        world, entry_id, 1, actual_start=MON.isoformat(), actual_end=FRI.isoformat()
+    )
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["actual_end"] == FRI.isoformat()
+
+
+def test_locked_plan_still_accepts_a_forecast(world):
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    _lock_plan(world)
+    resp = _patch_entry(world, entry_id, 1, forecast_end=NEXT_WED.isoformat())
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["forecast_end"] == NEXT_WED.isoformat()
+
+
+def test_locked_plan_refuses_a_new_entry(world):
+    _add_entry(world, "A-010", planned_start=MON, planned_end=FRI)
+    _lock_plan(world)
+    resp = _add_entry(world, "B-020", planned_start=MON, planned_end=FRI)
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_locked"
+    assert ScheduleEntry.objects.count() == 1
+
+
+def test_locked_plan_refuses_an_entry_delete(world):
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    _lock_plan(world)
+    resp = world["client"].delete(
+        _entry_url(world["project"].id, entry_id), {"expected_version": 1}, format="json"
+    )
+    assert resp.status_code == 409, resp.json()
+    assert ScheduleEntry.objects.filter(pk=entry_id).count() == 1
+
+
+def test_locked_plan_refuses_a_new_dependency(world):
+    version = _lock_plan(world)
+    resp = _add_dep(world, "A-010", "B-020", version)
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_locked"
+    assert TaskDependency.objects.count() == 0
+
+
+def test_locked_plan_refuses_a_dependency_delete(world):
+    dependency_id = _add_dep(world, "A-010", "B-020", 1).json()["id"]
+    version = _lock_plan(world)
+    resp = world["client"].delete(
+        _dep_url(world["project"].id, dependency_id),
+        {"expected_version": version},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert TaskDependency.objects.filter(pk=dependency_id).count() == 1
+
+
+def test_locked_plan_refuses_a_calendar_swap(world):
+    """Иваз кардани тақвим ҳар давомнокиро аз нав ҳисоб мекунад — яъне нақша."""
+    calendar = WorkingCalendar.objects.create(
+        company=world["company"], code="CO", name="Ширкат", working_days=[0, 1, 2, 3, 4, 5]
+    )
+    version = _lock_plan(world)
+    resp = world["client"].patch(
+        _sched_url(world["project"].id),
+        {"calendar": str(calendar.id), "expected_version": version},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_locked"
+
+
+def test_locked_plan_can_still_be_baselined(world):
+    """Baseline snapshot аст, на тағйири нақша — қулф онро манъ намекунад."""
+    _fill_schedule(world)
+    version = _lock_plan(world)
+    resp = _capture(world, version)
+    assert resp.status_code == 201, resp.json()
+
+
+def test_archived_schedule_refuses_a_new_entry(world):
+    _archive_plan(world)
+    resp = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI)
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_archived"
+    assert ScheduleEntry.objects.count() == 0
+
+
+def test_archived_schedule_refuses_a_new_dependency(world):
+    version = _archive_plan(world)
+    resp = _add_dep(world, "A-010", "B-020", version)
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_archived"
+
+
+def test_archived_schedule_refuses_even_an_actual_date(world):
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    _archive_plan(world)
+    resp = _patch_entry(world, entry_id, 1, actual_start=MON.isoformat())
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_archived"
+
+
+def test_archived_schedule_refuses_a_baseline(world):
+    _fill_schedule(world)
+    version = _archive_plan(world)
+    resp = _capture(world, version)
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_archived"
+
+
+def test_archived_schedule_refuses_a_settings_change(world):
+    version = _archive_plan(world)
+    resp = world["client"].patch(
+        _sched_url(world["project"].id),
+        {"notes": "Аз нав кушода шуд", "expected_version": version},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["reason"] == "schedule_archived"
+
+
+def test_unlocking_gives_the_plan_back(world):
+    """Қулф ҳолати бебозгашт нест: `locked -> active` нақшаро озод мекунад."""
+    entry_id = _add_entry(world, "A-010", planned_start=MON, planned_end=FRI).json()["id"]
+    version = _lock_plan(world)
+    assert _set_status(world, "active", version).status_code == 200
+    resp = _patch_entry(world, entry_id, 1, planned_end=NEXT_WED.isoformat())
+    assert resp.status_code == 200, resp.json()
+
+
+# =============================================================================
+# 10. Ягонагии тақвим — 409, на 500
+# =============================================================================
+def _add_calendar(world, **fields):
+    payload = {"code": "CO", "name": "Тақвим", "working_days": [0, 1, 2, 3, 4]}
+    payload.update(fields)
+    return world["client"].post(_calendars_url(), payload, format="json")
+
+
+def test_duplicate_calendar_code_is_a_conflict(world):
+    assert _add_calendar(world).status_code == 201
+    second = _add_calendar(world, name="Такрор")
+    assert second.status_code == 409, second.json()
+    assert _code(second) == "conflict"
+    assert _details(second)["field"] == "code"
+    assert WorkingCalendar.objects.count() == 1
+
+
+def test_second_default_calendar_is_a_conflict(world):
+    assert _add_calendar(world, is_default=True).status_code == 201
+    second = _add_calendar(world, code="CO2", name="Дуюм", is_default=True)
+    assert second.status_code == 409, second.json()
+    assert _details(second)["field"] == "is_default"
+
+
+def test_second_project_override_is_a_conflict(world):
+    project_id = str(world["project"].id)
+    assert _add_calendar(world, code="PRJ", project=project_id).status_code == 201
+    second = _add_calendar(world, code="PRJ2", project=project_id)
+    assert second.status_code == 409, second.json()
+    assert _details(second)["field"] == "project"
+
+
+def test_calendar_patch_into_a_taken_code_is_a_conflict(world):
+    assert _add_calendar(world).status_code == 201
+    other_id = _add_calendar(world, code="CO2", name="Дуюм").json()["id"]
+    resp = world["client"].patch(
+        _calendar_url(other_id), {"code": "CO", "expected_version": 1}, format="json"
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _details(resp)["field"] == "code"
+
+
+def test_calendar_race_hits_the_constraint_and_still_answers_409(world):
+    """Пешсанҷиш race-ро намепӯшад — маҳдудияти база бояд 409 диҳад, на 500."""
+    assert _add_calendar(world).status_code == 201
+    with mock.patch.object(svc, "assert_calendar_unique", return_value=None):
+        resp = _add_calendar(world, name="Такрор")
+    assert resp.status_code == 409, resp.json()
+    assert _code(resp) == "conflict"
+    assert _details(resp)["constraint"] == "uq_working_calendar_code"
+
+
+def test_calendar_integrity_mapper_covers_every_declared_constraint():
+    """Ҳар се маҳдудият бояд номи худро дошта бошад — на танҳо якумаш."""
+    names = [
+        "uq_working_calendar_code",
+        "uq_working_calendar_company_default",
+        "uq_working_calendar_project_override",
+    ]
+    for name in names:
+        mapped = svc.map_calendar_integrity_error(Exception(f'duplicate key value "{name}"'))
+        assert isinstance(mapped, err.Conflict), name
+        assert mapped.details["constraint"] == name
+    assert svc.map_calendar_integrity_error(Exception("NOT NULL constraint failed")) is None
+
+
+def test_calendar_integrity_mapper_reads_the_sqlite_column_list():
+    """SQLite номи constraint-ро намедиҳад — танҳо сутунҳоро."""
+    table = "construction_working_calendar"
+    cases = {
+        f"UNIQUE constraint failed: {table}.company_id, {table}.code": "uq_working_calendar_code",
+        f"UNIQUE constraint failed: {table}.company_id": "uq_working_calendar_company_default",
+        (
+            f"UNIQUE constraint failed: {table}.company_id, {table}.project_id"
+        ): "uq_working_calendar_project_override",
+    }
+    for text, expected in cases.items():
+        mapped = svc.map_calendar_integrity_error(Exception(text))
+        assert mapped is not None, text
+        assert mapped.details["constraint"] == expected
+
+
+# =============================================================================
+# 11. Истиснои тақвим — версия ва иҷозат
+# =============================================================================
+def test_calendar_exception_requires_the_calendar_version(world):
+    calendar_id = _add_calendar(world).json()["id"]
+    missing = world["client"].post(
+        _exceptions_url(calendar_id), {"day": WED.isoformat(), "name": "Ид"}, format="json"
+    )
+    assert missing.status_code == 400
+    assert _code(missing) == "expected_version_required"
+    stale = world["client"].post(
+        _exceptions_url(calendar_id),
+        {"day": WED.isoformat(), "name": "Ид", "expected_version": 99},
+        format="json",
+    )
+    assert stale.status_code == 409
+    assert _code(stale) == "stale_version"
+    assert NonWorkingDay.objects.count() == 0
+
+
+def test_calendar_exception_bumps_the_calendar_version(world):
+    """Рӯзи идона маънои тақвимро иваз мекунад — версия бояд ҳаракат кунад."""
+    calendar_id = _add_calendar(world).json()["id"]
+    added = world["client"].post(
+        _exceptions_url(calendar_id),
+        {"day": WED.isoformat(), "name": "Наврӯз", "expected_version": 1},
+        format="json",
+    )
+    assert added.status_code == 201, added.json()
+    assert WorkingCalendar.objects.get(pk=calendar_id).row_version == 2
+    removed = world["client"].delete(
+        _exception_url(calendar_id, added.json()["id"]),
+        {"expected_version": 2},
+        format="json",
+    )
+    assert removed.status_code == 204, removed.content
+    assert WorkingCalendar.objects.get(pk=calendar_id).row_version == 3
+
+
+def test_calendar_exception_delete_requires_the_current_version(world):
+    calendar_id = _add_calendar(world).json()["id"]
+    day_id = (
+        world["client"]
+        .post(
+            _exceptions_url(calendar_id),
+            {"day": WED.isoformat(), "name": "Наврӯз", "expected_version": 1},
+            format="json",
+        )
+        .json()["id"]
+    )
+    url = _exception_url(calendar_id, day_id)
+    missing = world["client"].delete(url)
+    assert missing.status_code == 400
+    assert _code(missing) == "expected_version_required"
+    stale = world["client"].delete(url, {"expected_version": 1}, format="json")
+    assert stale.status_code == 409
+    assert _code(stale) == "stale_version"
+    assert NonWorkingDay.objects.count() == 1
+
+
+def test_reading_the_exception_days_needs_no_version(world):
+    calendar_id = _add_calendar(world).json()["id"]
+    assert world["client"].get(_exceptions_url(calendar_id)).status_code == 200
+
+
+def test_contractor_cannot_delete_a_calendar_exception(world, make_user, auth_client):
+    """Роҳи иловагӣ набояд дарвозаи иҷозатро давр занад."""
+    calendar_id = _add_calendar(world).json()["id"]
+    day_id = (
+        world["client"]
+        .post(
+            _exceptions_url(calendar_id),
+            {"day": WED.isoformat(), "name": "Наврӯз", "expected_version": 1},
+            format="json",
+        )
+        .json()["id"]
+    )
+    contractor = make_user("contractor-cal@example.com")
+    _member(world["company"], contractor, "contractor")
+    client = auth_client(contractor, world["company"])
+    resp = client.delete(
+        _exception_url(calendar_id, day_id), {"expected_version": 2}, format="json"
+    )
+    assert resp.status_code == 403
+    assert _details(resp)["required_permission"] == "construction.plan"
+
+
+# =============================================================================
+# 12. Audit-и худи ҷадвал
+# =============================================================================
+def _audit_actions(project_id) -> list[str]:
+    return list(
+        AuditEvent.objects.filter(
+            entity_type="construction_schedule", action__startswith="construction_schedule."
+        ).values_list("action", flat=True)
+    )
+
+
+def test_schedule_creation_is_audited(world):
+    assert "construction_schedule.created" in _audit_actions(world["project"].id)
+
+
+def test_schedule_settings_update_is_audited(world):
+    """Иваз кардани `data_date` қарори нақшавист — бе сабт он ноаён мемонад."""
+    resp = world["client"].patch(
+        _sched_url(world["project"].id),
+        {"data_date": FRI.isoformat(), "notes": "Санаи ҳисоботӣ", "expected_version": 1},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+    event = AuditEvent.objects.get(action="construction_schedule.updated")
+    assert event.new_values["data_date"] == FRI.isoformat()
+    assert event.old_values["data_date"] is None
+
+
+def test_schedule_settings_update_bumps_the_version(world):
+    resp = world["client"].patch(
+        _sched_url(world["project"].id),
+        {"notes": "Эзоҳ", "expected_version": 1},
+        format="json",
+    )
+    assert resp.json()["row_version"] == 2
+
+
+# =============================================================================
+# 13. Матритсаи гузариш — литерали МУСТАҚИЛ
+# =============================================================================
+# Ин ду луғат ДАСТӢ навишта шудаанд ва аз `services_schedule` ворид НАМЕШАВАНД.
+# Сабаб: тесте, ки матритсаро аз ҳамон модул мехонад, ҳар матритсаро — ҳатто
+# матритсаи тамоман нодурустро — «дуруст» меҳисобад. Ҳар ҷуфти БЕРУН аз ин
+# литерал ҳамчун МАНЪ санҷида мешавад.
+EXPECTED_SCHEDULE_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"active", "archived"},
+    "active": {"locked", "archived"},
+    "locked": {"active", "archived"},
+    "archived": {"draft"},
+}
+ALL_SCHEDULE_STATUSES = ("draft", "active", "locked", "archived")
+
+EXPECTED_MILESTONE_TRANSITIONS: dict[str, set[str]] = {
+    "planned": {"at_risk", "achieved", "missed", "cancelled"},
+    "at_risk": {"planned", "achieved", "missed", "cancelled"},
+    "achieved": set(),
+    "missed": {"achieved", "cancelled"},
+    "cancelled": {"planned"},
+}
+ALL_MILESTONE_STATUSES = ("planned", "at_risk", "achieved", "missed", "cancelled")
+
+#: Роҳи расидан ба ҳар ҳолати ибтидоӣ — танҳо аз қадамҳои ИҶОЗАТДОДАШУДА.
+_SCHEDULE_ROUTES: dict[str, tuple[str, ...]] = {
+    "draft": (),
+    "active": ("active",),
+    "locked": ("active", "locked"),
+    "archived": ("archived",),
+}
+_MILESTONE_ROUTES: dict[str, tuple[str, ...]] = {
+    "planned": (),
+    "at_risk": ("at_risk",),
+    "achieved": ("achieved",),
+    "missed": ("missed",),
+    "cancelled": ("cancelled",),
+}
+
+
+def _pairs(matrix: dict[str, set[str]], statuses: tuple[str, ...], *, allowed: bool):
+    return [
+        (from_status, to_status)
+        for from_status in statuses
+        for to_status in statuses
+        if (to_status in matrix[from_status]) is allowed
+    ]
+
+
+def test_schedule_statuses_match_the_independent_matrix():
+    """Ҳолати НАВ бе гузариш намемонад — вагарна матритса ноаён васеъ мешавад."""
+    assert [value for value, _ in ConstructionSchedule.Status.choices] == list(
+        ALL_SCHEDULE_STATUSES
+    )
+    assert set(EXPECTED_SCHEDULE_TRANSITIONS) == set(ALL_SCHEDULE_STATUSES)
+
+
+def test_milestone_statuses_match_the_independent_matrix():
+    assert [value for value, _ in ConstructionMilestone.Status.choices] == list(
+        ALL_MILESTONE_STATUSES
+    )
+    assert set(EXPECTED_MILESTONE_TRANSITIONS) == set(ALL_MILESTONE_STATUSES)
+
+
+def _drive_schedule(world, target: str) -> int:
+    version = _version(world["client"], world["project"].id)
+    for step in _SCHEDULE_ROUTES[target]:
+        resp = _set_status(world, step, version, reason="Омодагии санҷиш")
+        assert resp.status_code == 200, (step, resp.json())
+        version = resp.json()["row_version"]
+    return version
+
+
+@pytest.mark.parametrize(
+    ("from_status", "to_status"),
+    _pairs(EXPECTED_SCHEDULE_TRANSITIONS, ALL_SCHEDULE_STATUSES, allowed=False),
+)
+def test_schedule_transition_outside_the_matrix_is_blocked(world, from_status, to_status):
+    version = _drive_schedule(world, from_status)
+    resp = _set_status(world, to_status, version, reason="Санҷиши матритса")
+    assert resp.status_code == 409, (from_status, to_status, resp.json())
+    assert _code(resp) == "invalid_status_transition"
+    assert ConstructionSchedule.objects.get(project=world["project"]).status == from_status
+
+
+@pytest.mark.parametrize(
+    ("from_status", "to_status"),
+    _pairs(EXPECTED_SCHEDULE_TRANSITIONS, ALL_SCHEDULE_STATUSES, allowed=True),
+)
+def test_schedule_transition_inside_the_matrix_is_allowed(world, from_status, to_status):
+    version = _drive_schedule(world, from_status)
+    resp = _set_status(world, to_status, version, reason="Санҷиши матритса")
+    assert resp.status_code == 200, (from_status, to_status, resp.json())
+    assert resp.json()["status"] == to_status
+
+
+def _drive_milestone(world, target: str) -> tuple[str, int]:
+    milestone_id = _add_milestone(world).json()["id"]
+    version = 1
+    for step in _MILESTONE_ROUTES[target]:
+        resp = _change_milestone(
+            world,
+            milestone_id,
+            to_status=step,
+            expected_version=version,
+            reason="Омодагии санҷиш",
+            actual_date=FRI.isoformat(),
+        )
+        assert resp.status_code == 200, (step, resp.json())
+        version = resp.json()["row_version"]
+    return milestone_id, version
+
+
+@pytest.mark.parametrize(
+    ("from_status", "to_status"),
+    _pairs(EXPECTED_MILESTONE_TRANSITIONS, ALL_MILESTONE_STATUSES, allowed=False),
+)
+def test_milestone_transition_outside_the_matrix_is_blocked(world, from_status, to_status):
+    # Сабаб ва санаи воқеӣ ҳамеша фиристода мешаванд, то ЯГОНА сабаби рад
+    # худи матритса бошад, на қоидаи ёрирасон.
+    milestone_id, version = _drive_milestone(world, from_status)
+    resp = _change_milestone(
+        world,
+        milestone_id,
+        to_status=to_status,
+        expected_version=version,
+        reason="Санҷиши матритса",
+        actual_date=FRI.isoformat(),
+    )
+    assert resp.status_code == 422, (from_status, to_status, resp.json())
+    assert _code(resp) == "milestone_transition_invalid"
+    assert ConstructionMilestone.objects.get(pk=milestone_id).status == from_status
+
+
+@pytest.mark.parametrize(
+    ("from_status", "to_status"),
+    _pairs(EXPECTED_MILESTONE_TRANSITIONS, ALL_MILESTONE_STATUSES, allowed=True),
+)
+def test_milestone_transition_inside_the_matrix_is_allowed(world, from_status, to_status):
+    milestone_id, version = _drive_milestone(world, from_status)
+    resp = _change_milestone(
+        world,
+        milestone_id,
+        to_status=to_status,
+        expected_version=version,
+        reason="Санҷиши матритса",
+        actual_date=FRI.isoformat(),
+    )
+    assert resp.status_code == 200, (from_status, to_status, resp.json())
+    assert resp.json()["status"] == to_status
+
+
+def test_every_schedule_transition_writes_a_history_row(world):
+    """Ҳар гузариши иҷозатдодашуда бояд сатри таърих гузорад."""
+    version = _drive_schedule(world, "locked")
+    assert _set_status(world, "archived", version, reason="Баста шуд").status_code == 200
+    rows = list(
+        ConstructionStatusHistory.objects.filter(
+            project=world["project"], entity_type="construction_schedule"
+        ).order_by("occurred_at")
+    )
+    assert [(row.from_status, row.to_status) for row in rows] == [
+        ("", "draft"),
+        ("draft", "active"),
+        ("active", "locked"),
+        ("locked", "archived"),
+    ]
