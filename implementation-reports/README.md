@@ -5,6 +5,7 @@
 ```
 Phase 1–2:  PHASE_1_2_FINAL_SUMMARY_TJ.md
 Phase 3:    phase-3/PHASE_3_REQUIREMENTS_MATRIX_TJ.md + phase-3/PHASE_3_HANDOFF_TJ.md
+Phase 4:    phase-4/PHASE_4_REQUIREMENTS_MATRIX_TJ.md + phase-4/PHASE_4_15_AUDIT_TJ.md
 ```
 
 Агар ду ҳуҷҷат бо ҳам мухолиф бошанд, [ҳисоботи
@@ -16,6 +17,12 @@ Phase 3:    phase-3/PHASE_3_REQUIREMENTS_MATRIX_TJ.md + phase-3/PHASE_3_HANDOFF_
 Phase 1:     CLOSED
 Phase 2:     CLOSED
 Phase 3:     CLOSED
+Phase 4:     CLOSED
+
+Phase 4 main SHA:  70bf96ae2d6febac9b1596a665e4ea1c3207d277
+Phase 4 CI run:    30788498452 — 6/6 PASS
+Phase 4 tag:       phase-4-public-sales-website-complete → 70bf96a
+Ҳисоботҳои Phase 4: [phase-4/README.md](./phase-4/README.md)
 
 Phase 3 main SHA:  27a228dce8e186a2bf381dc80579fe31932f684f
 Phase 3 CI run:    30455208842 — 6/6 PASS
@@ -39,6 +46,8 @@ Phase 2 tag:       phase-2-property-inventory-complete → 8c9ce36
 | [`PHASE_1_2_FINAL_PRODUCTION_REPORT_TJ.md`](./PHASE_1_2_FINAL_PRODUCTION_REPORT_TJ.md) | Stack-и production ва smoke | Пеш аз роҳандозӣ | 8/8 healthy, танҳо nginx кушода, сарлавҳаҳои амниятӣ |
 | [`PHASE_1_2_FINAL_BACKUP_RESTORE_TJ.md`](./PHASE_1_2_FINAL_BACKUP_RESTORE_TJ.md) | Drill-и backup ва барқарорсозӣ | Ҳангоми танзими сиёсати backup | Барқарорсозӣ ба PostgreSQL-и ҷудогона, баробарии шумораи сатрҳо |
 | [`PHASE_1_2_FINAL_HANDOFF_TJ.md`](./PHASE_1_2_FINAL_HANDOFF_TJ.md) | Фармонҳо ва нуктаҳои амалиётӣ | Ҳангоми оғози кор бо repository | Фармонҳои гейт, талаботи секрети production, огоҳиҳои амалиётӣ |
+| [`phase-4/PHASE_4_REQUIREMENTS_MATRIX_TJ.md`](./phase-4/PHASE_4_REQUIREMENTS_MATRIX_TJ.md) | Матритсаи 78 банди талаботи Phase 4 (4.1–4.14) | Ҳангоми санҷиши acceptance-и вебсайти оммавӣ | Барои ҳар банд файл + тест + фармон; 77 `PASS`, 1 `MISSING` |
+| [`phase-4/PHASE_4_15_AUDIT_TJ.md`](./phase-4/PHASE_4_15_AUDIT_TJ.md) | **Аудити мухолифатии 4.15** — он чи ПАС АЗ «ҳама гейтҳо сабз» ёфт шуд | Пеш аз эътимод ба гейти сабз; ҳангоми навиштани гейти нав | Се ихроҷи маълумот, ду feature-и васлнашуда, ҳашт гейти нагазанда, ду блокери CI, ду даъвои сохтаи худи ҳисоботҳо |
 | [`REPORT_AUDIT_MATRIX_TJ.md`](./REPORT_AUDIT_MATRIX_TJ.md) | Қарор барои ҳар файли ин папка | Ҳангоми ҷустуҷӯи ҳисоботи кӯҳна | Ҳолат, мушкил, қарор ва ҷойи ниҳоии ҳар 32 файли аслӣ |
 
 ## Ҳисоботҳои ёрирасон

@@ -1,5 +1,16 @@
 # Phase 4 — Вебсайти оммавии tenant (индекси каноникӣ)
 
+> **ҲОЛАТИ РАСМӢ: Phase 4 CLOSED.**
+>
+> ```
+> main SHA:  70bf96ae2d6febac9b1596a665e4ea1c3207d277
+> CI run:    30788498452 — 6/6 PASS
+> tag:       phase-4-public-sales-website-complete → 70bf96a
+> ```
+>
+> Шохаи integration `feat/phase-4-final-integration` дар `6eccb2b` низ
+> 6/6 PASS гирифт (run 30785697240) пеш аз merge.
+
 Ин файл **нуқтаи ягонаи вуруд** ба ҳуҷҷатҳои фазаи 4 аст. Ҳар ҳисоботи нави
 фазаи 4 бояд аз ин ҷо истинод гирад — вагарна он гум мешавад.
 
