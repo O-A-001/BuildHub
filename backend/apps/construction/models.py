@@ -353,3 +353,35 @@ class ConstructionProjectSettings(TenantOwnedModel, VersionedModel):
 
     def __str__(self) -> str:
         return f"construction-settings:{self.project_id}"
+
+
+# =============================================================================
+# BARREL — моделҳои домен
+#
+# *** ЧАРО ИН СЕГМЕНТ ДАР ОХИРИ ФАЙЛ АСТ ***
+#
+# Django моделро танҳо вақте мебинад, ки модули он ҳангоми бор шудани app
+# import шавад. Ҳар домени Phase 5 файли `models_<домен>.py`-и худро дорад
+# (то ҳашт агент дар як файл бархӯрд накунанд), вале бе ин ҷамъбаст ҳеҷ
+# кадоми онҳо ба реестр намеафтад: `manage.py check` сабз мемонад,
+# `makemigrations` «No changes» мегӯяд ва ҳар тест дар сохтани базаи тест
+# меафтад — хатои хомӯше, ки сабабашро дар қабати худи модел ҷустуҷӯ мекунӣ.
+#
+# Import дар ОХИР меистад, зеро модулҳои домен аз моделҳои болои ҳамин файл
+# (`WorkBreakdownNode`, `ConstructionLocation`) мерос мегиранд.
+# `ruff` барои `E402`/`F401` дар ин ҷо қасдан хомӯш карда мешавад.
+# =============================================================================
+
+from .models_daily import *  # noqa: E402,F403
+from .models_defect import *  # noqa: E402,F403
+
+# `DocumentApprovalDecision` қасдан бо ин ном аст: `models_inspection` низ
+# enum-и `ApprovalDecision` дорад ва `import *` яке аз онҳоро хомӯшона мепӯшонд
+# (mypy инро ҳамчун `Incompatible import` мегирифт). Ду домен ду қарори гуногун
+# доранд, бинобар ин ду номи ошкоро.
+from .models_document import *  # noqa: E402,F403
+from .models_inspection import *  # noqa: E402,F403
+from .models_progress import *  # noqa: E402,F403
+from .models_schedule import *  # noqa: E402,F403
+from .models_task import *  # noqa: E402,F403
+from .models_template import *  # noqa: E402,F403

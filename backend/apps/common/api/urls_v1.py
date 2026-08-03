@@ -22,4 +22,8 @@ urlpatterns = [
     path("reservations/", include("apps.reservations.urls")),
     # Идоракунии вебсайти оммавӣ (танзимот/домен/навигатсия) — API-и дохилӣ.
     path("public-site/", include("apps.public_site.urls_manage")),
+    # Phase 5 — идоракунии сохтмон. Ҳамаи роҳҳо префикси `construction/`
+    # доранд, бинобар ин префикс маҳз ин ҷо гузошта мешавад ва
+    # `apps/construction/urls.py` танҳо реестри router-ро нигоҳ медорад.
+    path("construction/", include("apps.construction.urls")),
 ]
