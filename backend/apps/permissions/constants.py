@@ -288,6 +288,169 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Боркашии (download) замимаи CRM",
     ),
     ("crm_attachment.archive", "crm_attachment", "archive", "medium", "Бойгонии замимаи CRM"),
+    # --- Вебсайти оммавӣ (Phase 4.1) ---
+    # ``publish`` ва ``manage_domain`` баландхатаранд: якум сайтро ба тамоми
+    # интернет мекушояд, дуюм маршрутизатсияи domain-ро иваз мекунад.
+    # ``manage_seo`` ҷудо аст, то мутахассиси SEO бе ҳуқуқи тағйири мазмун/тема
+    # танҳо майдонҳои SEO-ро таҳрир карда тавонад.
+    ("public_site.view", "public_site", "view", "low", "Дидани танзимоти вебсайти оммавӣ"),
+    ("public_site.manage", "public_site", "manage", "medium", "Идораи вебсайти оммавӣ"),
+    (
+        "public_site.preview",
+        "public_site",
+        "preview",
+        "medium",
+        "Preview-и draft-и вебсайти оммавӣ",
+    ),
+    ("public_site.publish", "public_site", "publish", "high", "Publish/unpublish-и вебсайт"),
+    (
+        "public_site.manage_domain",
+        "public_site",
+        "manage_domain",
+        "high",
+        "Идораи доменҳои вебсайти оммавӣ",
+    ),
+    ("public_site.manage_seo", "public_site", "manage_seo", "medium", "Идораи SEO-и вебсайт"),
+    (
+        "projects.public_view_config",
+        "projects",
+        "public_view_config",
+        "low",
+        "Дидани танзимоти оммавии лоиҳа",
+    ),
+    (
+        "projects.public_manage",
+        "projects",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии лоиҳа",
+    ),
+    (
+        "projects.public_media_manage",
+        "projects",
+        "public_media_manage",
+        "medium",
+        "Идораи медиаи оммавии лоиҳа",
+    ),
+    (
+        "projects.public_document_manage",
+        "projects",
+        "public_document_manage",
+        "medium",
+        "Идораи ҳуҷҷатҳои оммавии лоиҳа",
+    ),
+    (
+        "projects.public_preview",
+        "projects",
+        "public_preview",
+        "medium",
+        "Preview-и профили оммавии лоиҳа",
+    ),
+    (
+        "projects.public_publish",
+        "projects",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии лоиҳа",
+    ),
+    (
+        "buildings.public_view_config",
+        "buildings",
+        "public_view_config",
+        "low",
+        "Дидани танзимоти оммавии бино",
+    ),
+    (
+        "buildings.public_manage",
+        "buildings",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии бино",
+    ),
+    (
+        "buildings.public_media_manage",
+        "buildings",
+        "public_media_manage",
+        "medium",
+        "Идораи медиаи оммавии бино ва нақшаи ошёна",
+    ),
+    (
+        "buildings.public_document_manage",
+        "buildings",
+        "public_document_manage",
+        "medium",
+        "Идораи ҳуҷҷатҳои оммавии бино",
+    ),
+    (
+        "buildings.public_preview",
+        "buildings",
+        "public_preview",
+        "medium",
+        "Preview-и профили оммавии бино",
+    ),
+    (
+        "buildings.public_publish",
+        "buildings",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии бино",
+    ),
+    (
+        "floors.public_manage",
+        "floors",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии ошёна",
+    ),
+    (
+        "floors.public_publish",
+        "floors",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии ошёна",
+    ),
+    (
+        "units.public_view_config",
+        "units",
+        "public_view_config",
+        "low",
+        "Дидани танзимоти оммавии квартира",
+    ),
+    (
+        "units.public_manage",
+        "units",
+        "public_manage",
+        "medium",
+        "Идораи профили оммавии квартира",
+    ),
+    (
+        "units.public_media_manage",
+        "units",
+        "public_media_manage",
+        "medium",
+        "Идораи медиаи оммавии квартира (муқова ва нақшаи квартира)",
+    ),
+    (
+        "units.public_preview",
+        "units",
+        "public_preview",
+        "medium",
+        "Preview-и профили оммавии квартира",
+    ),
+    (
+        "units.public_publish",
+        "units",
+        "public_publish",
+        "high",
+        "Publish/unpublish-и профили оммавии квартира",
+    ),
+    (
+        "units.public_bulk_manage",
+        "units",
+        "public_bulk_manage",
+        "high",
+        "Амалиёти оммавии гурӯҳӣ бо квартираҳо",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -587,6 +750,80 @@ _MANAGER = _merge(_MANAGER, _CRM_FULL)
 _BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _CRM_VIEW)
 _SALES = _merge(_SALES, _CRM_VIEW)
 _ACCOUNTING = _merge(_ACCOUNTING, _CRM_VIEW)
+
+# --- Phase 4.1: вебсайти оммавӣ ---
+# Зинаҳо: VIEW -> MANAGE (мазмун + SEO) -> FULL (+publish, +domain). Ҳамон
+# намунаи зинанизомии CRM: ҳар зина зинаи поинро пурра дар бар мегирад.
+_PUBLIC_SITE_VIEW = ["public_site.view"]
+_PUBLIC_SITE_MANAGE = [
+    *_PUBLIC_SITE_VIEW,
+    "public_site.manage",
+    "public_site.manage_seo",
+    "public_site.preview",
+]
+_PUBLIC_SITE_FULL = [*_PUBLIC_SITE_MANAGE, "public_site.publish", "public_site.manage_domain"]
+_PUBLIC_PROJECTS_VIEW = ["projects.public_view_config"]
+_PUBLIC_PROJECTS_MANAGE = [
+    *_PUBLIC_PROJECTS_VIEW,
+    "projects.public_manage",
+    "projects.public_media_manage",
+    "projects.public_document_manage",
+    "projects.public_preview",
+]
+_PUBLIC_PROJECTS_FULL = [*_PUBLIC_PROJECTS_MANAGE, "projects.public_publish"]
+_PUBLIC_BUILDINGS_VIEW = ["buildings.public_view_config"]
+_PUBLIC_BUILDINGS_MANAGE = [
+    *_PUBLIC_BUILDINGS_VIEW,
+    "buildings.public_manage",
+    "buildings.public_media_manage",
+    "buildings.public_document_manage",
+    "buildings.public_preview",
+    "floors.public_manage",
+]
+_PUBLIC_BUILDINGS_FULL = [
+    *_PUBLIC_BUILDINGS_MANAGE,
+    "buildings.public_publish",
+    "floors.public_publish",
+]
+
+# Танҳо роҳбарият сайти оммавиро пурра идора мекунад; branch_manager онро
+# ДИДА метавонад (масалан барои ҷавоб ба муштарӣ), вале тағйир намедиҳад.
+# ``owner`` бе ин ҳам ҳамаи иҷозатҳоро дорад.
+_MANAGER = _merge(
+    _MANAGER,
+    _PUBLIC_SITE_FULL,
+    _PUBLIC_PROJECTS_FULL,
+    _PUBLIC_BUILDINGS_FULL,
+)
+_BRANCH_MANAGER_CRM = _merge(
+    _BRANCH_MANAGER_CRM,
+    _PUBLIC_SITE_VIEW,
+    _PUBLIC_PROJECTS_VIEW,
+    _PUBLIC_BUILDINGS_VIEW,
+)
+
+# --- Phase 4.5: каталоги оммавии квартираҳо ---
+# Ҳамон зинанизоми 4.4: VIEW -> MANAGE -> FULL. Ин сатрҳо ФАҚАТ илова карда
+# мешаванд; ҳеҷ гурӯҳи мавҷуда тағйир намеёбад. ``_merge`` идемпотент аст,
+# бинобар ин такрори код рӯй намедиҳад.
+_PUBLIC_UNITS_VIEW = ["units.public_view_config"]
+_PUBLIC_UNITS_MANAGE = [
+    *_PUBLIC_UNITS_VIEW,
+    "units.public_manage",
+    "units.public_media_manage",
+    "units.public_preview",
+]
+_PUBLIC_UNITS_FULL = [
+    *_PUBLIC_UNITS_MANAGE,
+    "units.public_publish",
+    "units.public_bulk_manage",
+]
+
+# Каталоги квартираҳо ҳамон сатҳи хатарро дорад, ки профили бино: нашри нархи
+# нодуруст фавран ба муштарӣ мерасад. Бинобар ин FULL танҳо ба роҳбарият,
+# ва branch_manager фақат дида метавонад.
+_MANAGER = _merge(_MANAGER, _PUBLIC_UNITS_FULL)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_UNITS_VIEW)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

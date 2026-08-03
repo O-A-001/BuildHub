@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
   ChangeUnitPriceInput,
@@ -17,7 +18,9 @@ describe("buildQuery", () => {
     expect(buildQuery({})).toBe("");
   });
   it("omits empty/undefined/null and encodes the rest", () => {
-    expect(buildQuery({ a: 1, b: "", c: undefined, d: null, e: "x" })).toBe("?a=1&e=x");
+    expect(buildQuery({ a: 1, b: "", c: undefined, d: null, e: "x" })).toBe(
+      "?a=1&e=x",
+    );
   });
   it("forwards pagination params", () => {
     expect(buildQuery({ page: 2, page_size: 50 })).toBe("?page=2&page_size=50");
@@ -38,6 +41,76 @@ function stubFetch(calls: Call[], payload: unknown = { results: [] }): void {
 
 const body = (call: Call | undefined): Record<string, unknown> =>
   JSON.parse(String(call?.init?.body ?? "{}")) as Record<string, unknown>;
+
+describe("ApiClient domain registry", () => {
+  // *** ЧАРО ИН ГЕЙТ ВУҶУД ДОРАД ***
+  //
+  // `public-content.ts` (Phase 4.12) пурра навишта шуда буд ва backend-и
+  // `/public-site/content/pages/` низ тайёр буд, вале сатри васл дар
+  // constructor-и `ApiClient` гум буд. Дар натиҷа `client.publicContent`
+  // `undefined` мемонд, `resolveContentApi` ҳамеша `null` бармегардонд ва
+  // саҳифаи `/content`-и dashboard ҳатто ЯК дархост намефиристод — вале
+  // тестҳои худи модул сабз буданд, зеро онҳо factory-ро мустақим даъват
+  // мекарданд. Ҳеҷ гейти дигар модули ятимро намедид.
+  //
+  // Рӯйхати поён ҚАСДАН дастӣ навишта шудааст: агар он аз худи `ApiClient`
+  // сохта мешуд, тест кодро бо ҳамон код муқоиса мекард ва ҳамеша сабз
+  // мемонд — маҳз ҳамон хатогие, ки дар Phase 4.5 каталогро то браузер
+  // бурда буд.
+  const REQUIRED_DOMAINS = ["crm", "publicSite", "unitPublic", "publicContent"] as const;
+
+  // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар
+  // `public-site.ts` ҳамчун `publicSite.offices` васл мешавад.
+  const NESTED_FACTORIES = new Set(["createOfficeApi"]);
+  // `createFilesApi` ба `ApiClient` вобаста нест — он ҳеҷ вобастагии HTTP
+  // намегирад ва компонентҳо онро мустақим даъват мекунанд (боркунии файл
+  // тавассути presigned URL меравад, на тавассути қабати JWT-и мизоҷ).
+  const STANDALONE_FACTORIES = new Set(["createFilesApi"]);
+  const WIRED_FACTORIES = new Set([
+    "createCrmApi",
+    "createPublicSiteApi",
+    "createUnitPublicApi",
+    "createPublicContentApi",
+  ]);
+
+  const client = new ApiClient({
+    getTokens: () => ({ access: "tok", refresh: null }),
+    setTokens: () => {},
+    companyId: () => "c1",
+  });
+
+  it("exposes every required domain on the instance", () => {
+    const missing = REQUIRED_DOMAINS.filter(
+      (name) => typeof (client as unknown as Record<string, unknown>)[name] !== "object"
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("leaves no API module factory unwired", () => {
+    const modules = import.meta.glob("./*.ts", { eager: true }) as Record<
+      string,
+      Record<string, unknown>
+    >;
+
+    const orphans: string[] = [];
+    for (const [path, module] of Object.entries(modules)) {
+      const fileName = path.split("/").pop() ?? path;
+      if (fileName === "index.ts" || fileName.endsWith(".test.ts")) continue;
+      for (const [exportName, value] of Object.entries(module)) {
+        if (typeof value !== "function") continue;
+        if (!/^create[A-Za-z]+Api$/.test(exportName)) continue;
+        if (
+          WIRED_FACTORIES.has(exportName) ||
+          NESTED_FACTORIES.has(exportName) ||
+          STANDALONE_FACTORIES.has(exportName)
+        )
+          continue;
+        orphans.push(`${fileName}: ${exportName}`);
+      }
+    }
+    expect(orphans).toEqual([]);
+  });
+});
 
 describe("ApiClient inventory endpoints", () => {
   let calls: Call[];
@@ -94,7 +167,10 @@ describe("ApiClient inventory endpoints", () => {
     await client.changeUnitStatus("u1", "reserved", 3);
     expect(calls[0]?.url).toContain("/units/u1/change-status/");
     expect(calls[0]?.init?.method).toBe("POST");
-    expect(body(calls[0])).toMatchObject({ to_status: "reserved", expected_version: 3 });
+    expect(body(calls[0])).toMatchObject({
+      to_status: "reserved",
+      expected_version: 3,
+    });
   });
 
   it("sends X-Company-ID and Authorization headers", async () => {
@@ -114,7 +190,11 @@ describe("ApiClient inventory endpoints", () => {
   it("uses the feature endpoints", async () => {
     await client.unitFeatures("u1");
     await client.setUnitFeature("u1", "f1", true);
-    await client.upsertUnitFeatureValue({ unit: "u1", feature: "f1", value: "42.50" });
+    await client.upsertUnitFeatureValue({
+      unit: "u1",
+      feature: "f1",
+      value: "42.50",
+    });
     expect(calls[0]?.url).toContain("/units/u1/features/");
     expect(calls[1]?.init?.method).toBe("POST");
     expect(body(calls[1])).toMatchObject({ feature: "f1", value: true });
@@ -146,12 +226,98 @@ describe("ApiClient inventory endpoints", () => {
   });
 
   it("posts bulk operations with their mode", async () => {
-    await client.bulkCreateUnits({ mode: "preview", building: "b1", items: [{ number: "1" }] });
-    await client.bulkUpdateUnits({ mode: "commit", unit_ids: ["u1"], changes: { is_active: false } });
+    await client.bulkCreateUnits({
+      mode: "preview",
+      building: "b1",
+      items: [{ number: "1" }],
+    });
+    await client.bulkUpdateUnits({
+      mode: "commit",
+      unit_ids: ["u1"],
+      changes: { is_active: false },
+    });
     expect(calls[0]?.url).toContain("/units/bulk-create/");
     expect(body(calls[0])).toMatchObject({ mode: "preview" });
     expect(calls[1]?.url).toContain("/units/bulk-update/");
     expect(body(calls[1])).toMatchObject({ mode: "commit" });
+  });
+
+  it("uses versioned project publication endpoints", async () => {
+    await client.publicSite.projects.get("p1");
+    await client.publicSite.projects.update("p1", { public_slug: "navruz" }, 4);
+    await client.publicSite.projects.preview("p1");
+    await client.publicSite.projects.publish("p1", 5);
+    await client.publicSite.projects.unpublish("p1", 6);
+
+    expect(calls.map((call) => call.url)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("/projects/p1/public-profile/"),
+        expect.stringContaining("/projects/p1/public-profile/preview/"),
+        expect.stringContaining("/projects/p1/public-profile/publish/"),
+        expect.stringContaining("/projects/p1/public-profile/unpublish/"),
+      ]),
+    );
+    expect(body(calls[1])).toMatchObject({
+      public_slug: "navruz",
+      expected_version: 4,
+    });
+    expect(body(calls[3])).toMatchObject({ expected_version: 5 });
+    expect(body(calls[4])).toMatchObject({ expected_version: 6 });
+  });
+
+  it("uses versioned building, floor and transactional bulk endpoints", async () => {
+    await client.publicSite.buildings.get("b1");
+    await client.publicSite.buildings.update("b1", { public_slug: "a" }, 2);
+    await client.publicSite.buildings.preview("b1");
+    await client.publicSite.buildings.publish("b1", 3);
+    await client.publicSite.buildings.unpublish("b1", 4);
+    await client.publicSite.buildings.reorderFloors("b1", [
+      { floor: "f1", expected_version: 5, display_order: 1 },
+    ]);
+    await client.publicSite.buildings.bulkFloors("b1", "publish", [
+      { floor: "f1", expected_version: 5 },
+    ]);
+    await client.publicSite.floors.get("f1");
+    await client.publicSite.floors.update(
+      "f1",
+      { public_identifier: "floor-1" },
+      5,
+    );
+    await client.publicSite.floors.preview("f1");
+    await client.publicSite.floors.publish("f1", 6);
+    await client.publicSite.floors.unpublish("f1", 7);
+
+    expect(calls.map((call) => call.url)).toEqual([
+      expect.stringContaining("/buildings/b1/public-profile/"),
+      expect.stringContaining("/buildings/b1/public-profile/"),
+      expect.stringContaining("/buildings/b1/public-profile/preview/"),
+      expect.stringContaining("/buildings/b1/public-profile/publish/"),
+      expect.stringContaining("/buildings/b1/public-profile/unpublish/"),
+      expect.stringContaining("/buildings/b1/public-floors/reorder/"),
+      expect.stringContaining("/buildings/b1/public-floors/bulk/"),
+      expect.stringContaining("/floors/f1/public-profile/"),
+      expect.stringContaining("/floors/f1/public-profile/"),
+      expect.stringContaining("/floors/f1/public-profile/preview/"),
+      expect.stringContaining("/floors/f1/public-profile/publish/"),
+      expect.stringContaining("/floors/f1/public-profile/unpublish/"),
+    ]);
+    expect(body(calls[1])).toMatchObject({
+      public_slug: "a",
+      expected_version: 2,
+    });
+    expect(body(calls[5])).toEqual({
+      items: [{ floor: "f1", expected_version: 5, display_order: 1 }],
+    });
+    expect(body(calls[6])).toEqual({
+      action: "publish",
+      items: [{ floor: "f1", expected_version: 5 }],
+    });
+    expect(body(calls[8])).toMatchObject({
+      public_identifier: "floor-1",
+      expected_version: 5,
+    });
+    expect(body(calls[10])).toEqual({ expected_version: 6 });
+    expect(body(calls[11])).toEqual({ expected_version: 7 });
   });
 });
 
@@ -186,18 +352,35 @@ describe("optimistic locking (expected_version)", () => {
 
     const versions = calls.map((call) => body(call).expected_version);
     expect(versions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
-    expect(calls.every((call) => ["POST", "PATCH"].includes(String(call.init?.method)))).toBe(true);
+    expect(
+      calls.every((call) =>
+        ["POST", "PATCH"].includes(String(call.init?.method)),
+      ),
+    ).toBe(true);
   });
 
   it("accepts expected_version in the body or as an argument for change-price", async () => {
-    await client.changeUnitPrice("u1", { base_price: "1000.00", expected_version: 21 });
+    await client.changeUnitPrice("u1", {
+      base_price: "1000.00",
+      expected_version: 21,
+    });
     await client.changeUnitPrice("u1", { base_price: "2000.00" }, 22);
-    expect(body(calls[0])).toMatchObject({ base_price: "1000.00", expected_version: 21 });
-    expect(body(calls[1])).toMatchObject({ base_price: "2000.00", expected_version: 22 });
+    expect(body(calls[0])).toMatchObject({
+      base_price: "1000.00",
+      expected_version: 21,
+    });
+    expect(body(calls[1])).toMatchObject({
+      base_price: "2000.00",
+      expected_version: 22,
+    });
   });
 
   it("keeps money as strings in the request body", async () => {
-    await client.changeUnitPrice("u1", { base_price: "1234567.89", discount_type: "percent" }, 1);
+    await client.changeUnitPrice(
+      "u1",
+      { base_price: "1234567.89", discount_type: "percent" },
+      1,
+    );
     expect(body(calls[0]).base_price).toBe("1234567.89");
   });
 
@@ -408,7 +591,9 @@ describe("listUnits filters (UnitFilter)", () => {
     const url = String(calls[0]?.url);
     expect(url).toContain("/units/?");
     for (const [key, value] of Object.entries(filters)) {
-      expect(url).toContain(`${key}=${encodeURIComponent(String(value)).replace(/%20/g, "+")}`);
+      expect(url).toContain(
+        `${key}=${encodeURIComponent(String(value)).replace(/%20/g, "+")}`,
+      );
     }
   });
 
@@ -437,7 +622,7 @@ describe("unit error envelope", () => {
 
   function stubError(status: number, payload: unknown): void {
     global.fetch = vi.fn(
-      async () => new Response(JSON.stringify(payload), { status })
+      async () => new Response(JSON.stringify(payload), { status }),
     ) as unknown as typeof fetch;
   }
 
@@ -450,18 +635,29 @@ describe("unit error envelope", () => {
         request_id: "req-409",
       },
     });
-    const raised = await client.updateUnit("u1", { label: "x" }, 11).catch((err: unknown) => err);
+    const raised = await client
+      .updateUnit("u1", { label: "x" }, 11)
+      .catch((err: unknown) => err);
     expect(raised).toBeInstanceOf(ApiClientError);
-    expect(raised).toMatchObject({ code: "stale_version", status: 409, requestId: "req-409" });
+    expect(raised).toMatchObject({
+      code: "stale_version",
+      status: 409,
+      requestId: "req-409",
+    });
     expect((raised as ApiClientError).details).toEqual({ current_version: 12 });
   });
 
   it("raises stale_version (409) for change-price too", async () => {
     stubError(409, {
-      error: { code: "stale_version", message: "stale", details: null, request_id: "req-price" },
+      error: {
+        code: "stale_version",
+        message: "stale",
+        details: null,
+        request_id: "req-price",
+      },
     });
     await expect(
-      client.changeUnitPrice("u1", { base_price: "1.00", expected_version: 1 })
+      client.changeUnitPrice("u1", { base_price: "1.00", expected_version: 1 }),
     ).rejects.toMatchObject({ code: "stale_version", status: 409 });
   });
 
@@ -471,7 +667,11 @@ describe("unit error envelope", () => {
         code: "invalid_price",
         message: "Нарх нодуруст аст.",
         details: [
-          { field: "base_price", code: "negative", message: "Нарх манфӣ буда наметавонад." },
+          {
+            field: "base_price",
+            code: "negative",
+            message: "Нарх манфӣ буда наметавонад.",
+          },
         ],
         request_id: "req-422",
       },
@@ -482,7 +682,11 @@ describe("unit error envelope", () => {
     expect(raised.code).toBe("invalid_price");
     expect(raised.status).toBe(422);
     expect(raised.details).toEqual([
-      { field: "base_price", code: "negative", message: "Нарх манфӣ буда наметавонад." },
+      {
+        field: "base_price",
+        code: "negative",
+        message: "Нарх манфӣ буда наметавонад.",
+      },
     ]);
   });
 });
@@ -493,28 +697,46 @@ describe("unit typing contract", () => {
       getTokens: () => ({ access: "tok", refresh: null }),
       setTokens: () => {},
     });
-    expectTypeOf(client.listUnits).returns.resolves.toEqualTypeOf<Paginated<UnitListItem>>();
+    expectTypeOf(client.listUnits).returns.resolves.toEqualTypeOf<
+      Paginated<UnitListItem>
+    >();
     expectTypeOf(client.getUnit).returns.resolves.toEqualTypeOf<UnitDetail>();
-    expectTypeOf(client.createUnit).parameter(0).toEqualTypeOf<UnitCreateInput>();
-    expectTypeOf(client.updateUnit).parameter(1).toEqualTypeOf<UnitUpdateInput>();
+    expectTypeOf(client.createUnit)
+      .parameter(0)
+      .toEqualTypeOf<UnitCreateInput>();
+    expectTypeOf(client.updateUnit)
+      .parameter(1)
+      .toEqualTypeOf<UnitUpdateInput>();
   });
 
   it("never types a Decimal as a number and never hides a returned field behind `?`", () => {
-    expectTypeOf<UnitDetail["base_price"]>().toEqualTypeOf<DecimalString | null>();
-    expectTypeOf<UnitDetail["final_price"]>().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<
+      UnitDetail["base_price"]
+    >().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<
+      UnitDetail["final_price"]
+    >().toEqualTypeOf<DecimalString | null>();
     expectTypeOf<UnitDetail["discount_value"]>().toEqualTypeOf<DecimalString>();
-    expectTypeOf<UnitListItem["total_area"]>().toEqualTypeOf<DecimalString | null>();
-    expectTypeOf<UnitListItem["final_price"]>().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<
+      UnitListItem["total_area"]
+    >().toEqualTypeOf<DecimalString | null>();
+    expectTypeOf<
+      UnitListItem["final_price"]
+    >().toEqualTypeOf<DecimalString | null>();
     // `undefined` дар ҳеҷ як shape-и ҷавоб набояд пайдо шавад.
     expectTypeOf<undefined>().not.toMatchTypeOf<UnitDetail["status"]>();
-    expectTypeOf<undefined>().not.toMatchTypeOf<UnitListItem["internal_code"]>();
+    expectTypeOf<undefined>().not.toMatchTypeOf<
+      UnitListItem["internal_code"]
+    >();
   });
 
   it("forbids a versioned mutation without expected_version at the type level", () => {
     // @ts-expect-error — `expected_version` дар `ChangeUnitPriceInput` ҳатмист.
     const withoutVersion: ChangeUnitPriceInput = { base_price: "1000.00" };
     expect(withoutVersion.base_price).toBe("1000.00");
-    expectTypeOf<ChangeUnitPriceInput["expected_version"]>().toEqualTypeOf<number>();
+    expectTypeOf<
+      ChangeUnitPriceInput["expected_version"]
+    >().toEqualTypeOf<number>();
   });
 
   it("keeps price fields out of UnitUpdateInput", () => {
@@ -534,9 +756,12 @@ describe("ApiClient resilience (audit fixes)", () => {
       if (String(url).includes("/auth/refresh/")) {
         refreshCalls += 1;
         unauthorized = false;
-        return new Response(JSON.stringify({ access: "new", refresh: "new" }), { status: 200 });
+        return new Response(JSON.stringify({ access: "new", refresh: "new" }), {
+          status: 200,
+        });
       }
-      if (unauthorized) return new Response(JSON.stringify({}), { status: 401 });
+      if (unauthorized)
+        return new Response(JSON.stringify({}), { status: 401 });
       return new Response(JSON.stringify({ results: [] }), { status: 200 });
     }) as unknown as typeof fetch;
 
@@ -555,7 +780,7 @@ describe("ApiClient resilience (audit fixes)", () => {
 
   it("wraps a non-JSON error body in ApiClientError instead of SyntaxError", async () => {
     global.fetch = vi.fn(
-      async () => new Response("<html>502 Bad Gateway</html>", { status: 502 })
+      async () => new Response("<html>502 Bad Gateway</html>", { status: 502 }),
     ) as unknown as typeof fetch;
     const client = new ApiClient({
       getTokens: () => ({ access: "t", refresh: null }),
@@ -576,14 +801,16 @@ describe("ApiClient resilience (audit fixes)", () => {
               request_id: "req-1",
             },
           }),
-          { status: 409 }
-        )
+          { status: 409 },
+        ),
     ) as unknown as typeof fetch;
     const client = new ApiClient({
       getTokens: () => ({ access: "t", refresh: null }),
       setTokens: () => {},
     });
-    await expect(client.changeUnitStatus("u1", "sold", 1)).rejects.toMatchObject({
+    await expect(
+      client.changeUnitStatus("u1", "sold", 1),
+    ).rejects.toMatchObject({
       code: "stale_version",
       status: 409,
       requestId: "req-1",

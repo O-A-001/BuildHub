@@ -38,6 +38,7 @@ export default function ProjectDetailPage() {
   const canViewMedia = hasPermission("project_media.view");
   const canViewDocuments = hasPermission("project_document.view");
   const canViewStats = hasPermission("inventory_stats.view");
+  const canViewPublic = hasPermission("projects.public_view_config");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -137,6 +138,9 @@ export default function ProjectDetailPage() {
         {canViewMedia && <Link href={`/projects/${project.id}/media`}>{t("nav.media")}</Link>}
         {canViewDocuments && (
           <Link href={`/projects/${project.id}/documents`}>{t("nav.documents")}</Link>
+        )}
+        {canViewPublic && (
+          <Link href={`/projects/${project.id}/public`}>Public page</Link>
         )}
       </div>
 

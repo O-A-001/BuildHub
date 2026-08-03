@@ -67,6 +67,7 @@ LOCAL_APPS = [
     "apps.properties",
     "apps.crm",
     "apps.reservations",
+    "apps.public_site",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -311,6 +312,11 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
 AUTH_COOKIE_SAMESITE = env("AUTH_COOKIE_SAMESITE", default="Lax")
 AUTH_COOKIE_DOMAIN = env("AUTH_COOKIE_DOMAIN", default="")
 
+# Сарлавҳаи X-Forwarded-Host ТАНҲО вақте эътимоднок аст, ки дар пеши backend
+# reverse proxy-и худи мо (nginx) истодааст. Пешфарз False — муҳити нав ҳеҷ
+# гоҳ «худ аз худ» ба сарлавҳаи ҷаълшаванда бовар намекунад.
+TRUSTED_PROXY = env.bool("TRUSTED_PROXY", default=False)
+
 # --- DRF --------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -327,6 +333,15 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.common.api.exception_handler.buildhub_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    # *** ЧАРО `NUM_PROXIES` ЛОЗИМ АСТ ***
+    # Бе он DRF барои калиди throttle элементи ЧАПТАРИНи `X-Forwarded-For`-ро
+    # мегирад — маҳз ҳамон қиматеро, ки клиент худаш менависад. Яъне пас аз
+    # `429` як дархост бо `X-Forwarded-For: 203.0.113.7` сатили НАВ мегирифт ва
+    # ҳар ҳадди суръат бо як сарлавҳа гузаранда мешуд (смоки Phase 4 §26).
+    # Бо `NUM_PROXIES=1` DRF элементи ОХИРИНро мегирад — онро худи nginx илова
+    # мекунад ва клиент ба он таъсир расонида наметавонад. Бе proxy-и
+    # эътимоднок 0 аст: он гоҳ ТАНҲО `REMOTE_ADDR` ба ҳисоб меравад.
+    "NUM_PROXIES": 1 if TRUSTED_PROXY else 0,
     "DEFAULT_THROTTLE_RATES": {
         "login": env("THROTTLE_LOGIN", default="10/min"),
         "otp": env("THROTTLE_OTP", default="5/min"),
@@ -343,6 +358,34 @@ REST_FRAMEWORK = {
         # Matching аз хониши оддӣ гаронтар аст (даҳҳо объект + холгузорӣ дар
         # Python), бинобар ин ҳадди он аз ``crm_read`` сахттар аст.
         "crm_matching": env("THROTTLE_CRM_MATCHING", default="60/min"),
+        # `ContactViewSet` ин ду scope-ро аз Phase 3 эълон мекард, вале rate
+        # надоштанд — яъне навиштан ва муттаҳидкунии тамос дар қабати DRF
+        # маҳдуд НАМЕшуданд. Ҳамон камбудии `public_inquiry`, танҳо дар домени
+        # дигар; system check-и нав ҳарду-ро якбора ошкор кард.
+        "crm_contact_write": env("THROTTLE_CRM_CONTACT_WRITE", default="120/min"),
+        # Муттаҳидкунӣ амали вазнин ва бебозгашт аст — ҳадди сахттар.
+        "crm_contact_merge": env("THROTTLE_CRM_CONTACT_MERGE", default="30/min"),
+        # --- Вебсайти оммавӣ (Phase 4.1) ---
+        # Сарҳади бе auth аст, бинобар ин калиди сатил IP мешавад (на корбар).
+        # Ҳамаи endpoint-ҳои public як scope-ро истифода мебаранд. Дар SSR ҳамаи
+        # дархостҳои Next.js аз IP-и дохилии ягонаи frontend меоянд; 120/min ҳангоми
+        # кушодани саҳифаҳои project/building/floor трафики қонуниро маҳдуд мекард.
+        # 600/min ҳанӯз abuse-ро маҳдуд мекунад ва тавассути env танзимшаванда аст.
+        "public_bootstrap": env("THROTTLE_PUBLIC_BOOTSTRAP", default="600/min"),
+        # Ҷустуҷӯи оммавӣ гаронтар аст (чанд ҷадвал + рейтинг) — ҳадди алоҳида.
+        "public_search": env("THROTTLE_PUBLIC_SEARCH", default="120/min"),
+        # *** ЧАРО ИН САТР АЛОҲИДА ШАРҲ ДОРАД ***
+        # `views_inquiry.py` аз рӯзи Phase 4.9 `throttle_scope = "public_inquiry"`
+        # эълон мекард, вале ҳамин калид ин ҷо ГУМ буд. Дар чунин ҳолат
+        # `get_rate()` `None` бармегардонад ва `allow_request()` ҲАМЕША `True`
+        # медиҳад — яъне қабати HTTP-и ҳимоя барои ҳарду формаи оммавӣ
+        # (`/inquiries/` ва `/reservation-requests/`) тамоман хомӯш буд ва танҳо
+        # `antispam.enforce_rate_limits` мемонд. Огоҳии log касро бедор накард,
+        # бинобар ин ҳоло `apps.common.throttling` мавҷудияти ҳар scope-и
+        # эълоншударо ҳамчун system check талаб мекунад.
+        # POST-и меҳмон нисбат ба хониш хеле камтар бояд бошад — ин ҷо ҳадди
+        # сахт мегузорем; қабати дуюм (IP + телефон) дар `antispam` мемонад.
+        "public_inquiry": env("THROTTLE_PUBLIC_INQUIRY", default="20/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -447,6 +490,17 @@ ALLOW_DEMO_RESET = env.bool("ALLOW_DEMO_RESET", default=False)
 TENANT_HEADER_TRUSTED = env.bool("TENANT_HEADER_TRUSTED", default=False)
 TENANT_HEADER = "X-Company-ID"
 TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
+
+# --- Вебсайти оммавӣ (public_site, Phase 4.1) --------------------------------
+# Домен(ҳо)-и базавии платформа барои subdomain-ҳои сайтҳои оммавӣ:
+# host-и намуди `<sub>.<base>` ҳамчун subdomain-и tenant ҳал мешавад.
+# CSV; dev: `localhost` (масалан company-a.localhost).
+PUBLIC_BASE_DOMAINS = env.list("PUBLIC_BASE_DOMAINS", default=["localhost"])
+#: TTL-и cache-и resolve ва bootstrap-и сайти оммавӣ, сония.
+PUBLIC_SITE_CACHE_TTL = env.int("PUBLIC_SITE_CACHE_TTL", default=300)
+# Fallback-и dev: агар ҳеҷ қоида tenant-ро наёбад, ҳамин slug истифода
+# мешавад — ТАНҲО вақте DEBUG=True (дар resolution.py санҷида мешавад).
+PUBLIC_SITE_DEV_TENANT = env("PUBLIC_SITE_DEV_TENANT", default="")
 
 # --- CORS / CSRF ------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])

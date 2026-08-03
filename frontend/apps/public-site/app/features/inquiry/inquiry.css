@@ -1,0 +1,285 @@
+/* Услуби формаҳои оммавӣ (Phase 4.9).
+ *
+ * ҚОИДАҲО (ҳамон қоидаҳои `../mortgage/mortgage.css`):
+ *   * ҳамаи рангҳо аз CSS variables-и theme-и tenant (`--pub-*`) — ҳеҷ ранги
+ *     сахткодшуда, вагарна theme-и tenant кор намекард;
+ *   * воҳидҳои нисбӣ (rem/%/fr) — дар zoom-и 200% скролли уфуқии `body`
+ *     пайдо намешавад;
+ *   * хато ТАНҲО бо ранг фарқ намекунад: он матни худро дорад ва майдон
+ *     `aria-invalid` мегирад;
+ *   * ҳадди ҳадафи ламс ≥ 2.75rem — талаби WCAG 2.5.8 барои мобилӣ.
+ *
+ * Файлро саҳифаи истеъмолкунанда ворид мекунад; `app/public.css` даст
+ * нахӯрдааст (файли муштарак).
+ */
+
+.inq-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 40rem;
+}
+
+.inq-header > h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.inq-header > p {
+  margin: 0;
+  color: var(--pub-color-text, #0f172a);
+  opacity: 0.8;
+}
+
+/* --- огоҳии «ин ҳанӯз банд нест» --- */
+
+.inq-notice {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-inline-start: 0.25rem solid var(--pub-color-accent, #f59e0b);
+  background: var(--pub-color-surface, #f8fafc);
+  border-radius: 0.5rem;
+}
+
+/* --- майдонҳо --- */
+
+.inq-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.inq-fieldset > legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.inq-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.inq-field > label {
+  font-weight: 600;
+}
+
+.inq-required {
+  margin-inline-start: 0.25rem;
+  color: var(--pub-color-primary, #1d4ed8);
+}
+
+.inq-optional {
+  margin-inline-start: 0.5rem;
+  font-weight: 400;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.inq-field input,
+.inq-field select,
+.inq-field textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--pub-color-background, #ffffff);
+  border: 1px solid var(--pub-color-secondary, #cbd5e1);
+  border-radius: 0.5rem;
+}
+
+.inq-field textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+.inq-field input:focus-visible,
+.inq-field select:focus-visible,
+.inq-field textarea:focus-visible,
+.inq-button:focus-visible,
+.inq-link:focus-visible,
+.inq-checkbox input:focus-visible {
+  outline: 2px solid var(--pub-color-primary, #1d4ed8);
+  outline-offset: 2px;
+}
+
+.inq-field [aria-invalid="true"] {
+  border-color: var(--pub-color-accent, #b91c1c);
+  border-width: 2px;
+}
+
+.inq-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.inq-error {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pub-color-accent, #b91c1c);
+}
+
+/* --- хулосаи хатоҳо --- */
+
+.inq-error-summary {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--pub-color-accent, #b91c1c);
+  border-radius: 0.5rem;
+  background: var(--pub-color-surface, #fef2f2);
+}
+
+.inq-error-summary > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.inq-error-summary ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.inq-link {
+  padding: 0.25rem 0;
+  font: inherit;
+  color: var(--pub-color-primary, #1d4ed8);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- ризоият --- */
+
+.inq-consent {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.inq-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.inq-checkbox input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15rem;
+  flex: none;
+}
+
+/* --- дом (honeypot) ---
+ * `display:none` ва `hidden` қасдан истифода НАМЕШАВАНД: маҳз ҳамин ду аломат
+ * ботҳои каме боақлтарро огоҳ мекунанд. Ба ҷои он майдон аз минтақаи намоён
+ * бароварда мешавад ва барои клавиатура/AT дастнорас аст.
+ */
+
+.inq-hp {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- амалҳо --- */
+
+.inq-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.inq-button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.inq-button-primary {
+  color: var(--pub-color-background, #ffffff);
+  background: var(--pub-color-primary, #1d4ed8);
+}
+
+.inq-button-ghost {
+  color: var(--pub-color-primary, #1d4ed8);
+  background: none;
+  border-color: var(--pub-color-primary, #1d4ed8);
+}
+
+.inq-button[disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.inq-status:empty {
+  display: none;
+}
+
+.inq-server-error {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--pub-color-accent, #b91c1c);
+  border-radius: 0.5rem;
+}
+
+.inq-server-error > p {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* --- муваффақият --- */
+
+.inq-success {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+  padding: 1.25rem;
+  border: 1px solid var(--pub-color-secondary, #cbd5e1);
+  border-radius: 0.75rem;
+  background: var(--pub-color-surface, #f8fafc);
+}
+
+.inq-success-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.inq-success-message,
+.inq-success-reference {
+  margin: 0;
+}
+
+.inq-success-reference strong {
+  font-size: 1.125rem;
+  letter-spacing: 0.05em;
+}
+
+.inq-success-reference-label {
+  opacity: 0.8;
+}
+
+.inq-success-reference-hint {
+  display: block;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.inq-success-steps-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.inq-success-steps {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}

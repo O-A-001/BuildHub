@@ -126,6 +126,46 @@ class ErrorCode:
     RESERVATION_ALREADY_CONFIRMED = "reservation_already_confirmed"
     INVALID_HOLD_DURATION = "invalid_hold_duration"
 
+    # Вебсайти оммавӣ (Phase 4.1 — public_site)
+    #: Аз host/subdomain/slug-и дархост ягон tenant ёфт нашуд.
+    TENANT_NOT_FOUND = "tenant_not_found"
+    #: Tenant ҳаст, вале сайт publish нашудааст ё хомӯш аст (is_enabled=False).
+    SITE_NOT_PUBLISHED = "site_not_published"
+    #: Ширкат боздошта/ғайрифаъол аст — сайт нишон дода намешавад.
+    COMPANY_SUSPENDED = "company_suspended"
+    #: Locale-и дархостшуда дар supported_locales-и сайт нест.
+    LOCALE_NOT_SUPPORTED = "locale_not_supported"
+
+    # Каталоги оммавии квартираҳо (Phase 4.5 — public apartment catalog)
+    #: Қимати ягон филтри каталог нодуруст аст (``details.field`` майдонро
+    #: нишон медиҳад, ``details.reason`` сабаби дақиқро).
+    APARTMENT_CATALOG_INVALID_FILTER = "apartment_catalog_invalid_filter"
+    #: ``sort`` берун аз allowlist-и қарордод (§6).
+    APARTMENT_CATALOG_INVALID_SORT = "apartment_catalog_invalid_sort"
+    #: ``page`` аз шумораи саҳифаҳои мавҷуда зиёд аст.
+    APARTMENT_CATALOG_PAGE_OUT_OF_RANGE = "apartment_catalog_page_out_of_range"
+    #: Квартира ҳаст, вале нашр нашудааст (ё аз нашр гирифта шуд).
+    APARTMENT_NOT_PUBLIC = "apartment_not_public"
+    #: Квартира ба tenant-и дигар тааллуқ дорад — дар сарҳади оммавӣ ҳамчун
+    #: 404 намоён мешавад, то мавҷудияти он ошкор нашавад.
+    APARTMENT_WRONG_TENANT = "apartment_wrong_tenant"
+    #: Лоиҳа/бино/ошёнаи волидайн нашр нашудааст.
+    APARTMENT_PARENT_NOT_PUBLIC = "apartment_parent_not_public"
+    #: Нархи объект барои сарҳади оммавӣ нодуруст аст (сифр/манфӣ/валютаи ноаён).
+    APARTMENT_PRICE_INVALID = "apartment_price_invalid"
+    #: Медиаи интихобшуда оммавӣ нест (private, ширкати дигар ё формати нораво).
+    APARTMENT_MEDIA_NOT_PUBLIC = "apartment_media_not_public"
+    #: Токени пешнамоиш нодуруст/ҷаълӣ ё иҷозати он гирифта шудааст.
+    APARTMENT_PREVIEW_INVALID = "apartment_preview_invalid"
+    #: Мӯҳлати токени пешнамоиш гузаштааст.
+    APARTMENT_PREVIEW_EXPIRED = "apartment_preview_expired"
+    #: Нашри квартира аз санҷиши волидайн/нарх/матн нагузашт.
+    APARTMENT_PUBLISH_VALIDATION_FAILED = "apartment_publish_validation_failed"
+    #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
+    APARTMENT_STALE_VERSION = "apartment_stale_version"
+    #: Амалиёти оммавӣ (bulk) аз санҷиш нагузашт; ``details`` хатои сатриро дорад.
+    APARTMENT_BULK_VALIDATION_FAILED = "apartment_bulk_validation_failed"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -217,4 +257,34 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.RESERVATION_NOT_ACTIVE: 409,
     ErrorCode.RESERVATION_ALREADY_CONFIRMED: 409,
     ErrorCode.INVALID_HOLD_DURATION: 400,
+    # Вебсайти оммавӣ: ҳар се ҳолати «сайт дастнорас» ҚАСДАН 404-и якхелаанд —
+    # сарҳади оммавӣ набояд ошкор кунад, ки ширкат вуҷуд дорад, вале боздошта
+    # шудааст (маълумоти тиҷоратист). Танҳо коди дохили envelope фарқ мекунад,
+    # то frontend-и худи мо саҳифаи мувофиқро нишон диҳад. `locale_not_supported`
+    # бошад хатои худи ДАРХОСТ аст (параметри нодуруст) — 400.
+    ErrorCode.TENANT_NOT_FOUND: 404,
+    ErrorCode.SITE_NOT_PUBLISHED: 404,
+    ErrorCode.COMPANY_SUSPENDED: 404,
+    ErrorCode.LOCALE_NOT_SUPPORTED: 400,
+    # Каталоги квартираҳо: хатои қимати филтр/тартиб хатои худи ДАРХОСТ аст —
+    # 400. `page_out_of_range` бошад 404 аст (ҳамон семантикаи «саҳифа нест»-и
+    # pagination-и DRF): такрори ҳамон дархост ҳеҷ гоҳ натиҷа намедиҳад, вале
+    # худи каталог вуҷуд дорад. Ҳолати «нашр нашуд / tenant-и дигар / волидайн
+    # нашр нашуд» ҲАР СЕ 404-и якхелаанд — сарҳади оммавӣ набояд фарқи
+    # «мавҷуд нест» ва «мавҷуд аст, вале пинҳон» -ро ошкор кунад. Токени
+    # пешнамоиш 401 медиҳад (ҳамон намунаи 4.2/4.4), санҷиши нашр ва bulk 422,
+    # ва version-и кӯҳна 409.
+    ErrorCode.APARTMENT_CATALOG_INVALID_FILTER: 400,
+    ErrorCode.APARTMENT_CATALOG_INVALID_SORT: 400,
+    ErrorCode.APARTMENT_CATALOG_PAGE_OUT_OF_RANGE: 404,
+    ErrorCode.APARTMENT_NOT_PUBLIC: 404,
+    ErrorCode.APARTMENT_WRONG_TENANT: 404,
+    ErrorCode.APARTMENT_PARENT_NOT_PUBLIC: 404,
+    ErrorCode.APARTMENT_PRICE_INVALID: 422,
+    ErrorCode.APARTMENT_MEDIA_NOT_PUBLIC: 400,
+    ErrorCode.APARTMENT_PREVIEW_INVALID: 401,
+    ErrorCode.APARTMENT_PREVIEW_EXPIRED: 401,
+    ErrorCode.APARTMENT_PUBLISH_VALIDATION_FAILED: 422,
+    ErrorCode.APARTMENT_STALE_VERSION: 409,
+    ErrorCode.APARTMENT_BULK_VALIDATION_FAILED: 422,
 }

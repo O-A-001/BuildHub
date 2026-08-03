@@ -8,10 +8,13 @@ best-effort DB unique for the fully-populated case.
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 
 from apps.common.domain import InventoryModel
 from apps.common.models import (
@@ -867,6 +870,410 @@ class UnitFeatureValue(TenantOwnedModel):
             UnitFeatureDefinition.ValueType.CHOICE: self.value_choice,
         }
         return mapping.get(self.feature.value_type)
+
+
+class BuildingPublicProfile(TenantOwnedModel, VersionedModel):
+    """Draft/published public projection for an operational ``Building``."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+
+    building = models.OneToOneField(
+        Building, on_delete=models.CASCADE, related_name="public_profile"
+    )
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    public_slug = models.SlugField(max_length=120)
+    publication_status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.DRAFT
+    )
+    is_public = models.BooleanField(default=False)
+    is_featured = models.BooleanField(default=False)
+    display_order = models.PositiveIntegerField(default=0)
+    cover_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    hero_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    og_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    public_progress = models.PositiveSmallIntegerField(
+        default=0, validators=[MinValueValidator(0), MaxValueValidator(100)]
+    )
+    public_stage = models.CharField(max_length=120, blank=True, default="")
+    progress_updated_at = models.DateField(null=True, blank=True)
+    show_progress = models.BooleanField(default=True)
+    show_completion_date = models.BooleanField(default=True)
+    show_floors = models.BooleanField(default=True)
+    show_available_units = models.BooleanField(default=True)
+    show_prices = models.BooleanField(default=True)
+    show_documents = models.BooleanField(default=True)
+    show_amenities = models.BooleanField(default=True)
+    published_snapshot = models.JSONField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_building_public_profile"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("public_slug"),
+                "company",
+                name="uq_building_public_slug_company_ci",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["company", "publication_status", "display_order"]),
+            models.Index(fields=["company", "building", "publication_status"]),
+            models.Index(fields=["company", "is_featured", "publication_status"]),
+        ]
+
+
+class BuildingPublicTranslation(UUIDModel, TimeStampedModel):
+    profile = models.ForeignKey(
+        BuildingPublicProfile, on_delete=models.CASCADE, related_name="translations"
+    )
+    locale = models.CharField(max_length=5)
+    title = models.CharField(max_length=255)
+    short_description = models.CharField(max_length=500, blank=True, default="")
+    full_description = models.TextField(blank=True, default="")
+    public_location = models.CharField(max_length=255, blank=True, default="")
+    stage_label = models.CharField(max_length=120, blank=True, default="")
+    status_label = models.CharField(max_length=120, blank=True, default="")
+    cta_label = models.CharField(max_length=120, blank=True, default="")
+    seo_title = models.CharField(max_length=70, blank=True, default="")
+    seo_description = models.CharField(max_length=180, blank=True, default="")
+    image_alt = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "properties_building_public_translation"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "locale"],
+                name="uq_building_public_translation_locale",
+            )
+        ]
+
+
+class BuildingPublicGalleryItem(TenantOwnedModel):
+    profile = models.ForeignKey(
+        BuildingPublicProfile, on_delete=models.CASCADE, related_name="gallery"
+    )
+    file = models.ForeignKey("files.FileObject", on_delete=models.PROTECT, related_name="+")
+    sort_order = models.PositiveIntegerField(default=0)
+    caption_tg = models.CharField(max_length=255, blank=True, default="")
+    caption_ru = models.CharField(max_length=255, blank=True, default="")
+    caption_en = models.CharField(max_length=255, blank=True, default="")
+    alt_tg = models.CharField(max_length=255, blank=True, default="")
+    alt_ru = models.CharField(max_length=255, blank=True, default="")
+    alt_en = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "properties_building_public_gallery"
+        ordering = ["sort_order", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "file"],
+                name="uq_building_public_gallery_file",
+            )
+        ]
+
+
+class BuildingAmenity(TenantOwnedModel):
+    ICONS = (
+        ("parking", "Parking"),
+        ("playground", "Playground"),
+        ("security", "Security"),
+        ("elevator", "Elevator"),
+        ("heating", "Heating"),
+        ("green", "Green area"),
+        ("gym", "Gym"),
+        ("school", "School"),
+        ("shop", "Shop"),
+        ("cctv", "CCTV"),
+        ("accessibility", "Accessibility"),
+        ("storage", "Storage"),
+    )
+    profile = models.ForeignKey(
+        BuildingPublicProfile, on_delete=models.CASCADE, related_name="amenities"
+    )
+    key = models.SlugField(max_length=50)
+    icon = models.CharField(max_length=24, choices=ICONS)
+    category = models.CharField(max_length=50, blank=True, default="")
+    title_tg = models.CharField(max_length=120)
+    title_ru = models.CharField(max_length=120, blank=True, default="")
+    title_en = models.CharField(max_length=120, blank=True, default="")
+    description_tg = models.CharField(max_length=300, blank=True, default="")
+    description_ru = models.CharField(max_length=300, blank=True, default="")
+    description_en = models.CharField(max_length=300, blank=True, default="")
+    sort_order = models.PositiveIntegerField(default=0)
+    is_visible = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "properties_building_public_amenity"
+        ordering = ["sort_order", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "key"],
+                name="uq_building_public_amenity_key",
+            )
+        ]
+
+
+class BuildingPublicDocument(TenantOwnedModel):
+    TYPES = (
+        ("brochure", "Brochure"),
+        ("building_plan", "Building plan"),
+        ("technical_overview", "Technical overview"),
+        ("permit_summary", "Permit summary"),
+        ("price_list", "Price list"),
+        ("presentation", "Presentation"),
+        ("other", "Other"),
+    )
+    profile = models.ForeignKey(
+        BuildingPublicProfile, on_delete=models.CASCADE, related_name="public_documents"
+    )
+    file = models.ForeignKey("files.FileObject", on_delete=models.PROTECT, related_name="+")
+    document_type = models.CharField(max_length=32, choices=TYPES, default="other")
+    locale = models.CharField(max_length=5, blank=True, default="")
+    title_tg = models.CharField(max_length=255)
+    title_ru = models.CharField(max_length=255, blank=True, default="")
+    title_en = models.CharField(max_length=255, blank=True, default="")
+    sort_order = models.PositiveIntegerField(default=0)
+    is_public = models.BooleanField(default=False)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "properties_building_public_document"
+        ordering = ["sort_order", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "file"],
+                name="uq_building_public_document_file",
+            )
+        ]
+
+
+class FloorPublicProfile(TenantOwnedModel, VersionedModel):
+    """Public configuration and immutable snapshot for one floor."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+
+    floor = models.OneToOneField(Floor, on_delete=models.CASCADE, related_name="public_profile")
+    building_profile = models.ForeignKey(
+        BuildingPublicProfile, on_delete=models.CASCADE, related_name="floor_profiles"
+    )
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    public_identifier = models.SlugField(max_length=80)
+    is_visible = models.BooleanField(default=True)
+    display_order = models.IntegerField(default=0)
+    plan_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    show_unit_numbers = models.BooleanField(default=True)
+    show_prices = models.BooleanField(default=True)
+    show_statuses = models.BooleanField(default=True)
+    show_areas = models.BooleanField(default=True)
+    publication_status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.DRAFT
+    )
+    published_snapshot = models.JSONField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_floor_public_profile"
+        ordering = ["display_order", "floor__number", "public_id"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("public_identifier"),
+                "building_profile",
+                name="uq_floor_public_identifier_building_ci",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["company", "building_profile", "publication_status"]),
+            models.Index(fields=["building_profile", "is_visible", "display_order"]),
+        ]
+
+
+class FloorPublicTranslation(UUIDModel, TimeStampedModel):
+    profile = models.ForeignKey(
+        FloorPublicProfile, on_delete=models.CASCADE, related_name="translations"
+    )
+    locale = models.CharField(max_length=5)
+    public_label = models.CharField(max_length=120)
+    plan_alt = models.CharField(max_length=255, blank=True, default="")
+    seo_title = models.CharField(max_length=70, blank=True, default="")
+    seo_description = models.CharField(max_length=180, blank=True, default="")
+
+    class Meta:
+        db_table = "properties_floor_public_translation"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "locale"],
+                name="uq_floor_public_translation_locale",
+            )
+        ]
+
+
+class UnitPublicProfile(TenantOwnedModel, VersionedModel):
+    """Проексияи оммавии як объект (квартира) — draft/published.
+
+    Худи ``Unit`` аллакай ``is_public``/``is_featured`` дорад, вале онҳо
+    майдонҳои ДОХИЛИИ инвентарӣ мебошанд (филтри chessboard, ҳисоботи фурӯш).
+    Сарҳади оммавӣ бояд тоза бошад, бинобар ин ҳамон намунаи
+    ``BuildingPublicProfile``/``FloorPublicProfile`` такрор мешавад: як сатри
+    алоҳида, ки ТАНҲО он чиро нигоҳ медорад, ки ба меҳмони сайт нишон додан
+    мумкин аст, ҷамъи ``published_snapshot``-и тағйирнопазир.
+
+    ``publication_status`` се ҳолат дорад (қарордоди §2): ``draft`` —
+    ҳанӯз ҳеҷ гоҳ нашр нашудааст, ``published`` — дар каталог аст,
+    ``unpublished`` — нашр шуда буд ва баъд гирифта шуд. Фарқи draft ва
+    unpublished барои аудит ва барои интерфейси dashboard муҳим аст.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        UNPUBLISHED = "unpublished", "Unpublished"
+
+    unit = models.OneToOneField(Unit, on_delete=models.CASCADE, related_name="public_profile")
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    #: Барои роҳи оммавии сафҳаи алоҳидаи квартира (Phase 4.6).
+    public_slug = models.SlugField(max_length=120)
+    publication_status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.DRAFT
+    )
+    is_public = models.BooleanField(default=False)
+    is_featured = models.BooleanField(default=False)
+    display_order = models.PositiveIntegerField(default=0)
+    #: Сарлавҳаи оммавии бетарҷума (fallback барои ҳамаи локалҳо).
+    public_title = models.CharField(max_length=255, blank=True, default="")
+    cover_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    floor_plan_image = models.ForeignKey(
+        "files.FileObject", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    show_unit_number = models.BooleanField(default=True)
+    show_price = models.BooleanField(default=True)
+    show_price_per_m2 = models.BooleanField(default=True)
+    show_status = models.BooleanField(default=True)
+    show_area = models.BooleanField(default=True)
+    show_floor = models.BooleanField(default=True)
+    show_project = models.BooleanField(default=True)
+    show_building = models.BooleanField(default=True)
+    show_features = models.BooleanField(default=True)
+    published_snapshot = models.JSONField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        db_table = "properties_unit_public_profile"
+        # Тартиби пешфарз ҚАСДАН гузошта намешавад (ҳамон қарори
+        # ``BuildingPublicProfile``): селектори каталог facet-ҳоро бо
+        # ``values()``+``annotate()`` мешуморад, ва ``Meta.ordering`` ба
+        # ``GROUP BY`` сутуни зиёдатӣ илова карда, ҳисобро вайрон мекунад.
+        # Ҳар пурсиш тартиби худро ошкоро мегузорад.
+        constraints = [
+            models.UniqueConstraint(
+                Lower("public_slug"),
+                "company",
+                name="uq_unit_public_slug_company_ci",
+            )
+        ]
+        indexes = [
+            # Пурсиши асосии каталог: company + publication_status, баъд
+            # тартиби пешфарз бо display_order.
+            models.Index(fields=["company", "publication_status", "display_order"]),
+            # Блоки «Тавсияшуда» дар сафҳаи асосӣ ва sort=featured.
+            models.Index(fields=["company", "is_featured", "publication_status"]),
+            # sort=newest ва tie-breaker-и ҳатмии ҳамаи тартибҳо
+            # (display_order, published_at, public_id).
+            models.Index(fields=["company", "publication_status", "published_at"]),
+        ]
+        # Index-и алоҳида барои ``unit`` лозим НЕСТ: ``OneToOneField`` аллакай
+        # unique index месозад, ва ``public_id`` низ ``unique=True`` аст.
+
+    def __str__(self) -> str:
+        return f"unit-public:{self.public_slug}@{self.company_id}"
+
+
+class UnitPublicTranslation(UUIDModel, TimeStampedModel):
+    """Матни оммавии квартира барои як локал (tg/ru/en)."""
+
+    profile = models.ForeignKey(
+        UnitPublicProfile, on_delete=models.CASCADE, related_name="translations"
+    )
+    locale = models.CharField(max_length=5)
+    public_title = models.CharField(max_length=255)
+    short_description = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        db_table = "properties_unit_public_translation"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "locale"],
+                name="uq_unit_public_translation_locale",
+            ),
+            # Қарордод локалҳоро маҳдуд мекунад; локали нодуруст ба snapshot
+            # афтода, дар сайт сатри холӣ месохт, бинобар ин дар САТҲИ БАЗА
+            # баста мешавад (ҳам PostgreSQL ҳам SQLite ин шаклро дастгирӣ
+            # мекунанд).
+            models.CheckConstraint(
+                condition=models.Q(locale__in=["tg", "ru", "en"]),
+                name="ck_unit_public_translation_locale",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.profile_id}:{self.locale}"
+
+
+class UnitPublicSlugHistory(TenantOwnedModel):
+    """Slug-и КӮҲНАИ як квартира — барои redirect-и доимӣ (Phase 4.6).
+
+    Slug пас аз нашр тағйирнопазир аст (``_validate_unit_slug``), вале профили
+    ``unpublished`` метавонад номи худро иваз кунад ва боз нашр шавад. Бе ин
+    ҷадвал ҳамаи истинодҳои берунӣ ба slug-и кӯҳна 404 мегирифтанд ва арзиши
+    SEO-и ҷамъшуда гум мешуд.
+
+    Маҳдудияти ``Lower(slug) + company`` кафолат медиҳад, ки як slug дар доираи
+    як tenant ду ҳадафи гуногун надошта бошад. Ҳангоми ҳалли роҳ профили ЗИНДА
+    ҳамеша авлавият дорад — сабти таърих танҳо вақте кор мекунад, ки ягон
+    профили ҷорӣ ин slug-ро надошта бошад.
+    """
+
+    profile = models.ForeignKey(
+        UnitPublicProfile, on_delete=models.CASCADE, related_name="slug_history"
+    )
+    slug = models.SlugField(max_length=120)
+
+    class Meta:
+        db_table = "properties_unit_public_slug_history"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("slug"),
+                "company",
+                name="uq_unit_public_slug_history_ci",
+            )
+        ]
+        indexes = [models.Index(fields=["company", "profile"])]
+
+    def __str__(self) -> str:
+        return f"unit-public-slug:{self.slug}@{self.company_id}"
 
 
 # Медиа/ҳуҷҷатҳои Лоиҳа ва Бино дар модули алоҳида таъриф шудаанд; импорт дар

@@ -5,3 +5,15 @@ class CommonConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "apps.common"
     label = "common"
+
+    def ready(self) -> None:
+        """Санҷишҳои сатҳи оғози ``apps.common``-ро сабт мекунад.
+
+        ``check_throttle_scopes`` тавассути декоратори ``@register`` ҳангоми
+        IMPORT-и модул сабт мешавад. Бе ин сатр модул то нахустин дархосте, ки
+        throttle истифода мебарад, умуман import намешуд — яъне санҷиш дар
+        ``manage.py check`` ва дар CI ҲЕҶ ГОҲ иҷро намешуд ва коди мурда буд.
+        Маҳз ҳамин сабаб `public_inquiry`, `crm_contact_write` ва
+        `crm_contact_merge` метавонистанд моҳҳо бе ҳадди суръат бимонанд.
+        """
+        from apps.common import throttling  # noqa: F401 — сабти system check

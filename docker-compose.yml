@@ -183,6 +183,43 @@ services:
       - "127.0.0.1:${BUILDHUB_FRONTEND_PORT:-3001}:3000"
     networks: [public]
 
+  # Сайти оммавии tenant-ҳо (Phase 4.1). Порти host НАДОРАД — танҳо тавассути
+  # nginx: зерсоҳаҳо (`demo.localhost:8081`) ва режими path (`/c/<slug>/`).
+  frontend-public:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP: public-site
+        # ҚАСДАН нисбӣ: браузер бояд same-origin fetch кунад (CSP connect-src
+        # 'self'); origin-и мутлақи localhost дар зерсоҳа cross-origin мешуд.
+        NEXT_PUBLIC_API_BASE_URL: /api/v1
+        # `PUBLIC_SITE_ASSET_PREFIX` ҚАСДАН дода намешавад. Next 15/16
+        # `assetPrefix`-и шакли роҳро қабул намекунад ва build бо
+        # `TypeError: Missing parameter name at 2` меафтад. Бархӯрди `/_next/`
+        # -и ду app дар origin-и муштарак ҳоло дар nginx ҳал мешавад:
+        # `location /_next/` аввал ба dashboard меравад ва танҳо ҳангоми 404 ба
+        # public-site мегузарад (`@public_site_assets`).
+    image: buildhub-frontend-public:local
+    environment:
+      NODE_ENV: production
+      # Fetch-и серверӣ (SSR) аз дохили контейнер: бевосита ба backend;
+      # runtime env, на NEXT_PUBLIC_ (ниг. apps/public-site/lib/publicApi.ts).
+      PUBLIC_SITE_SERVER_API_ORIGIN: http://backend:8000
+      # Middleware зерсоҳаро аз ҳамин рӯйхат мешиносад (CSV, ойинаи backend).
+      PUBLIC_BASE_DOMAINS: ${PUBLIC_BASE_DOMAINS:-localhost}
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      # /tg — саҳифаи SSR; ҳатто ҳолати «сайт дастнорас» 200 бармегардонад.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/tg >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks: [public]
+
   nginx:
     image: nginx:1.27-alpine
     volumes:
@@ -192,6 +229,7 @@ services:
     depends_on:
       backend: {condition: service_healthy}
       frontend-dashboard: {condition: service_started}
+      frontend-public: {condition: service_started}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
       interval: 15s

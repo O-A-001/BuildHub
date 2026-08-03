@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "next lint --dir app --dir lib --file middleware.ts --file next.config.js --file vitest.config.ts --file vitest.setup.ts --max-warnings 0",
+    "test:components": "vitest run"
   },
   "dependencies": {
     "next": "15.5.21",

@@ -1,6 +1,6 @@
 """Throttling-и scoped барои endpoint-ҳои навиштан ва inventory (§15).
 
-Ин модул ба ``ScopedRateThrottle``-и DRF чор чизи муҳимро илова мекунад:
+Ин модул ба ``ScopedRateThrottle``-и DRF панҷ чизи муҳимро илова мекунад:
 
 1. **Калиди per-company.** Cache key-и throttle ID-и ширкатро дар бар мегирад,
    бинобар ин расидани ширкати A ба ҳад ҳеҷ гоҳ ширкати B-ро маҳдуд намекунад —
@@ -13,10 +13,21 @@
    вақти import banda мешавад ва ба ``override_settings`` вокуниш намедиҳад;
    мо ҳар дафъа аз ``api_settings`` мехонем, то танзимот (ва тестҳо) воқеан
    амал кунанд.
-4. **Ноком нашудани мулоим.** Агар scope дар ``DEFAULT_THROTTLE_RATES`` набошад,
-   DRF ``ImproperlyConfigured`` мепартояд ва 500 медиҳад. Ин ҷо танҳо огоҳӣ
-   сабт мешавад ва дархост иҷозат дода мешавад — маҳдудияти нодуруст танзимшуда
-   набояд API-ро вайрон кунад.
+4. **Fail-closed ҳангоми нарасидани танзимот.** Агар scope дар
+   ``DEFAULT_THROTTLE_RATES`` набошад, DRF ``ImproperlyConfigured`` мепартояд
+   ва 500 медиҳад. Пештар ин модул ба ҷои он дархостро ХОМӮШОНА иҷозат медод —
+   ва маҳз ҳамин ҳар scope-и нави дар settings фаромӯшшударо ба «бемаҳдудият»
+   табдил медод, бе ҳеҷ аломати намоён. Ҳоло роҳи сеюм кор мекунад: rate-и
+   эҳтиётии ``THROTTLE_UNCONFIGURED_FALLBACK`` (пешфарз ниг.
+   ``UNCONFIGURED_FALLBACK_RATE``) ба кор меравад ва ``log.error`` сабт
+   мешавад. Ҳимоя ҳеҷ гоҳ хомӯшона гум намешавад ва як калиди фаромӯшшуда
+   API-ро бо 500 намекушад. Илова бар ин ``check_throttle_scopes`` (system
+   check-и Django) ҳамон хаторо дар вақти deploy/CI ошкор мекунад, то
+   танзимоти нодуруст то шаб дар log нахобад.
+5. **Калиди сарҳади оммавӣ бо tenant.** ``PublicScopedRateThrottle`` сатилро
+   ба ҷуфти tenant+IP мебандад — дар SSR ҳамаи дархостҳо аз як IP меоянд ва
+   калиди танҳо-IP як tenant-ро воситаи хомӯш кардани ҳамаи tenant-ҳои дигар
+   мекард.
 
 Ҳангоми расидан ба ҳад DRF ``Throttled`` мепартояд, ки exception handler-и мо
 онро ҳамчун ``429`` бо коди устувори ``rate_limited``
@@ -27,12 +38,22 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
+from django.conf import settings as django_settings
+from django.core.checks import Error, Tags, register
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.settings import api_settings
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 
 log = logging.getLogger("buildhub.throttle")
+
+#: Rate-и эҳтиётӣ барои scope-и дар ``DEFAULT_THROTTLE_RATES`` набуда.
+#:
+#: Қимат қасдан фарох аст: вазифаи он ислоҳи танзимот НЕСТ, балки нагузоштани
+#: он аст, ки хатои танзимот ба сарҳади КОМИЛАН кушода табдил ёбад. Танзимоти
+#: дурустро тести ``tests/test_public_throttling.py`` талаб мекунад.
+UNCONFIGURED_FALLBACK_RATE = "60/min"
 
 
 class ThrottleScope:
@@ -70,6 +91,15 @@ class ThrottleScope:
     #: дорад — вагарна як скрипт метавонист бо такрори он CPU-и APIро банд кунад.
     CRM_MATCHING = "crm_matching"
 
+    # --- Сарҳади оммавии бе auth (Phase 4) ---
+    #: Хондани маълумоти сайти оммавӣ (bootstrap, company, каталогҳо, мазмун).
+    PUBLIC_BOOTSTRAP = "public_bootstrap"
+    #: Ҷустуҷӯи ягона — аз хониши оддӣ гаронтар (чанд ҷадвал дар як дархост).
+    PUBLIC_SEARCH = "public_search"
+    #: Формаҳои оммавӣ (муроҷиат, дархости банд) — ягона scope-и НАВИШТАН дар
+    #: сарҳади бе auth, бинобар ин ҳадди он аз хондан ҷудост.
+    PUBLIC_INQUIRY = "public_inquiry"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -94,6 +124,22 @@ CRM_SCOPES: tuple[str, ...] = (
     ThrottleScope.CRM_RESERVATION_CONFIRM,
     ThrottleScope.CRM_MATCHING,
 )
+
+#: Scope-ҳои сарҳади оммавӣ (Phase 4) — ҳар се ҲАТМАН дар танзимот бошанд.
+PUBLIC_SCOPES: tuple[str, ...] = (
+    ThrottleScope.PUBLIC_BOOTSTRAP,
+    ThrottleScope.PUBLIC_SEARCH,
+    ThrottleScope.PUBLIC_INQUIRY,
+)
+
+#: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
+#:
+#: Онро қабати view пас аз ҳалли воқеии tenant мегузорад (ниг.
+#: ``apps.public_site.views_public.PublicSiteBaseView.resolve_public_tenant``).
+#: Ин ҷо қасдан вобастагии баръакс нест: ``apps.common`` набояд ба
+#: ``apps.public_site`` import дошта бошад, бинобар ин алоқа тавассути як
+#: атрибути номаш собит меравад.
+PUBLIC_TENANT_IDENT_ATTR = "public_tenant_ident"
 
 #: Харитаи тайёри scope барои ``ReservationViewSet``.
 #:
@@ -121,6 +167,105 @@ RESERVATION_THROTTLE_SCOPES: dict[str, str] = {
 #: ``change_status``, ``convert``, ...) маҳз ҳамон рафтори пештараи худро нигоҳ
 #: медоранд ва илова кардани matching ҳеҷ чизи кориро намешиканад.
 LEAD_THROTTLE_SCOPES: dict[str, str] = {"match_units": ThrottleScope.CRM_MATCHING}
+
+
+# --- танзимот ----------------------------------------------------------------
+def unconfigured_fallback_rate() -> str:
+    """Rate-и эҳтиётӣ барои scope-и танзимнашуда (setting → пешфарзи код)."""
+    configured = getattr(django_settings, "THROTTLE_UNCONFIGURED_FALLBACK", "")
+    return str(configured) if configured else UNCONFIGURED_FALLBACK_RATE
+
+
+def missing_throttle_scopes(scopes: tuple[str, ...]) -> tuple[str, ...]:
+    """Аз рӯйхати додашуда онҳоеро медиҳад, ки дар танзимот rate НАДОРАНД.
+
+    Барои тестҳо ва скриптҳои deploy: fail-closed ҳимояро нигоҳ медорад, вале
+    ҳадди воқеиро ҳамоно ``DEFAULT_THROTTLE_RATES`` муайян мекунад ва набудани
+    калид бояд ошкор шавад.
+    """
+    rates: dict[str, Any] = api_settings.DEFAULT_THROTTLE_RATES or {}
+    return tuple(scope for scope in scopes if not rates.get(scope))
+
+
+def _view_declared_scopes(view_cls: type) -> set[str]:
+    """Scope-ҳои як view — танҳо агар он throttle-и ҲАМИН модулро истифода барад."""
+    throttles = getattr(view_cls, "throttle_classes", None) or ()
+    if not any(
+        isinstance(cls, type) and issubclass(cls, BaseScopedRateThrottle) for cls in throttles
+    ):
+        return set()
+    scopes: set[str] = set()
+    scope = getattr(view_cls, "throttle_scope", None)
+    if scope:
+        scopes.add(str(scope))
+    scope_map = getattr(view_cls, "throttle_scope_map", None)
+    if isinstance(scope_map, dict):
+        scopes.update(str(value) for value in scope_map.values() if value)
+    return scopes
+
+
+def routed_throttle_scopes() -> set[str]:
+    """Ҳамаи scope-ҳое, ки view-ҳои дар URLconf сабтшуда эълон мекунанд.
+
+    Рӯйхати дастӣ қасдан нест: маҳз рӯйхати дастӣ буд, ки ``public_inquiry``-ро
+    аз назар дур монд. Ҳар роҳи нав худ ба худ ба санҷиш меафтад.
+    """
+    from django.urls import get_resolver
+
+    scopes: set[str] = set()
+    # URLconf-и вайрон вазифаи ин санҷиш нест — онро ``check_url_config``-и
+    # худи Django гузориш медиҳад; ин ҷо танҳо бесадо мегузарем.
+    try:
+        stack = list(get_resolver().url_patterns)
+    except Exception:
+        return scopes
+    while stack:
+        entry = stack.pop()
+        nested = getattr(entry, "url_patterns", None)
+        if nested is not None:
+            try:
+                stack.extend(nested)
+            except Exception:
+                pass
+            continue
+        view_cls = getattr(getattr(entry, "callback", None), "cls", None)
+        if isinstance(view_cls, type):
+            scopes |= _view_declared_scopes(view_cls)
+    return scopes
+
+
+@register(Tags.security)
+def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]:
+    """Ҳар scope-и эълоншуда бояд дар ``DEFAULT_THROTTLE_RATES`` rate дошта бошад.
+
+    Чаро санҷиши сатҳи оғоз лозим аст. Fail-closed-и ``get_rate()`` танҳо
+    оқибатро мулоим мекунад (rate-и эҳтиётӣ ба ҷои «бемаҳдудият»), вале худи
+    хатои танзимотро ислоҳ намекунад: ҳадди истеҳсолиро ҳамоно settings
+    муайян мекунад. Ин санҷиш нокомиро ба вақти deploy/CI мебарорад, на ба
+    log-и шабона.
+
+    ЭЗОҲ оид ба сабт: санҷиш ҳангоми import-и ҳамин модул сабт мешавад,
+    бинобар ин ``apps/common/apps.py`` бояд онро дар ``ready()`` import кунад
+    (ниг. ``needs_from_orchestrator``); бе он санҷиш содда кор намекунад ва
+    ҳимояи runtime-и fail-closed мемонад.
+    """
+    rates: dict[str, Any] = api_settings.DEFAULT_THROTTLE_RATES or {}
+    declared = routed_throttle_scopes() | set(PUBLIC_SCOPES)
+    missing = sorted(scope for scope in declared if not rates.get(scope))
+    if not missing:
+        return []
+    return [
+        Error(
+            "Ин throttle scope-ҳо дар DEFAULT_THROTTLE_RATES нестанд: " + ", ".join(missing),
+            hint=(
+                "Барои ҳар scope дар REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] "
+                "калид илова кунед. То он вақт дархостҳо бо rate-и эҳтиётии "
+                f"{unconfigured_fallback_rate()} маҳдуд мешаванд, на бо ҳадди "
+                "пешбинишудаи endpoint."
+            ),
+            id="buildhub.E001",
+        )
+    ]
 
 
 class BaseScopedRateThrottle(ScopedRateThrottle):
@@ -157,8 +302,11 @@ class BaseScopedRateThrottle(ScopedRateThrottle):
     def get_rate(self) -> str | None:
         """Rate-ро ҳар дафъа аз ``api_settings`` мехонад (на аз cache-и синф).
 
-        Набудани scope дар танзимот хато нест — ``None`` бармегардонад ва
-        ``allow_request`` дархостро иҷозат медиҳад.
+        Scope-и дар танзимот НАБУДА хатои танзимот аст, на «бе маҳдудият»:
+        ба ҷои иҷозати хомӯшона rate-и эҳтиётӣ бармегардад ва ``log.error``
+        сабт мешавад (ниг. банди 4-и docstring-и модул). Ҳамин fail-closed
+        кафолат медиҳад, ки scope-и нави дар settings фаромӯшшуда endpoint-ро
+        бе ҳимоя намегузорад.
         """
         scope = getattr(self, "scope", None)
         if not scope:
@@ -166,11 +314,16 @@ class BaseScopedRateThrottle(ScopedRateThrottle):
         rates = api_settings.DEFAULT_THROTTLE_RATES or {}
         rate = rates.get(scope)
         if not rate:
-            log.warning(
+            fallback = unconfigured_fallback_rate()
+            log.error(
                 "throttle_scope_not_configured",
-                extra={"event": "throttle_scope_not_configured", "scope": scope},
+                extra={
+                    "event": "throttle_scope_not_configured",
+                    "scope": scope,
+                    "fallback_rate": fallback,
+                },
             )
-            return None
+            return fallback
         return str(rate)
 
     # --- ҷузъҳои калид -------------------------------------------------------
@@ -272,6 +425,40 @@ class CompanyWideRateThrottle(BaseScopedRateThrottle):
 
     def build_ident(self, request) -> str:
         return self.company_ident(request) or self.user_ident(request)
+
+
+class PublicScopedRateThrottle(BaseScopedRateThrottle):
+    """Сатили сарҳади ОММАВӢ: ҷуфти **tenant + IP**, на танҳо IP.
+
+    Чаро на танҳо IP. Дар SSR ҳамаи fetch-ҳои Next.js аз ЯК IP-и контейнери
+    frontend меоянд. Бо калиди танҳо-IP ҳамаи tenant-ҳо як сатилро тақсим
+    мекарданд: сайти ширкати A бо трафики муқаррарии худ ҳадро пур мекард ва
+    ``/tg/search``-и ҳамаи ширкатҳои дигар 429 мегирифт — яъне як tenant
+    метавонист сайти дигаронро хомӯш кунад.
+
+    Чаро на танҳо tenant. Ҳамон tenant аз браузерҳои воқеӣ низ хонда мешавад;
+    агар калид танҳо tenant мебуд, як меҳмони бадният ё як crawler тамоми
+    буҷаи ҳамон сайтро барои ҳамаи меҳмонони дигар масраф мекард. Ҷуфт ҳарду
+    ҳолатро мепӯшонад.
+
+    **Калид аз tenant-и ТАСДИҚШУДА меояд, на аз сарлавҳа.** Ҷузъи tenant-ро
+    қабати view пас аз ҳалли воқеӣ (DB/cache) мегузорад. Бинобар ин сарлавҳаи
+    ҷаълии ``X-Public-Site-Slug`` сатили нав НАМЕсозад: slug-и ношинос ҳал
+    намешавад ва дархост ба сатили умумии IP меафтад — яъне бот бо иваз
+    кардани сарлавҳа буҷаи худро зиёд карда наметавонад.
+    """
+
+    ident_prefix = "pub"
+
+    def public_tenant_ident(self, request) -> str | None:
+        """Ҷузъи tenant, агар view онро аз ҳалли тасдиқшуда гузошта бошад."""
+        ident = getattr(request, PUBLIC_TENANT_IDENT_ATTR, None)
+        return str(ident) if ident else None
+
+    def build_ident(self, request) -> str:
+        tenant = self.public_tenant_ident(request)
+        client = self.user_ident(request)
+        return f"{tenant}:{client}" if tenant else client
 
 
 class WriteScopedRateThrottle(CompanyScopedRateThrottle):

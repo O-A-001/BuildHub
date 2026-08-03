@@ -66,6 +66,9 @@ import type {
   UUID,
 } from "@buildhub/types";
 import { createCrmApi, type CrmApi } from "./crm";
+import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
+import { createUnitPublicApi, type UnitPublicApi } from "./unit-public";
+import { createPublicContentApi, type PublicContentApi } from "./public-content";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -124,6 +127,32 @@ export class ApiClient {
    */
   readonly crm: CrmApi;
 
+  /**
+   * API-и идоракунии сомонаи оммавӣ (Phase 4.1) — дар `./public-site.ts`.
+   * Ҳамон нақшаи adapter-и CRM: домен танҳо interface-и тангро мебинад.
+   */
+  readonly publicSite: PublicSiteApi;
+
+  /**
+   * API-и профили оммавии объект (Phase 4.5) — дар `./unit-public.ts`.
+   * Ҳамон нақшаи adapter: домен танҳо interface-и тангро мебинад.
+   */
+  readonly unitPublic: UnitPublicApi;
+
+  /**
+   * API-и CMS-и мазмун (Phase 4.12) — дар `./public-content.ts`.
+   *
+   * *** ЧАРО ИН ҶО ШАРҲИ АЛОҲИДА ***
+   * Модул пурра навишта шуда буд ва backend-и `/public-site/content/pages/`
+   * низ тайёр буд, вале ин сатр гум буд — `client.publicContent` `undefined`
+   * мемонд, `resolveContentApi` ҳамеша `null` бармегардонд ва саҳифаи
+   * `/content`-и dashboard ҳеҷ гоҳ ҳатто як дархост намефиристод. Ҳеҷ гейт
+   * инро надид, зеро TypeScript аз майдони набуда шикоят намекунад, вақте ки
+   * хонанда онро тавассути `as MaybeContentClient` мехонад. Тести
+   * `index.test.ts` акнун мавҷудияти ҳар домени `ApiClient`-ро талаб мекунад.
+   */
+  readonly publicContent: PublicContentApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -132,6 +161,27 @@ export class ApiClient {
       patch: (p, b) => this.patch(p, b),
       del: (p) => this.remove(p),
       upload: (p, f) => this.upload(p, f),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.publicSite = createPublicSiteApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p) => this.remove(p),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.unitPublic = createUnitPublicApi({
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.publicContent = createPublicContentApi({
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      remove: (p) => this.remove(p),
       withVersion: (b, v) => this.withVersion(b, v),
     });
   }
@@ -765,3 +815,6 @@ export class ApiClient {
 // Типҳо ва factory-ҳои CRM аз ҳамин ҷо ҳам дастрасанд, то истеъмолкунанда
 // нисфи чизро аз `@buildhub/api-client` ва нисфи дигарро аз роҳи дохилӣ нагирад.
 export * from "./crm";
+export * from "./public-site";
+export * from "./unit-public";
+export * from "./public-content";

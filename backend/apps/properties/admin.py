@@ -10,6 +10,8 @@ from .models import (
     UnitDocument,
     UnitMedia,
     UnitPriceHistory,
+    UnitPublicProfile,
+    UnitPublicTranslation,
     UnitStatusHistory,
     UnitType,
 )
@@ -121,3 +123,39 @@ class UnitTypeAdmin(admin.ModelAdmin):
     list_filter = ["category", "is_active"]
     search_fields = ["code", "name"]
     raw_id_fields = ["company"]
+
+
+@admin.register(UnitPublicProfile)
+class UnitPublicProfileAdmin(admin.ModelAdmin):
+    list_display = [
+        "public_slug",
+        "unit",
+        "publication_status",
+        "is_public",
+        "is_featured",
+        "display_order",
+        "published_at",
+    ]
+    list_filter = ["publication_status", "is_public", "is_featured"]
+    search_fields = ["public_slug", "public_title"]
+    raw_id_fields = ["company", "unit", "cover_image", "floor_plan_image", "published_by"]
+    # ``published_snapshot`` танҳо аз ``publish_unit`` навишта мешавад — дасти
+    # админ набояд онро тағйир диҳад, вагарна снапшот ба воқеият мувофиқ намеояд.
+    readonly_fields = [
+        "id",
+        "public_id",
+        "row_version",
+        "published_snapshot",
+        "published_at",
+        "created_at",
+        "updated_at",
+    ]
+
+
+@admin.register(UnitPublicTranslation)
+class UnitPublicTranslationAdmin(admin.ModelAdmin):
+    list_display = ["profile", "locale", "public_title"]
+    list_filter = ["locale"]
+    search_fields = ["public_title", "short_description"]
+    raw_id_fields = ["profile"]
+    readonly_fields = ["id", "created_at", "updated_at"]

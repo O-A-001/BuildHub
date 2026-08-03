@@ -19,6 +19,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.utils import (
+    client_ip,
     hash_token,
     normalize_email,
     normalize_phone,
@@ -41,10 +42,15 @@ def _ua_hash(request) -> str:
 
 
 def _client_ip(request):
+    """IP-и клиент — ҳамон мантиқи ЯГОНАи ``apps.common.utils.net``.
+
+    Пештар ин ҷо элементи ЧАПТАРИНи ``X-Forwarded-For`` гирифта мешуд, яъне
+    қимате, ки худи клиент менависад: сессия ва throttle-и воридшавӣ аз рӯи
+    «IP»-и ихтиёрӣ сабт мешуданд.
+    """
     if not request:
         return None
-    xff = request.META.get("HTTP_X_FORWARDED_FOR")
-    return xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR")
+    return client_ip(request) or None
 
 
 def _apply_claims(token, *, session, company=None) -> None:

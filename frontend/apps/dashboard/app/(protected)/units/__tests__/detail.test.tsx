@@ -273,3 +273,26 @@ describe("UnitDetailPage — recent history", () => {
     expect(within(statusSection).getByText("Маълумот нест")).toBeInTheDocument();
   });
 });
+
+describe("UnitDetailPage — истинодҳои модулҳо", () => {
+  beforeEach(() => {
+    resetNavigation("/units/u-1");
+    setTestParams({ unitId: "u-1" });
+  });
+
+  afterEach(() => {
+    auth.state = null;
+    vi.clearAllMocks();
+  });
+
+  // Муҳаррири профили оммавии Phase 4.5 ҳамчун route вуҷуд дошт, вале аз
+  // интерфейс ба он ҳеҷ роҳ набуд: саҳифаи тафсилот танҳо ба history/media/
+  // documents/pricing истинод медод. Ин тест ҳамон истинодро мебандад.
+  it("ба муҳаррири профили оммавӣ истинод медиҳад", async () => {
+    await renderDetail(makeUnit());
+
+    expect(
+      screen.getByRole("link", { name: "Профили оммавии объект" })
+    ).toHaveAttribute("href", "/units/u-1/public");
+  });
+});
