@@ -142,6 +142,22 @@ docker compose exec -T backend python -m pytest --collect-only -q --no-header \
 | 2 | `phase4-smoke.ps1 -FailAfterStep 15` | **FAIL** — 47 санҷиш то хатои ҚАСДОНА · cleanup OK · **0 боқимонда** | 1 |
 | 3 | `phase4-smoke.ps1 -SelfTest` | **PASS** — ҳар 8 тасдиқ бо додаи дидаю дониста нодуруст FAIL дод | 0 |
 
+### 4.0 Иҷро дар stack-и ба production монанд (пойгоҳи ТОЗА)
+
+Ин муҳит job-и `production-smoke`-и CI-ро айнан такрор мекунад:
+`docker-compose.yml + prod.yml + prod.test.yml`, порти 8091, база аз СИФР
+(`migrate` + `seed_foundation/property_inventory/sales_crm --demo`).
+
+| # | Фармон | Натиҷа | Exit |
+|---|---|---|---|
+| 1 | `phase4-smoke.ps1 -BaseUrl http://localhost:8091` | **PASS — 92 санҷиш**, cleanup OK, 0 боқимонда | 0 |
+| 2 | ҳамон фармон дубора | **PASS — 92 санҷиш** (идемпотентӣ) | 0 |
+| 3 | `-FailAfterStep 15` | **FAIL** — 44 санҷиш, cleanup OK, 0 боқимонда | 1 |
+
+> Маҳз ҳамин муҳит камбудиеро ошкор кард, ки stack-и dev пинҳон мекард:
+> скрипт се шарти publish-ро ФАРЗ мекард. Ниг.
+> [`PHASE_4_15_AUDIT_TJ.md`](PHASE_4_15_AUDIT_TJ.md) §2.4.2.
+
 ### 4.1 Ислоҳи нашри аввали ин бахш
 
 Нашри аввал «85 санҷиш PASS, 3 FAIL» менавишт ва се нокомиро ҳамчун
