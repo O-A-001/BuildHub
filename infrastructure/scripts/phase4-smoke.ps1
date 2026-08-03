@@ -193,21 +193,27 @@ $script:Locale = "tg"
 
 # Феҳристи объектҳои сохташуда — манбаи асосии тозакунӣ.
 $script:Created = @{
-    contentPage = @()
-    office      = @()
-    unit        = @()
-    file        = @()
+    contentPage     = @()
+    office          = @()
+    unit            = @()
+    file            = @()
+    # Бахши homepage, ки маҳз ҳамин run сохтааст (дар пойгоҳи тоза homepage
+    # ягон бахш надорад ва publish бе он рад мешавад).
+    homepageSection = @()
 }
 
 # Объектҳое, ки маҳз ҳамин run НАШР кардааст (яъне пеш аз run нашр набуданд).
 # Танҳо ҳамин объектҳо дар тозакунӣ unpublish мешаванд — ҳолати бегона
 # (масалан лоиҳаи нашркардаи фикстураи E2E) даст намерасад.
 $script:Owned = @{
-    project  = $null
-    building = $null
-    floor    = $null
-    site     = $false
-    homepage = $false
+    project                   = $null
+    building                  = $null
+    floor                     = $null
+    site                      = $false
+    homepage                  = $false
+    # Бахши МАВҶУДА, ки ҳамин run онро фаъол кардааст (сохта НАШУДААСТ).
+    homepageSection           = $null
+    homepageSectionWasEnabled = $true
 }
 
 #: Snapshot-и танзимоти сайт то ҳар тағйир (барои барқарорсозӣ).
@@ -717,10 +723,14 @@ function Initialize-PublicSite {
 
     # Snapshot: ҳамаи майдонҳое, ки метавонем тағйир диҳем.
     $snapshot = @{
-        row_version = $settings.row_version
-        status      = "$($settings.status)"
-        subdomain   = "$($settings.subdomain)"
-        features    = @{}
+        row_version   = $settings.row_version
+        status        = "$($settings.status)"
+        subdomain     = "$($settings.subdomain)"
+        contact_phone = "$($settings.contact_phone)"
+        contact_email = "$($settings.contact_email)"
+        # `logo` дар ҷавоб объект аст (ё `null`); барои PATCH танҳо id лозим.
+        logo_id       = if ($null -ne $settings.logo) { "$($settings.logo.id)" } else { "" }
+        features      = @{}
     }
     foreach ($feature in $RequiredFeatures) {
         $snapshot.features[$feature] = [bool]$settings.$feature
@@ -735,6 +745,28 @@ function Initialize-PublicSite {
     }
     foreach ($feature in $RequiredFeatures) {
         if (-not $settings.$feature) { $patch[$feature] = $true }
+    }
+
+    # *** ЧАРО ИН ҶО ТАМОС ВА ЛОГО ***
+    #
+    # `_publish_blockers` (apps/public_site/services.py) талаб мекунад, ки сайт
+    # ҳатман логотип (аз худи сайт ё аз ширкат) ва ақаллан ЯК роҳи тамос дошта
+    # бошад. Дар пойгоҳи додаҳои КОРӢ ин майдонҳо одатан аллакай пур ҳастанд,
+    # бинобар ин скрипт солҳо бе ин блок мегузашт — ва маҳз ҳамин ӯро ба
+    # ҳолати МАВҶУДА вобаста мекард. Дар stack-и ТОЗА (job-и `production-smoke`
+    # дар CI) сайт `draft` бо майдонҳои холӣ аст ва publish 422 медод:
+    #   business_rule_violation missing=["logo_required","contact_required"]
+    # Скрипти smoke бояд ҳолати лозимиро ХУДАШ созад, на онро фарз кунад.
+    if (-not "$($settings.contact_phone)".Trim() -and -not "$($settings.contact_email)".Trim()) {
+        $patch["contact_email"] = "smoke4-$MarkerSlug@example.invalid"
+    }
+    $hasSiteLogo = $null -ne $settings.logo
+    $hasCompanyLogo = $null -ne $settings.company -and $null -ne $settings.company.logo
+    if (-not $hasSiteLogo -and -not $hasCompanyLogo) {
+        # Ҳамон роҳи боркунии тасвир, ки фикстура истифода мебарад; файл ба
+        # `Created.file` меафтад ва дар тозакунӣ нест карда мешавад.
+        $patch["logo"] = New-PublicImage "smoke4-logo-$MarkerSlug.png"
+        Info "логотипи сайт гузошта шуд (блокери publish: logo_required)"
     }
     if ($patch.Count -gt 0) {
         $patch["expected_version"] = $settings.row_version
@@ -762,6 +794,57 @@ function Initialize-PublicSite {
 function Initialize-Homepage {
     $page = Get-Manage "/public-site/homepage/"
     if ("$($page.status)" -eq "published") { return }
+
+    # *** ЧАРО ИН ҶО БАХШ СОХТА МЕШАВАД ***
+    #
+    # `landing_services` барои publish ақаллан ЯК бахши ФАЪОЛ талаб мекунад
+    # (`enabled_section_required`). Дар пойгоҳи КОРӢ homepage одатан аллакай
+    # бахш дорад, бинобар ин скрипт бе ин блок мегузашт — ва маҳз ҳамин ӯро ба
+    # ҳолати МАВҶУДА вобаста мекард. Дар stack-и ТОЗА (`production-smoke` дар
+    # CI) `seed_foundation --demo` саҳифаро БЕ ягон бахш месозад ва publish
+    # 422 медиҳад. Скрипт бояд ҳолати лозимиро ХУДАШ созад, на фарз кунад.
+    #
+    # `hero_or_title_required` бо худи `title`-и саҳифа қонеъ мешавад (seed
+    # номи ширкатро мегузорад), бинобар ин навъи бахш аҳамияти ҳалкунанда
+    # надорад; `hero` интихоб мешавад, зеро `single_hero_required` танҳо
+    # БЕШТАР аз якро манъ мекунад.
+    $sections = Get-Manage "/public-site/homepage/sections/"
+    $rows = @($sections.results)
+    $enabled = @($rows | Where-Object { $_.is_enabled })
+    if ($enabled.Count -eq 0) {
+        $disabled = @($rows | Where-Object { -not $_.is_enabled }) | Select-Object -First 1
+        if ($null -ne $disabled) {
+            [void](Set-Manage "PATCH" "/public-site/homepage/sections/$($disabled.id)/" `
+                    @{ is_enabled = $true; expected_version = $disabled.row_version } `
+                    "фаъол кардани бахши homepage")
+            $script:Owned.homepageSection = "$($disabled.id)"
+            $script:Owned.homepageSectionWasEnabled = $false
+            Info "бахши мавҷудаи homepage фаъол карда шуд ($($disabled.section_type))"
+        } else {
+            # Тарҷума ҲАТМИСТ: `translation_required:<type>` барои ҳар бахши
+            # фаъол ва `hero_title_required` махсус барои `hero` талаб карда
+            # мешаванд, бинобар ин ҳар се локал бо сарлавҳаи маънодор пур
+            # мешавад (локали пешфарзи tenant метавонад ҳар кадоме бошад).
+            $translations = @()
+            foreach ($locale in $Locales) {
+                $translations += @{
+                    locale = $locale
+                    title  = Get-LocaleText $locale `
+                        "Хуш омадед" "Добро пожаловать" "Welcome"
+                }
+            }
+            $created = Set-Manage "POST" "/public-site/homepage/sections/" @{
+                section_type = "hero"
+                is_enabled   = $true
+                translations = $translations
+            } "сохтани бахши hero-и homepage"
+            $script:Created.homepageSection = @($script:Created.homepageSection) + @("$($created.id)")
+            Info "бахши hero-и homepage сохта шуд (блокери publish: enabled_section_required)"
+        }
+        # `row_version`-и саҳифа пас аз тағйири бахш кӯҳна шуда метавонад.
+        $page = Get-Manage "/public-site/homepage/"
+    }
+
     [void](Set-Manage "POST" "/public-site/homepage/publish/" `
             @{ expected_version = $page.row_version } "publish-и homepage")
     $script:Owned.homepage = $true
@@ -1164,6 +1247,17 @@ function Restore-SiteSettings {
     if ("$($current.json.subdomain)" -ne "$($script:SiteSnapshot.subdomain)") {
         $patch["subdomain"] = "$($script:SiteSnapshot.subdomain)"
     }
+    # Тамос ва логотип низ ба ҳолати пешина бармегарданд — вагарна скрипт
+    # изи худро дар танзимоти tenant мемонд.
+    foreach ($field in @("contact_phone", "contact_email")) {
+        if ("$($current.json.$field)" -ne "$($script:SiteSnapshot.$field)") {
+            $patch[$field] = "$($script:SiteSnapshot.$field)"
+        }
+    }
+    $currentLogoId = if ($null -ne $current.json.logo) { "$($current.json.logo.id)" } else { "" }
+    if ($currentLogoId -ne "$($script:SiteSnapshot.logo_id)") {
+        $patch["logo"] = if ("$($script:SiteSnapshot.logo_id)") { "$($script:SiteSnapshot.logo_id)" } else { $null }
+    }
     if ($patch.Count -gt 0) {
         $patch["expected_version"] = $current.json.row_version
         $applied = Invoke-Manage "PATCH" "/public-site/settings/" $patch
@@ -1329,12 +1423,44 @@ function Invoke-SmokeCleanup {
     if ($script:Owned.project) {
         Clear-PublicProfile "лоиҳа $($script:Owned.project)" "/projects/$($script:Owned.project)/public-profile/"
     }
+    # Бахши homepage ПЕШ аз файлҳо тоза мешавад: агар бахш ба тасвир ишора
+    # кунад, DELETE-и файл то он вақт манъ мешуд.
+    foreach ($sectionId in @($script:Created.homepageSection)) {
+        Remove-SmokeObject "бахши homepage $sectionId" "/public-site/homepage/sections/$sectionId/"
+    }
+    if ($script:Owned.homepageSection -and -not $script:Owned.homepageSectionWasEnabled) {
+        $section = Invoke-Manage "GET" "/public-site/homepage/sections/$($script:Owned.homepageSection)/"
+        if ($section.status -eq 200) {
+            $reverted = Invoke-Manage "PATCH" "/public-site/homepage/sections/$($script:Owned.homepageSection)/" `
+                @{ is_enabled = $false; expected_version = $section.json.row_version }
+            if ($reverted.status -eq 200) {
+                Write-CleanupOk "бахши homepage ба ҳолати ғайрифаъоли пешина баргардонида шуд"
+            } else {
+                Write-CleanupFail "бахши homepage баргардонида нашуд (HTTP $($reverted.status))"
+            }
+        }
+    }
     foreach ($fileId in @($script:Created.file)) {
         $deleted = Invoke-Manage "DELETE" "/files/$fileId/"
         if ($deleted.status -in @(200, 202, 204, 404)) {
             Write-CleanupOk "файли $fileId нест карда шуд (HTTP $($deleted.status))"
         } else {
             Write-CleanupFail "файли ${fileId}: DELETE нашуд (HTTP $($deleted.status))"
+        }
+    }
+    # Homepage-ро ҳамин run нашр кард -> ҳамин run онро бармегардонад.
+    # Пештар `Owned.homepage` гузошта мешуд, вале ҳеҷ ҷо истифода намешуд —
+    # скрипт homepage-и tenant-ро нашршуда мемонд.
+    if ($script:Owned.homepage) {
+        $fresh = Invoke-Manage "GET" "/public-site/homepage/"
+        if ($fresh.status -eq 200 -and "$($fresh.json.status)" -eq "published") {
+            $undone = Invoke-Manage "POST" "/public-site/homepage/unpublish/" `
+                @{ expected_version = $fresh.json.row_version }
+            if ($undone.status -ge 200 -and $undone.status -lt 300) {
+                Write-CleanupOk "homepage ба ҳолати пешинаи нанашр баргардонида шуд"
+            } else {
+                Write-CleanupFail "unpublish-и homepage нашуд (HTTP $($undone.status))"
+            }
         }
     }
     Restore-SiteSettings
