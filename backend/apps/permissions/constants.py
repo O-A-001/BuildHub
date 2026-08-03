@@ -451,6 +451,60 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Амалиёти оммавии гурӯҳӣ бо квартираҳо",
     ),
+    # --- Phase 5: идоракунии сохтмон ---------------------------------------
+    # Ҳафт иҷозат, ки тамоми модулро мепӯшонанд. Ҷудокунӣ аз рӯи ХАТАР аст,
+    # на аз рӯи домен: як фаъолияти сохтмон даҳҳо ҷадвал мезанад, вале
+    # хатари воқеӣ дар «кӣ метавонад нақша иваз кунад» ва «кӣ метавонад
+    # тасдиқ кунад» аст.
+    (
+        "construction.view",
+        "construction",
+        "view",
+        "low",
+        "Дидани маълумоти сохтмон",
+    ),
+    (
+        "construction.manage",
+        "construction",
+        "manage",
+        "medium",
+        "Идоракунии кор, ҳисобот ва нуқсҳои сохтмон",
+    ),
+    (
+        "construction.plan",
+        "construction",
+        "plan",
+        "high",
+        "Тағйири WBS, ҷадвал ва вобастагиҳо",
+    ),
+    (
+        "construction.assign",
+        "construction",
+        "assign",
+        "medium",
+        "Таъини масъул ва иҷрокунандагон",
+    ),
+    (
+        "construction.approve",
+        "construction",
+        "approve",
+        "high",
+        "Тасдиқи ҳисобот, пешрафт, санҷиш ва ҳуҷҷат",
+    ),
+    (
+        "construction.archive",
+        "construction",
+        "archive",
+        "high",
+        "Бойгонии объектҳои сохтмон",
+    ),
+    (
+        "construction.template_manage",
+        "construction",
+        "template_manage",
+        "high",
+        "Идоракунии шаблонҳои WBS ва санҷиш",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -825,6 +879,35 @@ _PUBLIC_UNITS_FULL = [
 _MANAGER = _merge(_MANAGER, _PUBLIC_UNITS_FULL)
 _BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _PUBLIC_UNITS_VIEW)
 
+# --- Phase 5: идоракунии сохтмон ---
+# Зинанизом: VIEW -> WORK -> PLAN -> FULL. Ин ҷо се сатҳи МАЪНОДОР ҳаст,
+# на танҳо «хондан/навиштан»:
+#   * VIEW  — ҳар корманди сохтмон бояд нақша ва ҳолатро бинад;
+#   * WORK  — прораб/муҳандис кор мекунад: вазифа, ҳисоботи рӯзона, нуқс;
+#   * PLAN  — сарпараст нақша ва ҷадвалро иваз мекунад;
+#   * FULL  — тасдиқ, бойгонӣ ва шаблон — амалҳои бебозгашт.
+_CONSTRUCTION_VIEW = ["construction.view"]
+_CONSTRUCTION_WORK = [*_CONSTRUCTION_VIEW, "construction.manage", "construction.assign"]
+_CONSTRUCTION_PLAN = [*_CONSTRUCTION_WORK, "construction.plan"]
+_CONSTRUCTION_FULL = [
+    *_CONSTRUCTION_PLAN,
+    "construction.approve",
+    "construction.archive",
+    "construction.template_manage",
+]
+
+# Роҳбарият ҳама чизро мегирад; сардори филиал ва мудири лоиҳа нақшаро идора
+# мекунанд, вале тасдиқ ва бойгонӣ ба онҳо дода намешавад — маҳз ҳамин ҷудоӣ
+# «худам кор кардам, худам қабул кардам»-ро манъ мекунад.
+_MANAGER = _merge(_MANAGER, _CONSTRUCTION_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _CONSTRUCTION_PLAN)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _CONSTRUCTION_PLAN)
+# Муҳандис ва прораб кор мекунанд; пудратчӣ танҳо мебинад.
+_ENGINEERING = _merge(_EMPLOYEE, _CONSTRUCTION_WORK)
+_CONTRACTOR = _merge(_CONTRACTOR, _CONSTRUCTION_VIEW)
+# Назоратчии ҳуҷҷат ҳуҷҷатҳои сохтмонро идора мекунад.
+_DOCUMENT_CONTROL = _merge(_SALES, _CONSTRUCTION_VIEW)
+
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
@@ -834,14 +917,14 @@ ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "sales_manager": ("Sales Manager", _SALES_MANAGER),
     "sales_agent": ("Sales Agent", _SALES_AGENT),
     "project_manager": ("Project Manager", _BRANCH_MANAGER),
-    "engineer": ("Engineer", _EMPLOYEE),
-    "foreman": ("Foreman", _EMPLOYEE),
+    "engineer": ("Engineer", _ENGINEERING),
+    "foreman": ("Foreman", _ENGINEERING),
     "accountant": ("Accountant", _ACCOUNTING),
     "cashier": ("Cashier", _ACCOUNTING),
     "procurement_manager": ("Procurement Manager", _SALES),
     "warehouse_manager": ("Warehouse Manager", _SALES),
     "hr_manager": ("HR Manager", _BRANCH_MANAGER),
-    "document_controller": ("Document Controller", _SALES),
+    "document_controller": ("Document Controller", _DOCUMENT_CONTROL),
     "support_manager": ("Support Manager", _SALES),
     "employee": ("Employee", _EMPLOYEE),
     "contractor": ("Contractor", _CONTRACTOR),
