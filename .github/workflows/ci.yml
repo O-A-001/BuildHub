@@ -146,6 +146,20 @@ jobs:
           fi
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
+      - name: OpenAPI drift gate — committed schema must match the code
+        # *** ЧАРО ИН ГЕЙТ ***
+        # Қадами боло schema-ро дар runner аз нав месозад, вале то Phase 5 бо
+        # нусхаи commit-шуда МУҚОИСА намекард. Натиҷа: `backend/openapi.yaml`
+        # аз 2026-08-03 (Phase 4) монда буд ва СИФР endpoint-и construction
+        # дошт, дар ҳоле ки коди воқеӣ 155-то дошт — ва CI сабз буд. Ҳар кас,
+        # ки schema-и commit-шударо мехонд (frontend, ҳамгироии беруна),
+        # тасвири бардурӯғ мегирифт. Акнун drift = сурх. Fix: schema-ро аз нав
+        # генератсия карда commit кун. `|| true` ё warning-only ҚАСДАН нест.
+        run: |
+          git diff --exit-code -- openapi.yaml || {
+            echo "::error::backend/openapi.yaml аз коди воқеӣ фарқ дорад — 'python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local'-ро иҷро карда, натиҷаро commit кунед"
+            exit 1
+          }
       - name: Production dependency audit (fail on any known CVE)
         # Runtime deps must be clean, matching the frontend's blocking gate.
         run: |
