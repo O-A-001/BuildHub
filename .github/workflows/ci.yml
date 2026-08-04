@@ -439,12 +439,13 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-slow-ci.json
         run: npx playwright test --grep "@slow-ci" --reporter=line,json
       - name: Verify Playwright results (@slow-ci)
-        # 16 тести tag-дор: 13 дар `e2e/crm` + 3 дар `e2e/apartments`
-        # (`npx playwright test --grep "@slow-ci" --list`, 2026-08-02 —
-        # шумораи `e2e/crm` аз Phase 4.4 тағйир НАЁФТААСТ, 13 буд ва мондааст).
+        # 17 тести tag-дор: 13 дар `e2e/crm` + 3 дар `e2e/apartments` + 1 дар
+        # `e2e/construction` (`stale-version.spec.ts` — race-и optimistic
+        # concurrency зери `E2E_CPU_THROTTLE`). Phase 5: 16 -> 17.
+        # Шумораи `e2e/crm` аз Phase 4.4 тағйир НАЁФТААСТ, 13 буд ва мондааст.
         # Кам шудани шумор = tag ё grep вайрон шудааст.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 16 --min-crm 13 --max-flaky 0
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 17 --min-crm 13 --max-flaky 0
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
