@@ -197,8 +197,24 @@ def _notes(event: str, recipient=None):
 
 @pytest.fixture
 def now() -> dt.datetime:
-    """Лаҳзаи собит — ҳамаи муқоисаҳои сана аз ҳамин ҷо мераванд."""
-    return timezone.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    """Лаҳзаи собит — ҳамаи муқоисаҳои сана аз ҳамин ҷо мераванд.
+
+    *** ЧАРО НИМРӮЗИ МАҲАЛЛӢ, НА 10:00 UTC ***
+
+    Нусхаи пешина ``timezone.now().replace(hour=10)`` соатро дар UTC мегузошт.
+    Дар тирезаи 19:00–00:00 UTC (пас аз нимашаби Душанбе, UTC+5) рӯзи UTC ва
+    рӯзи маҳаллӣ аз ҳам фарқ мекунанд: ``localdate(now)`` он гоҳ РӮЗИ ДИРӮЗАи
+    маҳаллиро медод, дар ҳоле ки сатрҳои воқеан сохташуда (``created_at``)
+    дар рӯзи нави маҳаллӣ меафтоданд. Чор тест маҳз дар CI-и соати 20:01 UTC
+    афтод ва маҳаллӣ (рӯзона) ҳеҷ гоҳ такрор намешуд.
+
+    Нимрӯзи МАҲАЛЛӢ ҳарду хосиятро кафолат медиҳад: (1) ``localdate(now)`` =
+    рӯзи маҳаллии воқеӣ дар ҲАР соати иҷро; (2) ``day_start(now + 1 рӯз)``
+    ҳамеша дар оянда аст, пас дафтари dedup сатрҳои имрӯз сохташударо ба
+    «фардо» намебарад.
+    """
+    local_now = timezone.localtime(timezone.now())
+    return local_now.replace(hour=12, minute=0, second=0, microsecond=0)
 
 
 @pytest.fixture
@@ -688,6 +704,38 @@ def test_missing_daily_report_is_marked_and_notified(daily, now):
     assert event.new_values["missing_date"] == yesterday.isoformat()
     note = _notes(tasks.NOTIFY_DAILY_REPORT_MISSING, side["user"]).get()
     assert note.data["missing_date"] == yesterday.isoformat()
+
+
+def test_missing_daily_report_follows_the_simulated_midnight_boundary(daily):
+    """Қарордоди ``now`` бояд ПУРРА бошад — ҳатто дар марзи нимашаб.
+
+    *** ЧАРО ИН ТЕСТ ВУҶУД ДОРАД (назорати мусбат) ***
+
+    CI run 30939681609 соати 20:01 UTC (01:01-и Душанбе) давид ва чор тести
+    ин файл афтод: ``cal.today(spec)`` вақти ВОҚЕИРО мегирифт, дар ҳоле ки
+    ``server_today`` аз ``moment`` меомад — ду «имрӯз»-и гуногун дар як иҷро.
+    Иҷроҳои рӯзонаи маҳаллӣ инро ҳеҷ гоҳ намедиданд.
+
+    Ин тест марзро СИМУЛЯТСИЯ мекунад: ``now`` қасдан 20:30 UTC аст, ки дар
+    Душанбе 01:30-и рӯзи НАВ аст. «Дирӯз»-и дуруст рӯзи маҳаллии пешин аст.
+    Бе ислоҳи ``cal.today(spec, moment)`` натиҷа ба вақти воқеии иҷро вобаста
+    мешуд ва ин assert-ҳо маҳз бо ҳамон нокомии CI меафтоданд.
+    """
+    side = daily["a"]
+    # 20:30 UTC = 01:30-и фардои маҳаллӣ (Asia/Dushanbe, UTC+5).
+    utc_evening = timezone.now().replace(hour=20, minute=30, second=0, microsecond=0)
+    simulated = utc_evening + dt.timedelta(days=3)
+    local_today = timezone.localdate(simulated)
+    assert local_today == (
+        simulated.date() + dt.timedelta(days=1)
+    ), "пешфарзи тест: 20:30 UTC бояд дар минтақаи маҳаллӣ рӯзи нав бошад"
+    yesterday = local_today - dt.timedelta(days=1)
+
+    result = tasks.find_missing_daily_reports(now=simulated)
+
+    assert result["missing_days"] == 2
+    event = _events(tasks.AUDIT_DAILY_REPORT_MISSING, side["company"]).get()
+    assert event.new_values["missing_date"] == yesterday.isoformat()
 
 
 def test_missing_daily_report_detection_is_idempotent(daily, now):

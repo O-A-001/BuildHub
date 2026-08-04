@@ -24,7 +24,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -291,6 +291,15 @@ def duration_from_dates(spec: CalendarSpec, start: date | None, end: date | None
     return working_days_between(spec, start, end)
 
 
-def today(spec: CalendarSpec) -> date:
-    """«Имрӯз» аз нигоҳи объекти сохтмон, на аз нигоҳи сервер."""
-    return timezone.localtime(timezone.now(), spec.tzinfo).date()
+def today(spec: CalendarSpec, moment: datetime | None = None) -> date:
+    """«Имрӯз» аз нигоҳи объекти сохтмон, на аз нигоҳи сервер.
+
+    ``moment`` қарордоди ``now``-и task-ҳоро пурра мекунад: агар даъваткунанда
+    лаҳзаи симулятсияшуда дошта бошад (тест, backfill-и дастӣ), «имрӯз» БОЯД
+    аз ҳамон лаҳза ҳисоб шавад. Пештар ин функсия ҳамеша ``timezone.now()``-и
+    воқеиро мегирифт ва ``find_missing_daily_reports`` дар дохили як иҷро ду
+    «имрӯз»-и гуногун дошт: ``server_today`` аз ``moment`` ва ``local_today``
+    аз вақти воқеӣ. Фарқ танҳо дар тирезаи 19:00–00:00 UTC (нимашаби Душанбе)
+    зоҳир мешуд — CI маҳз дар ҳамон тиреза афтод, иҷроҳои маҳаллӣ не.
+    """
+    return timezone.localtime(moment or timezone.now(), spec.tzinfo).date()

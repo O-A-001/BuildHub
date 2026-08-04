@@ -1185,7 +1185,10 @@ def find_missing_daily_reports(
 
         def handle(row: Any) -> int | None:
             spec = cal.resolve_calendar(company, row.project)
-            local_today = cal.today(spec)
+            # `moment` ҳатмист: бе он «имрӯз»-и тақвим аз вақти ВОҚЕӢ мерафт
+            # ва бо `server_today`-и аз `moment` ҳисобшуда носозгор мешуд
+            # (ниг. docstring-и `services_calendar.today`).
+            local_today = cal.today(spec, moment)
             sent = 0
             found = 0
             for offset in range(1, lookback + 1):
