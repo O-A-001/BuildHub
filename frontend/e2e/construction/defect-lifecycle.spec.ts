@@ -28,10 +28,17 @@ test.describe("construction defect lifecycle", () => {
     const assigned = await constructionApi.assignDefect(defect, userId);
     expect(assigned.status).toBe("assigned");
 
-    const resolved = await constructionApi.resolveDefect(assigned);
+    // `resolve` танҳо аз `in_progress`/`ready_for_review` иҷозат дода мешавад,
+    // бинобар ин нуқс аввал ба кор гирифта мешавад (`assigned -> in_progress`).
+    const inProgress = await constructionApi.startDefect(assigned);
+    expect(inProgress.status).toBe("in_progress");
+
+    const resolved = await constructionApi.resolveDefect(inProgress);
     expect(resolved.status).toBe("resolved");
 
-    const verified = await constructionApi.verifyDefect(resolved, true);
+    // Қабулро шахси ДИГАР мегузаронад: ҳалкунанда нуқсро худаш тасдиқ карда
+    // наметавонад (ҷудоии вазифа дар `services_defect.verify_defect`).
+    const verified = await constructionApi.verifyDefectAsApprover(resolved, true);
     expect(verified.status).toBe("verified");
 
     // Саҳифаи тафсилоти нуқс рамзи ВОҚЕИИ чопшавандаро нишон медиҳад.

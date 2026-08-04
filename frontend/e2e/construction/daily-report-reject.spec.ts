@@ -1,6 +1,12 @@
-// §29 — ҳисоботи рӯзона: пешниҳод -> рад -> бозкушоӣ.
+// §29 — ҳисоботи рӯзона: пешниҳод -> рад -> супоридани дубора -> бозкушоӣ.
 //
-// Рад ва бозкушоӣ ҳар ду сабаби ҲАТМӢ доранд (санҷиш дар `services_daily`).
+// Матритсаи `services_daily.ALLOWED_TRANSITIONS`:
+//   submitted -> rejected     (рад, сабаб ҲАТМӢ)
+//   rejected  -> submitted    (супоридани дубора баъди ислоҳ)
+//   submitted -> reopened     (бозкушоӣ, сабаб ва иҷозати `approve` ҲАТМӢ)
+// `reopen` ТАНҲО аз `submitted`/`approved` иҷозат дода мешавад — на аз
+// `rejected` (ки аллакай таҳриршаванда аст). Бинобар ин барои санҷиши
+// бозкушоӣ ҳисобот аввал дубора супорида мешавад.
 
 import { expect, test } from "../support/construction";
 
@@ -15,9 +21,13 @@ test.describe("construction daily report reject/reopen", () => {
     const rejected = await constructionApi.rejectDailyReport(submitted);
     expect(rejected.status).toBe("rejected");
 
-    const reopened = await constructionApi.reopenDailyReport(rejected);
-    // Баъди бозкушоӣ ҳисобот боз таҳриршаванда мешавад (draft/rejected -> draft).
-    expect(["draft", "rejected"]).toContain(reopened.status);
-    expect(reopened.row_version).toBeGreaterThan(rejected.row_version);
+    // Ҳисоботи радшуда боз таҳриршаванда аст ва дубора супорида мешавад.
+    const resubmitted = await constructionApi.submitDailyReport(rejected);
+    expect(resubmitted.status).toBe("submitted");
+
+    // Бозкушоӣ ҳисоботро ба ҳолати таҳриршавандаи `reopened` бармегардонад.
+    const reopened = await constructionApi.reopenDailyReport(resubmitted);
+    expect(reopened.status).toBe("reopened");
+    expect(reopened.row_version).toBeGreaterThan(resubmitted.row_version);
   });
 });

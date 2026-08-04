@@ -13,9 +13,13 @@ test.describe("construction defect reopen", () => {
 
     const defect = await constructionApi.createDefect(projectId, location.id);
     const assigned = await constructionApi.assignDefect(defect, userId);
-    const resolved = await constructionApi.resolveDefect(assigned);
+    // `resolve` танҳо аз `in_progress`/`ready_for_review` иҷозат дода мешавад.
+    const inProgress = await constructionApi.startDefect(assigned);
+    const resolved = await constructionApi.resolveDefect(inProgress);
 
-    const failed = await constructionApi.verifyDefect(resolved, false);
+    // Қабулро шахси ДИГАР мегузаронад; кӯшиши НОМУВАФФАҚ нуқсро ба `reopened`
+    // бармегардонад (ниг. `services_defect.verify_defect`).
+    const failed = await constructionApi.verifyDefectAsApprover(resolved, false);
     expect(failed.status).toBe("reopened");
     expect(failed.row_version).toBeGreaterThan(resolved.row_version);
   });

@@ -25,7 +25,9 @@ test.describe("construction daily report", () => {
     expect(submitted.status).toBe("submitted");
     expect(submitted.row_version).toBeGreaterThan(report.row_version);
 
-    const approved = await constructionApi.approveDailyReport(submitted);
+    // Тасдиқ бояд аз корбари ДИГАР равад: муаллиф ҳисоботи худро тасдиқ карда
+    // наметавонад (ҷудоии вазифа дар `services_daily`).
+    const approved = await constructionApi.approveDailyReportAsApprover(submitted);
     expect(approved.status).toBe("approved");
 
     await gotoConstruction(authedPage, CONSTRUCTION_ROUTES.dailyReports);

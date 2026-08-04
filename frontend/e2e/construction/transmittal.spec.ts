@@ -10,7 +10,10 @@ test.describe("construction transmittal", () => {
     constructionApi,
   }) => {
     const projectId = await constructionApi.projectId();
-    const userId = await constructionApi.firstMemberUserId();
+    // Ҳамон корбар ҳам тасдиқкунандаи ревизия ва ҳам гирандаи transmittal аст;
+    // тасдиқкунанда бояд корбари ҶОРӢ бошад, вагарна `approve/` «шумо
+    // тасдиқкунанда нестед» медиҳад.
+    const userId = await constructionApi.currentUserId();
 
     // Ҳуҷҷати ба гардиш баровардашуда — пешшарти transmittal.
     const document = await constructionApi.createDocument(projectId);

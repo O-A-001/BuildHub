@@ -29,15 +29,18 @@ BuildHub — smoke-и Phase 5 (Идоракунии сохтмон) бар зи�
 дорад. Ҳамаи объектҳое, ки ҳолати терминалӣ доранд, ба бойгонӣ бурда мешаванд:
 
     лоиҳа        -> archive (реша; тамоми зеробъектҳо бо он ғайрифаъол мешаванд)
-    вазифа       -> archive
-    санҷиш       -> archive
-    нуқс         -> archive
+    вазифа       -> archive (archived_at; аз рӯйхати фаъол мебарояд)
+    санҷиш       -> cancel  (archive НАДОРАД; терминали он ҳолати ниҳоии
+                             cancelled/passed/failed/conditional аст)
+    нуқс         -> status=cancelled -> archive (archive ТАНҲО пас аз баста
+                             шудан; ниг. `archive_defect`)
     ҳуҷҷат       -> archive
     WBS/локатсия -> бо archive-и лоиҳа аз рӯйхати фаъол мебароянд
 
 Дар охири тозакунӣ санҷиши боқимонда меравад: ҷустуҷӯи маркер дар ҳар рӯйхати
-идоракунӣ бояд 0 объекти ФАЪОЛ (нонанашр/нобойгонӣ) диҳад — вагарна exit
-ғайрисифр.
+идоракунӣ бояд 0 объекти ФАЪОЛ диҳад. task/нуқс/ҳуҷҷат рӯйхаташон archived_at-ро
+филтр мекунанд, пас ҳар сатри боқимонда фаъол аст; санҷиш archived_at надорад,
+бинобар ин сатри бо ҳолати НИҲОӢ боқимонда фаъол ҳисоб намешавад.
 
 *** ИСТИСНОИ ҲУҶҶАТНОКШУДА: ҳисоботи рӯзона ва эълони пешрафт ***
 `DailySiteReport` ва `ProgressUpdate` сабтҳои append-only (аудитмонанд)-анд:
@@ -619,6 +622,96 @@ function Clear-ConObject {
     Write-CleanupFail "${Label}: archive нашуд (HTTP $($act.status) code=$(Get-ErrorCode $act))"
 }
 
+<#
+Санҷиш ARCHIVE НАДОРАД — терминали он ``cancel`` аст.
+
+Модели Inspection майдони ``archived_at`` надорад; ҳаёти он тавассути
+``status`` меравад ва ҳолатҳои ниҳоӣ (passed/failed/conditional/cancelled) дар
+``FINAL_STATUSES`` ҷамъанд (ниг. `models_inspection.py`). Барои санҷиши
+маркердор роҳи ягонаи «бастан» ``POST cancel/`` аст: draft -> cancelled
+(``reason`` ҲАТМист, ниг. `cancel_inspection` дар `services_inspection.py`).
+IDEMPOTENT: 404 ё ҳолати ниҳоӣ = аллакай баста.
+#>
+$InspectionFinalStatuses = @("passed", "failed", "conditional", "cancelled")
+function Clear-Inspection {
+    param([string]$Id)
+    if (-not $Id) { return }
+    $endpoint = "/construction/inspections/$Id/"
+    $row = Invoke-Manage "GET" $endpoint
+    if ($row.status -eq 404) { Write-CleanupOk "санҷиш аллакай нест (404)"; return }
+    if ($row.status -ne 200) {
+        Write-CleanupFail "санҷиш ${Id}: хондан нашуд (HTTP $($row.status) code=$(Get-ErrorCode $row))"
+        return
+    }
+    if ($InspectionFinalStatuses -contains "$($row.json.status)") {
+        Write-CleanupOk "санҷиш аллакай дар ҳолати ниҳоӣ аст ($($row.json.status))"
+        return
+    }
+    $act = Invoke-Manage "POST" "${endpoint}cancel/" @{ expected_version = $row.json.row_version; reason = "phase5 smoke cleanup" }
+    if ($act.status -ge 200 -and $act.status -lt 300) {
+        Write-CleanupOk "санҷиш бекор карда шуд (cancelled)"
+        return
+    }
+    $again = Invoke-Manage "GET" $endpoint
+    if ($again.status -eq 404 -or ($again.status -eq 200 -and $InspectionFinalStatuses -contains "$($again.json.status)")) {
+        Write-CleanupOk "санҷиш бекор карда шуд (амал такрорӣ буд: HTTP $($act.status))"
+        return
+    }
+    Write-CleanupFail "санҷиш ${Id}: cancel нашуд (HTTP $($act.status) code=$(Get-ErrorCode $act))"
+}
+
+<#
+Нуқс: archive ТАНҲО пас аз баста шудан.
+
+``archive_defect`` (дар `services_defect.py`) талаб мекунад, ки ҳолати нуқс дар
+``CLOSED_STATUSES`` = {verified, rejected, cancelled} бошад — вагарна
+``DefectVerificationRequired`` (422). Нуқси смоук дар ``open`` таваллуд мешавад,
+пас тозакунӣ аввал онро аз рӯи матритса ба ``cancelled`` мебарад (open ->
+cancelled иҷозат аст; ``reason`` ва иҷозати ``construction.approve`` ҲАТМист)
+ва баъд archive мекунад. ``archive`` майдони ``archived_at``-ро мегузорад ва
+объект аз рӯйхати фаъол (list ``archived_at__isnull=True``-ро филтр мекунад)
+мебарояд. IDEMPOTENT: 404 ё ``archived_at`` гузошташуда = аллакай баста.
+#>
+function Clear-Defect {
+    param([string]$Id)
+    if (-not $Id) { return }
+    $endpoint = "/construction/defects/$Id/"
+    $row = Invoke-Manage "GET" $endpoint
+    if ($row.status -eq 404) { Write-CleanupOk "нуқс аллакай нест (404)"; return }
+    if ($row.status -ne 200) {
+        Write-CleanupFail "нуқс ${Id}: хондан нашуд (HTTP $($row.status) code=$(Get-ErrorCode $row))"
+        return
+    }
+    if ($row.json.archived_at) {
+        Write-CleanupOk "нуқс аллакай бойгонӣ шудааст"
+        return
+    }
+    $closed = @("verified", "rejected", "cancelled")
+    $version = $row.json.row_version
+    if ($closed -notcontains "$($row.json.status)") {
+        # Ба ҳолати баста мебарем (open/assigned/... -> cancelled).
+        $cancel = Invoke-Manage "POST" "${endpoint}status/" @{
+            to_status = "cancelled"; reason = "phase5 smoke cleanup"; expected_version = $version
+        }
+        if ($cancel.status -lt 200 -or $cancel.status -ge 300) {
+            Write-CleanupFail "нуқс ${Id}: гузариш ба cancelled нашуд (HTTP $($cancel.status) code=$(Get-ErrorCode $cancel))"
+            return
+        }
+        $version = $cancel.json.row_version
+    }
+    $act = Invoke-Manage "POST" "${endpoint}archive/" @{ expected_version = $version; reason = "phase5 smoke cleanup" }
+    if ($act.status -ge 200 -and $act.status -lt 300) {
+        Write-CleanupOk "нуқс бойгонӣ шуд"
+        return
+    }
+    $again = Invoke-Manage "GET" $endpoint
+    if ($again.status -eq 404 -or ($again.status -eq 200 -and $again.json.archived_at)) {
+        Write-CleanupOk "нуқс бойгонӣ шуд (амал такрорӣ буд: HTTP $($act.status))"
+        return
+    }
+    Write-CleanupFail "нуқс ${Id}: archive нашуд (HTTP $($act.status) code=$(Get-ErrorCode $act))"
+}
+
 <# Лоиҳаро бойгонӣ мекунад (реша; охирин амал). #>
 function Clear-Project {
     if (-not $script:Created.project) { return }
@@ -667,12 +760,16 @@ function Test-SmokeResidue {
         $residue += "рӯйхати лоиҳаҳо ҷавоби ғайричашмдошт дод (HTTP $($projects.status))"
     }
 
-    # --- доменҳои дорои archive: ҷустуҷӯи маркер -> ягон фаъол намонад ---
+    # --- доменҳо: ҷустуҷӯи маркер -> ягон фаъол намонад ---
+    # task/defect/document: рӯйхат ``archived_at``-ро филтр мекунад, пас ҳар
+    # сатри боқимонда = фаъол. inspection: ``archived_at`` НАДОРАД — терминал
+    # тавассути ``status`` (FINAL_STATUSES) аст, бинобар ин сатри бо ҳолати
+    # ниҳоӣ боқимонда ҳисоб намешавад.
     $domains = @(
-        @{ label = "вазифа";  path = "/construction/tasks/?search=$RunMarker&page_size=100" },
-        @{ label = "санҷиш";  path = "/construction/inspections/?search=$RunMarker&page_size=100" },
-        @{ label = "нуқс";    path = "/construction/defects/?search=$RunMarker&page_size=100" },
-        @{ label = "ҳуҷҷат";  path = "/construction/documents/?search=$RunMarker&page_size=100" }
+        @{ label = "вазифа";  path = "/construction/tasks/?search=$RunMarker&page_size=100";       ok = @() },
+        @{ label = "санҷиш";  path = "/construction/inspections/?search=$RunMarker&page_size=100"; ok = $InspectionFinalStatuses },
+        @{ label = "нуқс";    path = "/construction/defects/?search=$RunMarker&page_size=100";      ok = @() },
+        @{ label = "ҳуҷҷат";  path = "/construction/documents/?search=$RunMarker&page_size=100";    ok = @() }
     )
     foreach ($domain in $domains) {
         $list = Invoke-Manage "GET" $domain.path
@@ -681,7 +778,7 @@ function Test-SmokeResidue {
             continue
         }
         foreach ($row in @($list.json.results)) {
-            if ("$($row.status)" -ne "archived") {
+            if ($domain.ok -notcontains "$($row.status)") {
                 $residue += "$($domain.label) фаъол монд: id=$($row.id) status=$($row.status)"
             }
         }
@@ -728,8 +825,8 @@ function Invoke-SmokeCleanup {
     # Тартиб: зеробъектҳо ПЕШ, лоиҳа ОХИР (то archive-и лоиҳа хондани
     # зеробъектҳоро дар GET манъ накунад).
     Clear-ConObject "вазифа $($script:Created.task)" "/construction/tasks" $script:Created.task
-    Clear-ConObject "санҷиш $($script:Created.inspection)" "/construction/inspections" $script:Created.inspection
-    Clear-ConObject "нуқс $($script:Created.defect)" "/construction/defects" $script:Created.defect
+    Clear-Inspection $script:Created.inspection
+    Clear-Defect $script:Created.defect
     Clear-ConObject "ҳуҷҷат $($script:Created.document)" "/construction/documents" $script:Created.document
     Clear-Project
 
@@ -1192,12 +1289,20 @@ if ($anon.status -in @(401, 403)) {
 } else {
     Fail "construction бе токен -> HTTP $($anon.status) (интизор 401/403)"
 }
-# 2) Токени ПЕШ аз select-company (бе scope-и ширкат) -> рад.
-$unscoped = Invoke-Api -Method "GET" -Url "$Con/tasks/" -Headers @{ Authorization = "Bearer $($script:LoginAccess)" }
-if ($unscoped.status -in @(401, 403)) {
+# 2) Токени ПЕШ аз select-company (бе даъвои company_id).
+#    `resolve_request_tenant` (дар `apps/common/tenancy.py`) чор манбаъ дорад ва
+#    манбаи №4 «узвияти ЯГОНАИ фаъол»-ро ҳамчун қулайӣ ҳал мекунад: корбари
+#    demo-owner маҳз як ширкат дорад, бинобар ин токени бе scope ба ҲАМОН
+#    ширкат ҳал мешавад — на рад, вале ҳам НЕ escalation. Пас интизор:
+#    HTTP 200 бо ҲАМОН доираи tenant (натиҷа бо токени scoped мувофиқ).
+$unscoped = Invoke-Api -Method "GET" -Url "$Con/tasks/?search=$RunMarker" -Headers @{ Authorization = "Bearer $($script:LoginAccess)" }
+if ($unscoped.status -eq 200 -and $honest.status -eq 200 -and
+    @($unscoped.json.results).Count -eq @($honest.json.results).Count) {
+    Pass "токени бе scope ба узвияти ягона ҳал мешавад (ҳамон tenant; single_membership)"
+} elseif ($unscoped.status -in @(401, 403)) {
     Pass "токени бе scope-и ширкат рад шуд (HTTP $($unscoped.status))"
 } else {
-    Fail "токени бе scope -> HTTP $($unscoped.status) (интизор 401/403)"
+    Fail "токени бе scope -> HTTP $($unscoped.status), натиҷа $(@($unscoped.json.results).Count) != scoped $(@($honest.json.results).Count) (интизор ҳамон tenant ё рад)"
 }
 # 3) Ҷудоии вазифаҳо (separation of duties): МУАЛЛИФ ҳисоботи худро тасдиқ карда
 #    наметавонад — ҳатто соҳиб. Ин маҳдудияти ВОҚЕИИ дохилитенантист.

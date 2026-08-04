@@ -30,8 +30,9 @@ test.describe("construction inspection (fail path)", () => {
     const submitted = await constructionApi.submitInspectionResults(started, results);
     expect(submitted.status).toBe("failed");
 
-    // Тасдиқи натиҷа — қарор ба таърих меафтад.
-    const approval = await constructionApi.approveInspection(submitted, "approved");
+    // Тасдиқи натиҷа аз ҷониби шахси ДИГАР (тасдиқкунанда набояд инспектор
+    // бошад) — қарор ба таърих меафтад.
+    const approval = await constructionApi.approveInspectionAsApprover(submitted, "approved");
     expect(approval).toBeTruthy();
   });
 });

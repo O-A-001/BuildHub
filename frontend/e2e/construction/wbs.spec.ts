@@ -10,6 +10,7 @@ import {
   expect,
   gotoConstruction,
   test,
+  tg,
 } from "../support/construction";
 
 test.describe("construction WBS", () => {
@@ -27,7 +28,15 @@ test.describe("construction WBS", () => {
     // Саҳифаи дарахт коди гиреҳҳои ВОҚЕИРО нишон медиҳад.
     await gotoConstruction(authedPage, CONSTRUCTION_ROUTES.wbs(projectId));
     await expect(constructionHeading(authedPage).first()).toBeVisible();
-    await expect(authedPage.getByText(phase.code, { exact: false }).first()).toBeVisible();
+    // Гиреҳи решагӣ (фаза) фавран намоён аст; бастаи корӣ ФАРЗАНДи он аст ва то
+    // кушодани фаза пинҳон мемонад. Тугмаи умумии «Ҳамаро кушодан» дар панели
+    // филтрҳои ПӮШИДА (`<details>`) аст, бинобар ин toggle-и МАҲЗ ҳамин фаза
+    // (дар дохили сатри он) пахш мешавад — вобаста ба гиреҳҳои кӯҳна нест.
+    const phaseRow = authedPage.getByRole("row", { name: new RegExp(phase.code) }).first();
+    await expect(phaseRow).toBeVisible();
+    await phaseRow
+      .getByRole("button", { name: tg("construction.wbs.action.expandAll") })
+      .click();
     await expect(authedPage.getByText(workPackage.code, { exact: false }).first()).toBeVisible();
   });
 

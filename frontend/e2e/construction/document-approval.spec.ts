@@ -18,7 +18,9 @@ test.describe("construction document approval", () => {
     authedPage,
   }) => {
     const projectId = await constructionApi.projectId();
-    const userId = await constructionApi.firstMemberUserId();
+    // Тасдиқкунанда бояд ҲАМОН корбаре бошад, ки баъдтар `approve/`-ро иҷро
+    // мекунад (корбари ҷорӣ) — вагарна «шумо дар рӯйхати тасдиқкунандагон нестед».
+    const userId = await constructionApi.currentUserId();
 
     const document = await constructionApi.createDocument(projectId);
     expect(document.status).toBe("draft");
@@ -27,9 +29,10 @@ test.describe("construction document approval", () => {
     const { document: withRevision } = await constructionApi.attachRevision(document);
     expect(withRevision.row_version).toBeGreaterThan(document.row_version);
 
-    // Ба баррасӣ — рӯйхати тасдиқкунандагон ҲАТМист.
+    // Ба баррасӣ — рӯйхати тасдиқкунандагон ҲАТМист. Backend ҳолати
+    // `under_review`-ро бармегардонад (ниг. `DocumentStatus`).
     const inReview = await constructionApi.submitDocumentReview(withRevision, [userId]);
-    expect(inReview.status).toBe("in_review");
+    expect(inReview.status).toBe("under_review");
 
     const approved = await constructionApi.approveDocument(inReview);
     expect(approved.status).toBe("approved");

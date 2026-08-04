@@ -20,7 +20,7 @@
 // дар блоки алоҳида бо номи ошкоро «Филтрҳои татбиқшуда» намоён аст: агар
 // сервер филтрро НАТАТБИҚ кунад, корбар инро ФАВРАН мебинад.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import {
   CONSTRUCTION_TIMELINE_ENTITY_TYPES,
@@ -35,6 +35,10 @@ import {
 } from "@buildhub/types";
 import { useLocale } from "../../../locale";
 import { useQueryState } from "../../../components/unit/useQueryState";
+import {
+  configureCrmRealtime,
+  useCrmRealtimeEvent,
+} from "../../../features/crm/shared/hooks";
 import {
   ConstructionErrorState,
   ConstructionField,
@@ -119,7 +123,7 @@ const PAGE_DEFAULTS = {
 };
 
 export default function ConstructionAnalyticsPage() {
-  const { client, hasPermission } = useAuth();
+  const { client, hasPermission, accessToken } = useAuth();
   const { locale, t } = useLocale();
   const dt = useDocsText();
   const errors = useConstructionError();
@@ -225,6 +229,31 @@ export default function ConstructionAnalyticsPage() {
     documents,
     timeline,
   }[section];
+
+  // *** ЧАРО ТАҲЛИЛ БА REALTIME ОБУНА МЕШАВАД ***
+  // Мизи таҳлил ягона экранест, ки роҳбар онро КУШОДА мемонад ва «ҳозир чӣ
+  // шуд»-ро мебинад. Backend рӯйдодҳои сохтмонро тавассути канали ягонаи
+  // огоҳинома (`wire analytics realtime celery`) пахш мекунад; бе обуна саҳифа
+  // ба суратгирии лаҳзаи кушодан табдил меёфт. Танзим маҳз дар ин ҷо (на дар
+  // қабати CRM) сурат мегирад, зеро модули сохтмон layout-и худро надорад ва
+  // socket танҳо он гоҳ кушода мешавад, ки ин саҳифа онро талаб кунад.
+  useEffect(() => {
+    configureCrmRealtime({
+      getToken: () => accessToken(),
+      getTicket: async () => {
+        if (accessToken() === null) return null;
+        const { ticket } = await client.createWsTicket();
+        return ticket;
+      },
+    });
+    return () => configureCrmRealtime(null);
+  }, [accessToken, client]);
+
+  // Префикси холӣ — ҲАМАИ рӯйдодҳо: бахши фаъол пас аз ҳар навсозии зинда аз нав
+  // хонда мешавад, то рақамҳо ба ҳолати воқеӣ мувофиқ монанд.
+  useCrmRealtimeEvent("", () => {
+    if (canView) active.reload();
+  });
 
   /**
    * Сатрҳои ҲАМВОРи бахши ҷорӣ — маҳз онҳо ба CSV мераванд.

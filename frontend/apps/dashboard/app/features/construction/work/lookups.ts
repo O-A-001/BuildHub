@@ -64,14 +64,20 @@ export function useProjectOptions(client: unknown, enabled = true): LookupState<
 
   useEffect(() => {
     if (!enabled || startedRef.current) return;
-    const loader = (client as MaybeLookupClient | null)?.projects;
+    const lookupClient = client as MaybeLookupClient | null;
+    const loader = lookupClient?.projects;
     if (typeof loader !== "function") {
       setState({ options: [], loading: false, failed: true });
       return;
     }
     startedRef.current = true;
     let alive = true;
-    loader({ page: 1, page_size: LOOKUP_PAGE_SIZE, is_active: "true" }).then(
+    // ДИҚҚАТ: `projects` методи `ApiClient` аст ва `this`-и худро талаб мекунад.
+    // Ҷудо кардани он ба тағйирёбанда (`const loader = client.projects`) ва
+    // даъвати оддии `loader(...)` `this`-ро гум мекунад — дар браузер
+    // `Cannot read properties of undefined (reading 'getList')` мепартояд ва
+    // тамоми саҳифа сафед мешавад. Бинобар ин ба худи client баста даъват мешавад.
+    loader.call(lookupClient, { page: 1, page_size: LOOKUP_PAGE_SIZE, is_active: "true" }).then(
       (page) => {
         if (!alive) return;
         setState({
@@ -117,14 +123,17 @@ export function useUserOptions(
 
   useEffect(() => {
     if (!enabled || startedRef.current) return;
-    const loader = (client as MaybeLookupClient | null)?.memberships;
+    const lookupClient = client as MaybeLookupClient | null;
+    const loader = lookupClient?.memberships;
     if (typeof loader !== "function") {
       setState({ options: [], loading: false, failed: true });
       return;
     }
     startedRef.current = true;
     let alive = true;
-    loader({ page: 1, page_size: LOOKUP_PAGE_SIZE, status: "active" }).then(
+    // Ниг. шарҳи `useProjectOptions`: метод бо client баста даъват мешавад, то
+    // `this` гум нашавад ва саҳифа сафед нагардад.
+    loader.call(lookupClient, { page: 1, page_size: LOOKUP_PAGE_SIZE, status: "active" }).then(
       (page) => {
         if (!alive) return;
         setState({

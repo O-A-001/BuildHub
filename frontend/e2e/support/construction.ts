@@ -40,6 +40,19 @@ import type { Paginated, ProjectRow } from "./types";
 /** Решаи API-и сохтмон (бе `/api/v1`-и такрорӣ — он дар `API` аст). */
 export const CONSTRUCTION_API = `${API}/construction`;
 
+/**
+ * Корбари ДУЮМ барои ҷудоии вазифа (segregation of duties).
+ *
+ * Backend қасдан «муаллиф ҳисоботи худро тасдиқ намекунад» ва «ҳалкунандаи
+ * нуқс онро худаш тасдиқ намекунад»-ро талаб мекунад — бинобар ин тасдиқ/қабул
+ * бояд аз ҷониби корбари ДИГАР равад. Ин корбар дар ҳамон ширкати демо узви
+ * фаъол бо нақши `owner` (иҷозати `construction.approve`) мебошад.
+ */
+export const APPROVER_USER = {
+  identifier: process.env.E2E_APPROVER ?? "approver@demo.buildhub.local",
+  password: process.env.E2E_APPROVER_PASSWORD ?? "DemoApprover!2026",
+} as const;
+
 /** Роҳи лоиҳа-scoped: `/construction/projects/{id}/…`. */
 function projectApi(projectId: string, suffix: string): string {
   return `${CONSTRUCTION_API}/projects/${projectId}/${suffix}`;
@@ -379,6 +392,7 @@ export class ConstructionApi {
   private readonly createdWbsNodes: string[] = [];
   private projectCache: Promise<ProjectRow> | null = null;
   private membersCache: Promise<MembershipRow[]> | null = null;
+  private approverCache: Promise<{ access: string; companyId: string }> | null = null;
 
   private constructor(
     private readonly request: APIRequestContext,
@@ -525,6 +539,107 @@ export class ConstructionApi {
     return member.user.id;
   }
 
+  /**
+   * Корбаре, ки метавонад инспектор бошад.
+   *
+   * `validate_inspector` (services_inspection) аз инспектор иҷозати
+   * `construction.manage`-ро талаб мекунад. Корбари ҶОРИИ сессия (owner) онро
+   * дорад — бинобар ин узве, ки почтааш ба сессия мувофиқ аст, интихоб мешавад,
+   * вагарна ба узви аввал бармегардем.
+   */
+  /** ID-и корбари ҶОРИИ сессия (owner) — узве, ки почтааш ба сессия мувофиқ аст. */
+  async currentUserId(): Promise<string> {
+    const members = await this.members();
+    const mine = members.find((row) => row.user.email === this.currentSession.email);
+    const chosen = mine ?? members[0];
+    if (!chosen) throw new Error("ширкати демо ягон узв надорад");
+    return chosen.user.id;
+  }
+
+  /**
+   * Корбаре, ки метавонад инспектор бошад — корбари ҷорӣ (owner), ки иҷозати
+   * `construction.manage`-ро дорад (ниг. `validate_inspector`).
+   */
+  inspectorUserId(): Promise<string> {
+    return this.currentUserId();
+  }
+
+  // --- сессияи ДУЮМ (тасдиқкунанда) ------------------------------------------
+  //
+  // Сессияи ҷудогонаи корбари `APPROVER_USER`. Кэш мешавад — як воридшавӣ барои
+  // тамоми worker кофист.
+
+  private approverSession(): Promise<{ access: string; companyId: string }> {
+    this.approverCache ??= (async () => {
+      const response = await this.request.post(`${API}/auth/login/`, { data: APPROVER_USER });
+      if (!response.ok()) {
+        throw new Error(
+          `Воридшавии тасдиқкунанда ноком шуд -> ${response.status()} ${await response.text()}. ` +
+            `Корбари ${APPROVER_USER.identifier} бояд узви фаъоли ширкати демо бошад.`
+        );
+      }
+      const body = (await response.json()) as {
+        access: string;
+        companies: { id: string }[];
+      };
+      const company = body.companies[0];
+      if (!company) throw new Error("тасдиқкунанда узви ягон ширкат нест");
+      return { access: body.access, companyId: company.id };
+    })();
+    return this.approverCache;
+  }
+
+  private async postAsApprover<T>(path: string, data: Record<string, unknown>): Promise<T> {
+    const session = await this.approverSession();
+    const response = await this.request.post(path, {
+      headers: {
+        Authorization: `Bearer ${session.access}`,
+        "X-Company-ID": session.companyId,
+        "Content-Type": "application/json",
+      },
+      data,
+    });
+    const text = await response.text();
+    if (!response.ok()) throw new Error(`POST ${path} (approver) -> ${response.status()} ${text}`);
+    return JSON.parse(text) as T;
+  }
+
+  /**
+   * Ҳисоботро аз номи корбари ДИГАР тасдиқ мекунад — «муаллиф худаш тасдиқ
+   * намекунад» (ниг. `services_daily._ensure_not_self_approval`).
+   */
+  approveDailyReportAsApprover(report: DailyReportRow, reason = "e2e: тасдиқ"): Promise<DailyReportRow> {
+    return this.postAsApprover<DailyReportRow>(
+      `${CONSTRUCTION_API}/daily-reports/${report.id}/approve/`,
+      this.withVersion({ reason }, report.row_version)
+    );
+  }
+
+  /**
+   * Нуқсро аз номи корбари ДИГАР тасдиқ/рад мекунад — «ҳалкунанда худаш қабул
+   * намекунад» (ниг. `services_defect.verify_defect`).
+   */
+  verifyDefectAsApprover(row: DefectRow, passed: boolean): Promise<DefectRow> {
+    return this.postAsApprover<DefectRow>(
+      `${CONSTRUCTION_API}/defects/${row.id}/verify/`,
+      this.withVersion({ passed, note: "e2e" }, row.row_version)
+    );
+  }
+
+  /**
+   * Санҷишро аз номи корбари ДИГАР тасдиқ мекунад — тасдиқкунанда набояд
+   * инспектор бошад (ниг. `services_inspection`: `self_approval_forbidden`).
+   */
+  approveInspectionAsApprover(
+    row: InspectionRow,
+    decision: "approved" | "rejected"
+  ): Promise<Record<string, unknown>> {
+    return this.postAsApprover<Record<string, unknown>>(
+      `${CONSTRUCTION_API}/inspections/${row.id}/approve/`,
+      this.withVersion({ decision, comment: "e2e" }, row.row_version)
+    );
+  }
+
   // --- WBS -------------------------------------------------------------------
 
   /** Гиреҳи решагӣ (фаза) — ҳамеша `draft`. */
@@ -640,19 +755,28 @@ export class ConstructionApi {
     toStatus: string,
     actualDate?: string
   ): Promise<MilestoneRow> {
+    // Гузариш ба `achieved` санаи ВОҚЕИРО ҲАТМӢ мехоҳад (ниг.
+    // `services_schedule.change_milestone_status`) ва он набояд дар оянда бошад —
+    // бинобар ин барои «расид» ба таври пешфарз санаи имрӯз фиристода мешавад.
+    const resolvedActual =
+      actualDate ?? (toStatus === "achieved" ? isoDate(0) : undefined);
     return this.post<MilestoneRow>(
       projectApi(projectId, `milestones/${milestone.id}/change-status/`),
       this.withVersion(
-        { to_status: toStatus, ...(actualDate ? { actual_date: actualDate } : {}) },
+        { to_status: toStatus, ...(resolvedActual ? { actual_date: resolvedActual } : {}) },
         milestone.row_version
       )
     );
   }
 
   captureBaseline(projectId: string, scheduleVersion: number): Promise<Versioned> {
+    // `reason` дар `ScheduleBaselineCaptureSerializer` ҲАТМист (майдони маҷбурӣ).
     return this.post<Versioned>(
       projectApi(projectId, "baselines/"),
-      this.withVersion({ name: e2eSuffix("BL"), supersede: true }, scheduleVersion)
+      this.withVersion(
+        { name: e2eSuffix("BL"), reason: "e2e: сабти baseline", supersede: true },
+        scheduleVersion
+      )
     );
   }
 
@@ -771,15 +895,38 @@ export class ConstructionApi {
 
   // --- Ҳисоботи рӯзона -------------------------------------------------------
 
-  createDailyReport(projectId: string, overrides: Record<string, unknown> = {}): Promise<DailyReportRow> {
-    return this.post<DailyReportRow>(`${CONSTRUCTION_API}/daily-reports/`, {
-      project: projectId,
-      report_date: isoDate(0),
-      shift: "day",
-      worker_count: 12,
-      site_conditions: "E2E: майдон омода",
-      ...overrides,
-    });
+  /**
+   * Санаи БЕНАЗИРи гузашта барои ҳисоботи рӯзона.
+   *
+   * Калиди ягонагӣ `(project, report_date, shift)` аст; ду тест (ва ду worker)
+   * бо санаи собити «имрӯз» ҳамон банро месохтанд ва дуюмаш 409 мегирифт.
+   * Санаи тасодуфии гузашта (то ~10 сол) бархӯрдро амалан нест мекунад, ва
+   * `createDailyReport` дар ҳолати нодир бо санаи нав такрор мекунад.
+   */
+  private uniqueReportDate(): string {
+    return isoDate(-(1 + Math.floor(Math.random() * 3650)));
+  }
+
+  async createDailyReport(
+    projectId: string,
+    overrides: Record<string, unknown> = {}
+  ): Promise<DailyReportRow> {
+    const hasFixedDate = overrides["report_date"] !== undefined;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const response = await this.raw("POST", `${CONSTRUCTION_API}/daily-reports/`, {
+        project: projectId,
+        report_date: this.uniqueReportDate(),
+        shift: "day",
+        worker_count: 12,
+        site_conditions: "E2E: майдон омода",
+        ...overrides,
+      });
+      if (response.ok) return JSON.parse(response.text) as DailyReportRow;
+      // Бархӯрди банд танҳо ҳангоми санаи худсохт такрор карда мешавад.
+      if (response.status === 409 && !hasFixedDate) continue;
+      throw new Error(`POST /daily-reports/ -> ${response.status} ${response.text}`);
+    }
+    throw new Error("daily report: санаи беназир ёфт нашуд");
   }
 
   submitDailyReport(report: DailyReportRow, reason = "e2e: пешниҳод"): Promise<DailyReportRow> {
@@ -916,13 +1063,15 @@ export class ConstructionApi {
     return this.get<InspectionRow>(`${CONSTRUCTION_API}/inspections/${id}/`);
   }
 
-  scheduleInspection(row: InspectionRow, inspector?: string): Promise<InspectionRow> {
+  async scheduleInspection(row: InspectionRow, inspector?: string): Promise<InspectionRow> {
+    // `InspectionScheduleSerializer` ҳам `scheduled_at` ва ҳам `inspector`-ро
+    // ҲАТМӢ мехоҳад; бе инспектор нақшакашӣ 400 медиҳад ва `start/` низ
+    // инспекторро талаб мекунад. Агар инспектор дода нашуда бошад, корбари
+    // ҷориро мегирем (ӯ иҷозати `construction.manage`-ро дорад).
+    const who = inspector ?? (await this.inspectorUserId());
     return this.post<InspectionRow>(
       `${CONSTRUCTION_API}/inspections/${row.id}/schedule/`,
-      this.withVersion(
-        { scheduled_at: isoInHours(24), ...(inspector ? { inspector } : {}) },
-        row.row_version
-      )
+      this.withVersion({ scheduled_at: isoInHours(24), inspector: who }, row.row_version)
     );
   }
 
@@ -939,11 +1088,18 @@ export class ConstructionApi {
    */
   submitInspectionResults(
     row: InspectionRow,
-    results: { item_key: string; result: string }[]
+    results: { item_key: string; result: string; severity?: string }[]
   ): Promise<InspectionRow> {
+    // Банди АФТОДА (`fail`) вазниниро ҲАТМӢ мехоҳад (ниг. хатои
+    // `Банди афтода вазнинӣ талаб мекунад`); барои `pass` он маъно надорад.
+    const items = results.map((item) => ({
+      item_key: item.item_key,
+      result: item.result,
+      ...(item.result === "fail" ? { severity: item.severity ?? "major" } : {}),
+    }));
     return this.post<InspectionRow>(
       `${CONSTRUCTION_API}/inspections/${row.id}/submit-results/`,
-      this.withVersion({ items: results }, row.row_version)
+      this.withVersion({ items }, row.row_version)
     );
   }
 
@@ -981,6 +1137,34 @@ export class ConstructionApi {
     });
   }
 
+  /**
+   * Скани сертификатро ВОҚЕАН бор мекунад: `request-upload` -> presigned PUT ->
+   * `complete-upload`. Бе файли `ready` `issue/` бо `file_not_ready` меафтад
+   * (ниг. `services_inspection.issue_certificate`). Сертификати нав бо
+   * версияи тоза бармегардад.
+   */
+  async attachCertificateFile(cert: CertificateRow): Promise<CertificateRow> {
+    const text = `E2E certificate ${cert.number}\n`;
+    const bytes = Buffer.from(text, "utf8");
+    const checksum = createHash("sha256").update(text, "utf8").digest("hex");
+    const created = await this.post<{
+      certificate: CertificateRow;
+      upload: { method: string; url: string; headers: Record<string, string> };
+    }>(
+      `${CONSTRUCTION_API}/certificates/${cert.id}/request-upload/`,
+      this.withVersion(
+        { filename: "cert.pdf", content_type: "application/pdf", size: bytes.byteLength },
+        cert.row_version
+      )
+    );
+    await this.putPresigned(created.upload, bytes);
+    // `request-upload` версияро бумп кард — версияи тоза аз ҷавоб гирифта мешавад.
+    return this.post<CertificateRow>(
+      `${CONSTRUCTION_API}/certificates/${cert.id}/complete-upload/`,
+      this.withVersion({ checksum }, created.certificate.row_version)
+    );
+  }
+
   issueCertificate(row: CertificateRow): Promise<CertificateRow> {
     return this.post<CertificateRow>(
       `${CONSTRUCTION_API}/certificates/${row.id}/issue/`,
@@ -1012,6 +1196,25 @@ export class ConstructionApi {
       `${CONSTRUCTION_API}/defects/${row.id}/assign/`,
       this.withVersion({ assigned_to: assignedTo, note: "e2e" }, row.row_version)
     );
+  }
+
+  /**
+   * Гузариши ОДДИИ ҳолати нуқс (`open`/`in_progress`/`ready_for_review`/…).
+   *
+   * `resolve` танҳо аз `in_progress` ё `ready_for_review` иҷозат дода мешавад
+   * (ниг. матритсаи `DEFECT_TRANSITIONS` дар `services_defect`), бинобар ин
+   * нуқси навтаъиншуда пеш аз ҳал бо ин роҳ ба `in_progress` бурда мешавад.
+   */
+  changeDefectStatus(row: DefectRow, toStatus: string, reason?: string): Promise<DefectRow> {
+    return this.post<DefectRow>(
+      `${CONSTRUCTION_API}/defects/${row.id}/status/`,
+      this.withVersion({ to_status: toStatus, ...(reason ? { reason } : {}) }, row.row_version)
+    );
+  }
+
+  /** Нуқсро ба `in_progress` мебарад ва сатри навро бо версияи тоза бармегардонад. */
+  startDefect(row: DefectRow): Promise<DefectRow> {
+    return this.changeDefectStatus(row, "in_progress");
   }
 
   resolveDefect(row: DefectRow, note = "e2e: ҳал шуд"): Promise<DefectRow> {
@@ -1194,6 +1397,15 @@ export class ConstructionApi {
       await this.quietArchive(
         `${CONSTRUCTION_API}/inspection-templates/${id}/`,
         `${CONSTRUCTION_API}/inspection-templates/${id}/archive/`
+      );
+    }
+    // Гиреҳҳои WBS ба ТАРТИБИ БАРЪАКС (фарзандон пеш аз волидон) бойгонӣ
+    // мешаванд, вагарна дарахт байни давидани тестҳо номаҳдуд калон мешуд ва
+    // гиреҳи нав дар анбӯҳи гиреҳҳои кӯҳна гум мегашт.
+    for (const id of [...this.createdWbsNodes].reverse()) {
+      await this.quietArchive(
+        `${CONSTRUCTION_API}/wbs/${id}/`,
+        `${CONSTRUCTION_API}/wbs/${id}/archive/`
       );
     }
   }

@@ -11,8 +11,11 @@ test.describe("construction quality certificate", () => {
     const certificate = await constructionApi.createCertificate(projectId);
     expect(certificate.status).toBe("draft");
 
-    const issued = await constructionApi.issueCertificate(certificate);
+    // Сертификат бе скани воқеӣ ба гардиш намебарояд — аввал файл бор мешавад.
+    const withFile = await constructionApi.attachCertificateFile(certificate);
+
+    const issued = await constructionApi.issueCertificate(withFile);
     expect(issued.status).toBe("issued");
-    expect(issued.row_version).toBeGreaterThan(certificate.row_version);
+    expect(issued.row_version).toBeGreaterThan(withFile.row_version);
   });
 });
