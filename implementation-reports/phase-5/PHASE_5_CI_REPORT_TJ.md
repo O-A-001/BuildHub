@@ -1,7 +1,7 @@
 # Phase 5 — Ҳисоботи CI
 
 **Шоха:** `feat/phase-5-construction-management` · Файл: `.github/workflows/ci.yml`.
-CI run пас аз merge ба `main` пур мешавад.
+CI run-и main: 30954133301 — 6/6 PASS (8388130); feature: 30947115354 — 6/6 PASS (e4f8fab).
 
 ---
 

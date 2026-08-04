@@ -3,9 +3,9 @@
 > **ҲОЛАТИ РАСМӢ: Phase 5 — construction management.**
 >
 > ```
-> main SHA:  (пас аз merge ба main)
-> CI run:    (пас аз merge ба main)
-> tag:       (пас аз merge ба main)
+> main SHA:  8388130808bec8c77e52ea117ffbac13186b009b
+> CI run:    30954133301 — 6/6 PASS
+> tag:       phase-5-construction-management-complete → 8388130
 > ```
 >
 > Шоха: `feat/phase-5-construction-management`.
@@ -38,7 +38,7 @@ Phase 5 як маҳсули комил месозад: **модули идора
 | ruff | **тоза** | `ruff check` |
 | spectacular | **Errors 0** | `manage.py spectacular --validate` |
 
-Ҷойгузинҳои SHA/RUN/TAG пас аз merge ба `main` пур мешаванд (оркестратор).
+Ҷойгузинҳои SHA/RUN/TAG пур шуданд (main CI 30954133301 — 6/6 PASS).
 
 ---
 

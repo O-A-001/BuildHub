@@ -6,6 +6,7 @@
 Phase 1–2:  PHASE_1_2_FINAL_SUMMARY_TJ.md
 Phase 3:    phase-3/PHASE_3_REQUIREMENTS_MATRIX_TJ.md + phase-3/PHASE_3_HANDOFF_TJ.md
 Phase 4:    phase-4/PHASE_4_REQUIREMENTS_MATRIX_TJ.md + phase-4/PHASE_4_15_AUDIT_TJ.md
+Phase 5:    phase-5/PHASE_5_REQUIREMENTS_MATRIX_TJ.md + phase-5/PHASE_5_HANDOFF_TJ.md
 ```
 
 Агар ду ҳуҷҷат бо ҳам мухолиф бошанд, [ҳисоботи
@@ -18,6 +19,12 @@ Phase 1:     CLOSED
 Phase 2:     CLOSED
 Phase 3:     CLOSED
 Phase 4:     CLOSED
+Phase 5:     CLOSED
+
+Phase 5 main SHA:  8388130808bec8c77e52ea117ffbac13186b009b
+Phase 5 CI run:    30954133301 — 6/6 PASS
+Phase 5 tag:       phase-5-construction-management-complete → 8388130
+Ҳисоботҳои Phase 5: [phase-5/README.md](./phase-5/README.md)
 
 Phase 4 main SHA:  70bf96ae2d6febac9b1596a665e4ea1c3207d277
 Phase 4 CI run:    30788498452 — 6/6 PASS

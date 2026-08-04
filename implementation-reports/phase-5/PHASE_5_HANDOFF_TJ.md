@@ -4,9 +4,9 @@
 **Baseline:** `origin/main` = `b816822` · tag-и Phase 4 → `70bf96a`.
 
 ```
-main SHA:  (пас аз merge ба main)
-CI run:    (пас аз merge ба main)
-tag:       (пас аз merge ба main)
+main SHA:  8388130808bec8c77e52ea117ffbac13186b009b
+CI run:    30954133301 — 6/6 PASS (feature: 30947115354 — 6/6 PASS)
+tag:       phase-5-construction-management-complete → 8388130
 ```
 
 ---
@@ -88,5 +88,5 @@ npx tsc --noEmit -p apps/dashboard
 ## 7. Барои оркестратор
 
 * ROOT README-ро ин ҳисоботҳо ламс НАКАРДАНД — оркестратор навсозӣ мекунад.
-* Ҷойгузинҳои SHA/RUN/TAG дар README ва ин файл пас аз merge пур мешаванд.
-* Тег ва CI run пас аз merge ба `main` сабт мешаванд.
+* Ҷойгузинҳои SHA/RUN/TAG пур шуданд.
+* Тег: phase-5-construction-management-complete → 8388130; main CI: 30954133301.
