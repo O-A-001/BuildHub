@@ -203,6 +203,24 @@ export function useActiveTemplates(): ConstructionQueryState<Paginated<Inspectio
   );
 }
 
+/**
+ * Нуқсҳое, ки аз бандҳои афтодаи ҲАМИН санҷиш сохта шудаанд.
+ *
+ * `source_inspection` филтри ВОҚЕИИ `DefectFilter` аст (`views_defect.py`),
+ * бинобар ин интихоб дар СЕРВЕР мегузарад — рӯйхати умумии нуқсҳо дар лоиҳаи
+ * калон ҳазорҳо сатр аст ва филтри клиентӣ ҳамаи саҳифаҳоро талаб мекард.
+ */
+export function useInspectionDefects(
+  inspectionId: string
+): ConstructionQueryState<Paginated<ConstructionDefectListItem>> {
+  const { client } = useAuth();
+  return useConstructionQuery<Paginated<ConstructionDefectListItem>>(
+    () =>
+      client.construction.defects.list({ source_inspection: inspectionId, page_size: 100 }),
+    { deps: [inspectionId], enabled: inspectionId !== "" }
+  );
+}
+
 /** Сертификатҳои як санҷиш. */
 export function useInspectionCertificates(
   inspectionId: string
@@ -315,6 +333,23 @@ export function useProjectLocations(
   return useConstructionQuery<Paginated<ConstructionLocation>>(
     () => client.construction.locations.list({ project: projectId, page_size: 300 }),
     { deps: [projectId], enabled: projectId !== "" }
+  );
+}
+
+/**
+ * ЯК ҷойгиршавӣ аз рӯи ID — барои нишон додани нишонаи он дар корти тафсилот.
+ *
+ * ЧАРО на `useProjectLocations`: он ТАМОМИ ҷойгиршавиҳои лоиҳаро мекашад
+ * (то 300 сатр) барои интихобкунанда; корти санҷиш танҳо як нишона мехоҳад
+ * ва як `GET /construction/locations/{id}/` кофист.
+ */
+export function useConstructionLocation(
+  locationId: string
+): ConstructionQueryState<ConstructionLocation> {
+  const { client } = useAuth();
+  return useConstructionQuery<ConstructionLocation>(
+    () => client.construction.locations.get(locationId),
+    { deps: [locationId], enabled: locationId !== "" }
   );
 }
 

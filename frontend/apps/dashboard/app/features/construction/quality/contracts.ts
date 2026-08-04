@@ -32,6 +32,7 @@ import type {
   InspectionApproval,
   InspectionEvidence,
   InspectionHistoryEntry,
+  InspectionItemResult,
   ProgressEvidence,
 } from "@buildhub/types";
 import type {
@@ -248,6 +249,55 @@ export function resultSummaryCounts(
     if (typeof value === "number" && Number.isFinite(value)) counts[key] = value;
   }
   return counts;
+}
+
+/** Ҷамъбасти бандҳои санҷиш — шумориши БУТУН, бе ягон Decimal. */
+export interface ChecklistSummary {
+  total: number;
+  passed: number;
+  failed: number;
+  notApplicable: number;
+  notChecked: number;
+  /** Бандҳои КРИТИКИИ афтода — маҳз ҳаминҳо `passed`-ро манъ мекунанд. */
+  criticalFailed: number;
+  /** Фоизи бандҳои ҷавобгирифта (0–100, бутун). */
+  completion: number;
+}
+
+/**
+ * Ҷамъбасти корти санҷиш аз сатрҳои НИГОҲДОШТАи `item_results`.
+ *
+ * *** ЧАРО АЗ САТРҲОИ САБТШУДА, НА АЗ ФОРМА ***
+ * Ҷавобҳои нафиристода танҳо ҳолати форма мебошанд; рақами расмӣ пас аз
+ * `submit-results/` аз сервер меояд (`result_summary`). Шумориши сатрҳои
+ * сабтшуда бо ҳисоби сервер ҳеҷ гоҳ ихтилоф намекунад — ин шумориши бутун
+ * аст, на арифметикаи Decimal.
+ */
+export function summarizeChecklist(
+  items: readonly InspectionItemResult[]
+): ChecklistSummary {
+  const summary: ChecklistSummary = {
+    total: items.length,
+    passed: 0,
+    failed: 0,
+    notApplicable: 0,
+    notChecked: 0,
+    criticalFailed: 0,
+    completion: 0,
+  };
+  for (const item of items) {
+    if (item.result === "pass") summary.passed += 1;
+    else if (item.result === "fail") {
+      summary.failed += 1;
+      if (item.is_critical) summary.criticalFailed += 1;
+    } else if (item.result === "not_applicable") summary.notApplicable += 1;
+    else summary.notChecked += 1;
+  }
+  summary.completion =
+    summary.total === 0
+      ? 0
+      : Math.round(((summary.total - summary.notChecked) / summary.total) * 100);
+  return summary;
 }
 
 // ЭЗОҲ: «оё банди критикӣ афтод?» дар `components/InspectionChecklist.tsx`

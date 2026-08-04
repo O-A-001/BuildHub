@@ -73,6 +73,30 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.emptyTitle": "Санҷиш нест",
     "construction.inspections.emptyHint": "Санҷиши аввалро аз шаблон созед.",
 
+    // --- амалҳои корти санҷиш ---
+    "construction.inspections.action.schedule": "Ба нақша гирифтан",
+    "construction.inspections.action.start": "Оғоз кардан",
+    "construction.inspections.action.approve": "Тасдиқ ё рад",
+    "construction.inspections.action.reopen": "Аз нав кушодан",
+    "construction.inspections.action.cancel": "Бекор кардан",
+    "construction.inspections.startTitle": "Оғози санҷиш",
+    "construction.inspections.startHint":
+      "Пас аз оғоз бандҳо аз нусхаи шаблон сохта мешаванд ва пуркунӣ дастрас мегардад.",
+    "construction.inspections.approveTitle": "Тасдиқ ё радди санҷиш",
+    "construction.inspections.reopenTitle": "Бозкушоии санҷиш",
+    "construction.inspections.cancelTitle": "Бекоркунии санҷиш",
+
+    // --- ҷамъбасти бандҳо ---
+    "construction.inspections.summary.title": "Ҷамъбасти санҷиш",
+    "construction.inspections.summary.total": "Ҳамагӣ бандҳо",
+    "construction.inspections.summary.criticalFailed": "Критикии афтода",
+    "construction.inspections.summary.completion": "Фоизи иҷро",
+
+    // --- нуқсҳои вобаста ---
+    "construction.inspections.linkedDefects.title": "Нуқсҳои вобаста",
+    "construction.inspections.linkedDefects.emptyTitle":
+      "Аз ин санҷиш ҳанӯз нуқс сохта нашудааст",
+
     // --- натиҷаи бандҳо ---
     "construction.inspections.result.title": "Натиҷаи бандҳо",
     "construction.inspections.result.submitAction": "Пешниҳоди натиҷаҳо",
@@ -84,6 +108,8 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.result.field.correctiveAction": "Чораи ислоҳӣ лозим аст",
     "construction.inspections.result.field.checkedBy": "Санҷидааст",
     "construction.inspections.result.field.checkedAt": "Санаи санҷиш",
+    "construction.inspections.result.field.outcome": "Натиҷаи ниҳоӣ",
+    "construction.inspections.result.outcomeAuto": "Худкор (аз ҷавобҳо)",
     "construction.inspections.result.incompleteHint":
       "Ҳар банд бояд натиҷа дошта бошад — вагарна санҷиш пешниҳод намешавад.",
     "construction.inspections.result.criticalFailure":
@@ -187,6 +213,30 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.emptyTitle": "Проверок нет",
     "construction.inspections.emptyHint": "Создайте первую проверку из шаблона.",
 
+    // --- действия карточки проверки ---
+    "construction.inspections.action.schedule": "Запланировать",
+    "construction.inspections.action.start": "Начать",
+    "construction.inspections.action.approve": "Утвердить или отклонить",
+    "construction.inspections.action.reopen": "Открыть заново",
+    "construction.inspections.action.cancel": "Отменить",
+    "construction.inspections.startTitle": "Начало проверки",
+    "construction.inspections.startHint":
+      "После начала пункты создаются из снимка шаблона и становятся доступными для заполнения.",
+    "construction.inspections.approveTitle": "Утверждение или отклонение проверки",
+    "construction.inspections.reopenTitle": "Повторное открытие проверки",
+    "construction.inspections.cancelTitle": "Отмена проверки",
+
+    // --- сводка пунктов ---
+    "construction.inspections.summary.title": "Сводка проверки",
+    "construction.inspections.summary.total": "Всего пунктов",
+    "construction.inspections.summary.criticalFailed": "Критических не пройдено",
+    "construction.inspections.summary.completion": "Процент заполнения",
+
+    // --- связанные дефекты ---
+    "construction.inspections.linkedDefects.title": "Связанные дефекты",
+    "construction.inspections.linkedDefects.emptyTitle":
+      "Из этой проверки дефекты ещё не создавались",
+
     // --- результаты пунктов ---
     "construction.inspections.result.title": "Результаты пунктов",
     "construction.inspections.result.submitAction": "Отправить результаты",
@@ -198,6 +248,8 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.result.field.correctiveAction": "Требуется корректирующее действие",
     "construction.inspections.result.field.checkedBy": "Проверил",
     "construction.inspections.result.field.checkedAt": "Дата проверки",
+    "construction.inspections.result.field.outcome": "Итоговый результат",
+    "construction.inspections.result.outcomeAuto": "Автоматически (из ответов)",
     "construction.inspections.result.incompleteHint":
       "У каждого пункта должен быть результат — иначе проверка не отправится.",
     "construction.inspections.result.criticalFailure":
@@ -301,6 +353,30 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.emptyTitle": "No inspections",
     "construction.inspections.emptyHint": "Create the first inspection from a template.",
 
+    // --- inspection card actions ---
+    "construction.inspections.action.schedule": "Schedule",
+    "construction.inspections.action.start": "Start",
+    "construction.inspections.action.approve": "Approve or reject",
+    "construction.inspections.action.reopen": "Reopen",
+    "construction.inspections.action.cancel": "Cancel",
+    "construction.inspections.startTitle": "Start inspection",
+    "construction.inspections.startHint":
+      "Starting materialises the items from the template snapshot and opens them for filling in.",
+    "construction.inspections.approveTitle": "Approve or reject inspection",
+    "construction.inspections.reopenTitle": "Reopen inspection",
+    "construction.inspections.cancelTitle": "Cancel inspection",
+
+    // --- item summary ---
+    "construction.inspections.summary.title": "Inspection summary",
+    "construction.inspections.summary.total": "Total items",
+    "construction.inspections.summary.criticalFailed": "Critical failed",
+    "construction.inspections.summary.completion": "Completion",
+
+    // --- linked defects ---
+    "construction.inspections.linkedDefects.title": "Linked defects",
+    "construction.inspections.linkedDefects.emptyTitle":
+      "No defects have been created from this inspection yet",
+
     // --- item results ---
     "construction.inspections.result.title": "Item results",
     "construction.inspections.result.submitAction": "Submit results",
@@ -312,6 +388,8 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.result.field.correctiveAction": "Corrective action required",
     "construction.inspections.result.field.checkedBy": "Checked by",
     "construction.inspections.result.field.checkedAt": "Checked at",
+    "construction.inspections.result.field.outcome": "Final outcome",
+    "construction.inspections.result.outcomeAuto": "Automatic (from answers)",
     "construction.inspections.result.incompleteHint":
       "Every item needs a result — otherwise the inspection cannot be submitted.",
     "construction.inspections.result.criticalFailure":
