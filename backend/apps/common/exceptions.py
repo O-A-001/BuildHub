@@ -444,3 +444,156 @@ class InvalidHoldDuration(AppError):
     code = ErrorCode.INVALID_HOLD_DURATION
     http_status = 400
     default_message = "Мӯҳлати банд нодуруст аст."
+
+
+# =============================================================================
+# Phase 5 — идоракунии сохтмон
+#
+# Ҳар синф ҳамон намунаи болост: код аз ``ErrorCode``, статус аз
+# ``DEFAULT_HTTP_STATUS`` (ин ҷо ошкоро такрор мешавад, то хондан осон бошад)
+# ва паёми пешфарзи тоҷикӣ. ``details`` дар ҷои даъват дода мешавад.
+# =============================================================================
+
+
+class ConstructionProjectNotFound(AppError):
+    code = ErrorCode.CONSTRUCTION_PROJECT_NOT_FOUND
+    http_status = 404
+    default_message = "Лоиҳаи сохтмон ёфт нашуд."
+
+
+class WbsNodeNotFound(AppError):
+    code = ErrorCode.WBS_NODE_NOT_FOUND
+    http_status = 404
+    default_message = "Гиреҳи WBS ёфт нашуд."
+
+
+class WbsCycleDetected(AppError):
+    """Гиреҳ ба насли худ кӯчонида шуд — дарахт давра мегирифт."""
+
+    code = ErrorCode.WBS_CYCLE_DETECTED
+    http_status = 422
+    default_message = "Ҷойивазкунӣ давра месозад."
+
+
+class WbsMoveInvalid(AppError):
+    code = ErrorCode.WBS_MOVE_INVALID
+    http_status = 422
+    default_message = "Ҷойивазкунии гиреҳ иҷозат дода намешавад."
+
+
+class ScheduleDateInvalid(AppError):
+    code = ErrorCode.SCHEDULE_DATE_INVALID
+    http_status = 422
+    default_message = "Санаҳои ҷадвал нодурустанд."
+
+
+class DependencyCycleDetected(AppError):
+    code = ErrorCode.DEPENDENCY_CYCLE_DETECTED
+    http_status = 422
+    default_message = "Вобастагӣ давра месозад."
+
+
+class DependencyCrossProject(AppError):
+    code = ErrorCode.DEPENDENCY_CROSS_PROJECT
+    http_status = 422
+    default_message = "Вобастагӣ байни ду лоиҳа манъ аст."
+
+
+class MilestoneTransitionInvalid(AppError):
+    code = ErrorCode.MILESTONE_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати marra иҷозат дода намешавад."
+
+
+class TaskTransitionInvalid(AppError):
+    code = ErrorCode.TASK_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати вазифа иҷозат дода намешавад."
+
+
+class TaskBlockedByDependency(AppError):
+    code = ErrorCode.TASK_BLOCKED_BY_DEPENDENCY
+    http_status = 422
+    default_message = "Вазифа бо вобастагии иҷронашуда баста аст."
+
+
+class TaskChecklistIncomplete(AppError):
+    code = ErrorCode.TASK_CHECKLIST_INCOMPLETE
+    http_status = 422
+    default_message = "Бандҳои ҳатмии рӯйхати санҷиш пур нашудаанд."
+
+
+class DailyReportAlreadyExists(AppError):
+    code = ErrorCode.DAILY_REPORT_ALREADY_EXISTS
+    http_status = 409
+    default_message = "Барои ҳамин сана ва баст ҳисобот аллакай мавҷуд аст."
+
+
+class DailyReportTransitionInvalid(AppError):
+    code = ErrorCode.DAILY_REPORT_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати ҳисобот иҷозат дода намешавад."
+
+
+class ProgressMeasurementInvalid(AppError):
+    code = ErrorCode.PROGRESS_MEASUREMENT_INVALID
+    http_status = 422
+    default_message = "Ченкунии пешрафт нодуруст аст."
+
+
+class ProgressExceedsPlan(AppError):
+    code = ErrorCode.PROGRESS_EXCEEDS_PLAN
+    http_status = 422
+    default_message = "Ҷамъи ченкунӣ аз миқдори нақшавӣ мегузарад."
+
+
+class InspectionResultIncomplete(AppError):
+    code = ErrorCode.INSPECTION_RESULT_INCOMPLETE
+    http_status = 422
+    default_message = "Натиҷаи санҷиш нопурра аст."
+
+
+class InspectionCriticalFailure(AppError):
+    """Банди критикӣ афтод — «гузашт» кардани санҷиш манъ аст."""
+
+    code = ErrorCode.INSPECTION_CRITICAL_FAILURE
+    http_status = 422
+    default_message = "Банди критикӣ афтод — санҷиш гузашта наметавонад."
+
+
+class DefectTransitionInvalid(AppError):
+    code = ErrorCode.DEFECT_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати нуқс иҷозат дода намешавад."
+
+
+class DefectVerificationRequired(AppError):
+    code = ErrorCode.DEFECT_VERIFICATION_REQUIRED
+    http_status = 422
+    default_message = "Бастани нуқс тасдиқи ҷудогонаро талаб мекунад."
+
+
+class DocumentRevisionConflict(AppError):
+    code = ErrorCode.DOCUMENT_REVISION_CONFLICT
+    http_status = 409
+    default_message = "Ревизияи ҳуҷҷат бархӯрд мекунад."
+
+
+class DocumentNotApproved(AppError):
+    code = ErrorCode.DOCUMENT_NOT_APPROVED
+    http_status = 422
+    default_message = "Ҳуҷҷат ҳанӯз тасдиқ нашудааст."
+
+
+class ConstructionWrongTenant(AppError):
+    """Захира ба ширкати дигар тааллуқ дорад — ҳамчун 404 бармегардад."""
+
+    code = ErrorCode.CONSTRUCTION_WRONG_TENANT
+    http_status = 404
+    default_message = "Захира ёфт нашуд."
+
+
+class ConstructionLocationInvalid(AppError):
+    code = ErrorCode.CONSTRUCTION_LOCATION_INVALID
+    http_status = 422
+    default_message = "Ҷойгиршавӣ ба ин лоиҳа тааллуқ надорад."

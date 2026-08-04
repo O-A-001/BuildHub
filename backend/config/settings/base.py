@@ -68,6 +68,7 @@ LOCAL_APPS = [
     "apps.crm",
     "apps.reservations",
     "apps.public_site",
+    "apps.construction",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -184,6 +185,10 @@ CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 # ``config/celery.py`` онро тавассути ``config_from_object`` мехонад ва дигар
 # нусхаи дуюми ҷадвал надорад; вагарна task-и нав ба settings илова мешуду дар
 # худи app хомӯшона гум мешуд.
+#: TTL-и кэши ҷамъбасти analytics-и сохтмон (сония). Кӯтоҳ аст, зеро
+#: dashboard бояд пас аз навсозии ҳолат зуд тоза шавад.
+CONSTRUCTION_ANALYTICS_CACHE_TTL = env.int("CONSTRUCTION_ANALYTICS_CACHE_TTL", default=60)
+
 CELERY_BEAT_SCHEDULE = {
     "cleanup-expired-otp": {
         "task": "apps.authentication.tasks.cleanup_expired_otp",
@@ -254,6 +259,56 @@ CELERY_BEAT_SCHEDULE = {
     "crm-exports-cleanup-expired": {
         "task": "apps.crm.tasks_exports.cleanup_expired_exports",
         "schedule": crontab(minute="30", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # --- Phase 5: идоракунии сохтмон -------------------------------------
+    # Ҳамаашон идемпотентанд ва аз рӯи tenant batch кор мекунанд. Соатҳо
+    # қасдан ҷудо карда шуданд: се вазифаи огоҳинома субҳи барвақт мераванд,
+    # то корманд рӯзро бо рӯйхати тайёр оғоз кунад, ва вазифаҳои сангини
+    # ҳисоб дар шаб.
+    "construction-mark-overdue-tasks": {
+        "task": "apps.construction.tasks_maintenance.mark_overdue_construction_tasks",
+        "schedule": crontab(minute="5", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "construction-notify-due-tasks": {
+        "task": "apps.construction.tasks_maintenance.notify_due_tasks",
+        "schedule": crontab(minute="10", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-upcoming-milestones": {
+        "task": "apps.construction.tasks_maintenance.notify_upcoming_milestones",
+        "schedule": crontab(minute="20", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-mark-missed-milestones": {
+        "task": "apps.construction.tasks_maintenance.mark_missed_milestones",
+        "schedule": crontab(minute="30", hour="0"),
+        "options": {"queue": "maintenance"},
+    },
+    "construction-find-missing-daily-reports": {
+        "task": "apps.construction.tasks_maintenance.find_missing_daily_reports",
+        "schedule": crontab(minute="40", hour="7"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-overdue-defects": {
+        "task": "apps.construction.tasks_maintenance.notify_overdue_defects",
+        "schedule": crontab(minute="50", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-pending-inspections": {
+        "task": "apps.construction.tasks_maintenance.notify_pending_inspections",
+        "schedule": crontab(minute="55", hour="6"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-notify-pending-document-reviews": {
+        "task": "apps.construction.tasks_maintenance.notify_pending_document_reviews",
+        "schedule": crontab(minute="15", hour="7"),
+        "options": {"queue": "notifications"},
+    },
+    "construction-refresh-analytics-cache": {
+        "task": "apps.construction.tasks_maintenance.refresh_construction_analytics_cache",
+        "schedule": crontab(minute="0", hour="*/2"),
         "options": {"queue": "maintenance"},
     },
 }
@@ -544,6 +599,51 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 5: идоракунии сохтмон ------------------------------------
+        # Даҳҳо serializer майдонҳои `status`/`kind`/`severity`/`to_status`-ро
+        # доранд ва spectacular номҳои hash-дор (`StatusFdeEnum`) месохт. Ҳар
+        # enum ин ҷо номи БЕНАЗИРи хониш мегирад. `to_status` ҳамон set-и
+        # `status`-ро истифода мебарад, бинобар ин калиди алоҳида лозим нест.
+        "ConstructionWbsNodeStatusEnum": "apps.construction.models.WorkBreakdownNode.Status",
+        "ConstructionDailyReportStatusEnum": "apps.construction.models_daily.DailyReportStatus",
+        "ConstructionInspectionStatusEnum": "apps.construction.models_inspection.InspectionStatus",
+        "ConstructionCertificateStatusEnum": "apps.construction.models_inspection.CertificateStatus",
+        "ConstructionDocumentStatusEnum": "apps.construction.models_document.DocumentStatus",
+        "ConstructionTransmittalStatusEnum": "apps.construction.models_document.TransmittalStatus",
+        "ConstructionTaskStatusEnum": "apps.construction.models_task.ConstructionTask.Status",
+        "ConstructionDefectStatusEnum": "apps.construction.models_defect.DefectStatus",
+        "ConstructionProgressStatusEnum": "apps.construction.models_progress.ProgressStatus",
+        "ConstructionScheduleStatusEnum": "apps.construction.models_schedule.ConstructionSchedule.Status",
+        "ConstructionMilestoneStatusEnum": "apps.construction.models_schedule.ConstructionMilestone.Status",
+        # severity: DefectSeverity == DailyReportIssue.Severity == Permission.Risk
+        # (low/medium/high/critical) → ЯК компонент; як калид кофист.
+        "SeverityLevelEnum": "apps.construction.models_defect.DefectSeverity",
+        "ConstructionInspectionItemSeverityEnum": "apps.construction.models_inspection.ItemSeverity",
+        # kind
+        "ConstructionLocationKindEnum": "apps.construction.models.ConstructionLocation.Kind",
+        "ConstructionDailyMaterialNoteKindEnum": "apps.construction.models_daily.DailyReportMaterialNote.Kind",
+        "ConstructionDailyAttachmentKindEnum": "apps.construction.models_daily.DailyReportAttachment.Kind",
+        "ConstructionTaskAttachmentKindEnum": "apps.construction.models_task.ConstructionTaskAttachment.Kind",
+        "ConstructionDefectEvidenceKindEnum": "apps.construction.models_defect.DefectEvidence.Kind",
+        "ConstructionProgressEvidenceKindEnum": "apps.construction.models_progress.ProgressEvidence.Kind",
+        "ConstructionNonWorkingDayKindEnum": "apps.construction.models_schedule.NonWorkingDay.Kind",
+        # doc_type / category / purpose / scope
+        "ConstructionDocumentTypeEnum": "apps.construction.models_document.DocumentType",
+        "ConstructionDefectCategoryEnum": "apps.construction.models_defect.DefectCategory",
+        "ConstructionDistributionPurposeEnum": "apps.construction.models_document.DistributionPurpose",
+        "ConstructionWbsTemplateScopeEnum": "apps.construction.models_template.WbsTemplate.Scope",
+        # decision: ApprovalDecision == ProgressApproval.Decision → ЯК компонент.
+        "ConstructionApprovalDecisionEnum": "apps.construction.models_inspection.ApprovalDecision",
+        "ConstructionDocumentApprovalDecisionEnum": "apps.construction.models_document.DocumentApprovalDecision",
+        # Шарикони ғайри-construction: пас аз номгузории enum-и сохтмон дар ин
+        # майдонҳо ЯК set мемонад, вале spectacular аъзои боқимондаро то
+        # номгузории ошкор ҳанӯз hash мекунад. Ин бархӯрдҳо маҳз аз Phase 5
+        # пайдо шуданд, бинобар ин ҳарду ҷониб ном мегиранд.
+        "UnitTypeCategoryEnum": "apps.properties.models.UnitType.Category",
+        # OTP ва CRM analytics — `ChoiceField`-и матни оддӣ (label == value),
+        # бинобар ин ҳамчун рӯйхати literal, на роҳи класс.
+        "OTPPurposeEnum": ["login", "phone_verification", "password_reset", "invitation"],
+        "CRMAnalyticsScopeEnum": ["own", "team", "company"],
         # --- status ---------------------------------------------------------
         "UnitStatusEnum": "apps.properties.models.Unit.Status",
         "BuildingStatusEnum": "apps.properties.models.Building.Status",

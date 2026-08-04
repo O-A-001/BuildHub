@@ -105,8 +105,61 @@ jobs:
           if [ "$files" -lt 38 ]; then
             echo "::error::Phase 4 файлҳои тест кам шуданд: $files < 38"; exit 1
           fi
+      - name: Phase 5 — construction suite must exist (explicit files)
+        # Ҳамон сабаби гейти Phase 4: нест шудани ЯК файли тести сохтмон
+        # ХОМӮШОНА мегузарад — pytest файли набударо намебинад ва танҳо камтар
+        # тест ҷамъ мекунад. Ин ҷо ҳамаи 13 файли `test_construction_*` ошкоро
+        # номбар мешаванд (файли гумшуда -> `ERROR: file or directory not
+        # found`) ва шумораи ҷамъшуда бо ҳадди маълум муқоиса мегардад.
+        #
+        # Гейти `test_construction_routing.py` алоҳида кор мекунад: он талаб
+        # мекунад, ки ҳеҷ файли тест URLconf-и худро иваз накунад — маҳз ҳамин
+        # камбудӣ 725 тестро сабз нигоҳ дошта буд, дар ҳоле ки endpoint дар
+        # production 500 медод.
+        run: |
+          pytest --collect-only -q --no-header \
+            tests/test_construction_wbs.py \
+            tests/test_construction_schedule.py \
+            tests/test_construction_tasks.py \
+            tests/test_construction_daily_reports.py \
+            tests/test_construction_progress.py \
+            tests/test_construction_inspections.py \
+            tests/test_construction_defects.py \
+            tests/test_construction_documents.py \
+            tests/test_construction_analytics.py \
+            tests/test_construction_realtime.py \
+            tests/test_construction_celery.py \
+            tests/test_construction_performance.py \
+            tests/test_construction_routing.py > /tmp/phase5.txt
+          cat /tmp/phase5.txt
+          collected=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {sum += $2} END {print sum + 0}' /tmp/phase5.txt)
+          files=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {n += 1} END {print n + 0}' /tmp/phase5.txt)
+          echo "Phase 5 collected: $collected тест дар $files файл"
+          # 1499 тест дар 13 файл дар лаҳзаи навиштани ин қадам. Ҳадди поён
+          # каме пасттар аст, то илова кардани тест гейтро нашиканад; кам
+          # шудани шумора ҳатман сурх мешавад.
+          if [ "$collected" -lt 1400 ]; then
+            echo "::error::Phase 5 тестҳо кам шуданд: $collected < 1400"; exit 1
+          fi
+          if [ "$files" -lt 13 ]; then
+            echo "::error::Phase 5 файлҳои тест кам шуданд: $files < 13"; exit 1
+          fi
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
+      - name: OpenAPI drift gate — committed schema must match the code
+        # *** ЧАРО ИН ГЕЙТ ***
+        # Қадами боло schema-ро дар runner аз нав месозад, вале то Phase 5 бо
+        # нусхаи commit-шуда МУҚОИСА намекард. Натиҷа: `backend/openapi.yaml`
+        # аз 2026-08-03 (Phase 4) монда буд ва СИФР endpoint-и construction
+        # дошт, дар ҳоле ки коди воқеӣ 155-то дошт — ва CI сабз буд. Ҳар кас,
+        # ки schema-и commit-шударо мехонд (frontend, ҳамгироии беруна),
+        # тасвири бардурӯғ мегирифт. Акнун drift = сурх. Fix: schema-ро аз нав
+        # генератсия карда commit кун. `|| true` ё warning-only ҚАСДАН нест.
+        run: |
+          git diff --exit-code -- openapi.yaml || {
+            echo "::error::backend/openapi.yaml аз коди воқеӣ фарқ дорад — 'python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local'-ро иҷро карда, натиҷаро commit кунед"
+            exit 1
+          }
       - name: Production dependency audit (fail on any known CVE)
         # Runtime deps must be clean, matching the frontend's blocking gate.
         run: |
@@ -142,6 +195,14 @@ jobs:
             python -m pytest -q \
               tests/test_apartments_performance.py \
               tests/test_unit_public_profile.py
+      - name: Phase 5 — construction performance gates (named, PostgreSQL)
+        # Ҳамон сабаб: буҷети query, EXPLAIN ANALYZE ва ҳисоби rollup танҳо дар
+        # PostgreSQL маъно доранд. Дар SQLite planner дигар аст. Ном ҷудогона
+        # аст, то дар CI маълум шавад, ки маҳз performance-и сохтмон афтод.
+        run: |
+          docker compose -f docker-compose.test.yml run --rm backend-test \
+            python -m pytest -q \
+              tests/test_construction_performance.py
       - name: Cleanup
         if: always()
         run: docker compose -f docker-compose.test.yml down -v
@@ -219,6 +280,16 @@ jobs:
             app/features/website-settings
           npm run --workspace=@buildhub/i18n test -- \
             src/public/__tests__
+      - name: Component tests (Phase 5 construction, explicit paths)
+        # Ҳамон сабаби гейти боло: нест шудани маҳз тестҳои сохтмон набояд
+        # хомӯшона гузарад. Ҳамаи бахшҳои §5-и Phase 5 ошкоро номбар мешаванд.
+        run: |
+          npm run --workspace=@buildhub/dashboard test:components -- \
+            app/features/construction \
+            "app/(protected)/construction"
+          npm run --workspace=@buildhub/api-client test
+          npm run --workspace=@buildhub/i18n test -- \
+            src/construction/__tests__
       - name: Type check (dashboard + api-client)
         run: |
           npm run --workspace=@buildhub/dashboard typecheck
@@ -319,13 +390,13 @@ jobs:
         # 4.2–4.4 боз намонда буданд (108 дар ҳоле ки маҷмӯа 186 тест дошт), ва
         # чунин фарқ маънои муҳофизро нест мекунад: нест шудани 70 тест гейтро
         # сабз мемонд. Рақамҳо аз `npx playwright test --list` гирифта шудаанд
-        # (2026-08-03): 191 тест дар 42 файл, аз он ҷумла 75 тест дар `e2e/crm`.
+        # (2026-08-03): 244 тест дар 73 файл (+53 сохтмон), аз он ҷумла 75 тест дар `e2e/crm`.
         # Phase 4.15: ҳадҳо БОЗ ақиб монда буданд (186 дар ҳоле ки маҷмӯа 191
         # шуда буд) — маҳз ҳамон камбудӣ, ки 4.5 «баста» буд. Барои ҳамин
         # скрипт акнун ду тарафа месанҷад: шумораи БЕШТАР аз ҳад низ хато аст,
         # то ҳадди кӯҳна ҳатман ошкор шавад, на хомӯшона гузарад.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 191 --min-crm 75
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 244 --min-crm 75
       - name: Playwright E2E (public site smoke, Phase 4.1)
         # Иҷрои ҷудогонаи smoke-и сайти оммавӣ бо ҳисоботи худӣ. Seed-и махсус
         # лозим нест: фикстураи e2e/support/public.ts худаш тавассути manage
@@ -359,6 +430,19 @@ jobs:
         # сустшуда ва `--max-flaky 0` ду тести ҳамин маҷмӯаро низ медавонад.
         working-directory: frontend
         run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-apartments.json --min-total 52 --min-crm 0
+      - name: Playwright E2E (construction, Phase 5)
+        # Иҷрои ҶУДОГОНАи `e2e/construction` бо ҳисоботи худӣ. Seed тавассути
+        # `e2e/support/construction.ts` (API-и воқеӣ, идемпотент).
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8081
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-construction.json
+        run: npx playwright test e2e/construction --reporter=line,json
+      - name: Verify Playwright results (construction)
+        # Ҳадди дақиқ пас аз `npx playwright test e2e/construction --list`
+        # гузошта мешавад; кам шудан = spec гум шуд ё фикстура шикаст.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-construction.json --min-total 53 --min-crm 0 --max-flaky 0
       - name: Playwright E2E (@slow-ci, CPU x20 throttle)
         # Тестҳои ба race ҳассос бори дуюм дар CPU-и қасдан сустшуда мераванд:
         # ҳар интизории тахминӣ маҳз ин ҷо ошкор мешавад. Flaky ин ҷо МАНЪ аст.
@@ -369,12 +453,13 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-slow-ci.json
         run: npx playwright test --grep "@slow-ci" --reporter=line,json
       - name: Verify Playwright results (@slow-ci)
-        # 16 тести tag-дор: 13 дар `e2e/crm` + 3 дар `e2e/apartments`
-        # (`npx playwright test --grep "@slow-ci" --list`, 2026-08-02 —
-        # шумораи `e2e/crm` аз Phase 4.4 тағйир НАЁФТААСТ, 13 буд ва мондааст).
+        # 17 тести tag-дор: 13 дар `e2e/crm` + 3 дар `e2e/apartments` + 1 дар
+        # `e2e/construction` (`stale-version.spec.ts` — race-и optimistic
+        # concurrency зери `E2E_CPU_THROTTLE`). Phase 5: 16 -> 17.
+        # Шумораи `e2e/crm` аз Phase 4.4 тағйир НАЁФТААСТ, 13 буд ва мондааст.
         # Кам шудани шумор = tag ё grep вайрон шудааст.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 16 --min-crm 13 --max-flaky 0
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 17 --min-crm 13 --max-flaky 0
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -507,6 +592,15 @@ jobs:
         # додаи дидаю дониста нодуруст мегузаронад ва талаб мекунад, ки FAIL
         # диҳад. Шабака лозим нест, ~1 сония.
         run: pwsh -File infrastructure/scripts/phase4-smoke.ps1 -SelfTest
+      - name: Phase 5 smoke — construction against the prod-like stack
+        # Ҳамон stack-и тозаи 8091. Phase 5 занҷири пурраи сохтмонро месанҷад:
+        # WBS -> вазифа -> ҳисоботи рӯзона -> пешрафт -> санҷиш -> нуқс ->
+        # ҳуҷҷат -> dashboard -> timeline -> изолятсия -> WebSocket -> файл.
+        run: pwsh -File infrastructure/scripts/phase5-smoke.ps1 -BaseUrl http://localhost:8091
+      - name: Phase 5 smoke — assertion self-test (no network)
+        # Ҳамон қоидаи Phase 4: гейт худашро бо додаи дидаю дониста нодуруст
+        # месанҷад, то тасдиқи кӯр пинҳон намонад.
+        run: pwsh -File infrastructure/scripts/phase5-smoke.ps1 -SelfTest
       - name: Logs on failure
         if: failure()
         run: |

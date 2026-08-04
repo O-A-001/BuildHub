@@ -62,3 +62,37 @@ class Command(BaseCommand):
                 f"owner={owner.email} / password={options['demo_password']}"
             )
         )
+
+        # *** ЧАРО КОРБАРИ ДУЮМ ***
+        # Модули сохтмон (Phase 5) ҷудоии вазифаро ТАЛАБ мекунад: муаллиф
+        # ҳисоботи худро тасдиқ намекунад, ҳалкунандаи нуқс онро худаш тасдиқ
+        # намекунад. Барои санҷиши ин занҷир (ҳам E2E, ҳам smoke) дар ширкати
+        # демо корбари ДУЮМи фаъол бо иҷозати `construction.approve` лозим аст.
+        # Бе он ин ҷараёнҳо танҳо дар мошини корӣ (бо seed-и дастӣ) кор
+        # мекарданд ва дар CI-и тоза меафтоданд — маҳз ҳамин рӯй дод.
+        from django.utils import timezone
+
+        from apps.companies.models import Branch
+        from apps.memberships.models import Membership
+        from apps.permissions.services import assign_role, create_default_scope
+
+        approver, approver_created = User.objects.get_or_create(
+            email="approver@demo.buildhub.local",
+            defaults={"first_name": "Demo", "last_name": "Approver", "is_active": True},
+        )
+        if approver_created:
+            approver.set_password("DemoApprover!2026")
+            approver.save(update_fields=["password"])
+        if not Membership.all_objects.filter(company=company, user=approver).exists():
+            head_branch = Branch.objects.filter(company=company, is_head_office=True).first()
+            approver_membership = Membership.objects.create(
+                company=company,
+                user=approver,
+                branch=head_branch,
+                status=Membership.Status.ACTIVE,
+                job_title="Approver",
+                joined_at=timezone.now(),
+            )
+            assign_role(approver_membership, "owner", assigned_by=owner)
+            create_default_scope(approver_membership, "company")
+        self.stdout.write(self.style.SUCCESS(f"Demo approver ready: {approver.email} (role=owner)"))

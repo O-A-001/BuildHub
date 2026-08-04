@@ -166,9 +166,84 @@ class ErrorCode:
     #: Амалиёти оммавӣ (bulk) аз санҷиш нагузашт; ``details`` хатои сатриро дорад.
     APARTMENT_BULK_VALIDATION_FAILED = "apartment_bulk_validation_failed"
 
+    # --- Phase 5: идоракунии сохтмон -------------------------------------
+    #: Лоиҳа барои модули сохтмон танзим нашудааст ё дида намешавад.
+    CONSTRUCTION_PROJECT_NOT_FOUND = "construction_project_not_found"
+    #: Гиреҳи WBS вуҷуд надорад (ё ба tenant-и дигар тааллуқ дорад).
+    WBS_NODE_NOT_FOUND = "wbs_node_not_found"
+    #: Ҷойивазкунӣ давра (cycle) месозад — гиреҳ ба насли худ намегузарад.
+    WBS_CYCLE_DETECTED = "wbs_cycle_detected"
+    #: Ҷойивазкунӣ қоидаи навъ/умқ/лоиҳаро вайрон мекунад.
+    WBS_MOVE_INVALID = "wbs_move_invalid"
+    #: Санаҳо нодурустанд (end < start, ё сана берун аз тақвим).
+    SCHEDULE_DATE_INVALID = "schedule_date_invalid"
+    #: Вобастагӣ давра месозад.
+    DEPENDENCY_CYCLE_DETECTED = "dependency_cycle_detected"
+    #: Вобастагӣ байни ду лоиҳаи гуногун манъ аст.
+    DEPENDENCY_CROSS_PROJECT = "dependency_cross_project"
+    #: Гузариши ҳолати milestone иҷозат дода намешавад.
+    MILESTONE_TRANSITION_INVALID = "milestone_transition_invalid"
+    #: Гузариши ҳолати вазифа иҷозат дода намешавад.
+    TASK_TRANSITION_INVALID = "task_transition_invalid"
+    #: Вазифа бо вобастагии иҷронашуда баста аст.
+    TASK_BLOCKED_BY_DEPENDENCY = "task_blocked_by_dependency"
+    #: Бандҳои ҳатмии рӯйхати санҷиш пур нашудаанд.
+    TASK_CHECKLIST_INCOMPLETE = "task_checklist_incomplete"
+    #: ``expected_version``-и вазифа кӯҳна аст.
+    TASK_STALE_VERSION = "task_stale_version"
+    #: Барои ҳамон лоиҳа/сана/баст ҳисобот аллакай ҳаст.
+    DAILY_REPORT_ALREADY_EXISTS = "daily_report_already_exists"
+    #: Гузариши ҳолати ҳисоботи рӯзона иҷозат дода намешавад.
+    DAILY_REPORT_TRANSITION_INVALID = "daily_report_transition_invalid"
+    #: Ченкунии пешрафт нодуруст аст (миқдори манфӣ, воҳиди номувофиқ).
+    PROGRESS_MEASUREMENT_INVALID = "progress_measurement_invalid"
+    #: Ҷамъи ченкунӣ аз миқдори нақшавӣ мегузарад.
+    PROGRESS_EXCEEDS_PLAN = "progress_exceeds_plan"
+    #: Натиҷаи санҷиш нопурра аст — ҳар банд бояд ҷавоб дошта бошад.
+    INSPECTION_RESULT_INCOMPLETE = "inspection_result_incomplete"
+    #: Банди критикӣ афтод — санҷиш «гузашт» шуда наметавонад.
+    INSPECTION_CRITICAL_FAILURE = "inspection_critical_failure"
+    #: Гузариши ҳолати нуқс иҷозат дода намешавад.
+    DEFECT_TRANSITION_INVALID = "defect_transition_invalid"
+    #: Бастани нуқс бидуни тасдиқи ҷудогона манъ аст.
+    DEFECT_VERIFICATION_REQUIRED = "defect_verification_required"
+    #: Ревизияи ҳуҷҷат бо ревизияи мавҷуда бархӯрд мекунад.
+    DOCUMENT_REVISION_CONFLICT = "document_revision_conflict"
+    #: Амал ҳуҷҷати тасдиқшударо талаб мекунад.
+    DOCUMENT_NOT_APPROVED = "document_not_approved"
+    #: Захира ба tenant-и дигар тааллуқ дорад.
+    CONSTRUCTION_WRONG_TENANT = "construction_wrong_tenant"
+    #: Ҷойгиршавӣ ба ҳамин лоиҳа тааллуқ надорад ё сохтори он нодуруст аст.
+    CONSTRUCTION_LOCATION_INVALID = "construction_location_invalid"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
+    # --- Phase 5 ---
+    ErrorCode.CONSTRUCTION_PROJECT_NOT_FOUND: 404,
+    ErrorCode.WBS_NODE_NOT_FOUND: 404,
+    ErrorCode.WBS_CYCLE_DETECTED: 422,
+    ErrorCode.WBS_MOVE_INVALID: 422,
+    ErrorCode.SCHEDULE_DATE_INVALID: 422,
+    ErrorCode.DEPENDENCY_CYCLE_DETECTED: 422,
+    ErrorCode.DEPENDENCY_CROSS_PROJECT: 422,
+    ErrorCode.MILESTONE_TRANSITION_INVALID: 422,
+    ErrorCode.TASK_TRANSITION_INVALID: 422,
+    ErrorCode.TASK_BLOCKED_BY_DEPENDENCY: 422,
+    ErrorCode.TASK_CHECKLIST_INCOMPLETE: 422,
+    ErrorCode.TASK_STALE_VERSION: 409,
+    ErrorCode.DAILY_REPORT_ALREADY_EXISTS: 409,
+    ErrorCode.DAILY_REPORT_TRANSITION_INVALID: 422,
+    ErrorCode.PROGRESS_MEASUREMENT_INVALID: 422,
+    ErrorCode.PROGRESS_EXCEEDS_PLAN: 422,
+    ErrorCode.INSPECTION_RESULT_INCOMPLETE: 422,
+    ErrorCode.INSPECTION_CRITICAL_FAILURE: 422,
+    ErrorCode.DEFECT_TRANSITION_INVALID: 422,
+    ErrorCode.DEFECT_VERIFICATION_REQUIRED: 422,
+    ErrorCode.DOCUMENT_REVISION_CONFLICT: 409,
+    ErrorCode.DOCUMENT_NOT_APPROVED: 422,
+    ErrorCode.CONSTRUCTION_WRONG_TENANT: 404,
+    ErrorCode.CONSTRUCTION_LOCATION_INVALID: 422,
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.PARSE_ERROR: 400,
     ErrorCode.AUTHENTICATION_REQUIRED: 401,

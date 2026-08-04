@@ -24,6 +24,8 @@ import { unitPublicMessages } from "./unitPublic";
 // Луғати CMS-и мазмун (Phase 4.12) ва танзимоти офисҳо (Phase 4.13).
 import { publicContentMessages } from "./publicContent";
 import { officeSettingsMessages } from "./officeSettings";
+// Луғати домени сохтмон (Phase 5) — дар папкаи худ, ҳамон намунаи `./crm`.
+import { constructionMessages } from "./construction";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -1463,6 +1465,7 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["unitPublic", unitPublicMessages],
   ["publicContent", publicContentMessages],
   ["officeSettings", officeSettingsMessages],
+  ["construction", constructionMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {
