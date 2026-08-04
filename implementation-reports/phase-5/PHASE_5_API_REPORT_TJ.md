@@ -8,7 +8,7 @@
 `expected_version` мехоҳад (409 `stale_version` бо `details.current_version`).
 Иҷозат тавассути `required_permissions = {action: perm}` (гейти `HasPermission`).
 
-**Ҷамъбаст:** 146 endpoint · 9 analytics · 17 router + роҳҳои project-scoped ва
+**Ҷамъбаст:** 155 path / 212 operation (OpenAPI) · 9 analytics · 17 router + роҳҳои project-scoped ва
 schedule-и собит.
 
 ---

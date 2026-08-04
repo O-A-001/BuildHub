@@ -26,10 +26,10 @@ Phase 5 як маҳсули комил месозад: **модули идора
 | Ченак | Қимат | Манбаъ |
 |---|---|---|
 | Backend тестҳо | **1499** | `pytest backend/tests/test_construction_*.py` + suite-и умумӣ |
-| Моделҳо | **48** | `apps/construction/models*.py` (9 файли модел) |
-| Endpoint-ҳо | **146** | `apps/construction/urls.py` + `views_*.py` |
+| Моделҳо | **51** | `apps/construction/models*.py` (9 файли модел) |
+| Endpoint-ҳо | **155 path / 212 operation** | `backend/openapi.yaml` (`/api/v1/construction`) |
 | Analytics endpoint | **9** | `apps/construction/views_analytics.py` |
-| Рӯйдодҳои realtime | **25** | `apps/construction/events.py`, `notifications.py` (`construction.*`) |
+| Рӯйдодҳои realtime | **26** | `apps/construction/events.py`, `notifications.py` (`construction.*`) |
 | Celery task | **9** | `apps/construction/tasks_maintenance.py` (re-export дар `tasks.py`) |
 | api-client тест | **337** | `frontend/packages/api-client` |
 | i18n тест | **179** | `frontend/packages/i18n` |

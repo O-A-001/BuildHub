@@ -30,7 +30,7 @@ Namespace-и `construction` дар `DOMAIN_DICTIONARIES` (`src/index.ts`) вас
 
 ## 3. Саҳифаҳо — `apps/dashboard/app/(protected)/construction/**`
 
-24 саҳифаи `page.tsx`. Мисолҳо: `construction/page.tsx` (обзор),
+26 саҳифаи `page.tsx`. Мисолҳо: `construction/page.tsx` (обзор),
 `projects/[projectId]/wbs/`, `.../schedule/`, `.../milestones/`, `templates/`.
 Мантиқ дар `app/features/construction/**` тақсим шуда:
 `plan/`, `work/`, `quality/`, `docs/`, `shared/`.

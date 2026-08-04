@@ -2,7 +2,7 @@
 
 **Шоха:** `feat/phase-5-construction-management` · Ниг. [`PHASE_5_DISCOVERY_TJ.md`](PHASE_5_DISCOVERY_TJ.md).
 
-Ин ҳуҷҷат ҳашт домени сохтмон, 48 модел ва ҚАРОРҲОИ МЕЪМОРИИ онҳоро шарҳ медиҳад.
+Ин ҳуҷҷат ҳашт домени сохтмон, 51 модел ва ҚАРОРҲОИ МЕЪМОРИИ онҳоро шарҳ медиҳад.
 Ҳар модели асосӣ аз `InventoryModel` (`apps/common/domain.py:23`) мерос мегирад —
 яъне `TenantOwnedModel` + `VersionedModel` + `created_by/updated_by/archived_at`.
 

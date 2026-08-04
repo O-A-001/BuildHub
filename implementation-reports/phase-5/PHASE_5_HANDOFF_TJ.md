@@ -15,10 +15,10 @@ tag:       (пас аз merge ба main)
 
 Модули пурраи идоракунии сохтмон:
 
-* **Backend:** 48 модел (9 файли модел), 146 endpoint (9 analytics), 25 рӯйдоди
+* **Backend:** 51 модел (9 файли модел), 155 path / 212 operation (9 analytics), 26 рӯйдоди
   realtime, 9 Celery task. `apps/construction/`.
 * **Frontend:** api-client `api.construction.*`, i18n намунаи `construction`
-  (tg/ru/en), 24 саҳифаи dashboard, 13+ компоненти муштарак.
+  (tg/ru/en), 26 саҳифаи dashboard, 13+ компоненти муштарак.
 * **Ҳашт домен:** WBS · Tasks · Schedule · Progress · Daily reports ·
   Inspections/QC · Defects · Documents.
 
