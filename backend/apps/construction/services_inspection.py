@@ -35,6 +35,7 @@ from apps.files import services as file_services
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 
+from . import events, notifications
 from .models import ConstructionLocation, ConstructionStatusHistory
 from .models_inspection import (
     FINAL_STATUSES,
@@ -672,6 +673,10 @@ def schedule_inspection(
             severity="notice",
             request=request,
         )
+        # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
+        transaction.on_commit(
+            lambda: notifications.emit_inspection(locked, events.INSPECTION_SCHEDULED, actor=actor)
+        )
     return locked
 
 
@@ -1029,6 +1034,16 @@ def submit_results(
             new_values={"outcome": target, **locked.result_summary},
             severity="notice" if target == InspectionStatus.PASSED else "warning",
             request=request,
+        )
+        # ``passed`` -> гузашт; ``failed``/``conditional`` -> нагузашт. Ҳарду
+        # натиҷа хабари фаврӣ мехоҳанд (§19).
+        result_event = (
+            events.INSPECTION_PASSED
+            if target == InspectionStatus.PASSED
+            else events.INSPECTION_FAILED
+        )
+        transaction.on_commit(
+            lambda: notifications.emit_inspection(locked, result_event, actor=actor)
         )
     return locked
 

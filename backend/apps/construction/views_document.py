@@ -24,7 +24,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -262,6 +263,7 @@ class ConstructionDocumentViewSet(
         tags=["construction-documents"],
         request=RevisionCompleteSerializer,
         responses=ConstructionDocumentRevisionSerializer,
+        parameters=[OpenApiParameter("revision_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
     )
     @action(
         detail=True,
@@ -287,7 +289,11 @@ class ConstructionDocumentViewSet(
             ).data
         )
 
-    @extend_schema(tags=["construction-documents"], responses=DownloadUrlSerializer)
+    @extend_schema(
+        tags=["construction-documents"],
+        responses=DownloadUrlSerializer,
+        parameters=[OpenApiParameter("revision_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
     @action(
         detail=True,
         methods=["get"],

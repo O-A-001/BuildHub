@@ -38,6 +38,7 @@ from apps.common.versioning import lock_and_check
 from apps.files import services as file_services
 from apps.notifications import services as notifications
 
+from . import events
 from .models import ConstructionLocation, ConstructionRoleAssignment, ConstructionStatusHistory
 from .models_defect import (
     SHORT_CODE_PREFIX,
@@ -50,6 +51,7 @@ from .models_defect import (
     DefectStatus,
     DefectVerification,
 )
+from .notifications import emit_defect
 
 #: Slug-и entity барои аудит, таърих ва ``lock_and_check``.
 ENTITY = "construction_defect"
@@ -439,6 +441,8 @@ def create_defect(
             actor=actor,
             metadata={"severity": defect.severity, "short_code": defect.short_code},
         )
+        # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
+        transaction.on_commit(lambda: emit_defect(defect, events.DEFECT_CREATED, actor=actor))
     _audit(
         "created",
         defect,
@@ -707,6 +711,7 @@ def assign_defect(
                 reason=note,
                 metadata={"assigned_to": str(assignee.pk)},
             )
+        transaction.on_commit(lambda: emit_defect(locked, events.DEFECT_ASSIGNED, actor=actor))
 
     _audit(
         "assigned",
@@ -807,6 +812,7 @@ def resolve_defect(
             reason=note,
             metadata={"has_evidence": has_evidence},
         )
+        transaction.on_commit(lambda: emit_defect(locked, events.DEFECT_RESOLVED, actor=actor))
 
     _audit(
         "resolved",
@@ -915,6 +921,10 @@ def verify_defect(
             reason=note,
             metadata={"passed": passed, "attempt": attempt},
         )
+        # Қабул -> ``verified``; кӯшиши номуваффақ нуқсро ба ``reopened``
+        # бармегардонад (§19).
+        verify_event = events.DEFECT_VERIFIED if passed else events.DEFECT_REOPENED
+        transaction.on_commit(lambda: emit_defect(locked, verify_event, actor=actor))
 
     _audit(
         "verified" if passed else "verification_failed",
@@ -1000,6 +1010,7 @@ def reopen_defect(
             reason=reason,
             metadata={"reopened_count": locked.reopened_count, "unarchived": was_archived},
         )
+        transaction.on_commit(lambda: emit_defect(locked, events.DEFECT_REOPENED, actor=actor))
 
     _audit(
         "reopened",

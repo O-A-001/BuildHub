@@ -31,6 +31,7 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 
+from . import events, notifications
 from . import services_calendar as cal
 from .models import ConstructionStatusHistory, WorkBreakdownNode
 from .models_schedule import (
@@ -97,6 +98,14 @@ MILESTONE_TRANSITIONS: dict[str, frozenset[str]] = {
 _REASON_STATES = frozenset(
     {ConstructionMilestone.Status.MISSED, ConstructionMilestone.Status.CANCELLED}
 )
+
+#: Гузаришҳои marra, ки рӯйдоди realtime + огоҳинома мефиристанд (§19).
+#: ``planned`` ва ``cancelled`` хабари фаврӣ намехоҳанд.
+MILESTONE_STATUS_EVENTS: dict[str, str] = {
+    ConstructionMilestone.Status.AT_RISK: events.MILESTONE_AT_RISK,
+    ConstructionMilestone.Status.ACHIEVED: events.MILESTONE_ACHIEVED,
+    ConstructionMilestone.Status.MISSED: events.MILESTONE_MISSED,
+}
 
 #: Матритсаи гузариши худи ҷадвал. `locked` ҳолати «нақша қулф» аст: санаҳои
 #: воқеӣ навсозӣ мешаванд, вале нақша не.
@@ -981,6 +990,12 @@ def change_milestone_status(
                 "actual_date": locked.actual_date.isoformat() if locked.actual_date else None,
             },
         )
+        # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
+        milestone_event = MILESTONE_STATUS_EVENTS.get(to_status)
+        if milestone_event is not None:
+            transaction.on_commit(
+                lambda: notifications.emit_milestone(locked, milestone_event, actor=actor)
+            )
     audit.record(
         "construction_milestone.status_changed",
         company=locked.company,

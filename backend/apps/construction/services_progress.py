@@ -37,6 +37,7 @@ from apps.common.versioning import lock_and_check
 from apps.files import services as file_services
 from apps.files.models import FileObject
 
+from . import events, notifications
 from .models import ConstructionLocation, ConstructionStatusHistory, WorkBreakdownNode
 from .models_progress import (
     EFFECTIVE_STATUSES,
@@ -399,6 +400,10 @@ def record_progress_update(
             severity="notice",
             request=request,
         )
+        # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
+        transaction.on_commit(
+            lambda: notifications.emit_progress(instance, events.PROGRESS_UPDATED, actor=actor)
+        )
     return instance
 
 
@@ -446,6 +451,9 @@ def edit_progress_update(
             old_values=before,
             new_values={"percent": str(locked.percent), "note": locked.note},
             request=request,
+        )
+        transaction.on_commit(
+            lambda: notifications.emit_progress(locked, events.PROGRESS_UPDATED, actor=actor)
         )
     return locked
 
@@ -556,6 +564,14 @@ def _transition(
             severity="notice" if to_status == ProgressStatus.APPROVED else "info",
             request=request,
         )
+        # Рӯйдоди канонии §19 танҳо барои ЭЪЛОНИ пешрафт (на ченкунӣ): созандаи
+        # ``progress_payload`` ва ``notify_progress_event`` ба ``ProgressUpdate``
+        # баста шудаанд, бинобар ин домени ченкунӣ (``ProgressMeasurement``)-ро
+        # хориҷ мекунем.
+        if entity_type == ENTITY_UPDATE and to_status == ProgressStatus.APPROVED:
+            transaction.on_commit(
+                lambda: notifications.emit_progress(locked, events.PROGRESS_APPROVED, actor=actor)
+            )
     if to_status == ProgressStatus.APPROVED:
         broadcast_progress(
             locked.company_id,

@@ -69,6 +69,7 @@ import { createCrmApi, type CrmApi } from "./crm";
 import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
 import { createUnitPublicApi, type UnitPublicApi } from "./unit-public";
 import { createPublicContentApi, type PublicContentApi } from "./public-content";
+import { createConstructionApi, type ConstructionApi } from "./construction";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -153,6 +154,16 @@ export class ApiClient {
    */
   readonly publicContent: PublicContentApi;
 
+  /**
+   * API-и идоракунии сохтмон (Phase 5) — дар `./construction/`.
+   *
+   * 20 зердомен (wbs, schedule, tasks, dailyReports, progress,
+   * inspections, defects, documents, analytics ва ғайра) як seam-и
+   * ягона мегиранд, бинобар ин ҳар mutation худ ба худ `expected_version`
+   * ва refresh-и 401-ро мерос мегирад.
+   */
+  readonly construction: ConstructionApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -175,6 +186,14 @@ export class ApiClient {
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
       patch: (p, b) => this.patch(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.construction = createConstructionApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
     });
     this.publicContent = createPublicContentApi({
@@ -344,8 +363,23 @@ export class ApiClient {
     return this.json<T>(path, { method: "PATCH", body: JSON.stringify(body) });
   }
 
-  private remove(path: string): Promise<void> {
-    return this.json<void>(path, { method: "DELETE" });
+  /**
+   * `DELETE` бо БАДАНи ихтиёрӣ.
+   *
+   * *** ЧАРО БАДАН ЛОЗИМ АСТ ***
+   * Ҳар `destroy`-и Phase 5 (`schedule/entries/`, `milestones/`,
+   * `dependencies/`, `calendars/`) `expected_version`-ро бо
+   * `parse_expected_version(request.data)` мехонад — яъне аз БАДАН.
+   * `request.query_params` умуман хонда намешавад. Агар ин метод баданро
+   * напартояд, ҳар ҳазфи Phase 5 хомӯшона 400 `expected_version_required`
+   * мегирад ва ҳеҷ тести пакет инро намебинад.
+   *
+   * Домен-ҳои кӯҳна `del(path)`-и бебадан даъват мекунанд — рафтори онҳо
+   * бетағйир мемонад, зеро `body` ихтиёрист.
+   */
+  private remove(path: string, body?: unknown): Promise<void> {
+    if (body === undefined) return this.json<void>(path, { method: "DELETE" });
+    return this.json<void>(path, { method: "DELETE", body: JSON.stringify(body) });
   }
 
   /**
@@ -818,3 +852,4 @@ export * from "./crm";
 export * from "./public-site";
 export * from "./unit-public";
 export * from "./public-content";
+export * from "./construction";

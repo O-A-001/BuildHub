@@ -8,7 +8,14 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthState } from "@buildhub/auth";
+import { translate } from "@buildhub/i18n";
 import type { DailySiteReport } from "@buildhub/types";
+
+// i18n ҳоло васл шудааст: `t()` матни ВОҚЕИИ тарҷумашударо медиҳад, на калиди
+// хомро. Пас тест низ бояд аз ҳамон реестр матни интизоршавандаро бигирад —
+// `translate("tg", key)` айнан ҳамон чизе, ки корбар мебинад. `exact: false`
+// барои он ки label-ҳо аломати «ҳатмӣ» (`*` + матни пинҳонӣ) илова мекунанд.
+const tg = (key: string) => translate("tg", key);
 
 import { renderWithLocale } from "../../../../components/__tests__/_harness/render";
 import { makeAuthState } from "../../../../components/__tests__/_harness/stubs";
@@ -130,9 +137,9 @@ describe("DailyReportFormView — сохтан", () => {
     const { api, create } = makeApi();
     renderWithLocale(<DailyReportFormView api={api} today={TODAY} defaultProject="p-1" />);
 
-    const date = screen.getByLabelText(
-      /construction\.dailyReports\.field\.reportDate/
-    ) as HTMLInputElement;
+    const date = screen.getByLabelText(tg("construction.dailyReports.field.reportDate"), {
+      exact: false,
+    }) as HTMLInputElement;
     expect(date.max).toBe(TODAY);
 
     await user.clear(date);
@@ -161,16 +168,18 @@ describe("DailyReportFormView — сохтан", () => {
     const { api, create } = makeApi();
     renderWithLocale(<DailyReportFormView api={api} today={TODAY} defaultProject="p-1" />);
 
-    await user.click(screen.getByText(/construction\.dailyReports\.work\.addAction/));
+    await user.click(screen.getByText(tg("construction.dailyReports.work.addAction")));
     const rows = await screen.findAllByTestId("construction-daily-work-row");
     expect(rows).toHaveLength(1);
 
     await user.type(
-      screen.getByLabelText(/construction\.dailyReports\.work\.field\.description/),
+      screen.getByLabelText(tg("construction.dailyReports.work.field.description"), {
+        exact: false,
+      }),
       "Бетонрезӣ"
     );
     await user.type(
-      screen.getByLabelText(/construction\.dailyReports\.work\.field\.wbsNode/),
+      screen.getByLabelText(tg("construction.dailyReports.work.field.wbsNode"), { exact: false }),
       "w-1"
     );
     await user.click(screen.getByTestId("construction-daily-form-submit"));
@@ -193,7 +202,9 @@ describe("DailyReportFormView — навсозӣ", () => {
       <DailyReportFormView mode="edit" report={report} api={api} today={TODAY} />
     );
 
-    const temperature = screen.getByLabelText(/construction\.dailyReports\.field\.temperature/);
+    const temperature = screen.getByLabelText(tg("construction.dailyReports.field.temperature"), {
+      exact: false,
+    });
     await user.clear(temperature);
     await user.type(temperature, "25");
     await user.click(screen.getByTestId("construction-daily-form-submit"));
@@ -242,18 +253,21 @@ describe("DailyReportFormView — draft", () => {
     expect(banner).toBeTruthy();
     // То пахши тугма майдон қимати СЕРВЕРро дорад.
     expect(
-      (screen.getByLabelText(/construction\.dailyReports\.field\.workerCount/) as HTMLInputElement)
-        .value
+      (
+        screen.getByLabelText(tg("construction.dailyReports.field.workerCount"), {
+          exact: false,
+        }) as HTMLInputElement
+      ).value
     ).toBe("12");
 
-    await user.click(screen.getByText(/construction\.common\.restore/));
+    await user.click(screen.getByText(tg("construction.common.restore")));
 
     await waitFor(() =>
       expect(
         (
-          screen.getByLabelText(
-            /construction\.dailyReports\.field\.workerCount/
-          ) as HTMLInputElement
+          screen.getByLabelText(tg("construction.dailyReports.field.workerCount"), {
+            exact: false,
+          }) as HTMLInputElement
         ).value
       ).toBe("99")
     );
@@ -298,7 +312,7 @@ describe("DailyReportDetailView", () => {
 
     const button = await screen.findByTestId("construction-daily-transition-submitted");
     await user.click(button);
-    await user.click(await screen.findByRole("button", { name: /construction\.common\.confirm/ }));
+    await user.click(await screen.findByRole("button", { name: tg("construction.common.confirm") }));
 
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(submit.mock.calls[0]?.[1]).toMatchObject({ expected_version: 4 });

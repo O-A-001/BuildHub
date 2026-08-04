@@ -88,7 +88,10 @@ export function createConstructionApi(http: ConstructionHttp) {
 export type ConstructionApi = ReturnType<typeof createConstructionApi>;
 
 export type { ConstructionHttp } from "./http";
-export { CONSTRUCTION_ROOT, projectPath, versioned } from "./http";
+// `versioned` ҚАСДАН содир намешавад: `./crm` аллакай функсияи бо ҳамон
+// ном дорад ва barrel-и решагӣ бо `TS2308` меафтод. Дар дохили домен
+// он аз `./http` мустақим меояд.
+export { CONSTRUCTION_ROOT, projectPath } from "./http";
 
 export * from "./analytics";
 export * from "./daily-reports";

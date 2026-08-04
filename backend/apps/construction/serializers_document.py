@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from typing import Any, NoReturn
 
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.common import exceptions as err
@@ -228,9 +229,11 @@ class ConstructionStatusHistorySerializer(serializers.Serializer):
     from_status = serializers.CharField(read_only=True)
     to_status = serializers.CharField(read_only=True)
     reason = serializers.CharField(read_only=True)
-    changed_by: serializers.PrimaryKeyRelatedField = serializers.PrimaryKeyRelatedField(
-        read_only=True
-    )
+    #: ``changed_by_id`` мустақим гирифта мешавад (ҳамчун ``DailyReportHistory``):
+    #: ин ҳам як дархости иловагӣ ба ҷадвали корбаронро сарфа мекунад ва ҳам ба
+    #: drf-spectacular навъи ошкор (UUID) медиҳад — ``PrimaryKeyRelatedField``-и
+    #: бе модел навъи худро надошт.
+    changed_by = serializers.UUIDField(source="changed_by_id", read_only=True)
     occurred_at = serializers.DateTimeField(read_only=True)
     metadata = serializers.DictField(read_only=True)
 
@@ -360,11 +363,13 @@ class SupersedeSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
 
 
+@extend_schema_serializer(component_name="ConstructionDocumentArchive")
 class ArchiveSerializer(serializers.Serializer):
     expected_version = serializers.IntegerField(min_value=0)
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
+@extend_schema_serializer(component_name="ConstructionDocumentExpectedVersion")
 class ExpectedVersionSerializer(serializers.Serializer):
     """Барои амалҳое, ки ғайр аз version чизе намехоҳанд."""
 
@@ -389,6 +394,7 @@ class TransmittalCreateSerializer(serializers.Serializer):
 
 
 # --- Ҷавобҳои сохта (барои OpenAPI) ------------------------------------------
+@extend_schema_serializer(component_name="ConstructionDocumentPresignedUpload")
 class PresignedUploadSerializer(serializers.Serializer):
     """Қисмати presigned PUT — ҳамон қарордоди `apps.files.storage`."""
 
@@ -405,6 +411,7 @@ class RevisionCreatedSerializer(serializers.Serializer):
     upload = PresignedUploadSerializer()
 
 
+@extend_schema_serializer(component_name="ConstructionDocumentDownloadUrl")
 class DownloadUrlSerializer(serializers.Serializer):
     """Ҷавоби `download-url` — URL-и имзошудаи кӯтоҳумр."""
 

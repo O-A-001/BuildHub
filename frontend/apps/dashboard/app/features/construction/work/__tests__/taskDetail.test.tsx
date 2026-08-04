@@ -8,6 +8,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@buildhub/api-client";
+import { translate } from "@buildhub/i18n";
 import type { AuthState } from "@buildhub/auth";
 import type { ConstructionTask, Paginated, TaskChecklistItem } from "@buildhub/types";
 
@@ -27,6 +28,10 @@ vi.mock("@buildhub/auth", () => ({
 }));
 
 const TODAY = "2026-08-03";
+
+// i18n ҳоло васл шудааст — `translate("tg", key)` матни ВОҚЕИРО бармегардонад,
+// на калиди хом. Тест бояд ба ҳамон матне такя кунад, ки корбар мебинад.
+const t = (key: string): string => translate("tg", key);
 
 function makeChecklistItem(overrides: Partial<TaskChecklistItem> = {}): TaskChecklistItem {
   return {
@@ -198,10 +203,17 @@ describe("TaskDetailView — гузаришҳо", () => {
 
     await user.click(await screen.findByTestId("construction-task-transition-completed"));
 
-    const confirm = await screen.findByRole("button", { name: /construction\.common\.confirm/ });
+    // Матни ВОҚЕӢ («Тасдиқ»), на калиди хом. Муқоисаи ДАҚИҚ лозим аст, вагарна
+    // regex-и «Тасдиқ» ба тугмаи гузариши «Тасдиқшуда» низ мерасид.
+    const confirm = await screen.findByRole("button", { name: t("construction.common.confirm") });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
 
-    await user.type(screen.getByLabelText(/construction\.tasks\.history\.field\.reason/), "Тайёр");
+    // Майдони сабаб ҳатмист — label-и он «Ҳатмӣ»-и пинҳониро низ дорад, бинобар
+    // ин зермуқоиса (RegExp) на баробарии дақиқ.
+    await user.type(
+      screen.getByLabelText(new RegExp(t("construction.tasks.history.field.reason"))),
+      "Тайёр"
+    );
     await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
 
     await user.click(confirm);
@@ -225,15 +237,18 @@ describe("TaskDetailView — гузаришҳо", () => {
     renderWithLocale(<TaskDetailView taskId="t-1" api={api} today={TODAY} />);
 
     await user.click(await screen.findByTestId("construction-task-transition-completed"));
-    await user.type(screen.getByLabelText(/construction\.tasks\.history\.field\.reason/), "Тайёр");
-    await user.click(await screen.findByRole("button", { name: /construction\.common\.confirm/ }));
+    await user.type(
+      screen.getByLabelText(new RegExp(t("construction.tasks.history.field.reason"))),
+      "Тайёр"
+    );
+    await user.click(await screen.findByRole("button", { name: t("construction.common.confirm") }));
 
     await waitFor(() => expect(transition).toHaveBeenCalled());
     // Диалоги ихтилоф матни худро аз `construction.errors.stale_version`
-    // мегирад (ниг. `ConstructionVersionConflictDialog`) — маҳз он калид дар
-    // DOM пайдо мешавад ва он ЯГОНА нишонаи кушода шудани диалог аст.
+    // мегирад (ниг. `ConstructionVersionConflictDialog`) — маҳз ин матни ВОҚЕӢ
+    // дар DOM пайдо мешавад ва он ЯГОНА нишонаи кушода шудани диалог аст.
     await waitFor(() =>
-      expect(screen.getAllByText(/construction\.errors\.stale_version/).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(t("construction.errors.stale_version")).length).toBeGreaterThan(0)
     );
   });
 });
@@ -261,9 +276,11 @@ describe("TaskDetailView — шарҳ", () => {
     const { api, addComment } = makeApi();
     renderWithLocale(<TaskDetailView taskId="t-1" api={api} today={TODAY} />);
 
-    const box = await screen.findByLabelText(/construction\.tasks\.comment\.field\.body/);
+    const box = await screen.findByLabelText(
+      new RegExp(t("construction.tasks.comment.field.body"))
+    );
     await user.type(box, "Бетон омад");
-    await user.click(screen.getByText(/construction\.tasks\.comment\.addAction/));
+    await user.click(screen.getByText(t("construction.tasks.comment.addAction")));
 
     await waitFor(() => expect(addComment).toHaveBeenCalledTimes(1));
     const body = addComment.mock.calls[0]?.[1] ?? {};

@@ -40,6 +40,7 @@ from apps.common.versioning import lock_and_check
 from apps.files import services as file_services
 from apps.files.models import FileObject
 
+from . import events, notifications
 from .models import ConstructionLocation, ConstructionStatusHistory, WorkBreakdownNode
 from .models_task import (
     MAX_COMMENT_LENGTH,
@@ -131,6 +132,16 @@ DEPENDENCY_SATISFIED_STATUSES: frozenset[str] = frozenset(
 
 #: Пешрафти ҳатмии ҳолати ``completed``.
 COMPLETED_PROGRESS = Decimal("100.00")
+
+#: Гузаришҳое, ки рӯйдоди realtime + огоҳинома мефиристанд (§19). Танҳо ин се
+#: ҳолат гиранда доранд: ``blocked`` прораберо огоҳ мекунад, ``completed``/
+#: ``verified`` занҷири тасдиқро. Гузаришҳои дигар (masalan ``ready``) хабари
+#: фаврӣ намехоҳанд.
+TRANSITION_EVENTS: dict[str, str] = {
+    Status.BLOCKED: events.TASK_BLOCKED,
+    Status.COMPLETED: events.TASK_COMPLETED,
+    Status.VERIFIED: events.TASK_VERIFIED,
+}
 
 # --- Тозакунии матн ----------------------------------------------------------
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -644,6 +655,11 @@ def create_task(
             severity="notice",
             request=request,
         )
+        # Рӯйдод танҳо ПАС АЗ commit меравад — то ҳангоми rollback хабари дурӯғ
+        # фиристода нашавад (``broadcast_construction`` ва огоҳинома best-effort).
+        transaction.on_commit(
+            lambda: notifications.emit_task(task, events.TASK_CREATED, actor=actor)
+        )
     return task
 
 
@@ -971,6 +987,9 @@ def transition_task(
             severity="notice" if to_status != Status.CANCELLED else "warning",
             request=request,
         )
+        event = TRANSITION_EVENTS.get(to_status)
+        if event is not None:
+            transaction.on_commit(lambda: notifications.emit_task(locked, event, actor=actor))
     return locked, history
 
 
@@ -1059,6 +1078,9 @@ def assign_task(
             },
             severity="notice",
             request=request,
+        )
+        transaction.on_commit(
+            lambda: notifications.emit_task(locked, events.TASK_ASSIGNED, actor=actor)
         )
     return locked
 

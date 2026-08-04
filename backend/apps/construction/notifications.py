@@ -49,7 +49,8 @@ Celery) ин ҳолат рӯй намедиҳад.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Iterable, Mapping, Sequence
+import logging
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Final
 
 from django.contrib.auth import get_user_model
@@ -70,6 +71,13 @@ __all__ = [
     "dedupe_key",
     "defect_recipient_ids",
     "document_recipient_ids",
+    "emit_daily_report",
+    "emit_defect",
+    "emit_document",
+    "emit_inspection",
+    "emit_milestone",
+    "emit_progress",
+    "emit_task",
     "inspection_recipient_ids",
     "milestone_recipient_ids",
     "notify_construction",
@@ -84,6 +92,8 @@ __all__ = [
     "resolve_users",
     "task_recipient_ids",
 ]
+
+log = logging.getLogger("buildhub.construction")
 
 #: Калиди идемпотентӣ дар ``Notification.data``.
 DEDUPE_FIELD: Final = "dedupe_key"
@@ -585,5 +595,103 @@ def notify_milestone_event(
         if marker is not None
         else _default_marker(milestone, event, _MILESTONE_MARKER_FIELDS),
         data=events.milestone_payload(milestone),
+        actor=actor,
+    )
+
+
+# =============================================================================
+# Васлкунандаҳо (realtime + огоҳинома дар як даъват)
+# =============================================================================
+# Ин ҷо ду қабат (пахши realtime-и ``events`` ва сатри устувори огоҳинома) дар
+# ЯК даъват якҷоя мешаванд — то service-ҳо ба ҷои ду сатр як сатри
+# ``transaction.on_commit(...)`` нависанд ва ҳар домен ЯГОНА созандаи payload-и
+# худро истифода барад.
+#
+# *** ЧАРО ҲАР ДУ BEST-EFFORT ***
+#
+# Даъвати ин функсияҳо ПАС АЗ commit-и mutation-и асосӣ (тавассути
+# ``transaction.on_commit``) иҷро мешавад: то он лаҳза сабти домен аллакай
+# устувор аст. ``broadcast_construction`` худ дохили ``try/except`` аст; сохтани
+# огоҳинома низ ин ҷо фурӯ бурда мешавад, то афтидани қабати realtime ё пойгоҳи
+# огоҳинома дар ``on_commit`` ба дархости корӣ баргашт нахӯрад.
+
+
+def _emit(
+    instance: Any,
+    event: str,
+    *,
+    payload_builder: Callable[[Any], dict[str, Any]],
+    notifier: Callable[..., Any],
+    actor: Any,
+) -> None:
+    """Пахши realtime ва огоҳиномаро якҷоя, best-effort, иҷро мекунад."""
+    events.broadcast_construction(instance.company_id, event, payload_builder(instance))
+    try:
+        notifier(instance, event, actor=actor)
+    except Exception:
+        # Огоҳинома best-effort аст — ниг. шарҳи боло.
+        log.debug("construction_notify_failed", extra={"construction_event": event})
+
+
+def emit_task(task: Any, event: str, *, actor: Any = None) -> None:
+    _emit(task, event, payload_builder=events.task_payload, notifier=notify_task_event, actor=actor)
+
+
+def emit_daily_report(report: Any, event: str, *, actor: Any = None) -> None:
+    _emit(
+        report,
+        event,
+        payload_builder=events.daily_report_payload,
+        notifier=notify_daily_report_event,
+        actor=actor,
+    )
+
+
+def emit_progress(update: Any, event: str, *, actor: Any = None) -> None:
+    _emit(
+        update,
+        event,
+        payload_builder=events.progress_payload,
+        notifier=notify_progress_event,
+        actor=actor,
+    )
+
+
+def emit_inspection(inspection: Any, event: str, *, actor: Any = None) -> None:
+    _emit(
+        inspection,
+        event,
+        payload_builder=events.inspection_payload,
+        notifier=notify_inspection_event,
+        actor=actor,
+    )
+
+
+def emit_defect(defect: Any, event: str, *, actor: Any = None) -> None:
+    _emit(
+        defect,
+        event,
+        payload_builder=events.defect_payload,
+        notifier=notify_defect_event,
+        actor=actor,
+    )
+
+
+def emit_document(document: Any, event: str, *, actor: Any = None) -> None:
+    _emit(
+        document,
+        event,
+        payload_builder=events.document_payload,
+        notifier=notify_document_event,
+        actor=actor,
+    )
+
+
+def emit_milestone(milestone: Any, event: str, *, actor: Any = None) -> None:
+    _emit(
+        milestone,
+        event,
+        payload_builder=events.milestone_payload,
+        notifier=notify_milestone_event,
         actor=actor,
     )

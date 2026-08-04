@@ -37,16 +37,26 @@ from channels.testing import WebsocketCommunicator
 from django.utils import timezone
 
 from apps.authentication.channels_auth import JWTAuthMiddleware
-from apps.construction import events, notifications
+from apps.construction import (
+    events,
+    notifications,
+    services_daily,
+    services_defect,
+    services_document,
+    services_inspection,
+    services_progress,
+    services_schedule,
+    services_task,
+)
 from apps.construction.models import (
     ConstructionLocation,
     ConstructionRoleAssignment,
     WorkBreakdownNode,
 )
-from apps.construction.models_daily import DailyReportShift, DailySiteReport
+from apps.construction.models_daily import DailyReportShift, DailyReportStatus, DailySiteReport
 from apps.construction.models_defect import ConstructionDefect, DefectSeverity
-from apps.construction.models_document import ConstructionDocument
-from apps.construction.models_inspection import Inspection, InspectionType
+from apps.construction.models_document import ConstructionDocument, ConstructionDocumentRevision
+from apps.construction.models_inspection import Inspection, InspectionStatus, InspectionType
 from apps.construction.models_progress import ProgressUpdate
 from apps.construction.models_schedule import ConstructionMilestone
 from apps.construction.models_task import (
@@ -54,6 +64,7 @@ from apps.construction.models_task import (
     ConstructionTaskAssignee,
     TaskFollower,
 )
+from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.notifications.consumers import NotificationConsumer
 from apps.notifications.models import Notification
@@ -1125,3 +1136,238 @@ def test_notification_data_is_json_round_trippable(make_company, make_user):
 
     assert json.loads(json.dumps(row.data)) == row.data
     assert UUID(row.data["task_id"]) == task.pk
+
+
+# =============================================================================
+# 14. Васлшавии service -> пахши realtime (§19)
+# =============================================================================
+# Ин бахш камбудии асосиро мебандад: то ин ҷо ҳеҷ service ``broadcast_construction``
+# ва ``notify_*``-ро даъват намекард — қабати realtime мурда буд. Ҳар тест яке аз
+# ҳафт доменро санҷида, тасдиқ мекунад, ки ПАС АЗ commit-и mutation рӯйдоди
+# дурусти ``construction.*`` ВОҚЕАН ба гурӯҳи ``company.<id>`` мерасад.
+#
+# ``transaction.on_commit`` танҳо ҳангоми commit-и ВОҚЕӢ иҷро мешавад; дар тести
+# ``django_db`` (ки дар як atomic-и баргардонидашаванда мегузарад) он ба таъхир
+# меафтад, бинобар ин ``django_capture_on_commit_callbacks(execute=True)``
+# ҳатмист — вагарна callback ҳеҷ гоҳ намедавид ва тест «сабз»-и бардурӯғ медод.
+
+
+def _await_event(layer, channel, event, *, timeout=2):
+    """Аз гурӯҳ то РӮЙДОДи construction-и дилхоҳ мехонад (паёмҳои дигарро мегузаронад)."""
+
+    async def _recv():
+        while True:
+            message = await asyncio.wait_for(layer.receive(channel), timeout=timeout)
+            if (
+                message.get("type") == events.EVENT_TYPE
+                and message.get("payload", {}).get("event") == event
+            ):
+                return message
+
+    return async_to_sync(_recv)()
+
+
+def _location(company, project):
+    return ConstructionLocation.objects.create(
+        company=company,
+        project=project,
+        kind=ConstructionLocation.Kind.PROJECT,
+        label="Блоки A",
+    )
+
+
+def _ready_file(company):
+    tag = _tag()
+    return FileObject.objects.create(
+        company=company,
+        original_filename=f"{tag}.pdf",
+        object_key=f"private/{tag}.pdf",
+        bucket="buildhub-test",
+        content_type="application/pdf",
+        size=1024,
+        checksum="a" * 32,
+        status=FileObject.Status.READY,
+    )
+
+
+@pytest.mark.django_db
+def test_transition_task_to_completed_broadcasts_over_company_group(
+    make_company, django_capture_on_commit_callbacks
+):
+    """НУҚТАИ МАРКАЗӢ: ``transition_task(..., "completed")`` рӯйдод мефиристад."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    task = _task(
+        company,
+        project,
+        responsible_user=owner,
+        status=ConstructionTask.Status.IN_PROGRESS,
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_task.transition_task(
+            task=task,
+            to_status=ConstructionTask.Status.COMPLETED,
+            expected_version=task.row_version,
+            actor=owner,
+        )
+
+    payload = _await_event(layer, channel, events.TASK_COMPLETED)["payload"]
+    assert payload["task_id"] == str(task.pk)
+    assert payload["status"] == ConstructionTask.Status.COMPLETED
+
+
+@pytest.mark.django_db
+def test_submit_daily_report_broadcasts(make_company, django_capture_on_commit_callbacks):
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    report = DailySiteReport.objects.create(
+        company=company,
+        project=project,
+        report_date=date(2020, 1, 1),
+        shift=DailyReportShift.DAY,
+        author=owner,
+        status=DailyReportStatus.DRAFT,
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_daily.submit_report(
+            report=report, actor=owner, expected_version=report.row_version
+        )
+
+    payload = _await_event(layer, channel, events.DAILY_REPORT_SUBMITTED)["payload"]
+    assert payload["report_id"] == str(report.pk)
+
+
+@pytest.mark.django_db
+def test_record_progress_update_broadcasts(make_company, django_capture_on_commit_callbacks):
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    node = WorkBreakdownNode.objects.create(
+        company=company, project=project, code=_tag(), name="Таҳкурсӣ"
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        update = services_progress.record_progress_update(
+            company=company,
+            project=project,
+            wbs_node=node,
+            actor=owner,
+            percent=Decimal("10.00"),
+        )
+
+    payload = _await_event(layer, channel, events.PROGRESS_UPDATED)["payload"]
+    assert payload["progress_id"] == str(update.pk)
+    assert payload["percent"] == "10.00"
+
+
+@pytest.mark.django_db
+def test_schedule_inspection_broadcasts(make_company, django_capture_on_commit_callbacks):
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    inspection = Inspection.objects.create(
+        company=company,
+        project=project,
+        title="Санҷиши бетон",
+        inspection_type=InspectionType.CONCRETE,
+        status=InspectionStatus.DRAFT,
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_inspection.schedule_inspection(
+            inspection=inspection,
+            actor=owner,
+            scheduled_at=timezone.now() + timedelta(days=1),
+            inspector=owner,
+            expected_version=inspection.row_version,
+        )
+
+    payload = _await_event(layer, channel, events.INSPECTION_SCHEDULED)["payload"]
+    assert payload["inspection_id"] == str(inspection.pk)
+
+
+@pytest.mark.django_db
+def test_create_defect_broadcasts(make_company, django_capture_on_commit_callbacks):
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    location = _location(company, project)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        defect = services_defect.create_defect(
+            company=company,
+            project=project,
+            location=location,
+            title="Тарқиши таҳкурсӣ",
+            actor=owner,
+        )
+
+    payload = _await_event(layer, channel, events.DEFECT_CREATED)["payload"]
+    assert payload["defect_id"] == str(defect.pk)
+    assert payload["short_code"] == defect.short_code
+
+
+@pytest.mark.django_db
+def test_submit_document_review_broadcasts(make_company, django_capture_on_commit_callbacks):
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    document = ConstructionDocument.objects.create(
+        company=company,
+        project=project,
+        document_number=f"DR-{_tag()}",
+        title="Нақшаи таҳкурсӣ",
+        author=owner,
+    )
+    revision = ConstructionDocumentRevision.objects.create(
+        company=company,
+        document=document,
+        revision_code="A",
+        file=_ready_file(company),
+        checksum="a" * 32,
+        file_size=1024,
+        content_type="application/pdf",
+    )
+    document.current_revision = revision
+    document.save(update_fields=["current_revision", "row_version"])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_document.submit_review(
+            document=document,
+            actor=owner,
+            approver_ids=[owner.pk],
+            expected_version=document.row_version,
+        )
+
+    payload = _await_event(layer, channel, events.DOCUMENT_REVIEW_REQUESTED)["payload"]
+    assert payload["document_id"] == str(document.pk)
+
+
+@pytest.mark.django_db
+def test_milestone_at_risk_broadcasts(make_company, django_capture_on_commit_callbacks):
+    company, owner, _ = make_company("Acme", slug="acme")
+    project = _project(company)
+    layer, channel = _subscribe(company.id)
+    milestone = ConstructionMilestone.objects.create(
+        company=company,
+        project=project,
+        name="Супоридани блоки A",
+        code="M1",
+        planned_date=date(2026, 6, 1),
+        owner=owner,
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_schedule.change_milestone_status(
+            milestone,
+            to_status=ConstructionMilestone.Status.AT_RISK,
+            expected_version=milestone.row_version,
+            actor=owner,
+        )
+
+    payload = _await_event(layer, channel, events.MILESTONE_AT_RISK)["payload"]
+    assert payload["milestone_id"] == str(milestone.pk)

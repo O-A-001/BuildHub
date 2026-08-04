@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { ApiClientError } from "@buildhub/api-client";
+import { translate } from "@buildhub/i18n";
 import {
   CONSTRUCTION_DOMAIN_CONFLICT_CODES,
   CONSTRUCTION_ERROR_CODES,
@@ -236,8 +237,9 @@ describe("хатоҳои майдонҳо", () => {
     ]);
     const result = constructionFieldErrors("tg", error);
     expect(Object.keys(result)).toEqual(["title", "planned_end_date"]);
-    // Луғат ҳанӯз нест — `translate` худи калидро бармегардонад.
-    expect(result.title).toContain("construction.validation");
+    // i18n васл шуд: `translate` матни ВОҚЕИРО медиҳад, на калиди хом. Корбар
+    // ҳеҷ гоҳ калиди хомро набояд бинад — бо тарҷумаи калид муқоиса мекунем.
+    expect(result.title).toBe(translate("tg", "construction.validation.required"));
   });
 
   it("майдони бе ном ба `non_field_errors` меафтад", () => {
@@ -251,14 +253,19 @@ describe("хатоҳои майдонҳо", () => {
       { field: "weight", code: "invalid", message: "" },
     ]);
     const result = constructionFieldErrors("tg", error);
-    expect(result.weight).toContain("tooSmall");
+    // Хатои АВВАЛ (`min_value` -> `tooSmall`) нигоҳ дошта мешавад, на дуюм
+    // (`invalid`). Ду калид матни гуногун доранд — бинобар ин муқоиса бо
+    // тарҷумаи `tooSmall` собит мекунад, ки маҳз аввалин ғолиб омад.
+    expect(result.weight).toBe(translate("tg", "construction.validation.tooSmall"));
+    expect(result.weight).not.toBe(translate("tg", "construction.validation.invalid"));
   });
 
   it("`AppError` бо як майдон — паёми хато ба ҳамон майдон меравад", () => {
     // `services_task._guard_hierarchy` маҳз ҳамин шаклро мефиристад.
     const error = apiError(422, "wbs_node_not_found", { field: "wbs_node", node_id: "n-1" });
     const result = constructionFieldErrors("tg", error);
-    expect(result.wbs_node).toBe("construction.errors.wbs_node_not_found");
+    // i18n васл шуд: паём аз рӯи `code`-и худи хато тарҷума мешавад.
+    expect(result.wbs_node).toBe(translate("tg", "construction.errors.wbs_node_not_found"));
   });
 
   it("`AppError` бо чанд майдон — ҳамон паём ба ҳар яке меравад", () => {

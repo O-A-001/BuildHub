@@ -599,6 +599,51 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 5: идоракунии сохтмон ------------------------------------
+        # Даҳҳо serializer майдонҳои `status`/`kind`/`severity`/`to_status`-ро
+        # доранд ва spectacular номҳои hash-дор (`StatusFdeEnum`) месохт. Ҳар
+        # enum ин ҷо номи БЕНАЗИРи хониш мегирад. `to_status` ҳамон set-и
+        # `status`-ро истифода мебарад, бинобар ин калиди алоҳида лозим нест.
+        "ConstructionWbsNodeStatusEnum": "apps.construction.models.WorkBreakdownNode.Status",
+        "ConstructionDailyReportStatusEnum": "apps.construction.models_daily.DailyReportStatus",
+        "ConstructionInspectionStatusEnum": "apps.construction.models_inspection.InspectionStatus",
+        "ConstructionCertificateStatusEnum": "apps.construction.models_inspection.CertificateStatus",
+        "ConstructionDocumentStatusEnum": "apps.construction.models_document.DocumentStatus",
+        "ConstructionTransmittalStatusEnum": "apps.construction.models_document.TransmittalStatus",
+        "ConstructionTaskStatusEnum": "apps.construction.models_task.ConstructionTask.Status",
+        "ConstructionDefectStatusEnum": "apps.construction.models_defect.DefectStatus",
+        "ConstructionProgressStatusEnum": "apps.construction.models_progress.ProgressStatus",
+        "ConstructionScheduleStatusEnum": "apps.construction.models_schedule.ConstructionSchedule.Status",
+        "ConstructionMilestoneStatusEnum": "apps.construction.models_schedule.ConstructionMilestone.Status",
+        # severity: DefectSeverity == DailyReportIssue.Severity == Permission.Risk
+        # (low/medium/high/critical) → ЯК компонент; як калид кофист.
+        "SeverityLevelEnum": "apps.construction.models_defect.DefectSeverity",
+        "ConstructionInspectionItemSeverityEnum": "apps.construction.models_inspection.ItemSeverity",
+        # kind
+        "ConstructionLocationKindEnum": "apps.construction.models.ConstructionLocation.Kind",
+        "ConstructionDailyMaterialNoteKindEnum": "apps.construction.models_daily.DailyReportMaterialNote.Kind",
+        "ConstructionDailyAttachmentKindEnum": "apps.construction.models_daily.DailyReportAttachment.Kind",
+        "ConstructionTaskAttachmentKindEnum": "apps.construction.models_task.ConstructionTaskAttachment.Kind",
+        "ConstructionDefectEvidenceKindEnum": "apps.construction.models_defect.DefectEvidence.Kind",
+        "ConstructionProgressEvidenceKindEnum": "apps.construction.models_progress.ProgressEvidence.Kind",
+        "ConstructionNonWorkingDayKindEnum": "apps.construction.models_schedule.NonWorkingDay.Kind",
+        # doc_type / category / purpose / scope
+        "ConstructionDocumentTypeEnum": "apps.construction.models_document.DocumentType",
+        "ConstructionDefectCategoryEnum": "apps.construction.models_defect.DefectCategory",
+        "ConstructionDistributionPurposeEnum": "apps.construction.models_document.DistributionPurpose",
+        "ConstructionWbsTemplateScopeEnum": "apps.construction.models_template.WbsTemplate.Scope",
+        # decision: ApprovalDecision == ProgressApproval.Decision → ЯК компонент.
+        "ConstructionApprovalDecisionEnum": "apps.construction.models_inspection.ApprovalDecision",
+        "ConstructionDocumentApprovalDecisionEnum": "apps.construction.models_document.DocumentApprovalDecision",
+        # Шарикони ғайри-construction: пас аз номгузории enum-и сохтмон дар ин
+        # майдонҳо ЯК set мемонад, вале spectacular аъзои боқимондаро то
+        # номгузории ошкор ҳанӯз hash мекунад. Ин бархӯрдҳо маҳз аз Phase 5
+        # пайдо шуданд, бинобар ин ҳарду ҷониб ном мегиранд.
+        "UnitTypeCategoryEnum": "apps.properties.models.UnitType.Category",
+        # OTP ва CRM analytics — `ChoiceField`-и матни оддӣ (label == value),
+        # бинобар ин ҳамчун рӯйхати literal, на роҳи класс.
+        "OTPPurposeEnum": ["login", "phone_verification", "password_reset", "invitation"],
+        "CRMAnalyticsScopeEnum": ["own", "team", "company"],
         # --- status ---------------------------------------------------------
         "UnitStatusEnum": "apps.properties.models.Unit.Status",
         "BuildingStatusEnum": "apps.properties.models.Building.Status",

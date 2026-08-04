@@ -23,7 +23,8 @@ from typing import Any
 
 from django.utils import timezone
 from django_filters import rest_framework as filters
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -466,6 +467,7 @@ class ConstructionDefectViewSet(
         tags=["construction-defects"],
         request=DefectEvidenceCompleteSerializer,
         responses=DefectEvidenceSerializer,
+        parameters=[OpenApiParameter("evidence_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
     )
     @action(
         detail=True,
@@ -487,7 +489,11 @@ class ConstructionDefectViewSet(
         item.refresh_from_db()
         return Response(DefectEvidenceSerializer(item).data)
 
-    @extend_schema(tags=["construction-defects"], responses=DefectDownloadResponseSerializer)
+    @extend_schema(
+        tags=["construction-defects"],
+        responses=DefectDownloadResponseSerializer,
+        parameters=[OpenApiParameter("evidence_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
     @action(
         detail=True,
         methods=["get"],

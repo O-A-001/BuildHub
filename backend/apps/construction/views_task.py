@@ -22,7 +22,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from django.db.models import Prefetch
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -337,6 +338,7 @@ class ConstructionTaskViewSet(
         tags=TAGS,
         request=ChecklistItemCompleteSerializer,
         responses=TaskChecklistItemSerializer,
+        parameters=[OpenApiParameter("item_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
     )
     @action(
         detail=True,
@@ -425,7 +427,10 @@ class ConstructionTaskViewSet(
         return attachment
 
     @extend_schema(
-        tags=TAGS, request=TaskAttachmentCompleteSerializer, responses=TaskAttachmentSerializer
+        tags=TAGS,
+        request=TaskAttachmentCompleteSerializer,
+        responses=TaskAttachmentSerializer,
+        parameters=[OpenApiParameter("attachment_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
     )
     @action(
         detail=True,
@@ -447,7 +452,11 @@ class ConstructionTaskViewSet(
         attachment.refresh_from_db()
         return Response(TaskAttachmentSerializer(attachment).data)
 
-    @extend_schema(tags=TAGS, responses=TaskDownloadUrlSerializer)
+    @extend_schema(
+        tags=TAGS,
+        responses=TaskDownloadUrlSerializer,
+        parameters=[OpenApiParameter("attachment_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
     @action(
         detail=True,
         methods=["get"],

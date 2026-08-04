@@ -44,6 +44,7 @@ from apps.common.versioning import lock_and_check
 from apps.files import services as file_services
 from apps.files.models import FileObject
 
+from . import events, notifications
 from .models import (
     ConstructionLocation,
     ConstructionProjectSettings,
@@ -103,6 +104,14 @@ TRANSITIONS_REQUIRING_REASON: frozenset[tuple[str, str]] = frozenset(
         (Status.APPROVED, Status.REOPENED),
     }
 )
+
+#: Гузаришҳое, ки рӯйдоди realtime + огоҳинома мефиристанд (§19). Кушодан
+#: (``reopened``) хабари фаврӣ намехоҳад — он қадами дохилии таҳрир аст.
+TRANSITION_EVENTS: dict[str, str] = {
+    Status.SUBMITTED: events.DAILY_REPORT_SUBMITTED,
+    Status.APPROVED: events.DAILY_REPORT_APPROVED,
+    Status.REJECTED: events.DAILY_REPORT_REJECTED,
+}
 
 #: Коллексияҳои сатрҳо: ном дар payload -> модел. Тартиб МУҲИМ нест, вале
 #: рӯйхат пурра аст — калиди набуда маънои «ин коллексия идора намешавад».
@@ -752,6 +761,11 @@ def transition(
             severity="notice" if to_status != Status.REJECTED else "warning",
             request=request,
         )
+        event = TRANSITION_EVENTS.get(to_status)
+        if event is not None:
+            transaction.on_commit(
+                lambda: notifications.emit_daily_report(locked, event, actor=actor)
+            )
     return locked
 
 

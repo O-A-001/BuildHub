@@ -1,18 +1,25 @@
 // Рӯйхати вазифаҳо дар БРАУЗЕР (jsdom).
 //
-// *** ЧАРО ТЕСТ БА МАТНИ ТАРҶУМА ТАКЯ НАМЕКУНАД ***
-// Реестри `DOMAIN_DICTIONARIES` дар `packages/i18n/src/index.ts` аст ва он ба
-// orchestrator тааллуқ дорад. То сабти `construction` дар он ҷо `t()` худи
-// калидро бармегардонад. Мавҷудияти калидҳо дар `i18n-keys.test.ts` санҷида
-// мешавад; ин ҷо танҳо РАФТОР санҷида мешавад — тавассути `data-testid`,
-// `role` ва `label`-и мошинхон.
+// *** ЧАРО ТЕСТ ҲОЛО МАТНИ ВОҚЕИРО ИНТИЗОР ДОРАД ***
+// Пештар `construction` дар `DOMAIN_DICTIONARIES` (`packages/i18n/src/index.ts`)
+// сабт нашуда буд ва `t()` худи КАЛИДРО бармегардонд, бинобар ин тест метавонист
+// бо калиди хом (масалан `construction.tasks.emptyTitle`) мувофиқат кунад. Ҳоло
+// i18n ВАСЛ шудааст ва `t()` матни ВОҚЕИИ тарҷумашударо медиҳад. Барои ҳамин ҷое
+// ки label/матн санҷида мешавад, интизори тест аз ҳамон сарчашмаи ягона —
+// `translate(DEFAULT_LOCALE, key)` — гирифта мешавад, то калиди хом ба корбар
+// нарасад. Дар ҷои имкон рафтор ҳанӯз тавассути `data-testid`/`role` санҷида
+// мешавад; мавҷудияти калидҳо дар `i18n-keys.test.ts` алоҳида санҷида мешавад.
 
 import React from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthState } from "@buildhub/auth";
+import { DEFAULT_LOCALE, translate } from "@buildhub/i18n";
 import type { ConstructionTaskListItem, Paginated } from "@buildhub/types";
+
+/** Матни ВОҚЕИИ тарҷумашуда бо забони пешфарзи тест (`tg`). */
+const tg = (key: string): string => translate(DEFAULT_LOCALE, key);
 
 import { renderWithLocale } from "../../../../components/__tests__/_harness/render";
 import { makeAuthState, paginated } from "../../../../components/__tests__/_harness/stubs";
@@ -121,7 +128,7 @@ describe("TaskListView — рӯйхат", () => {
     renderWithLocale(<TaskListView api={api} today={TODAY} />);
 
     await waitFor(() => expect(screen.queryByTestId("construction-task-row")).toBeNull());
-    expect(screen.getByText(/construction\.tasks\.emptyTitle/)).toBeTruthy();
+    expect(screen.getByText(tg("construction.tasks.emptyTitle"))).toBeTruthy();
   });
 });
 
@@ -133,7 +140,7 @@ describe("TaskListView — филтрҳо дар URL", () => {
 
     await waitFor(() => expect(list).toHaveBeenCalled());
 
-    await user.selectOptions(screen.getByLabelText(/construction\.tasks\.filter\.status/), "blocked");
+    await user.selectOptions(screen.getByLabelText(tg("construction.tasks.filter.status")), "blocked");
 
     await waitFor(() => expect(currentUrl()).toContain("status=blocked"));
     // Филтри холӣ УМУМАН намеравад: `?status=` дар DRF рӯйхати холӣ медиҳад.
@@ -185,15 +192,18 @@ describe("TaskListView — амали гурӯҳӣ", () => {
 
     await waitFor(() => expect(screen.getAllByTestId("construction-task-row")).toHaveLength(2));
 
-    await user.click(screen.getByLabelText(/construction\.common\.selectAll/));
+    await user.click(screen.getByLabelText(tg("construction.common.selectAll")));
     const bar = await screen.findByTestId("construction-task-bulk-bar");
     expect(bar).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText(/toStatus/), "completed");
-    await user.click(screen.getByText(/construction\.common\.apply/));
+    await user.selectOptions(
+      screen.getByLabelText(tg("construction.tasks.transition.field.toStatus")),
+      "completed"
+    );
+    await user.click(screen.getByText(tg("construction.common.apply")));
 
     // Диалоги тасдиқ — тугмаи «Тасдиқ» дар он.
-    const confirm = await screen.findByRole("button", { name: /construction\.common\.confirm/ });
+    const confirm = await screen.findByRole("button", { name: tg("construction.common.confirm") });
     await user.click(confirm);
 
     await waitFor(() => expect(transition).toHaveBeenCalledTimes(2));
@@ -215,10 +225,13 @@ describe("TaskListView — амали гурӯҳӣ", () => {
     renderWithLocale(<TaskListView api={api} today={TODAY} />);
     await waitFor(() => expect(screen.getAllByTestId("construction-task-row")).toHaveLength(2));
 
-    await user.click(screen.getByLabelText(/construction\.common\.selectAll/));
-    await user.selectOptions(screen.getByLabelText(/toStatus/), "completed");
-    await user.click(screen.getByText(/construction\.common\.apply/));
-    await user.click(await screen.findByRole("button", { name: /construction\.common\.confirm/ }));
+    await user.click(screen.getByLabelText(tg("construction.common.selectAll")));
+    await user.selectOptions(
+      screen.getByLabelText(tg("construction.tasks.transition.field.toStatus")),
+      "completed"
+    );
+    await user.click(screen.getByText(tg("construction.common.apply")));
+    await user.click(await screen.findByRole("button", { name: tg("construction.common.confirm") }));
 
     const outcome = await screen.findByTestId("construction-bulk-outcome");
     expect(outcome.textContent).toContain("1/2");

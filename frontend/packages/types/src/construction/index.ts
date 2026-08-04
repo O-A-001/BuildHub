@@ -14,7 +14,24 @@
 // `Project`, `Building`, `Floor`, `DownloadUrl` ва `ConstructionType` аллакай
 // дар Phase 1-2 банд шудаанд.
 
-export * from "./common";
+// *** ЧАРО `export *` НЕСТ ***
+// `./common` типҳои БАЗАВИИ `packages/types/src/index.ts`-ро аз нав содир
+// мекунад, то модулҳои ҳамсояи ҳамин папка онҳоро аз як ҷо гиранд. Агар
+// barrel онҳоро БОЗ ба реша барорад, реша alias-и худро аз нав содир мекунад
+// ва TypeScript `TS2303: Circular definition of import alias` медиҳад — ҳамон
+// ҳолат ҳангоми илова шудани домени ДУЮМ (`./crm` аллакай ҳамин корро
+// мекард) пайдо шуд.
+export type {
+  ConstructionApiError,
+  ConstructionDownloadUrl,
+  ConstructionErrorCode,
+  ConstructionErrorCodeLike,
+  ConstructionHistoryCore,
+  ConstructionListParams,
+  ConstructionPermission,
+  ConstructionPresignedUpload,
+  ConstructionVersionBody,
+} from "./common";
 
 export * from "./analytics";
 export * from "./daily-reports";

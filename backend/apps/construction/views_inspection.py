@@ -17,7 +17,8 @@ from __future__ import annotations
 import uuid
 
 from django.db.models import Prefetch
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -42,12 +43,12 @@ from .serializers_inspection import (
     DownloadUrlSerializer,
     EvidenceCreatedSerializer,
     EvidenceUploadRequestSerializer,
-    ExpectedVersionSerializer,
     InspectionApprovalSerializer,
     InspectionApproveResponseSerializer,
     InspectionApproveSerializer,
     InspectionCreateSerializer,
     InspectionEvidenceSerializer,
+    InspectionExpectedVersionSerializer,
     InspectionListSerializer,
     InspectionScheduleSerializer,
     InspectionSerializer,
@@ -317,14 +318,14 @@ class InspectionViewSet(
 
     @extend_schema(
         tags=["construction-inspections"],
-        request=ExpectedVersionSerializer,
+        request=InspectionExpectedVersionSerializer,
         responses=InspectionSerializer,
     )
     @action(detail=True, methods=["post"])
     def start(self, request, pk=None):
         """Санҷишро оғоз мекунад ва бандҳои snapshot-ро моддӣ мегардонад."""
         inspection = self.get_object()
-        payload = ExpectedVersionSerializer(data=request.data)
+        payload = InspectionExpectedVersionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         inspection = services.start_inspection(
             inspection=inspection,
@@ -460,6 +461,7 @@ class InspectionViewSet(
         tags=["construction-inspections"],
         request=UploadCompleteSerializer,
         responses=InspectionEvidenceSerializer,
+        parameters=[OpenApiParameter("evidence_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
     )
     @action(
         detail=True,
@@ -484,7 +486,12 @@ class InspectionViewSet(
             InspectionEvidenceSerializer(evidence, context=self.get_serializer_context()).data
         )
 
-    @extend_schema(tags=["construction-inspections"], request=None, responses=DownloadUrlSerializer)
+    @extend_schema(
+        tags=["construction-inspections"],
+        request=None,
+        responses=DownloadUrlSerializer,
+        parameters=[OpenApiParameter("evidence_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
     @action(
         detail=True,
         methods=["post"],
@@ -661,14 +668,14 @@ class QualityCertificateViewSet(
 
     @extend_schema(
         tags=["construction-inspections"],
-        request=ExpectedVersionSerializer,
+        request=InspectionExpectedVersionSerializer,
         responses=QualityCertificateSerializer,
     )
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
         """Ба ``issued`` мебарад — ТАНҲО бо файли воқеии боркардашуда."""
         certificate = self.get_object()
-        payload = ExpectedVersionSerializer(data=request.data)
+        payload = InspectionExpectedVersionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         certificate = services.issue_certificate(
             certificate=certificate,

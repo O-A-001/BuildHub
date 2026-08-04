@@ -1232,6 +1232,9 @@ export * from "./crm";
 export * from "./public-site";
 // Типҳои каталоги оммавии квартираҳо (Phase 4.5) — дар `./public-apartments.ts`.
 export * from "./public-apartments";
-
-// TEMP-VERIFY (removed before delivery)
+// Типҳои идоракунии сохтмон (Phase 5) — папкаи `./construction/`.
+// ЭЗОҲ: пас аз `./crm` меистад, зеро `construction/common.ts` типҳои
+// базавии ҳамин файлро `import type` мекунад ва тартиби дигар
+// `TS2303: Circular definition of import alias` медод.
 export * from "./construction";
+

@@ -17,6 +17,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.projects.models import Project
@@ -478,6 +479,7 @@ class DailyReportAttachmentRemoveSerializer(serializers.Serializer):
 
 
 # --- ҷавобҳои сохта (барои OpenAPI) ------------------------------------------
+@extend_schema_serializer(component_name="ConstructionDailyPresignedUpload")
 class PresignedUploadSerializer(serializers.Serializer):
     """Қисмати presigned PUT — шакли ҳамон ``files.storage.presign_upload``."""
 

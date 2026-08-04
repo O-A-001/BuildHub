@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.projects.models import Project
@@ -60,19 +61,25 @@ def _user_queryset() -> Any:
     return get_user_model().objects.all()
 
 
-class ExpectedVersionSerializer(serializers.Serializer):
-    """Пайкараи ҳадди ақали ҳар mutation — version ҳатмист."""
+class InspectionExpectedVersionSerializer(serializers.Serializer):
+    """Пайкараи ҳадди ақали ҳар mutation — version ҳатмист.
+
+    Номи синф қасдан беназир аст (на танҳо ``ExpectedVersion``): drf-spectacular
+    компонентро аз номи синф месозад ва ``ExpectedVersionRequest``-и умумӣ бо
+    ҳамноми ``projects``/``document`` бархӯрд мекард. Декоратори
+    ``component_name`` ин ҷо кор намекунад, зеро зерсинфҳо онро мерос мегиранд.
+    """
 
     expected_version = serializers.IntegerField(min_value=0)
 
 
-class ReasonSerializer(ExpectedVersionSerializer):
+class ReasonSerializer(InspectionExpectedVersionSerializer):
     """Амалҳое, ки бе «чаро» қабул намешаванд (бозкушоӣ, бекоркунӣ, бекор)."""
 
     reason = serializers.CharField(max_length=2000)
 
 
-class OptionalReasonSerializer(ExpectedVersionSerializer):
+class OptionalReasonSerializer(InspectionExpectedVersionSerializer):
     """Амалҳое, ки сабабро қабул мекунанд, вале талаб намекунанд (бойгонӣ)."""
 
     reason = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
@@ -144,7 +151,7 @@ class InspectionTemplateCreateSerializer(serializers.Serializer):
     items = InspectionTemplateItemWriteSerializer(many=True)
 
 
-class InspectionTemplateUpdateSerializer(ExpectedVersionSerializer):
+class InspectionTemplateUpdateSerializer(InspectionExpectedVersionSerializer):
     """Навсозии шаблон — ``items`` ихтиёрӣ; агар дода шавад, ПУРРА иваз мешавад."""
 
     name = serializers.CharField(max_length=255, required=False)
@@ -300,7 +307,7 @@ class InspectionCreateSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
-class InspectionUpdateSerializer(ExpectedVersionSerializer):
+class InspectionUpdateSerializer(InspectionExpectedVersionSerializer):
     """Навсозии майдонҳои таҳриршаванда — то анҷоми санҷиш.
 
     ``conditions_due_at`` ин ҷо НЕСТ — ниг. ``services_inspection.update_inspection``.
@@ -317,7 +324,7 @@ class InspectionUpdateSerializer(ExpectedVersionSerializer):
     scheduled_at = serializers.DateTimeField(required=False, allow_null=True)
 
 
-class InspectionScheduleSerializer(ExpectedVersionSerializer):
+class InspectionScheduleSerializer(InspectionExpectedVersionSerializer):
     """Ба нақша гузоштан — сана ҳатмӣ, инспектор метавонад иваз шавад."""
 
     scheduled_at = serializers.DateTimeField()
@@ -343,7 +350,7 @@ class InspectionResultItemSerializer(serializers.Serializer):
     corrective_action_required = serializers.BooleanField(required=False, default=False)
 
 
-class InspectionSubmitResultsSerializer(ExpectedVersionSerializer):
+class InspectionSubmitResultsSerializer(InspectionExpectedVersionSerializer):
     """Сабти натиҷаҳо ва ҷамъбасти санҷиш."""
 
     items = InspectionResultItemSerializer(many=True)
@@ -353,7 +360,7 @@ class InspectionSubmitResultsSerializer(ExpectedVersionSerializer):
     conditions_due_at = serializers.DateTimeField(required=False, allow_null=True)
 
 
-class InspectionApproveSerializer(ExpectedVersionSerializer):
+class InspectionApproveSerializer(InspectionExpectedVersionSerializer):
     """Тасдиқ/радди санҷиш — барои радд эзоҳ ҳатмист (санҷиш дар service)."""
 
     decision = serializers.ChoiceField(choices=ApprovalDecision.choices)
@@ -368,7 +375,7 @@ class InspectionApproveResponseSerializer(serializers.Serializer):
 
 
 # --- далелҳо ва боркунӣ ------------------------------------------------------
-class EvidenceUploadRequestSerializer(ExpectedVersionSerializer):
+class EvidenceUploadRequestSerializer(InspectionExpectedVersionSerializer):
     """Дархости боркунии далел — ``item_key`` ихтиёрӣ (акси умумии объект).
 
     ``expected_version``-и САНҶИШ (на далел) ҳатмист: дарвозаи ин amal ҳолати
@@ -383,12 +390,13 @@ class EvidenceUploadRequestSerializer(ExpectedVersionSerializer):
     caption = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
-class UploadCompleteSerializer(ExpectedVersionSerializer):
+class UploadCompleteSerializer(InspectionExpectedVersionSerializer):
     """Анҷоми боркунӣ — checksum ихтиёрӣ, version ҳатмӣ."""
 
     checksum = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
 
 
+@extend_schema_serializer(component_name="ConstructionInspectionPresignedUpload")
 class PresignedUploadSerializer(serializers.Serializer):
     """Қисмати presigned PUT — барои OpenAPI."""
 
@@ -405,6 +413,7 @@ class EvidenceCreatedSerializer(serializers.Serializer):
     upload = PresignedUploadSerializer()
 
 
+@extend_schema_serializer(component_name="ConstructionInspectionDownloadUrl")
 class DownloadUrlSerializer(serializers.Serializer):
     """Ҷавоби ``download-url`` — URL-и имзошудаи кӯтоҳумр."""
 
@@ -466,7 +475,7 @@ class QualityCertificateCreateSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
-class CertificateUploadRequestSerializer(ExpectedVersionSerializer):
+class CertificateUploadRequestSerializer(InspectionExpectedVersionSerializer):
     """Дархости боркунии скани сертификат."""
 
     filename = serializers.CharField(max_length=255)

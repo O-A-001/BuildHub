@@ -53,6 +53,7 @@ from apps.files import services as file_services
 from apps.files.models import FileObject
 from apps.notifications import services as notifications
 
+from . import events
 from .models_document import (
     ConstructionDocument,
     ConstructionDocumentApproval,
@@ -65,6 +66,7 @@ from .models_document import (
     DocumentType,
     TransmittalStatus,
 )
+from .notifications import emit_document
 
 #: Slug-и entity барои audit, `lock_and_check` ва `ConstructionStatusHistory`.
 ENTITY = "construction_document"
@@ -1087,6 +1089,10 @@ def submit_review(
             severity="notice",
             new_values={"approvers": [str(user.pk) for user in approvers]},
         )
+        # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
+        transaction.on_commit(
+            lambda: emit_document(locked, events.DOCUMENT_REVIEW_REQUESTED, actor=actor)
+        )
     return locked
 
 
@@ -1183,6 +1189,13 @@ def _decide(
             severity="notice",
             new_values={"decision": decision, "revision_id": str(revision_id)},
         )
+        # Танҳо гузариши воқеӣ ба ``approved`` хабар медиҳад: як «approve»-и
+        # тасдиқкунандаи алоҳида ҳангоми интизори дигарон ҳанӯз ``under_review``
+        # аст ва рӯйдоди ``approved`` дар домени §19 надорад (``rejected`` низ).
+        if locked.status == DocumentStatus.APPROVED:
+            transaction.on_commit(
+                lambda: emit_document(locked, events.DOCUMENT_APPROVED, actor=actor)
+            )
     return locked
 
 
@@ -1314,6 +1327,7 @@ def issue_document(
                 "effective_date": str(locked.effective_date),
             },
         )
+        transaction.on_commit(lambda: emit_document(locked, events.DOCUMENT_ISSUED, actor=actor))
     return locked
 
 
