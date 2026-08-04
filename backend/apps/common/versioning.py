@@ -78,7 +78,19 @@ def lock_and_check(model, *, pk, company, expected_version: int, entity_type: st
     """
     manager = model.objects
     queryset = manager.for_company(company) if hasattr(manager, "for_company") else manager.all()
-    instance = queryset.select_for_update().filter(pk=pk).first()
+    # *** ЧАРО `order_by()`-и ХОЛӢ ***
+    # `Meta.ordering` бисёр модели мо аз рӯи FK аст (масалан
+    # `["company", "project", "code"]`). Тартиб аз рӯи ХУДИ FK — на
+    # `project_id` — Django-ро маҷбур мекунад ба ҷадвали алоқаманд JOIN кунад,
+    # то аз рӯи `Meta.ordering`-и ОН тартиб диҳад. Агар FK nullable бошад, ин
+    # LEFT OUTER JOIN мешавад, ва PostgreSQL рад мекунад:
+    #   FOR UPDATE cannot be applied to the nullable side of an outer join
+    # SQLite `FOR UPDATE`-ро тамоман нодида мегирад, бинобар ин ин камбудӣ
+    # маҳаллӣ НОАЁН буд ва танҳо гейти PostgreSQL онро гирифт (6 нокомӣ дар
+    # `WorkingCalendar`). Ҳангоми филтр аз рӯи `pk` тартиб ҳарчӣ бошад маъно
+    # надорад — ҳадди аксар як сатр бармегардад — пас онро тоза мекунем.
+    # Ин ҳамаи моделҳои versioned-ро якбора мебандад, на танҳо тақвимро.
+    instance = queryset.order_by().select_for_update().filter(pk=pk).first()
     if instance is None:
         raise err.NotFound()
     if instance.row_version != expected_version:
