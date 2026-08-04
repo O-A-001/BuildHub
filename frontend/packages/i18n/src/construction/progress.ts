@@ -20,6 +20,10 @@ export const progress: ConstructionNamespace = {
     "construction.progress.title": "Пешрафт",
     "construction.progress.subtitle": "Эълони фоиз ва ченкунии миқдор",
     "construction.progress.updateTitle": "Эълонҳои пешрафт",
+    "construction.progress.rollupTitle": "Ҷамъбасти пешрафт",
+    "construction.progress.asOf": "Ҳисоб то сана",
+    "construction.progress.rollup.percent": "Фоизи ҷамъбаст",
+    "construction.progress.rollup.ownPercent": "Фоизи худи гиреҳ",
     "construction.progress.createUpdateTitle": "Эълони нави пешрафт",
     "construction.progress.editUpdateTitle": "Таҳрири эълон",
 
@@ -112,6 +116,10 @@ export const progress: ConstructionNamespace = {
     "construction.progress.title": "Прогресс",
     "construction.progress.subtitle": "Объявление процента и обмер количества",
     "construction.progress.updateTitle": "Объявления прогресса",
+    "construction.progress.rollupTitle": "Сводка прогресса",
+    "construction.progress.asOf": "Расчёт на дату",
+    "construction.progress.rollup.percent": "Сводный процент",
+    "construction.progress.rollup.ownPercent": "Процент самого узла",
     "construction.progress.createUpdateTitle": "Новое объявление прогресса",
     "construction.progress.editUpdateTitle": "Редактирование объявления",
 
@@ -204,6 +212,10 @@ export const progress: ConstructionNamespace = {
     "construction.progress.title": "Progress",
     "construction.progress.subtitle": "Declared percent and measured quantity",
     "construction.progress.updateTitle": "Progress updates",
+    "construction.progress.rollupTitle": "Progress summary",
+    "construction.progress.asOf": "As-of date",
+    "construction.progress.rollup.percent": "Rolled-up percent",
+    "construction.progress.rollup.ownPercent": "Own percent",
     "construction.progress.createUpdateTitle": "New progress update",
     "construction.progress.editUpdateTitle": "Edit progress update",
 

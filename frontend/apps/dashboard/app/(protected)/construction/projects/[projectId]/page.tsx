@@ -38,6 +38,9 @@ import {
   useScheduleEntries,
   useWbsTree,
 } from "../../../../features/construction/plan";
+// Роҳи саҳифаи пешрафт дар `qualityRoutes` эълон шудааст (бахши 5.5) — ин ҷо
+// танҳо истинод, на роҳи нав.
+import { qualityRoutes } from "../../../../features/construction/quality";
 
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
@@ -128,6 +131,9 @@ function ProjectPlanBody({ projectId }: { projectId: string }) {
             </Link>
             <Link href={constructionRoutes.milestones(projectId)} className="bhc-focusable">
               {t("construction.schedule.milestone.title")}
+            </Link>
+            <Link href={qualityRoutes.projectProgress(projectId)} className="bhc-focusable">
+              {t("construction.common.navProgress")}
             </Link>
           </span>
         }
