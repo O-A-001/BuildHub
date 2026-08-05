@@ -144,6 +144,13 @@ def assign(
     request: Any = None,
 ) -> EquipmentAssignment:
     """Таъин — танҳо аз ҳолати available ва бе мӯҳлати хизмати расида."""
+    # Дарвозаи tenant барои корбар: User модели ГЛОБАЛИСТ (company_id надорад),
+    # пас serializer-и `_check_tenant` онро санҷида наметавонад — бе ин дарвоза
+    # масъул корбари ширкати ДИГАР шуда метавонист (истиноди cross-tenant).
+    # Reuse-и ҳамон нуқтаи ягонаи ҳақиқати Phase 5 (construction).
+    from apps.construction.services_task import guard_active_member
+
+    guard_active_member(company=equipment.company, user=responsible, field="responsible")
     with transaction.atomic():
         equipment = lock_and_check(
             Equipment,

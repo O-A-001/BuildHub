@@ -229,7 +229,9 @@ def test_over_receipt_sums_previous_receipts(receiving_env):
     # 8 + 3 > 10 (tolerance 0) — ҳатто GRN-и draft ҳисоб мешавад.
     with pytest.raises(err.GoodsReceiptOverReceipt) as excinfo:
         _receipt(company, owner, warehouse, order=order, lines=[_line(order, material, "3")])
-    assert excinfo.value.details["total_received"] == "11"
+    # Муқоисаи Decimal, на сатрӣ: PostgreSQL ҷамъро '11.000' форматбандӣ
+    # мекунад, SQLite '11' — ин фарқи форматии backend аст, на рафтор.
+    assert Decimal(excinfo.value.details["total_received"]) == Decimal("11")
 
 
 def test_reversed_receipt_not_counted_for_over_receipt(receiving_env):

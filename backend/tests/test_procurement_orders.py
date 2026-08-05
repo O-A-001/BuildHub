@@ -449,8 +449,10 @@ def test_po_amendment_flow_with_snapshot(make_company, make_user, auth_client):
     changes = amendment["changes"]
     # Snapshot-и пеш/баъд аз ҷониби СЕРВЕР сохта шудааст.
     assert changes["before"]["total_amount"] == "1062.00"
-    assert changes["before"]["lines"][0]["quantity"] == "10.000"
-    assert changes["after"]["lines"][0]["quantity"] == "12"
+    assert Decimal(changes["before"]["lines"][0]["quantity"]) == Decimal("10")
+    # DRF DecimalField қиматро ба 3 хона quantize мекунад ("12" -> "12.000") —
+    # муқоисаи Decimal, на сатрӣ.
+    assert Decimal(changes["after"]["lines"][0]["quantity"]) == Decimal("12")
     # 12 × 100 − 10% = 1080; андоз 18% = 194.40; ҷамъ 1274.40 — recalc шуд.
     assert changes["after"]["total_amount"] == "1274.40"
     assert Decimal(response.data["order"]["total_amount"]) == Decimal("1274.40")

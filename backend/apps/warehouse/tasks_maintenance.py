@@ -124,11 +124,19 @@ def notify_low_stock(
         out_ids, out_keys = notification_ledger(
             company_id=company_id, event=NOTIFY_STOCK_OUT, since=since
         )
+        # Маводи аллакай огоҳишуда (дар тирезаи lookback) аз номзадҳо ХОРИҶ
+        # мешавад — вагарна ҳамон 200 сатри аввал ҷойҳои батчро ишғол мекарда,
+        # маводи №201+ ҳеҷ гоҳ навбат намегирифт (гуруснагӣ берун аз batch).
+        # Истисно аз рӯи рӯйдоди ҶОРӢ: гузариши low→out бояд боз огоҳӣ диҳад.
+        already_notified = Q(total__lte=0, material_id__in=out_ids) | Q(
+            total__gt=0, material_id__in=low_ids
+        )
         rows = list(
             StockItem.objects.filter(company_id=company_id, material__reorder_level__isnull=False)
             .values("material_id", "material__sku", "material__reorder_level")
             .annotate(total=Sum("quantity_on_hand"))
             .filter(total__lt=F("material__reorder_level"))
+            .exclude(already_notified)
             .order_by("material_id")[:size]
         )
         stats["scanned"] = len(rows)

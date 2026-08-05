@@ -40,7 +40,11 @@ function SupplierReturnsContent() {
   const errors = useWarehouseError();
   const list = useSupplierReturnList();
 
-  const canReceive = hasPermission(WAREHOUSE_PERMISSIONS.receive);
+  // Backend (`SupplierReturnViewSet`): approve — `warehouse.manage`,
+  // dispatch (ва create) — `warehouse.issue`; `warehouse.receive` дар ин
+  // флоу ҳеҷ амалеро намекушояд.
+  const canManage = hasPermission(WAREHOUSE_PERMISSIONS.manage);
+  const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
   const [conflict, setConflict] = useState<unknown>(null);
 
   const approve = useWarehouseMutation(
@@ -97,9 +101,9 @@ function SupplierReturnsContent() {
       key: "actions",
       header: t("warehouse.common.actions"),
       render: (row) =>
-        canReceive ? (
+        canManage || canIssue ? (
           <span className="row" style={{ gap: 6 }}>
-            {row.status === "draft" ? (
+            {canManage && row.status === "draft" ? (
               <button
                 type="button"
                 className="bhw-focusable"
@@ -109,7 +113,7 @@ function SupplierReturnsContent() {
                 {t("warehouse.receiving.supplierReturn.action.approve")}
               </button>
             ) : null}
-            {row.status === "approved" ? (
+            {canIssue && row.status === "approved" ? (
               <button
                 type="button"
                 className="bhw-focusable"

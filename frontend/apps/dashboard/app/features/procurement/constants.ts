@@ -200,11 +200,14 @@ const SUPPLIER_ACTION_SPECS: Record<SupplierAction, ProcurementActionSpec<Suppli
   },
 };
 
-/** Матритсаи гузариши таъминкунанда (`services_suppliers`). */
+/**
+ * Матритсаи гузариши таъминкунанда (`services_suppliers.TRANSITIONS`).
+ * Аз `approved` бойгонӣ МАНЪ аст — аввал suspend/block, баъд archive.
+ */
 const SUPPLIER_TRANSITIONS: Record<SupplierStatus, readonly SupplierAction[]> = {
   draft: ["submitForReview"],
   pending_review: ["approve", "block"],
-  approved: ["suspend", "block", "archive"],
+  approved: ["suspend", "block"],
   suspended: ["approve", "block", "archive"],
   blocked: ["archive"],
   archived: [],
@@ -253,15 +256,21 @@ const REQUEST_ACTION_SPECS: Record<RequestAction, ProcurementActionSpec<RequestA
   },
 };
 
-/** Матритсаи гузариши дархости харид (`services_requests`). */
+/**
+ * Матритсаи гузариши дархости харид (`services_requests.PR_TRANSITIONS`).
+ * Аз `rejected` танҳо draft/cancelled иҷозат аст: submit-и такрорӣ 422
+ * медиҳад — роҳи дуруст таҳрири сатр аст (ҳуҷҷат худкор ба draft бармегардад),
+ * бинобар ин ин ҷо танҳо `cancel` пешниҳод мешавад. `cancel` аз draft ҳам
+ * иҷозат аст (сатрҳои 69-73-и backend).
+ */
 const REQUEST_TRANSITIONS: Record<PurchaseRequestStatus, readonly RequestAction[]> = {
-  draft: ["submit"],
+  draft: ["submit", "cancel"],
   submitted: ["approve", "reject", "cancel"],
   in_review: ["approve", "reject", "cancel"],
   approved: ["cancel", "close"],
-  partially_sourced: ["cancel", "close"],
+  partially_sourced: ["close"],
   fully_sourced: ["close"],
-  rejected: ["submit"],
+  rejected: ["cancel"],
   cancelled: [],
   closed: [],
 };
@@ -290,18 +299,24 @@ const RFQ_ACTION_SPECS: Record<RfqAction, ProcurementActionSpec<RfqAction>> = {
   },
   award: {
     action: "award",
+    // `RFQViewSet.required_permissions["award"] = MANAGE_PERMISSION` —
+    // backend маҳз `procurement.manage` месанҷад, на `approve`.
     labelKey: "procurement.rfq.action.award",
-    permission: PROCUREMENT_PERMISSIONS.approve,
+    permission: PROCUREMENT_PERMISSIONS.manage,
   },
 };
 
-/** Матритсаи гузариши RFQ (`services_requests`). */
+/**
+ * Матритсаи гузариши RFQ (`services_requests`):
+ * `record_response` танҳо аз {issued, responses_pending} (сатрҳои 518-522),
+ * award танҳо аз `RFQ_AWARDABLE` = {responses_received, evaluating}.
+ */
 const RFQ_TRANSITIONS: Record<RfqStatus, readonly RfqAction[]> = {
   draft: ["issue"],
   issued: ["recordResponse"],
   responses_pending: ["recordResponse"],
-  responses_received: ["recordResponse", "award"],
-  evaluating: ["recordResponse", "award"],
+  responses_received: ["award"],
+  evaluating: ["award"],
   awarded: [],
   closed: [],
   cancelled: [],
@@ -349,13 +364,18 @@ const ORDER_ACTION_SPECS: Record<OrderAction, ProcurementActionSpec<OrderAction>
   },
 };
 
-/** Матритсаи гузариши фармоиши харид (`services_orders`). */
+/**
+ * Матритсаи гузариши фармоиши харид (`services_orders`).
+ * `amend_order` ТАНҲО барои ҳолати `issued` иҷозат аст (сатрҳои 386-390);
+ * барои `partially_delivered` ҳеҷ амали UI нест (гузаришҳои delivered/closed
+ * аз ҷараёни қабули мол худкор мешаванд).
+ */
 const ORDER_TRANSITIONS: Record<PurchaseOrderStatus, readonly OrderAction[]> = {
   draft: ["submit", "cancel"],
   submitted: ["approve", "cancel"],
   approved: ["issue", "cancel"],
   issued: ["amend", "cancel"],
-  partially_delivered: ["amend"],
+  partially_delivered: [],
   delivered: [],
   closed: [],
   cancelled: [],

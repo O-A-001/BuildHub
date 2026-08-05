@@ -201,13 +201,69 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class _StrictFieldsSerializer(serializers.Serializer):
+    """Калиди номаълум дар payload — 400, на партофтани хомӯшона.
+
+    Маҳз ``to_internal_value`` (на ``validate``): serializer-и nested
+    ``initial_data`` надорад — санҷиш бояд бо худи ``data`` кор кунад.
+    """
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            unknown = set(data) - set(self.fields)
+            if unknown:
+                raise serializers.ValidationError(
+                    {
+                        "fields": (
+                            f"Майдонҳои номаълум: {sorted(unknown)}; "
+                            f"иҷозат: {sorted(self.fields)}."
+                        )
+                    }
+                )
+        return super().to_internal_value(data)
+
+
+class PurchaseOrderAmendHeaderSerializer(_StrictFieldsSerializer):
+    """Танҳо майдонҳои AMENDABLE_HEADER_FIELDS-и services_orders."""
+
+    delivery_terms = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    payment_terms = serializers.CharField(required=False, allow_blank=True, max_length=255)
+
+
+class PurchaseOrderAmendLineSerializer(_StrictFieldsSerializer):
+    """Қиматҳои нави сатр — ҳамон ҳудудҳои сатри PO (қатъӣ, на DictField).
+
+    Пеш аз ин ислоҳ ``DictField`` буд: сатри бе ``id`` KeyError -> 500 медод,
+    матни ғайрирақамӣ InvalidOperation -> 500, quantity<=0 то IntegrityError-и
+    constraint мерасид ва аниқии зиёдатӣ хомӯшона мудаввар мешуд.
+    """
+
+    id = serializers.UUIDField()
+    quantity = serializers.DecimalField(required=False, allow_null=True, **_QTY_KWARGS)
+    unit_price = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=4,
+        min_value=Decimal("0"),
+        required=False,
+        allow_null=True,
+    )
+    discount_percent = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        max_value=Decimal("100"),
+        required=False,
+        allow_null=True,
+    )
+
+
 class PurchaseOrderAmendSerializer(serializers.Serializer):
     """amend: сабаб ҳатмӣ; header/lines — танҳо қиматҳои НАВ, snapshot аз сервер."""
 
     expected_version = serializers.IntegerField(min_value=0)
     reason = serializers.CharField()
-    header = serializers.DictField(required=False, default=dict)
-    lines = serializers.ListField(child=serializers.DictField(), required=False, default=list)
+    header = PurchaseOrderAmendHeaderSerializer(required=False)
+    lines = PurchaseOrderAmendLineSerializer(many=True, required=False)
 
 
 # =============================================================================

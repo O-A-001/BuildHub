@@ -84,8 +84,8 @@ describe("ҷадвали муқоиса", () => {
     expect(screen.getByText(t("procurement.rfq.comparison.noAutoAward"))).toBeInTheDocument();
   });
 
-  it("бе `procurement.approve` блоки award нест", async () => {
-    setup({ permissions: ["procurement.view"] });
+  it("бе `procurement.manage` блоки award нест (approve кофӣ НЕСТ — backend manage мехоҳад)", async () => {
+    setup({ permissions: ["procurement.view", "procurement.approve"] });
     renderWithLocale(<ComparisonPage />);
     await screen.findByRole("heading", { level: 3, name: "Сохтмонтаъмин" });
 
@@ -94,8 +94,9 @@ describe("ҷадвали муқоиса", () => {
     ).toBeNull();
   });
 
-  it("бо `procurement.approve` ва ҳолати иҷозатдодашуда блоки award ҳаст", async () => {
-    setup({ permissions: ["procurement.view", "procurement.approve"] });
+  it("бо `procurement.manage` ва ҳолати иҷозатдодашуда блоки award ҳаст", async () => {
+    // `RFQViewSet.required_permissions["award"] = MANAGE_PERMISSION`.
+    setup({ permissions: ["procurement.view", "procurement.manage"] });
     renderWithLocale(<ComparisonPage />);
     await screen.findByRole("heading", { level: 3, name: "Сохтмонтаъмин" });
 

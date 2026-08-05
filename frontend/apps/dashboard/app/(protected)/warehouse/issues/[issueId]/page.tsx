@@ -51,6 +51,10 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
 
   const query = useIssue(issueId);
   const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
+  // Тасдиқ ваколати ҷудогона аст: backend (`MaterialIssueViewSet`) барои
+  // `approve` маҳз `warehouse.manage` мехоҳад — прораб (issue) худашро
+  // тасдиқ карда наметавонад.
+  const canManage = hasPermission(WAREHOUSE_PERMISSIONS.manage);
   const [conflict, setConflict] = useState<unknown>(null);
 
   // Чор амал — ҳамон қолаб, versioned; ҳар кадом hook-и ҷудогона (қоидаи
@@ -170,9 +174,9 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
           </>
         }
         actions={
-          canIssue ? (
+          canIssue || canManage ? (
             <>
-              {issue.status === "draft" ? (
+              {canIssue && issue.status === "draft" ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -183,7 +187,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
                   {t("warehouse.issues.action.submit")}
                 </button>
               ) : null}
-              {issue.status === "requested" ? (
+              {canManage && issue.status === "requested" ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -194,7 +198,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
                   {t("warehouse.issues.action.approve")}
                 </button>
               ) : null}
-              {issue.status === "approved" ? (
+              {canIssue && issue.status === "approved" ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -205,7 +209,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
                   {t("warehouse.issues.action.issue")}
                 </button>
               ) : null}
-              {issue.status === "issued" || issue.status === "partially_returned" ? (
+              {canIssue && (issue.status === "issued" || issue.status === "partially_returned") ? (
                 <button
                   type="button"
                   className="bhw-focusable"

@@ -231,7 +231,7 @@ class SupplierReturnViewSet(
         "retrieve": VIEW_PERMISSION,
         "create": ISSUE_PERMISSION,
         "approve": MANAGE_PERMISSION,
-        "dispatch": ISSUE_PERMISSION,
+        "dispatch_return": ISSUE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
     http_method_names = ["get", "post", "head", "options"]
@@ -285,9 +285,13 @@ class SupplierReturnViewSet(
         request=MovementActionSerializer,
         responses=SupplierReturnSerializer,
     )
-    @action(detail=True, methods=["post"])
+    # ДИҚҚАТ: номи методи Python НАБОЯД `dispatch` бошад — вагарна action
+    # методи асосии `View.dispatch`-ро мепӯшонад ва ТАМОМИ route-ҳои viewset
+    # (аз ҷумла бе аутентификатсия) рост ба коди action меафтанд.
+    # URL-и берунӣ бетағйир мемонад: `.../dispatch/`.
+    @action(detail=True, methods=["post"], url_path="dispatch", url_name="dispatch")
     @idempotent("supplier_return_dispatch", required=False)
-    def dispatch(self, request, pk=None):
+    def dispatch_return(self, request, pk=None):
         payload = MovementActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         supplier_return = self.get_object()

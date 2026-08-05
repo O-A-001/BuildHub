@@ -40,7 +40,11 @@ function ReturnsContent() {
   const errors = useWarehouseError();
   const list = useReturnList();
 
-  const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
+  // Backend (`MaterialReturnViewSet`): approve — `warehouse.manage`,
+  // receive — `warehouse.receive`; `warehouse.issue` танҳо барои create аст,
+  // ки дар ин саҳифа тугма надорад.
+  const canManage = hasPermission(WAREHOUSE_PERMISSIONS.manage);
+  const canReceive = hasPermission(WAREHOUSE_PERMISSIONS.receive);
   const [conflict, setConflict] = useState<unknown>(null);
 
   const approve = useWarehouseMutation(
@@ -89,9 +93,9 @@ function ReturnsContent() {
       key: "actions",
       header: t("warehouse.common.actions"),
       render: (row) =>
-        canIssue ? (
+        canManage || canReceive ? (
           <span className="row" style={{ gap: 6 }}>
-            {row.status === "draft" ? (
+            {canManage && row.status === "draft" ? (
               <button
                 type="button"
                 className="bhw-focusable"
@@ -101,7 +105,7 @@ function ReturnsContent() {
                 {t("warehouse.returns.action.approve")}
               </button>
             ) : null}
-            {row.status === "approved" ? (
+            {canReceive && row.status === "approved" ? (
               <button
                 type="button"
                 className="bhw-focusable"

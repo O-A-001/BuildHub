@@ -151,9 +151,7 @@ def test_overview_is_tenant_scoped_and_cached(make_company, make_user, auth_clie
     assert second.data["cached"] is True
 
 
-def test_overview_filters_by_category_and_requires_view(
-    make_company, make_user, auth_client, api
-):
+def test_overview_filters_by_category_and_requires_view(make_company, make_user, auth_client, api):
     from apps.equipment.models_equipment import EquipmentCategory
 
     company, _owner, _ = make_company()

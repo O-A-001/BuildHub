@@ -166,9 +166,9 @@ def test_overdue_po_follows_the_simulated_midnight_boundary(make_company):
     utc_evening = timezone.now().replace(hour=20, minute=30, second=0, microsecond=0)
     simulated = utc_evening + dt.timedelta(days=3)
     local_today = timezone.localdate(simulated)
-    assert local_today == simulated.date() + dt.timedelta(days=1), (
-        "пешфарзи тест: 20:30 UTC бояд дар минтақаи маҳаллӣ рӯзи нав бошад"
-    )
+    assert local_today == simulated.date() + dt.timedelta(
+        days=1
+    ), "пешфарзи тест: 20:30 UTC бояд дар минтақаи маҳаллӣ рӯзи нав бошад"
 
     company, _owner, _ = make_company("Midnight", slug=f"mid-{_tag().lower()}")
     marked = _po(company)
@@ -469,9 +469,7 @@ def test_overdue_returns_repeat_next_day(returns_world, now):
 # =============================================================================
 def test_due_maintenance_splits_due_and_overdue(make_company, now):
     company, owner, _ = make_company("Maint", slug=f"ma-{_tag().lower()}")
-    equipment = Equipment.objects.create(
-        company=company, code=f"EQ-{_tag()}", name="Бетономешалка"
-    )
+    equipment = Equipment.objects.create(company=company, code=f"EQ-{_tag()}", name="Бетономешалка")
     overdue_plan = EquipmentMaintenancePlan.objects.create(
         company=company,
         equipment=equipment,
@@ -491,7 +489,6 @@ def test_due_maintenance_splits_due_and_overdue(make_company, now):
         next_due_at=now + dt.timedelta(days=90),
         is_active=True,
     )
-
 
     first = notify_due_maintenance(now=now)
     second = notify_due_maintenance(now=now)

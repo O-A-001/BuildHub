@@ -231,6 +231,13 @@ def submit_request(
     )
     new_status = PurchaseRequest.Status.IN_REVIEW if policy else PurchaseRequest.Status.SUBMITTED
     old_status = _pr_transition(request_doc, new_status)
+    # Ҳар submit ДАВРИ НАВИ тасдиқ аст: қарорҳои даври пешина (аз ҷумла
+    # rejected) soft-delete мешаванд, то занҷир аз сифр ҳисоб шавад.
+    services_approvals.reset_chain(
+        request_doc,
+        document_type=ApprovalDocumentType.PURCHASE_REQUEST,
+        actor=membership.user,
+    )
     saved = _pr_save_status(
         request_doc,
         old_status,
@@ -258,24 +265,34 @@ def submit_request(
 def approve_request(
     request_doc: PurchaseRequest, *, membership, reason: str = "", request: Any = None
 ) -> PurchaseRequest:
-    """submitted/in_review -> approved; бо policy аз занҷири decide мегузарад.
+    """submitted/in_review -> approved; бо policy аз занҷири қадамҳо мегузарад.
 
-    ``decide`` худ-тасдиқ ва tenant-ро месанҷад; бе policy тасдиқи мустақим
-    аст (иҷозати ``procurement.approve``-ро view кафолат медиҳад).
+    Бо policy ҳар имзо тавассути ``advance_chain`` меравад: тасдиқкунанда
+    бояд ба қадами навбатии кушода мувофиқ ояд ва ҳуҷҷат танҳо пас аз имзои
+    ҲАМАИ қадамҳо approved мешавад (имзои мобайнӣ ҳолатро тағйир намедиҳад).
+    Бе policy тасдиқи мустақим аст (иҷозати ``procurement.approve``-ро view
+    кафолат медиҳад), вале guard-ҳои худ-тасдиқ/tenant ҲАМЕША иҷро мешаванд.
     """
     old_status = _pr_transition(request_doc, PurchaseRequest.Status.APPROVED)
     policy = services_approvals.resolve_policy(
         request_doc.company, ApprovalDocumentType.PURCHASE_REQUEST, request_doc.total_estimated
     )
     if policy is not None:
-        services_approvals.decide(
+        _decision, chain_complete = services_approvals.advance_chain(
             request_doc,
             document_type=ApprovalDocumentType.PURCHASE_REQUEST,
+            policy=policy,
             approver_membership=membership,
             decision="approved",
             reason=reason,
             request=request,
         )
+        if not chain_complete:
+            # Имзои қадам сабт шуд (audit дар decide); ҳуҷҷат то имзои
+            # қадами охирин дар ҳамон ҳолат мемонад.
+            return request_doc
+    else:
+        services_approvals.ensure_decision_guards(request_doc, membership)
     saved = _pr_save_status(
         request_doc,
         old_status,
@@ -305,9 +322,10 @@ def reject_request(
         request_doc.company, ApprovalDocumentType.PURCHASE_REQUEST, request_doc.total_estimated
     )
     if policy is not None:
-        services_approvals.decide(
+        services_approvals.advance_chain(
             request_doc,
             document_type=ApprovalDocumentType.PURCHASE_REQUEST,
+            policy=policy,
             approver_membership=membership,
             decision="rejected",
             reason=reason,
@@ -618,18 +636,26 @@ def award_rfq(
 
     quotation_lines: list[tuple[SupplierQuotationLine, Decimal]] = []
     award_per_rfq_line: dict[Any, Decimal] = {}
+    # 【ЧАРО】кэши instance аз рӯи pk: ду selection ба ҲАМОН сатри нархнома
+    # бояд як instance-ро бинанд, вагарна ``awarded_quantity +=`` ҳамдигарро
+    # мепӯшонд (6 + 4 -> 4) ва ҳимояи over-award-и нархнома сӯрох мешуд.
+    fetched_lines: dict[Any, SupplierQuotationLine] = {}
+    award_per_quotation_line: dict[Any, Decimal] = {}
     for selection in selections:
-        line = (
-            SupplierQuotationLine.objects.for_company(rfq.company)
-            .select_related("quotation__supplier", "rfq_line")
-            .filter(pk=selection["quotation_line"], quotation__rfq=rfq)
-            .first()
-        )
+        line = fetched_lines.get(selection["quotation_line"])
+        if line is None:
+            line = (
+                SupplierQuotationLine.objects.for_company(rfq.company)
+                .select_related("quotation__supplier", "rfq_line")
+                .filter(pk=selection["quotation_line"], quotation__rfq=rfq)
+                .first()
+            )
         if line is None:
             raise err.QuotationAwardInvalid(
                 "Сатри нархнома ба ин RFQ тааллуқ надорад.",
                 details={"quotation_line": str(selection["quotation_line"])},
             )
+        fetched_lines[selection["quotation_line"]] = line
         if line.quotation.status not in {
             SupplierQuotation.Status.SUBMITTED,
             SupplierQuotation.Status.SELECTED,
@@ -650,6 +676,25 @@ def award_rfq(
         quotation_lines.append((line, quantity))
         key = line.rfq_line_id
         award_per_rfq_line[key] = award_per_rfq_line.get(key, Decimal("0")) + quantity
+        award_per_quotation_line[line.pk] = (
+            award_per_quotation_line.get(line.pk, Decimal("0")) + quantity
+        )
+
+    # Ҳимояи миқдори нархнома: award наметавонад аз миқдоре, ки таъминкунанда
+    # ВОҚЕАН пешниҳод кардааст, зиёд бошад — вагарна PO бо нархи лоти хурд
+    # барои ҳаҷми калон сохта мешуд.
+    for line in fetched_lines.values():
+        requested = award_per_quotation_line[line.pk]
+        if line.awarded_quantity + requested > line.quantity:
+            raise err.QuotationAwardInvalid(
+                "Ҷамъи award аз миқдори пешниҳодшудаи нархнома мегузарад.",
+                details={
+                    "quotation_line": str(line.pk),
+                    "offered_quantity": str(line.quantity),
+                    "already_awarded": str(line.awarded_quantity),
+                    "requested": str(requested),
+                },
+            )
 
     # Ҳимояи over-award: ҷамъи бурдҳои мавҷуда + нав <= миқдори сатри RFQ.
     for rfq_line_id, new_quantity in award_per_rfq_line.items():

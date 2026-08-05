@@ -406,6 +406,24 @@ def _returned_committed(issue_line: MaterialIssueLine) -> Decimal:
     ).aggregate(total=Sum("quantity"))["total"] or Decimal("0")
 
 
+def _locked_issue_lines(company, line_specs) -> dict:
+    """Сатрҳои issue-и дахлдор бо тартиби pk зери `select_for_update`.
+
+    Санҷиши «quantity <= remaining» бе қулф бемаъно буд: ду дархости
+    ҳамзамон (consumption + return ё ду return) ҳарду ҷамъҳои кӯҳнаро
+    медиданд ва якҷоя аз issued мегузаштанд — воридоти фантомии
+    return_to_warehouse. Қулфи сатри issue дархостҳоро пайдарпай мекунад.
+    """
+    pks = {spec["issue_line"].pk for spec in line_specs if spec.get("issue_line") is not None}
+    return {
+        line.pk: line
+        for line in MaterialIssueLine.objects.for_company(company)
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .select_for_update()
+    }
+
+
 def create_consumption(
     issue: MaterialIssue,
     *,
@@ -425,6 +443,7 @@ def create_consumption(
 
     company = issue.company
     with transaction.atomic():
+        locked_lines = _locked_issue_lines(company, line_specs)
         consumption = MaterialConsumption.objects.create(
             company=company,
             issue=issue,
@@ -437,11 +456,11 @@ def create_consumption(
             updated_by=actor,
         )
         for spec in line_specs:
-            issue_line = spec["issue_line"]
-            if issue_line.issue_id != issue.pk:
+            issue_line = locked_lines.get(spec["issue_line"].pk)
+            if issue_line is None or issue_line.issue_id != issue.pk:
                 raise err.ValidationError(
                     "Сатр ба ин ҳуҷҷат тааллуқ надорад.",
-                    details={"issue_line": str(issue_line.pk)},
+                    details={"issue_line": str(spec["issue_line"].pk)},
                 )
             quantity = _quantity_positive(spec["quantity"], field="quantity")
             available = (
@@ -542,6 +561,7 @@ def create_material_return(
 
     company = issue.company
     with transaction.atomic():
+        locked_lines = _locked_issue_lines(company, line_specs)
         material_return = MaterialReturn.objects.create(
             company=company,
             issue=issue,
@@ -552,11 +572,11 @@ def create_material_return(
             updated_by=actor,
         )
         for spec in line_specs:
-            issue_line = spec["issue_line"]
-            if issue_line.issue_id != issue.pk:
+            issue_line = locked_lines.get(spec["issue_line"].pk)
+            if issue_line is None or issue_line.issue_id != issue.pk:
                 raise err.ValidationError(
                     "Сатр ба ин ҳуҷҷат тааллуқ надорад.",
-                    details={"issue_line": str(issue_line.pk)},
+                    details={"issue_line": str(spec["issue_line"].pk)},
                 )
             quantity = _quantity_positive(spec["quantity"], field="quantity")
             remaining = (
@@ -633,6 +653,24 @@ def receive_material_return(
                 "issue_line__material__base_unit", "issue_line__unit", "issue_line__batch"
             ).order_by("created_at", "pk")
         )
+        # Санҷиши такрорӣ зери қулф (defense-in-depth): байни create ва
+        # receive метавонист истеъмол/баргардонии дигар ҷамъро аз issued
+        # гузаронда бошад — воридоти фантомӣ маҳз ҳамин ҷо банд мешавад.
+        locked_issue_lines = _locked_issue_lines(
+            locked.company, [{"issue_line": line.issue_line} for line in return_lines]
+        )
+        for line in return_lines:
+            issue_line = locked_issue_lines[line.issue_line_id]
+            committed = _consumed_so_far(issue_line) + _returned_committed(issue_line)
+            if committed > issue_line.issued_quantity:
+                raise err.MaterialReturnInvalid(
+                    details={
+                        "reason": "over_return_detected",
+                        "issue_line": str(issue_line.pk),
+                        "issued": str(issue_line.issued_quantity),
+                        "committed": str(committed),
+                    }
+                )
         for index, line in enumerate(return_lines, start=1):
             issue_line = line.issue_line
             batch = issue_line.batch

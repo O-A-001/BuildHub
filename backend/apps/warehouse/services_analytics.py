@@ -142,12 +142,19 @@ def _material_q(query: AnalyticsQuery, field: str = "material_id") -> Q:
 # Кэш
 # =============================================================================
 def stock_cache_key(query: AnalyticsQuery) -> str:
+    # ҲАМАИ майдонҳои AnalyticsQuery, ки ба ҷавоб таъсир мерасонанд (аз ҷумла
+    # echo-и filters/date_* дар `_envelope`), бояд дар калид бошанд — вагарна
+    # дархости дигар-филтр ҷавоби кэшшудаи филтри ПЕШИНАРО мегирад (ҳамон
+    # қарордоди `procurement.summary_cache_key`).
     raw = "|".join(
         (
             "warehouse-stock",
             str(CACHE_VERSION),
             str(query.company_id),
+            str(query.date_from),
+            str(query.date_to),
             str(query.warehouse_id),
+            str(query.project_id),
             str(query.material_id),
         )
     )

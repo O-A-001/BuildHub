@@ -33298,9 +33298,8 @@ paths:
   /api/v1/warehouse/supplier-returns/{id}/dispatch/:
     post:
       operationId: warehouse_supplier_returns_dispatch_create
-      description: |-
-        `.dispatch()` is pretty much the same as Django's regular dispatch,
-        but with extra hooks for startup, finalize, and exception handling.
+      description: Expose the current membership/company to serializers and audit
+        calls.
       parameters:
       - in: path
         name: id
@@ -62442,6 +62441,45 @@ components:
       - updated_at
       - updated_by
       - warehouse
+    PurchaseOrderAmendHeaderRequest:
+      type: object
+      description: Танҳо майдонҳои AMENDABLE_HEADER_FIELDS-и services_orders.
+      properties:
+        delivery_terms:
+          type: string
+          maxLength: 255
+        payment_terms:
+          type: string
+          maxLength: 255
+    PurchaseOrderAmendLineRequest:
+      type: object
+      description: |-
+        Қиматҳои нави сатр — ҳамон ҳудудҳои сатри PO (қатъӣ, на DictField).
+
+        Пеш аз ин ислоҳ ``DictField`` буд: сатри бе ``id`` KeyError -> 500 медод,
+        матни ғайрирақамӣ InvalidOperation -> 500, quantity<=0 то IntegrityError-и
+        constraint мерасид ва аниқии зиёдатӣ хомӯшона мудаввар мешуд.
+      properties:
+        id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,13}(?:\.\d{0,3})?$
+          nullable: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          nullable: true
+        discount_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - id
     PurchaseOrderAmendRequest:
       type: object
       description: 'amend: сабаб ҳатмӣ; header/lines — танҳо қиматҳои НАВ, snapshot
@@ -62454,13 +62492,11 @@ components:
           type: string
           minLength: 1
         header:
-          type: object
-          additionalProperties: {}
+          $ref: '#/components/schemas/PurchaseOrderAmendHeaderRequest'
         lines:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/PurchaseOrderAmendLineRequest'
       required:
       - expected_version
       - reason
@@ -65766,6 +65802,11 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        serial:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         location:
           type: string
           format: uuid
@@ -65797,6 +65838,7 @@ components:
       - location
       - material
       - row_version
+      - serial
       - snapshot_quantity
       - variance
     StockCountLineSubmitRequest:
@@ -65975,6 +66017,11 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        transfer_pair:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         lines:
           type: array
           items:
@@ -66006,6 +66053,7 @@ components:
       - reversed_movement
       - row_version
       - status
+      - transfer_pair
       - updated_at
       - warehouse
     StockMovementCreateMovementTypeEnum:

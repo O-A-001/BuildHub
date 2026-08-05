@@ -9,9 +9,13 @@
 //
 // *** ТУГМАҲО АЗ РӮИ STATUS + PERMISSION ***
 // `post`/`cancel` танҳо барои draft, `reverse` танҳо барои posted. Иҷозат:
-// пост ва бекоркунӣ — `warehouse.adjust` (амали ledger), reverse низ ҳамон.
-// Сервер ба ҳар ҳол аз нав месанҷад; ин ҷо танҳо тугмаи корнакарда пешгирӣ
-// мешавад. Хатои 422 (гузариши манъшуда) graceful нишон дода мешавад.
+// backend (`StockMovementViewSet.get_required_permission`) барои post/cancel
+// иҷозатро аз НАВЪИ ҲАРАКАТ мегирад (receipt -> receive, issue -> issue,
+// transfer_* -> transfer, adjustment_* -> adjust, ...), reverse бошад ҳамеша
+// `warehouse.adjust` аст — ин ҷо ҳамон харита такрор мешавад
+// (`MOVEMENT_TYPE_PERMISSIONS`). Сервер ба ҳар ҳол аз нав месанҷад; ин ҷо
+// танҳо тугмаи корнакарда пешгирӣ мешавад. Хатои 422 (гузариши манъшуда)
+// graceful нишон дода мешавад.
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
@@ -37,6 +41,7 @@ import {
 } from "../shared";
 import { useMovement } from "../hooks";
 import {
+  MOVEMENT_TYPE_PERMISSIONS,
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
@@ -138,6 +143,11 @@ export function MovementDetailView({
 
   if (movement === null) return <WarehouseEmptyState variant="empty" />;
 
+  // post/cancel иҷозати худи навъи ҳаракатро мехоҳанд; навъи бе сатр дар
+  // харита (реҳн ва ғ.) дар backend deny-all аст — тугма нишон дода намешавад.
+  const typePermission = MOVEMENT_TYPE_PERMISSIONS[movement.movement_type];
+  const canOperate = typePermission !== undefined && hasPermission(typePermission);
+
   const lineColumns: ReadonlyArray<WarehouseColumn<StockMovementLine>> = [
     {
       key: "material",
@@ -230,9 +240,9 @@ export function MovementDetailView({
           </>
         }
         actions={
-          canAdjust ? (
+          canOperate || canAdjust ? (
             <>
-              {isDraft ? (
+              {canOperate && isDraft ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -243,7 +253,7 @@ export function MovementDetailView({
                   {t("warehouse.stock.movement.action.post")}
                 </button>
               ) : null}
-              {isDraft ? (
+              {canOperate && isDraft ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -254,7 +264,7 @@ export function MovementDetailView({
                   {t("warehouse.stock.movement.action.cancel")}
                 </button>
               ) : null}
-              {isPosted ? (
+              {canAdjust && isPosted ? (
                 <button
                   type="button"
                   className="bhw-focusable"

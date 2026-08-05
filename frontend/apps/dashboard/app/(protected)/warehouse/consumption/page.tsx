@@ -38,6 +38,9 @@ function ConsumptionContent() {
   const list = useConsumptionList();
 
   const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
+  // Backend (`MaterialConsumptionViewSet`): submit — `warehouse.issue`,
+  // вале approve — маҳз `warehouse.manage` (SoD: прораб худашро тасдиқ намекунад).
+  const canManage = hasPermission(WAREHOUSE_PERMISSIONS.manage);
   const [conflict, setConflict] = useState<unknown>(null);
 
   const submit = useWarehouseMutation(
@@ -80,9 +83,9 @@ function ConsumptionContent() {
       key: "actions",
       header: t("warehouse.common.actions"),
       render: (row) =>
-        canIssue ? (
+        canIssue || canManage ? (
           <span className="row" style={{ gap: 6 }}>
-            {row.status === "draft" ? (
+            {canIssue && row.status === "draft" ? (
               <button
                 type="button"
                 className="bhw-focusable"
@@ -92,7 +95,7 @@ function ConsumptionContent() {
                 {t("warehouse.consumptions.action.submit")}
               </button>
             ) : null}
-            {row.status === "submitted" ? (
+            {canManage && row.status === "submitted" ? (
               <button
                 type="button"
                 className="bhw-focusable"

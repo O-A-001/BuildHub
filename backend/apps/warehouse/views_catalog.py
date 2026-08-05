@@ -31,6 +31,7 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 
 from .models_catalog import (
+    MAX_CATEGORY_DEPTH,
     Material,
     MaterialBarcode,
     MaterialCategory,
@@ -118,8 +119,14 @@ class UnitConversionViewSet(_CatalogViewSet):
     ordering = ["created_at"]
 
 
+#: Занҷири волидайн то умқи ҳадди аксар — `category_depth` занҷирро сатр ба
+#: сатр боло меравад; бе ин ҳар зинаи дуртар аз `parent` дар рӯйхат як
+#: SELECT-и нав мешуд (N+1, ҳамон дарси `views_stock._PARENT_CHAIN`).
+_CATEGORY_PARENT_CHAIN = "__".join(["parent"] * max(MAX_CATEGORY_DEPTH - 1, 1))
+
+
 class MaterialCategoryViewSet(_CatalogViewSet):
-    queryset = MaterialCategory.objects.select_related("parent").all()
+    queryset = MaterialCategory.objects.select_related(_CATEGORY_PARENT_CHAIN).all()
     serializer_class = MaterialCategorySerializer
     audit_entity = "warehouse_material_category"
     filterset_fields = ["parent"]

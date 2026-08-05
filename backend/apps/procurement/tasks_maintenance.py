@@ -53,6 +53,7 @@ from apps.construction.tasks_maintenance import (
     run_batch,
     run_for_tenants,
     send_notifications,
+    tenant_ids,
 )
 
 from . import events
@@ -466,20 +467,25 @@ def notify_pending_procurement_approvals(
     # Ҳарду навъи ҳуҷҷат як scope-ро ташкил медиҳанд — иттиҳоди tenant-ҳо.
     from .models_requests import PurchaseRequest as _PR
 
+    limit = int(tenant_limit or 100)
     result = run_for_tenants(
         scope=_PR.objects.filter(**pr_criteria),
-        tenant_limit=int(tenant_limit or 100),
+        tenant_limit=limit,
         process=process,
         event=NOTIFY_PR_APPROVAL_PENDING,
     )
     # Ширкатҳое, ки ТАНҲО PO-и мунтазир доранд, дар scope-и боло нестанд.
-    covered = set(_PR.objects.filter(**pr_criteria).values_list("company_id", flat=True).distinct())
+    # «Пӯшида» ТАНҲО ширкатҳоест, ки давраи якум ВОҚЕАН коркард кард — яъне
+    # ҳамон буриши детерминистии `tenant_ids(..., limit)`, на пурсиши бемаҳдуд:
+    # вагарна ширкати №limit+1 бо PR-и мунтазир на дар давраи якум меафтод,
+    # на дар давраи дуюм (истиснои нодуруст = гуруснагии tenant).
+    covered = set(tenant_ids(_PR.objects.filter(**pr_criteria), limit=limit))
     from .models_orders import PurchaseOrder as _PO
 
     extra_scope = _PO.objects.filter(**po_criteria).exclude(company_id__in=covered)
     extra = run_for_tenants(
         scope=extra_scope,
-        tenant_limit=int(tenant_limit or 100),
+        tenant_limit=limit,
         process=process,
         event=NOTIFY_PO_APPROVAL_PENDING,
     )

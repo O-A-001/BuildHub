@@ -32,6 +32,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.permissions.services import authz
 
 from . import events, notifications, services_approvals, services_sequences, services_suppliers
 from .models_foundation import ApprovalDocumentType, DocumentType
@@ -39,6 +40,10 @@ from .models_orders import PurchaseOrder, PurchaseOrderAmendment, PurchaseOrderL
 
 #: Slug-и audit барои PO.
 PO_ENTITY = "purchase_order"
+
+#: Иҷозати тасдиқи молиявӣ — ҳамон коде, ки view барои action-и approve
+#: талаб мекунад (такрори қасдан: service ба view вобаста намешавад).
+APPROVE_PERMISSION = "procurement.approve"
 
 _MONEY = Decimal("0.01")
 _HUNDRED = Decimal("100")
@@ -244,6 +249,12 @@ def submit_order(order: PurchaseOrder, *, membership, request: Any = None) -> Pu
     old_status = _po_transition(order, PurchaseOrder.Status.SUBMITTED)
     services_suppliers.ensure_supplier_usable(order.supplier)
     recalc_order_totals(order)
+    # Ҳар submit ДАВРИ НАВИ тасдиқ аст — қарорҳои даври пешина soft-delete.
+    services_approvals.reset_chain(
+        order,
+        document_type=ApprovalDocumentType.PURCHASE_ORDER,
+        actor=membership.user,
+    )
     saved = _po_save_status(
         order,
         old_status,
@@ -264,23 +275,32 @@ def approve_order(
 ) -> PurchaseOrder:
     """submitted -> approved; policy-и PO аз рӯи total_amount интихоб мешавад.
 
-    Бо policy қарор аз ``services_approvals.decide`` мегузарад (худ-тасдиқ ва
-    tenant маҳз он ҷо баста мешаванд); бе policy — тасдиқи мустақим, иҷозати
-    ``procurement.approve``-ро view кафолат медиҳад.
+    Бо policy ҳар имзо тавассути ``advance_chain`` меравад: тасдиқкунанда
+    бояд ба қадами навбатии кушода мувофиқ ояд; ҳуҷҷат танҳо пас аз имзои
+    ҲАМАИ қадамҳо approved мешавад. Бе policy — тасдиқи мустақим (иҷозати
+    ``procurement.approve``-ро view кафолат медиҳад), вале guard-ҳои
+    худ-тасдиқ/tenant ҲАМЕША иҷро мешаванд.
     """
     old_status = _po_transition(order, PurchaseOrder.Status.APPROVED)
     policy = services_approvals.resolve_policy(
         order.company, ApprovalDocumentType.PURCHASE_ORDER, order.total_amount
     )
     if policy is not None:
-        services_approvals.decide(
+        _decision, chain_complete = services_approvals.advance_chain(
             order,
             document_type=ApprovalDocumentType.PURCHASE_ORDER,
+            policy=policy,
             approver_membership=membership,
             decision="approved",
             reason=reason,
             request=request,
         )
+        if not chain_complete:
+            # Имзои қадам сабт шуд (audit дар decide); PO то имзои қадами
+            # охирин submitted мемонад.
+            return order
+    else:
+        services_approvals.ensure_decision_guards(order, membership)
     saved = _po_save_status(
         order,
         old_status,
@@ -368,6 +388,53 @@ def ensure_order_editable(order: PurchaseOrder) -> None:
     )
 
 
+#: Ҳудуди қиматҳои сатр барои amendment: (min, max_inclusive|None, decimal_places).
+_AMEND_LINE_LIMITS: dict[str, tuple[Decimal, Decimal | None, int]] = {
+    "quantity": (Decimal("0.001"), None, 3),
+    "unit_price": (Decimal("0"), None, 4),
+    "discount_percent": (Decimal("0"), Decimal("100"), 2),
+}
+
+
+def _amend_line_value(field: str, raw: Any) -> Decimal:
+    """Қимати сатри amendment: Decimal-и дуруст, дар ҳудуд, бе аниқии зиёдатӣ.
+
+    Пеш аз ин ислоҳ ``Decimal(str(raw))`` бе ҳимоя буд: матни вайрон 500
+    медод, қимати манфӣ то IntegrityError-и constraint мерасид ва аниқии
+    зиёдатӣ ҳангоми save хомӯшона бо rounding-и дигар мудаввар мешуд.
+    """
+    try:
+        value = Decimal(str(raw))
+    except ArithmeticError:
+        raise err.ValidationError(
+            "Қимати сатри amendment рақами дуруст нест.",
+            details={"field": f"lines.{field}", "received": str(raw)},
+        ) from None
+    if not value.is_finite():
+        raise err.ValidationError(
+            "Қимати сатри amendment рақами дуруст нест.",
+            details={"field": f"lines.{field}", "received": str(raw)},
+        )
+    minimum, maximum, places = _AMEND_LINE_LIMITS[field]
+    exponent = value.as_tuple().exponent
+    if isinstance(exponent, int) and -exponent > places:
+        raise err.ValidationError(
+            "Аниқии қимат аз ҳадди майдон зиёд аст.",
+            details={"field": f"lines.{field}", "max_decimal_places": places},
+        )
+    if value < minimum or (maximum is not None and value > maximum):
+        raise err.ValidationError(
+            "Қимати сатри amendment берун аз ҳудуди иҷозатшуда аст.",
+            details={
+                "field": f"lines.{field}",
+                "min": str(minimum),
+                "max": str(maximum) if maximum is not None else None,
+                "received": str(value),
+            },
+        )
+    return value
+
+
 def amend_order(
     order: PurchaseOrder,
     *,
@@ -382,6 +449,12 @@ def amend_order(
     ``changes`` = ``{"before": {...}, "after": {...}}`` — ҳарду тарафро худи
     сервер аз ҳолати воқеӣ месозад, то snapshot ҳеҷ гоҳ бо гуфтаи клиент
     фарқ накунад.
+
+    *** ДАРВОЗАИ RE-APPROVAL ***  Агар amendment ҷамъи фармоишро БОЛО барад
+    ва ҷамъи нав зери сиёсати тасдиқи PO афтад, тағйир танҳо аз дасти
+    соҳиби ``procurement.approve`` мегузарад ва ҳамчун қарори тасдиқ сабт
+    мешавад (``approved_by`` + ApprovalDecision) — вагарна amendment роҳи
+    гурез аз ҳадди сиёсат мебуд: тасдиқ дар 100, amendment то 999 000.
     """
     if order.status != PurchaseOrder.Status.ISSUED:
         raise err.BusinessRuleViolation(
@@ -402,7 +475,8 @@ def amend_order(
             details={"fields": sorted(unknown), "allowed": sorted(AMENDABLE_HEADER_FIELDS)},
         )
 
-    before: dict[str, Any] = {"total_amount": str(order.total_amount)}
+    old_total = order.total_amount
+    before: dict[str, Any] = {"total_amount": str(old_total)}
     after: dict[str, Any] = {}
     for field, value in header_changes.items():
         before[field] = getattr(order, field)
@@ -412,15 +486,31 @@ def amend_order(
     before_lines: list[dict[str, Any]] = []
     after_lines: list[dict[str, Any]] = []
     for change in line_changes:
+        line_id = change.get("id")
+        if not line_id:
+            # Бе ин санҷиш ``change["id"]`` KeyError -> 500 медод.
+            raise err.ValidationError(
+                "Сатри amendment калиди id надорад.",
+                details={"field": "lines.id"},
+            )
+        unknown_line_fields = set(change) - AMENDABLE_LINE_FIELDS - {"id"}
+        if unknown_line_fields:
+            raise err.ValidationError(
+                "Ин майдонҳои сатр тавассути amendment тағйир намеёбанд.",
+                details={
+                    "fields": sorted(unknown_line_fields),
+                    "allowed": sorted(AMENDABLE_LINE_FIELDS),
+                },
+            )
         line = (
             PurchaseOrderLine.objects.for_company(order.company)
-            .filter(pk=change["id"], order=order)
+            .filter(pk=line_id, order=order)
             .first()
         )
         if line is None:
             raise err.ValidationError(
                 "Сатр ба ин фармоиш тааллуқ надорад.",
-                details={"line_id": str(change["id"])},
+                details={"line_id": str(line_id)},
             )
         snapshot_before = {"id": str(line.pk)}
         snapshot_after = {"id": str(line.pk)}
@@ -428,7 +518,7 @@ def amend_order(
         for field in AMENDABLE_LINE_FIELDS:
             if field not in change or change[field] is None:
                 continue
-            new_value = Decimal(str(change[field]))
+            new_value = _amend_line_value(field, change[field])
             snapshot_before[field] = str(getattr(line, field))
             snapshot_after[field] = str(new_value)
             setattr(line, field, new_value)
@@ -457,6 +547,37 @@ def amend_order(
     recalc_order_totals(order)
     after["total_amount"] = str(order.total_amount)
 
+    # Дарвозаи re-approval: болобарии маблағ, ки зери сиёсати тасдиқ меафтад,
+    # танҳо аз дасти соҳиби procurement.approve мегузарад ва сабт мешавад.
+    approved_by = None
+    if order.total_amount > old_total:
+        policy = services_approvals.resolve_policy(
+            order.company, ApprovalDocumentType.PURCHASE_ORDER, order.total_amount
+        )
+        if policy is not None:
+            if not authz.has_permission(membership, APPROVE_PERMISSION):
+                raise err.PermissionDenied(
+                    "Amendment-и болобарандаи маблағ тасдиқи такрорӣ мехоҳад "
+                    f"({APPROVE_PERMISSION}).",
+                    details={
+                        "reason": "amendment_requires_reapproval",
+                        "old_total": str(old_total),
+                        "new_total": str(order.total_amount),
+                        "required_permission": APPROVE_PERMISSION,
+                    },
+                )
+            # decide guard-ҳои худ-тасдиқ/tenant-ро месанҷад ва қарорро дар
+            # ledger-и тасдиқ сабт мекунад (idempotent барои ҳамон approver).
+            services_approvals.decide(
+                order,
+                document_type=ApprovalDocumentType.PURCHASE_ORDER,
+                approver_membership=membership,
+                decision="approved",
+                reason=f"amendment: {reason}",
+                request=request,
+            )
+            approved_by = membership.user
+
     sequence = (
         PurchaseOrderAmendment.objects.for_company(order.company)
         .filter(order=order)
@@ -469,6 +590,7 @@ def amend_order(
         sequence=sequence,
         reason=reason,
         changes={"before": before, "after": after},
+        approved_by=approved_by,
         created_by=membership.user,
         updated_by=membership.user,
     )

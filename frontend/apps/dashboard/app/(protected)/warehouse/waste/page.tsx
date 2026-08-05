@@ -2,8 +2,9 @@
 
 // Партови мавод: рӯйхат + сохтан (диалог) + амалҳои approve/post.
 //
-// Пости партов ислоҳи ledger аст — иҷозати `warehouse.adjust`
-// (ниг. `warehouse.wastes.adjustHint`); approve бо `warehouse.issue` мешавад.
+// ТАМОМИ флоуи партов ислоҳи ledger аст — backend (`MaterialWasteViewSet`)
+// барои create, approve ва post_waste ЯК иҷозат мехоҳад: `warehouse.adjust`
+// (ниг. `warehouse.wastes.adjustHint`). `warehouse.issue` ин ҷо кофӣ НЕСТ.
 
 import { useState } from "react";
 import { useAuth } from "@buildhub/auth";
@@ -49,7 +50,6 @@ function WasteContent() {
   const warehouses = useWarehouseOptions();
   const materials = useMaterialOptions();
 
-  const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
   const canAdjust = hasPermission(WAREHOUSE_PERMISSIONS.adjust);
   const [conflict, setConflict] = useState<unknown>(null);
 
@@ -122,7 +122,7 @@ function WasteContent() {
       header: t("warehouse.common.actions"),
       render: (row) => (
         <span className="row" style={{ gap: 6 }}>
-          {canIssue && row.status === "draft" ? (
+          {canAdjust && row.status === "draft" ? (
             <button
               type="button"
               className="bhw-focusable"
@@ -157,7 +157,7 @@ function WasteContent() {
           { label: t("warehouse.wastes.title") },
         ]}
         actions={
-          canIssue ? (
+          canAdjust ? (
             <button
               type="button"
               className="bhw-focusable"

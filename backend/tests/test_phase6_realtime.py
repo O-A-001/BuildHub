@@ -273,9 +273,7 @@ def test_consumer_handler_name_matches_envelope_type(events_module, handler):
     assert callable(getattr(NotificationConsumer, handler))
 
 
-@pytest.mark.parametrize(
-    "events_module", [procurement_events, warehouse_events, equipment_events]
-)
+@pytest.mark.parametrize("events_module", [procurement_events, warehouse_events, equipment_events])
 def test_group_name_matches_the_consumer_group(events_module):
     assert events_module.group_for("X") == "company.X"
 
@@ -283,9 +281,7 @@ def test_group_name_matches_the_consumer_group(events_module):
 # =============================================================================
 # 3. Филтри payload
 # =============================================================================
-@pytest.mark.parametrize(
-    "events_module", [procurement_events, warehouse_events, equipment_events]
-)
+@pytest.mark.parametrize("events_module", [procurement_events, warehouse_events, equipment_events])
 @pytest.mark.parametrize(
     "key",
     ["reason", "cancel_reason", "notes", "payment_terms", "driver_name", "specification"],
@@ -384,9 +380,7 @@ def test_submit_purchase_order_broadcasts_approval_required(
     assert payload["status"] == PurchaseOrder.Status.SUBMITTED
 
 
-def test_post_goods_receipt_broadcasts(
-    make_company, make_user, django_capture_on_commit_callbacks
-):
+def test_post_goods_receipt_broadcasts(make_company, make_user, django_capture_on_commit_callbacks):
     company, _owner, _ = make_company("Acme", slug=f"gr-{_tag().lower()}")
     keeper = make_user()
     _member(company, keeper, role="warehouse_manager")
@@ -433,9 +427,7 @@ def test_issue_materials_broadcasts_issued_and_stock_low(
             actor=keeper,
             warehouse=warehouse,
             project=project,
-            lines=[
-                {"material": material, "quantity": Decimal("5"), "unit": material.base_unit}
-            ],
+            lines=[{"material": material, "quantity": Decimal("5"), "unit": material.base_unit}],
         )
         issue = services_issues.submit_issue(
             issue, actor=keeper, expected_version=issue.row_version

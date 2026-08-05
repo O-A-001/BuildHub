@@ -59,9 +59,7 @@ def _member(company, user, role="procurement_manager"):
 
 
 def _supplier(company, name="Таъминкунанда") -> Supplier:
-    return Supplier.objects.create(
-        company=company, supplier_code=f"SUP-{_tag()}", legal_name=name
-    )
+    return Supplier.objects.create(company=company, supplier_code=f"SUP-{_tag()}", legal_name=name)
 
 
 def _warehouse(company) -> Warehouse:

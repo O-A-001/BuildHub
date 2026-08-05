@@ -88,6 +88,10 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
   const inspections = useReceiptInspections(receiptId);
 
   const canReceive = hasPermission(WAREHOUSE_PERMISSIONS.receive);
+  // Reverse ислоҳи ledger аст: backend (`GoodsReceiptViewSet`) барои он маҳз
+  // `warehouse.adjust` мехоҳад, дар ҳоле ки receive/inspect/post бо
+  // `warehouse.receive` мераванд.
+  const canAdjust = hasPermission(WAREHOUSE_PERMISSIONS.adjust);
 
   const [requireInspection, setRequireInspection] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
@@ -280,9 +284,9 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
           </>
         }
         actions={
-          canReceive ? (
+          canReceive || canAdjust ? (
             <>
-              {isDraft ? (
+              {canReceive && isDraft ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -299,12 +303,12 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
                   {t("warehouse.receiving.action.receive")}
                 </button>
               ) : null}
-              {isInspectionPending ? (
+              {canReceive && isInspectionPending ? (
                 <button type="button" className="bhw-focusable" style={primaryButton} onClick={openInspect}>
                   {t("warehouse.receiving.action.inspect")}
                 </button>
               ) : null}
-              {canPost ? (
+              {canReceive && canPost ? (
                 <button
                   type="button"
                   className="bhw-focusable"
@@ -315,7 +319,7 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
                   {t("warehouse.receiving.action.post")}
                 </button>
               ) : null}
-              {isPosted ? (
+              {canAdjust && isPosted ? (
                 <button
                   type="button"
                   className="bhw-focusable"

@@ -54,7 +54,9 @@ function setup(options: {
   const { client, http } = makeWarehouseClient(handlers);
   auth.state = makeAuthState({
     client: client as unknown as ClientStub,
-    permissions: options.permissions ?? ["warehouse.view", "warehouse.adjust"],
+    // Ҳаракати пешфарзи тест навъи `receipt` аст: post/cancel-и он дар backend
+    // `warehouse.receive` мехоҳанд, reverse бошад `warehouse.adjust`.
+    permissions: options.permissions ?? ["warehouse.view", "warehouse.receive", "warehouse.adjust"],
   });
   return http;
 }
@@ -81,7 +83,7 @@ describe("тугмаҳо аз рӯи status + permission", () => {
     ).toBeNull();
   });
 
-  it("бе `warehouse.adjust` ҳеҷ тугмаи амал нест", async () => {
+  it("танҳо бо `warehouse.view` ҳеҷ тугмаи амал нест", async () => {
     setup({ permissions: ["warehouse.view"] });
     renderWithLocale(<MovementDetailPage />);
 

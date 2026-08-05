@@ -121,6 +121,7 @@ def create_movement(
     reference_type: str = "",
     reference_id: str = "",
     reason: str = "",
+    _internal_transfer: bool = False,
 ) -> StockMovement:
     """Ҳаракати draft месозад; рақам фавран бахшида мешавад.
 
@@ -132,6 +133,15 @@ def create_movement(
         raise err.ValidationError(
             "Навъи ҳаракат барои сохтан нодуруст аст.",
             details={"movement_type": movement_type},
+        )
+    if (
+        movement_type in {MovementType.TRANSFER_OUT, MovementType.TRANSFER_IN}
+        and not _internal_transfer
+    ):
+        # Transfer ҳамеша ҷуфти атомист (transfer()); нисфи танҳо аз аввал
+        # захираи фантомӣ месохт — сохтани якканисфа аз берун манъ.
+        raise err.StockTransferInvalid(
+            details={"reason": "unpaired_transfer_movement", "movement_type": movement_type}
         )
     if warehouse.company_id != company.id:
         raise err.WarehouseWrongTenant()
@@ -228,7 +238,16 @@ def post_movement(movement: StockMovement, *, actor, expected_version: int) -> S
     Пости такрорӣ `StockMovementAlreadyPosted` (409) медиҳад — на «хомӯшона
     ҳамон натиҷа», зеро клиенте, ки version-и дурустро дорад ва пости дуюм
     мефиристад, эҳтимолан ҳуҷҷати нодурустро пост карданист.
+
+    Пеш аз пост бандҳои МУҲЛАТГУЗАШТА озод мешаванд (lazy expiry): вагарна
+    захираи «яхкарда»-и банди фаромӯшшуда ҳар содиротро абадан 422 мекард.
     """
+    expire_due_reservations(
+        movement.company,
+        warehouse_id=movement.warehouse_id,
+        material_ids=list(movement.lines.values_list("material_id", flat=True)),
+        actor=actor,
+    )
     with transaction.atomic():
         locked = lock_and_check(
             StockMovement,
@@ -266,6 +285,21 @@ def _apply_post(movement: StockMovement, *, actor) -> None:
     for line in lines:
         quantity = services_units.convert(line.quantity, line.unit, line.material.base_unit)
         location = _slot_location(movement, line, direction)
+        # Ҷойгири ҲАЛШУДА ва делтаи асосӣ дар сатр сабт мешаванд: reversal
+        # маҳз ҳаминҳоро мегирад, на пешфарзи/factor-и лаҳзаи reversal.
+        line.posted_base_quantity = quantity
+        if direction > 0:
+            line.resolved_to_location = location
+        else:
+            line.resolved_from_location = location
+        line.save(
+            update_fields=[
+                "posted_base_quantity",
+                "resolved_from_location",
+                "resolved_to_location",
+                "updated_at",
+            ]
+        )
         key = (
             movement.warehouse_id,
             location.pk if location is not None else None,
@@ -349,7 +383,13 @@ def _slot_location(movement: StockMovement, line: StockMovementLine, direction: 
 
     Агар сатр ҷойгир надошта бошад, ҷойгири пешфарзи анбор меравад (агар
     таъин шуда бошад) — «анбори бе ҷойгир» ҳам кор мекунад (location NULL).
+
+    REVERSAL истисност: сатрҳояш аз ҷойгирҳои ҲАЛШУДАИ ҳаракати асл нусха
+    шудаанд ва бояд АЙНАН ҳамон slot-ро зананд — пешфарзи анбор ин ҷо
+    ҳаргиз татбиқ намешавад (вагарна reversal ба slot-и дигар мерафт).
     """
+    if movement.movement_type == MovementType.REVERSAL:
+        return line.to_location if direction > 0 else line.from_location
     if direction > 0:
         return line.to_location or movement.warehouse.default_receiving_location
     return line.from_location or movement.warehouse.default_issue_location
@@ -403,14 +443,43 @@ def _locked_items(company, keys) -> dict[tuple, StockItem]:
 # =============================================================================
 # Reversal (append-only)
 # =============================================================================
+#: reference_type -> амали ҳуҷҷатӣ, ки ба ҷои reversal-и мустақим меравад.
+#: Ҳаракати ҳуҷҷатдорро мустақим reversal кардан ҳуҷҷат ва ledger-ро абадан
+#: ҷудо мекард (масалан GRN posted мемонд, вале захира сифр мешуд).
+_DOCUMENT_REVERSE_ACTIONS: dict[str, str] = {
+    "goods_receipt": "goods_receipt.reverse (reverse_receipt)",
+    "material_issue": "material_issue flow",
+    "material_return": "material_return flow",
+    "supplier_return": "supplier_return flow",
+    "material_waste": "material_waste flow",
+    AUDIT_ENTITY_COUNT: "stock_count (барӯйхатгирии нав)",
+    AUDIT_ENTITY_RESERVATION: "stock_reservation flow",
+}
+
+_TRANSFER_TYPES = frozenset({MovementType.TRANSFER_OUT, MovementType.TRANSFER_IN})
+
+
 def reverse_movement(
-    movement: StockMovement, *, actor, reason: str, expected_version: int
+    movement: StockMovement,
+    *,
+    actor,
+    reason: str,
+    expected_version: int,
+    via_document: bool = False,
 ) -> StockMovement:
     """Ҳаракати НАВИ reversal месозад ва фавран пост мекунад.
 
     Сатрҳои асл ДАХЛ намешаванд (append-only): reversal нусхаи сатрҳо бо
-    ҷойгирҳои баръакс аст. Ҳаракати асл ҳолати `reversed` мегирад, то
-    reversal-и такрорӣ ҳам дар service, ҳам дар constraint-и база банд шавад.
+    ҷойгирҳои ҲАЛШУДАИ баръакс ва делтаи воқеан татбиқшуда (воҳиди асосӣ)
+    аст. Ҳаракати асл ҳолати `reversed` мегирад, то reversal-и такрорӣ ҳам
+    дар service, ҳам дар constraint-и база банд шавад.
+
+    Қоидаҳои иловагӣ:
+    - Ҳаракати ҳуҷҷатдор (reference_type пур) мустақим reversal намешавад —
+      422 бо ишора ба амали ҳуҷҷат; қабатҳои ҳуҷҷатӣ `via_document=True`
+      медиҳанд (масалан `services_receiving.reverse_receipt`).
+    - Нисфи ҷуфти transfer танҳо ЯКҶОЯ бо нисфи дигараш reversal мешавад —
+      ҳарду тараф дар як transaction, вагарна захираи фантомӣ пайдо мешуд.
     """
     with transaction.atomic():
         original = lock_and_check(
@@ -424,52 +493,124 @@ def reverse_movement(
             raise err.StockMovementReversalInvalid(
                 details={"status": original.status, "movement": str(original.pk)}
             )
-        if (
-            StockMovement.objects.for_company(original.company)
-            .filter(reversed_movement=original, status=MovementStatus.POSTED)
-            .exists()
-        ):
+        if not via_document and original.reference_type:
             raise err.StockMovementReversalInvalid(
-                details={"reason": "already_reversed", "movement": str(original.pk)}
+                details={
+                    "reason": "documented_movement",
+                    "movement": str(original.pk),
+                    "reference_type": original.reference_type,
+                    "reference_id": original.reference_id,
+                    "use_instead": _DOCUMENT_REVERSE_ACTIONS.get(
+                        original.reference_type, "амали ҳуҷҷати манбаъ"
+                    ),
+                }
             )
 
-        number = allocate_number(original.company, MOVEMENT_DOCUMENT_TYPES[MovementType.REVERSAL])
-        reversal = StockMovement.objects.create(
+        if original.movement_type in _TRANSFER_TYPES:
+            return _reverse_transfer_pair(original, actor=actor, reason=reason)
+
+        return _create_posted_reversal(original, actor=actor, reason=reason)
+
+
+def _reverse_transfer_pair(original: StockMovement, *, actor, reason: str) -> StockMovement:
+    """Ҳарду нисфи ҷуфти transfer-ро дар ҲАМИН transaction бармегардонад.
+
+    Ҷуфти бепайванд (маълумоти пеш аз мигратсия) бо хатои возеҳ манъ аст —
+    reversal-и як тараф захираи фантомӣ месохт.
+    """
+    if original.transfer_pair_id is None:
+        raise err.StockMovementReversalInvalid(
+            details={
+                "reason": "transfer_pair_missing",
+                "movement": str(original.pk),
+                "movement_type": original.movement_type,
+            }
+        )
+    pair = (
+        StockMovement.objects.for_company(original.company)
+        .order_by()
+        .select_for_update()
+        .get(pk=original.transfer_pair_id)
+    )
+    if pair.status != MovementStatus.POSTED:
+        raise err.StockMovementReversalInvalid(
+            details={
+                "reason": "transfer_pair_not_posted",
+                "movement": str(original.pk),
+                "pair": str(pair.pk),
+                "pair_status": pair.status,
+            }
+        )
+    # Аввал тарафи IN (аз анбори қабул мебарояд — санҷиши available), баъд
+    # тарафи OUT (ба анбори манбаъ бармегардад). Ҳарду дар як transaction:
+    # ё ҳарду, ё ҳеҷ кадом.
+    ordered = sorted(
+        (original, pair),
+        key=lambda m: 0 if m.movement_type == MovementType.TRANSFER_IN else 1,
+    )
+    reversals: dict[Any, StockMovement] = {}
+    for half in ordered:
+        reversals[half.pk] = _create_posted_reversal(half, actor=actor, reason=reason)
+    return reversals[original.pk]
+
+
+def _create_posted_reversal(original: StockMovement, *, actor, reason: str) -> StockMovement:
+    """Reversal-и як ҳаракати қулфшудаи POSTED: сохтан + пост + reversed."""
+    if (
+        StockMovement.objects.for_company(original.company)
+        .filter(reversed_movement=original, status=MovementStatus.POSTED)
+        .exists()
+    ):
+        raise err.StockMovementReversalInvalid(
+            details={"reason": "already_reversed", "movement": str(original.pk)}
+        )
+
+    number = allocate_number(original.company, MOVEMENT_DOCUMENT_TYPES[MovementType.REVERSAL])
+    reversal = StockMovement.objects.create(
+        company=original.company,
+        number=number,
+        movement_type=MovementType.REVERSAL,
+        status=MovementStatus.DRAFT,
+        warehouse=original.warehouse,
+        destination_warehouse=original.destination_warehouse,
+        reference_type=AUDIT_ENTITY_MOVEMENT,
+        reference_id=str(original.pk),
+        reason=reason,
+        reversed_movement=original,
+        created_by=actor,
+        updated_by=actor,
+    )
+    for line in original.lines.select_related("material__base_unit").order_by("created_at", "pk"):
+        # Делтаи воқеан татбиқшуда (воҳиди асосӣ, лаҳзаи пост) — на табдили
+        # нав бо factor-и эҳтимолан таҳриршуда. Fallback барои сатрҳои кӯҳна.
+        if line.posted_base_quantity is not None:
+            quantity = line.posted_base_quantity
+            unit = line.material.base_unit
+        else:  # pragma: no cover — танҳо маълумоти пеш аз мигратсия
+            quantity = line.quantity
+            unit = line.unit
+        StockMovementLine.objects.create(
             company=original.company,
-            number=number,
-            movement_type=MovementType.REVERSAL,
-            status=MovementStatus.DRAFT,
-            warehouse=original.warehouse,
-            destination_warehouse=original.destination_warehouse,
-            reference_type=AUDIT_ENTITY_MOVEMENT,
-            reference_id=str(original.pk),
-            reason=reason,
-            reversed_movement=original,
+            movement=reversal,
+            material=line.material,
+            batch=line.batch,
+            serial=line.serial,
+            # Ҷойгирҳои ҲАЛШУДА баръакс: аз кадом slot воқеан даромада буд,
+            # аз ҳамон мебарояд (на аз пешфарзи имрӯзаи анбор).
+            from_location=line.resolved_to_location or line.to_location,
+            to_location=line.resolved_from_location or line.from_location,
+            quantity=quantity,
+            unit=unit,
             created_by=actor,
             updated_by=actor,
         )
-        for line in original.lines.order_by("created_at", "pk"):
-            StockMovementLine.objects.create(
-                company=original.company,
-                movement=reversal,
-                material=line.material,
-                batch=line.batch,
-                serial=line.serial,
-                # Ҷойгирҳо баръакс: он чи ба X даромада буд, аз X мебарояд.
-                from_location=line.to_location,
-                to_location=line.from_location,
-                quantity=line.quantity,
-                unit=line.unit,
-                created_by=actor,
-                updated_by=actor,
-            )
-        _apply_post(reversal, actor=actor)
+    _apply_post(reversal, actor=actor)
 
-        original.status = MovementStatus.REVERSED
-        original.updated_by = actor
-        original.bump_version()
-        original.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
-        return reversal
+    original.status = MovementStatus.REVERSED
+    original.updated_by = actor
+    original.bump_version()
+    original.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+    return reversal
 
 
 def cancel_movement(movement: StockMovement, *, actor, expected_version: int) -> StockMovement:
@@ -518,6 +659,13 @@ def transfer(
     company = source_warehouse.company
     line_specs = list(lines)
 
+    # Содирот аз анбори манбаъ — бандҳои муҳлатгузашта аввал озод мешаванд.
+    expire_due_reservations(
+        company,
+        warehouse_id=source_warehouse.pk,
+        material_ids=[spec["material"].pk for spec in line_specs],
+        actor=actor,
+    )
     with transaction.atomic():
         out_movement = create_movement(
             company,
@@ -529,6 +677,7 @@ def transfer(
                 {**spec, "to_location": None}  # содирот танҳо from_location дорад
                 for spec in line_specs
             ],
+            _internal_transfer=True,
         )
         in_movement = create_movement(
             company,
@@ -540,7 +689,14 @@ def transfer(
                 {**spec, "from_location": None}  # воридот танҳо to_location дорад
                 for spec in line_specs
             ],
+            _internal_transfer=True,
         )
+        # Пайванди дуҷонибаи ҷуфт: reversal ҳарду тарафро атомӣ мегардонад
+        # (ниг. `_reverse_transfer_pair`); нисфи танҳо дигар reversal намешавад.
+        out_movement.transfer_pair = in_movement
+        out_movement.save(update_fields=["transfer_pair", "updated_at"])
+        in_movement.transfer_pair = out_movement
+        in_movement.save(update_fields=["transfer_pair", "updated_at"])
         _apply_post_locked(out_movement, actor=actor)
         _apply_post_locked(in_movement, actor=actor)
         # Пас аз commit: dispatched/received + сатҳи захираи анбори манбаъ
@@ -578,6 +734,59 @@ def _apply_post_locked(movement: StockMovement, *, actor) -> None:
 # =============================================================================
 # Банд (reservation)
 # =============================================================================
+def expire_due_reservations(
+    company,
+    *,
+    warehouse_id=None,
+    material_ids=None,
+    now=None,
+    actor=None,
+) -> int:
+    """Бандҳои ACTIVE-и муҳлатгузаштаро (`expires_at <= now`) озод мекунад.
+
+    Тартиби қулф ҲАМОН тартиби `release_reservation` аст (аввал банд, баъд
+    slot-ҳо) — бо озодкунии дастӣ рақобат карда deadlock намеорад. Ҳар банд
+    дар transaction-и хурди худ: нокомии яке дигаронро намебандад.
+    Даъватҳо: пеш аз ҳар пост (`post_movement`/`transfer`) ва пеш аз банди
+    нав (`reserve`) — «lazy expiry», то захира бе вазифаи фонӣ ҳам ях накунад.
+    """
+    now = now or timezone.now()
+    queryset = StockReservation.objects.for_company(company).filter(
+        status=StockReservation.Status.ACTIVE,
+        expires_at__isnull=False,
+        expires_at__lte=now,
+    )
+    if warehouse_id is not None:
+        queryset = queryset.filter(warehouse_id=warehouse_id)
+    if material_ids is not None:
+        queryset = queryset.filter(material_id__in=list(material_ids))
+
+    expired = 0
+    for pk in list(queryset.order_by("pk").values_list("pk", flat=True)):
+        with transaction.atomic():
+            locked = (
+                StockReservation.objects.for_company(company)
+                .order_by()
+                .select_for_update()
+                .filter(
+                    pk=pk,
+                    status=StockReservation.Status.ACTIVE,
+                    expires_at__lte=now,
+                )
+                .first()
+            )
+            if locked is None:  # ҳарифи параллел аллакай озод/истеъмол кард
+                continue
+            items = _locked_slot_items(company, locked.warehouse, locked.material, locked.batch)
+            _spread(items, locked.quantity, take_reserved=True, actor=actor)
+            locked.status = StockReservation.Status.EXPIRED
+            locked.updated_by = actor
+            locked.bump_version()
+            locked.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+            expired += 1
+    return expired
+
+
 def reserve(
     warehouse: Warehouse,
     material,
@@ -595,6 +804,10 @@ def reserve(
     if material.company_id != company.id:
         raise err.WarehouseWrongTenant()
 
+    # Бандҳои муҳлатгузаштаи ҳамин slot аввал озод мешаванд (lazy expiry).
+    expire_due_reservations(
+        company, warehouse_id=warehouse.pk, material_ids=[material.pk], actor=actor
+    )
     with transaction.atomic():
         items = _locked_slot_items(company, warehouse, material, batch)
         available = sum((item.quantity_available for item in items), Decimal("0"))
@@ -686,6 +899,8 @@ def consume_reservation(reservation: StockReservation, *, actor) -> StockMovemen
                 batch=item.batch,
                 serial=item.serial,
                 from_location=item.location,
+                resolved_from_location=item.location,
+                posted_base_quantity=take,
                 quantity=take,
                 unit=locked.material.base_unit,
                 created_by=actor,
@@ -792,6 +1007,9 @@ def start_count(count: StockCount, *, actor, expected_version: int) -> StockCoun
                 count=locked,
                 material=item.material,
                 batch=item.batch,
+                # Бе serial сатр slot-и serial-дорро аз slot-и оддӣ фарқ карда
+                # наметавонист ва variance ба slot-и НОДУРУСТ пост мешуд.
+                serial=item.serial,
                 location=item.location,
                 snapshot_quantity=item.quantity_on_hand,
                 created_by=actor,
@@ -890,13 +1108,16 @@ def post_count(count: StockCount, *, actor, expected_version: int) -> list[Stock
 
         positive: list[dict] = []
         negative: list[dict] = []
-        for line in locked.lines.select_related("material__base_unit").order_by("created_at", "pk"):
+        for line in locked.lines.select_related("material__base_unit", "serial").order_by(
+            "created_at", "pk"
+        ):
             variance = line.variance
             if variance is None or variance == 0:
                 continue
             spec = {
                 "material": line.material,
                 "batch": line.batch,
+                "serial": line.serial,
                 "quantity": abs(variance),
                 "unit": line.material.base_unit,
             }

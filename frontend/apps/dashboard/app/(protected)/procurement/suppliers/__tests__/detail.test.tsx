@@ -105,7 +105,7 @@ describe("реквизити бонкӣ (PII)", () => {
 });
 
 describe("амалҳои гузариш", () => {
-  it("барои supplier-и approved бо `procurement.manage` тугмаҳои suspend/block/archive ҳастанд", async () => {
+  it("барои supplier-и approved бо `procurement.manage` тугмаҳои suspend/block ҳастанд, archive НЕСТ", async () => {
     setup({ permissions: ["procurement.view", "procurement.manage"] });
     renderWithLocale(<SupplierDetailPage />);
     await screen.findByText("SUP-001");
@@ -116,9 +116,11 @@ describe("амалҳои гузариш", () => {
     expect(
       screen.getByRole("button", { name: t("procurement.suppliers.action.block") })
     ).toBeInTheDocument();
+    // Backend (`services_suppliers.TRANSITIONS`) аз approved бойгониро МАНЪ
+    // мекунад — тугмаи archive набояд намоён шавад (пештар 422 медод).
     expect(
-      screen.getByRole("button", { name: t("procurement.suppliers.action.archive") })
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: t("procurement.suppliers.action.archive") })
+    ).toBeNull();
     // Тасдиқ барои approved вуҷуд надорад.
     expect(
       screen.queryByRole("button", { name: t("procurement.suppliers.action.approve") })

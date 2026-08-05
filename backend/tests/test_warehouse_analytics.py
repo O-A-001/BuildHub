@@ -230,9 +230,7 @@ def _consumption(company, actor, project, issue, issue_line, quantity, status, c
     return consumption
 
 
-def test_consumption_grouped_by_project_material_and_month(
-    make_company, make_user, auth_client
-):
+def test_consumption_grouped_by_project_material_and_month(make_company, make_user, auth_client):
     company, owner, _ = make_company()
     viewer = make_user()
     _member(company, viewer)
@@ -263,9 +261,7 @@ def test_consumption_grouped_by_project_material_and_month(
     response = auth_client(viewer, company).get(CONSUMPTION_URL)
     assert response.status_code == 200, response.data
     data = response.data
-    assert data["by_project"] == [
-        {"project_id": str(project.pk), "quantity": "15.000"}
-    ]
+    assert data["by_project"] == [{"project_id": str(project.pk), "quantity": "15.000"}]
     assert data["by_material"] == [
         {"material_id": str(material.pk), "sku": material.sku, "quantity": "15.000"}
     ]
@@ -370,8 +366,6 @@ def test_movements_respects_explicit_window(make_company, make_user, auth_client
 
     start = (timezone.localdate() - dt.timedelta(days=60)).isoformat()
     end = (timezone.localdate() - dt.timedelta(days=40)).isoformat()
-    response = auth_client(viewer, company).get(
-        MOVEMENTS_URL, {"date_from": start, "date_to": end}
-    )
+    response = auth_client(viewer, company).get(MOVEMENTS_URL, {"date_from": start, "date_to": end})
     assert response.status_code == 200
     assert response.data["total"] == 1

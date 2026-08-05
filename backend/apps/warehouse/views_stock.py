@@ -35,6 +35,7 @@ from apps.common.permissions_drf import HasPermission
 
 from . import services_stock
 from .models_stock import (
+    MAX_LOCATION_DEPTH,
     StockCount,
     StockItem,
     StockMovement,
@@ -105,8 +106,14 @@ class WarehouseViewSet(_CatalogViewSet):
             )
 
 
+#: Занҷири волидайн то умқи ҳадди аксар — `location_depth` занҷирро сатр ба
+#: сатр боло меравад; бе ин select_related ҳар зинаи дуртар аз `parent` як
+#: SELECT-и нав мешуд (N+1 дар рӯйхати саҳифаи 200-сатра).
+_PARENT_CHAIN = "__".join(["parent"] * max(MAX_LOCATION_DEPTH - 1, 1))
+
+
 class WarehouseLocationViewSet(_CatalogViewSet):
-    queryset = WarehouseLocation.objects.select_related("warehouse", "parent").all()
+    queryset = WarehouseLocation.objects.select_related("warehouse", _PARENT_CHAIN).all()
     serializer_class = WarehouseLocationSerializer
     audit_entity = "warehouse_location"
     filterset_fields = ["warehouse", "parent", "kind", "is_active"]

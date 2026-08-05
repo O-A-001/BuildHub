@@ -15,7 +15,7 @@
 //   backend/apps/warehouse/views_issues.py     (filterset_fields, ordering)
 //   backend/apps/permissions/constants.py      (рамзҳои иҷозат)
 
-import type { WarehousePermission } from "@buildhub/types";
+import type { StockMovementType, WarehousePermission } from "@buildhub/types";
 
 // =============================================================================
 // 1. Иҷозатҳо
@@ -41,6 +41,26 @@ export const WAREHOUSE_PERMISSIONS = {
   /** Барӯйхатгирӣ (stock count). */
   audit: "warehouse.audit",
 } as const satisfies Record<string, WarehousePermission>;
+
+/**
+ * Навъи ҳаракат -> иҷозати post/cancel — АЙНАН
+ * `views_stock._MOVEMENT_TYPE_PERMISSION`-и backend. `reverse` ба навъ нигоҳ
+ * намекунад ва ҳамеша `warehouse.adjust` мехоҳад. Навъҳои бе сатр
+ * (reservation/reservation_release) дар backend deny-all-анд — ин ҷо ҳам
+ * тугма пайдо намешавад.
+ */
+export const MOVEMENT_TYPE_PERMISSIONS: Partial<Record<StockMovementType, WarehousePermission>> = {
+  receipt: WAREHOUSE_PERMISSIONS.receive,
+  return_to_warehouse: WAREHOUSE_PERMISSIONS.receive,
+  issue: WAREHOUSE_PERMISSIONS.issue,
+  consumption: WAREHOUSE_PERMISSIONS.issue,
+  return_to_supplier: WAREHOUSE_PERMISSIONS.issue,
+  transfer_out: WAREHOUSE_PERMISSIONS.transfer,
+  transfer_in: WAREHOUSE_PERMISSIONS.transfer,
+  adjustment_in: WAREHOUSE_PERMISSIONS.adjust,
+  adjustment_out: WAREHOUSE_PERMISSIONS.adjust,
+  reversal: WAREHOUSE_PERMISSIONS.adjust,
+};
 
 // =============================================================================
 // 2. Роҳҳо

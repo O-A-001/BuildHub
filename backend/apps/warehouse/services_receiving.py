@@ -516,7 +516,13 @@ def post_receipt(receipt: GoodsReceipt, *, actor, expected_version: int) -> Good
 def reverse_receipt(
     receipt: GoodsReceipt, *, actor, reason: str, expected_version: int
 ) -> GoodsReceipt:
-    """posted -> reversed: reversal-и ҳаракат + бозгашти received_quantity."""
+    """posted -> reversed: reversal-и ҳаракат + бозгашти received_quantity.
+
+    Агар бар ҳамин қабул баргардонии ғайри-cancelled ба таъминкунанда мавҷуд
+    бошад, reversal манъ аст: return-и dispatched аллакай як қисми ҳамин
+    молро аз ledger баровардааст ва reversal-и пурра ҳамон молро ДУБОРА тарҳ
+    мекард (ё захираи бегонаи slot-ро мехӯрд).
+    """
     if not reason.strip():
         raise err.ValidationError("Барои reversal сабаб ҳатмист.", details={"field": "reason"})
     with transaction.atomic():
@@ -525,9 +531,33 @@ def reverse_receipt(
             raise err.InvalidStatusTransition(
                 details={"status": locked.status, "target": ReceiptStatus.REVERSED.value}
             )
+        blocking_returns = list(
+            SupplierReturn.objects.for_company(locked.company)
+            .filter(receipt=locked)
+            .exclude(status=ReturnStatus.CANCELLED)
+            .values("number", "status")
+        )
+        if blocking_returns:
+            raise err.BusinessRuleViolation(
+                "Қабул баргардонии фаъол ба таъминкунанда дорад — аввал онро "
+                "бекор кунед ё reversal номумкин аст.",
+                details={
+                    "receipt": str(locked.pk),
+                    "supplier_returns": [
+                        {"number": row["number"], "status": row["status"]}
+                        for row in blocking_returns
+                    ],
+                },
+            )
         movement = StockMovement.objects.for_company(locked.company).get(pk=locked.movement_id)
         services_stock.reverse_movement(
-            movement, actor=actor, reason=reason, expected_version=movement.row_version
+            movement,
+            actor=actor,
+            reason=reason,
+            expected_version=movement.row_version,
+            # Reversal-и ҳуҷҷатист: маҳз ҳамин қабат GRN ва ledger-ро якҷоя
+            # ҳамоҳанг мекунад (reversal-и мустақими ҳаракат 422 аст).
+            via_document=True,
         )
         lines = list(locked.lines.select_related("material__base_unit", "order_line__unit"))
         if locked.order_id is not None:

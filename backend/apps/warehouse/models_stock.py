@@ -375,6 +375,12 @@ class StockMovement(InventoryModel):
     reversed_movement = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversals"
     )
+    #: Нисфи дигари ҷуфти transfer (transfer_out <-> transfer_in). Бе ин
+    #: пайванд reversal-и як тараф захираи фантомӣ месохт — ҷуфтро ёфтан
+    #: номумкин буд. Reversal-и transfer ҳарду тарафро атомӣ бармегардонад.
+    transfer_pair = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
 
     class Meta:
         db_table = "warehouse_stock_movement"
@@ -425,6 +431,21 @@ class StockMovementLine(InventoryModel):
     quantity = models.DecimalField(max_digits=16, decimal_places=3)
     unit = models.ForeignKey(
         "warehouse.UnitOfMeasure", on_delete=models.PROTECT, related_name="movement_lines"
+    )
+    #: Ҷойгири ҲАЛШУДА дар лаҳзаи пост (location-и сатр ё пешфарзи анбор).
+    #: Reversal маҳз ҳаминро истифода мебарад — пешфарзи анбор байни пост ва
+    #: reversal тағйир ёбад ҳам, reversal ба slot-и ДИГАР намезанад.
+    resolved_from_location = models.ForeignKey(
+        WarehouseLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    resolved_to_location = models.ForeignKey(
+        WarehouseLocation, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    #: Делтаи воқеан татбиқшуда дар ВОҲИДИ АСОСИИ мавод (лаҳзаи пост).
+    #: Reversal маҳз онро бармегардонад — таҳрири factor-и UnitConversion
+    #: пас аз пост дигар миқдори дигарро баргардонда наметавонад.
+    posted_base_quantity = models.DecimalField(
+        max_digits=16, decimal_places=3, null=True, blank=True
     )
 
     class Meta:
@@ -549,6 +570,11 @@ class StockCountLine(InventoryModel):
     )
     batch = models.ForeignKey(
         StockBatch, null=True, blank=True, on_delete=models.PROTECT, related_name="count_lines"
+    )
+    #: Бе serial сатри барӯйхатгирӣ slot-и serial-дорро аз slot-и оддӣ фарқ
+    #: карда наметавонист ва variance ба slot-и НОДУРУСТ пост мешуд.
+    serial = models.ForeignKey(
+        StockSerial, null=True, blank=True, on_delete=models.PROTECT, related_name="count_lines"
     )
     location = models.ForeignKey(
         WarehouseLocation,

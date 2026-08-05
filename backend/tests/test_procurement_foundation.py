@@ -262,15 +262,27 @@ def test_decide_duplicate_is_idempotent(make_company, make_user):
         approver_membership=approver_membership,
         decision="approved",
     )
-    # Такрор — ҳатто бо қарори «дигар» — ҳамон сатри аввалро бармегардонад.
+    # Такрори ҲАМОН қарор — idempotent: ҳамон сатри аввал бармегардад.
     second = services_approvals.decide(
         document,
         document_type="SUPPLIER",
         approver_membership=approver_membership,
-        decision="rejected",
+        decision="approved",
     )
     assert second.pk == first.pk
     assert second.decision == "approved"
+    assert ApprovalDecision.objects.count() == 1
+
+    # Қарори ДИГАР дубораистифода намешавад: сатри мавҷуда «имзои» қарори
+    # муқобил ҳисоб намешавад — 409, на пинҳонкунӣ (аудити мухолифатӣ, HIGH).
+    with pytest.raises(err.Conflict) as excinfo:
+        services_approvals.decide(
+            document,
+            document_type="SUPPLIER",
+            approver_membership=approver_membership,
+            decision="rejected",
+        )
+    assert excinfo.value.details["existing_decision"] == "approved"
     assert ApprovalDecision.objects.count() == 1
 
 
