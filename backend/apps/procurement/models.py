@@ -8,4 +8,6 @@
 """
 
 from .models_foundation import *  # noqa: F403
+from .models_orders import *  # noqa: F403
+from .models_requests import *  # noqa: F403
 from .models_suppliers import *  # noqa: F403

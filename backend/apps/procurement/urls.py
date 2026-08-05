@@ -11,6 +11,19 @@
 from rest_framework.routers import DefaultRouter
 
 from apps.procurement.views_foundation import ApprovalPolicyViewSet, ProcurementSettingsViewSet
+from apps.procurement.views_orders import (
+    DeliveryScheduleViewSet,
+    PurchaseOrderLineViewSet,
+    PurchaseOrderViewSet,
+    SupplierDeliveryViewSet,
+)
+from apps.procurement.views_requests import (
+    MaterialRequirementViewSet,
+    PurchaseRequestLineViewSet,
+    PurchaseRequestViewSet,
+    RFQViewSet,
+    SupplierQuotationViewSet,
+)
 from apps.procurement.views_suppliers import (
     SupplierAddressViewSet,
     SupplierCategoryViewSet,
@@ -48,6 +61,39 @@ router.register(
 )
 router.register(
     r"supplier-contracts", SupplierContractViewSet, basename="procurement-supplier-contracts"
+)
+
+# --- W3a (Agent P): requirements, purchase requests, RFQ, quotations ---
+router.register(
+    r"material-requirements",
+    MaterialRequirementViewSet,
+    basename="procurement-material-requirements",
+)
+router.register(
+    r"purchase-requests", PurchaseRequestViewSet, basename="procurement-purchase-requests"
+)
+router.register(
+    r"purchase-request-lines",
+    PurchaseRequestLineViewSet,
+    basename="procurement-purchase-request-lines",
+)
+router.register(r"rfqs", RFQViewSet, basename="procurement-rfqs")
+router.register(
+    r"supplier-quotations", SupplierQuotationViewSet, basename="procurement-supplier-quotations"
+)
+
+# --- W3a (Agent P): purchase orders & deliveries ---
+router.register(r"purchase-orders", PurchaseOrderViewSet, basename="procurement-purchase-orders")
+router.register(
+    r"purchase-order-lines",
+    PurchaseOrderLineViewSet,
+    basename="procurement-purchase-order-lines",
+)
+router.register(
+    r"delivery-schedules", DeliveryScheduleViewSet, basename="procurement-delivery-schedules"
+)
+router.register(
+    r"supplier-deliveries", SupplierDeliveryViewSet, basename="procurement-supplier-deliveries"
 )
 
 urlpatterns = [

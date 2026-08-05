@@ -12,6 +12,17 @@ from apps.warehouse.views_catalog import (
     UnitConversionViewSet,
     UnitOfMeasureViewSet,
 )
+from apps.warehouse.views_issues import (
+    MaterialConsumptionViewSet,
+    MaterialIssueViewSet,
+    MaterialReturnViewSet,
+    MaterialWasteViewSet,
+)
+from apps.warehouse.views_receiving import (
+    GoodsReceiptViewSet,
+    ReceivingInspectionViewSet,
+    SupplierReturnViewSet,
+)
 from apps.warehouse.views_stock import (
     StockCountViewSet,
     StockItemViewSet,
@@ -41,6 +52,23 @@ router.register("movements", StockMovementViewSet, basename="warehouse-stock-mov
 router.register("transfers", TransferViewSet, basename="warehouse-transfer")
 router.register("reservations", StockReservationViewSet, basename="warehouse-stock-reservation")
 router.register("stock-counts", StockCountViewSet, basename="warehouse-stock-count")
+
+# --- W3 (Agent G): goods receipt, issues, returns, waste ---
+router.register("goods-receipts", GoodsReceiptViewSet, basename="warehouse-goods-receipt")
+router.register(
+    "receiving-inspections",
+    ReceivingInspectionViewSet,
+    basename="warehouse-receiving-inspection",
+)
+router.register("supplier-returns", SupplierReturnViewSet, basename="warehouse-supplier-return")
+router.register("material-issues", MaterialIssueViewSet, basename="warehouse-material-issue")
+router.register(
+    "material-consumptions",
+    MaterialConsumptionViewSet,
+    basename="warehouse-material-consumption",
+)
+router.register("material-returns", MaterialReturnViewSet, basename="warehouse-material-return")
+router.register("material-wastes", MaterialWasteViewSet, basename="warehouse-material-waste")
 
 urlpatterns = [
     *router.urls,

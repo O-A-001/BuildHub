@@ -11,4 +11,6 @@
 
 from .models_catalog import *  # noqa: F403
 from .models_catalog_links import *  # noqa: F403
+from .models_issues import *  # noqa: F403
+from .models_receiving import *  # noqa: F403
 from .models_stock import *  # noqa: F403
