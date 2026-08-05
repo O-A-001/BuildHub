@@ -39,6 +39,8 @@ export const receiving: WarehouseNamespace = {
     "warehouse.receiving.requireInspection": "Санҷиш ҳатмӣ",
     "warehouse.receiving.requireInspectionHint":
       "Бо ин байрақ пост то анҷоми санҷиш баста мемонад.",
+    "warehouse.receiving.overReceiptWarning":
+      "Миқдори қабулшуда аз фармоиш зиёд аст — қабули барзиёд; сервер метавонад онро рад кунад.",
 
     // --- санҷиши қабул ---
     "warehouse.receiving.inspection.title": "Санҷишҳои қабул",
@@ -96,6 +98,8 @@ export const receiving: WarehouseNamespace = {
     "warehouse.receiving.requireInspection": "Проверка обязательна",
     "warehouse.receiving.requireInspectionHint":
       "С этим флагом проведение закрыто до завершения проверки.",
+    "warehouse.receiving.overReceiptWarning":
+      "Принятое количество больше заказанного — сверхприёмка; сервер может её отклонить.",
 
     // --- входная проверка ---
     "warehouse.receiving.inspection.title": "Входные проверки",
@@ -153,6 +157,8 @@ export const receiving: WarehouseNamespace = {
     "warehouse.receiving.requireInspection": "Inspection required",
     "warehouse.receiving.requireInspectionHint":
       "With this flag posting stays locked until the inspection is done.",
+    "warehouse.receiving.overReceiptWarning":
+      "Received quantity exceeds the order — over-receipt; the server may reject it.",
 
     // --- receiving inspection ---
     "warehouse.receiving.inspection.title": "Receiving inspections",

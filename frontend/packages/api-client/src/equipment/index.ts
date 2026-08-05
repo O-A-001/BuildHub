@@ -4,6 +4,7 @@
 // Калиди `items` (на `equipment`): `api.equipment.equipment.list()` номи
 // такрории бемаъно медод; `api.equipment.items.list()` хондашаванда аст.
 
+import { createEquipmentAnalyticsApi } from "./analytics";
 import {
   createEquipmentAssignmentsApi,
   createEquipmentCategoriesApi,
@@ -28,6 +29,9 @@ export function createEquipmentApi(http: EquipmentHttp) {
     maintenanceRecords: createEquipmentMaintenanceRecordsApi(http),
     downtimes: createEquipmentDowntimesApi(http),
     documents: createEquipmentDocumentsApi(http),
+
+    // 6.9 — analytics (роҳи собити ПЕШ аз router)
+    analytics: createEquipmentAnalyticsApi(http),
   };
 }
 
@@ -36,5 +40,6 @@ export type EquipmentApi = ReturnType<typeof createEquipmentApi>;
 export type { EquipmentHttp } from "./http";
 export { EQUIPMENT_ROOT } from "./http";
 
+export * from "./analytics";
 export * from "./equipment";
 export * from "./maintenance";

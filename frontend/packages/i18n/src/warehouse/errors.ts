@@ -61,6 +61,7 @@ export const errors: WarehouseNamespace = {
     "warehouse.errors.forbidden": "Ба ин бахш дастрасӣ надоред.",
     "warehouse.errors.notFound": "Саҳифа ё сабт ёфт нашуд.",
     "warehouse.errors.requestId": "Рамзи дархост",
+    "warehouse.errors.requiredPermission": "Иҷозати лозимӣ",
     "warehouse.errors.title": "Амал иҷро нашуд",
     "warehouse.errors.reportHint":
       "Агар хато такрор шавад, рамзи дархостро ба дастгирӣ диҳед.",
@@ -121,6 +122,7 @@ export const errors: WarehouseNamespace = {
     "warehouse.errors.forbidden": "Нет доступа к этому разделу.",
     "warehouse.errors.notFound": "Страница или запись не найдена.",
     "warehouse.errors.requestId": "Код запроса",
+    "warehouse.errors.requiredPermission": "Требуемое разрешение",
     "warehouse.errors.title": "Действие не выполнено",
     "warehouse.errors.reportHint":
       "Если ошибка повторяется, передайте код запроса в поддержку.",
@@ -181,6 +183,7 @@ export const errors: WarehouseNamespace = {
     "warehouse.errors.forbidden": "You have no access to this section.",
     "warehouse.errors.notFound": "The page or the record was not found.",
     "warehouse.errors.requestId": "Request ID",
+    "warehouse.errors.requiredPermission": "Required permission",
     "warehouse.errors.title": "The action failed",
     "warehouse.errors.reportHint":
       "If the error repeats, share the request ID with support.",

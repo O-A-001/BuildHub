@@ -16,5 +16,13 @@ export type {
   EquipmentVersionBody,
 } from "./common";
 
+// `./analytics` ОШКОРО содир мешавад (на `export *`): файл типҳои базавиро
+// аз `./common` мехонад ва рӯйхати ошкоро кафолат медиҳад, ки ба реша танҳо
+// номҳои ДОМЕНӢ мебароянд (ҳамон эҳтиёти TS2303).
+export type {
+  EquipmentAnalytics,
+  EquipmentAnalyticsAppliedFilters,
+  EquipmentAnalyticsQuery,
+} from "./analytics";
 export * from "./equipment";
 export * from "./maintenance";

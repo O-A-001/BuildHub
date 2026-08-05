@@ -101,6 +101,8 @@ export const requests: ProcurementNamespace = {
     "procurement.quotations.line.unitPrice": "Нархи воҳид",
     "procurement.quotations.line.discountPercent": "Тахфиф (%)",
     "procurement.quotations.line.lineTotal": "Ҷамъи сатр",
+    "procurement.requests.timelineTitle": "Занҷири тасдиқ",
+    "procurement.rfq.field.responded": "Ҷавоб дод",
   },
 
   ru: {
@@ -197,6 +199,8 @@ export const requests: ProcurementNamespace = {
     "procurement.quotations.line.unitPrice": "Цена за единицу",
     "procurement.quotations.line.discountPercent": "Скидка (%)",
     "procurement.quotations.line.lineTotal": "Итог строки",
+    "procurement.requests.timelineTitle": "Цепочка согласования",
+    "procurement.rfq.field.responded": "Ответил",
   },
 
   en: {
@@ -293,5 +297,7 @@ export const requests: ProcurementNamespace = {
     "procurement.quotations.line.unitPrice": "Unit price",
     "procurement.quotations.line.discountPercent": "Discount (%)",
     "procurement.quotations.line.lineTotal": "Line total",
+    "procurement.requests.timelineTitle": "Approval chain",
+    "procurement.rfq.field.responded": "Responded",
   },
 };

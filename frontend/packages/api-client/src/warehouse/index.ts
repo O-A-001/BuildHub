@@ -1,6 +1,7 @@
 // Композитсияи API-и модули анбор (Phase 6) — ҳамон нақшаи
 // `construction/index.ts`: як seam-и `WarehouseHttp`, калидҳо аз рӯи МЕНЮ.
 
+import { createWarehouseAnalyticsApi } from "./analytics";
 import {
   createMaterialBarcodesApi,
   createMaterialCategoriesApi,
@@ -58,6 +59,9 @@ export function createWarehouseApi(http: WarehouseHttp) {
     materialConsumptions: createMaterialConsumptionsApi(http),
     materialReturns: createMaterialReturnsApi(http),
     materialWastes: createMaterialWastesApi(http),
+
+    // 6.9 — analytics (роҳҳои собити ПЕШ аз router)
+    analytics: createWarehouseAnalyticsApi(http),
   };
 }
 
@@ -66,6 +70,7 @@ export type WarehouseApi = ReturnType<typeof createWarehouseApi>;
 export type { WarehouseHttp } from "./http";
 export { WAREHOUSE_ROOT } from "./http";
 
+export * from "./analytics";
 export * from "./catalog";
 export * from "./issues";
 export * from "./receiving";

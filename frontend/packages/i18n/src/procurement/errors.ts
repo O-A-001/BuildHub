@@ -52,6 +52,7 @@ export const errors: ProcurementNamespace = {
     "procurement.errors.forbidden": "Ба ин бахш дастрасӣ надоред.",
     "procurement.errors.notFound": "Саҳифа ё сабт ёфт нашуд.",
     "procurement.errors.requestId": "Рамзи дархост",
+    "procurement.errors.requiredPermission": "Иҷозати лозима",
     "procurement.errors.title": "Амал иҷро нашуд",
     "procurement.errors.reportHint":
       "Агар хато такрор шавад, рамзи дархостро ба дастгирӣ диҳед.",
@@ -102,6 +103,7 @@ export const errors: ProcurementNamespace = {
     "procurement.errors.forbidden": "Нет доступа к этому разделу.",
     "procurement.errors.notFound": "Страница или запись не найдена.",
     "procurement.errors.requestId": "Код запроса",
+    "procurement.errors.requiredPermission": "Требуемое право",
     "procurement.errors.title": "Действие не выполнено",
     "procurement.errors.reportHint":
       "Если ошибка повторяется, передайте код запроса в поддержку.",
@@ -152,6 +154,7 @@ export const errors: ProcurementNamespace = {
     "procurement.errors.forbidden": "You have no access to this section.",
     "procurement.errors.notFound": "The page or the record was not found.",
     "procurement.errors.requestId": "Request ID",
+    "procurement.errors.requiredPermission": "Required permission",
     "procurement.errors.title": "The action failed",
     "procurement.errors.reportHint":
       "If the error repeats, share the request ID with support.",

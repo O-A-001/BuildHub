@@ -18,6 +18,21 @@ export type {
   WarehouseVersionBody,
 } from "./common";
 
+// `./analytics` ОШКОРО содир мешавад (на `export *`): файл типҳои базавиро
+// аз `./common` мехонад ва рӯйхати ошкоро кафолат медиҳад, ки ба реша танҳо
+// номҳои ДОМЕНӢ мебароянд (ҳамон эҳтиёти TS2303).
+export type {
+  WarehouseAnalyticsAppliedFilters,
+  WarehouseAnalyticsEnvelope,
+  WarehouseAnalyticsQuery,
+  WarehouseConsumptionAnalytics,
+  WarehouseConsumptionMaterialRow,
+  WarehouseConsumptionMonthRow,
+  WarehouseConsumptionProjectRow,
+  WarehouseMovementAnalytics,
+  WarehouseMovementDayRow,
+  WarehouseStockAnalytics,
+} from "./analytics";
 export * from "./catalog";
 export * from "./issues";
 export * from "./receiving";

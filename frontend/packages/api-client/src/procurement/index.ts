@@ -2,6 +2,7 @@
 // `construction/index.ts`: як seam-и `ProcurementHttp` ва калидҳо аз рӯи
 // сохтори МЕНЮ.
 
+import { createProcurementAnalyticsApi } from "./analytics";
 import {
   createApprovalPoliciesApi,
   createProcurementSettingsApi,
@@ -57,6 +58,9 @@ export function createProcurementApi(http: ProcurementHttp) {
     purchaseOrderLines: createPurchaseOrderLinesApi(http),
     deliverySchedules: createDeliverySchedulesApi(http),
     supplierDeliveries: createSupplierDeliveriesApi(http),
+
+    // 6.9 — analytics (роҳҳои собити ПЕШ аз router)
+    analytics: createProcurementAnalyticsApi(http),
   };
 }
 
@@ -65,6 +69,7 @@ export type ProcurementApi = ReturnType<typeof createProcurementApi>;
 export type { ProcurementHttp } from "./http";
 export { PROCUREMENT_ROOT } from "./http";
 
+export * from "./analytics";
 export * from "./foundation";
 export * from "./orders";
 export * from "./requests";

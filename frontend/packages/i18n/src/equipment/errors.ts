@@ -36,6 +36,7 @@ export const errors: EquipmentNamespace = {
     "equipment.errors.forbidden": "Ба ин бахш дастрасӣ надоред.",
     "equipment.errors.notFound": "Саҳифа ё сабт ёфт нашуд.",
     "equipment.errors.requestId": "Рамзи дархост",
+    "equipment.errors.requiredPermission": "Иҷозати лозимӣ",
     "equipment.errors.title": "Амал иҷро нашуд",
     "equipment.errors.reportHint":
       "Агар хато такрор шавад, рамзи дархостро ба дастгирӣ диҳед.",
@@ -71,6 +72,7 @@ export const errors: EquipmentNamespace = {
     "equipment.errors.forbidden": "Нет доступа к этому разделу.",
     "equipment.errors.notFound": "Страница или запись не найдена.",
     "equipment.errors.requestId": "Код запроса",
+    "equipment.errors.requiredPermission": "Требуемое право",
     "equipment.errors.title": "Действие не выполнено",
     "equipment.errors.reportHint":
       "Если ошибка повторяется, передайте код запроса в поддержку.",
@@ -106,6 +108,7 @@ export const errors: EquipmentNamespace = {
     "equipment.errors.forbidden": "You have no access to this section.",
     "equipment.errors.notFound": "The page or the record was not found.",
     "equipment.errors.requestId": "Request ID",
+    "equipment.errors.requiredPermission": "Required permission",
     "equipment.errors.title": "The action failed",
     "equipment.errors.reportHint":
       "If the error repeats, share the request ID with support.",

@@ -96,6 +96,8 @@ export const suppliers: ProcurementNamespace = {
     "procurement.suppliers.bank.comment": "Шарҳ",
     "procurement.suppliers.bank.maskedHint":
       "Рақами пурра танҳо бо иҷозати идора нишон дода мешавад.",
+    "procurement.suppliers.bank.showFull": "Нишон додани реквизити пурра",
+    "procurement.suppliers.bank.addTitle": "Реквизити нав",
   },
 
   ru: {
@@ -190,6 +192,8 @@ export const suppliers: ProcurementNamespace = {
     "procurement.suppliers.bank.comment": "Комментарий",
     "procurement.suppliers.bank.maskedHint":
       "Полный номер показывается только с правом управления.",
+    "procurement.suppliers.bank.showFull": "Показать полные реквизиты",
+    "procurement.suppliers.bank.addTitle": "Новые реквизиты",
   },
 
   en: {
@@ -284,5 +288,7 @@ export const suppliers: ProcurementNamespace = {
     "procurement.suppliers.bank.comment": "Comment",
     "procurement.suppliers.bank.maskedHint":
       "The full number is shown only with the manage permission.",
+    "procurement.suppliers.bank.showFull": "Show full bank details",
+    "procurement.suppliers.bank.addTitle": "New bank details",
   },
 };
