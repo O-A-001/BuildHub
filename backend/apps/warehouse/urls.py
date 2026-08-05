@@ -5,9 +5,24 @@
 
 from rest_framework.routers import DefaultRouter
 
+from apps.warehouse.views_catalog import (
+    MaterialBarcodeViewSet,
+    MaterialCategoryViewSet,
+    MaterialViewSet,
+    UnitConversionViewSet,
+    UnitOfMeasureViewSet,
+)
+
 router = DefaultRouter()
 
-# Сабтҳо аз рӯи мавҷҳо илова мешаванд (W1: materials, W2: stock core, W3: issues).
+# --- W1: material catalog ---
+router.register("units", UnitOfMeasureViewSet, basename="warehouse-unit")
+router.register("unit-conversions", UnitConversionViewSet, basename="warehouse-unit-conversion")
+router.register(
+    "material-categories", MaterialCategoryViewSet, basename="warehouse-material-category"
+)
+router.register("materials", MaterialViewSet, basename="warehouse-material")
+router.register("material-barcodes", MaterialBarcodeViewSet, basename="warehouse-material-barcode")
 
 urlpatterns = [
     *router.urls,

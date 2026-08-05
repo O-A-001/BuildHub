@@ -10,9 +10,15 @@
 
 from rest_framework.routers import DefaultRouter
 
+from apps.procurement.views_foundation import ApprovalPolicyViewSet, ProcurementSettingsViewSet
+
 router = DefaultRouter()
 
-# Сабтҳо аз рӯи мавҷҳо илова мешаванд (W1: foundation, W2: suppliers, W3: PR/PO).
+# --- W1: foundation ---
+router.register(r"settings", ProcurementSettingsViewSet, basename="procurement-settings")
+router.register(
+    r"approval-policies", ApprovalPolicyViewSet, basename="procurement-approval-policies"
+)
 
 urlpatterns = [
     *router.urls,
