@@ -216,6 +216,72 @@ class ErrorCode:
     #: Ҷойгиршавӣ ба ҳамин лоиҳа тааллуқ надорад ё сохтори он нодуруст аст.
     CONSTRUCTION_LOCATION_INVALID = "construction_location_invalid"
 
+    # --- Phase 6: таъминот, анбор ва таҷҳизот --------------------------------
+    #: Таъминкунанда ёфт нашуд (ё аз tenant-и дигар аст).
+    SUPPLIER_NOT_FOUND = "supplier_not_found"
+    #: Таъминкунандаи блокшуда ҳуҷҷати нав гирифта наметавонад.
+    SUPPLIER_BLOCKED = "supplier_blocked"
+    #: Таъминкунанда бо ҳамин РМА/ном аллакай мавҷуд аст.
+    SUPPLIER_DUPLICATE = "supplier_duplicate"
+    #: Мавод ёфт нашуд.
+    MATERIAL_NOT_FOUND = "material_not_found"
+    #: Воҳид ба ин мавод мувофиқ нест.
+    MATERIAL_UNIT_INVALID = "material_unit_invalid"
+    #: Табдили воҳидҳо номумкин ё давра дорад.
+    UNIT_CONVERSION_INVALID = "unit_conversion_invalid"
+    #: Анбор ёфт нашуд.
+    WAREHOUSE_NOT_FOUND = "warehouse_not_found"
+    #: Ҷойгири анбор нодуруст (анбори дигар, ғайрифаъол ё давра).
+    WAREHOUSE_LOCATION_INVALID = "warehouse_location_invalid"
+    #: Захираи дастрас барои ин амал намерасад.
+    STOCK_INSUFFICIENT = "stock_insufficient"
+    #: Захираи манфӣ бо сиёсати ҷорӣ манъ аст.
+    STOCK_NEGATIVE_NOT_ALLOWED = "stock_negative_not_allowed"
+    #: Ҳаракат аллакай пост шудааст — таҳрир ё пости такрорӣ манъ.
+    STOCK_MOVEMENT_ALREADY_POSTED = "stock_movement_already_posted"
+    #: Reversal-и ин ҳаракат номумкин (аллакай reversed ё пост нашудааст).
+    STOCK_MOVEMENT_REVERSAL_INVALID = "stock_movement_reversal_invalid"
+    #: Интиқол нодуруст (ҳамон анбор, tenant-и дигар ё ҳолати нодуруст).
+    STOCK_TRANSFER_INVALID = "stock_transfer_invalid"
+    #: Барӯйхатгирӣ аллакай пост шудааст.
+    STOCK_COUNT_ALREADY_POSTED = "stock_count_already_posted"
+    #: Гузариши ҳолати дархости харид нодуруст.
+    PURCHASE_REQUEST_TRANSITION_INVALID = "purchase_request_transition_invalid"
+    #: Дархости харид тасдиқро талаб мекунад.
+    PURCHASE_REQUEST_APPROVAL_REQUIRED = "purchase_request_approval_required"
+    #: Гузариши ҳолати RFQ нодуруст.
+    RFQ_TRANSITION_INVALID = "rfq_transition_invalid"
+    #: Нархнома нодуруст ё мӯҳлаташ гузаштааст.
+    QUOTATION_INVALID = "quotation_invalid"
+    #: Award-и нархнома номумкин (аз ҳаҷм зиёд, ҳолати нодуруст).
+    QUOTATION_AWARD_INVALID = "quotation_award_invalid"
+    #: Гузариши ҳолати фармоиши харид нодуруст.
+    PURCHASE_ORDER_TRANSITION_INVALID = "purchase_order_transition_invalid"
+    #: Ҷамъи сатрҳо бо ҷамъи ҳуҷҷат мувофиқ нест (ҳисоб танҳо дар сервер).
+    PURCHASE_ORDER_TOTAL_MISMATCH = "purchase_order_total_mismatch"
+    #: Қабул аз миқдори фармоиш + tolerance зиёд аст.
+    GOODS_RECEIPT_OVER_RECEIPT = "goods_receipt_over_receipt"
+    #: Қабул аллакай пост шудааст.
+    GOODS_RECEIPT_ALREADY_POSTED = "goods_receipt_already_posted"
+    #: Санҷиши қабул ноком — мавод ба захираи дастрас намедарояд.
+    RECEIVING_INSPECTION_FAILED = "receiving_inspection_failed"
+    #: Захира барои додани мавод намерасад.
+    MATERIAL_ISSUE_INSUFFICIENT_STOCK = "material_issue_insufficient_stock"
+    #: Истеъмол аз миқдори додашуда (минус баргардонида) зиёд аст.
+    MATERIAL_CONSUMPTION_EXCEEDS_ISSUED = "material_consumption_exceeds_issued"
+    #: Баргардонӣ нодуруст (аз миқдори додашуда зиёд ё ҳолати нодуруст).
+    MATERIAL_RETURN_INVALID = "material_return_invalid"
+    #: Таҷҳизот дастрас нест (таъмир, банд ё аз кор баромада).
+    EQUIPMENT_NOT_AVAILABLE = "equipment_not_available"
+    #: Таҷҳизот аллакай ба лоиҳаи дигар таъин шудааст.
+    EQUIPMENT_ALREADY_ASSIGNED = "equipment_already_assigned"
+    #: Мӯҳлати хизматрасонии таҷҳизот расидааст — таъин манъ.
+    EQUIPMENT_MAINTENANCE_DUE = "equipment_maintenance_due"
+    #: Объекти таъминот ба tenant-и дигар тааллуқ дорад.
+    PROCUREMENT_WRONG_TENANT = "procurement_wrong_tenant"
+    #: Объекти анбор ба tenant-и дигар тааллуқ дорад.
+    WAREHOUSE_WRONG_TENANT = "warehouse_wrong_tenant"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -244,6 +310,39 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.DOCUMENT_NOT_APPROVED: 422,
     ErrorCode.CONSTRUCTION_WRONG_TENANT: 404,
     ErrorCode.CONSTRUCTION_LOCATION_INVALID: 422,
+    # --- Phase 6 ---
+    ErrorCode.SUPPLIER_NOT_FOUND: 404,
+    ErrorCode.SUPPLIER_BLOCKED: 422,
+    ErrorCode.SUPPLIER_DUPLICATE: 409,
+    ErrorCode.MATERIAL_NOT_FOUND: 404,
+    ErrorCode.MATERIAL_UNIT_INVALID: 422,
+    ErrorCode.UNIT_CONVERSION_INVALID: 422,
+    ErrorCode.WAREHOUSE_NOT_FOUND: 404,
+    ErrorCode.WAREHOUSE_LOCATION_INVALID: 422,
+    ErrorCode.STOCK_INSUFFICIENT: 422,
+    ErrorCode.STOCK_NEGATIVE_NOT_ALLOWED: 422,
+    ErrorCode.STOCK_MOVEMENT_ALREADY_POSTED: 409,
+    ErrorCode.STOCK_MOVEMENT_REVERSAL_INVALID: 422,
+    ErrorCode.STOCK_TRANSFER_INVALID: 422,
+    ErrorCode.STOCK_COUNT_ALREADY_POSTED: 409,
+    ErrorCode.PURCHASE_REQUEST_TRANSITION_INVALID: 422,
+    ErrorCode.PURCHASE_REQUEST_APPROVAL_REQUIRED: 422,
+    ErrorCode.RFQ_TRANSITION_INVALID: 422,
+    ErrorCode.QUOTATION_INVALID: 422,
+    ErrorCode.QUOTATION_AWARD_INVALID: 422,
+    ErrorCode.PURCHASE_ORDER_TRANSITION_INVALID: 422,
+    ErrorCode.PURCHASE_ORDER_TOTAL_MISMATCH: 422,
+    ErrorCode.GOODS_RECEIPT_OVER_RECEIPT: 422,
+    ErrorCode.GOODS_RECEIPT_ALREADY_POSTED: 409,
+    ErrorCode.RECEIVING_INSPECTION_FAILED: 422,
+    ErrorCode.MATERIAL_ISSUE_INSUFFICIENT_STOCK: 422,
+    ErrorCode.MATERIAL_CONSUMPTION_EXCEEDS_ISSUED: 422,
+    ErrorCode.MATERIAL_RETURN_INVALID: 422,
+    ErrorCode.EQUIPMENT_NOT_AVAILABLE: 422,
+    ErrorCode.EQUIPMENT_ALREADY_ASSIGNED: 409,
+    ErrorCode.EQUIPMENT_MAINTENANCE_DUE: 422,
+    ErrorCode.PROCUREMENT_WRONG_TENANT: 404,
+    ErrorCode.WAREHOUSE_WRONG_TENANT: 404,
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.PARSE_ERROR: 400,
     ErrorCode.AUTHENTICATION_REQUIRED: 401,

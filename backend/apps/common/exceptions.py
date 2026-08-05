@@ -597,3 +597,202 @@ class ConstructionLocationInvalid(AppError):
     code = ErrorCode.CONSTRUCTION_LOCATION_INVALID
     http_status = 422
     default_message = "Ҷойгиршавӣ ба ин лоиҳа тааллуқ надорад."
+
+
+# --- Phase 6: таъминот, анбор ва таҷҳизот ------------------------------------
+
+
+class SupplierNotFound(AppError):
+    code = ErrorCode.SUPPLIER_NOT_FOUND
+    http_status = 404
+    default_message = "Таъминкунанда ёфт нашуд."
+
+
+class SupplierBlocked(AppError):
+    code = ErrorCode.SUPPLIER_BLOCKED
+    http_status = 422
+    default_message = "Таъминкунандаи блокшуда ҳуҷҷати нав гирифта наметавонад."
+
+
+class SupplierDuplicate(AppError):
+    code = ErrorCode.SUPPLIER_DUPLICATE
+    http_status = 409
+    default_message = "Таъминкунанда бо ин рақами андоз аллакай мавҷуд аст."
+
+
+class MaterialNotFound(AppError):
+    code = ErrorCode.MATERIAL_NOT_FOUND
+    http_status = 404
+    default_message = "Мавод ёфт нашуд."
+
+
+class MaterialUnitInvalid(AppError):
+    code = ErrorCode.MATERIAL_UNIT_INVALID
+    http_status = 422
+    default_message = "Воҳид ба ин мавод мувофиқ нест."
+
+
+class UnitConversionInvalid(AppError):
+    code = ErrorCode.UNIT_CONVERSION_INVALID
+    http_status = 422
+    default_message = "Табдили воҳидҳо номумкин аст."
+
+
+class WarehouseNotFound(AppError):
+    code = ErrorCode.WAREHOUSE_NOT_FOUND
+    http_status = 404
+    default_message = "Анбор ёфт нашуд."
+
+
+class WarehouseLocationInvalid(AppError):
+    code = ErrorCode.WAREHOUSE_LOCATION_INVALID
+    http_status = 422
+    default_message = "Ҷойгири анбор нодуруст аст."
+
+
+class StockInsufficient(AppError):
+    code = ErrorCode.STOCK_INSUFFICIENT
+    http_status = 422
+    default_message = "Захираи дастрас намерасад."
+
+
+class StockNegativeNotAllowed(AppError):
+    code = ErrorCode.STOCK_NEGATIVE_NOT_ALLOWED
+    http_status = 422
+    default_message = "Захираи манфӣ манъ аст."
+
+
+class StockMovementAlreadyPosted(AppError):
+    code = ErrorCode.STOCK_MOVEMENT_ALREADY_POSTED
+    http_status = 409
+    default_message = "Ҳаракат аллакай пост шудааст."
+
+
+class StockMovementReversalInvalid(AppError):
+    code = ErrorCode.STOCK_MOVEMENT_REVERSAL_INVALID
+    http_status = 422
+    default_message = "Reversal-и ин ҳаракат номумкин аст."
+
+
+class StockTransferInvalid(AppError):
+    code = ErrorCode.STOCK_TRANSFER_INVALID
+    http_status = 422
+    default_message = "Интиқол нодуруст аст."
+
+
+class StockCountAlreadyPosted(AppError):
+    code = ErrorCode.STOCK_COUNT_ALREADY_POSTED
+    http_status = 409
+    default_message = "Барӯйхатгирӣ аллакай пост шудааст."
+
+
+class PurchaseRequestTransitionInvalid(AppError):
+    code = ErrorCode.PURCHASE_REQUEST_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати дархости харид нодуруст аст."
+
+
+class PurchaseRequestApprovalRequired(AppError):
+    code = ErrorCode.PURCHASE_REQUEST_APPROVAL_REQUIRED
+    http_status = 422
+    default_message = "Дархости харид аввал бояд тасдиқ шавад."
+
+
+class RfqTransitionInvalid(AppError):
+    code = ErrorCode.RFQ_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати RFQ нодуруст аст."
+
+
+class QuotationInvalid(AppError):
+    code = ErrorCode.QUOTATION_INVALID
+    http_status = 422
+    default_message = "Нархнома нодуруст ё мӯҳлаташ гузаштааст."
+
+
+class QuotationAwardInvalid(AppError):
+    code = ErrorCode.QUOTATION_AWARD_INVALID
+    http_status = 422
+    default_message = "Award-и ин нархнома номумкин аст."
+
+
+class PurchaseOrderTransitionInvalid(AppError):
+    code = ErrorCode.PURCHASE_ORDER_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати фармоиши харид нодуруст аст."
+
+
+class PurchaseOrderTotalMismatch(AppError):
+    code = ErrorCode.PURCHASE_ORDER_TOTAL_MISMATCH
+    http_status = 422
+    default_message = "Ҷамъи сатрҳо бо ҷамъи ҳуҷҷат мувофиқ нест."
+
+
+class GoodsReceiptOverReceipt(AppError):
+    code = ErrorCode.GOODS_RECEIPT_OVER_RECEIPT
+    http_status = 422
+    default_message = "Қабул аз миқдори фармоиш зиёд аст."
+
+
+class GoodsReceiptAlreadyPosted(AppError):
+    code = ErrorCode.GOODS_RECEIPT_ALREADY_POSTED
+    http_status = 409
+    default_message = "Қабул аллакай пост шудааст."
+
+
+class ReceivingInspectionFailed(AppError):
+    code = ErrorCode.RECEIVING_INSPECTION_FAILED
+    http_status = 422
+    default_message = "Санҷиши қабул ноком аст."
+
+
+class MaterialIssueInsufficientStock(AppError):
+    code = ErrorCode.MATERIAL_ISSUE_INSUFFICIENT_STOCK
+    http_status = 422
+    default_message = "Захира барои додани мавод намерасад."
+
+
+class MaterialConsumptionExceedsIssued(AppError):
+    code = ErrorCode.MATERIAL_CONSUMPTION_EXCEEDS_ISSUED
+    http_status = 422
+    default_message = "Истеъмол аз миқдори додашуда зиёд аст."
+
+
+class MaterialReturnInvalid(AppError):
+    code = ErrorCode.MATERIAL_RETURN_INVALID
+    http_status = 422
+    default_message = "Баргардонии мавод нодуруст аст."
+
+
+class EquipmentNotAvailable(AppError):
+    code = ErrorCode.EQUIPMENT_NOT_AVAILABLE
+    http_status = 422
+    default_message = "Таҷҳизот дастрас нест."
+
+
+class EquipmentAlreadyAssigned(AppError):
+    code = ErrorCode.EQUIPMENT_ALREADY_ASSIGNED
+    http_status = 409
+    default_message = "Таҷҳизот аллакай таъин шудааст."
+
+
+class EquipmentMaintenanceDue(AppError):
+    code = ErrorCode.EQUIPMENT_MAINTENANCE_DUE
+    http_status = 422
+    default_message = "Мӯҳлати хизматрасонии таҷҳизот расидааст."
+
+
+class ProcurementWrongTenant(AppError):
+    """Объекти таъминот ба ширкати дигар тааллуқ дорад — ҳамчун 404."""
+
+    code = ErrorCode.PROCUREMENT_WRONG_TENANT
+    http_status = 404
+    default_message = "Объект ёфт нашуд."
+
+
+class WarehouseWrongTenant(AppError):
+    """Объекти анбор ба ширкати дигар тааллуқ дорад — ҳамчун 404."""
+
+    code = ErrorCode.WAREHOUSE_WRONG_TENANT
+    http_status = 404
+    default_message = "Объект ёфт нашуд."

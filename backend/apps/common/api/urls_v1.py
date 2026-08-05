@@ -26,4 +26,9 @@ urlpatterns = [
     # доранд, бинобар ин префикс маҳз ин ҷо гузошта мешавад ва
     # `apps/construction/urls.py` танҳо реестри router-ро нигоҳ медорад.
     path("construction/", include("apps.construction.urls")),
+    # Phase 6 — таъминот, анбор ва таҷҳизот. Ҳамон қарордоди Phase 5: префикс
+    # ин ҷо, реестри router дар `apps/<app>/urls.py`-и оркестратор.
+    path("procurement/", include("apps.procurement.urls")),
+    path("warehouse/", include("apps.warehouse.urls")),
+    path("equipment/", include("apps.equipment.urls")),
 ]

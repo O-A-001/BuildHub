@@ -505,6 +505,96 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Идоракунии шаблонҳои WBS ва санҷиш",
     ),
+    # --- Phase 6: таъминот (procurement) -------------------------------------
+    # Ҷудокунӣ боз аз рӯи ХАТАР: «дархост кардан» кори ҳаррӯзаи прораб аст,
+    # «тасдиқ» ваколати молиявист, «бекоркунӣ» изи ҳуҷҷатро мебандад.
+    (
+        "procurement.view",
+        "procurement",
+        "view",
+        "low",
+        "Дидани маълумоти таъминот",
+    ),
+    (
+        "procurement.request",
+        "procurement",
+        "request",
+        "low",
+        "Сохтан ва пешниҳоди дархости харид",
+    ),
+    (
+        "procurement.manage",
+        "procurement",
+        "manage",
+        "medium",
+        "Идоракунии таъминкунандагон, RFQ ва фармоишҳо",
+    ),
+    (
+        "procurement.approve",
+        "procurement",
+        "approve",
+        "high",
+        "Тасдиқи дархост, фармоиш ва таъминкунанда",
+    ),
+    (
+        "procurement.cancel",
+        "procurement",
+        "cancel",
+        "high",
+        "Бекоркунии ҳуҷҷатҳои таъминот",
+    ),
+    # --- Phase 6: анбор (warehouse) ------------------------------------------
+    # receive/issue/transfer/adjust ҷудо-ҷудоянд, зеро ҳар яке навъи дигари
+    # ҳаракати stock месозад ва дар аудит ҷавобгари дигар дорад.
+    (
+        "warehouse.view",
+        "warehouse",
+        "view",
+        "low",
+        "Дидани анбор, захира ва ҳаракатҳо",
+    ),
+    (
+        "warehouse.manage",
+        "warehouse",
+        "manage",
+        "medium",
+        "Идоракунии анбор, ҷойгирҳо ва феҳристи мавод",
+    ),
+    (
+        "warehouse.receive",
+        "warehouse",
+        "receive",
+        "medium",
+        "Қабули мол ва посгузории воридот",
+    ),
+    (
+        "warehouse.issue",
+        "warehouse",
+        "issue",
+        "medium",
+        "Додани мавод ба лоиҳа/вазифа",
+    ),
+    (
+        "warehouse.transfer",
+        "warehouse",
+        "transfer",
+        "medium",
+        "Интиқоли байнианборбарӣ",
+    ),
+    (
+        "warehouse.adjust",
+        "warehouse",
+        "adjust",
+        "high",
+        "Ислоҳи захира (adjustment/reversal)",
+    ),
+    (
+        "warehouse.audit",
+        "warehouse",
+        "audit",
+        "high",
+        "Барӯйхатгирӣ ва тасдиқи фарқият",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -908,6 +998,33 @@ _CONTRACTOR = _merge(_CONTRACTOR, _CONSTRUCTION_VIEW)
 # Назоратчии ҳуҷҷат ҳуҷҷатҳои сохтмонро идора мекунад.
 _DOCUMENT_CONTROL = _merge(_SALES, _CONSTRUCTION_VIEW)
 
+# --- Phase 6: таъминот ва анбор ----------------------------------------------
+_PROCUREMENT_VIEW = ["procurement.view"]
+_PROCUREMENT_REQUEST = [*_PROCUREMENT_VIEW, "procurement.request"]
+# Идоракунӣ БЕ тасдиқ: менеҷери харид дархост месозад, RFQ мебарад ва PO
+# омода мекунад, вале тасдиқи ниҳоӣ аз они роҳбарият аст — вагарна ҳамон
+# «худам харидам, худам тасдиқ кардам» мешавад.
+_PROCUREMENT_MANAGE = [*_PROCUREMENT_REQUEST, "procurement.manage", "procurement.cancel"]
+_PROCUREMENT_FULL = [*_PROCUREMENT_MANAGE, "procurement.approve"]
+
+_WAREHOUSE_VIEW = ["warehouse.view"]
+# Амалиёти ҳаррӯзаи анбордор: қабул, додан, интиқол — вале НА adjust/audit,
+# зеро ислоҳи захира ва барӯйхатгирӣ маҳз он ҷоест, ки дуздиро пинҳон мекунанд.
+_WAREHOUSE_OPS = [*_WAREHOUSE_VIEW, "warehouse.receive", "warehouse.issue", "warehouse.transfer"]
+_WAREHOUSE_MANAGE = [*_WAREHOUSE_OPS, "warehouse.manage"]
+_WAREHOUSE_FULL = [*_WAREHOUSE_MANAGE, "warehouse.adjust", "warehouse.audit"]
+
+# Роҳбарият пурра; сардори филиал идора мекунад, вале тасдиқ намекунад;
+# муҳандис/прораб дархост медиҳанд ва танҳо мебинанд; муҳосиб танҳо мебинад.
+_MANAGER = _merge(_MANAGER, _merge(_PROCUREMENT_FULL, _WAREHOUSE_FULL))
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _merge(_PROCUREMENT_MANAGE, _WAREHOUSE_VIEW))
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _merge(_PROCUREMENT_MANAGE, _WAREHOUSE_VIEW))
+_ENGINEERING = _merge(_ENGINEERING, _merge(_PROCUREMENT_REQUEST, _WAREHOUSE_VIEW))
+_ACCOUNTING = _merge(_ACCOUNTING, _merge(_PROCUREMENT_VIEW, _WAREHOUSE_VIEW))
+# Нақшҳои ихтисосии Phase 6 — то ҳол placeholder-и _SALES буданд.
+_PROCUREMENT_ROLE = _merge(_EMPLOYEE, _merge(_PROCUREMENT_MANAGE, _WAREHOUSE_VIEW))
+_WAREHOUSE_ROLE = _merge(_EMPLOYEE, _merge(_WAREHOUSE_FULL, _PROCUREMENT_VIEW))
+
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
@@ -921,8 +1038,8 @@ ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "foreman": ("Foreman", _ENGINEERING),
     "accountant": ("Accountant", _ACCOUNTING),
     "cashier": ("Cashier", _ACCOUNTING),
-    "procurement_manager": ("Procurement Manager", _SALES),
-    "warehouse_manager": ("Warehouse Manager", _SALES),
+    "procurement_manager": ("Procurement Manager", _PROCUREMENT_ROLE),
+    "warehouse_manager": ("Warehouse Manager", _WAREHOUSE_ROLE),
     "hr_manager": ("HR Manager", _BRANCH_MANAGER),
     "document_controller": ("Document Controller", _DOCUMENT_CONTROL),
     "support_manager": ("Support Manager", _SALES),
