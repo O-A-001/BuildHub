@@ -15,6 +15,7 @@ from apps.equipment.views import (
     EquipmentUsageLogViewSet,
     EquipmentViewSet,
 )
+from apps.equipment.views_analytics import ANALYTICS_URLPATTERNS
 
 router = DefaultRouter()
 
@@ -35,5 +36,8 @@ router.register("downtimes", EquipmentDowntimeViewSet, basename="equipment-downt
 router.register("documents", EquipmentDocumentViewSet, basename="equipment-document")
 
 urlpatterns = [
+    # --- W4: analytics ---
+    # Сегменти собити `analytics/` ҲАТМАН пеш аз router.urls (дарси Phase 4/5).
+    *ANALYTICS_URLPATTERNS,
     *router.urls,
 ]

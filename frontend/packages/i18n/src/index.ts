@@ -26,6 +26,9 @@ import { publicContentMessages } from "./publicContent";
 import { officeSettingsMessages } from "./officeSettings";
 // Луғати домени сохтмон (Phase 5) — дар папкаи худ, ҳамон намунаи `./crm`.
 import { constructionMessages } from "./construction";
+import { procurementMessages } from "./procurement";
+import { warehouseMessages } from "./warehouse";
+import { equipmentMessages } from "./equipment";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -1466,6 +1469,9 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["publicContent", publicContentMessages],
   ["officeSettings", officeSettingsMessages],
   ["construction", constructionMessages],
+  ["procurement", procurementMessages],
+  ["warehouse", warehouseMessages],
+  ["equipment", equipmentMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

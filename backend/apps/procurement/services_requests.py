@@ -17,14 +17,16 @@
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
+from functools import partial
 from typing import Any
 
+from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
 
-from . import services_approvals, services_sequences, services_suppliers
+from . import events, notifications, services_approvals, services_sequences, services_suppliers
 from .models_foundation import ApprovalDocumentType, DocumentType
 from .models_requests import (
     PurchaseRequest,
@@ -229,7 +231,7 @@ def submit_request(
     )
     new_status = PurchaseRequest.Status.IN_REVIEW if policy else PurchaseRequest.Status.SUBMITTED
     old_status = _pr_transition(request_doc, new_status)
-    return _pr_save_status(
+    saved = _pr_save_status(
         request_doc,
         old_status,
         new_status,
@@ -237,6 +239,20 @@ def submit_request(
         action=f"{PR_ENTITY}.submitted",
         request=request,
     )
+    actor = membership.user
+    # Рӯйдод танҳо ПАС АЗ commit — то ҳангоми rollback хабари дурӯғ наравад
+    # (ҳамон қарордоди Phase 5; ҳарду қабат best-effort).
+    transaction.on_commit(
+        lambda: notifications.emit_purchase_request(saved, events.PR_SUBMITTED, actor=actor)
+    )
+    if new_status == PurchaseRequest.Status.IN_REVIEW:
+        # Занҷири тасдиқ фаъол шуд — экран инро ҳамчун ҳодисаи ҷудогона мебинад.
+        transaction.on_commit(
+            lambda: notifications.emit_purchase_request(
+                saved, events.PR_APPROVAL_REQUIRED, actor=actor
+            )
+        )
+    return saved
 
 
 def approve_request(
@@ -260,7 +276,7 @@ def approve_request(
             reason=reason,
             request=request,
         )
-    return _pr_save_status(
+    saved = _pr_save_status(
         request_doc,
         old_status,
         PurchaseRequest.Status.APPROVED,
@@ -268,6 +284,11 @@ def approve_request(
         reason=reason,
         request=request,
     )
+    actor = membership.user
+    transaction.on_commit(
+        lambda: notifications.emit_purchase_request(saved, events.PR_APPROVED, actor=actor)
+    )
+    return saved
 
 
 def reject_request(
@@ -292,7 +313,7 @@ def reject_request(
             reason=reason,
             request=request,
         )
-    return _pr_save_status(
+    saved = _pr_save_status(
         request_doc,
         old_status,
         PurchaseRequest.Status.REJECTED,
@@ -300,6 +321,11 @@ def reject_request(
         reason=reason,
         request=request,
     )
+    actor = membership.user
+    transaction.on_commit(
+        lambda: notifications.emit_purchase_request(saved, events.PR_REJECTED, actor=actor)
+    )
+    return saved
 
 
 def cancel_request(
@@ -471,6 +497,8 @@ def issue_rfq(rfq: RequestForQuotation, *, membership, request: Any = None) -> R
     rfq.bump_version()
     rfq.save(update_fields=["status", "issue_date", "updated_by", "row_version", "updated_at"])
     _rfq_audit(rfq, "issued", membership=membership, old_status=old_status, request=request)
+    actor = membership.user
+    transaction.on_commit(lambda: notifications.emit_rfq(rfq, events.RFQ_ISSUED, actor=actor))
     return rfq
 
 
@@ -533,6 +561,12 @@ def record_response(
         request=request,
         new_values={"status": rfq.status, "supplier_id": str(supplier.pk)},
     )
+    if quotation is not None:
+        actor = membership.user
+        received = quotation
+        transaction.on_commit(
+            lambda: notifications.emit_quotation(received, events.QUOTATION_RECEIVED, actor=actor)
+        )
     return rfq
 
 
@@ -705,6 +739,16 @@ def award_rfq(
         request=request,
         new_values={"status": rfq.status, "orders": [str(order.pk) for order in orders]},
     )
+    actor = membership.user
+    # Ҳар нархномаи бурднок ЯК рӯйдод мегирад (на ҳар сатр): frontend аз рӯи
+    # quotation_id сатрро нав мекунад ва такрор танҳо садо мебуд.
+    awarded = {line.quotation.pk: line.quotation for line, _quantity in quotation_lines}
+    for quotation in awarded.values():
+        # ``partial`` ба ҷои lambda: қимат дар лаҳзаи САБТ баста мешавад, на
+        # дар лаҳзаи иҷро — вагарна ҳамаи callback-ҳо нархномаи охиринро медиданд.
+        transaction.on_commit(
+            partial(notifications.emit_quotation, quotation, events.QUOTATION_AWARDED, actor=actor)
+        )
     return orders
 
 

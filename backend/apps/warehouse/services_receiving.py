@@ -42,7 +42,7 @@ from apps.procurement.services_approvals import get_settings
 from apps.procurement.services_orders import DELIVERY_ALLOWED_STATUSES
 from apps.procurement.services_sequences import allocate_number
 
-from . import services_stock, services_units
+from . import events, notifications, services_stock, services_units
 from .models_receiving import (
     GoodsReceipt,
     GoodsReceiptLine,
@@ -295,6 +295,13 @@ def receive_receipt(
         )
         locked.received_at = timezone.now()
         _save_status(locked, actor=actor, extra_fields=["received_at"])
+        if locked.status == ReceiptStatus.INSPECTION_PENDING:
+            # Рӯйдод пас аз commit — то rollback хабари дурӯғ надиҳад (Phase 5).
+            transaction.on_commit(
+                lambda: notifications.emit_goods_receipt(
+                    locked, events.GOODS_RECEIPT_INSPECTION_REQUIRED, actor=actor
+                )
+            )
         return locked
 
 
@@ -405,6 +412,12 @@ def inspect_receipt(
         inspection.bump_version()
         inspection.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
         _save_status(locked, actor=actor)
+        if locked.status == ReceiptStatus.REJECTED:
+            transaction.on_commit(
+                lambda: notifications.emit_goods_receipt(
+                    locked, events.GOODS_RECEIPT_REJECTED, actor=actor
+                )
+            )
         return inspection
 
 
@@ -492,6 +505,11 @@ def post_receipt(receipt: GoodsReceipt, *, actor, expected_version: int) -> Good
         locked.posted_at = timezone.now()
         locked.movement = movement
         _save_status(locked, actor=actor, extra_fields=["posted_at", "movement"])
+        transaction.on_commit(
+            lambda: notifications.emit_goods_receipt(
+                locked, events.GOODS_RECEIPT_POSTED, actor=actor
+            )
+        )
         return locked
 
 

@@ -1,0 +1,137 @@
+// Матни умумии модули таъминот: номи модул, ҳолатҳои саҳифа, амалҳои умумӣ.
+
+import type { ProcurementNamespace } from "./types";
+
+export const common: ProcurementNamespace = {
+  tg: {
+    "procurement.common.moduleTitle": "Таъминот",
+    "procurement.common.moduleSubtitle": "Харид, таъминкунандагон ва фармоишҳо",
+
+    // --- ҳолатҳои саҳифа ---
+    "procurement.common.loading": "Бор шуда истодааст…",
+    "procurement.common.loadingMore": "Боз бор шуда истодааст…",
+    "procurement.common.emptyTitle": "Ҳоло сабте нест",
+    "procurement.common.emptyHint": "Сабти аввалро созед, то рӯйхат пур шавад.",
+    "procurement.common.errorTitle": "Маълумот бор нашуд",
+    "procurement.common.errorHint": "Пайвастро тафтиш карда, аз нав кӯшиш кунед.",
+    "procurement.common.notFoundTitle": "Сабт ёфт нашуд",
+    "procurement.common.notFoundHint": "Шояд сабт ҳазф шудааст ё истинод нодуруст аст.",
+    "procurement.common.forbiddenTitle": "Дастрасӣ нест",
+    "procurement.common.forbiddenHint": "Барои ин бахш иҷозат надоред.",
+    "procurement.common.noResults": "Натиҷа ёфт нашуд",
+    "procurement.common.noResultsHint": "Филтрҳоро тағйир дода, аз нав ҷустуҷӯ кунед.",
+
+    // --- амалҳои умумӣ ---
+    "procurement.common.create": "Сохтан",
+    "procurement.common.edit": "Таҳрир",
+    "procurement.common.save": "Нигоҳ доштан",
+    "procurement.common.saving": "Нигоҳ дошта мешавад…",
+    "procurement.common.cancel": "Бекор кардан",
+    "procurement.common.delete": "Ҳазф",
+    "procurement.common.confirm": "Тасдиқ",
+    "procurement.common.retry": "Аз нав кӯшиш",
+    "procurement.common.filters": "Филтрҳо",
+    "procurement.common.clearFilters": "Тоза кардани филтрҳо",
+    "procurement.common.search": "Ҷустуҷӯ",
+    "procurement.common.all": "Ҳама",
+    "procurement.common.none": "Ҳеҷ",
+    "procurement.common.reason": "Сабаб",
+    "procurement.common.reasonOptional": "Сабаб (ихтиёрӣ)",
+    "procurement.common.reload": "Нав кардани саҳифа",
+    "procurement.common.total": "Ҷамъ",
+    "procurement.common.currency": "Асъор",
+    "procurement.common.lines": "Сатрҳо",
+    "procurement.common.addLine": "Иловаи сатр",
+    "procurement.common.removeLine": "Ҳазфи сатр",
+    "procurement.common.serverTotalsHint":
+      "Ҷамъҳоро сервер ҳисоб мекунад — қимати фиристодаи дигар 422 мегирад.",
+  },
+
+  ru: {
+    "procurement.common.moduleTitle": "Снабжение",
+    "procurement.common.moduleSubtitle": "Закупки, поставщики и заказы",
+
+    // --- состояния страницы ---
+    "procurement.common.loading": "Загрузка…",
+    "procurement.common.loadingMore": "Загружаем ещё…",
+    "procurement.common.emptyTitle": "Пока нет записей",
+    "procurement.common.emptyHint": "Создайте первую запись, чтобы список заполнился.",
+    "procurement.common.errorTitle": "Не удалось загрузить данные",
+    "procurement.common.errorHint": "Проверьте соединение и повторите попытку.",
+    "procurement.common.notFoundTitle": "Запись не найдена",
+    "procurement.common.notFoundHint": "Возможно, запись удалена или ссылка неверна.",
+    "procurement.common.forbiddenTitle": "Нет доступа",
+    "procurement.common.forbiddenHint": "У вас нет прав на этот раздел.",
+    "procurement.common.noResults": "Ничего не найдено",
+    "procurement.common.noResultsHint": "Измените фильтры и повторите поиск.",
+
+    // --- общие действия ---
+    "procurement.common.create": "Создать",
+    "procurement.common.edit": "Изменить",
+    "procurement.common.save": "Сохранить",
+    "procurement.common.saving": "Сохранение…",
+    "procurement.common.cancel": "Отмена",
+    "procurement.common.delete": "Удалить",
+    "procurement.common.confirm": "Подтвердить",
+    "procurement.common.retry": "Повторить",
+    "procurement.common.filters": "Фильтры",
+    "procurement.common.clearFilters": "Сбросить фильтры",
+    "procurement.common.search": "Поиск",
+    "procurement.common.all": "Все",
+    "procurement.common.none": "Нет",
+    "procurement.common.reason": "Причина",
+    "procurement.common.reasonOptional": "Причина (необязательно)",
+    "procurement.common.reload": "Обновить страницу",
+    "procurement.common.total": "Итого",
+    "procurement.common.currency": "Валюта",
+    "procurement.common.lines": "Строки",
+    "procurement.common.addLine": "Добавить строку",
+    "procurement.common.removeLine": "Удалить строку",
+    "procurement.common.serverTotalsHint":
+      "Итоги считает сервер — другое присланное значение получит 422.",
+  },
+
+  en: {
+    "procurement.common.moduleTitle": "Procurement",
+    "procurement.common.moduleSubtitle": "Purchasing, suppliers and orders",
+
+    // --- page states ---
+    "procurement.common.loading": "Loading…",
+    "procurement.common.loadingMore": "Loading more…",
+    "procurement.common.emptyTitle": "Nothing here yet",
+    "procurement.common.emptyHint": "Create the first record to fill the list.",
+    "procurement.common.errorTitle": "Failed to load data",
+    "procurement.common.errorHint": "Check the connection and try again.",
+    "procurement.common.notFoundTitle": "Record not found",
+    "procurement.common.notFoundHint": "The record may be deleted or the link is wrong.",
+    "procurement.common.forbiddenTitle": "No access",
+    "procurement.common.forbiddenHint": "You have no permission for this section.",
+    "procurement.common.noResults": "No results",
+    "procurement.common.noResultsHint": "Adjust the filters and search again.",
+
+    // --- shared actions ---
+    "procurement.common.create": "Create",
+    "procurement.common.edit": "Edit",
+    "procurement.common.save": "Save",
+    "procurement.common.saving": "Saving…",
+    "procurement.common.cancel": "Cancel",
+    "procurement.common.delete": "Delete",
+    "procurement.common.confirm": "Confirm",
+    "procurement.common.retry": "Retry",
+    "procurement.common.filters": "Filters",
+    "procurement.common.clearFilters": "Clear filters",
+    "procurement.common.search": "Search",
+    "procurement.common.all": "All",
+    "procurement.common.none": "None",
+    "procurement.common.reason": "Reason",
+    "procurement.common.reasonOptional": "Reason (optional)",
+    "procurement.common.reload": "Reload the page",
+    "procurement.common.total": "Total",
+    "procurement.common.currency": "Currency",
+    "procurement.common.lines": "Lines",
+    "procurement.common.addLine": "Add line",
+    "procurement.common.removeLine": "Remove line",
+    "procurement.common.serverTotalsHint":
+      "Totals are computed by the server — a different client value gets 422.",
+  },
+};

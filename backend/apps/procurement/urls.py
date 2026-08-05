@@ -10,6 +10,7 @@
 
 from rest_framework.routers import DefaultRouter
 
+from apps.procurement.views_analytics import ANALYTICS_URLPATTERNS
 from apps.procurement.views_foundation import ApprovalPolicyViewSet, ProcurementSettingsViewSet
 from apps.procurement.views_orders import (
     DeliveryScheduleViewSet,
@@ -97,5 +98,9 @@ router.register(
 )
 
 urlpatterns = [
+    # --- W4: analytics ---
+    # Сегменти собити `analytics/` ҲАТМАН пеш аз router.urls — вагарна
+    # DefaultRouter онро ҳамчун pk мехонад (дарси Phase 4/5).
+    *ANALYTICS_URLPATTERNS,
     *router.urls,
 ]

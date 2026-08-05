@@ -46,6 +46,14 @@ EXPECTED_TASKS = [
     "apps.construction.tasks_maintenance.notify_pending_inspections",
     "apps.construction.tasks_maintenance.notify_pending_document_reviews",
     "apps.construction.tasks_maintenance.refresh_construction_analytics_cache",
+    # phase 6 — procurement/warehouse/equipment (tasks.py barrel-ҳо)
+    "apps.procurement.tasks.mark_overdue_purchase_orders",
+    "apps.procurement.tasks.notify_expected_deliveries",
+    "apps.procurement.tasks.notify_pending_procurement_approvals",
+    "apps.warehouse.tasks.notify_low_stock",
+    "apps.warehouse.tasks.notify_expiring_batches",
+    "apps.equipment.tasks.notify_overdue_equipment_returns",
+    "apps.equipment.tasks.notify_due_maintenance",
 ]
 
 

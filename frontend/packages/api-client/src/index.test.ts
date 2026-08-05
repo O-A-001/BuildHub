@@ -57,7 +57,18 @@ describe("ApiClient domain registry", () => {
   // сохта мешуд, тест кодро бо ҳамон код муқоиса мекард ва ҳамеша сабз
   // мемонд — маҳз ҳамон хатогие, ки дар Phase 4.5 каталогро то браузер
   // бурда буд.
-  const REQUIRED_DOMAINS = ["crm", "publicSite", "unitPublic", "publicContent"] as const;
+  const REQUIRED_DOMAINS = [
+    "crm",
+    "publicSite",
+    "unitPublic",
+    "publicContent",
+    "construction",
+    // Phase 6 — сет домени нав; набудани ҳар яке маънои onро дорад, ки
+    // constructor-и ApiClient wiring-ро гум кардааст.
+    "procurement",
+    "warehouse",
+    "equipment",
+  ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар
   // `public-site.ts` ҳамчун `publicSite.offices` васл мешавад.

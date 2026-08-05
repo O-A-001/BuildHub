@@ -7,3 +7,13 @@
 дар ин ҷо worker ҳеҷ якеро НАМЕБИНАД: ``apply_async`` кор мекунад, вале job
 абадӣ дар навбат мемонад. Ҳар task-и нав ин ҷо re-export шавад.
 """
+
+from apps.equipment.tasks_maintenance import (
+    notify_due_maintenance,
+    notify_overdue_equipment_returns,
+)
+
+__all__ = [
+    "notify_due_maintenance",
+    "notify_overdue_equipment_returns",
+]

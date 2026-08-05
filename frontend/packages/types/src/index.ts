@@ -1237,4 +1237,8 @@ export * from "./public-apartments";
 // базавии ҳамин файлро `import type` мекунад ва тартиби дигар
 // `TS2303: Circular definition of import alias` медод.
 export * from "./construction";
+// Phase 6 — ҳамон қоида: пас аз доменҳои базавӣ.
+export * from "./procurement";
+export * from "./warehouse";
+export * from "./equipment";
 

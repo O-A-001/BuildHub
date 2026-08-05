@@ -5,6 +5,7 @@
 
 from rest_framework.routers import DefaultRouter
 
+from apps.warehouse.views_analytics import ANALYTICS_URLPATTERNS
 from apps.warehouse.views_catalog import (
     MaterialBarcodeViewSet,
     MaterialCategoryViewSet,
@@ -71,5 +72,8 @@ router.register("material-returns", MaterialReturnViewSet, basename="warehouse-m
 router.register("material-wastes", MaterialWasteViewSet, basename="warehouse-material-waste")
 
 urlpatterns = [
+    # --- W4: analytics ---
+    # Сегменти собити `analytics/` ҲАТМАН пеш аз router.urls (дарси Phase 4/5).
+    *ANALYTICS_URLPATTERNS,
     *router.urls,
 ]

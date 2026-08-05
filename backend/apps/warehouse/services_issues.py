@@ -41,7 +41,7 @@ from apps.common.versioning import lock_and_check
 from apps.procurement.models_foundation import DocumentType
 from apps.procurement.services_sequences import allocate_number
 
-from . import services_stock, services_units
+from . import events, notifications, services_stock, services_units
 from .models_issues import (
     MaterialConsumption,
     MaterialConsumptionLine,
@@ -245,13 +245,20 @@ def _issue_transition(
 
 
 def submit_issue(issue: MaterialIssue, *, actor, expected_version: int) -> MaterialIssue:
-    return _issue_transition(
+    locked = _issue_transition(
         issue,
         actor=actor,
         expected_version=expected_version,
         allowed_from={IssueStatus.DRAFT},
         target=IssueStatus.REQUESTED,
     )
+    # requested = «тасдиқ лозим аст» — рӯйдоди §18.7; пас аз commit (Phase 5).
+    transaction.on_commit(
+        lambda: notifications.emit_material_issue(
+            locked, events.MATERIAL_ISSUE_APPROVAL_REQUIRED, actor=actor
+        )
+    )
+    return locked
 
 
 def approve_issue(issue: MaterialIssue, *, actor, expected_version: int) -> MaterialIssue:
@@ -362,6 +369,18 @@ def issue_materials(issue: MaterialIssue, *, actor, expected_version: int) -> Ma
         locked.updated_by = actor
         locked.bump_version()
         locked.save(update_fields=["status", "movement", "updated_by", "row_version", "updated_at"])
+        # Пас аз commit: рӯйдоди issued + санҷиши сатҳи захира (stock.low/out)
+        # барои маводҳое, ки ҳамин ҳуҷҷат кам кард.
+        material_ids = [line.material_id for line in lines]
+        company_id = locked.company_id
+        transaction.on_commit(
+            lambda: notifications.emit_material_issue(
+                locked, events.MATERIAL_ISSUE_ISSUED, actor=actor
+            )
+        )
+        transaction.on_commit(
+            lambda: notifications.broadcast_stock_levels(company_id, material_ids)
+        )
         return locked
 
 

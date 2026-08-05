@@ -26,13 +26,14 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
 
-from . import services_approvals, services_sequences, services_suppliers
+from . import events, notifications, services_approvals, services_sequences, services_suppliers
 from .models_foundation import ApprovalDocumentType, DocumentType
 from .models_orders import PurchaseOrder, PurchaseOrderAmendment, PurchaseOrderLine
 
@@ -243,13 +244,19 @@ def submit_order(order: PurchaseOrder, *, membership, request: Any = None) -> Pu
     old_status = _po_transition(order, PurchaseOrder.Status.SUBMITTED)
     services_suppliers.ensure_supplier_usable(order.supplier)
     recalc_order_totals(order)
-    return _po_save_status(
+    saved = _po_save_status(
         order,
         old_status,
         PurchaseOrder.Status.SUBMITTED,
         membership=membership,
         request=request,
     )
+    actor = membership.user
+    # submitted = «тасдиқ лозим аст» — ҳамон рӯйдоди §18.7; пас аз commit.
+    transaction.on_commit(
+        lambda: notifications.emit_purchase_order(saved, events.PO_APPROVAL_REQUIRED, actor=actor)
+    )
+    return saved
 
 
 def approve_order(
@@ -274,7 +281,7 @@ def approve_order(
             reason=reason,
             request=request,
         )
-    return _po_save_status(
+    saved = _po_save_status(
         order,
         old_status,
         PurchaseOrder.Status.APPROVED,
@@ -282,6 +289,11 @@ def approve_order(
         reason=reason,
         request=request,
     )
+    actor = membership.user
+    transaction.on_commit(
+        lambda: notifications.emit_purchase_order(saved, events.PO_APPROVED, actor=actor)
+    )
+    return saved
 
 
 def issue_order(order: PurchaseOrder, *, membership, request: Any = None) -> PurchaseOrder:
@@ -289,7 +301,7 @@ def issue_order(order: PurchaseOrder, *, membership, request: Any = None) -> Pur
     old_status = _po_transition(order, PurchaseOrder.Status.ISSUED)
     services_suppliers.ensure_supplier_usable(order.supplier)
     order.issued_at = timezone.now()
-    return _po_save_status(
+    saved = _po_save_status(
         order,
         old_status,
         PurchaseOrder.Status.ISSUED,
@@ -297,6 +309,11 @@ def issue_order(order: PurchaseOrder, *, membership, request: Any = None) -> Pur
         request=request,
         extra_fields=["issued_at"],
     )
+    actor = membership.user
+    transaction.on_commit(
+        lambda: notifications.emit_purchase_order(saved, events.PO_ISSUED, actor=actor)
+    )
+    return saved
 
 
 def cancel_order(

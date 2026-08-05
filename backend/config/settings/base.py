@@ -314,6 +314,42 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="0", hour="*/2"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 6: таъминот, анбор ва таҷҳизот -------------------------------
+    "procurement-mark-overdue-purchase-orders": {
+        "task": "apps.procurement.tasks.mark_overdue_purchase_orders",
+        "schedule": crontab(minute="15", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "procurement-notify-expected-deliveries": {
+        "task": "apps.procurement.tasks.notify_expected_deliveries",
+        "schedule": crontab(minute="5", hour="7"),
+        "options": {"queue": "maintenance"},
+    },
+    "procurement-notify-pending-approvals": {
+        "task": "apps.procurement.tasks.notify_pending_procurement_approvals",
+        "schedule": crontab(minute="15", hour="9"),
+        "options": {"queue": "maintenance"},
+    },
+    "warehouse-notify-low-stock": {
+        "task": "apps.warehouse.tasks.notify_low_stock",
+        "schedule": crontab(minute="25", hour="6"),
+        "options": {"queue": "maintenance"},
+    },
+    "warehouse-notify-expiring-batches": {
+        "task": "apps.warehouse.tasks.notify_expiring_batches",
+        "schedule": crontab(minute="35", hour="6"),
+        "options": {"queue": "maintenance"},
+    },
+    "equipment-notify-overdue-returns": {
+        "task": "apps.equipment.tasks.notify_overdue_equipment_returns",
+        "schedule": crontab(minute="45", hour="8"),
+        "options": {"queue": "maintenance"},
+    },
+    "equipment-notify-due-maintenance": {
+        "task": "apps.equipment.tasks.notify_due_maintenance",
+        "schedule": crontab(minute="55", hour="8"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -602,6 +638,18 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 6: таъминот, анбор ва таҷҳизот ---------------------------
+        # Шаш бархӯрди нав: майдонҳои status/document_type/locale/kind/
+        # condition дар зиёда аз як компонент як set-и гуногун доранд.
+        "WarehouseStatusEnum": "apps.warehouse.models_stock.Warehouse.Status",
+        "ApprovalDocumentTypeEnum": "apps.procurement.models_foundation.ApprovalDocumentType",
+        # Ду манбаи locale (SupplierContact.Locale ва public_site inline
+        # choices) АЙНАН ҳамон се қиматро доранд — як номи умумӣ бо рӯйхати
+        # literal ҳардуро фаро мегирад (услуби OTPPurposeEnum-и Phase 5).
+        "AppLocaleEnum": ["tg", "ru", "en"],
+        "EquipmentMaintenanceKindEnum": "apps.equipment.models_equipment.MaintenanceKind",
+        "MaterialReturnConditionEnum": "apps.warehouse.models_issues.MaterialReturn.Condition",
+        "PropertyUnitConditionEnum": "apps.properties.models.UnitCondition",
         # --- Phase 5: идоракунии сохтмон ------------------------------------
         # Даҳҳо serializer майдонҳои `status`/`kind`/`severity`/`to_status`-ро
         # доранд ва spectacular номҳои hash-дор (`StatusFdeEnum`) месохт. Ҳар

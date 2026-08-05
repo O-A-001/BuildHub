@@ -32,6 +32,7 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 
+from . import events, notifications
 from .models_equipment import (
     Equipment,
     EquipmentAssignment,
@@ -197,6 +198,10 @@ def assign(
             assignment=str(assignment.pk),
             project=str(project.pk),
             status=equipment.status,
+        )
+        # Рӯйдод пас аз commit — ҳамон қарордоди Phase 5 (best-effort).
+        transaction.on_commit(
+            lambda: notifications.emit_assignment(assignment, events.ASSIGNED, actor=actor)
         )
     return assignment
 
@@ -688,6 +693,9 @@ def open_downtime(
         entity_type=ENTITY_DOWNTIME,
         request=request,
         severity=severity,
+    )
+    transaction.on_commit(
+        lambda: notifications.emit_downtime(downtime, events.DOWNTIME_STARTED, actor=actor)
     )
     return downtime
 

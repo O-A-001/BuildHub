@@ -39,7 +39,7 @@ from apps.procurement.models_foundation import DocumentType
 from apps.procurement.services_approvals import get_settings
 from apps.procurement.services_sequences import allocate_number
 
-from . import services_units
+from . import events, notifications, services_units
 from .models_stock import (
     StockCount,
     StockCountLine,
@@ -543,6 +543,23 @@ def transfer(
         )
         _apply_post_locked(out_movement, actor=actor)
         _apply_post_locked(in_movement, actor=actor)
+        # Пас аз commit: dispatched/received + сатҳи захираи анбори манбаъ
+        # (интиқол метавонад маводро аз reorder_level поин барад).
+        material_ids = [spec["material"].pk for spec in line_specs]
+        company_id = company.pk
+        transaction.on_commit(
+            lambda: notifications.emit_transfer(
+                out_movement, events.MATERIAL_TRANSFER_DISPATCHED, actor=actor
+            )
+        )
+        transaction.on_commit(
+            lambda: notifications.emit_transfer(
+                in_movement, events.MATERIAL_TRANSFER_RECEIVED, actor=actor
+            )
+        )
+        transaction.on_commit(
+            lambda: notifications.broadcast_stock_levels(company_id, material_ids)
+        )
         return out_movement, in_movement
 
 
@@ -828,6 +845,17 @@ def submit_count(
         locked.updated_by = actor
         locked.bump_version()
         locked.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+        # Фарқият дорад? Рӯйдоди stock_count.variance пас аз commit (§18.7).
+        has_variance = any(
+            line.counted_quantity is not None and line.counted_quantity != line.snapshot_quantity
+            for line in lines_by_pk.values()
+        )
+        if has_variance:
+            transaction.on_commit(
+                lambda: notifications.emit_stock_count(
+                    locked, events.STOCK_COUNT_VARIANCE, actor=actor
+                )
+            )
         return locked
 
 
