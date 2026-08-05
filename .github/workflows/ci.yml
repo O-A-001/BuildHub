@@ -144,6 +144,36 @@ jobs:
           if [ "$files" -lt 13 ]; then
             echo "::error::Phase 5 файлҳои тест кам шуданд: $files < 13"; exit 1
           fi
+      - name: Phase 6 — procurement/warehouse/equipment suite must exist (explicit files)
+        # Ҳамон синфи гейт: 15 файли Phase 6 ошкоро номбар мешаванд; 371 тест
+        # дар лаҳзаи навиштан — ҳадди поён каме пасттар, кам шудан ҳатман сурх.
+        run: |
+          pytest --collect-only -q --no-header \
+            tests/test_procurement_foundation.py \
+            tests/test_procurement_suppliers.py \
+            tests/test_procurement_requests.py \
+            tests/test_procurement_orders.py \
+            tests/test_procurement_analytics.py \
+            tests/test_warehouse_catalog.py \
+            tests/test_warehouse_stock.py \
+            tests/test_warehouse_stock_concurrency.py \
+            tests/test_warehouse_receiving.py \
+            tests/test_warehouse_issues.py \
+            tests/test_warehouse_analytics.py \
+            tests/test_equipment.py \
+            tests/test_equipment_analytics.py \
+            tests/test_phase6_celery.py \
+            tests/test_phase6_realtime.py > /tmp/phase6.txt
+          cat /tmp/phase6.txt
+          collected=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {sum += $2} END {print sum + 0}' /tmp/phase6.txt)
+          files=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {n += 1} END {print n + 0}' /tmp/phase6.txt)
+          echo "Phase 6 collected: $collected тест дар $files файл"
+          if [ "$collected" -lt 350 ]; then
+            echo "::error::Phase 6 тестҳо кам шуданд: $collected < 350"; exit 1
+          fi
+          if [ "$files" -lt 15 ]; then
+            echo "::error::Phase 6 файлҳои тест кам шуданд: $files < 15"; exit 1
+          fi
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
       - name: OpenAPI drift gate — committed schema must match the code
@@ -290,6 +320,21 @@ jobs:
           npm run --workspace=@buildhub/api-client test
           npm run --workspace=@buildhub/i18n test -- \
             src/construction/__tests__
+      - name: Component tests (Phase 6 procurement/warehouse/equipment, explicit paths)
+        # Ҳамон синф: се workspace-и Phase 6 ошкоро номбар мешаванд (api-client
+        # ва i18n-и се домен дар қадами боло аллакай пурра медаванд).
+        run: |
+          npm run --workspace=@buildhub/dashboard test:components -- \
+            app/features/procurement \
+            app/features/warehouse \
+            app/features/equipment \
+            "app/(protected)/procurement" \
+            "app/(protected)/warehouse" \
+            "app/(protected)/equipment"
+          npm run --workspace=@buildhub/i18n test -- \
+            src/procurement/__tests__ \
+            src/warehouse/__tests__ \
+            src/equipment/__tests__
       - name: Type check (dashboard + api-client)
         run: |
           npm run --workspace=@buildhub/dashboard typecheck
@@ -396,7 +441,7 @@ jobs:
         # скрипт акнун ду тарафа месанҷад: шумораи БЕШТАР аз ҳад низ хато аст,
         # то ҳадди кӯҳна ҳатман ошкор шавад, на хомӯшона гузарад.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 244 --min-crm 75
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-full.json --min-total 291 --min-crm 75
       - name: Playwright E2E (public site smoke, Phase 4.1)
         # Иҷрои ҷудогонаи smoke-и сайти оммавӣ бо ҳисоботи худӣ. Seed-и махсус
         # лозим нест: фикстураи e2e/support/public.ts худаш тавассути manage
@@ -443,6 +488,18 @@ jobs:
         # гузошта мешавад; кам шудан = spec гум шуд ё фикстура шикаст.
         working-directory: frontend
         run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-construction.json --min-total 53 --min-crm 0 --max-flaky 0
+      - name: Playwright E2E (procurement/warehouse/equipment, Phase 6)
+        # Се домени Phase 6 бо ҳисоботи худӣ; фикстура e2e/support/procurement.ts
+        # (API-и воқеӣ, run-marker, сессияи дуюми approver барои SoD).
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8081
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-phase6.json
+        run: npx playwright test e2e/procurement e2e/warehouse e2e/equipment --reporter=line,json
+      - name: Verify Playwright results (Phase 6)
+        # 47 тест дар 24 spec дар лаҳзаи навиштан; кам шудан = spec гум шуд.
+        working-directory: frontend
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-phase6.json --min-total 47 --min-crm 0 --max-flaky 0
       - name: Playwright E2E (@slow-ci, CPU x20 throttle)
         # Тестҳои ба race ҳассос бори дуюм дар CPU-и қасдан сустшуда мераванд:
         # ҳар интизории тахминӣ маҳз ин ҷо ошкор мешавад. Flaky ин ҷо МАНЪ аст.
@@ -453,13 +510,14 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e/.artifacts/results-slow-ci.json
         run: npx playwright test --grep "@slow-ci" --reporter=line,json
       - name: Verify Playwright results (@slow-ci)
-        # 17 тести tag-дор: 13 дар `e2e/crm` + 3 дар `e2e/apartments` + 1 дар
+        # 18 тести tag-дор: 13 дар `e2e/crm` + 3 дар `e2e/apartments` + 1 дар
+        # `e2e/construction` + 1 дар `e2e/procurement` (stale-version-и Phase 6).
         # `e2e/construction` (`stale-version.spec.ts` — race-и optimistic
         # concurrency зери `E2E_CPU_THROTTLE`). Phase 5: 16 -> 17.
         # Шумораи `e2e/crm` аз Phase 4.4 тағйир НАЁФТААСТ, 13 буд ва мондааст.
         # Кам шудани шумор = tag ё grep вайрон шудааст.
         working-directory: frontend
-        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 17 --min-crm 13 --max-flaky 0
+        run: node scripts/check-playwright-results.mjs e2e/.artifacts/results-slow-ci.json --min-total 18 --min-crm 13 --max-flaky 0
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -601,6 +659,13 @@ jobs:
         # Ҳамон қоидаи Phase 4: гейт худашро бо додаи дидаю дониста нодуруст
         # месанҷад, то тасдиқи кӯр пинҳон намонад.
         run: pwsh -File infrastructure/scripts/phase5-smoke.ps1 -SelfTest
+      - name: Phase 6 smoke — procurement/warehouse/equipment against the prod-like stack
+        # Занҷири пурраи таъминот: supplier -> PR -> RFQ -> award -> PO ->
+        # GRN -> stock -> issue -> consumption -> transfer -> count ->
+        # equipment -> analytics -> изолятсия -> WebSocket -> файли private.
+        run: pwsh -File infrastructure/scripts/phase6-smoke.ps1 -BaseUrl http://localhost:8091
+      - name: Phase 6 smoke — assertion self-test (no network)
+        run: pwsh -File infrastructure/scripts/phase6-smoke.ps1 -SelfTest
       - name: Logs on failure
         if: failure()
         run: |
