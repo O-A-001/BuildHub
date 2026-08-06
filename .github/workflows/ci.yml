@@ -163,7 +163,10 @@ jobs:
             tests/test_equipment.py \
             tests/test_equipment_analytics.py \
             tests/test_phase6_celery.py \
-            tests/test_phase6_realtime.py > /tmp/phase6.txt
+            tests/test_phase6_realtime.py \
+            tests/test_phase6_tenant_security_runtime.py \
+            tests/test_procurement_approvals_audit.py \
+            tests/test_warehouse_stock_integrity.py > /tmp/phase6.txt
           cat /tmp/phase6.txt
           collected=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {sum += $2} END {print sum + 0}' /tmp/phase6.txt)
           files=$(awk -F': ' '/^tests\/.*: [0-9]+$/ {n += 1} END {print n + 0}' /tmp/phase6.txt)
@@ -171,8 +174,8 @@ jobs:
           if [ "$collected" -lt 350 ]; then
             echo "::error::Phase 6 тестҳо кам шуданд: $collected < 350"; exit 1
           fi
-          if [ "$files" -lt 15 ]; then
-            echo "::error::Phase 6 файлҳои тест кам шуданд: $files < 15"; exit 1
+          if [ "$files" -lt 18 ]; then
+            echo "::error::Phase 6 файлҳои тест кам шуданд: $files < 18"; exit 1
           fi
       - name: OpenAPI schema generation + validate
         run: python manage.py spectacular --file openapi.yaml --validate --settings=config.settings.local
