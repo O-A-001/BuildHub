@@ -57,6 +57,12 @@ assertSameOrigin();
 
 export default defineConfig({
   testDir: "./e2e",
+  // ПЕШФАРЗ танҳо `e2e/core` медавад — маҷмӯаи сабуки ҳаррӯза.
+  // Регрессияи пурраи доменҳо дар `e2e/manual/**` аст ва ҚАСДАН худкор
+  // намедавад (200+ тест). Барои давондани он:
+  //   $env:E2E_MANUAL=1; npx playwright test e2e/manual
+  //   $env:E2E_MANUAL=1; npx playwright test e2e/manual/warehouse
+  testIgnore: process.env.E2E_MANUAL ? [] : ["**/manual/**"],
   // Ҳамаи фикстураҳо маълумоти худро месозанд, вале як стеки муштарак аст —
   // бинобар ин иҷрои пайдарпай натиҷаи такроршавандатар медиҳад.
   fullyParallel: false,
