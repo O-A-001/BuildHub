@@ -595,6 +595,104 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Барӯйхатгирӣ ва тасдиқи фарқият",
     ),
+    # --- Phase 7: молияи лоиҳа (finance) --------------------------------------
+    # Ҷудокунӣ аз рӯи ХАТАРИ МОЛИЯВӢ: «омода кардан» ва «тасдиқ кардан» ҳамеша
+    # ду иҷозати ҷудоянд, вагарна як нафар метавонад буҷет/шартнома/ҳисобнома
+    # созад ва худаш тасдиқ кунад. `view_sensitive` алоҳида аст, зеро реквизити
+    # пардохт ва шарҳҳои махфии шартнома PII-и молиявианд.
+    ("finance.view", "finance", "view", "low", "Дидани маълумоти молиявии лоиҳа"),
+    (
+        "finance.manage_budget",
+        "finance",
+        "manage_budget",
+        "medium",
+        "Сохтан ва таҳрири буҷет ва версияҳо",
+    ),
+    (
+        "finance.approve_budget",
+        "finance",
+        "approve_budget",
+        "high",
+        "Тасдиқи буҷет ва фаъолсозии версия",
+    ),
+    (
+        "finance.manage_estimate",
+        "finance",
+        "manage_estimate",
+        "medium",
+        "Идоракунии смета ва BOQ",
+    ),
+    (
+        "finance.manage_contract",
+        "finance",
+        "manage_contract",
+        "medium",
+        "Идоракунии шартномаҳои лоиҳа",
+    ),
+    (
+        "finance.approve_contract",
+        "finance",
+        "approve_contract",
+        "high",
+        "Тасдиқи шартнома ва ӯҳдадорӣ",
+    ),
+    (
+        "finance.manage_invoice",
+        "finance",
+        "manage_invoice",
+        "medium",
+        "Сабт ва таҳрири ҳисобномаҳо",
+    ),
+    (
+        "finance.approve_invoice",
+        "finance",
+        "approve_invoice",
+        "high",
+        "Тасдиқ ё радди ҳисобнома",
+    ),
+    (
+        "finance.record_payment",
+        "finance",
+        "record_payment",
+        "high",
+        "Сабти пардохт ва бекоркунии он",
+    ),
+    (
+        "finance.manage_cost",
+        "finance",
+        "manage_cost",
+        "medium",
+        "Тақсим ва интиқоли хароҷоти воқеӣ",
+    ),
+    (
+        "finance.manage_forecast",
+        "finance",
+        "manage_forecast",
+        "medium",
+        "Навсозии пешбинӣ ва snapshot",
+    ),
+    (
+        "finance.manage_change_order",
+        "finance",
+        "manage_change_order",
+        "medium",
+        "Сохтани фармоиши тағйирот",
+    ),
+    (
+        "finance.approve_change_order",
+        "finance",
+        "approve_change_order",
+        "high",
+        "Тасдиқ ва татбиқи фармоиши тағйирот",
+    ),
+    (
+        "finance.view_sensitive",
+        "finance",
+        "view_sensitive",
+        "high",
+        "Дидани реквизит ва шарҳҳои махфии молиявӣ",
+    ),
+    ("finance.export", "finance", "export", "medium", "Содироти ҳисоботҳои молиявӣ"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1024,6 +1122,45 @@ _ACCOUNTING = _merge(_ACCOUNTING, _merge(_PROCUREMENT_VIEW, _WAREHOUSE_VIEW))
 # Нақшҳои ихтисосии Phase 6 — то ҳол placeholder-и _SALES буданд.
 _PROCUREMENT_ROLE = _merge(_EMPLOYEE, _merge(_PROCUREMENT_MANAGE, _WAREHOUSE_VIEW))
 _WAREHOUSE_ROLE = _merge(_EMPLOYEE, _merge(_WAREHOUSE_FULL, _PROCUREMENT_VIEW))
+
+# --- Phase 7: молияи лоиҳа ----------------------------------------------------
+_FINANCE_VIEW = ["finance.view"]
+# Омодасозӣ БЕ тасдиқ: муҳосиб/сметачӣ ҳуҷҷат месозад, роҳбарият тасдиқ мекунад.
+_FINANCE_PREPARE = [
+    *_FINANCE_VIEW,
+    "finance.manage_budget",
+    "finance.manage_estimate",
+    "finance.manage_contract",
+    "finance.manage_invoice",
+    "finance.manage_cost",
+    "finance.manage_forecast",
+    "finance.manage_change_order",
+    "finance.export",
+]
+_FINANCE_APPROVE = [
+    "finance.approve_budget",
+    "finance.approve_contract",
+    "finance.approve_invoice",
+    "finance.approve_change_order",
+]
+_FINANCE_FULL = [
+    *_FINANCE_PREPARE,
+    *_FINANCE_APPROVE,
+    "finance.record_payment",
+    "finance.view_sensitive",
+]
+
+# Роҳбарият ҳама чиз; сардори филиал/мудири лоиҳа буҷетро мебинад ва омода
+# мекунад, вале тасдиқ намекунад ва пардохт сабт намекунад; муҳосиб омода
+# мекунад ва пардохтро сабт мекунад; муҳандис танҳо рақамҳоро мебинад.
+_MANAGER = _merge(_MANAGER, _FINANCE_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _FINANCE_PREPARE)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _FINANCE_PREPARE)
+_ACCOUNTING = _merge(
+    _ACCOUNTING, _merge(_FINANCE_PREPARE, ["finance.record_payment", "finance.view_sensitive"])
+)
+_ENGINEERING = _merge(_ENGINEERING, _FINANCE_VIEW)
+_PROCUREMENT_ROLE = _merge(_PROCUREMENT_ROLE, _FINANCE_VIEW)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

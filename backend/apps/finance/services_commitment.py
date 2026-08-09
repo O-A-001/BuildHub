@@ -1,0 +1,575 @@
+"""Ledger-и ӯҳдадорӣ (Phase 7.4) — ягона ҷои навишти ``Commitment``.
+
+*** ЧАРО ҲАМА ЧИЗ АЗ ``create_for_source`` МЕГУЗАРАД ***
+
+Ӯҳдадорӣ аз чор манбаъ меояд (PO, шартнома, фармоиши тағйирот, дастӣ) ва ҳар
+манбаъ дар app-и худ зиндагӣ мекунад. Агар ҳар кадоме сатри худро мустақим
+менавишт, ҳисоби ДУКАРАТА кафолат мешуд: ``issue``-и такрории як PO, retry-и
+шабака ё celery-и дубора корандохта ҳар бор сатри нав месохт ва «ӯҳдадории
+лоиҳа» дар як рӯз ду баробар мешуд. Ин ҷо як дарвоза аст ва он ИДЕМПОТЕНТӢ
+аст: манбаи такрорӣ ҳамон сатри аввалро бармегардонад, на хато.
+
+*** ЧАРО ``sync_purchase_order_commitment`` ДАР МОЛИЯ АСТ, НА ДАР ТАЪМИНОТ ***
+
+Қоидаи «PO-и тасдиқшуда ӯҳдадорӣ месозад» қоидаи МОЛИЯВӢ аст, на харидорӣ:
+он ба буҷети лоиҳа, ба ҳисоби «boqимондаи буҷет» ва ба блоки аз буҷет зиёд
+вобаста аст. Дар ``apps/procurement`` танҳо ДУ САТР мемонад (import + даъват),
+то ҳангоми тағйири қоида як файл иваз шавад, на ду.
+
+*** ЧАРО ДАР ҲАМОН ТРАНЗАКСИЯ, НА ``transaction.on_commit`` ***
+
+``on_commit`` маънои он мебуд, ки байни commit-и PO ва сохтани ӯҳдадорӣ
+тирезаи вақт ҳаст, ва агар worker/процесс маҳз дар ҳамон лаҳза биафтад, PO-и
+issued бе ӯҳдадорӣ мемонд — яъне буҷет пули додашударо намедид. Даъвати
+ҳамзамон ин ҳолатро номумкин мекунад: ё ҳарду ҳастанд, ё ҳеҷ кадом.
+"""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.audit import services as audit
+from apps.common import exceptions as err
+from apps.common.utils.money import to_money
+from apps.common.versioning import lock_and_check
+
+from .models_contract import LIVE_CONTRACT_STATUSES, Commitment, ProjectContract
+
+if TYPE_CHECKING:  # pragma: no cover — танҳо барои type checker
+    from apps.procurement.models_orders import PurchaseOrder
+
+__all__ = [
+    "ENTITY_TYPE",
+    "adjust_amount",
+    "cancel",
+    "create_for_source",
+    "find_covering_contract_commitment",
+    "for_source",
+    "release",
+    "release_purchase_order_commitment",
+    "sync_purchase_order_commitment",
+]
+
+#: Slug-и ягона барои audit.
+ENTITY_TYPE = "finance_commitment"
+
+_SOURCE = Commitment.SourceType
+_STATUS = Commitment.Status
+
+_ZERO = Decimal("0.00")
+
+
+def _audit(
+    action: str,
+    commitment: Commitment,
+    *,
+    actor=None,
+    membership=None,
+    old: dict[str, Any] | None = None,
+    new: dict[str, Any] | None = None,
+    reason: str = "",
+    severity: str = "notice",
+    request=None,
+) -> None:
+    audit.record(
+        f"{ENTITY_TYPE}.{action}",
+        company=commitment.company,
+        actor=actor,
+        membership=membership,
+        entity_type=ENTITY_TYPE,
+        entity_id=commitment.pk,
+        entity_label=str(commitment)[:255],
+        old_values=old,
+        new_values=new,
+        reason=reason,
+        severity=severity,
+        request=request,
+    )
+
+
+def _status_for(current: Decimal, released: Decimal) -> str:
+    """Ҳолат аз рақамҳо бармеояд, на баръакс — як формула, як ҳақиқат."""
+    if released <= _ZERO:
+        return _STATUS.ACTIVE
+    if released >= current:
+        return _STATUS.RELEASED
+    return _STATUS.PARTIALLY_RELEASED
+
+
+def for_source(company, *, source_type: str, source_id) -> Commitment | None:
+    """Ӯҳдадории ин манбаъ (ё ``None``) — ягона роҳи ҷустуҷӯи манбаъ."""
+    return (
+        Commitment.objects.for_company(company)
+        .filter(source_type=source_type, source_id=source_id)
+        .first()
+    )
+
+
+def _locked(commitment: Commitment, *, expected_version: int | None) -> Commitment:
+    """Сатрро қулф мекунад; бо ``expected_version`` version низ санҷида мешавад.
+
+    Даъвати ДОХИЛӢ (аз PO/шартнома) version надорад — он ҷо ҳуҷҷати манбаъ
+    аллакай зери қулфи худаш аст ва корбар ба ID-и ӯҳдадорӣ дастрасӣ надошт,
+    то version-и онро донад. Даъвати API ҳамеша version мефиристад.
+    """
+    if expected_version is not None:
+        return lock_and_check(
+            Commitment,
+            pk=commitment.pk,
+            company=commitment.company,
+            expected_version=expected_version,
+            entity_type=ENTITY_TYPE,
+        )
+    locked = (
+        Commitment.objects.for_company(commitment.company)
+        .order_by()  # ниг. ``lock_and_check``: FOR UPDATE + JOIN-и ordering
+        .select_for_update()
+        .filter(pk=commitment.pk)
+        .first()
+    )
+    if locked is None:  # pragma: no cover — сатр байни ду дархост нест шуд
+        raise err.CommitmentInvalid("Ӯҳдадорӣ ёфт нашуд.")
+    return locked
+
+
+def create_for_source(
+    company,
+    *,
+    project,
+    source_type: str,
+    source_id,
+    amount: Decimal | int | str,
+    currency: str = "TJS",
+    cost_code=None,
+    committed_at=None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Ӯҳдадориро барои манбаъ месозад — ИДЕМПОТЕНТӢ.
+
+    Такрори ҳамон ``(source_type, source_id)`` ҳамон сатрро бармегардонад ва
+    ХАТО НАМЕДИҲАД: даъваткунандагон (approve, issue, retry) набояд фарқи
+    «бори аввал» ва «бори дуюм»-ро донанд. Хатои ``CommitmentDuplicate`` (409)
+    танҳо ба API-и дастӣ тааллуқ дорад — ниг. ``create_manual``.
+    """
+    if source_type not in _SOURCE.values:
+        raise err.CommitmentInvalid(
+            "Навъи манбаи ӯҳдадорӣ номаълум аст.",
+            details={"source_type": source_type, "allowed": list(_SOURCE.values)},
+        )
+    if project is None:
+        raise err.CommitmentInvalid(
+            "Ӯҳдадорӣ бе лоиҳа маъно надорад.",
+            details={"reason": "project_required", "source_type": source_type},
+        )
+    if getattr(project, "company_id", None) != company.id:
+        raise err.FinanceWrongTenant()
+    if cost_code is not None and getattr(cost_code, "company_id", None) != company.id:
+        raise err.FinanceWrongTenant()
+
+    value = to_money(amount)
+    if value < _ZERO:
+        raise err.CommitmentInvalid(
+            "Маблағи ӯҳдадорӣ манфӣ буда наметавонад.",
+            details={"amount": str(value)},
+        )
+
+    existing = for_source(company, source_type=source_type, source_id=source_id)
+    if existing is not None:
+        return existing
+
+    try:
+        with transaction.atomic():
+            commitment = Commitment.objects.create(
+                company=company,
+                project=project,
+                cost_code=cost_code,
+                source_type=source_type,
+                source_id=source_id,
+                original_amount=value,
+                current_amount=value,
+                released_amount=_ZERO,
+                committed_at=committed_at or timezone.now(),
+                status=_STATUS.ACTIVE,
+                currency=currency,
+                created_by=actor,
+                updated_by=actor,
+            )
+    except IntegrityError:
+        # Ду дархости ҳамзамон барои ҳамон манбаъ: constraint ғолибро
+        # интихоб кард — мо сатри ӯро бармегардонем (идемпотентии воқеӣ).
+        winner = for_source(company, source_type=source_type, source_id=source_id)
+        if winner is None:  # pragma: no cover — race-и аз даст рафта
+            raise err.CommitmentInvalid("Ӯҳдадорӣ сохта нашуд — такрор кунед.") from None
+        return winner
+
+    _audit(
+        "created",
+        commitment,
+        actor=actor,
+        membership=membership,
+        new={
+            "source_type": source_type,
+            "source_id": str(source_id),
+            "amount": str(value),
+            "currency": currency,
+        },
+        request=request,
+    )
+    return commitment
+
+
+def create_manual(
+    company,
+    *,
+    project,
+    amount: Decimal | int | str,
+    currency: str = "TJS",
+    cost_code=None,
+    source_id=None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Ӯҳдадории ДАСТӢ — манбаи он худи сатр аст (UUID-и нав).
+
+    Барои ӯҳдадорие, ки дар BuildHub ҳуҷҷати манбаъ надорад (масалан
+    ваъдаи шифоҳии тасдиқшуда). Агар ``source_id``-и додашуда аллакай
+    истифода шуда бошад — 409, на дубораистифода: сабти дастӣ бояд ошкоро
+    бошад.
+    """
+    key = source_id or uuid.uuid4()
+    if for_source(company, source_type=_SOURCE.MANUAL, source_id=key) is not None:
+        raise err.CommitmentDuplicate(
+            details={"source_type": _SOURCE.MANUAL, "source_id": str(key)}
+        )
+    return create_for_source(
+        company,
+        project=project,
+        source_type=_SOURCE.MANUAL,
+        source_id=key,
+        amount=amount,
+        currency=currency,
+        cost_code=cost_code,
+        actor=actor,
+        membership=membership,
+        request=request,
+    )
+
+
+def adjust_amount(
+    commitment: Commitment,
+    *,
+    new_amount: Decimal | int | str,
+    reason: str,
+    expected_version: int | None = None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Маблағи ӯҳдадориро ислоҳ мекунад (amendment/revision-и манбаъ).
+
+    【ЧАРО ISLOH, НА ТАҲРИРИ МАНБАЪ】 манбаъ (PO/шартнома) худаш таърихи
+    тағйирро дар amendment/revision нигоҳ медорад; ӯҳдадорӣ инъикоси он аст.
+    Маблағи нав аз ``released_amount`` паст шуда наметавонад — вагарна сатр
+    ба ҳолати «бештар аз ваъда озод кардем» меафтод, ки маънои иқтисодӣ
+    надорад ва ``ck_commitment_released_lte_current``-ро мешикаст.
+    """
+    if not reason.strip():
+        raise err.ValidationError(
+            "Барои ислоҳи ӯҳдадорӣ сабаб ҳатмист.", details={"field": "reason"}
+        )
+    value = to_money(new_amount)
+    if value < _ZERO:
+        raise err.CommitmentInvalid(
+            "Маблағи ӯҳдадорӣ манфӣ буда наметавонад.", details={"amount": str(value)}
+        )
+
+    with transaction.atomic():
+        locked = _locked(commitment, expected_version=expected_version)
+        if locked.status == _STATUS.CANCELLED:
+            raise err.CommitmentInvalid(
+                "Ӯҳдадории бекоршуда ислоҳ намешавад.",
+                details={"status": locked.status, "commitment_id": str(locked.pk)},
+            )
+        if value < locked.released_amount:
+            raise err.CommitmentInvalid(
+                "Маблағи нав аз маблағи аллакай озодшуда камтар аст.",
+                details={"new_amount": str(value), "released": str(locked.released_amount)},
+            )
+        old = {"current_amount": str(locked.current_amount), "status": locked.status}
+        locked.current_amount = value
+        locked.status = _status_for(value, locked.released_amount)
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(
+            update_fields=["current_amount", "status", "updated_by", "row_version", "updated_at"]
+        )
+
+    _audit(
+        "adjusted",
+        locked,
+        actor=actor,
+        membership=membership,
+        old=old,
+        new={"current_amount": str(value), "status": locked.status},
+        reason=reason,
+        request=request,
+    )
+    return locked
+
+
+def release(
+    commitment: Commitment,
+    amount: Decimal | int | str,
+    reason: str = "",
+    *,
+    expected_version: int | None = None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Қисми ӯҳдадориро озод мекунад (ҳисобнома омад, PO баста шуд…).
+
+    Озодкунӣ ҳеҷ гоҳ аз ӯҳдадории КУШОДА зиёд буда наметавонад: вагарна
+    ҳисоботи буҷет «ӯҳдадории манфӣ» нишон медод ва пули аз ҳисоб рафта дубора
+    ҳамчун захира пайдо мешуд.
+    """
+    value = to_money(amount)
+    if value <= _ZERO:
+        raise err.CommitmentInvalid(
+            "Маблағи озодкунӣ бояд аз сифр зиёд бошад.", details={"amount": str(value)}
+        )
+
+    with transaction.atomic():
+        locked = _locked(commitment, expected_version=expected_version)
+        if locked.status == _STATUS.CANCELLED:
+            raise err.CommitmentInvalid(
+                "Ӯҳдадории бекоршуда озод намешавад.",
+                details={"status": locked.status, "commitment_id": str(locked.pk)},
+            )
+        open_amount = locked.current_amount - locked.released_amount
+        if value > open_amount:
+            raise err.CommitmentInvalid(
+                "Маблағи озодкунӣ аз ӯҳдадории кушода зиёд аст.",
+                details={"amount": str(value), "open_amount": str(open_amount)},
+            )
+        old = {"released_amount": str(locked.released_amount), "status": locked.status}
+        locked.released_amount = locked.released_amount + value
+        locked.status = _status_for(locked.current_amount, locked.released_amount)
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(
+            update_fields=["released_amount", "status", "updated_by", "row_version", "updated_at"]
+        )
+
+    _audit(
+        "released",
+        locked,
+        actor=actor,
+        membership=membership,
+        old=old,
+        new={"released_amount": str(locked.released_amount), "status": locked.status},
+        reason=reason,
+        request=request,
+    )
+    return locked
+
+
+def release_remaining(
+    commitment: Commitment,
+    *,
+    reason: str,
+    expected_version: int | None = None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Тамоми ӯҳдадории кушодаро озод мекунад; агар кушода набошад — no-op.
+
+    Идемпотентӣ қасдан: бекоркунии такрории манбаъ набояд 422 диҳад.
+    """
+    fresh = Commitment.objects.for_company(commitment.company).filter(pk=commitment.pk).first()
+    if fresh is None:  # pragma: no cover — сатр нест шуд
+        return commitment
+    open_amount = fresh.current_amount - fresh.released_amount
+    if fresh.status == _STATUS.CANCELLED or open_amount <= _ZERO:
+        return fresh
+    return release(
+        fresh,
+        open_amount,
+        reason,
+        expected_version=expected_version,
+        actor=actor,
+        membership=membership,
+        request=request,
+    )
+
+
+def cancel(
+    commitment: Commitment,
+    *,
+    reason: str,
+    expected_version: int | None = None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Ӯҳдадориро бекор мекунад — манбаъ умуман амалӣ нашуд.
+
+    Фарқ аз ``release``: озодкунӣ маънои «ваъда иҷро шуд ва ба хароҷот
+    гузашт» дорад, бекоркунӣ — «ваъда умуман набуд». Ҳарду ӯҳдадории кушодаро
+    сифр мекунанд, вале дар ҳисобот ду сатри гуногунанд.
+    """
+    if not reason.strip():
+        raise err.ValidationError(
+            "Барои бекор кардани ӯҳдадорӣ сабаб ҳатмист.", details={"field": "reason"}
+        )
+    with transaction.atomic():
+        locked = _locked(commitment, expected_version=expected_version)
+        if locked.status == _STATUS.CANCELLED:
+            return locked  # идемпотентӣ
+        old = {"status": locked.status}
+        locked.status = _STATUS.CANCELLED
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+
+    _audit(
+        "cancelled",
+        locked,
+        actor=actor,
+        membership=membership,
+        old=old,
+        new={"status": _STATUS.CANCELLED},
+        reason=reason,
+        severity="warning",
+        request=request,
+    )
+    return locked
+
+
+# =============================================================================
+# Ҳамгироӣ бо Phase 6 — фармоиши харид
+# =============================================================================
+def find_covering_contract_commitment(order: PurchaseOrder) -> Commitment | None:
+    """Ӯҳдадории шартномае, ки ин PO-ро аллакай ПӮШОНИДААСТ (ё ``None``).
+
+    *** ЧАРО ИН САНҶИШ ҲАСТ — ҲИСОБИ ДУКАРАТА ***
+
+    Вақте лоиҳа бо таъминкунанда шартномаи молиявӣ дорад ва он тасдиқ шудааст,
+    маблағи пурраи шартнома АЛЛАКАЙ ҳамчун ӯҳдадории лоиҳа сабт шудааст. PO-и
+    минбаъда танҳо як «кашидан» аз ҳамон шартнома аст, на ваъдаи НАВ. Агар мо
+    барои он ӯҳдадории дуюм месохтем, буҷети лоиҳа ҳамон пулро ДУ БОР захира
+    мекард ва «боқимондаи буҷет» бардурӯғ манфӣ мешуд.
+
+    Мувофиқат аз рӯи (лоиҳа + таъминкунанда) меравад: PO-и Phase 6 ба
+    ``ProjectContract`` FK надорад ва илова кардани он тағйири модели таъминот
+    мебуд, ки доираи ин мавҷ нест. Шартнома бояд ЗИНДА бошад
+    (``LIVE_CONTRACT_STATUSES``) ва ӯҳдадории худаш дошта бошад — вагарна ҳеҷ
+    чиз пӯшонида нашудааст.
+    """
+    project_id = getattr(order, "project_id", None)
+    supplier_id = getattr(order, "supplier_id", None)
+    if project_id is None or supplier_id is None:
+        return None
+    contract_ids = list(
+        ProjectContract.objects.for_company_id(order.company_id)
+        .filter(
+            project_id=project_id,
+            counterparty_supplier_id=supplier_id,
+            status__in=LIVE_CONTRACT_STATUSES,
+        )
+        .values_list("pk", flat=True)
+    )
+    if not contract_ids:
+        return None
+    return (
+        Commitment.objects.for_company_id(order.company_id)
+        .filter(source_type=_SOURCE.CONTRACT, source_id__in=contract_ids)
+        .exclude(status=_STATUS.CANCELLED)
+        .first()
+    )
+
+
+def sync_purchase_order_commitment(
+    order: PurchaseOrder,
+    *,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment | None:
+    """PO-и тасдиқшуда/содиршударо бо ledger-и ӯҳдадорӣ ҳамоҳанг мекунад.
+
+    Ин ЯГОНА нуқтаи вуруд аз ``apps/procurement`` аст (approve/issue/amend).
+    Рафтор:
+
+    - PO-и бе лоиҳа ӯҳдадорӣ намесозад: ӯҳдадорӣ ҳамеша ба буҷети ЛОИҲА зада
+      мешавад, ва хариди хоҷагии умумӣ лоиҳа надорад.
+    - Агар шартномаи зинда ин PO-ро пӯшонад — ӯҳдадории НАВ сохта намешавад
+      (ниг. ``find_covering_contract_commitment``).
+    - Сатри мавҷуда бо ``total_amount``-и ҷорӣ ҳамоҳанг карда мешавад
+      (amendment маблағро иваз мекунад) — ҳамеша ``adjust``, ҳеҷ гоҳ сатри нав.
+    """
+    project = getattr(order, "project", None)
+    if project is None:
+        return None
+
+    existing = for_source(order.company, source_type=_SOURCE.PURCHASE_ORDER, source_id=order.pk)
+    if existing is None:
+        if find_covering_contract_commitment(order) is not None:
+            return None
+        return create_for_source(
+            order.company,
+            project=project,
+            source_type=_SOURCE.PURCHASE_ORDER,
+            source_id=order.pk,
+            amount=order.total_amount,
+            currency=order.currency,
+            actor=actor,
+            membership=membership,
+            request=request,
+        )
+
+    if to_money(order.total_amount) == existing.current_amount:
+        return existing
+    return adjust_amount(
+        existing,
+        new_amount=order.total_amount,
+        reason=f"purchase_order:{order.number}",
+        actor=actor,
+        membership=membership,
+        request=request,
+    )
+
+
+def release_purchase_order_commitment(
+    order: PurchaseOrder,
+    *,
+    reason: str,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment | None:
+    """Бекоркунии PO -> озодкунии ПУРРАи ӯҳдадории он.
+
+    ``release`` интихоб шуд, на ``cancel``: барои ҳисоботи буҷет муҳим аст, ки
+    сатр бо таърихи худ монад ва «чӣ қадар ваъда дода будем» дидашаванда
+    бошад; бекоркунии сатр ин рақамро аз ҳисобот мебурд.
+    """
+    commitment = for_source(order.company, source_type=_SOURCE.PURCHASE_ORDER, source_id=order.pk)
+    if commitment is None:
+        return None
+    return release_remaining(
+        commitment,
+        reason=reason or f"purchase_order_cancelled:{order.number}",
+        actor=actor,
+        membership=membership,
+        request=request,
+    )

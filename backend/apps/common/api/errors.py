@@ -282,6 +282,70 @@ class ErrorCode:
     #: Объекти анбор ба tenant-и дигар тааллуқ дорад.
     WAREHOUSE_WRONG_TENANT = "warehouse_wrong_tenant"
 
+    # --- Phase 7: молияи лоиҳа -----------------------------------------------
+    #: Объекти молиявӣ ба tenant-и дигар тааллуқ дорад.
+    FINANCE_WRONG_TENANT = "finance_wrong_tenant"
+    #: Коди хароҷот ёфт нашуд.
+    COST_CODE_NOT_FOUND = "cost_code_not_found"
+    #: Дарахти кодҳои хароҷот давра месозад.
+    COST_CODE_CYCLE = "cost_code_cycle"
+    #: Буҷет ёфт нашуд.
+    BUDGET_NOT_FOUND = "budget_not_found"
+    #: Буҷети тасдиқшуда таҳрир намешавад — версияи нав созед.
+    BUDGET_ALREADY_APPROVED = "budget_already_approved"
+    #: Бархӯрди версияи буҷет (ду версияи фаъол).
+    BUDGET_VERSION_CONFLICT = "budget_version_conflict"
+    #: Ҷамъи буҷет бо сатрҳо мувофиқ нест.
+    BUDGET_TOTAL_INVALID = "budget_total_invalid"
+    #: Амал буҷети тасдиқшударо талаб мекунад.
+    BUDGET_APPROVAL_REQUIRED = "budget_approval_required"
+    #: Смета ёфт нашуд.
+    ESTIMATE_NOT_FOUND = "estimate_not_found"
+    #: Версияи смета нодуруст ё кӯҳна аст.
+    ESTIMATE_VERSION_INVALID = "estimate_version_invalid"
+    #: Шартнома ёфт нашуд.
+    CONTRACT_NOT_FOUND = "contract_not_found"
+    #: Маблағи шартнома нодуруст аст.
+    CONTRACT_VALUE_INVALID = "contract_value_invalid"
+    #: Ҳадди шартнома аз ҳад гузашт.
+    CONTRACT_LIMIT_EXCEEDED = "contract_limit_exceeded"
+    #: Барои ин манбаъ ӯҳдадорӣ аллакай мавҷуд аст.
+    COMMITMENT_DUPLICATE = "commitment_duplicate"
+    #: Ӯҳдадорӣ нодуруст (манбаи ношинос ё ҳолати нодуруст).
+    COMMITMENT_INVALID = "commitment_invalid"
+    #: Ҳисобнома ёфт нашуд.
+    INVOICE_NOT_FOUND = "invoice_not_found"
+    #: Ҳисобнома бо ҳамин рақами таъминкунанда аллакай ҳаст.
+    INVOICE_DUPLICATE = "invoice_duplicate"
+    #: Ҷамъи ҳисобнома бо сатрҳо мувофиқ нест.
+    INVOICE_TOTAL_INVALID = "invoice_total_invalid"
+    #: Ҳисобнома аз миқдор/нархи фармоиш зиёд аст.
+    INVOICE_OVER_PO = "invoice_over_po"
+    #: Мутобиқати сеҷониба (PO/GRN/Invoice) ноком шуд.
+    INVOICE_MATCH_FAILED = "invoice_match_failed"
+    #: Ҳисобнома аллакай пурра пардохт шудааст.
+    INVOICE_ALREADY_PAID = "invoice_already_paid"
+    #: Пардохт нодуруст аст.
+    PAYMENT_INVALID = "payment_invalid"
+    #: Пардохт аз қарзи боқимонда зиёд аст.
+    PAYMENT_EXCEEDS_OUTSTANDING = "payment_exceeds_outstanding"
+    #: Пардохт аллакай бекор карда шудааст.
+    PAYMENT_ALREADY_REVERSED = "payment_already_reversed"
+    #: Тақсими хароҷот нодуруст (ҷамъ ба манбаъ баробар нест).
+    COST_ALLOCATION_INVALID = "cost_allocation_invalid"
+    #: Хатари ҳисоби дукарата — ҳамон манбаъ ду бор ба хароҷот меравад.
+    COST_DOUBLE_COUNT = "cost_double_count"
+    #: Интиқоли хароҷот нодуруст аст.
+    COST_TRANSFER_INVALID = "cost_transfer_invalid"
+    #: Пешбинӣ нодуруст (усул ё қимати номумкин).
+    FORECAST_INVALID = "forecast_invalid"
+    #: Фармоиши тағйирот ёфт нашуд.
+    CHANGE_ORDER_NOT_FOUND = "change_order_not_found"
+    #: Фармоиши тағйирот аллакай татбиқ шудааст.
+    CHANGE_ORDER_ALREADY_APPLIED = "change_order_already_applied"
+    #: Давраи молиявӣ баста аст — тағйирот дар давраи нав сабт шавад.
+    FINANCE_PERIOD_LOCKED = "finance_period_locked"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -343,6 +407,38 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.EQUIPMENT_MAINTENANCE_DUE: 422,
     ErrorCode.PROCUREMENT_WRONG_TENANT: 404,
     ErrorCode.WAREHOUSE_WRONG_TENANT: 404,
+    # --- Phase 7 ---
+    ErrorCode.FINANCE_WRONG_TENANT: 404,
+    ErrorCode.COST_CODE_NOT_FOUND: 404,
+    ErrorCode.COST_CODE_CYCLE: 422,
+    ErrorCode.BUDGET_NOT_FOUND: 404,
+    ErrorCode.BUDGET_ALREADY_APPROVED: 422,
+    ErrorCode.BUDGET_VERSION_CONFLICT: 409,
+    ErrorCode.BUDGET_TOTAL_INVALID: 422,
+    ErrorCode.BUDGET_APPROVAL_REQUIRED: 422,
+    ErrorCode.ESTIMATE_NOT_FOUND: 404,
+    ErrorCode.ESTIMATE_VERSION_INVALID: 422,
+    ErrorCode.CONTRACT_NOT_FOUND: 404,
+    ErrorCode.CONTRACT_VALUE_INVALID: 422,
+    ErrorCode.CONTRACT_LIMIT_EXCEEDED: 422,
+    ErrorCode.COMMITMENT_DUPLICATE: 409,
+    ErrorCode.COMMITMENT_INVALID: 422,
+    ErrorCode.INVOICE_NOT_FOUND: 404,
+    ErrorCode.INVOICE_DUPLICATE: 409,
+    ErrorCode.INVOICE_TOTAL_INVALID: 422,
+    ErrorCode.INVOICE_OVER_PO: 422,
+    ErrorCode.INVOICE_MATCH_FAILED: 422,
+    ErrorCode.INVOICE_ALREADY_PAID: 422,
+    ErrorCode.PAYMENT_INVALID: 422,
+    ErrorCode.PAYMENT_EXCEEDS_OUTSTANDING: 422,
+    ErrorCode.PAYMENT_ALREADY_REVERSED: 422,
+    ErrorCode.COST_ALLOCATION_INVALID: 422,
+    ErrorCode.COST_DOUBLE_COUNT: 422,
+    ErrorCode.COST_TRANSFER_INVALID: 422,
+    ErrorCode.FORECAST_INVALID: 422,
+    ErrorCode.CHANGE_ORDER_NOT_FOUND: 404,
+    ErrorCode.CHANGE_ORDER_ALREADY_APPLIED: 409,
+    ErrorCode.FINANCE_PERIOD_LOCKED: 422,
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.PARSE_ERROR: 400,
     ErrorCode.AUTHENTICATION_REQUIRED: 401,

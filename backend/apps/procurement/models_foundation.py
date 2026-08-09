@@ -43,6 +43,18 @@ class DocumentType(models.TextChoices):
     MATERIAL_ISSUE = "ISS", "Material issue"
     STOCK_TRANSFER = "TRF", "Stock transfer"
     STOCK_ADJUSTMENT = "ADJ", "Stock adjustment"
+    # --- Phase 7 (молия) ---
+    # 【ЧАРО ИН ҶО, НА ДАР `apps/finance`】`NumberSequence` ва муҳаррики тасдиқ
+    # generic-анд ва як реестри навъи ҳуҷҷат доранд. Сохтани реестри дуюм дар
+    # молия ду манбаи ҳақиқат медод ва рақами `BUD-2026-000001` метавонист бо
+    # рақами дигар бархӯрад. Бинобар ин навъҳои молиявӣ ҳамин ҷо илова
+    # мешаванд, вале моделҳояшон дар `apps/finance` мемонанд.
+    BUDGET = "BUD", "Project budget"
+    ESTIMATE = "EST", "Estimate / BOQ"
+    PROJECT_CONTRACT = "CON", "Project contract"
+    VENDOR_INVOICE = "INV", "Vendor invoice"
+    PAYMENT = "PAY", "Payment record"
+    CHANGE_ORDER = "CO", "Change order"
 
 
 class ApprovalDocumentType(models.TextChoices):
@@ -62,6 +74,13 @@ class ApprovalDocumentType(models.TextChoices):
     STOCK_TRANSFER = "TRF", "Stock transfer"
     STOCK_ADJUSTMENT = "ADJ", "Stock adjustment"
     SUPPLIER = "SUPPLIER", "Supplier"
+    # --- Phase 7 (молия) — оина ба `DocumentType` ---
+    BUDGET = "BUD", "Project budget"
+    ESTIMATE = "EST", "Estimate / BOQ"
+    PROJECT_CONTRACT = "CON", "Project contract"
+    VENDOR_INVOICE = "INV", "Vendor invoice"
+    PAYMENT = "PAY", "Payment record"
+    CHANGE_ORDER = "CO", "Change order"
 
 
 class ProcurementSettings(InventoryModel):
