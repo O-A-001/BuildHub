@@ -145,8 +145,25 @@ class BudgetLineNestedSerializer(serializers.Serializer):
 
 
 class ProjectBudgetSerializer(serializers.ModelSerializer):
+    """Намоиши буҷет.
+
+    *** ЧАРО СЕ РАҚАМИ «ҶАМЪ» (Phase 7.8) ***
+
+    ``total_budget`` плани АСЛӢ аст (ҷамъи сатрҳо) ва фармоиши тағйирот ба он
+    ҳеҷ гоҳ даст намезанад; ``approved_changes_total`` ҷамъи CO-ҳои
+    ТАТБИҚШУДА; ``current_total`` = аслӣ + тағйирот. Ҳар се ошкоро дида
+    мешаванд — вагарна корбар як рақамро мебинад ва намедонад, ки он «план»
+    аст ё «план + тағйирот».
+    """
+
     lines = BudgetLineSerializer(many=True, read_only=True)
     grand_total = serializers.DecimalField(
+        max_digits=16, decimal_places=2, read_only=True, coerce_to_string=True
+    )
+    original_total = serializers.DecimalField(
+        max_digits=16, decimal_places=2, read_only=True, coerce_to_string=True
+    )
+    current_total = serializers.DecimalField(
         max_digits=16, decimal_places=2, read_only=True, coerce_to_string=True
     )
 
@@ -163,6 +180,9 @@ class ProjectBudgetSerializer(serializers.ModelSerializer):
             "total_budget",
             "contingency",
             "grand_total",
+            "approved_changes_total",
+            "original_total",
+            "current_total",
             "approved_at",
             "approved_by",
             "superseded_by",

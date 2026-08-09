@@ -98,6 +98,21 @@ class ProjectBudget(InventoryModel):
     #: нигоҳ дошта мешавад, зеро «плани кор» ва «захираи хатар» ду рақами
     #: гуногуни идоракунианд ва омехтани онҳо тафовутро пинҳон мекард.
     contingency = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    #: *** Phase 7.8 *** Ҷамъи ``cost_impact``-и фармоишҳои тағйироти
+    #: ТАТБИҚШУДА. Метавонад МАНФӢ бошад (камкунии ҳаҷм).
+    #:
+    #: 【ЧАРО МАЙДОНИ АЛОҲИДА, НА САТРИ НАВИ БУҶЕТ】 сатри нав дар ``lines``
+    #: ба ``recalc_totals`` мерафт ва ``total_budget``-ро мебардошт — яъне
+    #: «плани аслӣ» бесадо иваз мешуд ва саволи «буҷети аввал чӣ буд» дигар
+    #: ҷавоб надошт. Бо ин сутун ``total_budget`` даст нахӯрда мемонад ва
+    #: ``current_total = total_budget + approved_changes_total`` мешавад:
+    #: ҳарду рақам дар API дида мешаванд ва ҳеҷ гоҳ омехта намешаванд.
+    #:
+    #: Танҳо ``services_change_order.apply`` инро менависад — ҳеҷ serializer
+    #: ва ҳеҷ ҷои дигар.
+    approved_changes_total = models.DecimalField(
+        max_digits=16, decimal_places=2, default=Decimal("0.00")
+    )
 
     approved_at = models.DateTimeField(null=True, blank=True)
     approved_by = models.ForeignKey(
@@ -168,6 +183,21 @@ class ProjectBudget(InventoryModel):
     def grand_total(self) -> Decimal:
         """План + захира. Ҳисоби соф — дар база сутун надорад."""
         return (self.total_budget or Decimal("0.00")) + (self.contingency or Decimal("0.00"))
+
+    @property
+    def original_total(self) -> Decimal:
+        """Буҷети АСЛӢ — ҷамъи сатрҳо, ки фармоиши тағйирот ба он даст намезанад.
+
+        Номи ошкоро қасдан: ``total_budget`` дар API метавонист ҳамчун «буҷети
+        ҷорӣ» фаҳмида шавад. Пас аз 7.8 ду рақам ҳаст ва ҳар кадом номи худро
+        дорад — ``original_total`` ва ``current_total``.
+        """
+        return self.total_budget or Decimal("0.00")
+
+    @property
+    def current_total(self) -> Decimal:
+        """Буҷети ҶОРӢ = аслӣ + ҷамъи фармоишҳои тағйироти татбиқшуда."""
+        return self.original_total + (self.approved_changes_total or Decimal("0.00"))
 
 
 class BudgetLine(InventoryModel):

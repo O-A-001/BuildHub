@@ -122,7 +122,20 @@ def reject_client_totals(payload: Any) -> None:
     """
     if not isinstance(payload, dict):
         return
-    offending = [key for key in ("total_budget", "contingency", "grand_total") if key in payload]
+    # Phase 7.8: ``approved_changes_total``/``current_total`` низ ҳамон қоида
+    # доранд — онҳоро ТАНҲО ``services_change_order.apply`` менависад.
+    offending = [
+        key
+        for key in (
+            "total_budget",
+            "contingency",
+            "grand_total",
+            "approved_changes_total",
+            "original_total",
+            "current_total",
+        )
+        if key in payload
+    ]
     if offending:
         raise err.BudgetTotalInvalid(
             "Ҷамъи буҷет танҳо дар сервер ҳисоб мешавад.",
@@ -587,6 +600,11 @@ def build_snapshot_payload(budget: ProjectBudget) -> dict[str, Any]:
         "total_budget": str(budget.total_budget),
         "contingency": str(budget.contingency),
         "grand_total": str(budget.grand_total),
+        # Phase 7.8: дар лаҳзаи тасдиқ ин одатан сифр аст, вале snapshot бояд
+        # ҲАМАИ рақамҳои сарлавҳаро дошта бошад — вагарна нусхаи таърихӣ
+        # нопурра мешуд ва «буҷети ҷорӣ дар он рӯз» аз он барқарор намешуд.
+        "approved_changes_total": str(budget.approved_changes_total),
+        "current_total": str(budget.current_total),
         "lines": [
             {
                 "line_id": str(line.pk),

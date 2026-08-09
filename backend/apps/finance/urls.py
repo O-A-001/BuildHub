@@ -17,12 +17,22 @@ from apps.finance.views_budget import (
     BudgetLineViewSet,
     ProjectBudgetViewSet,
 )
+from apps.finance.views_change_order import (
+    ChangeOrderImpactViewSet,
+    ChangeOrderLineViewSet,
+    ChangeOrderViewSet,
+)
 from apps.finance.views_contract import (
     CommitmentViewSet,
     ContractMilestoneViewSet,
     ContractRevisionViewSet,
     ProjectContractLineViewSet,
     ProjectContractViewSet,
+)
+from apps.finance.views_cost import (
+    CostAllocationViewSet,
+    CostTransferViewSet,
+    ProjectCostTransactionViewSet,
 )
 from apps.finance.views_estimate import (
     EstimateItemViewSet,
@@ -35,6 +45,12 @@ from apps.finance.views_foundation import (
     CostCodeViewSet,
     FinanceSettingsViewSet,
     FinancialPeriodViewSet,
+)
+from apps.finance.views_invoice import (
+    PaymentAllocationViewSet,
+    PaymentRecordViewSet,
+    VendorInvoiceLineViewSet,
+    VendorInvoiceViewSet,
 )
 
 router = DefaultRouter()
@@ -65,6 +81,34 @@ router.register(
     r"contract-milestones", ContractMilestoneViewSet, basename="finance-contract-milestones"
 )
 router.register(r"commitments", CommitmentViewSet, basename="finance-commitments")
+
+# --- W5 (7.5): ҳисобнома, мутобиқати сеҷониба ва пардохт ---
+# Тақсим (``payment-allocations``) реестри ҶУДО ва ТАНҲО-ХОНДАН аст: сатри он
+# фақат аз худи пардохт таваллуд мешавад — ниг. ``PaymentAllocationViewSet``.
+router.register(r"invoices", VendorInvoiceViewSet, basename="finance-invoices")
+router.register(r"invoice-lines", VendorInvoiceLineViewSet, basename="finance-invoice-lines")
+router.register(r"payments", PaymentRecordViewSet, basename="finance-payments")
+router.register(
+    r"payment-allocations", PaymentAllocationViewSet, basename="finance-payment-allocations"
+)
+
+# --- W6 (7.6): хароҷоти воқеӣ, тақсим ва интиқол ---
+# Се ченаки ҶУДО (accrual/actual/cash) дар ЯК реестр зиндагӣ мекунанд ва бо
+# филтри ``?basis=`` ҷудо мешаванд — ниг. ``models_cost``.
+router.register(
+    r"cost-transactions", ProjectCostTransactionViewSet, basename="finance-cost-transactions"
+)
+router.register(r"cost-allocations", CostAllocationViewSet, basename="finance-cost-allocations")
+router.register(r"cost-transfers", CostTransferViewSet, basename="finance-cost-transfers")
+
+# --- W8 (7.8): фармоиши тағйирот ва ислоҳи буҷет ---
+router.register(r"change-orders", ChangeOrderViewSet, basename="finance-change-orders")
+router.register(
+    r"change-order-lines", ChangeOrderLineViewSet, basename="finance-change-order-lines"
+)
+router.register(
+    r"change-order-impacts", ChangeOrderImpactViewSet, basename="finance-change-order-impacts"
+)
 
 urlpatterns = [
     *router.urls,
