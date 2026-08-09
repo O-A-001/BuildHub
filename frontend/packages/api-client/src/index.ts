@@ -70,6 +70,9 @@ import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
 import { createUnitPublicApi, type UnitPublicApi } from "./unit-public";
 import { createPublicContentApi, type PublicContentApi } from "./public-content";
 import { createConstructionApi, type ConstructionApi } from "./construction";
+import { createProcurementApi, type ProcurementApi } from "./procurement";
+import { createWarehouseApi, type WarehouseApi } from "./warehouse";
+import { createEquipmentApi, type EquipmentApi } from "./equipment";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -164,6 +167,15 @@ export class ApiClient {
    */
   readonly construction: ConstructionApi;
 
+  /**
+   * Phase 6 — таъминот, анбор ва таҷҳизот (`./procurement/`, `./warehouse/`,
+   * `./equipment/`). Ҳамон қарордоди construction: ҳар mutation
+   * `expected_version`-ро typed-ҳатмӣ мегирад ва DELETE бо бадан меравад.
+   */
+  readonly procurement: ProcurementApi;
+  readonly warehouse: WarehouseApi;
+  readonly equipment: EquipmentApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -189,6 +201,30 @@ export class ApiClient {
       withVersion: (b, v) => this.withVersion(b, v),
     });
     this.construction = createConstructionApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.procurement = createProcurementApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.warehouse = createWarehouseApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.equipment = createEquipmentApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
@@ -853,3 +889,6 @@ export * from "./public-site";
 export * from "./unit-public";
 export * from "./public-content";
 export * from "./construction";
+export * from "./procurement";
+export * from "./warehouse";
+export * from "./equipment";

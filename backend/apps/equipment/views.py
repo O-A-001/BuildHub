@@ -1,0 +1,513 @@
+"""API-и модули таҷҳизот (Phase 6.8).
+
+Се қоидаи ҳатмии viewset-ҳо ҳамон қоидаҳои `warehouse.views_*` мебошанд:
+ҳар action калиди худро дар ``required_permissions`` дорад (``default`` —
+коди «ҳеҷ кас надорад»), ҳар mutation бо ``expected_version`` зери қулф
+меравад, DELETE = soft-delete бо version.
+
+*** ЧАРО ИҶОЗАТҲО АЗ `warehouse.*` ҲАСТАНД ***
+
+Реестри permissions файли муштараки ҳамаи мавҷҳост — коди нави `equipment.*`
+он ҷо илова намешавад (қарори W3). Таҷҳизот амалан дороии анбор аст:
+дидан — `warehouse.view`, идора — `warehouse.manage`, додан ба лоиҳа
+(assignment) — ҳамон `warehouse.issue`, ки мавод медиҳад.
+"""
+
+from __future__ import annotations
+
+from django.db import transaction
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, viewsets
+from rest_framework import status as http_status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
+from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import AuditContextMixin
+from apps.common.permissions_drf import HasPermission
+
+from . import services_equipment
+from .models_equipment import (
+    Equipment,
+    EquipmentAssignment,
+    EquipmentCategory,
+    EquipmentDocument,
+    EquipmentDowntime,
+    EquipmentMaintenancePlan,
+    EquipmentMaintenanceRecord,
+    EquipmentUsageLog,
+)
+from .serializers import (
+    ActionSerializer,
+    DowntimeResolveSerializer,
+    EquipmentAssignmentSerializer,
+    EquipmentAssignSerializer,
+    EquipmentCategorySerializer,
+    EquipmentDocumentSerializer,
+    EquipmentDowntimeSerializer,
+    EquipmentMaintenancePlanSerializer,
+    EquipmentMaintenanceRecordSerializer,
+    EquipmentReturnSerializer,
+    EquipmentSerializer,
+    EquipmentStartMaintenanceSerializer,
+    EquipmentUsageLogSerializer,
+    MaintenanceCompleteSerializer,
+    MaintenanceScheduleSerializer,
+)
+
+VIEW_PERMISSION = "warehouse.view"
+MANAGE_PERMISSION = "warehouse.manage"
+ISSUE_PERMISSION = "warehouse.issue"
+
+#: Коди «ҳеҷ кас надорад» — action-и фаромӯшшуда пӯшида мемонад.
+_PERMISSION_DENY_ALL = "warehouse.__unmapped_action__"
+
+_CRUD_PERMISSIONS: dict[str, str] = {
+    "list": VIEW_PERMISSION,
+    "retrieve": VIEW_PERMISSION,
+    "create": MANAGE_PERMISSION,
+    "update": MANAGE_PERMISSION,
+    "partial_update": MANAGE_PERMISSION,
+    "destroy": MANAGE_PERMISSION,
+    "default": _PERMISSION_DENY_ALL,
+}
+
+
+class _EquipmentCrudViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+    """CRUD-и умумӣ: tenant-scope, version-lock, audit, soft-delete."""
+
+    permission_classes = [HasPermission]
+    required_permissions = _CRUD_PERMISSIONS
+    # PUT нест — қарордоди лоиҳа PATCH-и қисмист.
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def check_destroy_allowed(self, instance) -> None:
+        """Hook — синфи мушаххас истифодаи сатрро месанҷад (пешфарз: озод)."""
+
+    def destroy(self, request, *args, **kwargs):
+        expected = self.get_expected_version()
+        with transaction.atomic():
+            instance = self.locked_instance(expected_version=expected)
+            self.check_destroy_allowed(instance)
+            instance.soft_delete(by=request.user)
+            self._record("deleted", instance, severity="notice")
+        return Response(status=http_status.HTTP_204_NO_CONTENT)
+
+
+class _ReadOnlyViewSet(
+    AuditContextMixin,
+    InventoryViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    permission_classes = [HasPermission]
+    # «default» ин ҷо ҚАСДАН view аст, на deny-all: viewset сирф хониш аст
+    # (http_method_names танҳо GET) ва deny-all методи нораворо ба 403
+    # мебурд, дар ҳоле ки ҷавоби дуруст 405 аст — «чунин амал вуҷуд надорад»
+    # (ҳамон қарори StockItemViewSet-и warehouse).
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "default": VIEW_PERMISSION,
+    }
+    http_method_names = ["get", "head", "options"]
+
+
+# =============================================================================
+# Категория
+# =============================================================================
+class EquipmentCategoryViewSet(_EquipmentCrudViewSet):
+    queryset = EquipmentCategory.objects.all()
+    serializer_class = EquipmentCategorySerializer
+    audit_entity = "equipment_category"
+    filterset_fields: list[str] = []
+    search_fields = ["code", "name"]
+    ordering_fields = ["code", "name", "created_at"]
+    ordering = ["code"]
+
+    def check_destroy_allowed(self, instance: EquipmentCategory) -> None:
+        if instance.equipment.exists():
+            raise err.Conflict(
+                "Категорияи дорои таҷҳизот ҳазф намешавад.",
+                details={"category": str(instance.pk)},
+            )
+
+
+# =============================================================================
+# Таҷҳизот + actions
+# =============================================================================
+class EquipmentViewSet(_EquipmentCrudViewSet):
+    queryset = Equipment.objects.select_related("category", "warehouse", "current_project").all()
+    serializer_class = EquipmentSerializer
+    audit_entity = services_equipment.ENTITY_EQUIPMENT
+    filterset_fields = ["status", "category", "ownership", "warehouse", "current_project"]
+    search_fields = ["code", "name", "manufacturer", "model_name", "serial_number"]
+    ordering_fields = ["code", "name", "status", "created_at"]
+    ordering = ["code"]
+    required_permissions = {
+        **_CRUD_PERMISSIONS,
+        "assign": ISSUE_PERMISSION,
+        "return_equipment": ISSUE_PERMISSION,
+        "start_maintenance": MANAGE_PERMISSION,
+    }
+
+    def check_destroy_allowed(self, instance: Equipment) -> None:
+        if EquipmentAssignment.objects.filter(
+            equipment=instance, status=EquipmentAssignment.Status.ACTIVE
+        ).exists():
+            raise err.Conflict(
+                "Таҷҳизоти дорои таъини фаъол ҳазф намешавад.",
+                details={"equipment": str(instance.pk)},
+            )
+
+    @extend_schema(
+        tags=["equipment"],
+        request=EquipmentAssignSerializer,
+        responses=EquipmentAssignmentSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    @idempotent("equipment_assign", required=False)
+    def assign(self, request, pk=None):
+        payload = EquipmentAssignSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        payload.is_valid(raise_exception=True)
+        data = dict(payload.validated_data)
+        equipment = self.get_object()
+        assignment = services_equipment.assign(
+            equipment,
+            actor=request.user,
+            expected_version=data["expected_version"],
+            project=data["project"],
+            responsible=data["responsible"],
+            task=data.get("task"),
+            started_at=data.get("started_at"),
+            expected_return_at=data.get("expected_return_at"),
+            condition_out=data.get("condition_out", ""),
+            request=request,
+        )
+        return Response(
+            EquipmentAssignmentSerializer(assignment, context=self.get_serializer_context()).data,
+            status=http_status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(
+        tags=["equipment"],
+        request=EquipmentReturnSerializer,
+        responses=EquipmentAssignmentSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="return")
+    @idempotent("equipment_return", required=False)
+    def return_equipment(self, request, pk=None):
+        payload = EquipmentReturnSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        equipment = self.get_object()
+        assignment = services_equipment.return_equipment(
+            equipment,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            condition_in=payload.validated_data.get("condition_in", ""),
+            returned_at=payload.validated_data.get("returned_at"),
+            request=request,
+        )
+        return Response(
+            EquipmentAssignmentSerializer(assignment, context=self.get_serializer_context()).data
+        )
+
+    @extend_schema(
+        tags=["equipment"],
+        request=EquipmentStartMaintenanceSerializer,
+        responses=EquipmentMaintenanceRecordSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="start-maintenance")
+    def start_maintenance(self, request, pk=None):
+        payload = EquipmentStartMaintenanceSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        payload.is_valid(raise_exception=True)
+        equipment = self.get_object()
+        record = services_equipment.start_maintenance(
+            equipment,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            kind=payload.validated_data["kind"],
+            plan=payload.validated_data.get("plan"),
+            notes=payload.validated_data.get("notes", ""),
+            request=request,
+        )
+        return Response(
+            EquipmentMaintenanceRecordSerializer(
+                record, context=self.get_serializer_context()
+            ).data,
+            status=http_status.HTTP_201_CREATED,
+        )
+
+
+# =============================================================================
+# Таъинҳо — танҳо хониш (сохтан аз тариқи assign)
+# =============================================================================
+class EquipmentAssignmentViewSet(_ReadOnlyViewSet):
+    """Таъин танҳо аз `/equipment/{id}/assign/` пайдо мешавад — ин ҷо хониш."""
+
+    queryset = EquipmentAssignment.objects.select_related(
+        "equipment", "project", "task", "responsible"
+    ).all()
+    serializer_class = EquipmentAssignmentSerializer
+    audit_entity = services_equipment.ENTITY_ASSIGNMENT
+    filterset_fields = ["equipment", "project", "task", "responsible", "status"]
+    ordering_fields = ["started_at", "returned_at", "created_at"]
+    ordering = ["-started_at"]
+
+
+# =============================================================================
+# Сабти истифода
+# =============================================================================
+class EquipmentUsageLogViewSet(
+    AuditContextMixin,
+    InventoryViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Изи append-only: сохтан ҳаст, таҳрир/ҳазф нест (ҳамон қоидаи ledger)."""
+
+    queryset = EquipmentUsageLog.objects.select_related("equipment", "project", "task").all()
+    serializer_class = EquipmentUsageLogSerializer
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "create": ISSUE_PERMISSION,
+        "default": _PERMISSION_DENY_ALL,
+    }
+    http_method_names = ["get", "post", "head", "options"]
+    filterset_fields = ["equipment", "project", "task", "date"]
+    ordering_fields = ["date", "created_at"]
+    ordering = ["-date", "-created_at"]
+    audit_entity = services_equipment.ENTITY_USAGE_LOG
+
+    @extend_schema(
+        tags=["equipment"],
+        request=EquipmentUsageLogSerializer,
+        responses=EquipmentUsageLogSerializer,
+    )
+    @idempotent("equipment_usage_log_create", required=False)
+    def create(self, request, *args, **kwargs):
+        write = self.get_serializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        data = dict(write.validated_data)
+        usage = services_equipment.log_usage(
+            data["equipment"],
+            actor=request.user,
+            date=data["date"],
+            hours=data.get("hours"),
+            meter_reading=data.get("meter_reading"),
+            operator_label=data.get("operator_label", ""),
+            project=data.get("project"),
+            task=data.get("task"),
+            notes=data.get("notes", ""),
+            request=request,
+        )
+        return Response(self._render(usage), status=http_status.HTTP_201_CREATED)
+
+
+# =============================================================================
+# Нақшаҳои хизматрасонӣ — CRUD
+# =============================================================================
+class EquipmentMaintenancePlanViewSet(_EquipmentCrudViewSet):
+    queryset = EquipmentMaintenancePlan.objects.select_related("equipment").all()
+    serializer_class = EquipmentMaintenancePlanSerializer
+    audit_entity = "equipment_maintenance_plan"
+    filterset_fields = ["equipment", "kind", "is_active"]
+    ordering_fields = ["next_due_at", "created_at"]
+    ordering = ["created_at"]
+
+
+# =============================================================================
+# Сабтҳои хизматрасонӣ + lifecycle
+# =============================================================================
+class EquipmentMaintenanceRecordViewSet(
+    AuditContextMixin,
+    InventoryViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = EquipmentMaintenanceRecord.objects.select_related("equipment", "plan").all()
+    serializer_class = EquipmentMaintenanceRecordSerializer
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "create": MANAGE_PERMISSION,
+        "schedule": MANAGE_PERMISSION,
+        "start": MANAGE_PERMISSION,
+        "complete": MANAGE_PERMISSION,
+        "cancel": MANAGE_PERMISSION,
+        "default": _PERMISSION_DENY_ALL,
+    }
+    http_method_names = ["get", "post", "head", "options"]
+    filterset_fields = ["equipment", "plan", "kind", "status"]
+    ordering_fields = ["scheduled_at", "completed_at", "created_at"]
+    ordering = ["-created_at"]
+    audit_entity = services_equipment.ENTITY_MAINTENANCE_RECORD
+
+    @extend_schema(
+        tags=["equipment"],
+        request=ActionSerializer,
+        responses=EquipmentMaintenanceRecordSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def schedule(self, request, pk=None):
+        payload = MaintenanceScheduleSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        record = self.get_object()
+        result = services_equipment.schedule_maintenance(
+            record,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            scheduled_at=payload.validated_data["scheduled_at"],
+            request=request,
+        )
+        return Response(self._render(result))
+
+    @extend_schema(
+        tags=["equipment"],
+        request=ActionSerializer,
+        responses=EquipmentMaintenanceRecordSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def start(self, request, pk=None):
+        payload = ActionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        record = self.get_object()
+        result = services_equipment.start_maintenance_record(
+            record,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            request=request,
+        )
+        return Response(self._render(result))
+
+    @extend_schema(
+        tags=["equipment"],
+        request=ActionSerializer,
+        responses=EquipmentMaintenanceRecordSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    @idempotent("equipment_maintenance_complete", required=False)
+    def complete(self, request, pk=None):
+        payload = MaintenanceCompleteSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        record = self.get_object()
+        result = services_equipment.complete_maintenance(
+            record,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            cost=payload.validated_data.get("cost"),
+            performed_by=payload.validated_data.get("performed_by", ""),
+            notes=payload.validated_data.get("notes", ""),
+            request=request,
+        )
+        return Response(self._render(result))
+
+    @extend_schema(
+        tags=["equipment"],
+        request=ActionSerializer,
+        responses=EquipmentMaintenanceRecordSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        payload = ActionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        record = self.get_object()
+        result = services_equipment.cancel_maintenance(
+            record,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            request=request,
+        )
+        return Response(self._render(result))
+
+
+# =============================================================================
+# Корношоямӣ + resolve
+# =============================================================================
+class EquipmentDowntimeViewSet(
+    AuditContextMixin,
+    InventoryViewSetMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    queryset = EquipmentDowntime.objects.select_related("equipment", "maintenance").all()
+    serializer_class = EquipmentDowntimeSerializer
+    permission_classes = [HasPermission]
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "create": MANAGE_PERMISSION,
+        "resolve": MANAGE_PERMISSION,
+        "default": _PERMISSION_DENY_ALL,
+    }
+    http_method_names = ["get", "post", "head", "options"]
+    filterset_fields = ["equipment", "severity", "status"]
+    ordering_fields = ["started_at", "ended_at", "created_at"]
+    ordering = ["-started_at"]
+    audit_entity = services_equipment.ENTITY_DOWNTIME
+
+    @extend_schema(
+        tags=["equipment"],
+        request=EquipmentDowntimeSerializer,
+        responses=EquipmentDowntimeSerializer,
+    )
+    def create(self, request, *args, **kwargs):
+        write = self.get_serializer(data=request.data)
+        write.is_valid(raise_exception=True)
+        data = dict(write.validated_data)
+        downtime = services_equipment.open_downtime(
+            data["equipment"],
+            actor=request.user,
+            reason=data["reason"],
+            severity=data.get("severity", EquipmentDowntime.Severity.MEDIUM),
+            started_at=data.get("started_at"),
+            maintenance=data.get("maintenance"),
+            request=request,
+        )
+        return Response(self._render(downtime), status=http_status.HTTP_201_CREATED)
+
+    @extend_schema(
+        tags=["equipment"],
+        request=DowntimeResolveSerializer,
+        responses=EquipmentDowntimeSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def resolve(self, request, pk=None):
+        payload = DowntimeResolveSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        downtime = self.get_object()
+        result = services_equipment.resolve_downtime(
+            downtime,
+            actor=request.user,
+            expected_version=payload.validated_data["expected_version"],
+            ended_at=payload.validated_data.get("ended_at"),
+            request=request,
+        )
+        return Response(self._render(result))
+
+
+# =============================================================================
+# Ҳуҷҷатҳо
+# =============================================================================
+class EquipmentDocumentViewSet(_EquipmentCrudViewSet):
+    queryset = EquipmentDocument.objects.select_related("equipment", "file").all()
+    serializer_class = EquipmentDocumentSerializer
+    audit_entity = "equipment_document"
+    filterset_fields = ["equipment", "kind"]
+    search_fields = ["title"]
+    ordering_fields = ["expires_at", "created_at"]
+    ordering = ["-created_at"]

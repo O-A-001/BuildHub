@@ -52,6 +52,19 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # tenant ҳамон аст, ки барои inventory аллакай санҷида шудааст.
         await self.send_json({"type": "construction", "data": event["payload"]})
 
+    async def procurement_event(self, event):
+        # Phase 6 (§18.7): PR/RFQ/quotation/PO/delivery. Ҳамон канали
+        # `company.<id>` бо ҳамон изолятсияи tenant.
+        await self.send_json({"type": "procurement", "data": event["payload"]})
+
+    async def warehouse_event(self, event):
+        # Phase 6 (§18.7): GRN/stock/issue/transfer/count.
+        await self.send_json({"type": "warehouse", "data": event["payload"]})
+
+    async def equipment_event(self, event):
+        # Phase 6 (§18.7): assignment/downtime/maintenance.
+        await self.send_json({"type": "equipment", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership

@@ -51,6 +51,26 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       label: t("crm.navigation.crm"),
       visible: hasAnyCrmPermission(hasPermission),
     },
+    {
+      href: "/construction",
+      label: t("construction.common.moduleTitle"),
+      visible: hasPermission("construction.view"),
+    },
+    {
+      href: "/procurement",
+      label: t("procurement.common.moduleTitle"),
+      visible: hasPermission("procurement.view"),
+    },
+    {
+      href: "/warehouse",
+      label: t("warehouse.common.moduleTitle"),
+      visible: hasPermission("warehouse.view"),
+    },
+    {
+      href: "/equipment",
+      label: t("equipment.common.moduleTitle"),
+      visible: hasPermission("warehouse.view"),
+    },
     { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
     { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },
     { href: "/audit", label: t("nav.audit"), visible: hasPermission("audit.view") },
