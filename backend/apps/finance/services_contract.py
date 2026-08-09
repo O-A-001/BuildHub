@@ -41,6 +41,8 @@ from apps.procurement.models_foundation import ApprovalDocumentType, DocumentTyp
 from apps.procurement.models_suppliers import Supplier, SupplierContract
 from apps.projects.models import Project
 
+from . import events as finance_events
+from . import notifications as finance_notifications
 from . import services_commitment
 from .models_contract import (
     LIVE_CONTRACT_STATUSES,
@@ -709,7 +711,7 @@ def submit_contract(
     services_approvals.reset_chain(
         contract, document_type=ApprovalDocumentType.PROJECT_CONTRACT, actor=membership.user
     )
-    return _save_status(
+    saved = _save_status(
         contract,
         old_status,
         _STATUS.SUBMITTED,
@@ -718,6 +720,11 @@ def submit_contract(
         request=request,
         extra_fields=["current_value"],
     )
+    # 7.9: огоҳинома ПАС аз commit — ниг. ``notifications.notify_after_commit``.
+    finance_notifications.emit_contract(
+        saved, finance_events.CONTRACT_APPROVAL_REQUIRED, actor=membership.user
+    )
+    return saved
 
 
 def approve_contract(
@@ -775,6 +782,11 @@ def approve_contract(
         actor=membership.user,
         membership=membership,
         request=request,
+    )
+    # 7.9: маҳз пас аз сохтани ӯҳдадорӣ — огоҳинома набояд пеш аз рақами
+    # буҷет равад.
+    finance_notifications.emit_contract(
+        saved, finance_events.CONTRACT_APPROVED, actor=membership.user
     )
     return saved
 

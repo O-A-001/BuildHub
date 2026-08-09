@@ -62,7 +62,17 @@ from apps.procurement import services_approvals, services_sequences
 from apps.procurement.models_foundation import ApprovalDocumentType, DocumentType
 from apps.projects.models import Project
 
-from . import services_commitment, services_contract, services_periods
+from . import (
+    events as finance_events,
+)
+from . import (
+    notifications as finance_notifications,
+)
+from . import (
+    services_commitment,
+    services_contract,
+    services_periods,
+)
 from .models_budget import ProjectBudget
 from .models_change_order import ChangeOrder, ChangeOrderImpact, ChangeOrderLine
 from .models_contract import Commitment, ProjectContract
@@ -621,7 +631,7 @@ def submit(change_order: ChangeOrder, *, membership, reason: str = "", request=N
     services_approvals.reset_chain(
         change_order, document_type=ApprovalDocumentType.CHANGE_ORDER, actor=membership.user
     )
-    return _save_status(
+    saved = _save_status(
         change_order,
         old_status,
         _STATUS.SUBMITTED,
@@ -630,6 +640,11 @@ def submit(change_order: ChangeOrder, *, membership, reason: str = "", request=N
         request=request,
         extra_fields=["cost_impact"],
     )
+    # 7.9: огоҳинома ПАС аз commit — ниг. ``notifications.notify_after_commit``.
+    finance_notifications.emit_change_order(
+        saved, finance_events.CHANGE_ORDER_APPROVAL_REQUIRED, actor=membership.user
+    )
+    return saved
 
 
 def approve(
@@ -685,7 +700,7 @@ def approve(
 
     old_status = _transition(change_order, _STATUS.APPROVED)
     change_order.approved_by = membership.user
-    return _save_status(
+    saved = _save_status(
         change_order,
         old_status,
         _STATUS.APPROVED,
@@ -694,6 +709,12 @@ def approve(
         request=request,
         extra_fields=["approved_by"],
     )
+    # 7.9: маҳз ``approve``, на ``apply`` — луғати рӯйдодҳо ``applied`` надорад
+    # ва такрори ``approved`` дар ду ҷо огоҳиномаи дуюм месохт.
+    finance_notifications.emit_change_order(
+        saved, finance_events.CHANGE_ORDER_APPROVED, actor=membership.user
+    )
+    return saved
 
 
 def reject(change_order: ChangeOrder, *, membership, reason: str, request=None) -> ChangeOrder:

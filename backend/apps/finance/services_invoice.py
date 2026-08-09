@@ -47,6 +47,8 @@ from apps.procurement.models_suppliers import Supplier
 from apps.projects.models import Project
 from apps.warehouse.models_receiving import GoodsReceiptLine
 
+from . import events as finance_events
+from . import notifications as finance_notifications
 from . import services_periods
 from .models_contract import ProjectContract, ProjectContractLine
 from .models_foundation import CostCode, FinanceSettings
@@ -1051,7 +1053,7 @@ def submit_invoice(
     services_approvals.reset_chain(
         invoice, document_type=ApprovalDocumentType.VENDOR_INVOICE, actor=membership.user
     )
-    return _save_status(
+    saved = _save_status(
         invoice,
         old_status,
         _STATUS.SUBMITTED,
@@ -1059,6 +1061,11 @@ def submit_invoice(
         reason=reason,
         request=request,
     )
+    # 7.9: огоҳинома ПАС аз commit — ниг. ``notifications.notify_after_commit``.
+    finance_notifications.emit_invoice(
+        saved, finance_events.INVOICE_APPROVAL_REQUIRED, actor=membership.user
+    )
+    return saved
 
 
 def approve_invoice(
@@ -1131,7 +1138,7 @@ def approve_invoice(
         services_approvals.ensure_decision_guards(invoice, membership)
 
     old_status = _transition(invoice, _STATUS.APPROVED)
-    return _save_status(
+    saved = _save_status(
         invoice,
         old_status,
         _STATUS.APPROVED,
@@ -1139,6 +1146,12 @@ def approve_invoice(
         reason=reason,
         request=request,
     )
+    # 7.9: маҳз ин ҷо, на дар шохаи «занҷир ҳанӯз тамом нашуд» — ҳуҷҷат он ҷо
+    # ҳанӯз тасдиқ НАШУДААСТ.
+    finance_notifications.emit_invoice(
+        saved, finance_events.INVOICE_APPROVED, actor=membership.user
+    )
+    return saved
 
 
 def reject_invoice(
@@ -1155,9 +1168,14 @@ def reject_invoice(
         reason=value,
         request=request,
     )
-    return _save_status(
+    saved = _save_status(
         invoice, old_status, _STATUS.REJECTED, membership=membership, reason=value, request=request
     )
+    # 7.9: сабаби рад дар audit мемонад ва ба payload намеравад (матни озод).
+    finance_notifications.emit_invoice(
+        saved, finance_events.INVOICE_REJECTED, actor=membership.user
+    )
+    return saved
 
 
 def dispute_invoice(

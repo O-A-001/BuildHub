@@ -6,13 +6,14 @@
 эълон мекунанд ва оркестратор ин ҷо сабт мекунад — то бархӯрди route дар ЯК
 ҷо ошкор шавад, на дар runtime.
 
-ТАРТИБ: роҳҳои СОБИТ (``analytics/…``, ``reports/…``) ҲАТМАН пеш аз
-``router.urls`` меистанд — вагарна ``DefaultRouter`` калимаи ``analytics``-ро
-ҳамчун ``pk`` мегирад (доми Phase 4/5).
+ТАРТИБ: роҳҳои СОБИТ (``projects/…``, ``analytics/…``, ``reports/…``) ҲАТМАН
+пеш аз ``router.urls`` меистанд — вагарна ``DefaultRouter`` калимаи аввали
+роҳро ҳамчун ``pk`` мегирад (доми Phase 4/5).
 """
 
 from rest_framework.routers import DefaultRouter
 
+from apps.finance.views_analytics import ANALYTICS_URLPATTERNS
 from apps.finance.views_budget import (
     BudgetLineViewSet,
     ProjectBudgetViewSet,
@@ -39,6 +40,7 @@ from apps.finance.views_estimate import (
     EstimateSectionViewSet,
     EstimateViewSet,
 )
+from apps.finance.views_forecast import FORECAST_URLPATTERNS
 from apps.finance.views_foundation import (
     CostCategoryViewSet,
     CostCenterViewSet,
@@ -52,6 +54,7 @@ from apps.finance.views_invoice import (
     VendorInvoiceLineViewSet,
     VendorInvoiceViewSet,
 )
+from apps.finance.views_reports import REPORT_URLPATTERNS
 
 router = DefaultRouter()
 
@@ -111,5 +114,14 @@ router.register(
 )
 
 urlpatterns = [
+    # --- W7 (7.7): пешбинӣ, тафовут ва ҷараёни пул ---
+    # Роҳҳои СОБИТи ба лоиҳа басташуда. ҲАТМАН ПЕШ аз ``router.urls``: вагарна
+    # ``DefaultRouter`` калимаи ``projects``-ро ҳамчун ``pk`` мегирад.
+    *FORECAST_URLPATTERNS,
+    # --- W9 (7.9): analytics, ҳисобот ва огоҳиҳо ---
+    # Ҳамон сабаб: ``analytics``/``reports`` калимаҳои СОБИТанд ва набояд ба
+    # ``DefaultRouter`` ҳамчун ``pk``-и захира афтанд.
+    *ANALYTICS_URLPATTERNS,
+    *REPORT_URLPATTERNS,
     *router.urls,
 ]

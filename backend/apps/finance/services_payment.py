@@ -46,6 +46,8 @@ from apps.procurement.models_suppliers import Supplier
 from apps.procurement.services_suppliers import mask_account
 from apps.projects.models import Project
 
+from . import events as finance_events
+from . import notifications as finance_notifications
 from . import services_periods
 from .models_invoice import (
     PAYABLE_INVOICE_STATUSES,
@@ -593,7 +595,13 @@ def record_payment(
             request=request,
             **fields,
         )
-        return post_payment(payment, membership=membership, request=request)
+        posted = post_payment(payment, membership=membership, request=request)
+        # 7.9: даъват дар дохили ``atomic`` бехатар аст — худи фиристодан ба
+        # ``transaction.on_commit`` мегузарад ва rollback онро бекор мекунад.
+        finance_notifications.emit_payment(
+            posted, finance_events.PAYMENT_RECORDED, actor=membership.user
+        )
+        return posted
 
 
 def reverse_payment(

@@ -46,6 +46,8 @@ from apps.procurement import services_approvals, services_sequences
 from apps.procurement.models_foundation import ApprovalDocumentType, DocumentType
 from apps.properties.import_units import sanitize_cell
 
+from . import events as finance_events
+from . import notifications as finance_notifications
 from .models_budget import BudgetLine, BudgetLineSource, BudgetSnapshot, ProjectBudget
 from .models_foundation import CostCategory, CostCode
 
@@ -557,9 +559,14 @@ def submit(budget: ProjectBudget, *, membership, request=None) -> ProjectBudget:
     services_approvals.reset_chain(
         budget, document_type=ApprovalDocumentType.BUDGET, actor=membership.user
     )
-    return _save_status(
+    saved = _save_status(
         budget, old_status, _STATUS.SUBMITTED, membership=membership, request=request
     )
+    # 7.9: огоҳинома ПАС аз commit — ниг. ``notifications.notify_after_commit``.
+    finance_notifications.emit_budget(
+        saved, finance_events.BUDGET_APPROVAL_REQUIRED, actor=membership.user
+    )
+    return saved
 
 
 def _supersede_previous(budget: ProjectBudget, *, actor) -> ProjectBudget | None:
@@ -705,6 +712,10 @@ def approve(budget: ProjectBudget, *, membership, reason: str = "", request=None
             severity="notice",
             request=request,
         )
+    # 7.9: маҳз БЕРУН аз ``atomic`` — ``on_commit`` танҳо пас аз навишти
+    # муваффақ кор мекунад ва ``BudgetVersionConflict`` огоҳиномаи дурӯғ
+    # намесозад.
+    finance_notifications.emit_budget(saved, finance_events.BUDGET_APPROVED, actor=membership.user)
     return saved
 
 
@@ -744,7 +755,7 @@ def reject(budget: ProjectBudget, *, membership, reason: str, request=None) -> P
             reason=reason,
             request=request,
         )
-    return _save_status(
+    saved = _save_status(
         budget,
         old_status,
         _STATUS.DRAFT,
@@ -753,6 +764,10 @@ def reject(budget: ProjectBudget, *, membership, reason: str, request=None) -> P
         action="rejected",
         request=request,
     )
+    # 7.9: гиранда муаллифи буҷет аст — маҳз ӯ бояд ислоҳ кунад. Сабаби рад
+    # ба payload НАМЕРАВАД (матни озод; ниг. ``events.py``).
+    finance_notifications.emit_budget(saved, finance_events.BUDGET_REJECTED, actor=membership.user)
+    return saved
 
 
 def cancel(budget: ProjectBudget, *, membership, reason: str, request=None) -> ProjectBudget:

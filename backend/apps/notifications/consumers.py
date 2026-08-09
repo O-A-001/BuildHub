@@ -61,6 +61,13 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # Phase 6 (§18.7): GRN/stock/issue/transfer/count.
         await self.send_json({"type": "warehouse", "data": event["payload"]})
 
+    async def finance_event(self, event):
+        # Phase 7 (7.9): буҷет/шартнома/ҳисобнома/пардохт/фармоиши тағйирот ва
+        # огоҳиҳои пешбинӣ. Ҳамон канали `company.<id>` бо ҳамон изолятсияи
+        # tenant; payload дар `apps/finance/events.py` бо рӯйхати САФЕД филтр
+        # мешавад — матни озод ҳеҷ гоҳ ба гурӯҳи ширкат намеравад.
+        await self.send_json({"type": "finance", "data": event["payload"]})
+
     async def equipment_event(self, event):
         # Phase 6 (§18.7): assignment/downtime/maintenance.
         await self.send_json({"type": "equipment", "data": event["payload"]})

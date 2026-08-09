@@ -36,6 +36,11 @@ from .models_estimate import (  # noqa: F401
     EstimateItem,
     EstimateSection,
 )
+from .models_forecast import (  # noqa: F401
+    ProjectCashFlowEntry,
+    ProjectForecast,
+    ProjectForecastSnapshot,
+)
 from .models_foundation import (  # noqa: F401
     CostCategory,
     CostCenter,

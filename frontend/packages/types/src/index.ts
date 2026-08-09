@@ -1241,4 +1241,8 @@ export * from "./construction";
 export * from "./procurement";
 export * from "./warehouse";
 export * from "./equipment";
+// Phase 7 — молияи лоиҳа (`./finance/`). Охирин меистад, зеро
+// `finance/common.ts` типҳои базавии ҳамин файлро `import type` мекунад ва
+// тартиби дигар ҳамон `TS2303: Circular definition of import alias` медод.
+export * from "./finance";
 

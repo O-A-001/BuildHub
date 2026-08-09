@@ -73,6 +73,7 @@ import { createConstructionApi, type ConstructionApi } from "./construction";
 import { createProcurementApi, type ProcurementApi } from "./procurement";
 import { createWarehouseApi, type WarehouseApi } from "./warehouse";
 import { createEquipmentApi, type EquipmentApi } from "./equipment";
+import { createFinanceApi, type FinanceApi } from "./finance";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -176,6 +177,18 @@ export class ApiClient {
   readonly warehouse: WarehouseApi;
   readonly equipment: EquipmentApi;
 
+  /**
+   * Phase 7 — молияи лоиҳа (`./finance/`).
+   *
+   * 27 зердомен (буҷет, смета, шартнома, ӯҳдадорӣ, ҳисобнома, пардохт,
+   * хароҷот, интиқол, пешбинӣ, фармоиши тағйирот, analytics, ҳисоботҳо) як
+   * seam-и ягона мегиранд. Ҳамон қарордоди Phase 6: ҳар mutation
+   * `expected_version`-ро typed-ҲАТМӢ мегирад ва DELETE бо БАДАН меравад —
+   * `del: (p, b) => this.remove(p, b)`. Бе аргументи дуюм ҳар ҳазфи молия
+   * хомӯшона 400 `expected_version_required` мегирифт.
+   */
+  readonly finance: FinanceApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -225,6 +238,14 @@ export class ApiClient {
       withVersion: (b, v) => this.withVersion(b, v),
     });
     this.equipment = createEquipmentApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.finance = createFinanceApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
@@ -892,3 +913,4 @@ export * from "./construction";
 export * from "./procurement";
 export * from "./warehouse";
 export * from "./equipment";
+export * from "./finance";
