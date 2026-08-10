@@ -1,0 +1,164 @@
+// Матни МУШТАРАКи портали муштарӣ (Phase 9): номи портал, навигатсияи
+// мобилӣ, тугмаҳо, ҳолатҳои саҳифа ва кортҳои саҳифаи «Асосӣ».
+//
+// *** ЗАБОНИ ПОРТАЛ ≠ ЗАБОНИ DASHBOARD ***
+// Хонандаи ин матнҳо КОРМАНД НЕСТ — харидори квартира аст. Бинобар ин
+// истилоҳи дохилӣ («объект», «сабт», «версия», «tenant», «expected_version»)
+// манъ аст; ҷумлаҳо кӯтоҳ ва рӯзмарра бошанд.
+//
+// *** НОМИ NAMESPACE ≠ ПРЕФИКСИ КАЛИД ***
+// Ин namespace се префикси калид дорад — `customerPortal.common.`,
+// `customerPortal.nav.` ва `customerPortal.dashboard.`. Соҳибият дар
+// `__tests__/parity.test.ts` ошкоро сабт шудааст.
+
+import type { CustomerPortalNamespace } from "./types";
+
+export const common: CustomerPortalNamespace = {
+  tg: {
+    // --- портал ---
+    "customerPortal.common.appName": "Кабинети харидор",
+    "customerPortal.common.appSubtitle": "Квартира, шартнома ва пардохтҳои шумо",
+
+    // --- амалҳо ---
+    "customerPortal.common.action.retry": "Аз нав кӯшиш кунед",
+    "customerPortal.common.action.refresh": "Навсозӣ",
+    "customerPortal.common.action.back": "Бозгашт",
+    "customerPortal.common.action.close": "Пӯшидан",
+    "customerPortal.common.action.logout": "Баромад",
+
+    // --- ҳолатҳои саҳифа ---
+    "customerPortal.common.state.loading": "Бор шуда истодааст…",
+    "customerPortal.common.state.empty": "Ҳоло чизе нест.",
+    "customerPortal.common.state.error": "Маълумотро гирифта нашуд.",
+    "customerPortal.common.state.comingSoon": "Ин бахш ба зудӣ кушода мешавад.",
+
+    // --- забон ---
+    "customerPortal.common.language.label": "Забон",
+    "customerPortal.common.language.tg": "Тоҷикӣ",
+    "customerPortal.common.language.ru": "Русӣ",
+    "customerPortal.common.language.en": "Англисӣ",
+
+    // --- ёрӣ ---
+    "customerPortal.common.help.title": "Ёрӣ лозим аст?",
+    "customerPortal.common.help.text":
+      "Ба менеҷери худ занг занед ё аз бахши «Дархостҳо» паём фиристед.",
+
+    // --- навигатсия ---
+    "customerPortal.nav.label": "Менюи асосӣ",
+    "customerPortal.nav.dashboard": "Асосӣ",
+    "customerPortal.nav.units": "Квартираҳои ман",
+    "customerPortal.nav.contracts": "Шартномаҳо",
+    "customerPortal.nav.payments": "Пардохтҳо",
+    "customerPortal.nav.progress": "Рафти сохтмон",
+    "customerPortal.nav.documents": "Ҳуҷҷатҳо",
+    "customerPortal.nav.requests": "Дархостҳо",
+    "customerPortal.nav.acceptance": "Қабул",
+    "customerPortal.nav.profile": "Профил",
+
+    // --- саҳифаи «Асосӣ» (ҳоло placeholder) ---
+    "customerPortal.dashboard.title": "Асосӣ",
+    "customerPortal.dashboard.greeting": "Хуш омадед!",
+    "customerPortal.dashboard.subtitle": "Ин ҷо ҳолати кӯтоҳи корҳои шумо ҷамъ мешавад.",
+    "customerPortal.dashboard.card.units": "Квартираҳои ман",
+    "customerPortal.dashboard.card.contracts": "Шартномаҳо",
+    "customerPortal.dashboard.card.payments": "Пардохтҳои наздик",
+    "customerPortal.dashboard.card.progress": "Рафти сохтмон",
+    "customerPortal.dashboard.card.requests": "Дархостҳои кушода",
+    "customerPortal.dashboard.card.acceptance": "Қабули квартира",
+    "customerPortal.dashboard.placeholder": "Маълумот ба зудӣ пайдо мешавад.",
+  },
+
+  ru: {
+    "customerPortal.common.appName": "Кабинет покупателя",
+    "customerPortal.common.appSubtitle": "Ваша квартира, договоры и платежи",
+
+    "customerPortal.common.action.retry": "Попробовать снова",
+    "customerPortal.common.action.refresh": "Обновить",
+    "customerPortal.common.action.back": "Назад",
+    "customerPortal.common.action.close": "Закрыть",
+    "customerPortal.common.action.logout": "Выйти",
+
+    "customerPortal.common.state.loading": "Загрузка…",
+    "customerPortal.common.state.empty": "Пока ничего нет.",
+    "customerPortal.common.state.error": "Не удалось получить данные.",
+    "customerPortal.common.state.comingSoon": "Этот раздел скоро откроется.",
+
+    "customerPortal.common.language.label": "Язык",
+    "customerPortal.common.language.tg": "Таджикский",
+    "customerPortal.common.language.ru": "Русский",
+    "customerPortal.common.language.en": "Английский",
+
+    "customerPortal.common.help.title": "Нужна помощь?",
+    "customerPortal.common.help.text":
+      "Позвоните своему менеджеру или напишите в разделе «Обращения».",
+
+    "customerPortal.nav.label": "Главное меню",
+    "customerPortal.nav.dashboard": "Главная",
+    "customerPortal.nav.units": "Мои квартиры",
+    "customerPortal.nav.contracts": "Договоры",
+    "customerPortal.nav.payments": "Платежи",
+    "customerPortal.nav.progress": "Ход строительства",
+    "customerPortal.nav.documents": "Документы",
+    "customerPortal.nav.requests": "Обращения",
+    "customerPortal.nav.acceptance": "Приёмка",
+    "customerPortal.nav.profile": "Профиль",
+
+    "customerPortal.dashboard.title": "Главная",
+    "customerPortal.dashboard.greeting": "Добро пожаловать!",
+    "customerPortal.dashboard.subtitle": "Здесь собирается краткая сводка по вашим делам.",
+    "customerPortal.dashboard.card.units": "Мои квартиры",
+    "customerPortal.dashboard.card.contracts": "Договоры",
+    "customerPortal.dashboard.card.payments": "Ближайшие платежи",
+    "customerPortal.dashboard.card.progress": "Ход строительства",
+    "customerPortal.dashboard.card.requests": "Открытые обращения",
+    "customerPortal.dashboard.card.acceptance": "Приёмка квартиры",
+    "customerPortal.dashboard.placeholder": "Данные появятся совсем скоро.",
+  },
+
+  en: {
+    "customerPortal.common.appName": "Customer portal",
+    "customerPortal.common.appSubtitle": "Your apartment, contracts and payments",
+
+    "customerPortal.common.action.retry": "Try again",
+    "customerPortal.common.action.refresh": "Refresh",
+    "customerPortal.common.action.back": "Back",
+    "customerPortal.common.action.close": "Close",
+    "customerPortal.common.action.logout": "Sign out",
+
+    "customerPortal.common.state.loading": "Loading…",
+    "customerPortal.common.state.empty": "Nothing here yet.",
+    "customerPortal.common.state.error": "Could not load the data.",
+    "customerPortal.common.state.comingSoon": "This section opens soon.",
+
+    "customerPortal.common.language.label": "Language",
+    "customerPortal.common.language.tg": "Tajik",
+    "customerPortal.common.language.ru": "Russian",
+    "customerPortal.common.language.en": "English",
+
+    "customerPortal.common.help.title": "Need help?",
+    "customerPortal.common.help.text":
+      "Call your manager or send a message from the Requests section.",
+
+    "customerPortal.nav.label": "Main menu",
+    "customerPortal.nav.dashboard": "Home",
+    "customerPortal.nav.units": "My apartments",
+    "customerPortal.nav.contracts": "Contracts",
+    "customerPortal.nav.payments": "Payments",
+    "customerPortal.nav.progress": "Construction progress",
+    "customerPortal.nav.documents": "Documents",
+    "customerPortal.nav.requests": "Requests",
+    "customerPortal.nav.acceptance": "Handover",
+    "customerPortal.nav.profile": "Profile",
+
+    "customerPortal.dashboard.title": "Home",
+    "customerPortal.dashboard.greeting": "Welcome!",
+    "customerPortal.dashboard.subtitle": "A short summary of your case will appear here.",
+    "customerPortal.dashboard.card.units": "My apartments",
+    "customerPortal.dashboard.card.contracts": "Contracts",
+    "customerPortal.dashboard.card.payments": "Upcoming payments",
+    "customerPortal.dashboard.card.progress": "Construction progress",
+    "customerPortal.dashboard.card.requests": "Open requests",
+    "customerPortal.dashboard.card.acceptance": "Apartment handover",
+    "customerPortal.dashboard.placeholder": "The data arrives soon.",
+  },
+};

@@ -27,9 +27,40 @@ from .models_foundation import DocumentType, NumberSequence
 #: Пахнои қисми рақамӣ: ``PR-2026-000001``.
 NUMBER_WIDTH = 6
 
+#: Навъҳое, ки рақами БЕ СОЛ мегиранд: ``CUS-000001`` (Phase 9).
+#:
+#: 【ЧАРО ИСТИСНО】Рақами ҳуҷҷат ҳамеша дар доираи як соли молиявӣ ҳисоб
+#: мешавад — ``PR-2026-000001`` соли оянда аз нав аз 1 сар мекунад ва ин
+#: дуруст аст. Вале рақами МУШТАРӢ ҳуҷҷат нест: он идентификатори доимии
+#: шахс аст, ки дар шартнома, расид ва мукотиба сабт мешавад. Сол дар он
+#: маъное надорад ва бадтараш — соли нав ҳисобкунакро аз нав сар мекард ва
+#: ду муштарии гуногун ҳамон ``CUS-...-000001``-ро мегирифтанд.
+YEARLESS_DOCUMENT_TYPES: frozenset[str] = frozenset({DocumentType.CUSTOMER})
 
-def allocate_number(company, document_type: str, *, year: int | None = None) -> str:
+#: Сатри ҳисобкунаки навъҳои БЕ СОЛ дар кадом «сол» нигоҳ дошта мешавад.
+#:
+#: 【ЧАРО 2000, НА 0】``NumberSequence`` constraint-и
+#: ``ck_number_sequence_year_sane`` (``2000 <= year <= 2200``) дорад ва он ба
+#: ҲАМАИ сатрҳо тааллуқ дорад. Сифр онро вайрон мекард, тағйири constraint
+#: бошад мигратсияи бебозгашт ба ҷадвали ҳисобкунакҳои ЗИНДА мебуд. Аз ин рӯ
+#: як «сатили» собити берун аз ҳудуди воқеӣ гирифта мешавад: ҳеҷ ҳуҷҷате бо
+#: соли 2000 вуҷуд надорад ва навъҳои бе сол ҳеҷ гоҳ бо навъҳои солдор
+#: ҳамон як сатрро намегиранд (калид ``document_type``-ро низ дар бар мегирад).
+YEARLESS_SEQUENCE_YEAR = 2000
+
+
+def allocate_number(
+    company, document_type: str, *, year: int | None = None, include_year: bool = True
+) -> str:
     """Рақами навбатии ҳуҷҷатро мебахшад ва онро форматшуда бармегардонад.
+
+    Формати пешфарз ``PREFIX-YYYY-NNNNNN`` аст. Барои навъҳои
+    ``YEARLESS_DOCUMENT_TYPES`` формат ``PREFIX-NNNNNN`` мешавад.
+
+    ``include_year`` калиди ЯКТАРАФА аст: он метавонад солро ХОМӮШ кунад,
+    вале навъи бе солро маҷбуран солдор карда НАМЕТАВОНАД — реестри
+    ``YEARLESS_DOCUMENT_TYPES`` манбаи ҳақиқат аст, то як даъвати
+    фаромӯшшуда ду формати гуногунро барои як навъ насозад.
 
     Рақами бахшидашуда ҲЕҶ ГОҲ паст намешавад ва такрор намешавад — ҳатто
     агар transaction-и даъваткунанда баъдан rollback шавад, сӯрохи рақамӣ
@@ -40,7 +71,14 @@ def allocate_number(company, document_type: str, *, year: int | None = None) -> 
             "Навъи ҳуҷҷат барои рақамгузорӣ номаълум аст.",
             details={"document_type": document_type, "allowed": list(DocumentType.values)},
         )
-    if year is None:
+    if document_type in YEARLESS_DOCUMENT_TYPES:
+        include_year = False
+
+    if not include_year:
+        # Сол ба рақам намедарояд — пас сатри ҳисобкунак низ набояд ба сол
+        # вобаста бошад, вагарна 1 январ ҳисобкунак аз нав сар мекард.
+        year = YEARLESS_SEQUENCE_YEAR
+    elif year is None:
         year = timezone.now().year
 
     with transaction.atomic():
@@ -51,7 +89,10 @@ def allocate_number(company, document_type: str, *, year: int | None = None) -> 
         # PostgreSQL-и воқеӣ ҳам пайгирӣшаванда бошад.
         sequence.bump_version()
         sequence.save(update_fields=["last_number", "row_version", "prefix", "updated_at"])
-        return f"{sequence.prefix}-{sequence.year}-{sequence.last_number:0{NUMBER_WIDTH}d}"
+        tail = f"{sequence.last_number:0{NUMBER_WIDTH}d}"
+        if not include_year:
+            return f"{sequence.prefix}-{tail}"
+        return f"{sequence.prefix}-{sequence.year}-{tail}"
 
 
 def _locked_sequence(company, document_type: str, year: int) -> NumberSequence:

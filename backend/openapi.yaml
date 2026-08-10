@@ -27496,16 +27496,24 @@ paths:
           - BUD
           - CO
           - CON
+          - CPAY
+          - CSC
+          - CUS
           - EST
           - GRN
+          - HND
+          - INS
           - INV
           - ISS
           - PAY
           - PO
           - PR
+          - RCP
+          - REQ
           - RFQ
           - SUPPLIER
           - TRF
+          - WRQ
         description: |-
           * `PR` - Purchase request
           * `RFQ` - Request for quotation
@@ -27521,6 +27529,14 @@ paths:
           * `INV` - Vendor invoice
           * `PAY` - Payment record
           * `CO` - Change order
+          * `CUS` - Customer
+          * `CSC` - Customer sale contract
+          * `INS` - Installment plan
+          * `CPAY` - Customer payment
+          * `RCP` - Customer receipt
+          * `REQ` - Customer request
+          * `HND` - Handover act
+          * `WRQ` - Warranty request
       - in: query
         name: is_active
         schema:
@@ -48383,6 +48399,14 @@ components:
       - INV
       - PAY
       - CO
+      - CUS
+      - CSC
+      - INS
+      - CPAY
+      - RCP
+      - REQ
+      - HND
+      - WRQ
       type: string
       description: |-
         * `PR` - Purchase request
@@ -48399,6 +48423,14 @@ components:
         * `INV` - Vendor invoice
         * `PAY` - Payment record
         * `CO` - Change order
+        * `CUS` - Customer
+        * `CSC` - Customer sale contract
+        * `INS` - Installment plan
+        * `CPAY` - Customer payment
+        * `RCP` - Customer receipt
+        * `REQ` - Customer request
+        * `HND` - Handover act
+        * `WRQ` - Warranty request
     ApprovalPolicy:
       type: object
       description: Намоиши пурраи сиёсат бо занҷири қадамҳо (танҳо хониш).

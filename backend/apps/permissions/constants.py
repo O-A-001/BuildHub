@@ -719,6 +719,91 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ("workforce.manage_site_access", "workforce", "manage_site_access", "high", "Идоракунии дастрасӣ ба объект"),
     ("workforce.view_analytics", "workforce", "view_analytics", "low", "Дидани аналитикаи workforce"),
     ("workforce.export", "workforce", "export", "medium", "Содироти ҳисоботҳои workforce"),
+    # --- Phase 9: портали муштарӣ (customers) ---------------------------------
+    # ДИҚҚАТ: ин иҷозатҳо ТАНҲО барои тарафи КОРМАНД (`/api/v1/customers/…`)-анд.
+    # Худи муштарӣ ҳеҷ яке аз онҳоро НАМЕГИРАД — ниг. эзоҳи
+    # ``ROLE_TEMPLATES["customer"]``.
+    #
+    # Ҷудоӣ боз аз рӯи ХАТАР: PII-и харидор (`view_sensitive`), пул
+    # (`manage_installments`/`manage_payments`/`confirm_payments`) ва он чи
+    # ба муштарӣ ОШКОР мешавад (`manage_progress_publication`) — ҳар се
+    # категория иҷозатҳои ҷудо доранд. Махсусан `confirm_payments` аз
+    # `manage_payments` ҷудост: сабти пардохт ва ТАСДИҚи он набояд дар як
+    # даст бошанд, вагарна як нафар метавонад пардохти нестро тасдиқ кунад.
+    ("customers.view", "customers", "view", "low", "Дидани муштариён ва портали онҳо"),
+    ("customers.manage", "customers", "manage", "medium", "Сохтан ва таҳрири профили муштарӣ"),
+    ("customers.invite", "customers", "invite", "medium", "Даъвати муштарӣ ба портал"),
+    (
+        "customers.view_sensitive",
+        "customers",
+        "view_sensitive",
+        "high",
+        "Дидани маълумоти шахсӣ ва молиявии муштарӣ",
+    ),
+    (
+        "customers.manage_contracts",
+        "customers",
+        "manage_contracts",
+        "high",
+        "Идоракунии шартномаҳои муштарӣ",
+    ),
+    (
+        "customers.manage_installments",
+        "customers",
+        "manage_installments",
+        "high",
+        "Идоракунии нақшаи қистҳо",
+    ),
+    (
+        "customers.manage_payments",
+        "customers",
+        "manage_payments",
+        "high",
+        "Сабт ва таҳрири пардохтҳои муштарӣ",
+    ),
+    (
+        "customers.confirm_payments",
+        "customers",
+        "confirm_payments",
+        "high",
+        "Тасдиқ ё радди пардохти муштарӣ",
+    ),
+    (
+        "customers.manage_documents",
+        "customers",
+        "manage_documents",
+        "medium",
+        "Идоракунии ҳуҷҷатҳои муштарӣ",
+    ),
+    (
+        "customers.manage_requests",
+        "customers",
+        "manage_requests",
+        "medium",
+        "Ҷавоб ва идоракунии дархостҳои муштарӣ",
+    ),
+    (
+        "customers.manage_progress_publication",
+        "customers",
+        "manage_progress_publication",
+        "high",
+        "Нашри пешрафти сохтмон ба портали муштарӣ",
+    ),
+    (
+        "customers.manage_handover",
+        "customers",
+        "manage_handover",
+        "high",
+        "Идоракунии супоридани объект",
+    ),
+    (
+        "customers.manage_warranty",
+        "customers",
+        "manage_warranty",
+        "medium",
+        "Идоракунии кафолат ва дархостҳои кафолатӣ",
+    ),
+    ("customers.export", "customers", "export", "medium", "Содироти ҳисоботҳои муштариён"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1228,6 +1313,45 @@ _ENGINEERING = _merge(_ENGINEERING, _WF_OPERATE)
 _ACCOUNTING = _merge(_ACCOUNTING, _WF_VIEW + ["workforce.view_analytics", "workforce.export"])
 _HR_ROLE = _merge(_EMPLOYEE, _WF_HR)
 
+# --- Phase 9: портали муштарӣ -------------------------------------------------
+# Зинанизом: VIEW -> OPERATE -> FINANCE -> FULL. Ҳар зина зинаи поинро пурра
+# дар бар мегирад, бинобар ин иҷозати «фаромӯшшуда» пайдо намешавад.
+_CUSTOMERS_VIEW = ["customers.view"]
+# Кори ҲАРРӮЗАИ фурӯш/дастгирӣ: профил, даъватнома, ҳуҷҷат ва дархостҳо —
+# вале БЕ пул ва БЕ PII-и молиявӣ.
+_CUSTOMERS_OPERATE = [
+    *_CUSTOMERS_VIEW,
+    "customers.manage",
+    "customers.invite",
+    "customers.manage_documents",
+    "customers.manage_requests",
+]
+# Тарафи ПУЛ. `confirm_payments` ин ҷо ҳаст, зеро муҳосиб маҳз ҳамон нафарест,
+# ки расиди бонкро месанҷад; вале ӯ `manage_progress_publication` ва
+# `manage_handover`-ро НАМЕГИРАД — онҳо қарори сохтмон/роҳбариятанд.
+_CUSTOMERS_FINANCE = [
+    *_CUSTOMERS_OPERATE,
+    "customers.manage_contracts",
+    "customers.manage_installments",
+    "customers.manage_payments",
+    "customers.confirm_payments",
+]
+_CUSTOMERS_FULL = [
+    *_CUSTOMERS_FINANCE,
+    "customers.view_sensitive",
+    "customers.manage_progress_publication",
+    "customers.manage_handover",
+    "customers.manage_warranty",
+    "customers.export",
+]
+
+# Роҳбарият пурра; фурӯш кори ҳаррӯзаро мебарад; муҳосибот пулро идора
+# мекунад ва содирот мегирад. ``owner`` бе ин ҳам ``*`` дорад.
+_MANAGER = _merge(_MANAGER, _CUSTOMERS_FULL)
+_SALES_MANAGER = _merge(_SALES_MANAGER, _CUSTOMERS_OPERATE)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _CUSTOMERS_OPERATE)
+_ACCOUNTING = _merge(_ACCOUNTING, _merge(_CUSTOMERS_FINANCE, ["customers.export"]))
+
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
@@ -1248,9 +1372,25 @@ ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "support_manager": ("Support Manager", _SALES),
     "employee": ("Employee", _EMPLOYEE),
     "contractor": ("Contractor", _CONTRACTOR),
+    # --- Phase 9: нақши портали муштарӣ ---
+    # 【ЧАРО РӮЙХАТ ХОЛӢ АСТ — ИН ХАТО НЕСТ】
+    # Муштарӣ ҳеҷ иҷозати ДОХИЛӢ надорад ва ҳеҷ гоҳ нахоҳад дошт. Дастрасии ӯ
+    # бо RBAC ҳал НАМЕШАВАД, балки бо ЭГАДОРӢ: view-и портал аз
+    # ``CustomerProfile``-и худи корбар оғоз мекунад ва танҳо сатрҳои ба ҳамон
+    # профил вобастаро мебинад. Агар ба ин нақш ягон коди ``customers.*`` дода
+    # шавад, муштарӣ ба МИЗИ КОРИИ КОРМАНД роҳ мекушояд — маҳз ҳамин хатоест,
+    # ки ин эзоҳ пешгирӣ мекунад.
+    #
+    # Нақш умуман барои он вуҷуд дорад, ки ҳар узвият дар система нақше дошта
+    # бошад (ҳисоботҳо ва UI-и рӯйхати аъзоён ба ин такя мекунанд).
+    "customer": ("Муштарӣ", []),
 }
 
 OWNER_ROLE_CODE = "owner"
+#: Нақши узвияти портали муштарӣ. Он ба КОРМАНД дода намешавад ва корманд
+#: онро ба каси дигар дода наметавонад — ниг.
+#: ``apps/permissions/services/authz.py::can_assign_role``.
+CUSTOMER_ROLE_CODE = "customer"
 #: Baseline role every invitee may receive (the accept-time fallback). Granting
 #: it confers no privilege the inviter lacks, so ``membership.invite`` alone is
 #: allowed to pre-assign it — anything above this needs ``role.assign``.

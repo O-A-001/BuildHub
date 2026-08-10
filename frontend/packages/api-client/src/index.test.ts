@@ -75,6 +75,10 @@ describe("ApiClient domain registry", () => {
     // Phase 8 — қувваи корӣ. Набудани ин калид маънои онро дорад, ки
     // constructor wiring-и `createWorkforceApi`-ро гум кардааст.
     "workforce",
+    // Phase 9 — портали муштарӣ. Набудани ин калид маънои онро дорад, ки
+    // constructor wiring-и `createCustomerPortalApi`-ро гум кардааст ва
+    // `apps/customer-portal` хомӯшона `undefined.login(...)` мехонд.
+    "customerPortal",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

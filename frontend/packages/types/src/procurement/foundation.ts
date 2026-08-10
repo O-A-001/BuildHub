@@ -15,6 +15,14 @@ import type { DecimalString, ISODateTime, UUID } from "./common";
  * Реестри ЯГОНА: аз Phase 7 муҳаррики тасдиқ ва рақамгузорӣ барои молия низ
  * ҳаминро истифода мебаранд (`BUD`, `EST`, `CON`, `INV`, `PAY`, `CO`) — ниг.
  * `backend/apps/procurement/models_foundation.py`.
+ *
+ * Аз Phase 9 портали муштарӣ низ ҳамин реестрро мегирад (`CUS`, `CSC`, `INS`,
+ * `CPAY`, `RCP`, `REQ`, `HND`, `WRQ`): моделҳо дар `apps/portal` мемонанд,
+ * вале рақамро ҳамон ҳисобкунаки procurement медиҳад.
+ *
+ * ЭЗОҲ БАРОИ ТАҲРИРКУНАНДА: дохили массив шарҳ НАГУЗОРЕД — таҳлилгари
+ * `tsConstArray` (тести contract) сатрҳоро хом мехонад ва шарҳро ҳамчун
+ * қимат мегирад.
  */
 export const APPROVAL_DOCUMENT_TYPES = [
   "PR",
@@ -31,6 +39,14 @@ export const APPROVAL_DOCUMENT_TYPES = [
   "INV",
   "PAY",
   "CO",
+  "CUS",
+  "CSC",
+  "INS",
+  "CPAY",
+  "RCP",
+  "REQ",
+  "HND",
+  "WRQ",
 ] as const;
 export type ApprovalDocumentType = (typeof APPROVAL_DOCUMENT_TYPES)[number];
 

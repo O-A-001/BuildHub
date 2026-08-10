@@ -1,0 +1,107 @@
+"use client";
+
+// Қабати ҲИМОЯШУДАИ портал: ҳар чизе, ки дар `app/(portal)/…` меистад, танҳо
+// баъди сессияи фаъол дида мешавад.
+//
+// *** ГЕЙТ ДАР ЯК ҶО ***
+// Санҷиш ин ҷо (дар layout) аст, на дар ҳар саҳифа: саҳифаи нави домен, ки
+// фаромӯш карда шавад, худ ба худ ҳимоя мегирад. `loading` ҳолати СЕЮМ аст —
+// «ҳанӯз намедонем»: бе он portal ҳангоми ҳар навсозии саҳифа як лаҳза ба
+// `/login` мепарид, зеро access-token танҳо дар хотира аст ва барқарорсозӣ
+// (refresh -> me) вақт мегирад.
+
+import React, { useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { LOCALES, type Locale } from "@buildhub/i18n";
+import { useCustomerAuth } from "../auth";
+import { useLocale } from "../locale";
+
+/**
+ * Бахшҳои портал бо тартиби меню (қарордоди Phase 9).
+ *
+ * Роҳҳо БЕ префикси `/customer` навишта мешаванд: `basePath`-и
+ * `next.config.js` онро худаш илова мекунад. Ҳамин ҷо ягона рӯйхат аст —
+ * навигатсия ва тести он аз ҳамин мехонанд.
+ */
+const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
+  { href: "/dashboard", labelKey: "customerPortal.nav.dashboard" },
+  { href: "/units", labelKey: "customerPortal.nav.units" },
+  { href: "/contracts", labelKey: "customerPortal.nav.contracts" },
+  { href: "/payments", labelKey: "customerPortal.nav.payments" },
+  { href: "/progress", labelKey: "customerPortal.nav.progress" },
+  { href: "/documents", labelKey: "customerPortal.nav.documents" },
+  { href: "/requests", labelKey: "customerPortal.nav.requests" },
+  { href: "/acceptance", labelKey: "customerPortal.nav.acceptance" },
+  { href: "/profile", labelKey: "customerPortal.nav.profile" },
+];
+
+export default function PortalLayout({ children }: { children: React.ReactNode }) {
+  const { me, loading, logout } = useCustomerAuth();
+  const { locale, setLocale, t } = useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!loading && me === null) router.replace("/login");
+  }, [loading, me, router]);
+
+  if (loading) {
+    return (
+      <div className="center">
+        <p className="muted">{t("customerPortal.auth.session.restoring")}</p>
+      </div>
+    );
+  }
+
+  // Redirect дар `useEffect` рух медиҳад; то он вақт ҳеҷ маълумоти ҳимояшуда
+  // намоён намешавад.
+  if (me === null) {
+    return (
+      <div className="center">
+        <p className="muted">{t("customerPortal.auth.session.expired")}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <span className="brand">{t("customerPortal.common.appName")}</span>
+        <div className="tools">
+          <label htmlFor="portal-locale" className="muted">
+            {t("customerPortal.common.language.label")}
+          </label>
+          <select
+            id="portal-locale"
+            value={locale}
+            onChange={(event) => setLocale(event.target.value as Locale)}
+          >
+            {LOCALES.map((code) => (
+              <option key={code} value={code}>
+                {t(`customerPortal.common.language.${code}`)}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={() => void logout()}>
+            {t("customerPortal.auth.logout.action")}
+          </button>
+        </div>
+      </header>
+
+      <main className="content">{children}</main>
+
+      <nav className="bottom-nav" aria-label={t("customerPortal.nav.label")}>
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={pathname === item.href ? "page" : undefined}
+          >
+            {t(item.labelKey)}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}

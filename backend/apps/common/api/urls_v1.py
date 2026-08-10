@@ -35,4 +35,9 @@ urlpatterns = [
     path("finance/", include("apps.finance.urls")),
     # Phase 8 — workforce, HR, пудратчиён ва ҳозирӣ дар объект.
     path("workforce/", include("apps.workforce.urls")),
+    # Phase 9 — портали муштарӣ. ДУ сарҳади ҷудо аз ЯК app:
+    #   * `portal/`    — он чиро, ки МУШТАРӢ мебинад (IsCustomerMembership);
+    #   * `customers/` — мизи кории КОРМАНД (иҷозатҳои `customers.*`).
+    path("portal/", include("apps.portal.urls")),
+    path("customers/", include("apps.portal.urls_staff")),
 ]

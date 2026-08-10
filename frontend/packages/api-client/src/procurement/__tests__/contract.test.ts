@@ -106,7 +106,9 @@ type EnumCase = readonly [
 
 /** `TextChoices` бар зидди массиви `as const` — тартиб низ муқоиса мешавад. */
 const ENUMS: readonly EnumCase[] = [
-  ["models_foundation.py", "ApprovalDocumentType", "foundation.ts", "APPROVAL_DOCUMENT_TYPES", ["PR", "RFQ", "PO", "GRN", "ISS", "TRF", "ADJ", "SUPPLIER", "BUD", "EST", "CON", "INV", "PAY", "CO"]],
+  // Ҳашт қимати охирин — Phase 9 (портали муштарӣ): реестри навъи ҳуҷҷат
+  // ЯГОНА аст, бинобар ин моделҳои `apps/portal` низ ҳамин ҷо сабт мешаванд.
+  ["models_foundation.py", "ApprovalDocumentType", "foundation.ts", "APPROVAL_DOCUMENT_TYPES", ["PR", "RFQ", "PO", "GRN", "ISS", "TRF", "ADJ", "SUPPLIER", "BUD", "EST", "CON", "INV", "PAY", "CO", "CUS", "CSC", "INS", "CPAY", "RCP", "REQ", "HND", "WRQ"]],
   ["models_foundation.py", "ApprovalDecision.Decision", "foundation.ts", "APPROVAL_DECISIONS", ["approved", "rejected", "returned"]],
   ["models_suppliers.py", "Supplier.Status", "suppliers.ts", "SUPPLIER_STATUSES", ["draft", "pending_review", "approved", "suspended", "blocked", "archived"]],
   ["models_suppliers.py", "Supplier.RiskStatus", "suppliers.ts", "SUPPLIER_RISK_STATUSES", ["normal", "watch", "high"]],

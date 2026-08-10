@@ -430,7 +430,12 @@ describe("workforce contract: кодҳои хато", () => {
   const python = pythonEnumValues(
     commonApiFile("errors.py"),
     "# --- Phase 8: workforce",
-    "# Default HTTP status per code"
+    // Марзи ПОЁН — оғози блоки Phase 9, на охири класс. Пеш аз ин ҷо
+    // «# Default HTTP status per code» меистод ва он то пайдо шудани блоки
+    // портали муштарӣ дуруст кор мекард; баъд аз он 32 коди Phase 9 ба
+    // натиҷаи ҳамин таҳлилгар медаромаданд ва тест сурх мешуд. Ҳар блоки
+    // нави домен бояд ҳамин тавр марзи худро ошкоро гузорад.
+    "# --- Phase 9: customer portal"
   );
 
   it("блоки Phase 8-и `errors.py` маҳз ҳамин 32 кодро дорад", () => {

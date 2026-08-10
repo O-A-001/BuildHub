@@ -10,7 +10,11 @@ Design (02-product/permissions-matrix.md, 08-security/authorization-security.md)
 from __future__ import annotations
 
 from apps.common import exceptions as err
-from apps.permissions.constants import DEFAULT_MEMBER_ROLE_CODE, OWNER_ROLE_CODE
+from apps.permissions.constants import (
+    CUSTOMER_ROLE_CODE,
+    DEFAULT_MEMBER_ROLE_CODE,
+    OWNER_ROLE_CODE,
+)
 from apps.permissions.models import MembershipRole, MembershipScope, RolePermission
 
 
@@ -138,12 +142,22 @@ def can_assign_role(actor_membership, role, *, target_membership=None) -> bool:
       themselves hold (otherwise ``role.assign`` alone would be a path to every
       permission in the system);
     - self-granting is refused for non-owners, so a compromised manager account
-      cannot elevate itself.
+      cannot elevate itself;
+    - нақши ``customer`` (Phase 9) ҲЕҶ ГОҲ аз ин ҷо дода намешавад.
     """
     if actor_membership is None or not has_permission(actor_membership, "role.assign"):
         return False
     # A role must be a system template or belong to the actor's company.
     if not (role.company_id is None or role.company_id == actor_membership.company_id):
+        return False
+
+    # 【Phase 9】Нақши портали муштарӣ аз занҷири маъмулии RBAC БЕРУН аст.
+    # Он ҳамроҳи ``member_type="customer"`` ва ``CustomerProfile`` танҳо дар
+    # раванди даъвати муштарӣ дода мешавад. Ҳатто ``owner`` онро аз мизи кории
+    # нақшҳо дода наметавонад: узвияти корманд бо нақши ``customer`` узвиятест,
+    # ки на ба портал роҳ дорад (member_type-и он ``staff`` аст), на ба API-и
+    # дохилӣ (нақш холист) — яъне ҳисоби «мурда» месохт.
+    if role.code == CUSTOMER_ROLE_CODE:
         return False
 
     actor_is_owner = is_owner(actor_membership)
