@@ -1245,4 +1245,8 @@ export * from "./equipment";
 // `finance/common.ts` типҳои базавии ҳамин файлро `import type` мекунад ва
 // тартиби дигар ҳамон `TS2303: Circular definition of import alias` медод.
 export * from "./finance";
+// Phase 8 — қувваи корӣ (`./workforce/`) — ҳамон қоида: пас аз доменҳои
+// базавӣ, зеро `workforce/common.ts` типҳои ҳамин файлро `import type`
+// мекунад.
+export * from "./workforce";
 

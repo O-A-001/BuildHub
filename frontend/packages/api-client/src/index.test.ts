@@ -72,6 +72,9 @@ describe("ApiClient domain registry", () => {
     // онро дорад, ки constructor wiring-и `createFinanceApi`-ро гум
     // кардааст ва ҳар саҳифаи молиявӣ хомӯшона `undefined` мехонад.
     "finance",
+    // Phase 8 — қувваи корӣ. Набудани ин калид маънои онро дорад, ки
+    // constructor wiring-и `createWorkforceApi`-ро гум кардааст.
+    "workforce",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

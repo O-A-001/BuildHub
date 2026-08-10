@@ -74,6 +74,7 @@ import { createProcurementApi, type ProcurementApi } from "./procurement";
 import { createWarehouseApi, type WarehouseApi } from "./warehouse";
 import { createEquipmentApi, type EquipmentApi } from "./equipment";
 import { createFinanceApi, type FinanceApi } from "./finance";
+import { createWorkforceApi, type WorkforceApi } from "./workforce";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -189,6 +190,17 @@ export class ApiClient {
    */
   readonly finance: FinanceApi;
 
+  /**
+   * Phase 8 — қувваи корӣ (`./workforce/`).
+   *
+   * 30+ зердомен (кормандон, тахассус, пудратчиён, дастаҳо, таъинот, бастҳо,
+   * ҳозирӣ, корвақт, рухсатӣ, бехатарӣ, analytics, ҳисоботҳо) як seam-и
+   * ягона мегиранд. Ҳамон қарордоди Phase 7: ҳар mutation `expected_version`-ро
+   * typed-ҲАТМӢ мегирад ва DELETE бо БАДАН меравад —
+   * `del: (p, b) => this.remove(p, b)`.
+   */
+  readonly workforce: WorkforceApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -246,6 +258,14 @@ export class ApiClient {
       withVersion: (b, v) => this.withVersion(b, v),
     });
     this.finance = createFinanceApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.workforce = createWorkforceApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
@@ -914,3 +934,4 @@ export * from "./procurement";
 export * from "./warehouse";
 export * from "./equipment";
 export * from "./finance";
+export * from "./workforce";

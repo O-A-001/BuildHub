@@ -491,10 +491,12 @@ describe("finance contract: enum-ҳо", () => {
 });
 
 describe("finance contract: кодҳои хато", () => {
+  // Лангари анҷом акнун блоки Phase 8 аст (на «Default HTTP status»): пас аз
+  // илова шудани кодҳои workforce блоки Phase 7 маҳз то ҳамин ҷо мерасад.
   const python = pythonEnumValues(
     commonApiFile("errors.py"),
     "# --- Phase 7: молияи лоиҳа",
-    "# Default HTTP status per code"
+    "# --- Phase 8: workforce"
   );
 
   it("блоки Phase 7-и `errors.py` маҳз ҳамин кодҳоро дорад", () => {
