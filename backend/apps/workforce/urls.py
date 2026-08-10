@@ -9,8 +9,24 @@
 ҲАТМАН пеш аз ``router.urls`` меистанд (доми DefaultRouter-pk-и Phase 4/5).
 """
 
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .views_assignment import (
+    ProjectRosterView,
+    TeamAssignmentViewSet,
+    WorkerAssignmentViewSet,
+)
+from .views_attendance import (
+    AttendanceCheckInView,
+    AttendanceCheckOutView,
+    AttendanceRecordViewSet,
+    AttendanceTodayView,
+    DailyReportComparisonView,
+    ShiftTemplateViewSet,
+    SitePresenceView,
+    WorkShiftViewSet,
+)
 from .views_org import (
     ContractorWorkerLinkViewSet,
     WorkforceContractorViewSet,
@@ -24,6 +40,14 @@ from .views_qualification import (
     TradeViewSet,
     WorkerCertificationViewSet,
     WorkerSkillViewSet,
+)
+from .views_time import (
+    LeaveRequestViewSet,
+    LeaveTypeViewSet,
+    OvertimeRequestViewSet,
+    TimesheetEntryViewSet,
+    TimesheetViewSet,
+    WorkerAvailabilityView,
 )
 from .views_worker import (
     WorkerAddressViewSet,
@@ -72,6 +96,78 @@ router.register(
 router.register("teams", WorkTeamViewSet, basename="workforce-teams")
 router.register("team-members", WorkTeamMemberViewSet, basename="workforce-team-members")
 
+# --- 8.4: Project/Site Assignments -------------------------------------------
+router.register(
+    "worker-assignments",
+    WorkerAssignmentViewSet,
+    basename="workforce-worker-assignments",
+)
+router.register(
+    "team-assignments",
+    TeamAssignmentViewSet,
+    basename="workforce-team-assignments",
+)
+
+# --- 8.5: Shifts, Attendance & Site Presence ----------------------------------
+router.register("shift-templates", ShiftTemplateViewSet, basename="workforce-shift-templates")
+router.register("shifts", WorkShiftViewSet, basename="workforce-shifts")
+router.register(
+    "attendance-records",
+    AttendanceRecordViewSet,
+    basename="workforce-attendance-records",
+)
+
+# --- 8.6–8.7: Timesheets, Overtime, Leave & Availability -----------------------
+router.register("timesheets", TimesheetViewSet, basename="workforce-timesheets")
+router.register(
+    "timesheet-entries",
+    TimesheetEntryViewSet,
+    basename="workforce-timesheet-entries",
+)
+router.register(
+    "overtime-requests",
+    OvertimeRequestViewSet,
+    basename="workforce-overtime-requests",
+)
+router.register("leave-types", LeaveTypeViewSet, basename="workforce-leave-types")
+router.register("leave-requests", LeaveRequestViewSet, basename="workforce-leave-requests")
+
 urlpatterns = [
+    # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).
+    path(
+        "projects/<uuid:project_id>/roster/",
+        ProjectRosterView.as_view(),
+        name="workforce-project-roster",
+    ),
+    path(
+        "availability/",
+        WorkerAvailabilityView.as_view(),
+        name="workforce-availability",
+    ),
+    path(
+        "attendance/check-in/",
+        AttendanceCheckInView.as_view(),
+        name="workforce-attendance-check-in",
+    ),
+    path(
+        "attendance/check-out/",
+        AttendanceCheckOutView.as_view(),
+        name="workforce-attendance-check-out",
+    ),
+    path(
+        "attendance/today/",
+        AttendanceTodayView.as_view(),
+        name="workforce-attendance-today",
+    ),
+    path(
+        "attendance/presence/",
+        SitePresenceView.as_view(),
+        name="workforce-attendance-presence",
+    ),
+    path(
+        "attendance/daily-report-comparison/",
+        DailyReportComparisonView.as_view(),
+        name="workforce-attendance-daily-report-comparison",
+    ),
     *router.urls,
 ]
