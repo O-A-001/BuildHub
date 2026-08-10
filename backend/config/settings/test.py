@@ -31,6 +31,7 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 TENANT_HEADER_TRUSTED = True
 FILE_STORAGE_BACKEND = "local"
 OTP_EXPOSE_CODE = True  # tests read the OTP directly
+PORTAL_EXPOSE_INVITE_TOKEN = True  # тестҳо токени даъватро аз ҷавоб мегиранд
 
 # Deterministic Fernet key for TOTP encryption in tests.
 TOTP_ENCRYPTION_KEY = "dev-not-secret-32bytes-fernet-key-00000000000="

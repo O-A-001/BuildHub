@@ -100,6 +100,13 @@ class ThrottleScope:
     #: сарҳади бе auth, бинобар ин ҳадди он аз хондан ҷудост.
     PUBLIC_INQUIRY = "public_inquiry"
 
+    # --- Портали муштарӣ (Phase 9.1) ---
+    #: Вуруди муштарӣ — сарҳади БЕ auth, калиди сатил tenant+IP.
+    PORTAL_LOGIN = "portal_login"
+    #: Фаъолсозӣ бо токени даъватнома — токени якдафъаинаро масраф мекунад,
+    #: бинобар ин ҳадди он аз вуруд САХТТАР аст.
+    PORTAL_ACTIVATE = "portal_activate"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -130,6 +137,12 @@ PUBLIC_SCOPES: tuple[str, ...] = (
     ThrottleScope.PUBLIC_BOOTSTRAP,
     ThrottleScope.PUBLIC_SEARCH,
     ThrottleScope.PUBLIC_INQUIRY,
+)
+
+#: Scope-ҳои портали муштарӣ (Phase 9) — ҳарду ҲАТМАН дар танзимот бошанд.
+PORTAL_SCOPES: tuple[str, ...] = (
+    ThrottleScope.PORTAL_LOGIN,
+    ThrottleScope.PORTAL_ACTIVATE,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
@@ -250,7 +263,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
     ҳимояи runtime-и fail-closed мемонад.
     """
     rates: dict[str, Any] = api_settings.DEFAULT_THROTTLE_RATES or {}
-    declared = routed_throttle_scopes() | set(PUBLIC_SCOPES)
+    declared = routed_throttle_scopes() | set(PUBLIC_SCOPES) | set(PORTAL_SCOPES)
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:
         return []

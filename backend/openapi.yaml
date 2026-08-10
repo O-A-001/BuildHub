@@ -18248,6 +18248,522 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnitInterest'
           description: ''
+  /api/v1/customers/:
+    get:
+      operationId: customers_list
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: portal_status
+        schema:
+          type: string
+          enum:
+          - active
+          - archived
+          - disabled
+          - invited
+          - suspended
+        description: |-
+          * `invited` - Invited
+          * `active` - Active
+          * `suspended` - Suspended
+          * `disabled` - Disabled
+          * `archived` - Archived
+      - in: query
+        name: preferred_language
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+          - tg
+        description: |-
+          * `tg` - Tajik
+          * `ru` - Russian
+          * `en` - English
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerList'
+          description: ''
+    post:
+      operationId: customers_create
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/{id}/:
+    get:
+      operationId: customers_retrieve
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    patch:
+      operationId: customers_partial_update
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerUpdate'
+          description: ''
+    delete:
+      operationId: customers_destroy
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/{id}/invite/:
+    post:
+      operationId: customers_invite_create
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      summary: Даъвати муштарӣ ба портал
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerInviteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerInviteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerInviteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerInviteResponse'
+          description: ''
+  /api/v1/customers/{id}/properties/:
+    get:
+      operationId: customers_properties_list
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      summary: Рӯйхати объектҳои муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: portal_status
+        schema:
+          type: string
+          enum:
+          - active
+          - archived
+          - disabled
+          - invited
+          - suspended
+        description: |-
+          * `invited` - Invited
+          * `active` - Active
+          * `suspended` - Suspended
+          * `disabled` - Disabled
+          * `archived` - Archived
+      - in: query
+        name: preferred_language
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+          - tg
+        description: |-
+          * `tg` - Tajik
+          * `ru` - Russian
+          * `en` - English
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerPropertyList'
+          description: ''
+  /api/v1/customers/{id}/properties/{link_id}/status/:
+    post:
+      operationId: customers_properties_status_create
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      summary: Гузариши ҳолати алоқаи объект
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      - in: path
+        name: link_id
+        schema:
+          type: string
+          format: uuid
+        description: UUID-и алоқаи муштарӣ ↔ объект.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerPropertyTransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerPropertyTransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerPropertyTransitionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerProperty'
+          description: ''
+  /api/v1/customers/{id}/properties/link/:
+    post:
+      operationId: customers_properties_link_create
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      summary: Бастани объект ба муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerPropertyCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerPropertyCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerPropertyCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerProperty'
+          description: ''
+  /api/v1/customers/{id}/status/:
+    post:
+      operationId: customers_status_create
+      description: CRUD-и муштариён + даъват + ҳолати портал.
+      summary: Тағйири ҳолати портали муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerStatusRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/property-links/:
+    get:
+      operationId: customers_property_links_list
+      description: |-
+        Рӯйхати ҳамаи алоқаҳои ширкат (мизи кории корманд).
+
+        Танҳо ХОНДАН: сохтан ва гузариш аз зерроҳҳои ``/customers/{id}/properties/``
+        мераванд, то ҳар навиштан ҳатман контексти муштариро дошта бошад ва
+        ``lock_and_check`` ҷои ягона монад.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: role
+        schema:
+          type: string
+          enum:
+          - authorized_person
+          - buyer
+          - co_buyer
+          - future_owner
+        description: |-
+          * `buyer` - Buyer
+          * `co_buyer` - Co-buyer
+          * `authorized_person` - Authorized person
+          * `future_owner` - Future owner
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - contract_pending
+          - contracted
+          - handed_over
+          - handover_pending
+          - reserved
+        description: |-
+          * `reserved` - Reserved
+          * `contract_pending` - Contract pending
+          * `contracted` - Contracted
+          * `active` - Active
+          * `handover_pending` - Handover pending
+          * `handed_over` - Handed over
+          * `cancelled` - Cancelled
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerPropertyList'
+          description: ''
+  /api/v1/customers/property-links/{id}/:
+    get:
+      operationId: customers_property_links_retrieve
+      description: |-
+        Рӯйхати ҳамаи алоқаҳои ширкат (мизи кории корманд).
+
+        Танҳо ХОНДАН: сохтан ва гузариш аз зерроҳҳои ``/customers/{id}/properties/``
+        мераванд, то ҳар навиштан ҳатман контексти муштариро дошта бошад ва
+        ``lock_and_check`` ҷои ягона монад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer property.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerProperty'
+          description: ''
   /api/v1/entrances/:
     get:
       operationId: entrances_list
@@ -27372,6 +27888,223 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Permission'
+          description: ''
+  /api/v1/portal/auth/activate/:
+    post:
+      operationId: portal_auth_activate_create
+      description: '``POST /api/v1/portal/auth/activate/`` — фаъолсозӣ бо токени даъват.'
+      summary: Фаъолсозии ҳисоби портал бо токени даъватнома
+      tags:
+      - portal-auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalActivateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalActivateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalActivateRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalTokenResponse'
+          description: ''
+  /api/v1/portal/auth/login/:
+    post:
+      operationId: portal_auth_login_create
+      description: '``POST /api/v1/portal/auth/login/`` — вуруди муштарӣ.'
+      summary: Вуруди муштарӣ ба портал
+      tags:
+      - portal-auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalLoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalLoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalTokenResponse'
+          description: ''
+  /api/v1/portal/auth/logout/:
+    post:
+      operationId: portal_auth_logout_create
+      description: '``POST /api/v1/portal/auth/logout/`` — хуруҷ аз сессияи портал.'
+      summary: Хуруҷи муштарӣ аз портал
+      tags:
+      - portal-auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/portal/auth/refresh/:
+    post:
+      operationId: portal_auth_refresh_create
+      description: '``POST /api/v1/portal/auth/refresh/`` — гардиши токен аз cookie-и
+        портал.'
+      summary: Навсозии токени портал
+      tags:
+      - portal-auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalTokenResponse'
+          description: ''
+  /api/v1/portal/me/:
+    get:
+      operationId: portal_me_retrieve
+      description: '``GET/PATCH /api/v1/portal/me/`` — профили муштарӣ.'
+      summary: Профили муштарии ҷорӣ
+      tags:
+      - portal-me
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalMe'
+          description: ''
+    patch:
+      operationId: portal_me_partial_update
+      description: '``GET/PATCH /api/v1/portal/me/`` — профили муштарӣ.'
+      summary: Танзими забон ва огоҳиномаҳо
+      tags:
+      - portal-me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalMeUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalMeUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalMeUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalMe'
+          description: ''
+  /api/v1/portal/properties/:
+    get:
+      operationId: portal_properties_list
+      description: '``GET /api/v1/portal/properties/`` ва ``…/{id}/``.'
+      summary: Рӯйхати объектҳои муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - contract_pending
+          - contracted
+          - handed_over
+          - handover_pending
+          - reserved
+        description: |-
+          * `reserved` - Reserved
+          * `contract_pending` - Contract pending
+          * `contracted` - Contracted
+          * `active` - Active
+          * `handover_pending` - Handover pending
+          * `handed_over` - Handed over
+          * `cancelled` - Cancelled
+      tags:
+      - portal-properties
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalPropertyListList'
+          description: ''
+  /api/v1/portal/properties/{id}/:
+    get:
+      operationId: portal_properties_retrieve
+      description: '``GET /api/v1/portal/properties/`` ва ``…/{id}/``.'
+      summary: Тафсилоти объекти муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer property.
+        required: true
+      tags:
+      - portal-properties
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPropertyDetail'
           description: ''
   /api/v1/procurement/analytics/purchase-orders/:
     get:
@@ -57322,6 +58055,409 @@ components:
         * `import` - Import
         * `manual` - Manual
         * `other` - Other
+    Customer:
+      type: object
+      description: Намоиши муштарӣ барои корманд; PII мувофиқи ``pii_visible``.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_number:
+          type: string
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        membership:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        display_name:
+          type: string
+          readOnly: true
+        primary_phone:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          readOnly: true
+        portal_status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPortalStatusEnum'
+          readOnly: true
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/ContactLanguageEnum'
+          readOnly: true
+        phone_verified:
+          type: boolean
+          readOnly: true
+        email_verified:
+          type: boolean
+          readOnly: true
+        last_login_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        notes:
+          type: string
+          readOnly: true
+        properties_count:
+          type: integer
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - contact
+      - created_at
+      - created_by
+      - customer_number
+      - display_name
+      - email
+      - email_verified
+      - id
+      - last_login_at
+      - membership
+      - notes
+      - phone_verified
+      - portal_status
+      - preferred_language
+      - primary_phone
+      - properties_count
+      - row_version
+      - updated_at
+      - updated_by
+      - user
+    CustomerCreateRequest:
+      type: object
+      description: Сохтани профили портал барои контакти мавҷудаи CRM.
+      properties:
+        contact:
+          type: string
+          format: uuid
+        preferred_language:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ContactLanguageEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        notes:
+          type: string
+          default: ''
+          maxLength: 4000
+      required:
+      - contact
+    CustomerInvitationChannelEnum:
+      enum:
+      - email
+      - phone
+      type: string
+      description: |-
+        * `email` - Email
+        * `phone` - Phone
+    CustomerInviteRequest:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/CustomerInvitationChannelEnum'
+          default: email
+        ttl_hours:
+          type: integer
+          maximum: 720
+          minimum: 1
+          default: 72
+    CustomerInviteResponse:
+      type: object
+      description: |-
+        Ҷавоби даъват.
+
+        ``activation_token``/``activation_url`` ТАНҲО вақте пур мешаванд, ки
+        ``settings.PORTAL_EXPOSE_INVITE_TOKEN`` рост бошад (dev/QA). Дар
+        production ҳарду ``null``-анд ва токен ҳеҷ ҷо — на дар ҷавоб, на дар log —
+        намемонад.
+      properties:
+        invitation_id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        activation_token:
+          type: string
+          nullable: true
+        activation_url:
+          type: string
+          nullable: true
+      required:
+      - activation_token
+      - activation_url
+      - channel
+      - expires_at
+      - invitation_id
+    CustomerPortalStatusEnum:
+      enum:
+      - invited
+      - active
+      - suspended
+      - disabled
+      - archived
+      type: string
+      description: |-
+        * `invited` - Invited
+        * `active` - Active
+        * `suspended` - Suspended
+        * `disabled` - Disabled
+        * `archived` - Archived
+    CustomerProperty:
+      type: object
+      description: Алоқаи муштарӣ ↔ объект барои мизи кории корманд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
+        reservation:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPropertyRoleEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPropertyStatusEnum'
+          readOnly: true
+        share_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancel_reason:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - cancel_reason
+      - created_at
+      - created_by
+      - customer
+      - ended_at
+      - id
+      - opportunity
+      - project
+      - project_name
+      - reservation
+      - role
+      - row_version
+      - share_percent
+      - started_at
+      - status
+      - unit
+      - unit_number
+      - updated_at
+      - updated_by
+    CustomerPropertyCreateRequest:
+      type: object
+      description: Сохтани алоқа. ``project`` эълон НАШУДААСТ — аз ``unit`` пур мешавад.
+      properties:
+        unit:
+          type: string
+          format: uuid
+        role:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPropertyRoleEnum'
+          default: buyer
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPropertyStatusEnum'
+          default: reserved
+        reservation:
+          type: string
+          format: uuid
+          nullable: true
+        opportunity:
+          type: string
+          format: uuid
+          nullable: true
+        share_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - unit
+    CustomerPropertyRoleEnum:
+      enum:
+      - buyer
+      - co_buyer
+      - authorized_person
+      - future_owner
+      type: string
+      description: |-
+        * `buyer` - Buyer
+        * `co_buyer` - Co-buyer
+        * `authorized_person` - Authorized person
+        * `future_owner` - Future owner
+    CustomerPropertyStatusEnum:
+      enum:
+      - reserved
+      - contract_pending
+      - contracted
+      - active
+      - handover_pending
+      - handed_over
+      - cancelled
+      type: string
+      description: |-
+        * `reserved` - Reserved
+        * `contract_pending` - Contract pending
+        * `contracted` - Contracted
+        * `active` - Active
+        * `handover_pending` - Handover pending
+        * `handed_over` - Handed over
+        * `cancelled` - Cancelled
+    CustomerPropertyTransitionRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/CustomerPropertyStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - to_status
+    CustomerStatusRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/CustomerPortalStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - to_status
+    CustomerUpdate:
+      type: object
+      description: |-
+        PATCH: танҳо забон ва ёддошти дохилӣ.
+
+        ``contact``/``user``/``membership``/``customer_number``/``portal_status``
+        ҚАСДАН нестанд — ҳар кадоме аз онҳо мантиқи худро дорад ва тағйири
+        мустақим инвариантҳоро вайрон мекард.
+      properties:
+        preferred_language:
+          $ref: '#/components/schemas/ContactLanguageEnum'
+        notes:
+          type: string
     DailyReportAttachment:
       type: object
       description: Замима БЕ ``object_key``/``bucket``/``checksum`` — роҳи хом ошкор
@@ -64126,7 +65262,7 @@ components:
           readOnly: true
         channel:
           allOf:
-          - $ref: '#/components/schemas/InvitationChannelEnum'
+          - $ref: '#/components/schemas/CustomerInvitationChannelEnum'
           readOnly: true
         email:
           type: string
@@ -64179,14 +65315,6 @@ components:
           type: string
       required:
       - token
-    InvitationChannelEnum:
-      enum:
-      - email
-      - phone
-      type: string
-      description: |-
-        * `email` - Email
-        * `phone` - Phone
     InvitationCreateChannelEnum:
       enum:
       - email
@@ -69858,6 +70986,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CostTransfer'
+    PaginatedCustomerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
+    PaginatedCustomerPropertyList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerProperty'
     PaginatedDailyReportHistoryList:
       type: object
       required:
@@ -71238,6 +72412,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentRecord'
+    PaginatedPortalPropertyListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalPropertyList'
     PaginatedProcurementSettingsList:
       type: object
       required:
@@ -74250,6 +75447,19 @@ components:
         display_order:
           type: integer
           minimum: 0
+    PatchedCustomerUpdateRequest:
+      type: object
+      description: |-
+        PATCH: танҳо забон ва ёддошти дохилӣ.
+
+        ``contact``/``user``/``membership``/``customer_number``/``portal_status``
+        ҚАСДАН нестанд — ҳар кадоме аз онҳо мантиқи худро дорад ва тағйири
+        мустақим инвариантҳоро вайрон мекард.
+      properties:
+        preferred_language:
+          $ref: '#/components/schemas/ContactLanguageEnum'
+        notes:
+          type: string
     PatchedDailySiteReportUpdateRequest:
       type: object
       description: |-
@@ -75343,6 +76553,30 @@ components:
           $ref: '#/components/schemas/ItemEnum'
         is_mandatory:
           type: boolean
+    PatchedPortalMeUpdateRequest:
+      type: object
+      description: |-
+        PATCH-и профил: ТАНҲО забон ва танзимоти огоҳинома.
+
+        Ҳеҷ майдони дигар (ном, телефон, email, ҳолат) ин ҷо эълон нашудааст —
+        яъне роҳи тағйири он аз портал вуҷуд НАДОРАД. Тағйири PII аз тарафи
+        муштарӣ дар мавҷи дархостҳо (9.7) ҳамчун ДАРХОСТИ тасдиқшаванда меояд,
+        на ҳамчун навиштани мустақим ба CRM.
+      properties:
+        preferred_language:
+          $ref: '#/components/schemas/ContactLanguageEnum'
+        channel_in_app:
+          type: boolean
+        channel_email:
+          type: boolean
+        channel_sms:
+          type: boolean
+        event_types:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
     PatchedPreferenceUpsertRequest:
       type: object
       properties:
@@ -77567,6 +78801,313 @@ components:
       - code
       - id
       - name
+    PortalActivateRequest:
+      type: object
+      description: Фаъолсозӣ бо токени даъватнома.
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+        first_name:
+          type: string
+          default: ''
+          maxLength: 150
+        last_name:
+          type: string
+          default: ''
+          maxLength: 150
+      required:
+      - password
+      - token
+    PortalBuildingRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        address:
+          type: string
+      required:
+      - address
+      - id
+      - name
+    PortalFloorRef:
+      type: object
+      description: |-
+        Ошёна.
+
+        Калид ``name`` аст, на ``label``: ``label`` номи ЗАХИРАШУДАИ худи
+        ``serializers.Field`` аст (сарлавҳаи майдон дар форма/схема) ва эълони
+        майдони ҳамном қарордоди синфи асосиро мешиканад. Илова бар он ``name``
+        бо ``project``/``building``-и ҳамсоя як хел мешавад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        number:
+          type: integer
+          nullable: true
+        name:
+          type: string
+      required:
+      - id
+      - name
+      - number
+    PortalLoginRequest:
+      type: object
+      description: 'Вуруди муштарӣ: email ё телефон + парол.'
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - identifier
+      - password
+    PortalMe:
+      type: object
+      description: |-
+        Профили муштарӣ — allowlist.
+
+        ``customer_number`` ва ``display_name`` маълумоти ХУДИ муштарианд, бинобар
+        ин иҷозат дода мешаванд; ҳар чизи дигари CRM — не.
+      properties:
+        customer_number:
+          type: string
+        display_name:
+          type: string
+        preferred_language:
+          type: string
+        portal_status:
+          type: string
+        phone_verified:
+          type: boolean
+        email_verified:
+          type: boolean
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+        properties_count:
+          type: integer
+        notifications:
+          $ref: '#/components/schemas/PortalPreference'
+      required:
+      - customer_number
+      - display_name
+      - email_verified
+      - last_login_at
+      - notifications
+      - phone_verified
+      - portal_status
+      - preferred_language
+      - properties_count
+    PortalPreference:
+      type: object
+      description: Танзимоти огоҳинома — ягона бахши таҳриршавандаи профил.
+      properties:
+        channel_in_app:
+          type: boolean
+        channel_email:
+          type: boolean
+        channel_sms:
+          type: boolean
+        event_types:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+      required:
+      - channel_email
+      - channel_in_app
+      - channel_sms
+      - event_types
+    PortalProjectRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+      required:
+      - id
+      - name
+    PortalPropertyDetail:
+      type: object
+      description: |-
+        Тафсилоти объект (§19).
+
+        ``contract``/``installment_plan``/``balance``/``construction_progress``/
+        ``handover`` ҚАСДАН ҳозир ``null``-анд: сохтори ҷавоб ҲОЗИР қатъӣ мешавад,
+        то клиенти frontend баъди мавҷҳои 9.3+ шакли ҷавобро иваз накунад.
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        status:
+          type: string
+        share_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        project:
+          $ref: '#/components/schemas/PortalProjectRef'
+        building:
+          $ref: '#/components/schemas/PortalBuildingRef'
+        floor:
+          $ref: '#/components/schemas/PortalFloorRef'
+        unit:
+          $ref: '#/components/schemas/PortalUnitRef'
+        floor_plan_url:
+          type: string
+          nullable: true
+        contract:
+          nullable: true
+        installment_plan:
+          nullable: true
+        balance:
+          nullable: true
+        construction_progress:
+          nullable: true
+        handover:
+          nullable: true
+      required:
+      - balance
+      - building
+      - construction_progress
+      - contract
+      - ended_at
+      - floor
+      - floor_plan_url
+      - handover
+      - id
+      - installment_plan
+      - project
+      - role
+      - share_percent
+      - started_at
+      - status
+      - unit
+    PortalPropertyList:
+      type: object
+      description: Сатри рӯйхати «объектҳои ман».
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        status:
+          type: string
+        share_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        project_name:
+          type: string
+        building_name:
+          type: string
+        unit_number:
+          type: string
+        rooms:
+          type: integer
+        total_area:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        floor_number:
+          type: integer
+          nullable: true
+      required:
+      - building_name
+      - floor_number
+      - id
+      - project_name
+      - role
+      - rooms
+      - share_percent
+      - status
+      - total_area
+      - unit_number
+    PortalTokenResponse:
+      type: object
+      description: Ҷавоби вуруд/навсозӣ. ``refresh`` дар cookie меравад, на ин ҷо.
+      properties:
+        access:
+          type: string
+        csrf_token:
+          type: string
+      required:
+      - access
+      - csrf_token
+    PortalUnitRef:
+      type: object
+      description: Объект — БЕ нарх. Нарх ва маржа маълумоти дохилии фурӯшанд.
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        rooms:
+          type: integer
+        total_area:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        living_area:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        floor_number:
+          type: integer
+          nullable: true
+        finishing_type:
+          type: string
+        status:
+          type: string
+      required:
+      - finishing_type
+      - floor_number
+      - id
+      - living_area
+      - number
+      - rooms
+      - status
+      - total_area
     PreferredContactTimeEnum:
       enum:
       - any

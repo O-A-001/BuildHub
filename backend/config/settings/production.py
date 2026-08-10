@@ -62,3 +62,7 @@ SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
 if OTP_EXPOSE_CODE:
     raise RuntimeError("Production startup blocked: OTP_EXPOSE_CODE must be False.")
+
+# Токени даъвати муштарӣ ҳеҷ гоҳ дар ҷавоби API-и production намебарояд
+# (ҳамон намунаи боло; ниг. ``PORTAL_EXPOSE_INVITE_TOKEN`` дар ``base.py``).
+PORTAL_EXPOSE_INVITE_TOKEN = False

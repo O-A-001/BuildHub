@@ -530,6 +530,15 @@ REST_FRAMEWORK = {
         # POST-и меҳмон нисбат ба хониш хеле камтар бояд бошад — ин ҷо ҳадди
         # сахт мегузорем; қабати дуюм (IP + телефон) дар `antispam` мемонад.
         "public_inquiry": env("THROTTLE_PUBLIC_INQUIRY", default="20/min"),
+        # --- Портали муштарӣ (Phase 9.1) ---
+        # Ҳарду сарҳади БЕ auth-и порталанд ва калиди сатил tenant+IP аст
+        # (``PublicScopedRateThrottle``). Ҳадди вуруд аз ``login``-и кормандӣ
+        # каме фарохтар аст (муштарӣ паролро камтар менависад ва зудтар хато
+        # мекунад), вале фаъолсозӣ сахттар: он токени якдафъаинаро масраф
+        # мекунад ва bruteforce-и он маънои гирифтани ҳисоби каси дигарро
+        # дорад.
+        "portal_login": env("THROTTLE_PORTAL_LOGIN", default="10/min"),
+        "portal_activate": env("THROTTLE_PORTAL_ACTIVATE", default="5/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -564,6 +573,19 @@ TOTP_ISSUER = env("TOTP_ISSUER", default="BuildHub")
 
 # --- Idempotency ------------------------------------------------------------
 IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
+
+# --- Портали муштарӣ (Phase 9) ----------------------------------------------
+# *** ЧАРО ИН КАЛИД УМУМАН ҲАСТ ***
+# Токени даъвати муштарӣ якдафъаина аст ва дар база танҳо sha256-и он мемонад.
+# Дар production он бо email/SMS меравад ва дар ҳеҷ ҷавоби API намебарояд.
+# Вале барои демо, QA ва тестҳои e2e як роҳи гирифтани токен ЛОЗИМ аст —
+# вагарна ҳар санҷиш маҷбур мешуд ба ҷадвали дохилӣ даст расонад ё почтаи
+# сохта хонад. Аз ин рӯ калиди ОШКОР гузошта мешавад: ``True`` танҳо дар
+# dev/test, ва ``config/settings/production.py`` дар вақти оғоз онро месанҷад
+# (ҳамон намунаи ``OTP_EXPOSE_CODE``).
+PORTAL_EXPOSE_INVITE_TOKEN = env.bool("PORTAL_EXPOSE_INVITE_TOKEN", default=DEBUG)
+# Асоси линки фаъолсозӣ барои frontend (``<base>/<token>``). Холӣ = танҳо токен.
+PORTAL_ACTIVATION_URL_BASE = env("PORTAL_ACTIVATION_URL_BASE", default="")
 
 # --- Банди объект (reservations, Phase 3) ------------------------------------
 # Мӯҳлати банд қоидаи бизнес аст, на константаи код: ширкатҳо онро вобаста ба
@@ -688,6 +710,24 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 9: портали муштарӣ ---------------------------------------
+        # Панҷ бархӯрди нав: ``status``/``to_status``/``role``/``channel`` дар
+        # портал set-ҳои худро доранд ва бо доменҳои пешин ҳамном мешаванд.
+        # ДИҚҚАТ: ин ҷо роҳи КЛАСС дода мешавад, на рӯйхати literal — literal
+        # танҳо вақте кор мекунад, ки label == value, вале ин enum-ҳо label-и
+        # хонданӣ доранд (``"Co-buyer"`` ва ғ.).
+        "CustomerPortalStatusEnum": "apps.portal.models_customer.PortalStatus",
+        "CustomerInvitationChannelEnum": (
+            "apps.portal.models_customer.CustomerInvitation.Channel"
+        ),
+        "CustomerPropertyStatusEnum": "apps.portal.models_property.PropertyLinkStatus",
+        "CustomerPropertyRoleEnum": "apps.portal.models_property.PropertyRole",
+        # 【ЧАРО ТАРАФИ МУҚОБИЛ ҲАМ ПИН МЕШАВАД】Ҳамин ки дуюмин set-и
+        # ``role`` пайдо шуд, spectacular ҲАРДУРО дар бархӯрд мешуморад ва
+        # номи ``RoleEnum``-и мавҷударо ба ``RoleC43Enum``-и hash-дор иваз
+        # мекард — яъне як мавҷи нав компоненти оммавии Phase 8-ро
+        # менумерад. Пин кардани номи ҚАБЛӢ схемаро бетағйир мемонад.
+        "RoleEnum": "apps.workforce.models_org.WorkTeamMember.Role",
         # --- Phase 8: workforce ---------------------------------------------
         "AttendanceSourceEnum": "apps.workforce.models_attendance.AttendanceSource",
         "TimesheetEntrySourceEnum": "apps.workforce.models_time.TimesheetEntrySource",

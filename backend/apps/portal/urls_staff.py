@@ -8,16 +8,28 @@
 гузоштан маънои онро дошт, ки як хатои permission_classes фавран ду тарафро
 мекушояд — ҷудо будани файлҳо ин хаторо дар review намоён мекунад.
 
-ТАРТИБ: роҳҳои СОБИТ ҲАТМАН пеш аз ``router.urls``.
-
-ҲОЛО ХОЛӢ: мавҷи W0 танҳо ``include``-ро кор мекунонад.
+ТАРТИБ: ``CustomerViewSet`` бо префикси ХОЛӢ сабт мешавад (роҳи ниҳоӣ
+``/api/v1/customers/``), бинобар ин route-и detail-и он ``^(?P<pk>[^/.]+)/$``
+аст ва ҲАР префикси дигар барояш ба ``pk`` монанд аст. Аз ин рӯ ҳамаи
+префиксҳои собит (``property-links/``) ҲАТМАН ПЕШ аз он сабт мешаванд —
+ҳамон доми ``DefaultRouter``-и Phase 4/5.
 """
 
 from __future__ import annotations
 
 from rest_framework.routers import DefaultRouter
 
+from .views_staff_customer import CustomerPropertyViewSet, CustomerViewSet
+
 router = DefaultRouter()
+
+# --- 9.2: рӯйхати умумии алоқаҳо (префикси СОБИТ — аввал) ---------------------
+router.register("property-links", CustomerPropertyViewSet, basename="customer-property-links")
+
+# --- 9.1: муштариён, даъват ва ҳолати портал ---------------------------------
+# Префикси холӣ: router аллакай зери ``customers/`` сабт шудааст
+# (``apps/common/api/urls_v1.py``), бинобар ин такрори ном лозим нест.
+router.register("", CustomerViewSet, basename="customers")
 
 urlpatterns = [
     # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).

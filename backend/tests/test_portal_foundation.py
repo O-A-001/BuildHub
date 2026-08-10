@@ -444,14 +444,27 @@ def test_portal_broadcast_is_best_effort():
     events.broadcast_portal("company-1", events.PAYMENT_CONFIRMED, {"payment_id": "1"})
 
 
-@pytest.mark.parametrize("prefix", ["/api/v1/portal/", "/api/v1/customers/"])
-def test_portal_urls_are_wired(prefix):
-    """``include`` кор мекунад: router-и холӣ 404 медиҳад, на ``NoReverseMatch``."""
+@pytest.mark.parametrize(
+    ("path", "expected_view"),
+    [
+        # Мавҷи W0 ин ҷо танҳо ``include``-ро месанҷид (router-и холӣ ->
+        # ``Resolver404``). Аз мавҷи W1 ҳарду router route-и воқеӣ доранд,
+        # бинобар ин санҷиш ба ҲАМОН мақсад — «ду сарҳад ба ду app-и дуруст
+        # мераванд» — вале бо route-ҳои мавҷуда навишта мешавад.
+        ("/api/v1/portal/auth/login/", "PortalLoginView"),
+        ("/api/v1/portal/me/", "PortalMeView"),
+        ("/api/v1/portal/properties/", "PortalPropertyViewSet"),
+        ("/api/v1/customers/", "CustomerViewSet"),
+        ("/api/v1/customers/property-links/", "CustomerPropertyViewSet"),
+    ],
+)
+def test_portal_urls_are_wired(path, expected_view):
+    """``include`` кор мекунад ва ҳар роҳ ба view-и интизорӣ мерасад."""
     from django.urls import resolve
-    from django.urls.exceptions import Resolver404
 
-    with pytest.raises(Resolver404):
-        resolve(f"{prefix}nothing-here/")
+    match = resolve(path)
+    assert match.func.cls.__name__ == expected_view
+    assert match.func.cls.__module__.startswith("apps.portal.")
 
 
 def test_portal_app_is_installed():
