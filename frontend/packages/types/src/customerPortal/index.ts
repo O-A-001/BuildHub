@@ -202,6 +202,105 @@ export type {
 } from "./notification";
 export { PORTAL_NOTIFICATION_STATUSES } from "./notification";
 
+// --- 9.8: супоридани квартира ------------------------------------------------
+// Номҳо ошкоро номбар мешаванд: домени `construction` аллакай `TaskChecklistItem`
+// ва даҳҳо типи нуқс дорад, бинобар ин ҳар типи ин ҷо префикси ошкори
+// `Customer`/`Staff`/`Handover` мегирад ва бархӯрди TS2308 рух намедиҳад.
+export type {
+  CustomerHandoverAcceptBody,
+  CustomerHandoverAppointment,
+  CustomerHandoverChecklistItem,
+  CustomerHandoverDefect,
+  CustomerHandoverDetail,
+  CustomerHandoverDocument,
+  CustomerHandoverFilters,
+  CustomerHandoverListItem,
+  HandoverAppointmentStatus,
+  HandoverBlockerCode,
+  HandoverChecklistResult,
+  HandoverDefectReporter,
+  HandoverDocumentType,
+  HandoverPaymentPolicy,
+  HandoverStatus,
+  StaffHandoverAcceptBody,
+  StaffHandoverAcceptance,
+  StaffHandoverAppointment,
+  StaffHandoverBlocker,
+  StaffHandoverChecklist,
+  StaffHandoverChecklistCreateBody,
+  StaffHandoverChecklistItem,
+  StaffHandoverChecklistItemUpdateBody,
+  StaffHandoverChecklistMissing,
+  StaffHandoverChecklistResponse,
+  StaffHandoverCreateBody,
+  StaffHandoverDefect,
+  StaffHandoverDefectCreateBody,
+  StaffHandoverDocument,
+  StaffHandoverDocumentCreateBody,
+  StaffHandoverFilters,
+  StaffHandoverPolicy,
+  StaffHandoverReadiness,
+  StaffHandoverScheduleBody,
+  StaffHandoverTransitionBody,
+  StaffHandoverUpdateBody,
+  StaffPropertyHandover,
+} from "./handover";
+export {
+  ACTIVE_HANDOVER_STATUSES,
+  HANDOVER_APPOINTMENT_STATUSES,
+  HANDOVER_BLOCKER_CODES,
+  HANDOVER_CHECKLIST_RESULTS,
+  HANDOVER_DEFECT_REPORTERS,
+  HANDOVER_DOCUMENT_TYPES,
+  HANDOVER_PAYMENT_POLICIES,
+  HANDOVER_STATUSES,
+} from "./handover";
+
+// --- 9.8: кафолат ------------------------------------------------------------
+export type {
+  CreateWarrantyRequestBody,
+  CustomerWarrantyFilters,
+  CustomerWarrantyPeriod,
+  CustomerWarrantyRequest,
+  CustomerWarrantyRequestDetail,
+  StaffWarrantyPeriod,
+  StaffWarrantyPeriodCreateBody,
+  StaffWarrantyPeriodFilters,
+  StaffWarrantyPeriodUpdateBody,
+  StaffWarrantyRequest,
+  StaffWarrantyRequestCreateBody,
+  StaffWarrantyRequestFilters,
+  StaffWarrantyStatusHistory,
+  StaffWarrantyTransitionBody,
+  WarrantyEvidenceBody,
+  WarrantyRequestCategory,
+  WarrantyRequestStatus,
+  WarrantyType,
+} from "./warranty";
+export {
+  CLOSED_WARRANTY_STATUSES,
+  OPEN_WARRANTY_STATUSES,
+  WARRANTY_REQUEST_CATEGORIES,
+  WARRANTY_REQUEST_STATUSES,
+  WARRANTY_TYPES,
+} from "./warranty";
+
+// --- 9.9: сарлавҳаи кабинет ва timeline-и корманд ----------------------------
+export type {
+  CustomerDashboard,
+  CustomerDashboardDocumentRow,
+  CustomerDashboardDocuments,
+  CustomerDashboardFinance,
+  CustomerDashboardHandover,
+  CustomerDashboardNotifications,
+  CustomerDashboardProgress,
+  CustomerDashboardProgressUpdate,
+  CustomerDashboardProperty,
+  CustomerDashboardPropertyRow,
+  CustomerDashboardRequests,
+  StaffCustomerTimelineRow,
+} from "./dashboard";
+
 // --- 9.8: боркунии файли муштарӣ (лозими замимаи 9.7) ------------------------
 export type {
   PortalUploadCategory,

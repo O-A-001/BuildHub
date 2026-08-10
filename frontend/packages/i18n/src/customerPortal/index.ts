@@ -11,8 +11,10 @@ import type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./ty
 import { auth } from "./auth";
 import { common } from "./common";
 import { contracts } from "./contracts";
+import { dashboard } from "./dashboard";
 import { documents } from "./documents";
 import { errors } from "./errors";
+import { handover } from "./handover";
 import { installments } from "./installments";
 import { notifications } from "./notifications";
 import { payments } from "./payments";
@@ -20,6 +22,7 @@ import { profile } from "./profile";
 import { progress } from "./progress";
 import { properties } from "./properties";
 import { requests } from "./requests";
+import { warranty } from "./warranty";
 
 export type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./types";
 
@@ -27,8 +30,10 @@ export {
   auth,
   common,
   contracts,
+  dashboard,
   documents,
   errors,
+  handover,
   installments,
   notifications,
   payments,
@@ -36,19 +41,25 @@ export {
   progress,
   properties,
   requests,
+  warranty,
 };
 
 /**
  * Ҳамаи namespace-ҳои портал бо ном. Тартиб муайян аст: аввал муштарак
- * (common), баъд вуруд (auth), баъд домен (properties, profile), баъд
+ * (common), баъд вуруд (auth), баъд домен (properties, …, dashboard), баъд
  * хатоҳо (errors).
  *
  * *** НОМИ NAMESPACE ≠ ПРЕФИКСИ КАЛИД ***
- * `common` се префикс дорад (`customerPortal.common.`, `customerPortal.nav.`,
- * `customerPortal.dashboard.`), `profile` — ду (`customerPortal.profile.`,
- * `customerPortal.settings.`), `payments` — се (`customerPortal.payments.`,
- * `customerPortal.receipts.`, `customerPortal.proofs.`). Соҳибият дар
- * `__tests__/parity.test.ts` ошкоро сабт шудааст.
+ * `common` ду префикс дорад (`customerPortal.common.`, `customerPortal.nav.`),
+ * `profile` — ду (`customerPortal.profile.`, `customerPortal.settings.`),
+ * `payments` — се (`customerPortal.payments.`, `customerPortal.receipts.`,
+ * `customerPortal.proofs.`). Соҳибият дар `__tests__/parity.test.ts` ошкоро
+ * сабт шудааст.
+ *
+ * *** ЧАРО `dashboard` NAMESPACE-и АЛОҲИДА АСТ (9.9) ***
+ * То ин мавҷ матни саҳифаи «Асосӣ» дар `common` буд, зеро он placeholder
+ * буд. Ҳоло он экрани пурраи домен аст (`GET /portal/dashboard/`) ва ҳамон
+ * қоидаи «як экран — як соҳиб»-ро мегирад.
  */
 export const customerPortalNamespaces: readonly CustomerPortalNamespaceEntry[] = [
   ["common", common],
@@ -61,6 +72,9 @@ export const customerPortalNamespaces: readonly CustomerPortalNamespaceEntry[] =
   ["progress", progress],
   ["requests", requests],
   ["notifications", notifications],
+  ["handover", handover],
+  ["warranty", warranty],
+  ["dashboard", dashboard],
   ["profile", profile],
   ["errors", errors],
 ];

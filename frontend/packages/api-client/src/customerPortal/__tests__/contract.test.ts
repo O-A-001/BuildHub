@@ -70,6 +70,19 @@ const viewsStaffRequestPy = backendFile("views_staff_request.py");
 //: Огоҳинома ҷадвали ХУДИ портал нест — enum-и ҳолат аз app-и умумӣ меояд.
 const notificationsModelsPy = notificationsFile("models.py");
 
+// --- 9.8/9.9 -----------------------------------------------------------------
+//: Ҳарду сарҳади супоридан/кафолат ва сарлавҳа дар ЯК ҷуфти файл зиндагӣ
+//: мекунанд, бинобар ин ин ҷо низ як ном ду доменро мепӯшонад.
+const serializersPortalHandoverPy = backendFile("serializers_portal_handover.py");
+const serializersStaffHandoverPy = backendFile("serializers_staff_handover.py");
+const modelsHandoverPy = backendFile("models_handover.py");
+const modelsWarrantyPy = backendFile("models_warranty.py");
+const viewsPortalHandoverPy = backendFile("views_portal_handover.py");
+const viewsPortalDashboardPy = backendFile("views_portal_dashboard.py");
+const viewsStaffHandoverPy = backendFile("views_staff_handover.py");
+const servicesHandoverPy = backendFile("services_handover.py");
+const servicesDashboardPy = backendFile("services_dashboard.py");
+
 const commonTs = typesFile("common.ts");
 const propertyTs = typesFile("property.ts");
 const staffTs = typesFile("staff.ts");
@@ -79,6 +92,9 @@ const paymentTs = typesFile("payment.ts");
 const progressTs = typesFile("progress.ts");
 const requestTs = typesFile("request.ts");
 const notificationTs = typesFile("notification.ts");
+const handoverTs = typesFile("handover.ts");
+const warrantyTs = typesFile("warranty.ts");
+const dashboardTs = typesFile("dashboard.ts");
 /** Ҳамаи типҳои домен дар як сатр — номҳо дар пакет ягонаанд. */
 const typesTs = [
   commonTs,
@@ -90,6 +106,9 @@ const typesTs = [
   progressTs,
   requestTs,
   notificationTs,
+  handoverTs,
+  warrantyTs,
+  dashboardTs,
 ].join("\n");
 
 // =============================================================================
@@ -138,31 +157,25 @@ function createRecorder(): { calls: Recorded[]; http: CustomerPortalHttp } {
 // он ҳеҷ гоҳ сурх намешуд ва мавҷи оянда роҳро аз хотир менавишт. Ин рӯйхат
 // баръакс: ҳар префикси НАВИ дар ин ҷо ЭЪЛОННАШУДА фавран тестро мешиканад.
 //
-// *** ҲОЛАТИ ҶОРӢ ***
-// Мавҷи 9.6/9.7 қарзи ХУДРО пурра пӯшид: `progress`, `requests` ва
-// `notifications` (сарҳади муштарӣ) ва `progress-publications`, `requests`
-// (сарҳади корманд) акнун дар api-client роҳи ХУДРО доранд ва аз ин рӯйхат
-// БАРОВАРДА шуданд. `uploads` низ ин ҷо нест — замимаи паёми дархост бе он
-// умуман кор намекунад, бинобар ин мизоҷи он ҳамин мавҷ сохта шуд.
+// *** ҲОЛАТИ ҶОРӢ: ҚАРЗ ПУРРА ПӮШИДА ШУД ***
+// Мавҷи 9.6/9.7 `progress`, `requests`, `notifications` ва `uploads`-ро
+// пӯшид. Мавҷи 9.8/9.9 БОҚИМОНДАРО пӯшид: `handover`, `warranty` ва
+// `dashboard` (сарҳади муштарӣ), `handovers`, `warranty-periods`,
+// `warranty-requests` ва action-и `timeline` (сарҳади корманд).
 //
-// Дар рӯйхат ТАНҲО қарзи мавҷи ОЯНДА (9.8 супоридан/кафолат ва 9.9 dashboard)
-// мемонад: backend роҳҳояшро аллакай эълон кардааст, вале сарҳади frontend-и
-// онҳо мавҷи ҷудогона аст.
-const PENDING_PORTAL_PREFIXES: readonly string[] = ["handover", "warranty", "dashboard"];
-const PENDING_STAFF_PREFIXES: readonly string[] = [
-  "handovers",
-  "warranty-periods",
-  "warranty-requests",
-];
+// Ҳар СЕ рӯйхат акнун ХОЛӢ мемонанд ва маҳз ҳамин ҳолати дуруст аст: агар
+// backend префикси НАВ илова кунад, тестҳои поён фавран сурх мешаванд ва
+// ҳеҷ роҳ бе мизоҷ намемонад. Рӯйхатҳо нест карда НАШУДАНД — вуҷуди онҳо
+// ҳамчун холӣ ҳуҷҷати иҷрошавандаи «қарз нест» мебошад.
+const PENDING_PORTAL_PREFIXES: readonly string[] = [];
+const PENDING_STAFF_PREFIXES: readonly string[] = [];
 
 /**
- * Action-ҳои НАВИ `CustomerViewSet`, ки мизоҷ ҳанӯз надорад.
+ * Action-ҳои `CustomerViewSet`, ки мизоҷ ҳанӯз надорад — ХОЛӢ.
  *
- * `timeline` аз мавҷи 9.9 (dashboard-и корманд) меояд ва ҳамон қоидаро
- * мегирад: он ин ҷо ОШКОРО эълон мешавад, то мавҷи frontend-и 9.9 маҷбур
- * шавад ё роҳро васл кунад, ё ин сатрро ошкоро бардорад.
+ * `timeline` дар ҳамин мавҷ васл шуд (`api.staff.timeline`).
  */
-const PENDING_STAFF_ACTIONS: readonly string[] = ["timeline"];
+const PENDING_STAFF_ACTIONS: readonly string[] = [];
 
 const CUSTOMER_ID = "11111111-1111-1111-1111-111111111111";
 const LINK_ID = "22222222-2222-2222-2222-222222222222";
@@ -178,6 +191,10 @@ const PUBLICATION_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const MEDIA_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const REQUEST_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const NOTIFICATION_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+// --- 9.8/9.9 -----------------------------------------------------------------
+const HANDOVER_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+const WARRANTY_ID = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+const PERIOD_ID = "abababab-abab-abab-abab-abababababab";
 
 /**
  * Ҳар функсияи API як бор даъват мешавад — рӯйхат ДАСТӢ навишта шудааст.
@@ -245,6 +262,24 @@ async function callEverything(): Promise<Recorded[]> {
     category: "request_attachment",
   });
   await api.uploads.complete({ file_id: FILE_ID });
+
+  // --- 9.8: супоридан ва кафолат (сарҳади МУШТАРӢ) --------------------------
+  await api.handover.list();
+  await api.handover.get(HANDOVER_ID);
+  await api.handover.accept(HANDOVER_ID, { note: "ҳама чиз дуруст" }, 2);
+
+  await api.warranty.list();
+  await api.warranty.get(WARRANTY_ID);
+  await api.warranty.create({
+    property: LINK_ID,
+    category: "plumbing",
+    description: "Дар ошхона об мечакад.",
+  });
+  await api.warranty.evidence(WARRANTY_ID, { file_ids: [FILE_ID], caption: "акс" });
+  await api.warranty.periods();
+
+  // --- 9.9: сарлавҳаи кабинет (ЯК дархост барои ҳафт блок) ------------------
+  await api.dashboard.get();
 
   // --- 9.1–9.2: сарҳади КОРМАНД ---------------------------------------------
   await api.staff.customers.list();
@@ -354,6 +389,47 @@ async function callEverything(): Promise<Recorded[]> {
   await api.staff.requests.transition(REQUEST_ID, { to_status: "resolved" }, 4);
   await api.staff.requests.history(REQUEST_ID);
 
+  // --- 9.8: супоридан (сарҳади КОРМАНД) -------------------------------------
+  await api.staff.handovers.list();
+  await api.staff.handovers.get(HANDOVER_ID);
+  await api.staff.handovers.create({ property: LINK_ID });
+  await api.staff.handovers.update(HANDOVER_ID, { note: "ёддошт" }, 1);
+  await api.staff.handovers.remove(HANDOVER_ID, 2);
+  await api.staff.handovers.readiness(HANDOVER_ID);
+  await api.staff.handovers.transition(HANDOVER_ID, { to_status: "ready" }, 3);
+  await api.staff.handovers.schedule(HANDOVER_ID, { scheduled_at: "2026-09-01T09:00:00Z" }, 4);
+  await api.staff.handovers.accept(HANDOVER_ID, { note: "қабул" }, 5);
+  await api.staff.handovers.checklist(HANDOVER_ID);
+  await api.staff.handovers.createChecklist(HANDOVER_ID, { template: null });
+  await api.staff.handovers.setChecklistResult(HANDOVER_ID, { item: ITEM_ID, result: "ok" });
+  await api.staff.handovers.defects(HANDOVER_ID);
+  await api.staff.handovers.addDefect(HANDOVER_ID, { title: "Кафидаи девор" });
+  await api.staff.handovers.documents(HANDOVER_ID);
+  await api.staff.handovers.addDocument(HANDOVER_ID, { file: FILE_ID });
+  await api.staff.handovers.appointments(HANDOVER_ID);
+  await api.staff.handovers.acceptance(HANDOVER_ID);
+
+  // --- 9.8: кафолат (сарҳади КОРМАНД) ---------------------------------------
+  await api.staff.warrantyPeriods.list();
+  await api.staff.warrantyPeriods.get(PERIOD_ID);
+  await api.staff.warrantyPeriods.create({ starts_at: "2026-09-01", ends_at: "2031-09-01" });
+  await api.staff.warrantyPeriods.update(PERIOD_ID, { terms: "5 сол" }, 1);
+  await api.staff.warrantyPeriods.remove(PERIOD_ID, 2);
+
+  await api.staff.warrantyRequests.list();
+  await api.staff.warrantyRequests.get(WARRANTY_ID);
+  await api.staff.warrantyRequests.create({
+    customer: CUSTOMER_ID,
+    property: LINK_ID,
+    description: "Об мечакад.",
+  });
+  await api.staff.warrantyRequests.remove(WARRANTY_ID, 1);
+  await api.staff.warrantyRequests.transition(WARRANTY_ID, { to_status: "under_review" }, 2);
+  await api.staff.warrantyRequests.history(WARRANTY_ID);
+
+  // --- 9.9: timeline-и корманд ----------------------------------------------
+  await api.staff.timeline(CUSTOMER_ID);
+
   return calls;
 }
 
@@ -411,6 +487,10 @@ describe("customer portal contract: роҳҳо", () => {
       "requests",
       "notifications",
       "uploads",
+      // --- 9.8/9.9 ---
+      "handover",
+      "warranty",
+      "dashboard",
       ...PENDING_PORTAL_PREFIXES,
     ]);
 
@@ -500,8 +580,26 @@ describe("customer portal contract: роҳҳо", () => {
         // --- 9.8: боркунӣ (ягона роҳи файли муштарӣ) ---
         `post ${PORTAL_ROOT}uploads/presign/`,
         `post ${PORTAL_ROOT}uploads/complete/`,
+        // --- 9.8: супоридан ва кафолат ---
+        // `accept` ЯГОНА амали харидор дар раванди супоридан аст: ҳамаи
+        // гузаришҳои дигар қарори ширкатанд ва аз `/customers/…` меоянд.
+        // Даъвои кафолатӣ сохта мешавад ва далел васл мегардад, вале ҳеҷ
+        // `PATCH`/`DELETE` нест — даъвои фиристодашуда таърих аст.
+        `post ${PORTAL_ROOT}handover/${HANDOVER_ID}/accept/`,
+        `post ${PORTAL_ROOT}warranty/`,
+        `post ${PORTAL_ROOT}warranty/${WARRANTY_ID}/evidence/`,
       ].sort()
     );
+
+    // Ҳамон ҳақиқат дар худи backend: супоридан ва кафолат `patch`/`delete`
+    // НАДОРАНД.
+    expect(viewsPortalHandoverPy).toContain(
+      'http_method_names = ["get", "post", "head", "options"]'
+    );
+    expect(viewsPortalHandoverPy).not.toContain('"patch"');
+    expect(viewsPortalHandoverPy).not.toContain('"delete"');
+    // Сарлавҳа умуман ТАНҲО хондан аст.
+    expect(viewsPortalDashboardPy).toContain('http_method_names = ["get", "head", "options"]');
 
     // Худи backend низ навиштанро мебандад — ҳамон ҳақиқат, ду ҷой.
     expect(viewsPropertyPy).toContain('http_method_names = ["get", "head", "options"]');
@@ -572,6 +670,10 @@ describe("customer portal contract: роҳҳо", () => {
       "payment-proofs",
       "progress-publications",
       "requests",
+      // --- 9.8 ---
+      "handovers",
+      "warranty-periods",
+      "warranty-requests",
       ...PENDING_STAFF_PREFIXES,
     ]);
 
@@ -579,6 +681,8 @@ describe("customer portal contract: роҳҳо", () => {
       [
         "invite",
         "status",
+        // §77 — ҳикояи корӣ аз ҷадвалҳои домен, на аз audit.
+        "timeline",
         "properties",
         "properties/link",
         "properties/*/status",
@@ -672,8 +776,66 @@ describe("customer portal contract: роҳҳо", () => {
         `${STAFF_ROOT}requests/${REQUEST_ID}/assign/`,
         `${STAFF_ROOT}requests/${REQUEST_ID}/transition/`,
         `${STAFF_ROOT}requests/${REQUEST_ID}/history/`,
+
+        // --- 9.8: супоридан ---
+        `${STAFF_ROOT}handovers/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/readiness/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/transition/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/schedule/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/accept/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/checklist/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/defects/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/documents/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/appointments/`,
+        `${STAFF_ROOT}handovers/${HANDOVER_ID}/acceptance/`,
+
+        // --- 9.8: кафолат ---
+        `${STAFF_ROOT}warranty-periods/`,
+        `${STAFF_ROOT}warranty-periods/${PERIOD_ID}/`,
+        `${STAFF_ROOT}warranty-requests/`,
+        `${STAFF_ROOT}warranty-requests/${WARRANTY_ID}/`,
+        `${STAFF_ROOT}warranty-requests/${WARRANTY_ID}/transition/`,
+        `${STAFF_ROOT}warranty-requests/${WARRANTY_ID}/history/`,
+
+        // --- 9.9: timeline ---
+        `${STAFF_ROOT}${CUSTOMER_ID}/timeline/`,
       ].sort()
     );
+  });
+
+  it("action-ҳои 9.8/9.9 айнан аз viewset-ҳо меоянд", async () => {
+    // Сарҳади МУШТАРӢ: се action ва ҳеҷ як зиёдтар. `periods` `detail=False`
+    // аст — агар он ҳамчун `{id}` навишта мешуд, DRF «periods»-ро ҳамчун UUID
+    // мехонд ва 404 медод.
+    expect(actionSegments(viewsPortalHandoverPy).sort()).toEqual(
+      ["accept", "evidence", "periods"].sort()
+    );
+    expect(viewsPortalHandoverPy).toContain('url_path="periods"');
+    // Сарлавҳа ҳеҷ `@action` надорад — танҳо `list`.
+    expect(actionSegments(viewsPortalDashboardPy)).toEqual([]);
+
+    // Сарҳади КОРМАНД: ҳамаи 10 action-и супоридан/кафолат.
+    expect(actionSegments(viewsStaffHandoverPy).sort()).toEqual(
+      [
+        "readiness",
+        "transition",
+        "schedule",
+        "accept",
+        "checklist",
+        "defects",
+        "documents",
+        "appointments",
+        "acceptance",
+        "history",
+      ].sort()
+    );
+
+    const staffPaths = new Set(
+      (await callEverything()).map((call) => call.path).filter((path) => path.startsWith(STAFF_ROOT))
+    );
+    // `timeline` роҳи detail-и `CustomerViewSet`-и префикси ХОЛӢ аст.
+    expect(staffPaths.has(`${STAFF_ROOT}${CUSTOMER_ID}/timeline/`)).toBe(true);
   });
 
   it("action-ҳои 9.6/9.7-и КОРМАНД айнан аз viewset-ҳо меоянд", () => {
@@ -741,6 +903,18 @@ describe("customer portal contract: expected_version", () => {
       { method: "del", path: `${STAFF_ROOT}requests/${REQUEST_ID}/` },
       { method: "post", path: `${STAFF_ROOT}requests/${REQUEST_ID}/assign/` },
       { method: "post", path: `${STAFF_ROOT}requests/${REQUEST_ID}/transition/` },
+
+      // --- 9.8: супоридан ва кафолат ---
+      { method: "patch", path: `${STAFF_ROOT}handovers/${HANDOVER_ID}/` },
+      { method: "del", path: `${STAFF_ROOT}handovers/${HANDOVER_ID}/` },
+      { method: "post", path: `${STAFF_ROOT}handovers/${HANDOVER_ID}/transition/` },
+      { method: "post", path: `${STAFF_ROOT}handovers/${HANDOVER_ID}/schedule/` },
+      { method: "post", path: `${STAFF_ROOT}handovers/${HANDOVER_ID}/accept/` },
+
+      { method: "patch", path: `${STAFF_ROOT}warranty-periods/${PERIOD_ID}/` },
+      { method: "del", path: `${STAFF_ROOT}warranty-periods/${PERIOD_ID}/` },
+      { method: "del", path: `${STAFF_ROOT}warranty-requests/${WARRANTY_ID}/` },
+      { method: "post", path: `${STAFF_ROOT}warranty-requests/${WARRANTY_ID}/transition/` },
     ];
 
     for (const target of needVersion) {
@@ -774,6 +948,19 @@ describe("customer portal contract: expected_version", () => {
       `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/media/`,
       `${STAFF_ROOT}requests/`,
       `${STAFF_ROOT}requests/${REQUEST_ID}/messages/`,
+
+      // --- 9.8 ---
+      // `checklist/` сатри рӯйхатро месозад ё натиҷаро мегузорад; сатри
+      // рӯйхат объекти мустақили versioned нест ва backend барои он
+      // `expected_version` эълон накардааст.
+      `${STAFF_ROOT}handovers/`,
+      `${STAFF_ROOT}handovers/${HANDOVER_ID}/checklist/`,
+      `${STAFF_ROOT}handovers/${HANDOVER_ID}/defects/`,
+      `${STAFF_ROOT}handovers/${HANDOVER_ID}/documents/`,
+      `${STAFF_ROOT}warranty-periods/`,
+      `${STAFF_ROOT}warranty-requests/`,
+      `${PORTAL_ROOT}warranty/`,
+      `${PORTAL_ROOT}warranty/${WARRANTY_ID}/evidence/`,
     ];
     for (const path of creates) {
       const call = calls.find((item) => item.method === "post" && item.path === path);
@@ -782,12 +969,24 @@ describe("customer portal contract: expected_version", () => {
     }
   });
 
-  it("`cancel` ЯГОНА mutation-и МУШТАРӢ бо версия аст", async () => {
+  it("`cancel` ва `accept` ягона mutation-ҳои МУШТАРӢ бо версия мебошанд", async () => {
     const calls = await callEverything();
     const cancel = calls.find(
       (item) => item.path === `${PORTAL_ROOT}requests/${REQUEST_ID}/cancel/`
     );
     expect(cancel?.body).toHaveProperty("expected_version");
+
+    // *** ЧАРО `accept` ВЕРСИЯ МЕГИРАД ***
+    // Ду клики паиҳам набояд ду қабул созанд. Дархости дуюм ё
+    // `stale_version`, ё `customer_handover_already_accepted` мегирад —
+    // ҳарду 409 ва барои харидор як маъно доранд.
+    const accept = calls.find(
+      (item) => item.path === `${PORTAL_ROOT}handover/${HANDOVER_ID}/accept/`
+    );
+    expect(accept?.body).toHaveProperty("expected_version");
+    expect(serializerFields(serializersPortalHandoverPy, "PortalHandoverAcceptSerializer")).toContain(
+      "expected_version"
+    );
 
     // `read` ҳолати сатрро тағйир намедиҳад ва версия НАМЕГИРАД — serializer
     // -и он умуман вуҷуд надорад (`request=None` дар `extend_schema`).
@@ -929,6 +1128,67 @@ describe("customer portal contract: enum-ҳо", () => {
       expect(all).toContain(visible);
     }
     expect(viewsPortalBillingPy).toContain("CUSTOMER_VISIBLE_PLAN_STATUSES");
+  });
+
+  // --- 9.8: супоридан -------------------------------------------------------
+  const handoverEnums: readonly [string, string][] = [
+    ["HANDOVER_STATUSES", "HandoverStatus"],
+    ["HANDOVER_APPOINTMENT_STATUSES", "HandoverAppointmentStatus"],
+    ["HANDOVER_CHECKLIST_RESULTS", "HandoverChecklistItemResult"],
+    ["HANDOVER_DOCUMENT_TYPES", "HandoverDocumentType"],
+    ["HANDOVER_DEFECT_REPORTERS", "HandoverDefectReporter"],
+    ["HANDOVER_PAYMENT_POLICIES", "HandoverPaymentPolicy"],
+  ];
+  for (const [tsName, pyName] of handoverEnums) {
+    it(`${tsName} = ${pyName}.choices`, () => {
+      expect(tsConstArray(handoverTs, tsName)).toEqual(textChoices(modelsHandoverPy, pyName));
+    });
+  }
+
+  it("11 ҳолати супоридан — на камтар ва на зиёдтар", () => {
+    // Рақам ошкоро сабт мешавад: ҳар ҳолати нави backend ҳамин ҷо сурх
+    // мешавад ва маҷбур мекунад, ки матни i18n низ илова гардад (§96).
+    expect(tsConstArray(handoverTs, "HANDOVER_STATUSES")).toHaveLength(11);
+  });
+
+  // --- 9.8: кафолат ---------------------------------------------------------
+  const warrantyEnums: readonly [string, string][] = [
+    ["WARRANTY_TYPES", "WarrantyType"],
+    ["WARRANTY_REQUEST_CATEGORIES", "WarrantyRequestCategory"],
+    ["WARRANTY_REQUEST_STATUSES", "WarrantyRequestStatus"],
+  ];
+  for (const [tsName, pyName] of warrantyEnums) {
+    it(`${tsName} = ${pyName}.choices`, () => {
+      expect(tsConstArray(warrantyTs, tsName)).toEqual(textChoices(modelsWarrantyPy, pyName));
+    });
+  }
+
+  it("8 ҳолати кафолат — на камтар ва на зиёдтар", () => {
+    expect(tsConstArray(warrantyTs, "WARRANTY_REQUEST_STATUSES")).toHaveLength(8);
+  });
+
+  it("ҳар коди blocker дар `services_handover` воқеан партофта мешавад", () => {
+    // Рӯйхат ДАСТӢ навишта шудааст (дарси Phase 4.5). Агар он аз худи Python
+    // сохта мешуд, коди нав ба тест худ ба худ медаромад ва матни i18n-и
+    // фаромӯшшуда ҳеҷ гоҳ ошкор намешуд.
+    // Даъвати `_blocker(...)` метавонад чандсатра бошад (`black` онро
+    // мешиканад), бинобар ин худи САТРи код ҷустуҷӯ мешавад, на шакли даъват.
+    expect(servicesHandoverPy).toContain("def _blocker(");
+    for (const code of tsConstArray(handoverTs, "HANDOVER_BLOCKER_CODES")) {
+      expect(servicesHandoverPy, code).toContain(`"${code}"`);
+    }
+    expect(tsConstArray(handoverTs, "HANDOVER_BLOCKER_CODES")).toHaveLength(6);
+  });
+
+  it("матни blocker ба сарҳади МУШТАРӢ намебарояд — танҳо шумора", () => {
+    // Ин ҷудоӣ қасдан аст: `message`-и blocker барои КОРМАНД навишта
+    // шудааст ва метавонад ҷузъиёти дохилӣ («нуқси кушода: 3») дошта бошад.
+    expect(servicesHandoverPy).toContain('"blockers_count": len(blockers)');
+    const keys = interfaceKeys(typesTs, "CustomerHandoverListItem");
+    expect(keys).toContain("blockers_count");
+    for (const forbidden of ["blockers", "blockers_snapshot", "note"]) {
+      expect(keys, forbidden).not.toContain(forbidden);
+    }
   });
 });
 
@@ -1134,6 +1394,173 @@ describe("customer portal contract: майдонҳои сарҳади МУШТА
     expect(interfaceKeys(typesTs, "InstallmentScheduleItem")).toContain("outstanding_amount");
   });
 
+  // --- 9.8: супоридан ва кафолат --------------------------------------------
+  const handoverCases: readonly [string, string][] = [
+    ["CustomerHandoverAppointment", "PortalHandoverAppointmentSerializer"],
+    ["CustomerHandoverDefect", "PortalHandoverDefectSerializer"],
+    ["CustomerHandoverChecklistItem", "PortalHandoverChecklistItemSerializer"],
+    ["CustomerHandoverDocument", "PortalHandoverDocumentSerializer"],
+    ["CustomerHandoverListItem", "PortalHandoverListSerializer"],
+    ["CustomerHandoverDetail", "PortalHandoverDetailSerializer"],
+    ["CustomerWarrantyPeriod", "PortalWarrantyPeriodSerializer"],
+    ["CustomerWarrantyRequest", "PortalWarrantyRequestSerializer"],
+    ["CreateWarrantyRequestBody", "PortalWarrantyRequestCreateSerializer"],
+    ["WarrantyEvidenceBody", "PortalWarrantyEvidenceCreateSerializer"],
+  ];
+  for (const [tsName, pyName] of handoverCases) {
+    it(`${tsName} = ${pyName}`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersPortalHandoverPy, pyName).sort()
+      );
+    });
+  }
+
+  it("бадани `accept` = serializer БЕ `expected_version`", () => {
+    expect(interfaceKeys(typesTs, "CustomerHandoverAcceptBody").sort()).toEqual(
+      serializerFields(serializersPortalHandoverPy, "PortalHandoverAcceptSerializer")
+        .filter((name) => name !== "expected_version")
+        .sort()
+    );
+  });
+
+  it("`Detail`-и кафолат ҲАМОН сатри рӯйхат аст (як serializer дар backend)", () => {
+    // `list` ва `retrieve` ҳарду `services_warranty.request_summary`-ро
+    // истифода мебаранд, бинобар ин `Detail` alias аст — ва маҳз ҳамин сатр
+    // санҷида мешавад (`interfaceKeys` alias-и оддиро намехонад).
+    expect(warrantyTs).toContain(
+      "export type CustomerWarrantyRequestDetail = CustomerWarrantyRequest;"
+    );
+    expect(viewsPortalHandoverPy).toContain("services_warranty.request_summary(row)");
+  });
+
+  it("сарҳади супоридан ташкили ДОХИЛИИ корро ошкор намекунад", () => {
+    // Рӯйхат аз `serializers_portal_handover.py` («ЧИ ҲЕҶ ГОҲ НАМЕБАРОЯД»).
+    // Набудани ТИП роҳи тасодуфан render карданро мебандад (§81).
+    for (const tsName of [
+      "CustomerHandoverListItem",
+      "CustomerHandoverDetail",
+      "CustomerHandoverDefect",
+      "CustomerHandoverChecklistItem",
+      "CustomerHandoverDocument",
+      "CustomerHandoverAppointment",
+    ]) {
+      const keys = interfaceKeys(typesTs, tsName);
+      for (const forbidden of [
+        "note",
+        "blockers_snapshot",
+        "construction_defect",
+        "checklist_item",
+        "checked_by",
+        "checked_at",
+        "requires_reading",
+        "visibility",
+        "staff",
+        "file",
+        "status_cache",
+        "cancel_reason",
+      ]) {
+        expect(keys, `${tsName}.${forbidden}`).not.toContain(forbidden);
+      }
+    }
+    // Нуқс калиди `status` дорад, на `status_cache`: муштарӣ набояд донад,
+    // ки ин кэши сатри домени дигар аст.
+    expect(interfaceKeys(typesTs, "CustomerHandoverDefect")).toContain("status");
+    expect(serializersPortalHandoverPy).toContain('"status": item.status_cache');
+  });
+
+  it("сарҳади кафолат сатри дохилӣ ва қарори имтиёзиро ошкор намекунад", () => {
+    const keys = interfaceKeys(typesTs, "CustomerWarrantyRequest");
+    for (const forbidden of [
+      "construction_defect",
+      "warranty_period",
+      "accepted_after_expiry",
+      "preferred_contact",
+      "customer",
+      "customer_number",
+    ]) {
+      expect(keys, forbidden).not.toContain(forbidden);
+    }
+    // …вале `reject_reason` МЕРАВАД: маҳз он мегӯяд, чаро рад шуд.
+    expect(keys).toContain("reject_reason");
+
+    // `allow_expired` қарори ОШКОРИ ширкат аст ва ТАНҲО дар сарҳади корманд
+    // вуҷуд дорад — портал онро сахт `False` мегузорад.
+    expect(interfaceKeys(typesTs, "CreateWarrantyRequestBody")).not.toContain("allow_expired");
+    expect(viewsPortalHandoverPy).toContain("allow_expired=False");
+    expect(interfaceKeys(typesTs, "StaffWarrantyRequestCreateBody")).toContain("allow_expired");
+  });
+
+  // --- 9.9: сарлавҳаи кабинет ------------------------------------------------
+  const dashboardCases: readonly [string, string][] = [
+    ["CustomerDashboard", "PortalDashboardSerializer"],
+    ["CustomerDashboardProperty", "PortalDashboardPropertySerializer"],
+    ["CustomerDashboardPropertyRow", "PortalDashboardPropertyRowSerializer"],
+    ["CustomerDashboardFinance", "PortalDashboardFinanceSerializer"],
+    ["CustomerDashboardProgress", "PortalDashboardProgressSerializer"],
+    ["CustomerDashboardProgressUpdate", "PortalDashboardProgressUpdateSerializer"],
+    ["CustomerDashboardDocuments", "PortalDashboardDocumentsSerializer"],
+    ["CustomerDashboardDocumentRow", "PortalDashboardDocumentRowSerializer"],
+    ["CustomerDashboardRequests", "PortalDashboardRequestsSerializer"],
+    ["CustomerDashboardHandover", "PortalDashboardHandoverSerializer"],
+    ["CustomerDashboardNotifications", "PortalDashboardNotificationsSerializer"],
+  ];
+  for (const [tsName, pyName] of dashboardCases) {
+    it(`${tsName} = ${pyName}`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersPortalHandoverPy, pyName).sort()
+      );
+    });
+  }
+
+  it("ҳафт блоки §74 — на камтар ва на зиёдтар", () => {
+    expect(interfaceKeys(typesTs, "CustomerDashboard")).toEqual([
+      "property",
+      "finance",
+      "progress",
+      "documents",
+      "requests",
+      "handover",
+      "notifications",
+    ]);
+  });
+
+  it("ҳеҷ калиди МАНЪШУДАИ §75 дар типҳои сарлавҳа нест", () => {
+    // Рӯйхат аз `FORBIDDEN_DASHBOARD_KEYS`-и backend. Он ҷо тести Python
+    // ҷавоби ВОҚЕиро мегардонад; ин ҷо ҳамон қоида дар сатҳи ТИП аст, то
+    // ҳеҷ саҳифа чунин калидро умуман навишта натавонад (§81).
+    expect(servicesDashboardPy).toContain("FORBIDDEN_DASHBOARD_KEYS");
+    const names = dashboardCases.map(([tsName]) => tsName);
+    for (const tsName of names) {
+      const keys = interfaceKeys(typesTs, tsName);
+      for (const forbidden of [
+        "margin",
+        "budget",
+        "cost",
+        "supplier",
+        "contractor",
+        "worker",
+        "internal_note",
+        "lead_score",
+      ]) {
+        expect(keys, `${tsName}.${forbidden}`).not.toContain(forbidden);
+      }
+    }
+  });
+
+  it("сарлавҳа ҳеҷ рақамро дар браузер намешуморад (§42)", () => {
+    // Ҳар рақами экран майдони ХУДРО дар ҷавоб дорад. Агар яке аз онҳо
+    // намебуд, саҳифа маҷбур мешуд аз рӯи рӯйхат ҳисоб кунад — ва рӯйхат
+    // саҳифабандӣ шудааст, яъне рақам нодуруст мешуд.
+    expect(interfaceKeys(typesTs, "CustomerDashboardProperty")).toContain("count");
+    expect(interfaceKeys(typesTs, "CustomerDashboardRequests")).toContain("open_count");
+    expect(interfaceKeys(typesTs, "CustomerDashboardRequests")).toContain("unread_count");
+    expect(interfaceKeys(typesTs, "CustomerDashboardDocuments")).toContain(
+      "requires_action_count"
+    );
+    expect(interfaceKeys(typesTs, "CustomerDashboardNotifications")).toContain("unread_count");
+    expect(interfaceKeys(typesTs, "CustomerDashboardHandover")).toContain("blockers_count");
+  });
+
   it("ҷавоби сессия аз `_issue_portal_session` меояд (access + csrf + профил)", () => {
     expect(interfaceKeys(typesTs, "CustomerPortalSessionResponse").sort()).toEqual(
       ["access", "csrf_token", "customer"].sort()
@@ -1330,6 +1757,72 @@ describe("customer portal contract: майдонҳои сарҳади КОРМА
       );
     });
   }
+
+  // --- 9.8: супоридан ва кафолат (`ModelSerializer`-ҳо) ---------------------
+  const staffHandoverReadCases: readonly [string, string][] = [
+    ["StaffPropertyHandover", "PropertyHandoverSerializer"],
+    ["StaffHandoverAppointment", "HandoverAppointmentSerializer"],
+    ["StaffHandoverChecklist", "HandoverChecklistSerializer"],
+    ["StaffHandoverChecklistItem", "HandoverChecklistItemSerializer"],
+    ["StaffHandoverDefect", "HandoverDefectSerializer"],
+    ["StaffHandoverDocument", "HandoverDocumentSerializer"],
+    ["StaffHandoverAcceptance", "HandoverAcceptanceSerializer"],
+    ["StaffHandoverPolicy", "PortalHandoverPolicySerializer"],
+    ["StaffHandoverUpdateBody", "PropertyHandoverUpdateSerializer"],
+    ["StaffWarrantyPeriod", "WarrantyPeriodSerializer"],
+    ["StaffWarrantyRequest", "WarrantyRequestSerializer"],
+    ["StaffWarrantyStatusHistory", "WarrantyStatusHistorySerializer"],
+  ];
+  for (const [tsName, pyName] of staffHandoverReadCases) {
+    it(`${tsName} = ${pyName}.Meta.fields`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        modelSerializerFields(serializersStaffHandoverPy, pyName).sort()
+      );
+    });
+  }
+
+  const staffHandoverWriteCases: readonly [string, string][] = [
+    ["StaffHandoverCreateBody", "PropertyHandoverCreateSerializer"],
+    ["StaffHandoverTransitionBody", "HandoverTransitionSerializer"],
+    ["StaffHandoverScheduleBody", "HandoverScheduleSerializer"],
+    ["StaffHandoverAcceptBody", "HandoverAcceptStaffSerializer"],
+    ["StaffHandoverChecklistCreateBody", "HandoverChecklistCreateSerializer"],
+    ["StaffHandoverChecklistItemUpdateBody", "HandoverChecklistItemUpdateSerializer"],
+    ["StaffHandoverDefectCreateBody", "HandoverDefectCreateSerializer"],
+    ["StaffHandoverDocumentCreateBody", "HandoverDocumentCreateSerializer"],
+    ["StaffHandoverBlocker", "HandoverReadinessBlockerSerializer"],
+    ["StaffHandoverReadiness", "HandoverReadinessSerializer"],
+    ["StaffWarrantyPeriodCreateBody", "WarrantyPeriodCreateSerializer"],
+    ["StaffWarrantyRequestCreateBody", "WarrantyRequestCreateSerializer"],
+    ["StaffWarrantyTransitionBody", "WarrantyTransitionSerializer"],
+    ["StaffCustomerTimelineRow", "CustomerTimelineRowSerializer"],
+  ];
+  for (const [tsName, pyName] of staffHandoverWriteCases) {
+    it(`${tsName} = ${pyName} БЕ expected_version`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersStaffHandoverPy, pyName)
+          .filter((name) => name !== "expected_version")
+          .sort()
+      );
+    });
+  }
+
+  it("ҳолати супоридан дар бадани навиштан НЕСТ — он аз `transition/` меояд", () => {
+    // Агар `status` навишташаванда мебуд, як `PATCH`-и оддӣ метавонист
+    // матритсаи гузариш ва дарвозаи омодагии §63-ро давр занад.
+    for (const tsName of ["StaffHandoverCreateBody", "StaffHandoverUpdateBody"]) {
+      const keys = interfaceKeys(typesTs, tsName);
+      for (const forbidden of [
+        "status",
+        "handover_number",
+        "accepted_at",
+        "completed_at",
+        "blockers_snapshot",
+      ]) {
+        expect(keys, `${tsName}.${forbidden}`).not.toContain(forbidden);
+      }
+    }
+  });
 
   it("амалҳои «танҳо версия» бадани худро надоранд", () => {
     // `PlanVersionActionSerializer` ва `PaymentVersionActionSerializer` ғайр

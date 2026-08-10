@@ -24,6 +24,7 @@ import type {
   StaffCustomerListItem,
   StaffCustomerPropertyCreateBody,
   StaffCustomerPropertyLink,
+  StaffCustomerTimelineRow,
   StaffCustomerUpdateBody,
   StaffPropertyLinkFilters,
   UUID,
@@ -36,8 +37,13 @@ import {
   createStaffPaymentProofsApi,
   createStaffPaymentsApi,
 } from "./staffBilling";
+import { createStaffHandoversApi } from "./staffHandover";
 import { createStaffProgressPublicationsApi } from "./staffProgress";
 import { createStaffRequestsApi } from "./staffRequests";
+import {
+  createStaffWarrantyPeriodsApi,
+  createStaffWarrantyRequestsApi,
+} from "./staffWarranty";
 
 /** `/customers/property-links/` — роҳи СОБИТ (пеш аз `{id}` меистад). */
 const PROPERTY_LINKS = `${STAFF_ROOT}property-links/`;
@@ -161,6 +167,21 @@ export function createStaffCustomerPortalApi(http: CustomerPortalHttp) {
     // хонда намешаванд.
     progressPublications: createStaffProgressPublicationsApi(http),
     requests: createStaffRequestsApi(http),
+
+    // --- 9.8: супоридан ва кафолат (боз ҳам роҳҳои СОБИТ) ------------------
+    handovers: createStaffHandoversApi(http),
+    warrantyPeriods: createStaffWarrantyPeriodsApi(http),
+    warrantyRequests: createStaffWarrantyRequestsApi(http),
+
+    /**
+     * `GET /customers/{id}/timeline/` — ҳикояи КОРИИ муштарӣ (§77).
+     *
+     * Сатрҳо аз ҷадвалҳои ДОМЕН ҷамъ мешаванд, на аз `AuditEvent`, ва ҷавоб
+     * саҳифабандӣ НАМЕШАВАД (то 100 сатр аз навтарин ба кӯҳна).
+     */
+    timeline(customerId: UUID): Promise<StaffCustomerTimelineRow[]> {
+      return http.get<StaffCustomerTimelineRow[]>(`${customerPath(customerId)}timeline/`);
+    },
 
     /**
      * Даъвати муштарӣ ба портал — `POST /customers/{id}/invite/`.

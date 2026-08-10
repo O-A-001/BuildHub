@@ -46,6 +46,13 @@ export const notifications: CustomerPortalNamespace = {
       "Ба дархости шумо ҷавоб омад",
     "customerPortal.notifications.event.portal.request.resolved":
       "Дархости шумо ҳал шуд",
+    // --- 9.8: супоридан ва кафолат ---
+    "customerPortal.notifications.event.portal.handover.scheduled":
+      "Санаи қабули квартира таъин шуд",
+    "customerPortal.notifications.event.portal.handover.ready":
+      "Квартира барои қабул омода аст",
+    "customerPortal.notifications.event.portal.warranty.updated":
+      "Даъвои кафолатии шумо нав шуд",
   },
 
   ru: {
@@ -77,6 +84,12 @@ export const notifications: CustomerPortalNamespace = {
       "На ваше обращение ответили",
     "customerPortal.notifications.event.portal.request.resolved":
       "Ваше обращение решено",
+    "customerPortal.notifications.event.portal.handover.scheduled":
+      "Назначена дата приёмки квартиры",
+    "customerPortal.notifications.event.portal.handover.ready":
+      "Квартира готова к приёмке",
+    "customerPortal.notifications.event.portal.warranty.updated":
+      "Ваше гарантийное обращение обновлено",
   },
 
   en: {
@@ -110,5 +123,11 @@ export const notifications: CustomerPortalNamespace = {
       "Your request got a reply",
     "customerPortal.notifications.event.portal.request.resolved":
       "Your request was resolved",
+    "customerPortal.notifications.event.portal.handover.scheduled":
+      "The apartment handover date is set",
+    "customerPortal.notifications.event.portal.handover.ready":
+      "The apartment is ready for handover",
+    "customerPortal.notifications.event.portal.warranty.updated":
+      "Your warranty claim was updated",
   },
 };

@@ -23,15 +23,20 @@ import { useParams } from "next/navigation";
 import { formatDate } from "@buildhub/i18n";
 import type {
   CustomerBalance,
+  CustomerHandoverListItem,
   CustomerProgressPublicationListItem,
   CustomerPropertyDetail,
 } from "@buildhub/types";
 import { useCustomerAuth } from "../../../auth";
+import { PortalBadge } from "../../../components/PortalBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
 import {
   areaOrNone,
   dateOrNone,
+  dateTimeOrNone,
+  enumText,
   finishingText,
+  handoverTone,
   moneyOrNone,
   noData,
   numberOrNone,
@@ -48,12 +53,10 @@ import { useLocale } from "../../../locale";
  *
  * «Молия» аз ин рӯйхат БАРОМАД: аз мавҷи 9.4/9.5 он маълумоти ВОҚЕиро аз
  * `GET /portal/balance/` мегирад. «Рафти сохтмон» низ БАРОМАД: аз мавҷи 9.6
- * он навсозии ВОҚЕиро аз `GET /portal/progress/` мегирад.
+ * он навсозии ВОҚЕиро аз `GET /portal/progress/` мегирад. «Қабул» дар мавҷи
+ * 9.8 БАРОМАД: он раванди ВОҚЕиро аз `GET /portal/handover/` мегирад.
  */
-const PENDING_SECTIONS = [
-  "customerPortal.properties.section.contract",
-  "customerPortal.properties.section.handover",
-];
+const PENDING_SECTIONS = ["customerPortal.properties.section.contract"];
 
 export default function PropertyDetailPage() {
   const { locale, t } = useLocale();
@@ -69,6 +72,8 @@ export default function PropertyDetailPage() {
   const [balanceErrorKey, setBalanceErrorKey] = useState<string | null>(null);
   const [progress, setProgress] = useState<CustomerProgressPublicationListItem | null>(null);
   const [progressErrorKey, setProgressErrorKey] = useState<string | null>(null);
+  const [handover, setHandover] = useState<CustomerHandoverListItem | null>(null);
+  const [handoverErrorKey, setHandoverErrorKey] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     if (propertyId === "") return;
@@ -122,9 +127,29 @@ export default function PropertyDetailPage() {
     }
   }, [client, locale, propertyId]);
 
+  // *** ҚАБУЛ: дархости ҶУДОГОНА ***
+  // `GET /portal/handover/` филтри объект надорад (`filterset_fields` танҳо
+  // `status` аст), бинобар ин рӯйхати кӯтоҳи худи харидор гирифта мешавад ва
+  // сатри ҲАМИН квартира аз рӯи `property_id` интихоб мегардад. Ин филтри
+  // НАМОИШ аст, на амниятӣ: эгадорӣ дар backend санҷида шудааст.
+  const loadHandover = useCallback(async (): Promise<void> => {
+    if (propertyId === "") return;
+    setHandoverErrorKey(null);
+    try {
+      const page = await client.customerPortal.handover.list();
+      setHandover(page.results.find((row) => row.property_id === propertyId) ?? null);
+    } catch (error) {
+      setHandover(null);
+      setHandoverErrorKey(
+        portalErrorKey(locale, error, "customerPortal.handover.property.error")
+      );
+    }
+  }, [client, locale, propertyId]);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadHandover();
+  }, [load, loadHandover]);
 
   if (errorKey !== null) {
     return (
@@ -314,6 +339,56 @@ export default function PropertyDetailPage() {
         )}
         <Link className="row-link" href={`/properties/${propertyId}/progress`}>
           {t("customerPortal.progress.title")}
+        </Link>
+      </section>
+
+      {/* --- ҚАБУЛ: раванди ВОҚЕИИ супоридан (9.8) ------------------------ */}
+      <section className="card">
+        <h2>{t("customerPortal.properties.section.handover")}</h2>
+        {handoverErrorKey !== null ? (
+          <p className="error" role="alert">
+            {t(handoverErrorKey)}
+          </p>
+        ) : handover === null ? (
+          <p className="k">{t("customerPortal.handover.property.empty")}</p>
+        ) : (
+          <>
+            <p>
+              <PortalBadge
+                tone={handoverTone(handover.status)}
+                label={enumText(
+                  locale,
+                  t,
+                  "customerPortal.handover.status.",
+                  handover.status
+                )}
+              />
+            </p>
+            {/* Омодагӣ ҷумла аст, на код: сарҳади муштарӣ танҳо `readiness`
+                ва `blockers_count` дорад — матни blocker барои корманд аст. */}
+            <p className="k">
+              {handover.readiness
+                ? t("customerPortal.handover.readiness.ready")
+                : t("customerPortal.handover.readiness.notReady")}
+            </p>
+            {handover.appointment === null ? (
+              <p className="k">{t("customerPortal.handover.appointment.none")}</p>
+            ) : (
+              <p className="k">
+                {`${t("customerPortal.handover.appointment.date")}: ${dateTimeOrNone(
+                  locale,
+                  t,
+                  handover.appointment.scheduled_at
+                )}`}
+              </p>
+            )}
+            <Link className="row-link" href={`/handover/${handover.id}`}>
+              {t("customerPortal.handover.open")}
+            </Link>
+          </>
+        )}
+        <Link className="row-link" href="/handover">
+          {t("customerPortal.handover.title")}
         </Link>
       </section>
 

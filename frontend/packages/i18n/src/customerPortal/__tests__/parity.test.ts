@@ -79,7 +79,11 @@ const SHARED_ERROR_CODES = [
 
 /**
  * Калидҳои namespace-и `common` (сарчашма: `../common.ts`).
- * Се префикс дорад — ниг. эзоҳи «НОМИ NAMESPACE ≠ ПРЕФИКСИ КАЛИД».
+ *
+ * ДУ префикс дорад — `customerPortal.common.` ва `customerPortal.nav.`.
+ * Префикси сеюм (`customerPortal.dashboard.`) дар мавҷи 9.9 ба namespace-и
+ * ХУДАШ кӯчид: саҳифаи «Асосӣ» дигар placeholder нест, балки экрани пурраи
+ * домен аст.
  */
 const COMMON_KEYS = [
   "customerPortal.common.appName",
@@ -103,7 +107,10 @@ const COMMON_KEYS = [
   "customerPortal.common.language.en",
   "customerPortal.common.help.title",
   "customerPortal.common.help.text",
-  // навигатсияи мобилӣ — 9 бахши қарордоди Phase 9 + номи худи меню
+  // навигатсияи мобилӣ — 11 бахши қарордоди Phase 9 + номи худи меню.
+  // Банди ягонаи «Қабул» ба ДУ банд тақсим шуд: раванди супоридан ва
+  // кафолати баъдӣ ду ҷараёни ГУНОГУНи харидоранд ва дар як экран ҷамъ
+  // кардани онҳо саволи «кафолати ман кай тамом мешавад»-ро пинҳон мекард.
   "customerPortal.nav.label",
   "customerPortal.nav.dashboard",
   "customerPortal.nav.units",
@@ -113,44 +120,9 @@ const COMMON_KEYS = [
   "customerPortal.nav.progress",
   "customerPortal.nav.documents",
   "customerPortal.nav.requests",
-  "customerPortal.nav.acceptance",
+  "customerPortal.nav.handover",
+  "customerPortal.nav.warranty",
   "customerPortal.nav.profile",
-  // саҳифаи «Асосӣ» (ҳоло placeholder)
-  "customerPortal.dashboard.title",
-  "customerPortal.dashboard.greeting",
-  "customerPortal.dashboard.subtitle",
-  "customerPortal.dashboard.card.units",
-  "customerPortal.dashboard.card.contracts",
-  "customerPortal.dashboard.card.payments",
-  "customerPortal.dashboard.card.progress",
-  "customerPortal.dashboard.card.requests",
-  "customerPortal.dashboard.card.acceptance",
-  "customerPortal.dashboard.placeholder",
-  "customerPortal.dashboard.units.count",
-  "customerPortal.dashboard.units.empty",
-  "customerPortal.dashboard.units.link",
-  // кортҳои МОЛИЯВӢ — рақамҳо аз `GET /portal/balance/` меоянд
-  "customerPortal.dashboard.finance.nextDue",
-  "customerPortal.dashboard.finance.nextDueNone",
-  "customerPortal.dashboard.finance.paid",
-  "customerPortal.dashboard.finance.outstanding",
-  "customerPortal.dashboard.finance.overdue",
-  "customerPortal.dashboard.finance.error",
-  "customerPortal.dashboard.finance.link",
-  "customerPortal.dashboard.contracts.count",
-  "customerPortal.dashboard.contracts.empty",
-  "customerPortal.dashboard.contracts.link",
-  "customerPortal.dashboard.documents.latest",
-  "customerPortal.dashboard.documents.empty",
-  "customerPortal.dashboard.documents.link",
-  // кортҳои 9.6/9.7 — акнун маълумоти ВОҚЕӢ доранд, на `placeholder`
-  "customerPortal.dashboard.progress.latest",
-  "customerPortal.dashboard.progress.empty",
-  "customerPortal.dashboard.progress.link",
-  "customerPortal.dashboard.requests.count",
-  "customerPortal.dashboard.requests.empty",
-  "customerPortal.dashboard.requests.link",
-  "customerPortal.dashboard.requests.new",
 ];
 
 /**
@@ -579,7 +551,7 @@ const NOTIFICATIONS_KEYS = [
   "customerPortal.notifications.readAllError",
   "customerPortal.notifications.markRead",
   "customerPortal.notifications.field.createdAt",
-  // 9 рӯйдоди `EVENT_TITLES`-и backend (9.8/9.9 ҳанӯз намеоянд)
+  // 12 рӯйдоди `events.py`-и backend (`EVENTS` — манбаи ЯГОНА)
   "customerPortal.notifications.event.portal.contract.available",
   "customerPortal.notifications.event.portal.document.available",
   "customerPortal.notifications.event.portal.installment.due_soon",
@@ -589,6 +561,255 @@ const NOTIFICATIONS_KEYS = [
   "customerPortal.notifications.event.portal.progress.updated",
   "customerPortal.notifications.event.portal.request.replied",
   "customerPortal.notifications.event.portal.request.resolved",
+  // 3 рӯйдоди НАВИ 9.8 (`events.py`: `HANDOVER_EVENTS`, `WARRANTY_EVENTS`)
+  "customerPortal.notifications.event.portal.handover.scheduled",
+  "customerPortal.notifications.event.portal.handover.ready",
+  "customerPortal.notifications.event.portal.warranty.updated",
+];
+
+/**
+ * Калидҳои namespace-и `handover` (сарчашма: `../handover.ts`).
+ *
+ * Ҳолатҳо, натиҷаҳо ва навъҳо ЯК ба ЯК ба `HandoverStatus`/
+ * `HandoverAppointmentStatus`/`HandoverChecklistItemResult`/
+ * `HandoverDocumentType`/`HandoverDefectReporter`-и
+ * `backend/apps/portal/models_handover.py` мувофиқанд — ҳамон рӯйхат дар
+ * `api-client/src/customerPortal/__tests__/contract.test.ts` бо худи Python
+ * муқоиса мешавад.
+ *
+ * *** ЧАРО `blocker.*` ҲАСТ, ГАРЧАНДЕ САРҲАДИ МУШТАРӢ КОДРО НАМЕДИҲАД ***
+ * `evaluate_handover_readiness` ҳар blocker-ро ҳамчун `{code, message}`
+ * месозад ва `message` барои КОРМАНД навишта шудааст. Портал танҳо ШУМОРАи
+ * blocker-ҳоро мегирад, вале худи КОДҲО дар домен вуҷуд доранд (мизи кории
+ * корманд `readiness/`-ро мехонад). Ин луғат ЯГОНА сарчашмаи матн барои он
+ * кодҳост — то ҳеҷ экран `payment_overdue`-ро ҳамчун код нанависад (§96).
+ */
+const HANDOVER_KEYS = [
+  "customerPortal.handover.title",
+  "customerPortal.handover.subtitle",
+  "customerPortal.handover.empty",
+  "customerPortal.handover.error",
+  "customerPortal.handover.open",
+  "customerPortal.handover.detail.title",
+  "customerPortal.handover.detail.error",
+  "customerPortal.handover.field.number",
+  "customerPortal.handover.field.status",
+  "customerPortal.handover.field.unit",
+  "customerPortal.handover.field.project",
+  "customerPortal.handover.field.createdAt",
+  "customerPortal.handover.field.acceptedAt",
+  "customerPortal.handover.field.completedAt",
+  "customerPortal.handover.readiness.title",
+  "customerPortal.handover.readiness.ready",
+  "customerPortal.handover.readiness.notReady",
+  "customerPortal.handover.readiness.blockers",
+  "customerPortal.handover.readiness.hint",
+  "customerPortal.handover.appointment.title",
+  "customerPortal.handover.appointment.none",
+  "customerPortal.handover.appointment.date",
+  "customerPortal.handover.appointment.location",
+  "customerPortal.handover.appointment.status",
+  "customerPortal.handover.checklist.title",
+  "customerPortal.handover.checklist.empty",
+  "customerPortal.handover.checklist.reading",
+  "customerPortal.handover.defects.title",
+  "customerPortal.handover.defects.empty",
+  "customerPortal.handover.defects.open",
+  "customerPortal.handover.defects.closed",
+  "customerPortal.handover.defects.reportedBy",
+  "customerPortal.handover.documents.title",
+  "customerPortal.handover.documents.empty",
+  "customerPortal.handover.documents.hint",
+  "customerPortal.handover.accept.action",
+  "customerPortal.handover.accept.title",
+  "customerPortal.handover.accept.hint",
+  "customerPortal.handover.accept.note",
+  "customerPortal.handover.accept.confirm",
+  "customerPortal.handover.accept.cancel",
+  "customerPortal.handover.accept.submitting",
+  "customerPortal.handover.accept.success",
+  "customerPortal.handover.accept.already",
+  "customerPortal.handover.accept.unavailable",
+  "customerPortal.handover.accept.error.failed",
+  "customerPortal.handover.accepted.customer",
+  "customerPortal.handover.accepted.staff",
+  "customerPortal.handover.property.empty",
+  "customerPortal.handover.property.error",
+  "customerPortal.handover.status.not_ready",
+  "customerPortal.handover.status.preparing",
+  "customerPortal.handover.status.ready",
+  "customerPortal.handover.status.scheduled",
+  "customerPortal.handover.status.inspection_in_progress",
+  "customerPortal.handover.status.issues_found",
+  "customerPortal.handover.status.awaiting_resolution",
+  "customerPortal.handover.status.ready_for_acceptance",
+  "customerPortal.handover.status.accepted",
+  "customerPortal.handover.status.completed",
+  "customerPortal.handover.status.cancelled",
+  "customerPortal.handover.appointmentStatus.proposed",
+  "customerPortal.handover.appointmentStatus.confirmed",
+  "customerPortal.handover.appointmentStatus.rescheduled",
+  "customerPortal.handover.appointmentStatus.completed",
+  "customerPortal.handover.appointmentStatus.cancelled",
+  "customerPortal.handover.result.pending",
+  "customerPortal.handover.result.ok",
+  "customerPortal.handover.result.issue",
+  "customerPortal.handover.result.not_applicable",
+  "customerPortal.handover.documentType.handover_act",
+  "customerPortal.handover.documentType.keys_receipt",
+  "customerPortal.handover.documentType.technical_passport",
+  "customerPortal.handover.documentType.meter_readings",
+  "customerPortal.handover.documentType.warranty",
+  "customerPortal.handover.documentType.other",
+  "customerPortal.handover.reporter.customer",
+  "customerPortal.handover.reporter.staff",
+  "customerPortal.handover.blocker.contract_missing",
+  "customerPortal.handover.blocker.payment_outstanding",
+  "customerPortal.handover.blocker.payment_overdue",
+  "customerPortal.handover.blocker.construction_not_ready",
+  "customerPortal.handover.blocker.documents_missing",
+  "customerPortal.handover.blocker.open_defects",
+];
+
+/**
+ * Калидҳои namespace-и `warranty` (сарчашма: `../warranty.ts`).
+ *
+ * Категорияҳо, ҳолатҳо ва навъҳо ЯК ба ЯК ба `WarrantyRequestCategory`/
+ * `WarrantyRequestStatus`/`WarrantyType`-и
+ * `backend/apps/portal/models_warranty.py` мувофиқанд.
+ *
+ * `timeline.*` аз САНАҲОи ХУДИ даъво сохта мешавад, на аз
+ * `/customers/warranty-requests/{id}/history/`: он роҳи КОРМАНД аст ва
+ * `reason`-и он метавонад матни дохилӣ дошта бошад.
+ */
+const WARRANTY_KEYS = [
+  "customerPortal.warranty.title",
+  "customerPortal.warranty.subtitle",
+  "customerPortal.warranty.empty",
+  "customerPortal.warranty.error",
+  "customerPortal.warranty.open",
+  "customerPortal.warranty.new",
+  "customerPortal.warranty.detail.title",
+  "customerPortal.warranty.detail.error",
+  "customerPortal.warranty.field.number",
+  "customerPortal.warranty.field.category",
+  "customerPortal.warranty.field.description",
+  "customerPortal.warranty.field.location",
+  "customerPortal.warranty.field.status",
+  "customerPortal.warranty.field.createdAt",
+  "customerPortal.warranty.field.scheduledAt",
+  "customerPortal.warranty.field.resolvedAt",
+  "customerPortal.warranty.field.rejectReason",
+  "customerPortal.warranty.periods.title",
+  "customerPortal.warranty.periods.empty",
+  "customerPortal.warranty.periods.error",
+  "customerPortal.warranty.periods.range",
+  "customerPortal.warranty.periods.active",
+  "customerPortal.warranty.periods.expired",
+  "customerPortal.warranty.periods.terms",
+  "customerPortal.warranty.form.title",
+  "customerPortal.warranty.form.hint",
+  "customerPortal.warranty.form.property",
+  "customerPortal.warranty.form.category",
+  "customerPortal.warranty.form.description",
+  "customerPortal.warranty.form.location",
+  "customerPortal.warranty.form.contact",
+  "customerPortal.warranty.form.photo",
+  "customerPortal.warranty.form.photoHint",
+  "customerPortal.warranty.form.submit",
+  "customerPortal.warranty.form.submitting",
+  "customerPortal.warranty.form.uploading",
+  "customerPortal.warranty.form.success",
+  "customerPortal.warranty.form.error.required",
+  "customerPortal.warranty.form.error.failed",
+  "customerPortal.warranty.form.error.expired",
+  "customerPortal.warranty.form.error.notHandedOver",
+  "customerPortal.warranty.form.error.upload",
+  "customerPortal.warranty.timeline.title",
+  "customerPortal.warranty.timeline.created",
+  "customerPortal.warranty.timeline.scheduled",
+  "customerPortal.warranty.timeline.resolved",
+  "customerPortal.warranty.timeline.hint",
+  "customerPortal.warranty.evidence.title",
+  "customerPortal.warranty.evidence.add",
+  "customerPortal.warranty.evidence.hint",
+  "customerPortal.warranty.evidence.uploading",
+  "customerPortal.warranty.evidence.success",
+  "customerPortal.warranty.evidence.error.failed",
+  "customerPortal.warranty.evidence.unavailable",
+  "customerPortal.warranty.category.plumbing",
+  "customerPortal.warranty.category.electrical",
+  "customerPortal.warranty.category.heating",
+  "customerPortal.warranty.category.waterproofing",
+  "customerPortal.warranty.category.finishing",
+  "customerPortal.warranty.category.joinery",
+  "customerPortal.warranty.category.facade",
+  "customerPortal.warranty.category.structural",
+  "customerPortal.warranty.category.equipment",
+  "customerPortal.warranty.category.other",
+  "customerPortal.warranty.status.submitted",
+  "customerPortal.warranty.status.under_review",
+  "customerPortal.warranty.status.accepted",
+  "customerPortal.warranty.status.rejected",
+  "customerPortal.warranty.status.scheduled",
+  "customerPortal.warranty.status.in_progress",
+  "customerPortal.warranty.status.resolved",
+  "customerPortal.warranty.status.closed",
+  "customerPortal.warranty.type.structure",
+  "customerPortal.warranty.type.finishing",
+  "customerPortal.warranty.type.engineering",
+  "customerPortal.warranty.type.equipment",
+  "customerPortal.warranty.type.other",
+];
+
+/**
+ * Калидҳои namespace-и `dashboard` (сарчашма: `../dashboard.ts`).
+ *
+ * Ҳамаи рақамҳо аз `GET /portal/dashboard/` меоянд — ин ҷо ТАНҲО барчасп
+ * аст ва ҳеҷ ҷумла рақамро дар худ надорад (§42). Калидҳои `contracts.*` ва
+ * `placeholder`, ки то мавҷи 9.9 дар `common` буданд, БАРОВАРДА шуданд:
+ * ҷавоби backend блоки шартнома надорад ва матни бе маълумот танҳо як ҷои
+ * дигари гумроҳ кардани харидор мебуд.
+ */
+const DASHBOARD_KEYS = [
+  "customerPortal.dashboard.title",
+  "customerPortal.dashboard.greeting",
+  "customerPortal.dashboard.subtitle",
+  "customerPortal.dashboard.error",
+  "customerPortal.dashboard.card.units",
+  "customerPortal.dashboard.card.progress",
+  "customerPortal.dashboard.card.documents",
+  "customerPortal.dashboard.card.requests",
+  "customerPortal.dashboard.card.acceptance",
+  "customerPortal.dashboard.units.primary",
+  "customerPortal.dashboard.units.count",
+  "customerPortal.dashboard.units.empty",
+  "customerPortal.dashboard.units.link",
+  "customerPortal.dashboard.finance.nextDue",
+  "customerPortal.dashboard.finance.nextDueNone",
+  "customerPortal.dashboard.finance.paid",
+  "customerPortal.dashboard.finance.outstanding",
+  "customerPortal.dashboard.finance.overdue",
+  "customerPortal.dashboard.finance.link",
+  "customerPortal.dashboard.documents.latest",
+  "customerPortal.dashboard.documents.empty",
+  "customerPortal.dashboard.documents.link",
+  "customerPortal.dashboard.documents.requiresAction",
+  "customerPortal.dashboard.progress.latest",
+  "customerPortal.dashboard.progress.percent",
+  "customerPortal.dashboard.progress.empty",
+  "customerPortal.dashboard.progress.link",
+  "customerPortal.dashboard.requests.count",
+  "customerPortal.dashboard.requests.unread",
+  "customerPortal.dashboard.requests.empty",
+  "customerPortal.dashboard.requests.link",
+  "customerPortal.dashboard.requests.new",
+  "customerPortal.dashboard.acceptance.empty",
+  "customerPortal.dashboard.acceptance.status",
+  "customerPortal.dashboard.acceptance.ready",
+  "customerPortal.dashboard.acceptance.notReady",
+  "customerPortal.dashboard.acceptance.appointment",
+  "customerPortal.dashboard.acceptance.link",
 ];
 
 /** Калидҳои namespace-и `profile` (сарчашма: `../profile.ts`). */
@@ -652,6 +873,9 @@ const ALL_EXPECTED_KEYS = [
   ...PROGRESS_KEYS,
   ...REQUESTS_KEYS,
   ...NOTIFICATIONS_KEYS,
+  ...HANDOVER_KEYS,
+  ...WARRANTY_KEYS,
+  ...DASHBOARD_KEYS,
   ...PROFILE_KEYS,
   ...[...PORTAL_ERROR_CODES, ...SHARED_ERROR_CODES].map(
     (code) => `customerPortal.errors.${code}`
@@ -660,7 +884,7 @@ const ALL_EXPECTED_KEYS = [
 
 /** Кадом namespace кадом префиксро дорад — санҷиши «дар ҷои худ будан». */
 const NAMESPACE_PREFIXES: Record<string, readonly string[]> = {
-  common: ["customerPortal.common.", "customerPortal.nav.", "customerPortal.dashboard."],
+  common: ["customerPortal.common.", "customerPortal.nav."],
   auth: ["customerPortal.auth."],
   properties: ["customerPortal.properties."],
   contracts: ["customerPortal.contracts."],
@@ -675,6 +899,9 @@ const NAMESPACE_PREFIXES: Record<string, readonly string[]> = {
   progress: ["customerPortal.progress."],
   requests: ["customerPortal.requests."],
   notifications: ["customerPortal.notifications."],
+  handover: ["customerPortal.handover."],
+  warranty: ["customerPortal.warranty."],
+  dashboard: ["customerPortal.dashboard."],
   profile: ["customerPortal.profile.", "customerPortal.settings."],
   errors: ["customerPortal.errors."],
 };

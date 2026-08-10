@@ -28,7 +28,10 @@ const NAV = [
   ["/progress", "customerPortal.nav.progress"],
   ["/documents", "customerPortal.nav.documents"],
   ["/requests", "customerPortal.nav.requests"],
-  ["/acceptance", "customerPortal.nav.acceptance"],
+  // 9.8: банди ягонаи «Қабул» ба ДУ банд тақсим шуд — раванди супоридан як
+  // бор рух медиҳад ва тамом мешавад, кафолат бошад солҳо давом мекунад.
+  ["/handover", "customerPortal.nav.handover"],
+  ["/warranty", "customerPortal.nav.warranty"],
   ["/profile", "customerPortal.nav.profile"],
 ] as const;
 
@@ -64,7 +67,8 @@ describe("protected portal layout", () => {
       expect(link).toHaveAttribute("href", href);
     }
     // NAV + истиноди огоҳиномаҳо дар сарлавҳа (он ба меню дохил намешавад:
-    // қарордоди Phase 9 маҳз ҳамин 10 бахшро дорад).
+    // қарордоди Phase 9 пас аз мавҷи 9.8 маҳз ҳамин 11 бахшро дорад).
+    expect(NAV).toHaveLength(11);
     expect(screen.getAllByRole("link")).toHaveLength(NAV.length + 1);
     expect(screen.getByText("мазмуни ҳимояшуда")).toBeInTheDocument();
   });

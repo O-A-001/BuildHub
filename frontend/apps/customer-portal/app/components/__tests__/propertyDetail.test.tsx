@@ -16,6 +16,7 @@ import { apiError, installFetch } from "./_harness/portalFetch";
 import {
   FAKE_PROPERTY_ID,
   fakeBalance,
+  fakeHandoverListItem,
   fakeMe,
   fakeProgressPublication,
   fakePropertyDetail,
@@ -37,6 +38,9 @@ const SESSION = {
   // аст: аксари тестҳои ин файл ба он дахл надоранд ва набудани роҳ 404
   // медод, ки ҳамчун хатои квартира хонда мешуд.
   "/portal/progress/": { status: 200, body: page([]) },
+  // Бахши «Қабул» аз 9.8 маълумоти ВОҚЕӢ дорад — ҳамон сабаб, ҳамон
+  // пешфарзи ХОЛӢ.
+  "/portal/handover/": { status: 200, body: page([]) },
 };
 
 const DETAIL_PATH = `/portal/properties/${FAKE_PROPERTY_ID}/`;
@@ -91,21 +95,59 @@ describe("property detail page", () => {
     expect(text).not.toContain("customerPortal.");
   });
 
-  it("marks the contract/handover blocks as not available yet", async () => {
+  it("marks only the contract block as not available yet", async () => {
     installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
     renderPortal(<PropertyDetailPage />);
 
-    for (const key of [
-      "customerPortal.properties.section.contract",
-      "customerPortal.properties.section.handover",
-    ]) {
-      expect(await screen.findByRole("heading", { name: t(key) })).toBeInTheDocument();
-    }
-    // «Молия» (9.4/9.5) ва «Рафти сохтмон» (9.6) дигар дар ин рӯйхат НЕСТАНД —
-    // ҳарду маълумоти ВОҚЕӢ доранд.
+    expect(
+      await screen.findByRole("heading", {
+        name: t("customerPortal.properties.section.contract"),
+      })
+    ).toBeInTheDocument();
+    // «Молия» (9.4/9.5), «Рафти сохтмон» (9.6) ва «Қабул» (9.8) дигар дар ин
+    // рӯйхат НЕСТАНД — ҳар се маълумоти ВОҚЕӢ доранд.
     expect(
       screen.getAllByText(t("customerPortal.properties.section.pending"))
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+  });
+
+  it("fills the handover block with the real process, not a placeholder", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() },
+      "/portal/handover/": {
+        status: 200,
+        body: page([fakeHandoverListItem({ property_id: FAKE_PROPERTY_ID })]),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: t("customerPortal.properties.section.handover"),
+      })
+    ).toBeInTheDocument();
+    // Ҳолат ҳамчун ҶУМЛА меояд, на ҳамчун `ready_for_acceptance`.
+    expect(
+      await screen.findByText(t("customerPortal.handover.status.ready_for_acceptance"))
+    ).toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toContain("ready_for_acceptance");
+  });
+
+  it("says the handover has not started when the row belongs to another unit", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() },
+      "/portal/handover/": {
+        status: 200,
+        body: page([fakeHandoverListItem({ property_id: "ffffffff-9999-9999-9999-999999999999" })]),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByText(t("customerPortal.handover.property.empty"))
+    ).toBeInTheDocument();
   });
 
   it("fills the construction block with the published update, not a placeholder", async () => {

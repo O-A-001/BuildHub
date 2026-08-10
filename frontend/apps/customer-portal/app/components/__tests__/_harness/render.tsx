@@ -12,8 +12,11 @@ import { DEFAULT_LOCALE, formatMoney, type Locale } from "@buildhub/i18n";
 import type {
   CustomerBalance,
   CustomerContractDetail,
+  CustomerDashboard,
   CustomerContractListItem,
   CustomerDocument,
+  CustomerHandoverDetail,
+  CustomerHandoverListItem,
   CustomerInstallmentPlan,
   CustomerPayment,
   CustomerPortalMe,
@@ -24,6 +27,8 @@ import type {
   CustomerRequestDetail,
   CustomerRequestListItem,
   CustomerRequestMessage,
+  CustomerWarrantyPeriod,
+  CustomerWarrantyRequest,
   InstallmentScheduleItem,
   PaymentProof,
   PortalNotification,
@@ -451,6 +456,201 @@ export function fakeNotification(
     created_at: "2026-08-03T11:00:00Z",
     read_at: null,
     payload: { event: "portal.request.replied", request_id: FAKE_REQUEST_ID },
+    ...overrides,
+  };
+}
+
+
+// =============================================================================
+// Fixture-ҳои 9.8/9.9 — супоридан, кафолат ва сарлавҳа
+// =============================================================================
+//
+// Ҳамон қоида: шакли fixture АЙНАН шакли serializer аст. Махсусан муҳим
+// барои dashboard: тести «ҳеҷ калиди дохилӣ дар DOM» бе fixture-и ВОҚЕӢ
+// маънои худро гум мекунад — агар худи fixture калиди хатарнок надошта
+// бошад, он ҳамеша сабз мешуд. Сарчашма — `PortalDashboardSerializer` ва
+// рӯйхати `FORBIDDEN_DASHBOARD_KEYS`-и `services_dashboard.py`.
+
+export const FAKE_HANDOVER_ID = "eeeeeeee-1111-2222-3333-444444444444";
+export const FAKE_WARRANTY_ID = "ffffffff-1111-2222-3333-444444444444";
+export const FAKE_PERIOD_ID = "aaaaaaaa-eeee-2222-3333-444444444444";
+
+/** Сатри рӯйхати супоридан — `PortalHandoverListSerializer`. */
+export function fakeHandoverListItem(
+  overrides: Partial<CustomerHandoverListItem> = {}
+): CustomerHandoverListItem {
+  return {
+    id: FAKE_HANDOVER_ID,
+    handover_number: "HO-000004",
+    status: "ready_for_acceptance",
+    readiness: true,
+    blockers_count: 0,
+    property_id: FAKE_PROPERTY_ID,
+    unit_number: "12",
+    project_name: "Сафед Дара",
+    appointment: {
+      id: "bbbbbbbb-eeee-2222-3333-444444444444",
+      scheduled_at: "2026-09-10T09:00:00Z",
+      location: "Блоки А, ошёнаи 4",
+      status: "confirmed",
+    },
+    accepted_at: null,
+    completed_at: null,
+    created_at: "2026-08-20T08:00:00Z",
+    row_version: 3,
+    ...overrides,
+  };
+}
+
+/** Тафсилоти супоридан — `PortalHandoverDetailSerializer`. */
+export function fakeHandoverDetail(
+  overrides: Partial<CustomerHandoverDetail> = {}
+): CustomerHandoverDetail {
+  return {
+    ...fakeHandoverListItem(),
+    checklist: [
+      {
+        id: "cccccccc-eeee-2222-3333-444444444444",
+        title: "Тирезаҳо",
+        result: "ok",
+        reading_value: "",
+        sort_order: 1,
+      },
+      {
+        id: "dddddddd-eeee-2222-3333-444444444444",
+        title: "Ҳисобаки об",
+        result: "issue",
+        reading_value: "01234",
+        sort_order: 2,
+      },
+    ],
+    defects: [
+      {
+        id: "eeeeeeee-aaaa-2222-3333-444444444444",
+        title: "Кафидаи девор дар ошхона",
+        description: "Дарозии тақрибан 30 см.",
+        reported_by_kind: "customer",
+        status: "open",
+        is_open: true,
+        created_at: "2026-08-25T10:00:00Z",
+        resolved_at: null,
+      },
+    ],
+    documents: [
+      {
+        id: "ffffffff-aaaa-2222-3333-444444444444",
+        title: "Санади қабулу супоридан",
+        document_type: "handover_act",
+        created_at: "2026-08-26T10:00:00Z",
+      },
+    ],
+    accepted_by_customer: false,
+    accepted_by_staff: false,
+    ...overrides,
+  };
+}
+
+/** Даъвои кафолатӣ — `PortalWarrantyRequestSerializer`. */
+export function fakeWarrantyRequest(
+  overrides: Partial<CustomerWarrantyRequest> = {}
+): CustomerWarrantyRequest {
+  return {
+    id: FAKE_WARRANTY_ID,
+    request_number: "WR-2026-000003",
+    category: "plumbing",
+    description: "Дар ошхона аз зери раковина об мечакад.",
+    location_note: "Ошхона",
+    status: "under_review",
+    reject_reason: "",
+    scheduled_at: null,
+    resolved_at: null,
+    created_at: "2026-09-15T09:00:00Z",
+    property_id: FAKE_PROPERTY_ID,
+    is_open: true,
+    ...overrides,
+  };
+}
+
+/** Давраи кафолат — `PortalWarrantyPeriodSerializer`. */
+export function fakeWarrantyPeriod(
+  overrides: Partial<CustomerWarrantyPeriod> = {}
+): CustomerWarrantyPeriod {
+  return {
+    id: FAKE_PERIOD_ID,
+    warranty_type: "structure",
+    starts_at: "2026-09-01",
+    ends_at: "2031-09-01",
+    terms: "Кафолати сохтор — 5 сол.",
+    is_active: true,
+    ...overrides,
+  };
+}
+
+/** Сарлавҳаи кабинет — `PortalDashboardSerializer` (ҳафт блоки §74). */
+export function fakeDashboard(overrides: Partial<CustomerDashboard> = {}): CustomerDashboard {
+  return {
+    property: {
+      primary: {
+        id: FAKE_PROPERTY_ID,
+        project_name: "Сафед Дара",
+        unit_number: "12",
+        status: "handover_pending",
+        role: "buyer",
+      },
+      items: [
+        {
+          id: FAKE_PROPERTY_ID,
+          project_name: "Сафед Дара",
+          unit_number: "12",
+          status: "handover_pending",
+          role: "buyer",
+        },
+      ],
+      count: 1,
+    },
+    finance: {
+      currency: "TJS",
+      contract_value: "250000.00",
+      paid: "70000.00",
+      outstanding: "180000.00",
+      overdue: "5000.00",
+      next_due_date: "2026-09-01",
+      next_due_amount: "10000.00",
+    },
+    progress: {
+      overall_percent: "51.0",
+      latest_update: {
+        id: FAKE_PUBLICATION_ID,
+        title: "Августи 2026",
+        as_of_date: "2026-08-31",
+      },
+    },
+    documents: {
+      recent: [
+        {
+          id: FAKE_DOCUMENT_ID,
+          title: "Шартномаи хариду фурӯш",
+          document_type: "contract",
+          issued_at: "2026-07-15",
+          created_at: "2026-07-15T10:00:00Z",
+        },
+      ],
+      requires_action_count: 1,
+    },
+    requests: { open_count: 2, unread_count: 1 },
+    handover: {
+      id: FAKE_HANDOVER_ID,
+      status: "ready_for_acceptance",
+      readiness: true,
+      appointment: {
+        id: "bbbbbbbb-eeee-2222-3333-444444444444",
+        scheduled_at: "2026-09-10T09:00:00Z",
+        location: "Блоки А, ошёнаи 4",
+        status: "confirmed",
+      },
+      blockers_count: 0,
+    },
+    notifications: { unread_count: 3 },
     ...overrides,
   };
 }

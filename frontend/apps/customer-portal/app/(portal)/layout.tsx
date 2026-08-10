@@ -39,7 +39,12 @@ const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
   { href: "/progress", labelKey: "customerPortal.nav.progress" },
   { href: "/documents", labelKey: "customerPortal.nav.documents" },
   { href: "/requests", labelKey: "customerPortal.nav.requests" },
-  { href: "/acceptance", labelKey: "customerPortal.nav.acceptance" },
+  // Банди ягонаи «Қабул» дар мавҷи 9.8 ба ДУ банд тақсим шуд: раванди
+  // супоридан як бор рух медиҳад ва тамом мешавад, кафолат бошад солҳо давом
+  // мекунад. Дар як экран ҷамъ кардани онҳо саволи «кафолати ман кай тамом
+  // мешавад»-ро зери рӯйхати нуқсҳо пинҳон мекард.
+  { href: "/handover", labelKey: "customerPortal.nav.handover" },
+  { href: "/warranty", labelKey: "customerPortal.nav.warranty" },
   { href: "/profile", labelKey: "customerPortal.nav.profile" },
 ];
 

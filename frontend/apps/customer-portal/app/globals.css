@@ -732,3 +732,41 @@ textarea:focus-visible {
 .card--unread {
   border-left: 4px solid var(--accent);
 }
+
+/* Рӯйхати ҳамвор (рӯйхати санҷиш, нуқсҳо, ҳуҷҷатҳо, давраҳои кафолат,
+   хатти вақти даъво). Ҳар сатр чанд қатор дорад: ном, ҳолат ва шарҳ — ҳама
+   ҳамчун МАТН, то ранг ягона нишона набошад (§95). */
+.plain-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.plain-list > li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.plain-list .v {
+  font-size: 15px;
+}
+
+.plain-list .k {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Тасдиқи амали иҷрошуда («Қабули шумо сабт шуд»). Ранг ТАКРОРи маъност:
+   матн худаш ҳамон чизро мегӯяд. */
+.ok {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 15px;
+}

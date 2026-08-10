@@ -22,6 +22,8 @@ import {
   createPortalPaymentProofsApi,
   createPortalPaymentsApi,
 } from "./billing";
+import { createPortalDashboardApi } from "./dashboard";
+import { createPortalHandoverApi } from "./handover";
 import { PORTAL_ROOT, type CustomerPortalHttp } from "./http";
 import { createPortalMeApi } from "./me";
 import { createPortalProgressApi } from "./progress";
@@ -29,6 +31,7 @@ import { createPortalPropertiesApi } from "./properties";
 import { createPortalNotificationsApi, createPortalRequestsApi } from "./requests";
 import { createStaffCustomerPortalApi } from "./staff";
 import { createPortalUploadsApi } from "./uploads";
+import { createPortalWarrantyApi } from "./warranty";
 
 export function createCustomerPortalApi(http: CustomerPortalHttp) {
   return {
@@ -97,6 +100,18 @@ export function createCustomerPortalApi(http: CustomerPortalHttp) {
      */
     uploads: createPortalUploadsApi(http),
 
+    /** `/portal/handover/` — қабули квартира ва тасдиқи харидор (9.8). */
+    handover: createPortalHandoverApi(http),
+
+    /** `/portal/warranty/` — даъвоҳо, далелҳо ва давраҳои кафолат (9.8). */
+    warranty: createPortalWarrantyApi(http),
+
+    /**
+     * `GET /portal/dashboard/` — ҲАМАИ блокҳои саҳифаи аввал дар ЯК дархост
+     * (9.9, §74). Саҳифаи «Асосӣ» дигар ҳафт дархости алоҳида намекунад.
+     */
+    dashboard: createPortalDashboardApi(http),
+
     /** Мизи кории корманд — `/customers/…`. */
     staff: createStaffCustomerPortalApi(http),
   };
@@ -141,6 +156,16 @@ export {
 } from "./staffProgress";
 export { createStaffRequestsApi, type StaffRequestsApi } from "./staffRequests";
 export { createPortalUploadsApi, type PortalUploadsApi } from "./uploads";
+export { createPortalHandoverApi, type PortalHandoverApi } from "./handover";
+export { createPortalWarrantyApi, type PortalWarrantyApi } from "./warranty";
+export { createPortalDashboardApi, type PortalDashboardApi } from "./dashboard";
+export { createStaffHandoversApi, type StaffHandoversApi } from "./staffHandover";
+export {
+  createStaffWarrantyPeriodsApi,
+  createStaffWarrantyRequestsApi,
+  type StaffWarrantyPeriodsApi,
+  type StaffWarrantyRequestsApi,
+} from "./staffWarranty";
 export {
   createStaffContractsApi,
   createStaffDocumentsApi,

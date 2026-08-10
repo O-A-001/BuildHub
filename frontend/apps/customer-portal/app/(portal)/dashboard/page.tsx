@@ -1,48 +1,37 @@
 "use client";
 
-// Саҳифаи «Асосӣ».
+// Саҳифаи «Асосӣ» (Phase 9.9, §74/§93).
 //
-// Аз мавҷи 9.3–9.5 сар карда, кортҳо маълумоти ВОҚЕӢ доранд:
-//   * «Квартираҳои ман» — `properties_count` аз `GET /portal/me/`;
-//   * «Пардохти навбатӣ»/«Пардохтшуда»/«Боқимонда»/«Мӯҳлат гузашт» — пурра аз
-//     `GET /portal/balance/` (§42: ин ҷо ҳеҷ ҷамъ ҳисоб намешавад);
-//   * «Шартнома» — `count`-и `GET /portal/contracts/`;
-//   * «Ҳуҷҷати нав» — сатри ПЕШИНи `GET /portal/documents/` (backend бо
-//     `-created_at` мураттаб мекунад, бинобар ин сатри аввал навтарин аст).
+// *** ЯК ДАРХОСТ БА ҶОИ ҲАФТТО ***
+// То ин мавҷ саҳифа ҳафт дархости алоҳида мекард: тавозун, шартномаҳо,
+// ҳуҷҷатҳо, пешрафт ва СЕ дархости сабук барои шумурдани муроҷиатҳои кушода
+// (`filterset_fields` танҳо як ҳолатро қабул мекунад). Ҳоло backend худаш
+// ҳамаро дар `GET /portal/dashboard/` ҷамъ мекунад.
 //
-// Аз мавҷи 9.6/9.7 сар карда, ду корти дигар низ маълумоти ВОҚЕӢ доранд:
-//   * «Рафти сохтмон» — сатри ПЕШИНи `GET /portal/progress/` (backend бо
-//     `-as_of_date` мураттаб мекунад, бинобар ин сатри аввал навтарин аст);
-//   * «Дархостҳои кушода» — `count`-и `GET /portal/requests/` бо филтри
-//     ҳолат. Шумориши маҳаллӣ ин ҷо МАМНӮЪ аст: рӯйхат саҳифабандӣ шудааст
-//     ва саҳифаи аввал рақами нодуруст медод (§42).
+// Ин на танҳо тезтар аст. Ҳар дархост дарвозаи ҷудогонаи амниятӣ дошт ва
+// ҳар шумориши маҳаллӣ хатари §42 буд: рӯйхат саҳифабандӣ шудааст ва
+// `results.length` рақами НОДУРУСТ медод. Акнун ҳар рақами экран майдони
+// ХУДРО дар ҷавоб дорад.
 //
-// Корти `acceptance` ҳанӯз холист — он дар мавҷи 9.8 маълумот мегирад. Рақами
-// тахминӣ (нол ба ҷои «ҳанӯз намедонем») харидорро гумроҳ мекард.
+// *** ХАТО САҲИФАРО ПУРРА МЕПӮШАД — ВА ИН ДУРУСТ АСТ ***
+// Пеш ҳар корт манбаи худро дошт ва нокомии яке дигаронро намекушт. Ҳоло
+// манбаъ ЯГОНА аст: агар он наомад, ҳеҷ корт маълумот надорад ва ЯК ҷумлаи
+// фаҳмо аз ҳафт «маълумот нест» беҳтар аст.
 //
-// *** ЧАРО ДАРХОСТҲОИ КУШОДА СЕ ДАРХОСТ АСТ ***
-// `filterset_fields`-и backend танҳо `status`-и ЯГОНА қабул мекунад (на
-// рӯйхат), ва «кушода» се ҳолат аст (`OPEN_REQUEST_STATUSES`). Се дархости
-// сабуки `page_size=1` аз як дархости пурраи рӯйхат камтар маълумот мебарорад
-// ва ҳисобро дар СЕРВЕР мегузорад.
-//
-// *** ХАТО САҲИФАРО НАМЕКУШАД ***
-// Ҳар корт манбаи ХУДРО дорад: агар тавозун наомад, кортҳои дигар ҳамон тавр
-// кор мекунанд ва танҳо як ҷумлаи хато пайдо мешавад.
+// *** ҲЕҶ КАЛИДИ ДОХИЛӢ ДАР DOM ***
+// `margin`, `budget`, `cost`, `supplier`, `contractor`, `worker`,
+// `internal_note`, `lead_score` — рӯйхати `FORBIDDEN_DASHBOARD_KEYS`-и
+// backend. Онҳо на дар ҷавоб ҳастанд, на дар тип, на ин ҷо (§75/§81).
 //
 // ҲЕҶ export-и иловагӣ дар ин файл набошад (дарси Phase 8).
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  OPEN_REQUEST_STATUSES,
-  type CustomerBalance,
-  type CustomerDocument,
-  type CustomerProgressPublicationListItem,
-} from "@buildhub/types";
+import type { CustomerDashboard } from "@buildhub/types";
 import { useCustomerAuth } from "../../auth";
 import {
   dateOrNone,
+  dateTimeOrNone,
   enumText,
   moneyOrNone,
   progressPercent,
@@ -51,64 +40,20 @@ import {
 import { portalErrorKey } from "../../errors";
 import { useLocale } from "../../locale";
 
-/** Кортҳои бе маълумот — маҳз он бахше, ки backend ҳанӯз надорад. */
-const PENDING_CARDS = ["customerPortal.dashboard.card.acceptance"];
-
 export default function DashboardPage() {
   const { locale, t } = useLocale();
   const { me, client } = useCustomerAuth();
 
-  const [balance, setBalance] = useState<CustomerBalance | null>(null);
-  const [balanceErrorKey, setBalanceErrorKey] = useState<string | null>(null);
-  const [contractsCount, setContractsCount] = useState<number | null>(null);
-  const [latestDocument, setLatestDocument] = useState<CustomerDocument | null>(null);
-  const [latestProgress, setLatestProgress] =
-    useState<CustomerProgressPublicationListItem | null>(null);
-  const [openRequests, setOpenRequests] = useState<number | null>(null);
+  const [data, setData] = useState<CustomerDashboard | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
-    setBalanceErrorKey(null);
+    setErrorKey(null);
     try {
-      setBalance(await client.customerPortal.balance.get());
+      setData(await client.customerPortal.dashboard.get());
     } catch (error) {
-      setBalance(null);
-      setBalanceErrorKey(portalErrorKey(locale, error, "customerPortal.dashboard.finance.error"));
-    }
-
-    try {
-      const page = await client.customerPortal.contracts.list();
-      setContractsCount(page.count);
-    } catch {
-      // Корти шартнома бе рақам мемонад — ин хатои НОФАЪОЛ аст ва саҳифаро
-      // намекушад.
-      setContractsCount(null);
-    }
-
-    try {
-      const page = await client.customerPortal.documents.list();
-      setLatestDocument(page.results[0] ?? null);
-    } catch {
-      setLatestDocument(null);
-    }
-
-    try {
-      const page = await client.customerPortal.progress.list();
-      setLatestProgress(page.results[0] ?? null);
-    } catch {
-      setLatestProgress(null);
-    }
-
-    try {
-      // Се ҳолати «кушода» — ҳар яке саҳифаи як сатра; рақам аз `count`-и
-      // СЕРВЕР меояд, на аз дарозии массив.
-      const pages = await Promise.all(
-        OPEN_REQUEST_STATUSES.map((status) =>
-          client.customerPortal.requests.list({ status, page_size: 1 })
-        )
-      );
-      setOpenRequests(pages.reduce((total, page) => total + page.count, 0));
-    } catch {
-      setOpenRequests(null);
+      setData(null);
+      setErrorKey(portalErrorKey(locale, error, "customerPortal.dashboard.error"));
     }
   }, [client, locale]);
 
@@ -116,77 +61,78 @@ export default function DashboardPage() {
     void load();
   }, [load]);
 
-  const count = me === null ? 0 : me.properties_count;
+  const greeting =
+    me === null
+      ? t("customerPortal.dashboard.greeting")
+      : `${t("customerPortal.dashboard.greeting")} ${me.display_name}`;
+
+  if (errorKey !== null) {
+    return (
+      <>
+        <section>
+          <h1>{t("customerPortal.dashboard.title")}</h1>
+          <p className="muted">{greeting}</p>
+        </section>
+        <section className="card">
+          <p className="error" role="alert">
+            {t(errorKey)}
+          </p>
+          <button type="button" onClick={() => void load()}>
+            {t("customerPortal.common.action.retry")}
+          </button>
+        </section>
+      </>
+    );
+  }
+
+  if (data === null) {
+    return (
+      <>
+        <section>
+          <h1>{t("customerPortal.dashboard.title")}</h1>
+          <p className="muted">{greeting}</p>
+        </section>
+        <p className="muted" role="status">
+          {t("customerPortal.common.state.loading")}
+        </p>
+      </>
+    );
+  }
+
+  const { property, finance, progress, documents, requests, handover } = data;
+  const latestDocument = documents.recent[0] ?? null;
 
   return (
     <>
       <section>
         <h1>{t("customerPortal.dashboard.title")}</h1>
-        <p className="muted">
-          {me === null
-            ? t("customerPortal.dashboard.greeting")
-            : `${t("customerPortal.dashboard.greeting")} ${me.display_name}`}
-        </p>
+        <p className="muted">{greeting}</p>
         <p className="muted">{t("customerPortal.dashboard.subtitle")}</p>
       </section>
 
-      {/* --- ПАРДОХТИ НАВБАТӢ ва тавозун (ҳамааш аз сервер) ---------------- */}
-      <section className="card">
-        <h2>{t("customerPortal.dashboard.finance.nextDue")}</h2>
-        {balanceErrorKey !== null ? (
-          <p className="error" role="alert">
-            {t(balanceErrorKey)}
-          </p>
-        ) : balance === null ? (
-          <p className="muted" role="status">
-            {t("customerPortal.common.state.loading")}
-          </p>
-        ) : (
-          <>
-            {balance.next_due_date === null ? (
-              <p className="k">{t("customerPortal.dashboard.finance.nextDueNone")}</p>
-            ) : (
-              <p className="v">
-                {`${dateOrNone(locale, t, balance.next_due_date)} — ${moneyOrNone(
-                  locale,
-                  t,
-                  balance.next_due_amount,
-                  balance.currency
-                )}`}
-              </p>
-            )}
-
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="k">{t("customerPortal.dashboard.finance.paid")}</div>
-                <div className="v">{moneyOrNone(locale, t, balance.paid, balance.currency)}</div>
-              </div>
-              <div className="stat">
-                <div className="k">{t("customerPortal.dashboard.finance.outstanding")}</div>
-                <div className="v">
-                  {moneyOrNone(locale, t, balance.outstanding, balance.currency)}
-                </div>
-              </div>
-              <div className="stat stat--alert">
-                <div className="k">{t("customerPortal.dashboard.finance.overdue")}</div>
-                <div className="v">{moneyOrNone(locale, t, balance.overdue, balance.currency)}</div>
-              </div>
-            </div>
-          </>
-        )}
-        <Link className="row-link" href="/installments">
-          {t("customerPortal.dashboard.finance.link")}
-        </Link>
-      </section>
-
+      {/* --- КВАРТИРАИ МАН ------------------------------------------------- */}
       <section className="card">
         <h2>{t("customerPortal.dashboard.card.units")}</h2>
-        {count === 0 ? (
+        {property.primary === null ? (
           <p className="k">{t("customerPortal.dashboard.units.empty")}</p>
         ) : (
           <>
-            <p className="k">{t("customerPortal.dashboard.units.count")}</p>
-            <p className="v">{count}</p>
+            <p className="k">{t("customerPortal.dashboard.units.primary")}</p>
+            <p className="v">
+              {`${textOrNone(t, property.primary.project_name)} — ${textOrNone(
+                t,
+                property.primary.unit_number
+              )}`}
+            </p>
+            <p className="k">
+              {enumText(
+                locale,
+                t,
+                "customerPortal.properties.status.",
+                property.primary.status
+              )}
+            </p>
+            <p className="k">{`${t("customerPortal.dashboard.units.count")}: ${property.count}`}</p>
           </>
         )}
         <Link className="row-link" href="/properties">
@@ -194,59 +140,60 @@ export default function DashboardPage() {
         </Link>
       </section>
 
+      {/* --- ПАРДОХТИ НАВБАТӢ ва тавозун (ҳамааш аз сервер) ---------------- */}
       <section className="card">
-        <h2>{t("customerPortal.dashboard.card.contracts")}</h2>
-        {contractsCount === null || contractsCount === 0 ? (
-          <p className="k">{t("customerPortal.dashboard.contracts.empty")}</p>
+        <h2>{t("customerPortal.dashboard.finance.nextDue")}</h2>
+        {finance.next_due_date === null ? (
+          <p className="k">{t("customerPortal.dashboard.finance.nextDueNone")}</p>
         ) : (
-          <>
-            <p className="k">{t("customerPortal.dashboard.contracts.count")}</p>
-            <p className="v">{contractsCount}</p>
-          </>
+          <p className="v">
+            {`${dateOrNone(locale, t, finance.next_due_date)} — ${moneyOrNone(
+              locale,
+              t,
+              finance.next_due_amount,
+              finance.currency
+            )}`}
+          </p>
         )}
-        <Link className="row-link" href="/contracts">
-          {t("customerPortal.dashboard.contracts.link")}
+
+        <div className="stat-grid">
+          <div className="stat">
+            <div className="k">{t("customerPortal.dashboard.finance.paid")}</div>
+            <div className="v">{moneyOrNone(locale, t, finance.paid, finance.currency)}</div>
+          </div>
+          <div className="stat">
+            <div className="k">{t("customerPortal.dashboard.finance.outstanding")}</div>
+            <div className="v">
+              {moneyOrNone(locale, t, finance.outstanding, finance.currency)}
+            </div>
+          </div>
+          <div className="stat stat--alert">
+            <div className="k">{t("customerPortal.dashboard.finance.overdue")}</div>
+            <div className="v">{moneyOrNone(locale, t, finance.overdue, finance.currency)}</div>
+          </div>
+        </div>
+
+        <Link className="row-link" href="/installments">
+          {t("customerPortal.dashboard.finance.link")}
         </Link>
       </section>
 
-      <section className="card">
-        <h2>{t("customerPortal.dashboard.documents.latest")}</h2>
-        {latestDocument === null ? (
-          <p className="k">{t("customerPortal.dashboard.documents.empty")}</p>
-        ) : (
-          <>
-            <p className="v">{textOrNone(t, latestDocument.title)}</p>
-            <p className="k">
-              {enumText(
-                locale,
-                t,
-                "customerPortal.documents.type.",
-                latestDocument.document_type
-              )}
-            </p>
-          </>
-        )}
-        <Link className="row-link" href="/documents">
-          {t("customerPortal.dashboard.documents.link")}
-        </Link>
-      </section>
-
-      {/* --- РАФТИ СОХТМОН: навсозии охирини НАШРШУДА (9.6) ---------------- */}
+      {/* --- РАФТИ СОХТМОН -------------------------------------------------- */}
       <section className="card">
         <h2>{t("customerPortal.dashboard.card.progress")}</h2>
-        {latestProgress === null ? (
+        {progress.latest_update === null ? (
           <p className="k">{t("customerPortal.dashboard.progress.empty")}</p>
         ) : (
           <>
             <p className="k">{t("customerPortal.dashboard.progress.latest")}</p>
-            <p className="v">{textOrNone(t, latestProgress.title)}</p>
-            <p className="k">{dateOrNone(locale, t, latestProgress.as_of_date)}</p>
-            {latestProgress.percent === null ? null : (
+            <p className="v">{textOrNone(t, progress.latest_update.title)}</p>
+            <p className="k">{dateOrNone(locale, t, progress.latest_update.as_of_date)}</p>
+            {progress.overall_percent === null ? null : (
               <p className="k">
-                {`${t("customerPortal.progress.field.percent")}: ${progressPercent(
+                {`${t("customerPortal.dashboard.progress.percent")}: ${progressPercent(
                   locale,
                   t,
-                  latestProgress.percent
+                  progress.overall_percent
                 )}`}
               </p>
             )}
@@ -257,17 +204,48 @@ export default function DashboardPage() {
         </Link>
       </section>
 
-      {/* --- ДАРХОСТҲОИ КУШОДА: рақам аз `count`-и СЕРВЕР (9.7) ------------ */}
+      {/* --- ҲУҶҶАТИ НАВ ---------------------------------------------------- */}
+      <section className="card">
+        <h2>{t("customerPortal.dashboard.card.documents")}</h2>
+        {latestDocument === null ? (
+          <p className="k">{t("customerPortal.dashboard.documents.empty")}</p>
+        ) : (
+          <>
+            <p className="k">{t("customerPortal.dashboard.documents.latest")}</p>
+            <p className="v">{textOrNone(t, latestDocument.title)}</p>
+            <p className="k">
+              {enumText(locale, t, "customerPortal.documents.type.", latestDocument.document_type)}
+            </p>
+          </>
+        )}
+        {documents.requires_action_count > 0 ? (
+          <p className="k">
+            {`${t("customerPortal.dashboard.documents.requiresAction")}: ${
+              documents.requires_action_count
+            }`}
+          </p>
+        ) : null}
+        <Link className="row-link" href="/documents">
+          {t("customerPortal.dashboard.documents.link")}
+        </Link>
+      </section>
+
+      {/* --- ДАРХОСТҲОИ КУШОДА (рақам аз СЕРВЕР, §42) ---------------------- */}
       <section className="card">
         <h2>{t("customerPortal.dashboard.card.requests")}</h2>
-        {openRequests === null || openRequests === 0 ? (
+        {requests.open_count === 0 ? (
           <p className="k">{t("customerPortal.dashboard.requests.empty")}</p>
         ) : (
           <>
             <p className="k">{t("customerPortal.dashboard.requests.count")}</p>
-            <p className="v">{openRequests}</p>
+            <p className="v">{requests.open_count}</p>
           </>
         )}
+        {requests.unread_count > 0 ? (
+          <p className="k">
+            {`${t("customerPortal.dashboard.requests.unread")}: ${requests.unread_count}`}
+          </p>
+        ) : null}
         <Link className="row-link" href="/requests">
           {t("customerPortal.dashboard.requests.link")}
         </Link>
@@ -276,14 +254,41 @@ export default function DashboardPage() {
         </Link>
       </section>
 
-      <div className="card-grid">
-        {PENDING_CARDS.map((key) => (
-          <section className="card" key={key}>
-            <h2>{t(key)}</h2>
-            <p className="k">{t("customerPortal.dashboard.placeholder")}</p>
-          </section>
-        ))}
-      </div>
+      {/* --- ҲОЛАТИ ҚАБУЛ --------------------------------------------------- */}
+      {/*
+        `status === null` маънои «раванд ҳанӯз оғоз нашуд»-ро дорад, на
+        «маълумот нест»: backend ин ҳолатро ошкоро бо `null` ҷавоб медиҳад.
+      */}
+      <section className="card">
+        <h2>{t("customerPortal.dashboard.card.acceptance")}</h2>
+        {handover.status === null ? (
+          <p className="k">{t("customerPortal.dashboard.acceptance.empty")}</p>
+        ) : (
+          <>
+            <p className="k">{t("customerPortal.dashboard.acceptance.status")}</p>
+            <p className="v">
+              {enumText(locale, t, "customerPortal.handover.status.", handover.status)}
+            </p>
+            <p className="k">
+              {handover.readiness
+                ? t("customerPortal.dashboard.acceptance.ready")
+                : t("customerPortal.dashboard.acceptance.notReady")}
+            </p>
+            {handover.appointment === null ? null : (
+              <p className="k">
+                {`${t("customerPortal.dashboard.acceptance.appointment")}: ${dateTimeOrNone(
+                  locale,
+                  t,
+                  handover.appointment.scheduled_at
+                )}`}
+              </p>
+            )}
+          </>
+        )}
+        <Link className="row-link" href="/handover">
+          {t("customerPortal.dashboard.acceptance.link")}
+        </Link>
+      </section>
 
       <section className="card">
         <h2>{t("customerPortal.common.help.title")}</h2>

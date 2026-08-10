@@ -309,6 +309,53 @@ export function notificationTitle(
   return textOrNone(t, title);
 }
 
+/**
+ * Ранги нишонаи ҳолати СУПОРИДАН (9.8).
+ *
+ * Ранг ТАКРОРи маънист: матн ҳамеша дар канори он меистад
+ * (`enumText(..., "customerPortal.handover.status.")`). `issues_found` ранги
+ * «хатар» намегирад — нуқс ёфтан қисми ОДДИИ раванд аст ва харидорро набояд
+ * тарсонад; ҷумла худаш мегӯяд, ки чӣ рӯй дод.
+ */
+export function handoverTone(status: string): string {
+  switch (status) {
+    case "completed":
+      return "badge badge--done";
+    case "accepted":
+    case "ready":
+    case "ready_for_acceptance":
+      return "badge badge--ok";
+    case "cancelled":
+      return "badge badge--off";
+    default:
+      // `not_ready`, `preparing`, `scheduled`, `inspection_in_progress`,
+      // `issues_found`, `awaiting_resolution` ва ҳар ҳолати нав.
+      return "badge badge--wait";
+  }
+}
+
+/**
+ * Ранги нишонаи ҳолати ДАЪВОИ КАФОЛАТӢ (9.8).
+ *
+ * `rejected` ЯГОНА ранги «хатар» аст ва дар канори он ҳамеша `reject_reason`
+ * нишон дода мешавад — маҳз сабаб ба саволи харидор ҷавоб медиҳад, на ранг.
+ */
+export function warrantyTone(status: string): string {
+  switch (status) {
+    case "resolved":
+    case "closed":
+      return "badge badge--done";
+    case "rejected":
+      return "badge badge--alert";
+    case "accepted":
+    case "in_progress":
+      return "badge badge--ok";
+    default:
+      // `submitted`, `under_review`, `scheduled` ва ҳар ҳолати нав.
+      return "badge badge--wait";
+  }
+}
+
 /** Ранги нишонаи ҳолати ПАРДОХТ ва далели пардохт. */
 export function paymentTone(status: string): string {
   switch (status) {
