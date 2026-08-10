@@ -33,4 +33,6 @@ urlpatterns = [
     path("equipment/", include("apps.equipment.urls")),
     # Phase 7 — буҷет, назорати хароҷот, шартнома ва молияи лоиҳа.
     path("finance/", include("apps.finance.urls")),
+    # Phase 8 — workforce, HR, пудратчиён ва ҳозирӣ дар объект.
+    path("workforce/", include("apps.workforce.urls")),
 ]

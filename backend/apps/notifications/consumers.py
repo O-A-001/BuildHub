@@ -72,6 +72,13 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # Phase 6 (§18.7): assignment/downtime/maintenance.
         await self.send_json({"type": "equipment", "data": event["payload"]})
 
+    async def workforce_event(self, event):
+        # Phase 8 (8.9): таъинот/ҳозирӣ/корвақт/рухсатӣ/сертификат. Ҳамон канали
+        # `company.<id>` бо ҳамон изолятсияи tenant; payload дар
+        # `apps/workforce/events.py` бо рӯйхати САФЕД филтр мешавад — PII
+        # (телефон, email, рақами сертификат) ҳеҷ гоҳ ба гурӯҳи ширкат намеравад.
+        await self.send_json({"type": "workforce", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership

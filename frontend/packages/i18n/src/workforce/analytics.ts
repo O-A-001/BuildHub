@@ -1,0 +1,175 @@
+// Луғати 8.9 — analytics ва ҳисоботҳои содиротӣ.
+//
+// *** ду манбаи соат ҶУДОянд ***
+// Attendance ва timesheets ҳеҷ гоҳ ҷамъ намешаванд (ҳисоби дукарата) —
+// `neverSum` маҳз барои ҳамин огоҳии UI аст.
+
+import type { WorkforceNamespace } from "./types";
+
+export const analytics: WorkforceNamespace = {
+  tg: {
+    "workforce.analytics.title": "Таҳлили қувваи корӣ",
+    "workforce.analytics.summary": "Ҷамъбаст",
+    "workforce.analytics.attendance": "Ҳозирии рӯз",
+    "workforce.analytics.hours": "Соатҳо",
+    "workforce.analytics.projects": "Аз рӯи лоиҳаҳо",
+    "workforce.analytics.trades": "Аз рӯи касбҳо",
+    "workforce.analytics.contractors": "Аз рӯи пудратчиён",
+    "workforce.analytics.compliance": "Мутобиқат",
+    "workforce.analytics.productivity": "Маҳсулнокӣ",
+    "workforce.analytics.leave": "Рухсатиҳо",
+    "workforce.analytics.cached": "Аз кэш (метавонад то як дақиқа кӯҳна бошад)",
+    "workforce.analytics.onSiteNow": "Ҳозир дар объект",
+    "workforce.analytics.activeWorkers": "Кормандони фаъол",
+    "workforce.analytics.activeTeams": "Дастаҳои фаъол",
+    "workforce.analytics.activeContractors": "Пудратчиёни амалкунанда",
+    "workforce.analytics.window": "Тирезаи ҳисоб",
+    "workforce.analytics.fromAttendance": "Аз ҳозирӣ (далели рӯзона)",
+    "workforce.analytics.fromTimesheets": "Аз корвақт (тасдиқшуда/қулфшуда)",
+    "workforce.analytics.neverSum":
+      "Соатҳои ҳозирӣ ва корвақт ду манбаи ҷудоянд — ҳеҷ гоҳ ҷамъ накунед.",
+    "workforce.analytics.noIndividualRating":
+      "Рейтинги инфиродии маҳсулнокӣ қасдан вуҷуд надорад — танҳо сатҳи лоиҳа.",
+    "workforce.analytics.mixedUnits": "Воҳидҳои омехта — ҳисоб имконнопазир",
+    "workforce.analytics.generatedAt": "Лаҳзаи ҳисоб",
+    "workforce.analytics.leaveActive": "Рухсатиҳои ҷорӣ",
+    "workforce.analytics.leaveUpcoming": "Рухсатиҳои пешистода",
+    "workforce.analytics.leavePending": "Дар интизори тасдиқ",
+    "workforce.analytics.unit": "Воҳид",
+    "workforce.analytics.completedQuantity": "Миқдори иҷрошуда",
+    "workforce.analytics.laborPerUnit": "Дақиқа барои як воҳид",
+    "workforce.analytics.accessPrompt":
+      "Корманд ва лоиҳаро нишон диҳед, то дастрасӣ ба объект арзёбӣ шавад.",
+    "workforce.reports.title": "Ҳисоботҳои содиротӣ",
+    "workforce.reports.format": "Формат",
+    "workforce.reports.columns": "Сутунҳо",
+    "workforce.reports.exportPermission":
+      "Барои боргирӣ иҷозати «workforce.export» лозим аст.",
+    "workforce.reports.piiMasked":
+      "Бе иҷозати «workforce.view_sensitive» маълумоти шахсӣ дар файл маскшуда меояд.",
+
+    "workforce.reportSlug.workers": "Феҳристи кормандон",
+    "workforce.reportSlug.project_roster": "Ҳайати лоиҳа",
+    "workforce.reportSlug.contractor_roster": "Ҳайати пудратчиён",
+    "workforce.reportSlug.attendance": "Ҳозирӣ",
+    "workforce.reportSlug.timesheets": "Корвақт",
+    "workforce.reportSlug.overtime": "Изофакорӣ",
+    "workforce.reportSlug.leave": "Рухсатиҳо",
+    "workforce.reportSlug.certification_expiry": "Мӯҳлати сертификатҳо",
+    "workforce.reportSlug.document_expiry": "Мӯҳлати ҳуҷҷатҳо",
+    "workforce.reportSlug.project_labor_hours": "Соатҳои меҳнат аз рӯи лоиҳа",
+
+    "workforce.reportFormat.csv": "Файли CSV",
+    "workforce.reportFormat.xlsx": "Файли Excel",
+  },
+  ru: {
+    "workforce.analytics.title": "Аналитика персонала",
+    "workforce.analytics.summary": "Сводка",
+    "workforce.analytics.attendance": "Посещаемость за день",
+    "workforce.analytics.hours": "Часы",
+    "workforce.analytics.projects": "По проектам",
+    "workforce.analytics.trades": "По специальностям",
+    "workforce.analytics.contractors": "По подрядчикам",
+    "workforce.analytics.compliance": "Комплаенс",
+    "workforce.analytics.productivity": "Производительность",
+    "workforce.analytics.leave": "Отпуска",
+    "workforce.analytics.cached": "Из кэша (может отставать до минуты)",
+    "workforce.analytics.onSiteNow": "Сейчас на объекте",
+    "workforce.analytics.activeWorkers": "Активные работники",
+    "workforce.analytics.activeTeams": "Активные бригады",
+    "workforce.analytics.activeContractors": "Действующие подрядчики",
+    "workforce.analytics.window": "Окно расчёта",
+    "workforce.analytics.fromAttendance": "Из посещаемости (дневной факт)",
+    "workforce.analytics.fromTimesheets": "Из табелей (утверждённые/заблокированные)",
+    "workforce.analytics.neverSum":
+      "Часы посещаемости и табелей — два разных источника, их нельзя складывать.",
+    "workforce.analytics.noIndividualRating":
+      "Индивидуального рейтинга производительности нет намеренно — только уровень проекта.",
+    "workforce.analytics.mixedUnits": "Смешанные единицы — расчёт невозможен",
+    "workforce.analytics.generatedAt": "Момент расчёта",
+    "workforce.analytics.leaveActive": "Текущие отпуска",
+    "workforce.analytics.leaveUpcoming": "Предстоящие отпуска",
+    "workforce.analytics.leavePending": "Ожидают утверждения",
+    "workforce.analytics.unit": "Единица",
+    "workforce.analytics.completedQuantity": "Выполненный объём",
+    "workforce.analytics.laborPerUnit": "Минут на единицу",
+    "workforce.analytics.accessPrompt":
+      "Укажите работника и проект, чтобы оценить доступ на объект.",
+    "workforce.reports.title": "Экспортные отчёты",
+    "workforce.reports.format": "Формат",
+    "workforce.reports.columns": "Колонки",
+    "workforce.reports.exportPermission":
+      "Для скачивания нужно разрешение «workforce.export».",
+    "workforce.reports.piiMasked":
+      "Без разрешения «workforce.view_sensitive» персональные данные в файле маскируются.",
+
+    "workforce.reportSlug.workers": "Справочник работников",
+    "workforce.reportSlug.project_roster": "Состав проекта",
+    "workforce.reportSlug.contractor_roster": "Состав подрядчиков",
+    "workforce.reportSlug.attendance": "Посещаемость",
+    "workforce.reportSlug.timesheets": "Табели",
+    "workforce.reportSlug.overtime": "Сверхурочные",
+    "workforce.reportSlug.leave": "Отпуска",
+    "workforce.reportSlug.certification_expiry": "Сроки сертификатов",
+    "workforce.reportSlug.document_expiry": "Сроки документов",
+    "workforce.reportSlug.project_labor_hours": "Трудочасы по проектам",
+
+    "workforce.reportFormat.csv": "Файл CSV",
+    "workforce.reportFormat.xlsx": "Файл Excel",
+  },
+  en: {
+    "workforce.analytics.title": "Workforce analytics",
+    "workforce.analytics.summary": "Summary",
+    "workforce.analytics.attendance": "Daily attendance",
+    "workforce.analytics.hours": "Hours",
+    "workforce.analytics.projects": "By project",
+    "workforce.analytics.trades": "By trade",
+    "workforce.analytics.contractors": "By contractor",
+    "workforce.analytics.compliance": "Compliance",
+    "workforce.analytics.productivity": "Productivity",
+    "workforce.analytics.leave": "Leave",
+    "workforce.analytics.cached": "From cache (may lag up to a minute)",
+    "workforce.analytics.onSiteNow": "On site now",
+    "workforce.analytics.activeWorkers": "Active workers",
+    "workforce.analytics.activeTeams": "Active teams",
+    "workforce.analytics.activeContractors": "Active contractors",
+    "workforce.analytics.window": "Calculation window",
+    "workforce.analytics.fromAttendance": "From attendance (daily fact)",
+    "workforce.analytics.fromTimesheets": "From timesheets (approved/locked)",
+    "workforce.analytics.neverSum":
+      "Attendance and timesheet hours are two separate sources — never add them up.",
+    "workforce.analytics.noIndividualRating":
+      "There is intentionally no individual productivity rating — project level only.",
+    "workforce.analytics.mixedUnits": "Mixed units — cannot compute",
+    "workforce.analytics.generatedAt": "Generated at",
+    "workforce.analytics.leaveActive": "Active leave",
+    "workforce.analytics.leaveUpcoming": "Upcoming leave",
+    "workforce.analytics.leavePending": "Pending approval",
+    "workforce.analytics.unit": "Unit",
+    "workforce.analytics.completedQuantity": "Completed quantity",
+    "workforce.analytics.laborPerUnit": "Minutes per unit",
+    "workforce.analytics.accessPrompt":
+      "Provide a worker and a project to evaluate site access.",
+    "workforce.reports.title": "Export reports",
+    "workforce.reports.format": "Format",
+    "workforce.reports.columns": "Columns",
+    "workforce.reports.exportPermission":
+      "Downloading needs the \"workforce.export\" permission.",
+    "workforce.reports.piiMasked":
+      "Without \"workforce.view_sensitive\" personal data in the file is masked.",
+
+    "workforce.reportSlug.workers": "Worker directory",
+    "workforce.reportSlug.project_roster": "Project roster",
+    "workforce.reportSlug.contractor_roster": "Contractor roster",
+    "workforce.reportSlug.attendance": "Attendance",
+    "workforce.reportSlug.timesheets": "Timesheets",
+    "workforce.reportSlug.overtime": "Overtime",
+    "workforce.reportSlug.leave": "Leave",
+    "workforce.reportSlug.certification_expiry": "Certification expiry",
+    "workforce.reportSlug.document_expiry": "Document expiry",
+    "workforce.reportSlug.project_labor_hours": "Project labor hours",
+
+    "workforce.reportFormat.csv": "CSV file",
+    "workforce.reportFormat.xlsx": "Excel file",
+  },
+};

@@ -987,3 +987,198 @@ class FinancePeriodLocked(AppError):
     code = ErrorCode.FINANCE_PERIOD_LOCKED
     http_status = 422
     default_message = "Давраи молиявӣ баста аст."
+
+
+# --- Phase 8: workforce ------------------------------------------------------
+
+
+class WorkerNotFound(AppError):
+    code = ErrorCode.WORKER_NOT_FOUND
+    http_status = 404
+    default_message = "Корманд ёфт нашуд."
+
+
+class WorkerWrongTenant(AppError):
+    code = ErrorCode.WORKER_WRONG_TENANT
+    http_status = 404
+    default_message = "Корманд ёфт нашуд."
+
+
+class WorkerNotActive(AppError):
+    code = ErrorCode.WORKER_NOT_ACTIVE
+    http_status = 422
+    default_message = "Корманд фаъол нест."
+
+
+class WorkerAlreadyTerminated(AppError):
+    code = ErrorCode.WORKER_ALREADY_TERMINATED
+    http_status = 422
+    default_message = "Корманд аллакай аз кор озод шудааст."
+
+
+class WorkerNumberConflict(AppError):
+    code = ErrorCode.WORKER_NUMBER_CONFLICT
+    http_status = 409
+    default_message = "Рақами корманд банд аст."
+
+
+class TradeNotFound(AppError):
+    code = ErrorCode.TRADE_NOT_FOUND
+    http_status = 404
+    default_message = "Касб ёфт нашуд."
+
+
+class SkillNotFound(AppError):
+    code = ErrorCode.SKILL_NOT_FOUND
+    http_status = 404
+    default_message = "Малака ёфт нашуд."
+
+
+class CertificationExpired(AppError):
+    code = ErrorCode.CERTIFICATION_EXPIRED
+    http_status = 422
+    default_message = "Мӯҳлати сертификат гузаштааст."
+
+
+class CertificationRequired(AppError):
+    code = ErrorCode.CERTIFICATION_REQUIRED
+    http_status = 422
+    default_message = "Сертификати зарурӣ мавҷуд нест."
+
+
+class CertificationInvalid(AppError):
+    code = ErrorCode.CERTIFICATION_INVALID
+    http_status = 422
+    default_message = "Сертификат нодуруст аст."
+
+
+class ContractorNotFound(AppError):
+    code = ErrorCode.CONTRACTOR_NOT_FOUND
+    http_status = 404
+    default_message = "Пудратчӣ ёфт нашуд."
+
+
+class ContractorBlocked(AppError):
+    code = ErrorCode.CONTRACTOR_BLOCKED
+    http_status = 422
+    default_message = "Пудратчии блокшуда таъиноти нав гирифта наметавонад."
+
+
+class TeamNotFound(AppError):
+    code = ErrorCode.TEAM_NOT_FOUND
+    http_status = 404
+    default_message = "Даста ёфт нашуд."
+
+
+class TeamMemberDuplicate(AppError):
+    code = ErrorCode.TEAM_MEMBER_DUPLICATE
+    http_status = 409
+    default_message = "Корманд аллакай узви фаъоли ин даста аст."
+
+
+class AssignmentInvalid(AppError):
+    code = ErrorCode.ASSIGNMENT_INVALID
+    http_status = 422
+    default_message = "Таъинот нодуруст аст."
+
+
+class AssignmentOverlap(AppError):
+    code = ErrorCode.ASSIGNMENT_OVERLAP
+    http_status = 409
+    default_message = "Таъинот бо таъиноти дигар мепайвандад."
+
+
+class AssignmentCapacityExceeded(AppError):
+    code = ErrorCode.ASSIGNMENT_CAPACITY_EXCEEDED
+    http_status = 422
+    default_message = "Ҷамъи таъинот аз 100% мегузарад."
+
+
+class AssignmentQualificationMissing(AppError):
+    code = ErrorCode.ASSIGNMENT_QUALIFICATION_MISSING
+    http_status = 422
+    default_message = "Корманд тахассуси заруриро надорад."
+
+
+class ShiftNotFound(AppError):
+    code = ErrorCode.SHIFT_NOT_FOUND
+    http_status = 404
+    default_message = "Баст ёфт нашуд."
+
+
+class ShiftOverlap(AppError):
+    code = ErrorCode.SHIFT_OVERLAP
+    http_status = 409
+    default_message = "Баст бо басти дигар мепайвандад."
+
+
+class AttendanceAlreadyCheckedIn(AppError):
+    code = ErrorCode.ATTENDANCE_ALREADY_CHECKED_IN
+    http_status = 409
+    default_message = "Корманд аллакай check-in кардааст."
+
+
+class AttendanceNotCheckedIn(AppError):
+    code = ErrorCode.ATTENDANCE_NOT_CHECKED_IN
+    http_status = 422
+    default_message = "Корманд ҳанӯз check-in накардааст."
+
+
+class AttendanceAlreadyCheckedOut(AppError):
+    code = ErrorCode.ATTENDANCE_ALREADY_CHECKED_OUT
+    http_status = 409
+    default_message = "Корманд аллакай check-out кардааст."
+
+
+class AttendanceTimeInvalid(AppError):
+    code = ErrorCode.ATTENDANCE_TIME_INVALID
+    http_status = 422
+    default_message = "Вақти ҳозирӣ нодуруст аст."
+
+
+class TimesheetNotFound(AppError):
+    code = ErrorCode.TIMESHEET_NOT_FOUND
+    http_status = 404
+    default_message = "Varaqaи корвақт ёфт нашуд."
+
+
+class TimesheetAlreadyLocked(AppError):
+    code = ErrorCode.TIMESHEET_ALREADY_LOCKED
+    http_status = 422
+    default_message = "Varaqaи корвақт қулф шудааст."
+
+
+class TimesheetOverlap(AppError):
+    code = ErrorCode.TIMESHEET_OVERLAP
+    http_status = 409
+    default_message = "Сатрҳои корвақт мепайванданд."
+
+
+class OvertimeInvalid(AppError):
+    code = ErrorCode.OVERTIME_INVALID
+    http_status = 422
+    default_message = "Дархости изофакорӣ нодуруст аст."
+
+
+class LeaveOverlap(AppError):
+    code = ErrorCode.LEAVE_OVERLAP
+    http_status = 409
+    default_message = "Рухсатӣ бо рухсатии дигар мепайвандад."
+
+
+class LeaveTransitionInvalid(AppError):
+    code = ErrorCode.LEAVE_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати рухсатӣ нодуруст аст."
+
+
+class WorkerDocumentExpired(AppError):
+    code = ErrorCode.WORKER_DOCUMENT_EXPIRED
+    http_status = 422
+    default_message = "Мӯҳлати ҳуҷҷати корманд гузаштааст."
+
+
+class SiteAccessDenied(AppError):
+    code = ErrorCode.SITE_ACCESS_DENIED
+    http_status = 422
+    default_message = "Дастрасӣ ба объект манъ аст."
