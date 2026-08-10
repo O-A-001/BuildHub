@@ -217,6 +217,12 @@ export interface StockMovement extends WarehouseRowVersionFields {
   posted_at: ISODateTime | null;
   posted_by: UUID | null;
   reversed_movement: UUID | null;
+  /**
+   * Нисфи дигари ҷуфти интиқол. Ҳангоми `transfer_out`/`transfer_in` ҳарду
+   * ҳаракат ба ҳамдигар ишора мекунанд, то reversal ҳарду тарафро якҷоя
+   * баргардонад — вагарна захираи фантомӣ пайдо мешуд.
+   */
+  transfer_pair: UUID | null;
   lines: StockMovementLine[];
 }
 
@@ -307,6 +313,11 @@ export interface StockCountLine {
   id: UUID;
   material: UUID;
   batch: UUID | null;
+  /**
+   * Slot-и серия. Бе ин майдон фарқияти барӯйхатгирӣ ба slot-и `serial=null`
+   * менавишт ва воҳиди гумшуда дар ledger «мавҷуд» мемонд.
+   */
+  serial: UUID | null;
   location: UUID | null;
   snapshot_quantity: DecimalString;
   /** `null` то он даме, ки шумориш supplied нашудааст. */

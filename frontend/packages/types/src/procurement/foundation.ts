@@ -9,7 +9,13 @@ import type { DecimalString, ISODateTime, UUID } from "./common";
 
 // --- Enum-ҳо -----------------------------------------------------------------
 
-/** `ApprovalDocumentType` — навъҳои ҳуҷҷате, ки сиёсати тасдиқ мегиранд. */
+/**
+ * `ApprovalDocumentType` — навъҳои ҳуҷҷате, ки сиёсати тасдиқ мегиранд.
+ *
+ * Реестри ЯГОНА: аз Phase 7 муҳаррики тасдиқ ва рақамгузорӣ барои молия низ
+ * ҳаминро истифода мебаранд (`BUD`, `EST`, `CON`, `INV`, `PAY`, `CO`) — ниг.
+ * `backend/apps/procurement/models_foundation.py`.
+ */
 export const APPROVAL_DOCUMENT_TYPES = [
   "PR",
   "RFQ",
@@ -19,6 +25,12 @@ export const APPROVAL_DOCUMENT_TYPES = [
   "TRF",
   "ADJ",
   "SUPPLIER",
+  "BUD",
+  "EST",
+  "CON",
+  "INV",
+  "PAY",
+  "CO",
 ] as const;
 export type ApprovalDocumentType = (typeof APPROVAL_DOCUMENT_TYPES)[number];
 

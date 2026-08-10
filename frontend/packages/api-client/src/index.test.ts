@@ -68,6 +68,10 @@ describe("ApiClient domain registry", () => {
     "procurement",
     "warehouse",
     "equipment",
+    // Phase 7 — молия. Ҳамон сабаби Phase 6: набудани ин калид маънои
+    // онро дорад, ки constructor wiring-и `createFinanceApi`-ро гум
+    // кардааст ва ҳар саҳифаи молиявӣ хомӯшона `undefined` мехонад.
+    "finance",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

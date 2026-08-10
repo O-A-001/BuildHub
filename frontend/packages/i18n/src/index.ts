@@ -29,6 +29,10 @@ import { constructionMessages } from "./construction";
 import { procurementMessages } from "./procurement";
 import { warehouseMessages } from "./warehouse";
 import { equipmentMessages } from "./equipment";
+// Луғати молияи лоиҳа (Phase 7) — ҳамон нақшаи васл; ҳамаи калидҳояш
+// префикси `finance.` доранд ва parity-и худӣ доранд
+// (`finance/__tests__/parity.test.ts`).
+import { financeMessages } from "./finance";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -1472,6 +1476,7 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["procurement", procurementMessages],
   ["warehouse", warehouseMessages],
   ["equipment", equipmentMessages],
+  ["finance", financeMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

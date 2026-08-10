@@ -796,3 +796,194 @@ class WarehouseWrongTenant(AppError):
     code = ErrorCode.WAREHOUSE_WRONG_TENANT
     http_status = 404
     default_message = "Объект ёфт нашуд."
+
+
+# --- Phase 7: молияи лоиҳа ---------------------------------------------------
+
+
+class FinanceWrongTenant(AppError):
+    """Объекти молиявӣ ба ширкати дигар тааллуқ дорад — ҳамчун 404."""
+
+    code = ErrorCode.FINANCE_WRONG_TENANT
+    http_status = 404
+    default_message = "Объект ёфт нашуд."
+
+
+class CostCodeNotFound(AppError):
+    code = ErrorCode.COST_CODE_NOT_FOUND
+    http_status = 404
+    default_message = "Коди хароҷот ёфт нашуд."
+
+
+class CostCodeCycle(AppError):
+    code = ErrorCode.COST_CODE_CYCLE
+    http_status = 422
+    default_message = "Дарахти кодҳои хароҷот давра месозад."
+
+
+class BudgetNotFound(AppError):
+    code = ErrorCode.BUDGET_NOT_FOUND
+    http_status = 404
+    default_message = "Буҷет ёфт нашуд."
+
+
+class BudgetAlreadyApproved(AppError):
+    code = ErrorCode.BUDGET_ALREADY_APPROVED
+    http_status = 422
+    default_message = "Буҷети тасдиқшуда таҳрир намешавад — версияи нав созед."
+
+
+class BudgetVersionConflict(AppError):
+    code = ErrorCode.BUDGET_VERSION_CONFLICT
+    http_status = 409
+    default_message = "Бархӯрди версияи буҷет."
+
+
+class BudgetTotalInvalid(AppError):
+    code = ErrorCode.BUDGET_TOTAL_INVALID
+    http_status = 422
+    default_message = "Ҷамъи буҷет бо сатрҳо мувофиқ нест."
+
+
+class BudgetApprovalRequired(AppError):
+    code = ErrorCode.BUDGET_APPROVAL_REQUIRED
+    http_status = 422
+    default_message = "Ин амал буҷети тасдиқшударо талаб мекунад."
+
+
+class EstimateNotFound(AppError):
+    code = ErrorCode.ESTIMATE_NOT_FOUND
+    http_status = 404
+    default_message = "Смета ёфт нашуд."
+
+
+class EstimateVersionInvalid(AppError):
+    code = ErrorCode.ESTIMATE_VERSION_INVALID
+    http_status = 422
+    default_message = "Версияи смета нодуруст аст."
+
+
+class ContractNotFound(AppError):
+    code = ErrorCode.CONTRACT_NOT_FOUND
+    http_status = 404
+    default_message = "Шартнома ёфт нашуд."
+
+
+class ContractValueInvalid(AppError):
+    code = ErrorCode.CONTRACT_VALUE_INVALID
+    http_status = 422
+    default_message = "Маблағи шартнома нодуруст аст."
+
+
+class ContractLimitExceeded(AppError):
+    code = ErrorCode.CONTRACT_LIMIT_EXCEEDED
+    http_status = 422
+    default_message = "Ҳадди шартнома аз ҳад гузашт."
+
+
+class CommitmentDuplicate(AppError):
+    code = ErrorCode.COMMITMENT_DUPLICATE
+    http_status = 409
+    default_message = "Барои ин манбаъ ӯҳдадорӣ аллакай мавҷуд аст."
+
+
+class CommitmentInvalid(AppError):
+    code = ErrorCode.COMMITMENT_INVALID
+    http_status = 422
+    default_message = "Ӯҳдадорӣ нодуруст аст."
+
+
+class InvoiceNotFound(AppError):
+    code = ErrorCode.INVOICE_NOT_FOUND
+    http_status = 404
+    default_message = "Ҳисобнома ёфт нашуд."
+
+
+class InvoiceDuplicate(AppError):
+    code = ErrorCode.INVOICE_DUPLICATE
+    http_status = 409
+    default_message = "Ҳисобнома бо ин рақам аз ҳамин таъминкунанда аллакай ҳаст."
+
+
+class InvoiceTotalInvalid(AppError):
+    code = ErrorCode.INVOICE_TOTAL_INVALID
+    http_status = 422
+    default_message = "Ҷамъи ҳисобнома бо сатрҳо мувофиқ нест."
+
+
+class InvoiceOverPo(AppError):
+    code = ErrorCode.INVOICE_OVER_PO
+    http_status = 422
+    default_message = "Ҳисобнома аз фармоиши харид зиёд аст."
+
+
+class InvoiceMatchFailed(AppError):
+    code = ErrorCode.INVOICE_MATCH_FAILED
+    http_status = 422
+    default_message = "Мутобиқати сеҷониба ноком шуд."
+
+
+class InvoiceAlreadyPaid(AppError):
+    code = ErrorCode.INVOICE_ALREADY_PAID
+    http_status = 422
+    default_message = "Ҳисобнома аллакай пурра пардохт шудааст."
+
+
+class PaymentInvalid(AppError):
+    code = ErrorCode.PAYMENT_INVALID
+    http_status = 422
+    default_message = "Пардохт нодуруст аст."
+
+
+class PaymentExceedsOutstanding(AppError):
+    code = ErrorCode.PAYMENT_EXCEEDS_OUTSTANDING
+    http_status = 422
+    default_message = "Пардохт аз қарзи боқимонда зиёд аст."
+
+
+class PaymentAlreadyReversed(AppError):
+    code = ErrorCode.PAYMENT_ALREADY_REVERSED
+    http_status = 422
+    default_message = "Пардохт аллакай бекор карда шудааст."
+
+
+class CostAllocationInvalid(AppError):
+    code = ErrorCode.COST_ALLOCATION_INVALID
+    http_status = 422
+    default_message = "Тақсими хароҷот нодуруст аст."
+
+
+class CostDoubleCount(AppError):
+    code = ErrorCode.COST_DOUBLE_COUNT
+    http_status = 422
+    default_message = "Ҳамин манбаъ аллакай ба хароҷоти воқеӣ рафтааст."
+
+
+class CostTransferInvalid(AppError):
+    code = ErrorCode.COST_TRANSFER_INVALID
+    http_status = 422
+    default_message = "Интиқоли хароҷот нодуруст аст."
+
+
+class ForecastInvalid(AppError):
+    code = ErrorCode.FORECAST_INVALID
+    http_status = 422
+    default_message = "Пешбинӣ нодуруст аст."
+
+
+class ChangeOrderNotFound(AppError):
+    code = ErrorCode.CHANGE_ORDER_NOT_FOUND
+    http_status = 404
+    default_message = "Фармоиши тағйирот ёфт нашуд."
+
+
+class ChangeOrderAlreadyApplied(AppError):
+    code = ErrorCode.CHANGE_ORDER_ALREADY_APPLIED
+    http_status = 409
+    default_message = "Фармоиши тағйирот аллакай татбиқ шудааст."
+
+
+class FinancePeriodLocked(AppError):
+    code = ErrorCode.FINANCE_PERIOD_LOCKED
+    http_status = 422
+    default_message = "Давраи молиявӣ баста аст."

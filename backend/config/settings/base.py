@@ -72,6 +72,7 @@ LOCAL_APPS = [
     "apps.procurement",
     "apps.warehouse",
     "apps.equipment",
+    "apps.finance",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -348,6 +349,22 @@ CELERY_BEAT_SCHEDULE = {
     "equipment-notify-due-maintenance": {
         "task": "apps.equipment.tasks.notify_due_maintenance",
         "schedule": crontab(minute="55", hour="8"),
+        "options": {"queue": "maintenance"},
+    },
+    # --- Phase 7: молияи лоиҳа ----------------------------------------------
+    "finance-notify-overdue-invoices": {
+        "task": "apps.finance.tasks.notify_overdue_invoices",
+        "schedule": crontab(minute="5", hour="9"),
+        "options": {"queue": "maintenance"},
+    },
+    "finance-notify-budget-thresholds": {
+        "task": "apps.finance.tasks.notify_budget_thresholds",
+        "schedule": crontab(minute="20", hour="7"),
+        "options": {"queue": "maintenance"},
+    },
+    "finance-refresh-analytics": {
+        "task": "apps.finance.tasks.refresh_finance_analytics",
+        "schedule": crontab(minute="10", hour="*/2"),
         "options": {"queue": "maintenance"},
     },
 }
@@ -638,6 +655,26 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 7: молияи лоиҳа ------------------------------------------
+        # 11 бархӯрди нав: майдонҳои status/kind/method/source/source_type дар
+        # доменҳои молиявӣ ва фазаҳои пешин set-ҳои гуногун доранд.
+        "BudgetStatusEnum": "apps.finance.models_budget.ProjectBudget.Status",
+        "BudgetLineSourceEnum": "apps.finance.models_budget.BudgetLineSource",
+        "EstimateKindEnum": "apps.finance.models_estimate.Estimate.Kind",
+        "ContractMilestoneStatusEnum": "apps.finance.models_contract.ContractMilestone.Status",
+        "CommitmentStatusEnum": "apps.finance.models_contract.Commitment.Status",
+        "CommitmentSourceTypeEnum": "apps.finance.models_contract.Commitment.SourceType",
+        "CostTransactionStatusEnum": "apps.finance.models_cost.ProjectCostTransaction.Status",
+        "CostTransactionSourceTypeEnum": (
+            "apps.finance.models_cost.ProjectCostTransaction.SourceType"
+        ),
+        "CostTransferStatusEnum": "apps.finance.models_cost.CostTransfer.Status",
+        "PaymentMethodEnum": "apps.finance.models_invoice.PaymentRecord.Method",
+        "PaymentStatusEnum": "apps.finance.models_invoice.PaymentRecord.Status",
+        "FinanceCostCenterKindEnum": "apps.finance.models_foundation.CostCenter.Kind",
+        # Тарафи муқобили бархӯрд (Phase 3/5) — то ҳарду ном устувор бошанд.
+        "ProgressMeasurementMethodEnum": "apps.construction.models_progress.ProgressMethod",
+        "CrmLeadSourceTypeEnum": "apps.crm.models.LeadSource.SourceType",
         # --- Phase 6: таъминот, анбор ва таҷҳизот ---------------------------
         # Шаш бархӯрди нав: майдонҳои status/document_type/locale/kind/
         # condition дар зиёда аз як компонент як set-и гуногун доранд.

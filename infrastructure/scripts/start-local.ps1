@@ -64,7 +64,11 @@ if (-not $SkipMigrate) {
 # backend пас аз nginx аз нав бархезад (билд, restart), nginx ба IP-и кӯҳна
 # мезанад ва ҳама чиз 502 мешавад. Reload кэши DNS-ро тоза мекунад.
 Write-Step "Навсозии nginx"
-docker compose exec -T nginx nginx -s reload 2>&1 | Out-Null
+# ЭҲТИЁТ: `2>&1`-и фармони native дар PowerShell 5.1 ҳар сатри stderr-ро ба
+# ErrorRecord табдил медиҳад ва скриптро мешиканад, ҳатто вақте фармон бо
+# коди 0 анҷом меёбад. nginx паёми «signal process started»-ро маҳз ба stderr
+# менависад — бинобар ин ҳеҷ redirect намекунем.
+docker compose exec -T nginx nginx -s reload | Out-Null
 Start-Sleep -Seconds 3
 
 # --- 6. Тандурустӣ ---

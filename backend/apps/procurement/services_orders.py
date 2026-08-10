@@ -32,6 +32,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.finance import services_commitment as finance_commitment
 from apps.permissions.services import authz
 
 from . import events, notifications, services_approvals, services_sequences, services_suppliers
@@ -309,6 +310,12 @@ def approve_order(
         reason=reason,
         request=request,
     )
+    # PO-и тасдиқшуда ӯҳдадории лоиҳа месозад (Phase 7.4). Дар ҲАМОН
+    # транзаксия, на `on_commit`: вагарна тирезае мемонд, ки дар он PO
+    # тасдиқшуда аст, вале буҷет пули ваъдашударо намебинад.
+    finance_commitment.sync_purchase_order_commitment(
+        saved, actor=membership.user, membership=membership, request=request
+    )
     actor = membership.user
     transaction.on_commit(
         lambda: notifications.emit_purchase_order(saved, events.PO_APPROVED, actor=actor)
@@ -329,6 +336,11 @@ def issue_order(order: PurchaseOrder, *, membership, request: Any = None) -> Pur
         request=request,
         extra_fields=["issued_at"],
     )
+    # Идемпотентӣ: агар approve аллакай ӯҳдадорӣ сохта бошад, ҳамон сатр
+    # бармегардад — ҳисоби дукарата номумкин аст (Phase 7.4).
+    finance_commitment.sync_purchase_order_commitment(
+        saved, actor=membership.user, membership=membership, request=request
+    )
     actor = membership.user
     transaction.on_commit(
         lambda: notifications.emit_purchase_order(saved, events.PO_ISSUED, actor=actor)
@@ -347,7 +359,7 @@ def cancel_order(
         )
     old_status = _po_transition(order, PurchaseOrder.Status.CANCELLED)
     order.cancel_reason = reason
-    return _po_save_status(
+    saved = _po_save_status(
         order,
         old_status,
         PurchaseOrder.Status.CANCELLED,
@@ -356,6 +368,11 @@ def cancel_order(
         request=request,
         extra_fields=["cancel_reason"],
     )
+    # Бекоркунӣ ӯҳдадории лоиҳаро ПУРРА озод мекунад (Phase 7.4).
+    finance_commitment.release_purchase_order_commitment(
+        saved, reason=reason, actor=membership.user, membership=membership, request=request
+    )
+    return saved
 
 
 # =============================================================================
@@ -577,6 +594,12 @@ def amend_order(
                 request=request,
             )
             approved_by = membership.user
+
+    # Пас аз дарвозаи re-approval: ӯҳдадории лоиҳа ба маблағи нав ислоҳ
+    # мешавад (adjustment, на сатри нав) — Phase 7.4.
+    finance_commitment.sync_purchase_order_commitment(
+        order, actor=membership.user, membership=membership, request=request
+    )
 
     sequence = (
         PurchaseOrderAmendment.objects.for_company(order.company)

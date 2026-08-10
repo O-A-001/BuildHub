@@ -54,6 +54,10 @@ EXPECTED_TASKS = [
     "apps.warehouse.tasks.notify_expiring_batches",
     "apps.equipment.tasks.notify_overdue_equipment_returns",
     "apps.equipment.tasks.notify_due_maintenance",
+    # phase 7 — finance (tasks.py barrel)
+    "apps.finance.tasks.notify_overdue_invoices",
+    "apps.finance.tasks.notify_budget_thresholds",
+    "apps.finance.tasks.refresh_finance_analytics",
 ]
 
 
