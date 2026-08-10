@@ -10,13 +10,17 @@ import type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./ty
 
 import { auth } from "./auth";
 import { common } from "./common";
+import { contracts } from "./contracts";
+import { documents } from "./documents";
 import { errors } from "./errors";
+import { installments } from "./installments";
+import { payments } from "./payments";
 import { profile } from "./profile";
 import { properties } from "./properties";
 
 export type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./types";
 
-export { auth, common, errors, profile, properties };
+export { auth, common, contracts, documents, errors, installments, payments, profile, properties };
 
 /**
  * Ҳамаи namespace-ҳои портал бо ном. Тартиб муайян аст: аввал муштарак
@@ -26,13 +30,18 @@ export { auth, common, errors, profile, properties };
  * *** НОМИ NAMESPACE ≠ ПРЕФИКСИ КАЛИД ***
  * `common` се префикс дорад (`customerPortal.common.`, `customerPortal.nav.`,
  * `customerPortal.dashboard.`), `profile` — ду (`customerPortal.profile.`,
- * `customerPortal.settings.`). Соҳибият дар `__tests__/parity.test.ts`
- * ошкоро сабт шудааст.
+ * `customerPortal.settings.`), `payments` — се (`customerPortal.payments.`,
+ * `customerPortal.receipts.`, `customerPortal.proofs.`). Соҳибият дар
+ * `__tests__/parity.test.ts` ошкоро сабт шудааст.
  */
 export const customerPortalNamespaces: readonly CustomerPortalNamespaceEntry[] = [
   ["common", common],
   ["auth", auth],
   ["properties", properties],
+  ["contracts", contracts],
+  ["documents", documents],
+  ["installments", installments],
+  ["payments", payments],
   ["profile", profile],
   ["errors", errors],
 ];

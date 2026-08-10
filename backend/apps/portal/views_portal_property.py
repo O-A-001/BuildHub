@@ -13,8 +13,10 @@ from __future__ import annotations
 
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from . import services_progress
 from .mixins import CustomerScopedViewSetMixin
 from .models_property import CustomerProperty, PropertyLinkStatus
 from .serializers_portal import (
@@ -22,6 +24,7 @@ from .serializers_portal import (
     PortalPropertyListSerializer,
     build_property_list_row,
 )
+from .serializers_portal_progress import PortalProgressSerializer, build_progress_row
 from .services_property import customer_property_detail
 
 PORTAL_TAG = "portal-properties"
@@ -75,3 +78,30 @@ class PortalPropertyViewSet(CustomerScopedViewSetMixin, viewsets.ReadOnlyModelVi
     def retrieve(self, request, *args, **kwargs):
         link = self.get_object()
         return Response(PortalPropertyDetailSerializer(customer_property_detail(link)).data)
+
+    @extend_schema(
+        tags=[PORTAL_TAG],
+        summary="Пешрафти сохтмони объект",
+        responses={200: PortalProgressSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="progress")
+    def progress(self, request, pk=None):
+        """Нашрҳои пешрафти лоиҳа ва бинои МАҲЗ ҳамин объект (9.6).
+
+        ``get_object()`` аллакай ҳам ``for_company``, ҳам ``filter(customer=…)``
+        -ро гузаштааст, бинобар ин объекти муштарии дигар то ин ҷо НАМЕРАСАД
+        (404). Филтри ҳолати нашр дар худи service такрор мешавад.
+        """
+        link = self.get_object()
+        locale = self.get_customer_profile().preferred_language
+        queryset = services_progress.customer_publications_for_property(link).order_by(
+            "-as_of_date", "-created_at"
+        )
+        page = self.paginate_queryset(queryset)
+        source = page if page is not None else queryset
+        data = PortalProgressSerializer(
+            [build_progress_row(row, preferred_locale=locale) for row in source], many=True
+        ).data
+        if page is not None:
+            return self.get_paginated_response(data)
+        return Response(data)

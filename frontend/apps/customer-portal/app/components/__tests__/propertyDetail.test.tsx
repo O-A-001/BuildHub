@@ -13,13 +13,24 @@ import { translate } from "@buildhub/i18n";
 import PropertyDetailPage from "../../(portal)/properties/[propertyId]/page";
 import { resetNavigation, setTestParams } from "./_harness/nextNavigation";
 import { apiError, installFetch } from "./_harness/portalFetch";
-import { FAKE_PROPERTY_ID, fakeMe, fakePropertyDetail, renderPortal } from "./_harness/render";
+import {
+  FAKE_PROPERTY_ID,
+  fakeBalance,
+  fakeMe,
+  fakePropertyDetail,
+  moneyText,
+  renderPortal,
+} from "./_harness/render";
 
 const t = (key: string): string => translate("tg", key);
 
 const SESSION = {
   "/portal/auth/refresh/": { status: 200, body: { access: "access-token" } },
   "/portal/me/": { status: 200, body: fakeMe() },
+  // Бахши «Молия» акнун маълумоти ВОҚЕӢ дорад (9.4/9.5) — бе ин роҳ саҳифа
+  // хатои тавозунро нишон медод ва тестҳои дигар онро ҳамчун хатои квартира
+  // мехонданд.
+  "/portal/balance/": { status: 200, body: fakeBalance() },
 };
 
 const DETAIL_PATH = `/portal/properties/${FAKE_PROPERTY_ID}/`;
@@ -74,21 +85,40 @@ describe("property detail page", () => {
     expect(text).not.toContain("customerPortal.");
   });
 
-  it("marks the finance/progress/handover blocks as not available yet", async () => {
+  it("marks the contract/progress/handover blocks as not available yet", async () => {
     installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
     renderPortal(<PropertyDetailPage />);
 
     for (const key of [
       "customerPortal.properties.section.contract",
-      "customerPortal.properties.section.finance",
       "customerPortal.properties.section.progress",
       "customerPortal.properties.section.handover",
     ]) {
       expect(await screen.findByRole("heading", { name: t(key) })).toBeInTheDocument();
     }
+    // «Молия» дигар дар ин рӯйхат НЕСТ — он аз 9.4/9.5 маълумоти воқеӣ дорад.
     expect(
       screen.getAllByText(t("customerPortal.properties.section.pending"))
-    ).toHaveLength(4);
+    ).toHaveLength(3);
+  });
+
+  it("fills the finance block with the numbers the server sent", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() },
+      "/portal/balance/": {
+        status: 200,
+        body: fakeBalance({ outstanding: "180000.00", overdue: "5000.00" }),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByRole("heading", { name: t("customerPortal.properties.section.finance") })
+    ).toBeInTheDocument();
+    // Айнан ҳамон сатре, ки сервер дод — ҳеҷ ҷамъи маҳаллӣ.
+    expect(await screen.findByText(moneyText("tg", "180000.00", "TJS"))).toBeInTheDocument();
+    expect(screen.getByText(moneyText("tg", "5000.00", "TJS"))).toBeInTheDocument();
   });
 
   it("says the floor plan is missing instead of showing a broken image", async () => {

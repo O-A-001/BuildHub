@@ -20042,6 +20042,505 @@ paths:
               schema:
                 $ref: '#/components/schemas/CustomerPayment'
           description: ''
+  /api/v1/customers/progress-publications/:
+    get:
+      operationId: customers_progress_publications_list
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      parameters:
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: publication_status
+        schema:
+          type: string
+          enum:
+          - draft
+          - published
+          - unpublished
+        description: |-
+          * `draft` - Draft
+          * `published` - Published
+          * `unpublished` - Unpublished
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProgressPublicationList'
+          description: ''
+    post:
+      operationId: customers_progress_publications_create
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      tags:
+      - customers-progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressPublicationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProgressPublicationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProgressPublicationCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressPublication'
+          description: ''
+  /api/v1/customers/progress-publications/{id}/:
+    get:
+      operationId: customers_progress_publications_retrieve
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressPublication'
+          description: ''
+    patch:
+      operationId: customers_progress_publications_partial_update
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProgressPublicationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProgressPublicationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProgressPublicationUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressPublicationUpdate'
+          description: ''
+    delete:
+      operationId: customers_progress_publications_destroy
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/progress-publications/{id}/blockers/:
+    get:
+      operationId: customers_progress_publications_blockers_retrieve
+      description: |-
+        ҲАМОН функсияе, ки ``publish`` месанҷад.
+
+        Ҳисоби дуюм сохта намешавад: вагарна экрани корманд «ҳама чиз тайёр»
+        нишон медод ва сервер нашрро рад мекард.
+      summary: Сабабҳои нашр нашудан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressBlockers'
+          description: ''
+  /api/v1/customers/progress-publications/{id}/media/:
+    get:
+      operationId: customers_progress_publications_media_list
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Аксҳои нашр
+      parameters:
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: publication_status
+        schema:
+          type: string
+          enum:
+          - draft
+          - published
+          - unpublished
+        description: |-
+          * `draft` - Draft
+          * `published` - Published
+          * `unpublished` - Unpublished
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProgressMediaList'
+          description: ''
+    post:
+      operationId: customers_progress_publications_media_create
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Илова кардани акси ОММАВӢ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers-progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressMediaCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProgressMediaCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProgressMediaCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressMedia'
+          description: ''
+  /api/v1/customers/progress-publications/{id}/media/{media_id}/:
+    delete:
+      operationId: customers_progress_publications_media_destroy
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Гирифтани акс аз нашр
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      - in: path
+        name: media_id
+        schema:
+          type: string
+          format: uuid
+        description: UUID-и акси нашр.
+        required: true
+      tags:
+      - customers-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/progress-publications/{id}/publish/:
+    post:
+      operationId: customers_progress_publications_publish_create
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Нашр ба портали муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers-progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressPublishRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProgressPublishRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProgressPublishRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressPublication'
+          description: ''
+  /api/v1/customers/progress-publications/{id}/translations/:
+    get:
+      operationId: customers_progress_publications_translations_list
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Матни нашр дар ҳамаи забонҳо
+      parameters:
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: publication_status
+        schema:
+          type: string
+          enum:
+          - draft
+          - published
+          - unpublished
+        description: |-
+          * `draft` - Draft
+          * `published` - Published
+          * `unpublished` - Unpublished
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProgressTranslationList'
+          description: ''
+    post:
+      operationId: customers_progress_publications_translations_create
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Гузоштани матни як забон
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers-progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressTranslationWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProgressTranslationWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProgressTranslationWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressTranslation'
+          description: ''
+  /api/v1/customers/progress-publications/{id}/unpublish/:
+    post:
+      operationId: customers_progress_publications_unpublish_create
+      description: CRUD-и нашри пешрафт + матн + медиа + ``publish``/``unpublish``.
+      summary: Бекор кардани нашр
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - customers-progress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressUnpublishRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProgressUnpublishRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProgressUnpublishRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressPublication'
+          description: ''
   /api/v1/customers/property-links/:
     get:
       operationId: customers_property_links_list
@@ -20163,6 +20662,571 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CustomerProperty'
+          description: ''
+  /api/v1/customers/requests/:
+    get:
+      operationId: customers_requests_list
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: request_type
+        schema:
+          type: string
+          enum:
+          - appointment
+          - contract_question
+          - defect_warranty
+          - document_request
+          - general
+          - handover_question
+          - other
+          - payment_question
+          - property_question
+        description: |-
+          * `general` - General
+          * `document_request` - Document request
+          * `payment_question` - Payment question
+          * `contract_question` - Contract question
+          * `property_question` - Property question
+          * `handover_question` - Handover question
+          * `defect_warranty` - Defect / warranty
+          * `appointment` - Appointment
+          * `other` - Other
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - closed
+          - in_progress
+          - open
+          - resolved
+          - waiting_customer
+        description: |-
+          * `open` - Open
+          * `in_progress` - In progress
+          * `waiting_customer` - Waiting for customer
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerRequestList'
+          description: ''
+    post:
+      operationId: customers_requests_create
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      tags:
+      - customers-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequest'
+          description: ''
+  /api/v1/customers/requests/{id}/:
+    get:
+      operationId: customers_requests_retrieve
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequest'
+          description: ''
+    patch:
+      operationId: customers_requests_partial_update
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequestUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequestUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequestUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequestUpdate'
+          description: ''
+    delete:
+      operationId: customers_requests_destroy
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/requests/{id}/assign/:
+    post:
+      operationId: customers_requests_assign_create
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      summary: Таъини масъул
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestAssignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestAssignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestAssignRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequest'
+          description: ''
+  /api/v1/customers/requests/{id}/history/:
+    get:
+      operationId: customers_requests_history_list
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      summary: Таърихи ҳолати дархост
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: request_type
+        schema:
+          type: string
+          enum:
+          - appointment
+          - contract_question
+          - defect_warranty
+          - document_request
+          - general
+          - handover_question
+          - other
+          - payment_question
+          - property_question
+        description: |-
+          * `general` - General
+          * `document_request` - Document request
+          * `payment_question` - Payment question
+          * `contract_question` - Contract question
+          * `property_question` - Property question
+          * `handover_question` - Handover question
+          * `defect_warranty` - Defect / warranty
+          * `appointment` - Appointment
+          * `other` - Other
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - closed
+          - in_progress
+          - open
+          - resolved
+          - waiting_customer
+        description: |-
+          * `open` - Open
+          * `in_progress` - In progress
+          * `waiting_customer` - Waiting for customer
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      tags:
+      - customers-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerRequestStatusHistoryList'
+          description: ''
+  /api/v1/customers/requests/{id}/messages/:
+    get:
+      operationId: customers_requests_messages_list
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      summary: Паёмҳои дархост
+      parameters:
+      - in: query
+        name: assigned_to
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: request_type
+        schema:
+          type: string
+          enum:
+          - appointment
+          - contract_question
+          - defect_warranty
+          - document_request
+          - general
+          - handover_question
+          - other
+          - payment_question
+          - property_question
+        description: |-
+          * `general` - General
+          * `document_request` - Document request
+          * `payment_question` - Payment question
+          * `contract_question` - Contract question
+          * `property_question` - Property question
+          * `handover_question` - Handover question
+          * `defect_warranty` - Defect / warranty
+          * `appointment` - Appointment
+          * `other` - Other
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - closed
+          - in_progress
+          - open
+          - resolved
+          - waiting_customer
+        description: |-
+          * `open` - Open
+          * `in_progress` - In progress
+          * `waiting_customer` - Waiting for customer
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      tags:
+      - customers-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerRequestMessageList'
+          description: ''
+    post:
+      operationId: customers_requests_messages_create
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      summary: Ҷавоб ба муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestMessageCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestMessageCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestMessageCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequestMessage'
+          description: ''
+  /api/v1/customers/requests/{id}/read/:
+    post:
+      operationId: customers_requests_read_create
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      summary: Хондашуда кардани паёмҳои муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequest'
+          description: ''
+  /api/v1/customers/requests/{id}/transition/:
+    post:
+      operationId: customers_requests_transition_create
+      description: 'Дархостҳои муштарӣ барои корманд: рӯйхат, ҷавоб, таъинот, гузариш.'
+      summary: Гузариши ҳолати дархост
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - customers-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestTransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestTransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequestTransitionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRequest'
           description: ''
   /api/v1/entrances/:
     get:
@@ -29776,6 +30840,145 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalMe'
           description: ''
+  /api/v1/portal/notifications/:
+    get:
+      operationId: portal_notifications_list
+      description: |-
+        ``/api/v1/portal/notifications/`` — огоҳиномаҳои ХУДИ корбар (§117).
+
+        Гиранда корбар аст, на ``CustomerProfile``, бинобар ин филтр
+        ``recipient=request.user`` аст ва ``customer_field``-и mixin истифода
+        намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
+        муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
+        шавад.
+      summary: Огоҳиномаҳои муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - read
+          - unread
+        description: |-
+          * `unread` - Unread
+          * `read` - Read
+      - in: query
+        name: type
+        schema:
+          type: string
+      tags:
+      - portal-notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalNotificationList'
+          description: ''
+  /api/v1/portal/notifications/{id}/read/:
+    post:
+      operationId: portal_notifications_read_create
+      description: |-
+        ``/api/v1/portal/notifications/`` — огоҳиномаҳои ХУДИ корбар (§117).
+
+        Гиранда корбар аст, на ``CustomerProfile``, бинобар ин филтр
+        ``recipient=request.user`` аст ва ``customer_field``-и mixin истифода
+        намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
+        муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
+        шавад.
+      summary: Хондашуда кардани як огоҳинома
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - portal-notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalNotification'
+          description: ''
+  /api/v1/portal/notifications/read-all/:
+    post:
+      operationId: portal_notifications_read_all_create
+      description: |-
+        ``/api/v1/portal/notifications/`` — огоҳиномаҳои ХУДИ корбар (§117).
+
+        Гиранда корбар аст, на ``CustomerProfile``, бинобар ин филтр
+        ``recipient=request.user`` аст ва ``customer_field``-и mixin истифода
+        намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
+        муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
+        шавад.
+      summary: Хондашуда кардани ҳама
+      tags:
+      - portal-notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalNotificationReadAll'
+          description: ''
+  /api/v1/portal/notifications/unread-count/:
+    get:
+      operationId: portal_notifications_unread_count_retrieve
+      description: |-
+        ``/api/v1/portal/notifications/`` — огоҳиномаҳои ХУДИ корбар (§117).
+
+        Гиранда корбар аст, на ``CustomerProfile``, бинобар ин филтр
+        ``recipient=request.user`` аст ва ``customer_field``-и mixin истифода
+        намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
+        муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
+        шавад.
+      summary: Шумораи огоҳиномаҳои хонданашуда
+      tags:
+      - portal-notifications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalNotificationCount'
+          description: ''
   /api/v1/portal/payment-proofs/:
     get:
       operationId: portal_payment_proofs_list
@@ -30019,6 +31222,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalReceipt'
           description: ''
+  /api/v1/portal/progress/:
+    get:
+      operationId: portal_progress_list
+      description: |-
+        ``GET /api/v1/portal/progress/`` ва ``…/{id}/``.
+
+        Нашри ``draft``/``unpublished`` барои муштарӣ УМУМАН вуҷуд надорад: он ба
+        queryset намеояд ва ``retrieve`` 404 медиҳад. Ҷавоби 403 худи МАВҶУДИЯТи
+        нашрро тасдиқ мекард.
+      summary: Нашрҳои пешрафти объектҳои муштарӣ
+      parameters:
+      - in: query
+        name: building
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - portal-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalProgressList'
+          description: ''
+  /api/v1/portal/progress/{id}/:
+    get:
+      operationId: portal_progress_retrieve
+      description: |-
+        ``GET /api/v1/portal/progress/`` ва ``…/{id}/``.
+
+        Нашри ``draft``/``unpublished`` барои муштарӣ УМУМАН вуҷуд надорад: он ба
+        queryset намеояд ва ``retrieve`` 404 медиҳад. Ҷавоби 403 худи МАВҶУДИЯТи
+        нашрро тасдиқ мекард.
+      summary: Тафсилоти нашри пешрафт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer progress publication.
+        required: true
+      tags:
+      - portal-progress
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalProgress'
+          description: ''
   /api/v1/portal/properties/:
     get:
       operationId: portal_properties_list
@@ -30108,6 +31396,466 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalPropertyDetail'
+          description: ''
+  /api/v1/portal/properties/{id}/progress/:
+    get:
+      operationId: portal_properties_progress_list
+      description: |-
+        Нашрҳои пешрафти лоиҳа ва бинои МАҲЗ ҳамин объект (9.6).
+
+        ``get_object()`` аллакай ҳам ``for_company``, ҳам ``filter(customer=…)``
+        -ро гузаштааст, бинобар ин объекти муштарии дигар то ин ҷо НАМЕРАСАД
+        (404). Филтри ҳолати нашр дар худи service такрор мешавад.
+      summary: Пешрафти сохтмони объект
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer property.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - contract_pending
+          - contracted
+          - handed_over
+          - handover_pending
+          - reserved
+        description: |-
+          * `reserved` - Reserved
+          * `contract_pending` - Contract pending
+          * `contracted` - Contracted
+          * `active` - Active
+          * `handover_pending` - Handover pending
+          * `handed_over` - Handed over
+          * `cancelled` - Cancelled
+      tags:
+      - portal-properties
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalProgressList'
+          description: ''
+  /api/v1/portal/requests/:
+    get:
+      operationId: portal_requests_list
+      description: |-
+        ``/api/v1/portal/requests/`` — рӯйхат, сохтан, мукотиба.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: паёми фиристодашуда таърих
+        аст ва таҳрири он маънои иваз кардани матнеро дошт, ки корманд аллакай
+        дида истодааст. Бекор кардан амали ОШКОРИ ``cancel/`` аст.
+      summary: Рӯйхати дархостҳои муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: request_type
+        schema:
+          type: string
+          enum:
+          - appointment
+          - contract_question
+          - defect_warranty
+          - document_request
+          - general
+          - handover_question
+          - other
+          - payment_question
+          - property_question
+        description: |-
+          * `general` - General
+          * `document_request` - Document request
+          * `payment_question` - Payment question
+          * `contract_question` - Contract question
+          * `property_question` - Property question
+          * `handover_question` - Handover question
+          * `defect_warranty` - Defect / warranty
+          * `appointment` - Appointment
+          * `other` - Other
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - closed
+          - in_progress
+          - open
+          - resolved
+          - waiting_customer
+        description: |-
+          * `open` - Open
+          * `in_progress` - In progress
+          * `waiting_customer` - Waiting for customer
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      tags:
+      - portal-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalRequestListList'
+          description: ''
+    post:
+      operationId: portal_requests_create
+      description: |-
+        ``/api/v1/portal/requests/`` — рӯйхат, сохтан, мукотиба.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: паёми фиристодашуда таърих
+        аст ва таҳрири он маънои иваз кардани матнеро дошт, ки корманд аллакай
+        дида истодааст. Бекор кардан амали ОШКОРИ ``cancel/`` аст.
+      summary: Сохтани дархости нав
+      tags:
+      - portal-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalRequestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRequestDetail'
+          description: ''
+  /api/v1/portal/requests/{id}/:
+    get:
+      operationId: portal_requests_retrieve
+      description: |-
+        ``/api/v1/portal/requests/`` — рӯйхат, сохтан, мукотиба.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: паёми фиристодашуда таърих
+        аст ва таҳрири он маънои иваз кардани матнеро дошт, ки корманд аллакай
+        дида истодааст. Бекор кардан амали ОШКОРИ ``cancel/`` аст.
+      summary: Тафсилоти дархост
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - portal-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRequestDetail'
+          description: ''
+  /api/v1/portal/requests/{id}/cancel/:
+    post:
+      operationId: portal_requests_cancel_create
+      description: |-
+        Ягона гузарише, ки муштарӣ иҷро карда метавонад — ва танҳо аз ``open``.
+
+        Матритсаи ``CUSTOMER_TRANSITIONS`` дар service аст: муштарӣ
+        наметавонад дархости худро «ҳалшуда» эълон кунад ва бо ин ҳисоботи
+        SLA-и ширкатро таъсир расонад.
+      summary: Бекор кардани дархост
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - portal-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalRequestCancelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalRequestCancelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalRequestCancelRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRequestDetail'
+          description: ''
+  /api/v1/portal/requests/{id}/messages/:
+    get:
+      operationId: portal_requests_messages_list
+      description: |-
+        ``/api/v1/portal/requests/`` — рӯйхат, сохтан, мукотиба.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: паёми фиристодашуда таърих
+        аст ва таҳрири он маънои иваз кардани матнеро дошт, ки корманд аллакай
+        дида истодааст. Бекор кардан амали ОШКОРИ ``cancel/`` аст.
+      summary: Паёмҳои дархост
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+          enum:
+          - high
+          - low
+          - normal
+          - urgent
+        description: |-
+          * `low` - Low
+          * `normal` - Normal
+          * `high` - High
+          * `urgent` - Urgent
+      - in: query
+        name: request_type
+        schema:
+          type: string
+          enum:
+          - appointment
+          - contract_question
+          - defect_warranty
+          - document_request
+          - general
+          - handover_question
+          - other
+          - payment_question
+          - property_question
+        description: |-
+          * `general` - General
+          * `document_request` - Document request
+          * `payment_question` - Payment question
+          * `contract_question` - Contract question
+          * `property_question` - Property question
+          * `handover_question` - Handover question
+          * `defect_warranty` - Defect / warranty
+          * `appointment` - Appointment
+          * `other` - Other
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - closed
+          - in_progress
+          - open
+          - resolved
+          - waiting_customer
+        description: |-
+          * `open` - Open
+          * `in_progress` - In progress
+          * `waiting_customer` - Waiting for customer
+          * `resolved` - Resolved
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      tags:
+      - portal-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalRequestMessageList'
+          description: ''
+    post:
+      operationId: portal_requests_messages_create
+      description: |-
+        ``/api/v1/portal/requests/`` — рӯйхат, сохтан, мукотиба.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: паёми фиристодашуда таърих
+        аст ва таҳрири он маънои иваз кардани матнеро дошт, ки корманд аллакай
+        дида истодааст. Бекор кардан амали ОШКОРИ ``cancel/`` аст.
+      summary: Фиристодани паём
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - portal-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalRequestMessageCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalRequestMessageCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalRequestMessageCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRequestMessage'
+          description: ''
+  /api/v1/portal/requests/{id}/read/:
+    post:
+      operationId: portal_requests_read_create
+      description: |-
+        ``/api/v1/portal/requests/`` — рӯйхат, сохтан, мукотиба.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: паёми фиристодашуда таърих
+        аст ва таҳрири он маънои иваз кардани матнеро дошт, ки корманд аллакай
+        дида истодааст. Бекор кардан амали ОШКОРИ ``cancel/`` аст.
+      summary: Ҳамаи паёмҳоро хондашуда кардан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer request.
+        required: true
+      tags:
+      - portal-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRequestDetail'
           description: ''
   /api/v1/procurement/analytics/purchase-orders/:
     get:
@@ -61013,6 +62761,16 @@ components:
         * `suspended` - Suspended
         * `disabled` - Disabled
         * `archived` - Archived
+    CustomerProgressPublicationStatusEnum:
+      enum:
+      - draft
+      - published
+      - unpublished
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `published` - Published
+        * `unpublished` - Unpublished
     CustomerProperty:
       type: object
       description: Алоқаи муштарӣ ↔ объект барои мизи кории корманд.
@@ -61199,6 +62957,418 @@ components:
       required:
       - expected_version
       - to_status
+    CustomerRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_number:
+          type: string
+          readOnly: true
+          default: ''
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        request_number:
+          type: string
+          readOnly: true
+        request_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestTypeEnum'
+          readOnly: true
+        subject:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestStatusEnum'
+          readOnly: true
+        assigned_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_message_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        unread_for_customer:
+          type: integer
+          readOnly: true
+        unread_for_staff:
+          type: integer
+          readOnly: true
+        crm_activity_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        messages_count:
+          type: integer
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - assigned_to
+      - closed_at
+      - created_at
+      - crm_activity_id
+      - customer
+      - customer_number
+      - description
+      - id
+      - last_message_at
+      - messages_count
+      - priority
+      - property
+      - request_number
+      - request_type
+      - resolved_at
+      - row_version
+      - status
+      - subject
+      - unit_number
+      - unread_for_customer
+      - unread_for_staff
+      - updated_at
+    CustomerRequestAssignRequest:
+      type: object
+      properties:
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+    CustomerRequestAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        message:
+          type: string
+          format: uuid
+          readOnly: true
+        file:
+          type: string
+          format: uuid
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+          default: ''
+        caption:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - caption
+      - created_at
+      - file
+      - file_name
+      - id
+      - message
+      - row_version
+      - updated_at
+    CustomerRequestAuthorKindEnum:
+      enum:
+      - customer
+      - staff
+      - system
+      type: string
+      description: |-
+        * `customer` - Customer
+        * `staff` - Staff
+        * `system` - System
+    CustomerRequestCreateRequest:
+      type: object
+      description: |-
+        Дархост аз номи муштарӣ (занг, вохӯрӣ, мактуб).
+
+        Маҳдудияти шабонарӯзии §56 ба ин роҳ ТААЛЛУҚ НАДОРАД: он худсарпоии
+        порталро мебандад, на кори корманд.
+      properties:
+        customer:
+          type: string
+          format: uuid
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 8000
+        request_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestTypeEnum'
+          default: general
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          default: normal
+      required:
+      - customer
+      - subject
+    CustomerRequestMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        request:
+          type: string
+          format: uuid
+          readOnly: true
+        author_kind:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestAuthorKindEnum'
+          readOnly: true
+        author:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        body:
+          type: string
+          readOnly: true
+        read_by_customer_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        read_by_staff_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerRequestAttachment'
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - attachments
+      - author
+      - author_kind
+      - body
+      - created_at
+      - id
+      - read_by_customer_at
+      - read_by_staff_at
+      - request
+      - row_version
+      - updated_at
+    CustomerRequestMessageCreateRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        files:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - body
+    CustomerRequestStatusEnum:
+      enum:
+      - open
+      - in_progress
+      - waiting_customer
+      - resolved
+      - closed
+      - cancelled
+      type: string
+      description: |-
+        * `open` - Open
+        * `in_progress` - In progress
+        * `waiting_customer` - Waiting for customer
+        * `resolved` - Resolved
+        * `closed` - Closed
+        * `cancelled` - Cancelled
+    CustomerRequestStatusHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        request:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_kind:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestAuthorKindEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - actor_kind
+      - created_at
+      - from_status
+      - id
+      - reason
+      - request
+      - to_status
+    CustomerRequestTransitionRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/CustomerRequestStatusEnum'
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - expected_version
+      - to_status
+    CustomerRequestTypeEnum:
+      enum:
+      - general
+      - document_request
+      - payment_question
+      - contract_question
+      - property_question
+      - handover_question
+      - defect_warranty
+      - appointment
+      - other
+      type: string
+      description: |-
+        * `general` - General
+        * `document_request` - Document request
+        * `payment_question` - Payment question
+        * `contract_question` - Contract question
+        * `property_question` - Property question
+        * `handover_question` - Handover question
+        * `defect_warranty` - Defect / warranty
+        * `appointment` - Appointment
+        * `other` - Other
+    CustomerRequestUpdate:
+      type: object
+      properties:
+        request_type:
+          $ref: '#/components/schemas/CustomerRequestTypeEnum'
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        subject:
+          type: string
+          maxLength: 255
+        description:
+          type: string
     CustomerStatusRequest:
       type: object
       properties:
@@ -74209,6 +76379,75 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CustomerProperty'
+    PaginatedCustomerRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerRequest'
+    PaginatedCustomerRequestMessageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerRequestMessage'
+    PaginatedCustomerRequestStatusHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerRequestStatusHistory'
     PaginatedDailyReportHistoryList:
       type: object
       required:
@@ -75750,6 +77989,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalInstallmentPlan'
+    PaginatedPortalNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalNotification'
     PaginatedPortalPaymentList:
       type: object
       required:
@@ -75796,6 +78058,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalPaymentProof'
+    PaginatedPortalProgressList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalProgress'
     PaginatedPortalPropertyListList:
       type: object
       required:
@@ -75819,6 +78104,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalPropertyList'
+    PaginatedPortalRequestListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRequestList'
+    PaginatedPortalRequestMessageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRequestMessage'
     PaginatedProcurementSettingsList:
       type: object
       required:
@@ -75888,6 +78219,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProgressMeasurement'
+    PaginatedProgressMediaList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressMedia'
+    PaginatedProgressPublicationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressPublication'
     PaginatedProgressSnapshotList:
       type: object
       required:
@@ -75911,6 +78288,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProgressSnapshot'
+    PaginatedProgressTranslationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressTranslation'
     PaginatedProgressUpdateList:
       type: object
       required:
@@ -78858,6 +81258,19 @@ components:
           nullable: true
         internal_note:
           type: string
+    PatchedCustomerRequestUpdateRequest:
+      type: object
+      properties:
+        request_type:
+          $ref: '#/components/schemas/CustomerRequestTypeEnum'
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
     PatchedCustomerUpdateRequest:
       type: object
       description: |-
@@ -80019,6 +82432,27 @@ components:
         allow_negative_stock:
           type: boolean
         self_approval_allowed:
+          type: boolean
+    PatchedProgressPublicationUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        period_label:
+          type: string
+          maxLength: 64
+        as_of_date:
+          type: string
+          format: date
+        show_percent:
+          type: boolean
+        show_milestones:
+          type: boolean
+        show_photos:
+          type: boolean
+        show_forecast_month:
           type: boolean
     PatchedProgressUpdateEditRequest:
       type: object
@@ -82764,6 +85198,60 @@ components:
       - portal_status
       - preferred_language
       - properties_count
+    PortalNotification:
+      type: object
+      description: |-
+        Огоҳиномаи in-app.
+
+        ``body`` ҚАСДАН НЕСТ: ``portal.notifications`` онро ҳамеша холӣ месозад ва
+        домени дигар метавонад матни дохилиро дар он гузошта бошад.
+
+        Калид ``payload`` аст, на ``data``: ``data`` номи ЗАХИРАШУДАИ худи
+        ``serializers.Serializer`` мебошад (``serializer.data``) ва майдони
+        ҳамном қарордоди синфи асосиро мепӯшонад — ҳамон доми
+        ``PortalFloorRefSerializer.label``.
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        payload:
+          type: object
+          additionalProperties: {}
+      required:
+      - created_at
+      - id
+      - payload
+      - read_at
+      - status
+      - title
+      - type
+    PortalNotificationCount:
+      type: object
+      properties:
+        count:
+          type: integer
+      required:
+      - count
+    PortalNotificationReadAll:
+      type: object
+      properties:
+        updated:
+          type: integer
+      required:
+      - updated
     PortalPayment:
       type: object
       description: Пардохт барои муштарӣ. ``reference`` ва ``notes`` ҚАСДАН НЕСТАНД.
@@ -82938,6 +85426,96 @@ components:
       - channel_in_app
       - channel_sms
       - event_types
+    PortalProgress:
+      type: object
+      description: Як нашри пешрафт дар кабинети харидор.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        period_label:
+          type: string
+        as_of_date:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        project:
+          $ref: '#/components/schemas/PortalProjectRef'
+        building:
+          $ref: '#/components/schemas/PortalBuildingRef'
+        percent:
+          type: string
+          nullable: true
+        building_percent:
+          type: string
+          nullable: true
+        stage_label:
+          type: string
+        summary:
+          type: string
+        body:
+          type: string
+        locale:
+          type: string
+        forecast_month:
+          type: string
+          nullable: true
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalProgressMilestone'
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalProgressPhoto'
+      required:
+      - as_of_date
+      - body
+      - building
+      - building_percent
+      - forecast_month
+      - id
+      - locale
+      - milestones
+      - percent
+      - period_label
+      - photos
+      - project
+      - published_at
+      - stage_label
+      - summary
+      - title
+    PortalProgressMilestone:
+      type: object
+      description: Марраи расида — БЕ санаи нақшавӣ ва БЕ ҳолати дохилӣ.
+      properties:
+        name:
+          type: string
+        actual_date:
+          type: string
+      required:
+      - actual_date
+      - name
+    PortalProgressPhoto:
+      type: object
+      description: Акси нашр — URL-и имзошуда, БЕ ``object_key`` ва БЕ ``bucket``.
+      properties:
+        id:
+          type: string
+          format: uuid
+        caption:
+          type: string
+        url:
+          type: string
+          nullable: true
+      required:
+      - caption
+      - id
+      - url
     PortalProjectRef:
       type: object
       properties:
@@ -83101,6 +85679,205 @@ components:
       - payment_number
       - property
       - receipt_number
+    PortalRequestAttachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        caption:
+          type: string
+        filename:
+          type: string
+        url:
+          type: string
+          nullable: true
+      required:
+      - caption
+      - filename
+      - id
+      - url
+    PortalRequestCancelRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - expected_version
+      - reason
+    PortalRequestCreateRequest:
+      type: object
+      description: |-
+        Сохтани дархост аз портал.
+
+        ``status``, ``assigned_to`` ва ``request_number`` ин ҷо ҚАСДАН нестанд:
+        ҳолати ибтидоӣ ҳамеша ``open`` аст, таъинот кори корманд ва рақам аз
+        ҳисобкунаки ягона меояд.
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 8000
+        request_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerRequestTypeEnum'
+          default: general
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          default: normal
+        property:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - subject
+    PortalRequestDetail:
+      type: object
+      description: Сатри рӯйхати «дархостҳои ман».
+      properties:
+        id:
+          type: string
+          format: uuid
+        request_number:
+          type: string
+        request_type:
+          type: string
+        subject:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        unread_count:
+          type: integer
+        unit_number:
+          type: string
+        description:
+          type: string
+        messages_count:
+          type: integer
+      required:
+      - created_at
+      - description
+      - id
+      - last_message_at
+      - messages_count
+      - priority
+      - request_number
+      - request_type
+      - resolved_at
+      - status
+      - subject
+      - unit_number
+      - unread_count
+    PortalRequestList:
+      type: object
+      description: Сатри рӯйхати «дархостҳои ман».
+      properties:
+        id:
+          type: string
+          format: uuid
+        request_number:
+          type: string
+        request_type:
+          type: string
+        subject:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        unread_count:
+          type: integer
+        unit_number:
+          type: string
+      required:
+      - created_at
+      - id
+      - last_message_at
+      - priority
+      - request_number
+      - request_type
+      - resolved_at
+      - status
+      - subject
+      - unit_number
+      - unread_count
+    PortalRequestMessage:
+      type: object
+      description: Паём — БЕ номи муаллиф (ниг. docstring-и модул).
+      properties:
+        id:
+          type: string
+          format: uuid
+        author_kind:
+          type: string
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRequestAttachment'
+      required:
+      - attachments
+      - author_kind
+      - body
+      - created_at
+      - id
+      - read_at
+    PortalRequestMessageCreateRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        file_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - body
     PortalScheduleItem:
       type: object
       description: Сатри ҷадвал. ``outstanding_amount`` ҳосилшаванда аст, на майдон.
@@ -83519,6 +86296,20 @@ components:
           maxLength: 1000
       required:
       - expected_version
+    ProgressBlockers:
+      type: object
+      description: Ҷавоби ``GET .../blockers/`` — ҳамон рӯйхате, ки ``publish`` месанҷад.
+      properties:
+        missing:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+        can_publish:
+          type: boolean
+      required:
+      - can_publish
+      - missing
     ProgressBuildingReport:
       type: object
       description: Ҷамъбаст аз рӯи бино.
@@ -83961,6 +86752,91 @@ components:
         * `percent` - Declared percent
         * `quantity` - Derived from quantity
         * `milestone` - Milestone
+    ProgressMedia:
+      type: object
+      description: |-
+        Акс барои корманд.
+
+        ``is_private`` ошкоро бармегардад, то экрани корманд пеш аз пахши тугмаи
+        «Нашр» бубинад, ки кадом файл blocker медиҳад. ``object_key``/``bucket``
+        ҳеҷ гоҳ намебароянд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        publication:
+          type: string
+          format: uuid
+          readOnly: true
+        file:
+          type: string
+          format: uuid
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+          default: ''
+        file_status:
+          type: string
+          readOnly: true
+          default: ''
+        is_private:
+          type: boolean
+          readOnly: true
+          default: true
+        caption:
+          type: string
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - caption
+      - created_at
+      - file
+      - file_name
+      - file_status
+      - id
+      - is_private
+      - publication
+      - row_version
+      - sort_order
+      - updated_at
+    ProgressMediaCreateRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uuid
+        caption:
+          type: string
+          default: ''
+          maxLength: 255
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          default: 0
+      required:
+      - file
     ProgressNodeReport:
       type: object
       description: Як гиреҳи дарахт дар ҳисоботи пешрафт.
@@ -84024,6 +86900,193 @@ components:
       - planned_quantity
       - unit
       - weight
+    ProgressPublication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
+        building:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        building_name:
+          type: string
+          readOnly: true
+          default: ''
+        title:
+          type: string
+          readOnly: true
+        period_label:
+          type: string
+          readOnly: true
+        as_of_date:
+          type: string
+          format: date
+          readOnly: true
+        publication_status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerProgressPublicationStatusEnum'
+          readOnly: true
+        published_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        published_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        published_snapshot:
+          readOnly: true
+        source_snapshot:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        show_percent:
+          type: boolean
+          readOnly: true
+        show_milestones:
+          type: boolean
+          readOnly: true
+        show_photos:
+          type: boolean
+          readOnly: true
+        show_forecast_month:
+          type: boolean
+          readOnly: true
+        translations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressTranslation'
+          readOnly: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressMedia'
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - as_of_date
+      - building
+      - building_name
+      - created_at
+      - id
+      - media
+      - period_label
+      - project
+      - project_name
+      - publication_status
+      - published_at
+      - published_by
+      - published_snapshot
+      - row_version
+      - show_forecast_month
+      - show_milestones
+      - show_percent
+      - show_photos
+      - source_snapshot
+      - title
+      - translations
+      - updated_at
+    ProgressPublicationCreateRequest:
+      type: object
+      description: |-
+        Сохтани нашр — ҳамеша дар ҳолати ``draft``.
+
+        ``publication_status`` ин ҷо ҚАСДАН НЕСТ: нашр амали ошкори ҷудогона аст
+        (``POST .../publish/``) ва бе blocker-ҳо намегузарад.
+      properties:
+        project:
+          type: string
+          format: uuid
+        building:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        period_label:
+          type: string
+          default: ''
+          maxLength: 64
+        as_of_date:
+          type: string
+          format: date
+        show_percent:
+          type: boolean
+          default: true
+        show_milestones:
+          type: boolean
+          default: true
+        show_photos:
+          type: boolean
+          default: true
+        show_forecast_month:
+          type: boolean
+          default: false
+      required:
+      - as_of_date
+      - project
+      - title
+    ProgressPublicationUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        period_label:
+          type: string
+          maxLength: 64
+        as_of_date:
+          type: string
+          format: date
+        show_percent:
+          type: boolean
+        show_milestones:
+          type: boolean
+        show_photos:
+          type: boolean
+        show_forecast_month:
+          type: boolean
+    ProgressPublishRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     ProgressRejectRequest:
       type: object
       description: |-
@@ -84137,6 +87200,62 @@ components:
       - snapshot_date
       - variance
       - wbs_node
+    ProgressTranslation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        locale:
+          allOf:
+          - $ref: '#/components/schemas/ContactLanguageEnum'
+          readOnly: true
+        summary:
+          type: string
+          readOnly: true
+        body:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - body
+      - created_at
+      - id
+      - locale
+      - row_version
+      - summary
+      - updated_at
+    ProgressTranslationWriteRequest:
+      type: object
+      properties:
+        locale:
+          $ref: '#/components/schemas/ContactLanguageEnum'
+        summary:
+          type: string
+          default: ''
+          maxLength: 500
+        body:
+          type: string
+          default: ''
+      required:
+      - locale
     ProgressTrendPoint:
       type: object
       properties:
@@ -84162,6 +87281,18 @@ components:
       - planned
       - projects
       - variance
+    ProgressUnpublishRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - expected_version
     ProgressUpdate:
       type: object
       description: Намоиши пурраи эълон бо амалҳои дастрас.

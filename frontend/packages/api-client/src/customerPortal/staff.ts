@@ -29,6 +29,13 @@ import type {
   UUID,
 } from "@buildhub/types";
 import { STAFF_ROOT, type CustomerPortalHttp } from "./http";
+import {
+  createStaffContractsApi,
+  createStaffDocumentsApi,
+  createStaffInstallmentPlansApi,
+  createStaffPaymentProofsApi,
+  createStaffPaymentsApi,
+} from "./staffBilling";
 
 /** `/customers/property-links/` — роҳи СОБИТ (пеш аз `{id}` меистад). */
 const PROPERTY_LINKS = `${STAFF_ROOT}property-links/`;
@@ -138,6 +145,13 @@ export function createStaffCustomerPortalApi(http: CustomerPortalHttp) {
   return {
     customers: createStaffCustomersApi(http),
     properties: createStaffCustomerPropertiesApi(http),
+
+    // --- 9.3–9.5: молия ва ҳуҷҷатҳо (роҳҳои СОБИТи `/customers/…`) --------
+    contracts: createStaffContractsApi(http),
+    documents: createStaffDocumentsApi(http),
+    installmentPlans: createStaffInstallmentPlansApi(http),
+    payments: createStaffPaymentsApi(http),
+    paymentProofs: createStaffPaymentProofsApi(http),
 
     /**
      * Даъвати муштарӣ ба портал — `POST /customers/{id}/invite/`.

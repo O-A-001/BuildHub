@@ -9,7 +9,14 @@
 //
 // Файл `.ts` аст, на `.tsx`: ин ҷо ҳеҷ JSX нест — танҳо сатр ва класс.
 
-import { formatDecimal, hasTranslation, type Locale } from "@buildhub/i18n";
+import {
+  formatDate,
+  formatDateTime,
+  formatDecimal,
+  formatMoney,
+  hasTranslation,
+  type Locale,
+} from "@buildhub/i18n";
 
 /** `t`-и `useLocale()` — ҳамин имзо дар ҳамаи саҳифаҳо. */
 export type Translate = (key: string) => string;
@@ -91,6 +98,85 @@ export function roleText(locale: Locale, t: Translate, role: string): string {
 }
 
 /**
+ * Пул: «12 500,00 TJS».
+ *
+ * *** `parseFloat` МАМНӮЪ ***
+ * Қимат Decimal-и САТР аст (DRF `COERCE_DECIMAL_TO_STRING`). `formatMoney`
+ * бо BigInt кор мекунад ва дақиқиро гум намекунад; ҳар `Number(value)` дар
+ * маблағи калон яклухткунии дигар медод ва экрани харидор бо ҳисоби ширкат
+ * мувофиқ намеомад.
+ */
+export function moneyOrNone(
+  locale: Locale,
+  t: Translate,
+  value: string | null | undefined,
+  currency: string
+): string {
+  if (value === null || value === undefined || value === "") return noData(t);
+  return formatMoney(locale, value, currency);
+}
+
+/** Сана ё «маълумот нест» (сатри холии backend низ «нест» ҳисоб мешавад). */
+export function dateOrNone(
+  locale: Locale,
+  t: Translate,
+  iso: string | null | undefined
+): string {
+  if (iso === null || iso === undefined || iso === "") return noData(t);
+  return formatDate(locale, iso);
+}
+
+/** Сана ва вақт ё «маълумот нест». */
+export function dateTimeOrNone(
+  locale: Locale,
+  t: Translate,
+  iso: string | null | undefined
+): string {
+  if (iso === null || iso === undefined || iso === "") return noData(t);
+  return formatDateTime(locale, iso);
+}
+
+/**
+ * ҲАР коди enum-и backend ба ҷумлаи фаҳмо (§96) — ЯГОНА қоида.
+ *
+ * `prefix` намуди `customerPortal.installments.status.` дорад. Агар backend
+ * қимати НАВ илова кунад ва тарҷума ҳанӯз набошад, харидор «маълумот нест»
+ * мебинад — на `partially_paid`. Ҳеҷ коди хом ба экран намебарояд, ва тести
+ * компонентӣ маҳз ҳаминро месанҷад.
+ */
+export function enumText(
+  locale: Locale,
+  t: Translate,
+  prefix: string,
+  code: string | null | undefined
+): string {
+  if (code === null || code === undefined || code === "") return noData(t);
+  const key = `${prefix}${code}`;
+  return hasTranslation(locale, key) ? t(key) : noData(t);
+}
+
+/**
+ * Ҳаҷми файл барои намоиш: «1,2 MB» ё «860 KB».
+ *
+ * Воҳид тарҷума намешавад (KB/MB дар ҳар се забон якхела навишта мешавад),
+ * вале худи адад аз рӯи забон формат мегирад — ҷудокунандаи касрӣ дар tg/ru
+ * вергул аст.
+ */
+export function fileSizeText(
+  locale: Locale,
+  t: Translate,
+  size: number | null | undefined
+): string {
+  if (size === null || size === undefined || size <= 0) return noData(t);
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+  // Ду рақами касрӣ ба сатр — баъд ҳамон роҳи Decimal (бе `toFixed`-и float
+  // дар маблағ, ин ҷо танҳо ҳаҷм аст ва дақиқии молиявӣ талаб намешавад).
+  const megabytes = (size / (1024 * 1024)).toFixed(1);
+  return `${formatDecimal(locale, megabytes, 1)} MB`;
+}
+
+/**
  * Классҳои CSS-и нишонаи ҳолат.
  *
  * *** РАНГ ЯГОНА НИШОНА НЕСТ (§95) ***
@@ -109,6 +195,62 @@ export function statusTone(status: string): string {
       return "badge badge--off";
     default:
       // `reserved`, `contract_pending`, `handover_pending` ва ҳар ҳолати нав.
+      return "badge badge--wait";
+  }
+}
+
+/**
+ * Ранги нишонаи ҳолати ШАРТНОМА.
+ *
+ * Ранг ТАКРОРи маънист — матн ҳамеша дар канори он меистад
+ * (`enumText(..., "customerPortal.contracts.status.")`).
+ */
+export function contractTone(status: string): string {
+  switch (status) {
+    case "completed":
+      return "badge badge--done";
+    case "signed":
+    case "active":
+      return "badge badge--ok";
+    case "cancelled":
+    case "superseded":
+      return "badge badge--off";
+    default:
+      // `draft`, `prepared`, `sent_to_customer`, `awaiting_signature`.
+      return "badge badge--wait";
+  }
+}
+
+/** Ранги нишонаи сатри ҷадвали қистҳо. */
+export function scheduleTone(status: string): string {
+  switch (status) {
+    case "paid":
+      return "badge badge--done";
+    case "overdue":
+      // ЯГОНА ранги «хатар» дар ҷадвал — вале матн («мӯҳлат гузашт») ҳатмист.
+      return "badge badge--alert";
+    case "cancelled":
+      return "badge badge--off";
+    case "partially_paid":
+    case "due":
+      return "badge badge--ok";
+    default:
+      return "badge badge--wait";
+  }
+}
+
+/** Ранги нишонаи ҳолати ПАРДОХТ ва далели пардохт. */
+export function paymentTone(status: string): string {
+  switch (status) {
+    case "confirmed":
+    case "accepted":
+      return "badge badge--done";
+    case "rejected":
+      return "badge badge--alert";
+    case "reversed":
+      return "badge badge--off";
+    default:
+      // `pending`, `submitted`, `under_review`.
       return "badge badge--wait";
   }
 }

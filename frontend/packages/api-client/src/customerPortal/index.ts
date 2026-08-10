@@ -14,6 +14,14 @@ import type {
   CustomerPortalRefreshResponse,
   CustomerPortalSessionResponse,
 } from "@buildhub/types";
+import {
+  createPortalBalanceApi,
+  createPortalContractsApi,
+  createPortalDocumentsApi,
+  createPortalInstallmentsApi,
+  createPortalPaymentProofsApi,
+  createPortalPaymentsApi,
+} from "./billing";
 import { PORTAL_ROOT, type CustomerPortalHttp } from "./http";
 import { createPortalMeApi } from "./me";
 import { createPortalPropertiesApi } from "./properties";
@@ -50,6 +58,24 @@ export function createCustomerPortalApi(http: CustomerPortalHttp) {
     /** `GET /portal/properties/` ва `…/{id}/` — «квартираҳои ман». */
     properties: createPortalPropertiesApi(http),
 
+    /** `GET /portal/contracts/` — «шартномаҳои ман» (9.3). */
+    contracts: createPortalContractsApi(http),
+
+    /** `GET /portal/documents/` + `…/download/` — ҳуҷҷатҳои дастрас (9.3). */
+    documents: createPortalDocumentsApi(http),
+
+    /** `GET /portal/installments/` — нақша + ҷадвал + ҷамъбаст (9.4). */
+    installments: createPortalInstallmentsApi(http),
+
+    /** `GET /portal/payments/` + `…/receipt/` — таърихи пардохт (9.5). */
+    payments: createPortalPaymentsApi(http),
+
+    /** `GET/POST /portal/payment-proofs/` — ЯГОНА амали навиштани муштарӣ. */
+    paymentProofs: createPortalPaymentProofsApi(http),
+
+    /** `GET /portal/balance/` — тавозун аз СЕРВЕР (§42). */
+    balance: createPortalBalanceApi(http),
+
     /** Мизи кории корманд — `/customers/…`. */
     staff: createStaffCustomerPortalApi(http),
   };
@@ -67,3 +93,29 @@ export {
   createStaffCustomersApi,
   type StaffCustomerPortalApi,
 } from "./staff";
+export {
+  createPortalBalanceApi,
+  createPortalContractsApi,
+  createPortalDocumentsApi,
+  createPortalInstallmentsApi,
+  createPortalPaymentProofsApi,
+  createPortalPaymentsApi,
+  type PortalBalanceApi,
+  type PortalContractsApi,
+  type PortalDocumentsApi,
+  type PortalInstallmentsApi,
+  type PortalPaymentProofsApi,
+  type PortalPaymentsApi,
+} from "./billing";
+export {
+  createStaffContractsApi,
+  createStaffDocumentsApi,
+  createStaffInstallmentPlansApi,
+  createStaffPaymentProofsApi,
+  createStaffPaymentsApi,
+  type StaffContractsApi,
+  type StaffDocumentsApi,
+  type StaffInstallmentPlansApi,
+  type StaffPaymentProofsApi,
+  type StaffPaymentsApi,
+} from "./staffBilling";

@@ -30,6 +30,10 @@ const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
   // (`property`) ба экран намебарояд, ва баръакс, роҳ ба ном вобаста нест.
   { href: "/properties", labelKey: "customerPortal.nav.units" },
   { href: "/contracts", labelKey: "customerPortal.nav.contracts" },
+  // Ҷадвали пардохт бахши ҶУДОГОНА аст, на зерсаҳифаи «Пардохтҳо»: харидор
+  // «кай ва чанд бояд диҳам»-ро дар ҳамон ҷо мепурсад, ки таърихи пардохтро
+  // намебинад — ва баръакс.
+  { href: "/installments", labelKey: "customerPortal.nav.installments" },
   { href: "/payments", labelKey: "customerPortal.nav.payments" },
   { href: "/progress", labelKey: "customerPortal.nav.progress" },
   { href: "/documents", labelKey: "customerPortal.nav.documents" },

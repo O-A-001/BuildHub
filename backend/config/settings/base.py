@@ -554,6 +554,12 @@ REST_FRAMEWORK = {
         # дорад.
         "portal_login": env("THROTTLE_PORTAL_LOGIN", default="10/min"),
         "portal_activate": env("THROTTLE_PORTAL_ACTIVATE", default="5/min"),
+        # --- Дархостҳои муштарӣ (Phase 9.7) ---
+        # Сарҳади БО auth аст (калид ширкат+корбар). Ин ҳадди HTTP аст ва
+        # abuse-и лаҳзавиро мебандад; ҳадди КОРИИ «10 дар як рӯз» дар
+        # `portal.services_request.check_rate_limit` аз ХУДИ ҷадвал меояд —
+        # ниг. шарҳи `ThrottleScope.PORTAL_REQUEST`.
+        "portal_request": env("THROTTLE_PORTAL_REQUEST", default="30/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -601,6 +607,16 @@ IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
 PORTAL_EXPOSE_INVITE_TOKEN = env.bool("PORTAL_EXPOSE_INVITE_TOKEN", default=DEBUG)
 # Асоси линки фаъолсозӣ барои frontend (``<base>/<token>``). Холӣ = танҳо токен.
 PORTAL_ACTIVATION_URL_BASE = env("PORTAL_ACTIVATION_URL_BASE", default="")
+
+# --- Ҳадди дархостҳои муштарӣ (Phase 9.7, §56) -------------------------------
+# *** ЧАРО ДАР ДОМЕН, НА ТАНҲО ДАР THROTTLE ***
+# Throttle сатили лаҳзавӣ дар cache аст: пас аз restart-и Redis он сифр
+# мешавад ва «10 дар як рӯз» дигар кафолат надорад. Ин ду калид ҳадди КОРӢ
+# мебошанд ва аз ХУДИ ҷадвали дархостҳо (тирезаи 24-соатаи ғултон) ҳисоб
+# мешаванд. Ҳадди `urgent` алоҳидааст: агар ҳама дархост «таъҷилӣ» бошад,
+# навбати корманд маъно гум мекунад.
+PORTAL_REQUEST_DAILY_LIMIT = env.int("PORTAL_REQUEST_DAILY_LIMIT", default=10)
+PORTAL_REQUEST_URGENT_DAILY_LIMIT = env.int("PORTAL_REQUEST_URGENT_DAILY_LIMIT", default=1)
 
 # --- Банди объект (reservations, Phase 3) ------------------------------------
 # Мӯҳлати банд қоидаи бизнес аст, на константаи код: ширкатҳо онро вобаста ба
@@ -732,9 +748,7 @@ SPECTACULAR_SETTINGS = {
         # танҳо вақте кор мекунад, ки label == value, вале ин enum-ҳо label-и
         # хонданӣ доранд (``"Co-buyer"`` ва ғ.).
         "CustomerPortalStatusEnum": "apps.portal.models_customer.PortalStatus",
-        "CustomerInvitationChannelEnum": (
-            "apps.portal.models_customer.CustomerInvitation.Channel"
-        ),
+        "CustomerInvitationChannelEnum": ("apps.portal.models_customer.CustomerInvitation.Channel"),
         "CustomerPropertyStatusEnum": "apps.portal.models_property.PropertyLinkStatus",
         "CustomerPropertyRoleEnum": "apps.portal.models_property.PropertyRole",
         # --- Phase 9.3–9.5: шартнома, қист ва пардохти муштарӣ ---------------
@@ -757,6 +771,23 @@ SPECTACULAR_SETTINGS = {
         "InstallmentAdjustmentKindEnum": (
             "apps.portal.models_installment.InstallmentAdjustmentKind"
         ),
+        # --- Phase 9.6–9.7: пешрафт ва дархостҳои муштарӣ --------------------
+        # ``CustomerRequestStatus`` дар ду майдон меояд (``status`` ва
+        # ``to_status``) ва ҳарду бо set-ҳои доменҳои пешин бархӯрд мекунанд —
+        # бе override spectacular номи hash-дори ``StatusF08Enum`` месозад.
+        # Роҳи КЛАСС дода мешавад, на рӯйхати literal (label != value).
+        "CustomerRequestStatusEnum": "apps.portal.models_request.CustomerRequestStatus",
+        # ``RequestAuthorKind`` низ дар ду майдон меояд (``author_kind`` ва
+        # ``actor_kind``) — як set бо ду ном хатои «duplication issues» медод.
+        "CustomerRequestAuthorKindEnum": "apps.portal.models_request.RequestAuthorKind",
+        # ``ProgressPublicationStatus`` ва ``CustomerRequestType`` ҳозир
+        # бархӯрд надоранд, вале ошкоро пин мешаванд: ҳамин ки домени оянда
+        # set-и дуюми ``publication_status``/``request_type`` орад, номи
+        # компоненти оммавии мо ба hash иваз мешуд (дарси ``RoleEnum``).
+        "CustomerProgressPublicationStatusEnum": (
+            "apps.portal.models_progress.ProgressPublicationStatus"
+        ),
+        "CustomerRequestTypeEnum": "apps.portal.models_request.CustomerRequestType",
         "CustomerPaymentStatusEnum": "apps.portal.models_payment.CustomerPaymentStatus",
         "CustomerPaymentMethodEnum": "apps.portal.models_payment.CustomerPaymentMethod",
         "PaymentProofStatusEnum": "apps.portal.models_payment.PaymentProofStatus",

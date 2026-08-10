@@ -8,11 +8,20 @@
 
 import React from "react";
 import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
-import { DEFAULT_LOCALE, type Locale } from "@buildhub/i18n";
+import { DEFAULT_LOCALE, formatMoney, type Locale } from "@buildhub/i18n";
 import type {
+  CustomerBalance,
+  CustomerContractDetail,
+  CustomerContractListItem,
+  CustomerDocument,
+  CustomerInstallmentPlan,
+  CustomerPayment,
   CustomerPortalMe,
   CustomerPropertyDetail,
   CustomerPropertyListItem,
+  CustomerReceipt,
+  InstallmentScheduleItem,
+  PaymentProof,
 } from "@buildhub/types";
 import { CustomerAuthProvider } from "../../../auth";
 import { LocaleProvider, LOCALE_STORAGE_KEY } from "../../../locale";
@@ -127,4 +136,222 @@ export function fakePropertyDetail(
     handover: null,
     ...overrides,
   };
+}
+
+// =============================================================================
+// Fixture-ҳои 9.3–9.5 — шакли ҲАМОН serializer-ҳои backend
+// =============================================================================
+//
+// Ҳар fixture майдонҳои serializer-и ВОҚЕиро дорад (на камтар ва на зиёдтар):
+// маҳз ҳамин қоида дарси Phase 4.5-ро бармегардонад — ҳарду тараф сабз,
+// браузер сафед. Мувофиқати рӯйхати майдонҳо дар
+// `api-client/src/customerPortal/__tests__/contract.test.ts` бо худи Python
+// санҷида мешавад, бинобар ин ин ҷо танҳо қиматҳо интихоб мешаванд.
+
+export const FAKE_CONTRACT_ID = "bbbbbbbb-aaaa-2222-3333-444444444444";
+export const FAKE_DOCUMENT_ID = "cccccccc-aaaa-2222-3333-444444444444";
+export const FAKE_PLAN_ID = "dddddddd-aaaa-2222-3333-444444444444";
+export const FAKE_PAYMENT_ID = "eeeeeeee-aaaa-2222-3333-444444444444";
+export const FAKE_PROOF_ID = "ffffffff-aaaa-2222-3333-444444444444";
+export const FAKE_ITEM_ID = "aaaaaaaa-bbbb-2222-3333-444444444444";
+
+/** `GET /portal/balance/` — `PortalBalanceSerializer`. */
+export function fakeBalance(overrides: Partial<CustomerBalance> = {}): CustomerBalance {
+  return {
+    currency: "TJS",
+    contract_value: "250000.00",
+    down_payment: "50000.00",
+    paid: "70000.00",
+    outstanding: "180000.00",
+    overdue: "5000.00",
+    next_due_date: "2026-09-01",
+    next_due_amount: "10000.00",
+    ...overrides,
+  };
+}
+
+/** Сатри рӯйхати шартномаҳо — `PortalContractListSerializer`. */
+export function fakeContractListItem(
+  overrides: Partial<CustomerContractListItem> = {}
+): CustomerContractListItem {
+  return {
+    id: FAKE_CONTRACT_ID,
+    contract_number: "CT-000012",
+    external_number: "",
+    contract_type: "sale_contract",
+    status: "awaiting_signature",
+    currency: "TJS",
+    contract_value: "250000.00",
+    signed_date: null,
+    effective_date: null,
+    version: 1,
+    unit_number: "12",
+    project_name: "Сафед Дара",
+    ...overrides,
+  };
+}
+
+/** Тафсилоти шартнома — `PortalContractDetailSerializer`. */
+export function fakeContractDetail(
+  overrides: Partial<CustomerContractDetail> = {}
+): CustomerContractDetail {
+  return {
+    ...fakeContractListItem(),
+    parties: [{ party_role: "buyer", name: "Азиз Раҳимов" }],
+    documents_count: 1,
+    ...overrides,
+  };
+}
+
+/** Ҳуҷҷати намоён — `PortalDocumentSerializer`. */
+export function fakeDocument(overrides: Partial<CustomerDocument> = {}): CustomerDocument {
+  return {
+    id: FAKE_DOCUMENT_ID,
+    title: "Шартномаи хариду фурӯш",
+    document_type: "contract",
+    visibility: "customer_visible",
+    issued_at: "2026-07-15",
+    created_at: "2026-07-15T10:00:00Z",
+    content_type: "application/pdf",
+    size: 524288,
+    ...overrides,
+  };
+}
+
+/** Сатри ҷадвал — `PortalScheduleItemSerializer`. */
+export function fakeScheduleItem(
+  overrides: Partial<InstallmentScheduleItem> = {}
+): InstallmentScheduleItem {
+  return {
+    id: FAKE_ITEM_ID,
+    sequence: 1,
+    due_date: "2026-08-01",
+    amount: "10000.00",
+    paid_amount: "0.00",
+    outstanding_amount: "10000.00",
+    status: "upcoming",
+    ...overrides,
+  };
+}
+
+/** Нақшаи қистҳо бо ҷамъбаст ва ҷадвал — `PortalInstallmentPlanSerializer`. */
+export function fakeInstallmentPlan(
+  overrides: Partial<CustomerInstallmentPlan> = {}
+): CustomerInstallmentPlan {
+  return {
+    id: FAKE_PLAN_ID,
+    plan_number: "IP-000007",
+    status: "active",
+    frequency: "monthly",
+    version: 1,
+    start_date: "2026-08-01",
+    end_date: "2027-07-01",
+    unit_number: "12",
+    project_name: "Сафед Дара",
+    summary: {
+      currency: "TJS",
+      total_amount: "250000.00",
+      down_payment: "50000.00",
+      financed_amount: "200000.00",
+      scheduled_amount: "200000.00",
+      paid_amount: "20000.00",
+      outstanding_amount: "180000.00",
+      overdue_amount: "5000.00",
+      items_count: 2,
+      next_due_date: "2026-09-01",
+      next_due_amount: "10000.00",
+    },
+    items: [
+      fakeScheduleItem({
+        id: FAKE_ITEM_ID,
+        sequence: 1,
+        due_date: "2026-07-01",
+        paid_amount: "5000.00",
+        outstanding_amount: "5000.00",
+        status: "overdue",
+      }),
+      fakeScheduleItem({
+        id: "aaaaaaaa-cccc-2222-3333-444444444444",
+        sequence: 2,
+        due_date: "2026-09-01",
+        paid_amount: "0.00",
+        outstanding_amount: "10000.00",
+        status: "upcoming",
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+/** Пардохт — `PortalPaymentSerializer`. */
+export function fakePayment(overrides: Partial<CustomerPayment> = {}): CustomerPayment {
+  return {
+    id: FAKE_PAYMENT_ID,
+    payment_number: "PM-000031",
+    payment_date: "2026-07-20",
+    amount: "10000.00",
+    currency: "TJS",
+    method: "bank_transfer",
+    status: "confirmed",
+    confirmed_at: "2026-07-21T09:30:00Z",
+    has_receipt: true,
+    ...overrides,
+  };
+}
+
+/** Расид — `PortalReceiptSerializer` (ҳамаи қиматҳо САТРанд). */
+export function fakeReceipt(overrides: Partial<CustomerReceipt> = {}): CustomerReceipt {
+  return {
+    receipt_number: "RC-000005",
+    issued_at: "2026-07-21T09:30:00Z",
+    payment_number: "PM-000031",
+    payment_date: "2026-07-20",
+    amount: "10000.00",
+    currency: "TJS",
+    method: "bank_transfer",
+    customer_number: "CUS-000001",
+    property: "Сафед Дара, кв. 12",
+    allocations: [
+      { plan_number: "IP-000007", sequence: 1, due_date: "2026-07-01", amount: "10000.00" },
+    ],
+    is_fiscal: false,
+    ...overrides,
+  };
+}
+
+/** Далели пардохт — `PortalPaymentProofSerializer`. */
+export function fakePaymentProof(overrides: Partial<PaymentProof> = {}): PaymentProof {
+  return {
+    id: FAKE_PROOF_ID,
+    amount_claimed: "10000.00",
+    paid_at_claimed: "2026-07-20",
+    status: "submitted",
+    review_note: "",
+    reviewed_at: null,
+    created_at: "2026-07-20T12:00:00Z",
+    ...overrides,
+  };
+}
+
+/** Ҷавоби саҳифабандишуда бо як сатр — шакли `Paginated<T>`. */
+export function page<T>(results: T[]): {
+  count: number;
+  next: null;
+  previous: null;
+  results: T[];
+} {
+  return { count: results.length, next: null, previous: null, results };
+}
+
+/**
+ * Матни ИНТИЗОРИИ маблағ барои `getByText`.
+ *
+ * `formatMoney` ҷудокунандаи ҳазорҳоро аз ICU мегирад ва он барои `ru-RU`
+ * фосилаи ҒАЙРИШИКАНАНДА (U+00A0) аст. Testing Library бошад матни DOM-ро
+ * normalize мекунад ва ҳар фосиларо ба фосилаи ОДДӢ табдил медиҳад —
+ * бинобар ин муқоисаи мустақим ҳамеша ноком мешуд. Ҳамин ҷо ҳамон
+ * normalize такрор мешавад, то тест ба ICU-и мошин вобаста набошад.
+ */
+export function moneyText(locale: Locale, value: string, currency: string): string {
+  return formatMoney(locale, value, currency).replace(/\s+/g, " ");
 }

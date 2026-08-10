@@ -21,12 +21,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { formatDate } from "@buildhub/i18n";
-import type { CustomerPropertyDetail } from "@buildhub/types";
+import type { CustomerBalance, CustomerPropertyDetail } from "@buildhub/types";
 import { useCustomerAuth } from "../../../auth";
 import { StatusBadge } from "../../../components/StatusBadge";
 import {
   areaOrNone,
+  dateOrNone,
   finishingText,
+  moneyOrNone,
   noData,
   numberOrNone,
   percentOrNone,
@@ -36,10 +38,14 @@ import {
 import { portalErrorKey } from "../../../errors";
 import { useLocale } from "../../../locale";
 
-/** Бахшҳое, ки backend ҳоло `null` медиҳад — тартиби намоиш. */
+/**
+ * Бахшҳое, ки backend ҳоло `null` медиҳад — тартиби намоиш.
+ *
+ * «Молия» аз ин рӯйхат БАРОМАД: аз мавҷи 9.4/9.5 он маълумоти ВОҚЕиро аз
+ * `GET /portal/balance/` мегирад.
+ */
 const PENDING_SECTIONS = [
   "customerPortal.properties.section.contract",
-  "customerPortal.properties.section.finance",
   "customerPortal.properties.section.progress",
   "customerPortal.properties.section.handover",
 ];
@@ -54,15 +60,32 @@ export default function PropertyDetailPage() {
 
   const [item, setItem] = useState<CustomerPropertyDetail | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [balance, setBalance] = useState<CustomerBalance | null>(null);
+  const [balanceErrorKey, setBalanceErrorKey] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     if (propertyId === "") return;
     setErrorKey(null);
+    setBalanceErrorKey(null);
     try {
       setItem(await client.customerPortal.properties.get(propertyId));
     } catch (error) {
       setItem(null);
       setErrorKey(portalErrorKey(locale, error, "customerPortal.properties.detail.error"));
+      return;
+    }
+
+    // Тавозун дархости ҶУДОГОНА аст ва хатои он саҳифаи квартираро намекушад.
+    // ДИҚҚАТ: `GET /portal/balance/` тавозуни ПУРРАи муштарӣ мебошад, на
+    // танҳо ҳамин объект — backend буриши обектӣ намедиҳад, бинобар ин экран
+    // онро ҳамчун ҷамъбасти умумӣ имзо мекунад ва ба саҳифаи қистҳо мебарад.
+    try {
+      setBalance(await client.customerPortal.balance.get());
+    } catch (error) {
+      setBalance(null);
+      setBalanceErrorKey(
+        portalErrorKey(locale, error, "customerPortal.installments.summary.error")
+      );
     }
   }, [client, locale, propertyId]);
 
@@ -164,6 +187,59 @@ export default function PropertyDetailPage() {
             alt={t("customerPortal.properties.plan.alt")}
           />
         )}
+      </section>
+
+      {/* --- МОЛИЯ: маълумоти ВОҚЕӢ аз `GET /portal/balance/` (§42) -------- */}
+      <section className="card">
+        <h2>{t("customerPortal.properties.section.finance")}</h2>
+        {balanceErrorKey !== null ? (
+          <p className="error" role="alert">
+            {t(balanceErrorKey)}
+          </p>
+        ) : balance === null ? (
+          <p className="muted" role="status">
+            {t("customerPortal.common.state.loading")}
+          </p>
+        ) : (
+          <>
+            <div className="stat-grid">
+              <div className="stat">
+                <div className="k">{t("customerPortal.installments.summary.contractValue")}</div>
+                <div className="v">
+                  {moneyOrNone(locale, t, balance.contract_value, balance.currency)}
+                </div>
+              </div>
+              <div className="stat">
+                <div className="k">{t("customerPortal.installments.summary.paid")}</div>
+                <div className="v">{moneyOrNone(locale, t, balance.paid, balance.currency)}</div>
+              </div>
+              <div className="stat">
+                <div className="k">{t("customerPortal.installments.summary.outstanding")}</div>
+                <div className="v">
+                  {moneyOrNone(locale, t, balance.outstanding, balance.currency)}
+                </div>
+              </div>
+              <div className="stat stat--alert">
+                <div className="k">{t("customerPortal.installments.summary.overdue")}</div>
+                <div className="v">{moneyOrNone(locale, t, balance.overdue, balance.currency)}</div>
+              </div>
+            </div>
+            {balance.next_due_date === null ? (
+              <p className="k">{t("customerPortal.installments.summary.nextDueNone")}</p>
+            ) : (
+              <p className="k">
+                {`${t("customerPortal.installments.summary.nextDue")}: ${dateOrNone(
+                  locale,
+                  t,
+                  balance.next_due_date
+                )} — ${moneyOrNone(locale, t, balance.next_due_amount, balance.currency)}`}
+              </p>
+            )}
+          </>
+        )}
+        <Link className="row-link" href="/installments">
+          {t("customerPortal.installments.title")}
+        </Link>
       </section>
 
       {PENDING_SECTIONS.map((key) => (

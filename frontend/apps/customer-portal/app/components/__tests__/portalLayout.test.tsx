@@ -22,6 +22,7 @@ const NAV = [
   // ман»: истилоҳи дохилӣ дар роҳ мемонад, дар экран не.
   ["/properties", "customerPortal.nav.units"],
   ["/contracts", "customerPortal.nav.contracts"],
+  ["/installments", "customerPortal.nav.installments"],
   ["/payments", "customerPortal.nav.payments"],
   ["/progress", "customerPortal.nav.progress"],
   ["/documents", "customerPortal.nav.documents"],

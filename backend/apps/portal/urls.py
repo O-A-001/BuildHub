@@ -37,7 +37,9 @@ from .views_portal_billing import (
     PortalPaymentProofViewSet,
     PortalPaymentViewSet,
 )
+from .views_portal_progress import PortalProgressViewSet
 from .views_portal_property import PortalPropertyViewSet
+from .views_portal_request import PortalNotificationViewSet, PortalRequestViewSet
 
 router = DefaultRouter()
 
@@ -58,6 +60,16 @@ router.register("installments", PortalInstallmentViewSet, basename="portal-insta
 router.register("balance", PortalBalanceViewSet, basename="portal-balance")
 router.register("payments", PortalPaymentViewSet, basename="portal-payments")
 router.register("payment-proofs", PortalPaymentProofViewSet, basename="portal-payment-proofs")
+
+# --- 9.6: пешрафти сохтмон ----------------------------------------------------
+router.register("progress", PortalProgressViewSet, basename="portal-progress")
+
+# --- 9.7: дархостҳо ва огоҳиномаҳо -------------------------------------------
+# ``notifications`` action-и собити ``unread-count``/``read-all`` дорад ва онҳо
+# ``detail=False``-анд, бинобар ин DefaultRouter худаш онҳоро ПЕШ аз route-и
+# ``{pk}`` мегузорад — доми Phase 4 ин ҷо такрор намешавад.
+router.register("requests", PortalRequestViewSet, basename="portal-requests")
+router.register("notifications", PortalNotificationViewSet, basename="portal-notifications")
 
 urlpatterns = [
     # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).

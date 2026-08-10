@@ -27,6 +27,8 @@ from .views_staff_billing import (
     PaymentProofViewSet,
 )
 from .views_staff_customer import CustomerPropertyViewSet, CustomerViewSet
+from .views_staff_progress import CustomerProgressPublicationViewSet
+from .views_staff_request import CustomerRequestViewSet
 
 router = DefaultRouter()
 
@@ -39,6 +41,14 @@ router.register("documents", CustomerDocumentViewSet, basename="customer-documen
 router.register("installment-plans", InstallmentPlanViewSet, basename="customer-installment-plans")
 router.register("payments", CustomerPaymentViewSet, basename="customer-payments")
 router.register("payment-proofs", PaymentProofViewSet, basename="customer-payment-proofs")
+
+# --- 9.6–9.7: нашри пешрафт ва дархостҳо (боз ҳам префикси СОБИТ) ------------
+router.register(
+    "progress-publications",
+    CustomerProgressPublicationViewSet,
+    basename="customer-progress-publications",
+)
+router.register("requests", CustomerRequestViewSet, basename="customer-requests")
 
 # --- 9.1: муштариён, даъват ва ҳолати портал ---------------------------------
 # Префикси холӣ: router аллакай зери ``customers/`` сабт шудааст

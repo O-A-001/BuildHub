@@ -108,6 +108,7 @@ const COMMON_KEYS = [
   "customerPortal.nav.dashboard",
   "customerPortal.nav.units",
   "customerPortal.nav.contracts",
+  "customerPortal.nav.installments",
   "customerPortal.nav.payments",
   "customerPortal.nav.progress",
   "customerPortal.nav.documents",
@@ -128,6 +129,20 @@ const COMMON_KEYS = [
   "customerPortal.dashboard.units.count",
   "customerPortal.dashboard.units.empty",
   "customerPortal.dashboard.units.link",
+  // кортҳои МОЛИЯВӢ — рақамҳо аз `GET /portal/balance/` меоянд
+  "customerPortal.dashboard.finance.nextDue",
+  "customerPortal.dashboard.finance.nextDueNone",
+  "customerPortal.dashboard.finance.paid",
+  "customerPortal.dashboard.finance.outstanding",
+  "customerPortal.dashboard.finance.overdue",
+  "customerPortal.dashboard.finance.error",
+  "customerPortal.dashboard.finance.link",
+  "customerPortal.dashboard.contracts.count",
+  "customerPortal.dashboard.contracts.empty",
+  "customerPortal.dashboard.contracts.link",
+  "customerPortal.dashboard.documents.latest",
+  "customerPortal.dashboard.documents.empty",
+  "customerPortal.dashboard.documents.link",
 ];
 
 /**
@@ -183,6 +198,226 @@ const PROPERTIES_KEYS = [
   "customerPortal.properties.role.future_owner",
 ];
 
+/**
+ * Калидҳои namespace-и `contracts` (сарчашма: `../contracts.ts`).
+ *
+ * Навъҳо ва ҳолатҳо ЯК ба ЯК ба `CustomerContractType`/
+ * `CustomerContractStatus`/`ContractPartyRole`-и
+ * `backend/apps/portal/models_contract.py` мувофиқанд — ҳамон рӯйхат дар
+ * `api-client/src/customerPortal/__tests__/contract.test.ts` бо худи Python
+ * муқоиса мешавад.
+ */
+const CONTRACTS_KEYS = [
+  "customerPortal.contracts.title",
+  "customerPortal.contracts.subtitle",
+  "customerPortal.contracts.empty",
+  "customerPortal.contracts.error",
+  "customerPortal.contracts.open",
+  "customerPortal.contracts.detail.title",
+  "customerPortal.contracts.detail.error",
+  "customerPortal.contracts.field.number",
+  "customerPortal.contracts.field.externalNumber",
+  "customerPortal.contracts.field.type",
+  "customerPortal.contracts.field.status",
+  "customerPortal.contracts.field.value",
+  "customerPortal.contracts.field.signedDate",
+  "customerPortal.contracts.field.effectiveDate",
+  "customerPortal.contracts.field.version",
+  "customerPortal.contracts.field.unit",
+  "customerPortal.contracts.field.project",
+  "customerPortal.contracts.parties.title",
+  "customerPortal.contracts.parties.empty",
+  // 5 нақши `ContractPartyRole`
+  "customerPortal.contracts.party.buyer",
+  "customerPortal.contracts.party.co_buyer",
+  "customerPortal.contracts.party.seller",
+  "customerPortal.contracts.party.guarantor",
+  "customerPortal.contracts.party.representative",
+  "customerPortal.contracts.documents.title",
+  "customerPortal.contracts.documents.empty",
+  "customerPortal.contracts.documents.count",
+  // 6 навъи `CustomerContractType`
+  "customerPortal.contracts.type.reservation_agreement",
+  "customerPortal.contracts.type.sale_contract",
+  "customerPortal.contracts.type.installment_agreement",
+  "customerPortal.contracts.type.handover_agreement",
+  "customerPortal.contracts.type.addendum",
+  "customerPortal.contracts.type.other",
+  // 9 ҳолати `CustomerContractStatus`
+  "customerPortal.contracts.status.draft",
+  "customerPortal.contracts.status.prepared",
+  "customerPortal.contracts.status.sent_to_customer",
+  "customerPortal.contracts.status.awaiting_signature",
+  "customerPortal.contracts.status.signed",
+  "customerPortal.contracts.status.active",
+  "customerPortal.contracts.status.completed",
+  "customerPortal.contracts.status.cancelled",
+  "customerPortal.contracts.status.superseded",
+];
+
+/** Калидҳои namespace-и `documents` (сарчашма: `../documents.ts`). */
+const DOCUMENTS_KEYS = [
+  "customerPortal.documents.title",
+  "customerPortal.documents.subtitle",
+  "customerPortal.documents.empty",
+  "customerPortal.documents.error",
+  "customerPortal.documents.download",
+  "customerPortal.documents.downloading",
+  "customerPortal.documents.downloadError",
+  "customerPortal.documents.downloadHint",
+  "customerPortal.documents.field.title",
+  "customerPortal.documents.field.type",
+  "customerPortal.documents.field.issuedAt",
+  "customerPortal.documents.field.createdAt",
+  "customerPortal.documents.field.size",
+  // 10 навъи `CustomerDocumentType`
+  "customerPortal.documents.type.contract",
+  "customerPortal.documents.type.addendum",
+  "customerPortal.documents.type.payment_schedule",
+  "customerPortal.documents.type.receipt",
+  "customerPortal.documents.type.floor_plan",
+  "customerPortal.documents.type.handover_act",
+  "customerPortal.documents.type.technical_passport",
+  "customerPortal.documents.type.certificate",
+  "customerPortal.documents.type.warranty",
+  "customerPortal.documents.type.other",
+  // 3 ҳолати `DocumentVisibility`
+  "customerPortal.documents.visibility.internal",
+  "customerPortal.documents.visibility.customer_visible",
+  "customerPortal.documents.visibility.customer_required",
+];
+
+/**
+ * Калидҳои namespace-и `installments` (сарчашма: `../installments.ts`).
+ *
+ * Ҳамаи барчаспҳои `summary.*` танҳо МАТНанд — рақамро сервер медиҳад (§42).
+ */
+const INSTALLMENTS_KEYS = [
+  "customerPortal.installments.title",
+  "customerPortal.installments.subtitle",
+  "customerPortal.installments.empty",
+  "customerPortal.installments.error",
+  "customerPortal.installments.summary.title",
+  "customerPortal.installments.summary.hint",
+  "customerPortal.installments.summary.contractValue",
+  "customerPortal.installments.summary.downPayment",
+  "customerPortal.installments.summary.paid",
+  "customerPortal.installments.summary.outstanding",
+  "customerPortal.installments.summary.overdue",
+  "customerPortal.installments.summary.nextDue",
+  "customerPortal.installments.summary.nextDueAmount",
+  "customerPortal.installments.summary.nextDueNone",
+  "customerPortal.installments.summary.error",
+  "customerPortal.installments.plan.title",
+  "customerPortal.installments.plan.number",
+  "customerPortal.installments.plan.status",
+  "customerPortal.installments.plan.frequency",
+  "customerPortal.installments.plan.start",
+  "customerPortal.installments.plan.end",
+  "customerPortal.installments.plan.unit",
+  "customerPortal.installments.plan.project",
+  "customerPortal.installments.plan.itemsCount",
+  "customerPortal.installments.schedule.title",
+  "customerPortal.installments.schedule.caption",
+  "customerPortal.installments.schedule.sequence",
+  "customerPortal.installments.schedule.dueDate",
+  "customerPortal.installments.schedule.amount",
+  "customerPortal.installments.schedule.paid",
+  "customerPortal.installments.schedule.outstanding",
+  "customerPortal.installments.schedule.status",
+  "customerPortal.installments.schedule.empty",
+  "customerPortal.installments.schedule.overdueMark",
+  // 6 ҳолати `InstallmentItemStatus`
+  "customerPortal.installments.status.upcoming",
+  "customerPortal.installments.status.due",
+  "customerPortal.installments.status.partially_paid",
+  "customerPortal.installments.status.paid",
+  "customerPortal.installments.status.overdue",
+  "customerPortal.installments.status.cancelled",
+  // 5 ҳолати `InstallmentPlanStatus`
+  "customerPortal.installments.planStatus.draft",
+  "customerPortal.installments.planStatus.active",
+  "customerPortal.installments.planStatus.completed",
+  "customerPortal.installments.planStatus.cancelled",
+  "customerPortal.installments.planStatus.restructured",
+  // 3 қимати `InstallmentFrequency`
+  "customerPortal.installments.frequency.monthly",
+  "customerPortal.installments.frequency.quarterly",
+  "customerPortal.installments.frequency.custom",
+];
+
+/**
+ * Калидҳои namespace-и `payments` (сарчашма: `../payments.ts`).
+ * Се префикс дорад — ниг. эзоҳи «НОМИ NAMESPACE ≠ ПРЕФИКСИ КАЛИД».
+ */
+const PAYMENTS_KEYS = [
+  "customerPortal.payments.title",
+  "customerPortal.payments.subtitle",
+  "customerPortal.payments.empty",
+  "customerPortal.payments.error",
+  "customerPortal.payments.field.number",
+  "customerPortal.payments.field.date",
+  "customerPortal.payments.field.amount",
+  "customerPortal.payments.field.method",
+  "customerPortal.payments.field.status",
+  "customerPortal.payments.field.confirmedAt",
+  // 4 ҳолати `CustomerPaymentStatus`
+  "customerPortal.payments.status.pending",
+  "customerPortal.payments.status.confirmed",
+  "customerPortal.payments.status.rejected",
+  "customerPortal.payments.status.reversed",
+  // 4 усули `CustomerPaymentMethod`
+  "customerPortal.payments.method.bank_transfer",
+  "customerPortal.payments.method.cash",
+  "customerPortal.payments.method.card_manual",
+  "customerPortal.payments.method.other",
+  // расид (саҳифаи чоп)
+  "customerPortal.receipts.action",
+  "customerPortal.receipts.title",
+  "customerPortal.receipts.subtitle",
+  "customerPortal.receipts.print",
+  "customerPortal.receipts.error",
+  "customerPortal.receipts.number",
+  "customerPortal.receipts.issuedAt",
+  "customerPortal.receipts.paymentNumber",
+  "customerPortal.receipts.paymentDate",
+  "customerPortal.receipts.amount",
+  "customerPortal.receipts.method",
+  "customerPortal.receipts.customerNumber",
+  "customerPortal.receipts.property",
+  "customerPortal.receipts.allocations",
+  "customerPortal.receipts.allocation.plan",
+  "customerPortal.receipts.allocation.sequence",
+  "customerPortal.receipts.allocation.dueDate",
+  "customerPortal.receipts.allocation.amount",
+  "customerPortal.receipts.allocation.empty",
+  "customerPortal.receipts.notFiscal",
+  // далели пардохт (ЯГОНА амали навиштани муштарӣ)
+  "customerPortal.proofs.title",
+  "customerPortal.proofs.subtitle",
+  "customerPortal.proofs.action",
+  "customerPortal.proofs.empty",
+  "customerPortal.proofs.error",
+  "customerPortal.proofs.field.file",
+  "customerPortal.proofs.field.amount",
+  "customerPortal.proofs.field.paidAt",
+  "customerPortal.proofs.field.status",
+  "customerPortal.proofs.field.createdAt",
+  "customerPortal.proofs.field.reviewNote",
+  "customerPortal.proofs.submit",
+  "customerPortal.proofs.submitting",
+  "customerPortal.proofs.success",
+  "customerPortal.proofs.error.required",
+  "customerPortal.proofs.error.upload",
+  "customerPortal.proofs.error.failed",
+  "customerPortal.proofs.hint",
+  // 4 ҳолати `PaymentProofStatus`
+  "customerPortal.proofs.status.submitted",
+  "customerPortal.proofs.status.under_review",
+  "customerPortal.proofs.status.accepted",
+  "customerPortal.proofs.status.rejected",
+];
+
 /** Калидҳои namespace-и `profile` (сарчашма: `../profile.ts`). */
 const PROFILE_KEYS = [
   "customerPortal.profile.title",
@@ -232,11 +467,15 @@ const AUTH_KEYS = [
   "customerPortal.auth.logout.action",
 ];
 
-/** Ҳамаи калидҳои интизоршаванда (common + auth + properties + profile + errors). */
+/** Ҳамаи калидҳои интизоршаванда (ҳамаи namespace-ҳо + кодҳои хато). */
 const ALL_EXPECTED_KEYS = [
   ...COMMON_KEYS,
   ...AUTH_KEYS,
   ...PROPERTIES_KEYS,
+  ...CONTRACTS_KEYS,
+  ...DOCUMENTS_KEYS,
+  ...INSTALLMENTS_KEYS,
+  ...PAYMENTS_KEYS,
   ...PROFILE_KEYS,
   ...[...PORTAL_ERROR_CODES, ...SHARED_ERROR_CODES].map(
     (code) => `customerPortal.errors.${code}`
@@ -248,6 +487,15 @@ const NAMESPACE_PREFIXES: Record<string, readonly string[]> = {
   common: ["customerPortal.common.", "customerPortal.nav.", "customerPortal.dashboard."],
   auth: ["customerPortal.auth."],
   properties: ["customerPortal.properties."],
+  contracts: ["customerPortal.contracts."],
+  documents: ["customerPortal.documents."],
+  installments: ["customerPortal.installments."],
+  // Се префикс: таърих, расид ва далел — як ҷараёни корбар.
+  payments: [
+    "customerPortal.payments.",
+    "customerPortal.receipts.",
+    "customerPortal.proofs.",
+  ],
   profile: ["customerPortal.profile.", "customerPortal.settings."],
   errors: ["customerPortal.errors."],
 };

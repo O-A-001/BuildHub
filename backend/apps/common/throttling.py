@@ -106,6 +106,14 @@ class ThrottleScope:
     #: Фаъолсозӣ бо токени даъватнома — токени якдафъаинаро масраф мекунад,
     #: бинобар ин ҳадди он аз вуруд САХТТАР аст.
     PORTAL_ACTIVATE = "portal_activate"
+    #: Сохтани дархост ва паём аз портал (Phase 9.7).
+    #:
+    #: 【ЧАРО ДУ ҚАБАТ】Ин ҷо қабати HTTP аст ва бо ҷуфти ширкат+корбар кор
+    #: мекунад. Қабати ДУЮМ дар ``portal.services_request.check_rate_limit``
+    #: аст ва аз ХУДИ ҷадвал мехонад. Танҳо throttle кофӣ нест: cache
+    #: муваққатист ва пас аз restart сифр мешавад, яъне маҳдудияти
+    #: «10 дар як рӯз»-и §56-ро кафолат дода наметавонад.
+    PORTAL_REQUEST = "portal_request"
 
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
@@ -139,10 +147,11 @@ PUBLIC_SCOPES: tuple[str, ...] = (
     ThrottleScope.PUBLIC_INQUIRY,
 )
 
-#: Scope-ҳои портали муштарӣ (Phase 9) — ҳарду ҲАТМАН дар танзимот бошанд.
+#: Scope-ҳои портали муштарӣ (Phase 9) — ҲАМА ҲАТМАН дар танзимот бошанд.
 PORTAL_SCOPES: tuple[str, ...] = (
     ThrottleScope.PORTAL_LOGIN,
     ThrottleScope.PORTAL_ACTIVATE,
+    ThrottleScope.PORTAL_REQUEST,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.

@@ -57,6 +57,7 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.nav.dashboard": "Асосӣ",
     "customerPortal.nav.units": "Квартираҳои ман",
     "customerPortal.nav.contracts": "Шартномаҳо",
+    "customerPortal.nav.installments": "Ҷадвали пардохт",
     "customerPortal.nav.payments": "Пардохтҳо",
     "customerPortal.nav.progress": "Рафти сохтмон",
     "customerPortal.nav.documents": "Ҳуҷҷатҳо",
@@ -78,6 +79,23 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.units.count": "Ба шумо баста шудааст",
     "customerPortal.dashboard.units.empty": "Ҳоло ягон квартира баста нашудааст.",
     "customerPortal.dashboard.units.link": "Ҳамаи квартираҳо",
+
+    // --- кортҳои МОЛИЯВӢ (9.4/9.5) ---
+    // Ҳамаи рақамҳо аз `GET /portal/balance/` меоянд — саҳифаи «Асосӣ»
+    // ҳеҷ ҷамъро худаш намебарорад.
+    "customerPortal.dashboard.finance.nextDue": "Пардохти навбатӣ",
+    "customerPortal.dashboard.finance.nextDueNone": "Пардохти навбатӣ таъин нашудааст.",
+    "customerPortal.dashboard.finance.paid": "Пардохт шуд",
+    "customerPortal.dashboard.finance.outstanding": "Боқимонда",
+    "customerPortal.dashboard.finance.overdue": "Мӯҳлат гузашт",
+    "customerPortal.dashboard.finance.error": "Маълумоти пардохтро гирифта нашуд.",
+    "customerPortal.dashboard.finance.link": "Ҷадвали пардохт",
+    "customerPortal.dashboard.contracts.count": "Шартномаҳои шумо",
+    "customerPortal.dashboard.contracts.empty": "Ҳоло шартнома баста нашудааст.",
+    "customerPortal.dashboard.contracts.link": "Ҳамаи шартномаҳо",
+    "customerPortal.dashboard.documents.latest": "Ҳуҷҷати нав",
+    "customerPortal.dashboard.documents.empty": "Ҳоло ҳуҷҷат кушода нашудааст.",
+    "customerPortal.dashboard.documents.link": "Ҳамаи ҳуҷҷатҳо",
   },
 
   ru: {
@@ -113,6 +131,7 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.nav.dashboard": "Главная",
     "customerPortal.nav.units": "Мои квартиры",
     "customerPortal.nav.contracts": "Договоры",
+    "customerPortal.nav.installments": "График платежей",
     "customerPortal.nav.payments": "Платежи",
     "customerPortal.nav.progress": "Ход строительства",
     "customerPortal.nav.documents": "Документы",
@@ -133,6 +152,20 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.units.count": "Закреплено за вами",
     "customerPortal.dashboard.units.empty": "Пока ни одна квартира не закреплена.",
     "customerPortal.dashboard.units.link": "Все квартиры",
+
+    "customerPortal.dashboard.finance.nextDue": "Следующий платёж",
+    "customerPortal.dashboard.finance.nextDueNone": "Следующий платёж не назначен.",
+    "customerPortal.dashboard.finance.paid": "Оплачено",
+    "customerPortal.dashboard.finance.outstanding": "Остаток",
+    "customerPortal.dashboard.finance.overdue": "Просрочено",
+    "customerPortal.dashboard.finance.error": "Не удалось получить данные по платежам.",
+    "customerPortal.dashboard.finance.link": "График платежей",
+    "customerPortal.dashboard.contracts.count": "Ваши договоры",
+    "customerPortal.dashboard.contracts.empty": "Пока договор не заключён.",
+    "customerPortal.dashboard.contracts.link": "Все договоры",
+    "customerPortal.dashboard.documents.latest": "Новый документ",
+    "customerPortal.dashboard.documents.empty": "Пока документы не открыты.",
+    "customerPortal.dashboard.documents.link": "Все документы",
   },
 
   en: {
@@ -168,6 +201,7 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.nav.dashboard": "Home",
     "customerPortal.nav.units": "My apartments",
     "customerPortal.nav.contracts": "Contracts",
+    "customerPortal.nav.installments": "Payment schedule",
     "customerPortal.nav.payments": "Payments",
     "customerPortal.nav.progress": "Construction progress",
     "customerPortal.nav.documents": "Documents",
@@ -188,5 +222,19 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.units.count": "Assigned to you",
     "customerPortal.dashboard.units.empty": "No apartment is assigned yet.",
     "customerPortal.dashboard.units.link": "All apartments",
+
+    "customerPortal.dashboard.finance.nextDue": "Next payment",
+    "customerPortal.dashboard.finance.nextDueNone": "No next payment is scheduled.",
+    "customerPortal.dashboard.finance.paid": "Paid",
+    "customerPortal.dashboard.finance.outstanding": "Outstanding",
+    "customerPortal.dashboard.finance.overdue": "Overdue",
+    "customerPortal.dashboard.finance.error": "Could not load the payment data.",
+    "customerPortal.dashboard.finance.link": "Payment schedule",
+    "customerPortal.dashboard.contracts.count": "Your contracts",
+    "customerPortal.dashboard.contracts.empty": "No contract has been signed yet.",
+    "customerPortal.dashboard.contracts.link": "All contracts",
+    "customerPortal.dashboard.documents.latest": "New document",
+    "customerPortal.dashboard.documents.empty": "No document is available yet.",
+    "customerPortal.dashboard.documents.link": "All documents",
   },
 };
