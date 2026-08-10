@@ -368,6 +368,37 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="10", hour="*/2"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 8: workforce -------------------------------------------------
+    "workforce-detect-absences": {
+        "task": "apps.workforce.tasks.detect_worker_absences",
+        "schedule": crontab(minute="30", hour="10"),
+        "options": {"queue": "maintenance"},
+    },
+    "workforce-detect-missing-checkouts": {
+        "task": "apps.workforce.tasks.detect_missing_checkouts",
+        "schedule": crontab(minute="0", hour="22"),
+        "options": {"queue": "maintenance"},
+    },
+    "workforce-notify-expiring-certifications": {
+        "task": "apps.workforce.tasks.notify_expiring_certifications",
+        "schedule": crontab(minute="40", hour="7"),
+        "options": {"queue": "maintenance"},
+    },
+    "workforce-notify-expiring-documents": {
+        "task": "apps.workforce.tasks.notify_expiring_worker_documents",
+        "schedule": crontab(minute="50", hour="7"),
+        "options": {"queue": "maintenance"},
+    },
+    "workforce-refresh-availability": {
+        "task": "apps.workforce.tasks.refresh_worker_availability",
+        "schedule": crontab(minute="20", hour="*/4"),
+        "options": {"queue": "maintenance"},
+    },
+    "workforce-notify-pending-timesheets": {
+        "task": "apps.workforce.tasks.notify_pending_timesheet_approvals",
+        "schedule": crontab(minute="10", hour="9"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -656,6 +687,13 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 8: workforce ---------------------------------------------
+        "AttendanceSourceEnum": "apps.workforce.models_attendance.AttendanceSource",
+        "TimesheetEntrySourceEnum": "apps.workforce.models_time.TimesheetEntrySource",
+        "WorkTeamStatusEnum": "apps.workforce.models_org.WorkTeam.Status",
+        "LeaveRequestStatusEnum": "apps.workforce.models_time.LeaveStatus",
+        "WorkforceAssignmentStatusEnum": "apps.workforce.models_assignment.AssignmentStatus",
+        "WorkerSkillLevelEnum": "apps.workforce.models_qualification.SkillLevel",
         # --- Phase 7: молияи лоиҳа ------------------------------------------
         # 11 бархӯрди нав: майдонҳои status/kind/method/source/source_type дар
         # доменҳои молиявӣ ва фазаҳои пешин set-ҳои гуногун доранд.

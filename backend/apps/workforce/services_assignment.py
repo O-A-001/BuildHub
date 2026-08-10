@@ -471,6 +471,16 @@ def worker_assignment_transition(
     elif new_status in {AssignmentStatus.COMPLETED, AssignmentStatus.CANCELLED}:
         unsync_task_assignee(assignment, actor=membership.user)
 
+    # Realtime + огоҳинома — ҳамеша пас аз commit (ниг. notifications.py).
+    from . import events, notifications
+
+    if new_status == AssignmentStatus.ACTIVE:
+        notifications.emit_assignment(assignment, events.WORKER_ASSIGNED, actor=membership.user)
+    elif new_status in {AssignmentStatus.COMPLETED, AssignmentStatus.CANCELLED}:
+        notifications.emit_assignment(
+            assignment, events.WORKER_ASSIGNMENT_ENDED, actor=membership.user
+        )
+
     audit.record(
         f"{WORKER_ASSIGNMENT_ENTITY}.{new_status}",
         company=assignment.company,
@@ -627,6 +637,9 @@ def activate_team_assignment(
     assignment.save(
         update_fields=["status", "members_snapshot", "updated_by", "row_version", "updated_at"]
     )
+    from . import notifications
+
+    notifications.emit_team_assignment(assignment, actor=membership.user)
     audit.record(
         f"{TEAM_ASSIGNMENT_ENTITY}.active",
         company=assignment.company,
@@ -668,6 +681,9 @@ def team_assignment_transition(
     assignment.updated_by = membership.user
     assignment.bump_version()
     assignment.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+    from . import notifications
+
+    notifications.emit_team_assignment(assignment, actor=membership.user)
     audit.record(
         f"{TEAM_ASSIGNMENT_ENTITY}.{new_status}",
         company=assignment.company,

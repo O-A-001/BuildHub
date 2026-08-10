@@ -12,6 +12,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .views_analytics import ANALYTICS_URLPATTERNS
 from .views_assignment import (
     ProjectRosterView,
     TeamAssignmentViewSet,
@@ -40,6 +41,15 @@ from .views_qualification import (
     TradeViewSet,
     WorkerCertificationViewSet,
     WorkerSkillViewSet,
+)
+from .views_reports import REPORT_URLPATTERNS
+from .views_safety import (
+    PPERequirementViewSet,
+    SafetyInductionViewSet,
+    SiteAccessEvaluateView,
+    SiteAccessRuleViewSet,
+    WorkerDocumentTypeViewSet,
+    WorkerDocumentViewSet,
 )
 from .views_time import (
     LeaveRequestViewSet,
@@ -132,8 +142,38 @@ router.register(
 router.register("leave-types", LeaveTypeViewSet, basename="workforce-leave-types")
 router.register("leave-requests", LeaveRequestViewSet, basename="workforce-leave-requests")
 
+# --- 8.8: Documents, Safety & Site Access -------------------------------------
+router.register(
+    "worker-document-types",
+    WorkerDocumentTypeViewSet,
+    basename="workforce-worker-document-types",
+)
+router.register(
+    "worker-documents",
+    WorkerDocumentViewSet,
+    basename="workforce-worker-documents",
+)
+router.register(
+    "safety-inductions",
+    SafetyInductionViewSet,
+    basename="workforce-safety-inductions",
+)
+router.register(
+    "ppe-requirements",
+    PPERequirementViewSet,
+    basename="workforce-ppe-requirements",
+)
+router.register(
+    "site-access-rules",
+    SiteAccessRuleViewSet,
+    basename="workforce-site-access-rules",
+)
+
 urlpatterns = [
     # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).
+    # 8.9: analytics/… ва reports/… (эълон дар views_analytics/views_reports).
+    *ANALYTICS_URLPATTERNS,
+    *REPORT_URLPATTERNS,
     path(
         "projects/<uuid:project_id>/roster/",
         ProjectRosterView.as_view(),
@@ -168,6 +208,11 @@ urlpatterns = [
         "attendance/daily-report-comparison/",
         DailyReportComparisonView.as_view(),
         name="workforce-attendance-daily-report-comparison",
+    ),
+    path(
+        "access/evaluate/",
+        SiteAccessEvaluateView.as_view(),
+        name="workforce-access-evaluate",
     ),
     *router.urls,
 ]

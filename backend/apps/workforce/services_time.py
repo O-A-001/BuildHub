@@ -402,6 +402,23 @@ def timesheet_transition(
     timesheet.updated_by = membership.user
     timesheet.bump_version()
     timesheet.save(update_fields=update_fields)
+    # Realtime + огоҳинома — пас аз commit (ниг. notifications.py). Пешниҳод
+    # ду рӯйдод дорад: пахши submitted + огоҳиномаи approval_required ба
+    # тасдиқкунандагон (муаллиф-иҷрокунанда аз рӯйхат худкор мебарояд).
+    from . import events as wf_events
+    from . import notifications as wf_notifications
+
+    if new_status == TimesheetStatus.SUBMITTED:
+        wf_notifications.emit_timesheet(
+            timesheet, wf_events.TIMESHEET_SUBMITTED, actor=membership.user
+        )
+        wf_notifications.emit_timesheet(
+            timesheet, wf_events.TIMESHEET_APPROVAL_REQUIRED, actor=membership.user
+        )
+    elif new_status == TimesheetStatus.REJECTED:
+        wf_notifications.emit_timesheet(
+            timesheet, wf_events.TIMESHEET_REJECTED, actor=membership.user
+        )
     audit.record(
         f"{TIMESHEET_ENTITY}.{new_status}",
         company=timesheet.company,
@@ -450,6 +467,13 @@ def overtime_transition(
     overtime.updated_by = membership.user
     overtime.bump_version()
     overtime.save(update_fields=update_fields)
+    if new_status == OvertimeStatus.SUBMITTED:
+        from . import events as wf_events
+        from . import notifications as wf_notifications
+
+        wf_notifications.emit_overtime(
+            overtime, wf_events.OVERTIME_APPROVAL_REQUIRED, actor=membership.user
+        )
     audit.record(
         f"{OVERTIME_ENTITY}.{new_status}",
         company=overtime.company,
@@ -643,6 +667,11 @@ def approve_leave(
             worker_changed = True
     attendance_changed = _mark_attendance_on_leave(leave, membership=membership)
 
+    from . import events as wf_events
+    from . import notifications as wf_notifications
+
+    wf_notifications.emit_leave(leave, wf_events.LEAVE_APPROVED, actor=membership.user)
+
     audit.record(
         f"{LEAVE_ENTITY}.approved",
         company=leave.company,
@@ -741,6 +770,13 @@ def leave_transition(
     leave.updated_by = membership.user
     leave.bump_version()
     leave.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+    from . import events as wf_events
+    from . import notifications as wf_notifications
+
+    if new_status == LeaveStatus.SUBMITTED:
+        wf_notifications.emit_leave(leave, wf_events.LEAVE_SUBMITTED, actor=membership.user)
+    elif new_status == LeaveStatus.REJECTED:
+        wf_notifications.emit_leave(leave, wf_events.LEAVE_REJECTED, actor=membership.user)
     audit.record(
         f"{LEAVE_ENTITY}.{new_status}",
         company=leave.company,

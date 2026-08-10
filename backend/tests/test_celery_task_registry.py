@@ -58,6 +58,13 @@ EXPECTED_TASKS = [
     "apps.finance.tasks.notify_overdue_invoices",
     "apps.finance.tasks.notify_budget_thresholds",
     "apps.finance.tasks.refresh_finance_analytics",
+    # phase 8 — workforce (tasks.py barrel)
+    "apps.workforce.tasks.detect_worker_absences",
+    "apps.workforce.tasks.detect_missing_checkouts",
+    "apps.workforce.tasks.notify_expiring_certifications",
+    "apps.workforce.tasks.notify_expiring_worker_documents",
+    "apps.workforce.tasks.refresh_worker_availability",
+    "apps.workforce.tasks.notify_pending_timesheet_approvals",
 ]
 
 
