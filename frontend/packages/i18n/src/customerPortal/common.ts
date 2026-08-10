@@ -25,12 +25,21 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.common.action.back": "Бозгашт",
     "customerPortal.common.action.close": "Пӯшидан",
     "customerPortal.common.action.logout": "Баромад",
+    "customerPortal.common.action.save": "Нигоҳ доштан",
+    "customerPortal.common.action.details": "Тафсилот",
 
     // --- ҳолатҳои саҳифа ---
     "customerPortal.common.state.loading": "Бор шуда истодааст…",
     "customerPortal.common.state.empty": "Ҳоло чизе нест.",
     "customerPortal.common.state.error": "Маълумотро гирифта нашуд.",
     "customerPortal.common.state.comingSoon": "Ин бахш ба зудӣ кушода мешавад.",
+
+    // --- қиматҳо ---
+    // «маълумот нест» ≠ «сифр»: майдони холии backend набояд ба `0` ё ба
+    // хати холӣ табдил ёбад — харидор бояд фарқи «нест» ва «ҳаст, вале
+    // холист»-ро бинад.
+    "customerPortal.common.value.none": "маълумот нест",
+    "customerPortal.common.value.squareMeters": "м²",
 
     // --- забон ---
     "customerPortal.common.language.label": "Забон",
@@ -66,6 +75,9 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.card.requests": "Дархостҳои кушода",
     "customerPortal.dashboard.card.acceptance": "Қабули квартира",
     "customerPortal.dashboard.placeholder": "Маълумот ба зудӣ пайдо мешавад.",
+    "customerPortal.dashboard.units.count": "Ба шумо баста шудааст",
+    "customerPortal.dashboard.units.empty": "Ҳоло ягон квартира баста нашудааст.",
+    "customerPortal.dashboard.units.link": "Ҳамаи квартираҳо",
   },
 
   ru: {
@@ -77,11 +89,16 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.common.action.back": "Назад",
     "customerPortal.common.action.close": "Закрыть",
     "customerPortal.common.action.logout": "Выйти",
+    "customerPortal.common.action.save": "Сохранить",
+    "customerPortal.common.action.details": "Подробнее",
 
     "customerPortal.common.state.loading": "Загрузка…",
     "customerPortal.common.state.empty": "Пока ничего нет.",
     "customerPortal.common.state.error": "Не удалось получить данные.",
     "customerPortal.common.state.comingSoon": "Этот раздел скоро откроется.",
+
+    "customerPortal.common.value.none": "нет данных",
+    "customerPortal.common.value.squareMeters": "м²",
 
     "customerPortal.common.language.label": "Язык",
     "customerPortal.common.language.tg": "Таджикский",
@@ -113,6 +130,9 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.card.requests": "Открытые обращения",
     "customerPortal.dashboard.card.acceptance": "Приёмка квартиры",
     "customerPortal.dashboard.placeholder": "Данные появятся совсем скоро.",
+    "customerPortal.dashboard.units.count": "Закреплено за вами",
+    "customerPortal.dashboard.units.empty": "Пока ни одна квартира не закреплена.",
+    "customerPortal.dashboard.units.link": "Все квартиры",
   },
 
   en: {
@@ -124,11 +144,16 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.common.action.back": "Back",
     "customerPortal.common.action.close": "Close",
     "customerPortal.common.action.logout": "Sign out",
+    "customerPortal.common.action.save": "Save",
+    "customerPortal.common.action.details": "Details",
 
     "customerPortal.common.state.loading": "Loading…",
     "customerPortal.common.state.empty": "Nothing here yet.",
     "customerPortal.common.state.error": "Could not load the data.",
     "customerPortal.common.state.comingSoon": "This section opens soon.",
+
+    "customerPortal.common.value.none": "no data",
+    "customerPortal.common.value.squareMeters": "m²",
 
     "customerPortal.common.language.label": "Language",
     "customerPortal.common.language.tg": "Tajik",
@@ -160,5 +185,8 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.card.requests": "Open requests",
     "customerPortal.dashboard.card.acceptance": "Apartment handover",
     "customerPortal.dashboard.placeholder": "The data arrives soon.",
+    "customerPortal.dashboard.units.count": "Assigned to you",
+    "customerPortal.dashboard.units.empty": "No apartment is assigned yet.",
+    "customerPortal.dashboard.units.link": "All apartments",
   },
 };

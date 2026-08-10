@@ -1,0 +1,169 @@
+// Мизи кории КОРМАНД барои муштариён — `/customers/…` (Phase 9.1–9.2).
+//
+// *** ЧАРО ФАЗОИ НОМҲОИ ҶУДОГОНА `staff` ***
+// Ҳамон домен, вале сарҳади ДИГАР. `client.customerPortal.staff.*` дар код
+// ошкоро мегӯяд «ин дархости КОРМАНД аст» — ва тести изолятсияи
+// `apps/customer-portal` метавонад маҳз ҳамин калимаро манъ кунад, бе он ки
+// ҳар роҳро аз назар гузаронад.
+//
+// *** ТАРТИБИ РОҲҲО ***
+// `CustomerViewSet` бо префикси ХОЛӢ сабт шудааст, бинобар ин
+// `/customers/{id}/` ва `/customers/property-links/` дар як фазо зиндагӣ
+// мекунанд. Дар backend `property-links` ПЕШ аз router-и холӣ сабт мешавад;
+// дар ин ҷо ҳам роҳи собит ҳамчун собит навишта мешавад, на ҳамчун `${id}`.
+
+import type {
+  CustomerInvitationResult,
+  CustomerInviteBody,
+  CustomerPropertyTransitionBody,
+  CustomerStatusBody,
+  Paginated,
+  StaffCustomerCreateBody,
+  StaffCustomerDetail,
+  StaffCustomerFilters,
+  StaffCustomerListItem,
+  StaffCustomerPropertyCreateBody,
+  StaffCustomerPropertyLink,
+  StaffCustomerUpdateBody,
+  StaffPropertyLinkFilters,
+  UUID,
+} from "@buildhub/types";
+import { STAFF_ROOT, type CustomerPortalHttp } from "./http";
+
+/** `/customers/property-links/` — роҳи СОБИТ (пеш аз `{id}` меистад). */
+const PROPERTY_LINKS = `${STAFF_ROOT}property-links/`;
+
+function customerPath(customerId: UUID): string {
+  return `${STAFF_ROOT}${customerId}/`;
+}
+
+export function createStaffCustomersApi(http: CustomerPortalHttp) {
+  return {
+    list(params?: StaffCustomerFilters): Promise<Paginated<StaffCustomerListItem>> {
+      return http.getList<StaffCustomerListItem>(STAFF_ROOT, { ...params });
+    },
+
+    get(customerId: UUID): Promise<StaffCustomerDetail> {
+      return http.get<StaffCustomerDetail>(customerPath(customerId));
+    },
+
+    /**
+     * Профили портал барои контакти МАВҶУДАи CRM.
+     *
+     * `customer_number` фиристода намешавад — он autogen ва тағйирнопазир
+     * аст; `expected_version` низ не — сатр ҳанӯз вуҷуд надорад.
+     */
+    create(body: StaffCustomerCreateBody): Promise<StaffCustomerDetail> {
+      return http.post<StaffCustomerDetail>(STAFF_ROOT, body);
+    },
+
+    /** PATCH: танҳо забон ва ёддошти дохилӣ; версия ҲАТМист. */
+    update(
+      customerId: UUID,
+      body: StaffCustomerUpdateBody,
+      expectedVersion: number
+    ): Promise<StaffCustomerDetail> {
+      return http.patch<StaffCustomerDetail>(
+        customerPath(customerId),
+        http.withVersion(body, expectedVersion)
+      );
+    },
+
+    /**
+     * Soft-delete бо версия дар БАДАН. Сессияҳои фаъоли муштарӣ дар ҳамон
+     * транзаксия бекор мешаванд (`revoke_customer_sessions`).
+     */
+    remove(customerId: UUID, expectedVersion: number): Promise<void> {
+      return http.del(customerPath(customerId), http.withVersion({}, expectedVersion));
+    },
+  };
+}
+
+export function createStaffCustomerPropertiesApi(http: CustomerPortalHttp) {
+  return {
+    /** Алоқаҳои ЯК муштарӣ — `GET /customers/{id}/properties/`. */
+    list(
+      customerId: UUID,
+      params?: StaffPropertyLinkFilters
+    ): Promise<Paginated<StaffCustomerPropertyLink>> {
+      return http.getList<StaffCustomerPropertyLink>(`${customerPath(customerId)}properties/`, {
+        ...params,
+      });
+    },
+
+    /**
+     * Бастани объект ба муштарӣ — `POST /customers/{id}/properties/link/`.
+     * Сатр ҳанӯз нест, бинобар ин версия намеравад (idempotency-key ҳаст).
+     */
+    create(
+      customerId: UUID,
+      body: StaffCustomerPropertyCreateBody
+    ): Promise<StaffCustomerPropertyLink> {
+      return http.post<StaffCustomerPropertyLink>(
+        `${customerPath(customerId)}properties/link/`,
+        body
+      );
+    },
+
+    /**
+     * Гузариши ҳолати алоқа — `POST /customers/{id}/properties/{link}/status/`.
+     * Матритсаи гузариш дар `services_property.transition_property` аст;
+     * frontend ҳеҷ гоҳ онро такрор намекунад.
+     */
+    transition(
+      customerId: UUID,
+      linkId: UUID,
+      body: CustomerPropertyTransitionBody,
+      expectedVersion: number
+    ): Promise<StaffCustomerPropertyLink> {
+      return http.post<StaffCustomerPropertyLink>(
+        `${customerPath(customerId)}properties/${linkId}/status/`,
+        http.withVersion(body, expectedVersion)
+      );
+    },
+
+    /** Рӯйхати ҲАМАИ алоқаҳои ширкат — роҳи СОБИТи `property-links/`. */
+    links(params?: StaffPropertyLinkFilters): Promise<Paginated<StaffCustomerPropertyLink>> {
+      return http.getList<StaffCustomerPropertyLink>(PROPERTY_LINKS, { ...params });
+    },
+
+    /** Як алоқа аз рӯйхати умумӣ (танҳо хондан). */
+    getLink(linkId: UUID): Promise<StaffCustomerPropertyLink> {
+      return http.get<StaffCustomerPropertyLink>(`${PROPERTY_LINKS}${linkId}/`);
+    },
+  };
+}
+
+export function createStaffCustomerPortalApi(http: CustomerPortalHttp) {
+  return {
+    customers: createStaffCustomersApi(http),
+    properties: createStaffCustomerPropertiesApi(http),
+
+    /**
+     * Даъвати муштарӣ ба портал — `POST /customers/{id}/invite/`.
+     *
+     * Токени хом ТАНҲО дар dev/QA бармегардад; дар production ҳарду майдон
+     * `null`-анд ва линк аз SMS/email меравад.
+     */
+    invite(customerId: UUID, body: CustomerInviteBody = {}): Promise<CustomerInvitationResult> {
+      return http.post<CustomerInvitationResult>(`${customerPath(customerId)}invite/`, body);
+    },
+
+    /**
+     * Тағйири ҳолати портал — `POST /customers/{id}/status/`.
+     * ЯГОНА роҳи тағйири `portal_status` (PATCH онро намебинад).
+     */
+    status(
+      customerId: UUID,
+      body: CustomerStatusBody,
+      expectedVersion: number
+    ): Promise<StaffCustomerDetail> {
+      return http.post<StaffCustomerDetail>(
+        `${customerPath(customerId)}status/`,
+        http.withVersion(body, expectedVersion)
+      );
+    },
+  };
+}
+
+export type StaffCustomerPortalApi = ReturnType<typeof createStaffCustomerPortalApi>;

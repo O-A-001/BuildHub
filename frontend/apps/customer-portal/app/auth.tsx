@@ -79,7 +79,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
 
   const refreshMe = useCallback(async () => {
     try {
-      setMe(await client.customerPortal.me());
+      setMe(await client.customerPortal.me.get());
     } catch {
       setMe(null);
     } finally {

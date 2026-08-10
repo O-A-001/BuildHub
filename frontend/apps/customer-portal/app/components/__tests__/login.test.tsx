@@ -65,7 +65,7 @@ describe("login page", () => {
       ...NO_SESSION,
       "/portal/auth/login/": {
         status: 200,
-        body: { access: "access-token", csrf_token: "csrf", customer: fakeMe().customer },
+        body: { access: "access-token", csrf_token: "csrf", customer: fakeMe() },
       },
       "/portal/me/": { status: 200, body: fakeMe() },
     });

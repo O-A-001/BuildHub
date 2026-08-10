@@ -220,11 +220,13 @@ export class ApiClient {
   /**
    * Phase 9 — портали муштарӣ (`./customerPortal/`).
    *
-   * Ҳоло ТАНҲО auth ва `me`. Ин домен аз ҳамаи дигарон фарқ мекунад: он
-   * `withVersion`/`del` умуман намегирад, зеро харидор ҳеҷ сабтро таҳрир ё
-   * ҳазф намекунад. Ҳангоми истифода дар портал `refreshPath`-и
-   * `ClientOptions` ҳатман ба `/portal/auth/refresh/` гузошта шавад — ниг.
-   * эзоҳи он майдон.
+   * ДУ сарҳад дар як домен: `me`/`properties`/auth — он чи МУШТАРӢ мебинад
+   * (`/portal/…`), ва `staff.*` — мизи кории КОРМАНД (`/customers/…`).
+   * Аз ин рӯ seam-и он ҳам `patch`/`del`/`withVersion` мегирад: навиштан
+   * ТАНҲО дар тарафи корманд ҳаст, харидор ҳеҷ сабтро ҳазф намекунад.
+   *
+   * Ҳангоми истифода дар портал `refreshPath`-и `ClientOptions` ҳатман ба
+   * `/portal/auth/refresh/` гузошта шавад — ниг. эзоҳи он майдон.
    */
   readonly customerPortal: CustomerPortalApi;
 
@@ -301,8 +303,13 @@ export class ApiClient {
       withVersion: (b, v) => this.withVersion(b, v),
     });
     this.customerPortal = createCustomerPortalApi({
+      getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      // `remove(path, body)` — версия дар БАДАН меравад, на дар query.
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),

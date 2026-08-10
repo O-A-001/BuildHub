@@ -169,6 +169,114 @@ a {
   margin-top: 6px;
 }
 
+/* Рӯйхати кортҳо — семантикаи `<ul>` бе нуқтаҳо. */
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Ҷуфтҳои «ном -> қимат». Дар 390px ду сутун бе overflow ҷой мешаванд. */
+.pairs {
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 12px;
+}
+
+.pairs dt {
+  color: var(--muted);
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pairs dd {
+  margin: 0;
+  font-size: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Истиноди «Тафсилот» — ҳадафи ламси 44px. */
+.row-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* Планировка — ҳеҷ гоҳ аз бари экран берун намеравад. */
+.plan {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+/* --- нишонаи ҳолат -------------------------------------------------------- */
+/*
+ * РАНГ ЯГОНА НИШОНА НЕСТ (§95): дар канори ранг ҳамеша МАТН меистад ва
+ * нуқта танҳо такрори визуалист. Аз ин рӯ ҳеҷ ҳолат бе матн намемонад.
+ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.badge .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge--wait {
+  border-color: #f0c36d;
+  color: #8a5a00;
+  background: #fdf5e6;
+}
+
+.badge--ok {
+  border-color: #9ac4f2;
+  color: #14507f;
+  background: #eaf3fd;
+}
+
+.badge--done {
+  border-color: #92cba5;
+  color: #1d6b3a;
+  background: #ecf7f0;
+}
+
+.badge--off {
+  border-color: #ddd;
+  color: var(--muted);
+  background: #f2f2f2;
+}
+
 /* --- формаҳо -------------------------------------------------------------- */
 
 .form {
@@ -222,6 +330,59 @@ button.primary {
 button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+/* Форма дар дохили корт — бе маҳдудияти 420px ва бе марказонидан. */
+.form-block {
+  display: grid;
+  gap: 16px;
+}
+
+.form-block fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.form-block legend {
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Чекбокс: худи қатор ҳадафи ламс аст, на танҳо мураббаи 16px. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--fg);
+  font-size: 16px;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+/* Фокус ҲАМЕША намоён — қоидаи дастрасӣ (§95). */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Ҷадвал/мазмуни васеъ — ғелониш дар ДОХИЛИ контейнер, на дар саҳифа. */
+.scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .center {

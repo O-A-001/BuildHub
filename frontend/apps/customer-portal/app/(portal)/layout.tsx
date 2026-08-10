@@ -26,7 +26,9 @@ import { useLocale } from "../locale";
  */
 const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
   { href: "/dashboard", labelKey: "customerPortal.nav.dashboard" },
-  { href: "/units", labelKey: "customerPortal.nav.units" },
+  // Роҳ `/properties` аст, вале матн «Квартираҳои ман» — истилоҳи backend
+  // (`property`) ба экран намебарояд, ва баръакс, роҳ ба ном вобаста нест.
+  { href: "/properties", labelKey: "customerPortal.nav.units" },
   { href: "/contracts", labelKey: "customerPortal.nav.contracts" },
   { href: "/payments", labelKey: "customerPortal.nav.payments" },
   { href: "/progress", labelKey: "customerPortal.nav.progress" },

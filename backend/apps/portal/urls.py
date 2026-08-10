@@ -29,12 +29,35 @@ from .views_portal_auth import (
     PortalMeView,
     PortalRefreshView,
 )
+from .views_portal_billing import (
+    PortalBalanceViewSet,
+    PortalContractViewSet,
+    PortalDocumentViewSet,
+    PortalInstallmentViewSet,
+    PortalPaymentProofViewSet,
+    PortalPaymentViewSet,
+)
 from .views_portal_property import PortalPropertyViewSet
 
 router = DefaultRouter()
 
 # --- 9.2: объектҳои ман -------------------------------------------------------
 router.register("properties", PortalPropertyViewSet, basename="portal-properties")
+
+# --- 9.3: шартномаҳо ва ҳуҷҷатҳо ---------------------------------------------
+router.register("contracts", PortalContractViewSet, basename="portal-contracts")
+router.register("documents", PortalDocumentViewSet, basename="portal-documents")
+
+# --- 9.4: қистҳо --------------------------------------------------------------
+router.register("installments", PortalInstallmentViewSet, basename="portal-installments")
+
+# --- 9.5: пардохтҳо, тавозун ва далелҳо --------------------------------------
+# ``balance`` префикси СОБИТ аст ва ҳеҷ ``pk`` надорад: он ҳамеша тавозуни
+# ХУДИ дархосткунандаро медиҳад (ID-и муштарӣ дар роҳ маъно надорад ва танҳо
+# роҳи кӯшиши хондани тавозуни каси дигар мешуд).
+router.register("balance", PortalBalanceViewSet, basename="portal-balance")
+router.register("payments", PortalPaymentViewSet, basename="portal-payments")
+router.register("payment-proofs", PortalPaymentProofViewSet, basename="portal-payment-proofs")
 
 urlpatterns = [
     # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).

@@ -89,10 +89,14 @@ const COMMON_KEYS = [
   "customerPortal.common.action.back",
   "customerPortal.common.action.close",
   "customerPortal.common.action.logout",
+  "customerPortal.common.action.save",
+  "customerPortal.common.action.details",
   "customerPortal.common.state.loading",
   "customerPortal.common.state.empty",
   "customerPortal.common.state.error",
   "customerPortal.common.state.comingSoon",
+  "customerPortal.common.value.none",
+  "customerPortal.common.value.squareMeters",
   "customerPortal.common.language.label",
   "customerPortal.common.language.tg",
   "customerPortal.common.language.ru",
@@ -121,6 +125,84 @@ const COMMON_KEYS = [
   "customerPortal.dashboard.card.requests",
   "customerPortal.dashboard.card.acceptance",
   "customerPortal.dashboard.placeholder",
+  "customerPortal.dashboard.units.count",
+  "customerPortal.dashboard.units.empty",
+  "customerPortal.dashboard.units.link",
+];
+
+/**
+ * Калидҳои namespace-и `properties` (сарчашма: `../properties.ts`).
+ *
+ * Ҳолатҳо ва нақшҳо ЯК ба ЯК ба `PropertyLinkStatus`/`PropertyRole`-и
+ * `backend/apps/portal/models_property.py` мувофиқанд. Ҳамон рӯйхат дар
+ * `api-client/src/customerPortal/__tests__/contract.test.ts` бо худи Python
+ * муқоиса мешавад — агар backend ҳолати нав илова кунад, он тест сурх
+ * мешавад ва ҳамин ҷо низ бояд матни нав пайдо шавад.
+ */
+const PROPERTIES_KEYS = [
+  "customerPortal.properties.title",
+  "customerPortal.properties.subtitle",
+  "customerPortal.properties.empty",
+  "customerPortal.properties.error",
+  "customerPortal.properties.open",
+  "customerPortal.properties.field.project",
+  "customerPortal.properties.field.building",
+  "customerPortal.properties.field.address",
+  "customerPortal.properties.field.floor",
+  "customerPortal.properties.field.unit",
+  "customerPortal.properties.field.rooms",
+  "customerPortal.properties.field.totalArea",
+  "customerPortal.properties.field.livingArea",
+  "customerPortal.properties.field.finishing",
+  "customerPortal.properties.field.role",
+  "customerPortal.properties.field.share",
+  "customerPortal.properties.field.status",
+  "customerPortal.properties.field.startedAt",
+  "customerPortal.properties.plan.title",
+  "customerPortal.properties.plan.alt",
+  "customerPortal.properties.plan.missing",
+  "customerPortal.properties.detail.title",
+  "customerPortal.properties.detail.error",
+  "customerPortal.properties.section.contract",
+  "customerPortal.properties.section.finance",
+  "customerPortal.properties.section.progress",
+  "customerPortal.properties.section.handover",
+  "customerPortal.properties.section.pending",
+  // 7 ҳолати `PropertyLinkStatus`
+  "customerPortal.properties.status.reserved",
+  "customerPortal.properties.status.contract_pending",
+  "customerPortal.properties.status.contracted",
+  "customerPortal.properties.status.active",
+  "customerPortal.properties.status.handover_pending",
+  "customerPortal.properties.status.handed_over",
+  "customerPortal.properties.status.cancelled",
+  // 4 нақши `PropertyRole`
+  "customerPortal.properties.role.buyer",
+  "customerPortal.properties.role.co_buyer",
+  "customerPortal.properties.role.authorized_person",
+  "customerPortal.properties.role.future_owner",
+];
+
+/** Калидҳои namespace-и `profile` (сарчашма: `../profile.ts`). */
+const PROFILE_KEYS = [
+  "customerPortal.profile.title",
+  "customerPortal.profile.subtitle",
+  "customerPortal.profile.customerNumber",
+  "customerPortal.profile.name",
+  "customerPortal.profile.properties",
+  "customerPortal.profile.language",
+  "customerPortal.profile.languageHint",
+  "customerPortal.profile.notifications.title",
+  "customerPortal.profile.notifications.hint",
+  "customerPortal.profile.notifications.inApp",
+  "customerPortal.profile.notifications.email",
+  "customerPortal.profile.notifications.sms",
+  "customerPortal.profile.save",
+  "customerPortal.profile.saving",
+  "customerPortal.profile.saved",
+  "customerPortal.profile.error",
+  "customerPortal.settings.title",
+  "customerPortal.settings.subtitle",
 ];
 
 /** Калидҳои namespace-и `auth` (сарчашма: `../auth.ts`). */
@@ -150,10 +232,12 @@ const AUTH_KEYS = [
   "customerPortal.auth.logout.action",
 ];
 
-/** Ҳамаи калидҳои интизоршаванда (common + auth + errors). */
+/** Ҳамаи калидҳои интизоршаванда (common + auth + properties + profile + errors). */
 const ALL_EXPECTED_KEYS = [
   ...COMMON_KEYS,
   ...AUTH_KEYS,
+  ...PROPERTIES_KEYS,
+  ...PROFILE_KEYS,
   ...[...PORTAL_ERROR_CODES, ...SHARED_ERROR_CODES].map(
     (code) => `customerPortal.errors.${code}`
   ),
@@ -163,6 +247,8 @@ const ALL_EXPECTED_KEYS = [
 const NAMESPACE_PREFIXES: Record<string, readonly string[]> = {
   common: ["customerPortal.common.", "customerPortal.nav.", "customerPortal.dashboard."],
   auth: ["customerPortal.auth."],
+  properties: ["customerPortal.properties."],
+  profile: ["customerPortal.profile.", "customerPortal.settings."],
   errors: ["customerPortal.errors."],
 };
 

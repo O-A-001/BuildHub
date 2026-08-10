@@ -19,12 +19,26 @@ from __future__ import annotations
 
 from rest_framework.routers import DefaultRouter
 
+from .views_staff_billing import (
+    CustomerContractViewSet,
+    CustomerDocumentViewSet,
+    CustomerPaymentViewSet,
+    InstallmentPlanViewSet,
+    PaymentProofViewSet,
+)
 from .views_staff_customer import CustomerPropertyViewSet, CustomerViewSet
 
 router = DefaultRouter()
 
 # --- 9.2: рӯйхати умумии алоқаҳо (префикси СОБИТ — аввал) ---------------------
 router.register("property-links", CustomerPropertyViewSet, basename="customer-property-links")
+
+# --- 9.3–9.5: ҳамаи префиксҳои СОБИТ пеш аз ``CustomerViewSet``-и холӣ --------
+router.register("contracts", CustomerContractViewSet, basename="customer-contracts")
+router.register("documents", CustomerDocumentViewSet, basename="customer-documents")
+router.register("installment-plans", InstallmentPlanViewSet, basename="customer-installment-plans")
+router.register("payments", CustomerPaymentViewSet, basename="customer-payments")
+router.register("payment-proofs", PaymentProofViewSet, basename="customer-payment-proofs")
 
 # --- 9.1: муштариён, даъват ва ҳолати портал ---------------------------------
 # Префикси холӣ: router аллакай зери ``customers/`` сабт шудааст

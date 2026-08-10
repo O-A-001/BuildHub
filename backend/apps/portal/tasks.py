@@ -6,15 +6,16 @@
 мекунад. Вазифаҳои воқеӣ дар ``tasks_*.py`` зиндагӣ мекунанд — бе re-export
 дар ин ҷо worker онҳоро НАМЕБИНАД ва job абадан дар навбат мемонад.
 
-Номи пурраи ҳар вазифа ``apps.portal.tasks.<name>`` хоҳад буд (дар худи
-``@shared_task(name=...)`` собит мешавад), то ҷадвали beat ва
+Номи пурраи ҳар вазифа ``apps.portal.tasks.<name>`` аст (дар худи
+``@shared_task(name=...)`` собит шудааст), то ҷадвали beat ва
 ``tests/test_celery_task_registry.py`` ҳамон як номро бинанд.
-
-ҲОЛО ХОЛӢ: мавҷи W0 танҳо пойдевор аст. Ёдоварии вазифаҳои нақшавӣ —
-хотиррасонии қисти наздик/гузашта, огоҳии ҳуҷҷати нав ва тозакунии
-даъватномаҳои мӯҳлаташон гузашта — дар мавҷҳои минбаъда илова мешаванд.
 """
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from .tasks_reminders import mark_overdue_installments, notify_installments_due_soon
+
+__all__: list[str] = [
+    "mark_overdue_installments",
+    "notify_installments_due_soon",
+]

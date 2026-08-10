@@ -65,6 +65,9 @@ EXPECTED_TASKS = [
     "apps.workforce.tasks.notify_expiring_worker_documents",
     "apps.workforce.tasks.refresh_worker_availability",
     "apps.workforce.tasks.notify_pending_timesheet_approvals",
+    # phase 9 — портали муштарӣ (tasks.py barrel)
+    "apps.portal.tasks.mark_overdue_installments",
+    "apps.portal.tasks.notify_installments_due_soon",
 ]
 
 

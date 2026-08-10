@@ -1,0 +1,150 @@
+// Тафсилоти квартира: маълумоти фаҳмо БЕ ягон коди дохилӣ.
+//
+// Муҳимтарин тести ин файл — «ҳеҷ UUID дар DOM». Ҷавоби backend UUID-ҳоро
+// дорад (онҳо барои навигатсия лозиманд), бинобар ин ягона монеа маҳз ҳамин
+// тест аст: як `{item.id}`-и тасодуфӣ дар JSX кофист, ки экрани харидор ба
+// панели админ монанд шавад.
+
+import React from "react";
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { translate } from "@buildhub/i18n";
+import PropertyDetailPage from "../../(portal)/properties/[propertyId]/page";
+import { resetNavigation, setTestParams } from "./_harness/nextNavigation";
+import { apiError, installFetch } from "./_harness/portalFetch";
+import { FAKE_PROPERTY_ID, fakeMe, fakePropertyDetail, renderPortal } from "./_harness/render";
+
+const t = (key: string): string => translate("tg", key);
+
+const SESSION = {
+  "/portal/auth/refresh/": { status: 200, body: { access: "access-token" } },
+  "/portal/me/": { status: 200, body: fakeMe() },
+};
+
+const DETAIL_PATH = `/portal/properties/${FAKE_PROPERTY_ID}/`;
+
+/** UUID дар ҳар шакл (регистр фарқ надорад). */
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+describe("property detail page", () => {
+  beforeEach(() => {
+    resetNavigation(`/properties/${FAKE_PROPERTY_ID}`);
+    setTestParams({ propertyId: FAKE_PROPERTY_ID });
+  });
+
+  it("shows the apartment data in plain words", async () => {
+    installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: `${t("customerPortal.properties.field.unit")} 12`,
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Сафед Дара")).toBeInTheDocument();
+    expect(screen.getByText("ш. Душанбе, кӯчаи Рӯдакӣ 100")).toBeInTheDocument();
+    // Масоҳат ҳамчун сатр формат мешавад (Decimal, на float).
+    expect(screen.getByText(`62,50 ${t("customerPortal.common.value.squareMeters")}`)).toBeInTheDocument();
+    expect(screen.getByText("50,00 %")).toBeInTheDocument();
+    // Ҳолат — матн, на код.
+    expect(
+      screen.getByText(t("customerPortal.properties.status.contract_pending"))
+    ).toBeInTheDocument();
+  });
+
+  it("leaks no internal identifier or internal code into the DOM", async () => {
+    installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
+    renderPortal(<PropertyDetailPage />);
+
+    await screen.findByRole("heading", {
+      name: `${t("customerPortal.properties.field.unit")} 12`,
+    });
+
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(UUID_PATTERN);
+    // Ҳолати АНБОРи фурӯш (`unit.status`) ва навъи хоми ороиш — коди дохилӣ.
+    for (const internal of ["sold", "turnkey", "internal_code", "notes", "row_version"]) {
+      expect(text).not.toContain(internal);
+    }
+    // Навъи ороиш бо матни ОММАВӢ намоиш дода мешавад.
+    expect(screen.getByText(translate("tg", "public.apartments.finishing.turnkey"))).toBeInTheDocument();
+    // Ҳеҷ калиди тарҷумашуданашуда.
+    expect(text).not.toContain("customerPortal.");
+  });
+
+  it("marks the finance/progress/handover blocks as not available yet", async () => {
+    installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
+    renderPortal(<PropertyDetailPage />);
+
+    for (const key of [
+      "customerPortal.properties.section.contract",
+      "customerPortal.properties.section.finance",
+      "customerPortal.properties.section.progress",
+      "customerPortal.properties.section.handover",
+    ]) {
+      expect(await screen.findByRole("heading", { name: t(key) })).toBeInTheDocument();
+    }
+    expect(
+      screen.getAllByText(t("customerPortal.properties.section.pending"))
+    ).toHaveLength(4);
+  });
+
+  it("says the floor plan is missing instead of showing a broken image", async () => {
+    installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByText(t("customerPortal.properties.plan.missing"))
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("renders the floor plan with a real alt text when it exists", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: {
+        status: 200,
+        body: fakePropertyDetail({ floor_plan_url: "https://cdn.example.com/plan.png" }),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    const image = await screen.findByRole("img", {
+      name: t("customerPortal.properties.plan.alt"),
+    });
+    expect(image).toHaveAttribute("src", "https://cdn.example.com/plan.png");
+  });
+
+  it("writes «no data» for the empty fields instead of an empty cell", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: {
+        status: 200,
+        body: fakePropertyDetail({
+          share_percent: null,
+          started_at: null,
+          building: { id: null, name: "", address: "" },
+        }),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    const none = await screen.findAllByText(t("customerPortal.common.value.none"));
+    // Бино, суроға, ҳисса ва санаи оғоз — чор майдони холӣ.
+    expect(none.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("translates a 404 into a sentence and keeps a way back", async () => {
+    installFetch({ ...SESSION, [DETAIL_PATH]: apiError(404, "customer_property_not_found") });
+    renderPortal(<PropertyDetailPage />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(t("customerPortal.errors.customer_property_not_found"));
+    expect(alert.textContent).not.toContain("customer_property_not_found");
+    expect(
+      screen.getByRole("link", { name: t("customerPortal.common.action.back") })
+    ).toHaveAttribute("href", "/properties");
+  });
+});

@@ -400,6 +400,21 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="10", hour="9"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 9: портали муштарӣ -------------------------------------------
+    # Тамға пеш аз ёддиҳонӣ меравад (00:35 -> 08:05), то муштарӣ ҳолати
+    # ҲАМИН рӯзро бинад, на ҳолати дирӯзаро. Ҳарду идемпотентанд: сатри
+    # аллакай ``overdue`` номзад нест ва калиди ҳаррӯза огоҳиномаи дуюмро
+    # мебандад.
+    "portal-mark-overdue-installments": {
+        "task": "apps.portal.tasks.mark_overdue_installments",
+        "schedule": crontab(minute="35", hour="0"),
+        "options": {"queue": "maintenance"},
+    },
+    "portal-notify-installments-due-soon": {
+        "task": "apps.portal.tasks.notify_installments_due_soon",
+        "schedule": crontab(minute="5", hour="8"),
+        "options": {"queue": "notifications"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -722,6 +737,35 @@ SPECTACULAR_SETTINGS = {
         ),
         "CustomerPropertyStatusEnum": "apps.portal.models_property.PropertyLinkStatus",
         "CustomerPropertyRoleEnum": "apps.portal.models_property.PropertyRole",
+        # --- Phase 9.3–9.5: шартнома, қист ва пардохти муштарӣ ---------------
+        # Мавҷи AR боз шаш бархӯрди нав овард: ``status``, ``to_status``,
+        # ``document_type``, ``contract_type``, ``method`` ва ``decision`` дар
+        # ин домен set-ҳои худро доранд ва бо AP-и Phase 7 ҳамном мешаванд.
+        # Ҳама роҳи КЛАСС мегиранд (label != value).
+        "CustomerContractStatusEnum": "apps.portal.models_contract.CustomerContractStatus",
+        "CustomerContractTypeEnum": "apps.portal.models_contract.CustomerContractType",
+        "CustomerContractPartyRoleEnum": "apps.portal.models_contract.ContractPartyRole",
+        # ``ContractApprovalDecision`` (approved/rejected) АЙНАН ҳамон set-и
+        # ``ConstructionApprovalDecisionEnum`` аст ва ҚАСДАН override
+        # НАМЕГИРАД: ду ном барои ЯК set хатои «duplication issues»-и худи
+        # spectacular медиҳад. Ҳарду домен як компонентро мубодила мекунанд.
+        "CustomerDocumentTypeEnum": "apps.portal.models_contract.CustomerDocumentType",
+        "CustomerDocumentVisibilityEnum": "apps.portal.models_contract.DocumentVisibility",
+        "InstallmentPlanStatusEnum": "apps.portal.models_installment.InstallmentPlanStatus",
+        "InstallmentItemStatusEnum": "apps.portal.models_installment.InstallmentItemStatus",
+        "InstallmentFrequencyEnum": "apps.portal.models_installment.InstallmentFrequency",
+        "InstallmentAdjustmentKindEnum": (
+            "apps.portal.models_installment.InstallmentAdjustmentKind"
+        ),
+        "CustomerPaymentStatusEnum": "apps.portal.models_payment.CustomerPaymentStatus",
+        "CustomerPaymentMethodEnum": "apps.portal.models_payment.CustomerPaymentMethod",
+        "PaymentProofStatusEnum": "apps.portal.models_payment.PaymentProofStatus",
+        # 【ТАРАФИ МУҚОБИЛ】Ҳамин ки set-и дуюми ``contract_type`` пайдо шуд,
+        # spectacular ҲАРДУРО дар бархӯрд мешуморад ва номи мавҷудаи Phase 7-ро
+        # ба ``ContractType378Enum``-и hash-дор иваз мекард — яъне як мавҷи нав
+        # компоненти оммавии кӯҳнаро менумерад. Пин кардани номи ҚАБЛӢ схемаро
+        # бетағйир мемонад (ҳамон қарори ``RoleEnum``-и боло).
+        "ContractTypeEnum": "apps.finance.models_contract.ProjectContract.ContractType",
         # 【ЧАРО ТАРАФИ МУҚОБИЛ ҲАМ ПИН МЕШАВАД】Ҳамин ки дуюмин set-и
         # ``role`` пайдо шуд, spectacular ҲАРДУРО дар бархӯрд мешуморад ва
         # номи ``RoleEnum``-и мавҷударо ба ``RoleC43Enum``-и hash-дор иваз

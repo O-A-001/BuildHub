@@ -11,23 +11,29 @@ import type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./ty
 import { auth } from "./auth";
 import { common } from "./common";
 import { errors } from "./errors";
+import { profile } from "./profile";
+import { properties } from "./properties";
 
 export type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./types";
 
-export { auth, common, errors };
+export { auth, common, errors, profile, properties };
 
 /**
  * Ҳамаи namespace-ҳои портал бо ном. Тартиб муайян аст: аввал муштарак
- * (common), баъд вуруд (auth), баъд хатоҳо (errors).
+ * (common), баъд вуруд (auth), баъд домен (properties, profile), баъд
+ * хатоҳо (errors).
  *
  * *** НОМИ NAMESPACE ≠ ПРЕФИКСИ КАЛИД ***
  * `common` се префикс дорад (`customerPortal.common.`, `customerPortal.nav.`,
- * `customerPortal.dashboard.`). Соҳибият дар `__tests__/parity.test.ts`
+ * `customerPortal.dashboard.`), `profile` — ду (`customerPortal.profile.`,
+ * `customerPortal.settings.`). Соҳибият дар `__tests__/parity.test.ts`
  * ошкоро сабт шудааст.
  */
 export const customerPortalNamespaces: readonly CustomerPortalNamespaceEntry[] = [
   ["common", common],
   ["auth", auth],
+  ["properties", properties],
+  ["profile", profile],
   ["errors", errors],
 ];
 

@@ -18642,6 +18642,1406 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/v1/customers/contracts/:
+    get:
+      operationId: customers_contracts_list
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      parameters:
+      - in: query
+        name: contract_type
+        schema:
+          type: string
+          enum:
+          - addendum
+          - handover_agreement
+          - installment_agreement
+          - other
+          - reservation_agreement
+          - sale_contract
+        description: |-
+          * `reservation_agreement` - Reservation agreement
+          * `sale_contract` - Sale contract
+          * `installment_agreement` - Installment agreement
+          * `handover_agreement` - Handover agreement
+          * `addendum` - Addendum
+          * `other` - Other
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - awaiting_signature
+          - cancelled
+          - completed
+          - draft
+          - prepared
+          - sent_to_customer
+          - signed
+          - superseded
+        description: |-
+          * `draft` - Draft
+          * `prepared` - Prepared
+          * `sent_to_customer` - Sent to customer
+          * `awaiting_signature` - Awaiting signature
+          * `signed` - Signed
+          * `active` - Active
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `superseded` - Superseded
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerContractList'
+          description: ''
+    post:
+      operationId: customers_contracts_create
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerContractCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerContractCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerContractCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContract'
+          description: ''
+  /api/v1/customers/contracts/{id}/:
+    get:
+      operationId: customers_contracts_retrieve
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContract'
+          description: ''
+    patch:
+      operationId: customers_contracts_partial_update
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerContractUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerContractUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerContractUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContractUpdate'
+          description: ''
+    delete:
+      operationId: customers_contracts_destroy
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/contracts/{id}/approve/:
+    post:
+      operationId: customers_contracts_approve_create
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      summary: Сабти қарори тасдиқи дохилӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractApprovalRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContractApprovalRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContractApprovalRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContract'
+          description: ''
+  /api/v1/customers/contracts/{id}/parties/:
+    post:
+      operationId: customers_contracts_parties_create
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      summary: Илова кардани тарафи шартнома
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractPartyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContractPartyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContractPartyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContract'
+          description: ''
+  /api/v1/customers/contracts/{id}/transition/:
+    post:
+      operationId: customers_contracts_transition_create
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      summary: Гузариши ҳолати шартнома
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerContractTransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerContractTransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerContractTransitionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContract'
+          description: ''
+  /api/v1/customers/contracts/{id}/version/:
+    post:
+      operationId: customers_contracts_version_create
+      description: CRUD-и шартномаҳои муштарӣ + гузариш + версия.
+      summary: Версияи нави шартнома
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractVersionRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContractVersionRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContractVersionRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerContract'
+          description: ''
+  /api/v1/customers/documents/:
+    get:
+      operationId: customers_documents_list
+      description: Ҳуҷҷатҳои муштарӣ — боркунӣ, намоён кардан, нест кардан.
+      parameters:
+      - in: query
+        name: contract
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: document_type
+        schema:
+          type: string
+          enum:
+          - addendum
+          - certificate
+          - contract
+          - floor_plan
+          - handover_act
+          - other
+          - payment_schedule
+          - receipt
+          - technical_passport
+          - warranty
+        description: |-
+          * `contract` - Contract
+          * `addendum` - Addendum
+          * `payment_schedule` - Payment schedule
+          * `receipt` - Receipt
+          * `floor_plan` - Floor plan
+          * `handover_act` - Handover act
+          * `technical_passport` - Technical passport
+          * `certificate` - Certificate
+          * `warranty` - Warranty
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - customer_required
+          - customer_visible
+          - internal
+        description: |-
+          * `internal` - Internal
+          * `customer_visible` - Customer visible
+          * `customer_required` - Customer required
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerDocumentList'
+          description: ''
+    post:
+      operationId: customers_documents_create
+      description: Ҳуҷҷатҳои муштарӣ — боркунӣ, намоён кардан, нест кардан.
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerDocumentCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerDocumentCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerDocumentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDocument'
+          description: ''
+  /api/v1/customers/documents/{id}/:
+    get:
+      operationId: customers_documents_retrieve
+      description: Ҳуҷҷатҳои муштарӣ — боркунӣ, намоён кардан, нест кардан.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract document.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDocument'
+          description: ''
+    delete:
+      operationId: customers_documents_destroy
+      description: Ҳуҷҷатҳои муштарӣ — боркунӣ, намоён кардан, нест кардан.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract document.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/documents/{id}/visibility/:
+    post:
+      operationId: customers_documents_visibility_create
+      description: Ҳуҷҷатҳои муштарӣ — боркунӣ, намоён кардан, нест кардан.
+      summary: Тағйири намоёнии ҳуҷҷат
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract document.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentVisibilityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DocumentVisibilityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DocumentVisibilityRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDocument'
+          description: ''
+  /api/v1/customers/installment-plans/:
+    get:
+      operationId: customers_installment_plans_list
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: frequency
+        schema:
+          type: string
+          enum:
+          - custom
+          - monthly
+          - quarterly
+        description: |-
+          * `monthly` - Monthly
+          * `quarterly` - Quarterly
+          * `custom` - Custom
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - completed
+          - draft
+          - restructured
+        description: |-
+          * `draft` - Draft
+          * `active` - Active
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `restructured` - Restructured
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInstallmentPlanList'
+          description: ''
+    post:
+      operationId: customers_installment_plans_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallmentPlanCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InstallmentPlanCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InstallmentPlanCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/:
+    get:
+      operationId: customers_installment_plans_retrieve
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+    delete:
+      operationId: customers_installment_plans_destroy
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/installment-plans/{id}/activate/:
+    post:
+      operationId: customers_installment_plans_activate_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Фаъолсозии нақша
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanVersionActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlanVersionActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlanVersionActionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/adjust/:
+    post:
+      operationId: customers_installment_plans_adjust_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Ислоҳи нуқтавии сатри ҷадвал
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdjustItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdjustItemRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentScheduleItem'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/cancel/:
+    post:
+      operationId: customers_installment_plans_cancel_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Бекор кардани нақша
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CancelPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CancelPlanRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/generate-schedule/:
+    post:
+      operationId: customers_installment_plans_generate_schedule_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Сохтани ҷадвали худкор
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GenerateScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GenerateScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/items/:
+    get:
+      operationId: customers_installment_plans_items_list
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Сатрҳои ҷадвали нақша
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: frequency
+        schema:
+          type: string
+          enum:
+          - custom
+          - monthly
+          - quarterly
+        description: |-
+          * `monthly` - Monthly
+          * `quarterly` - Quarterly
+          * `custom` - Custom
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - completed
+          - draft
+          - restructured
+        description: |-
+          * `draft` - Draft
+          * `active` - Active
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `restructured` - Restructured
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInstallmentScheduleItemList'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/restructure/:
+    post:
+      operationId: customers_installment_plans_restructure_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Реструктуризатсияи нақша (v2)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestructureRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RestructureRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RestructureRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+  /api/v1/customers/installment-plans/{id}/set-schedule/:
+    post:
+      operationId: customers_installment_plans_set_schedule_create
+      description: CRUD-и нақшаи қистҳо + ҷадвал + фаъолсозӣ + реструктуризатсия.
+      summary: Ҷадвали ДАСТӢ (§35)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          description: ''
+  /api/v1/customers/payment-proofs/:
+    get:
+      operationId: customers_payment_proofs_list
+      description: Далелҳои пардохти боркардаи муштарӣ — баррасии корманд.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - rejected
+          - submitted
+          - under_review
+        description: |-
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPaymentProofList'
+          description: ''
+    post:
+      operationId: customers_payment_proofs_create
+      description: Далелҳои пардохти боркардаи муштарӣ — баррасии корманд.
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentProof'
+          description: ''
+  /api/v1/customers/payment-proofs/{id}/:
+    get:
+      operationId: customers_payment_proofs_retrieve
+      description: Далелҳои пардохти боркардаи муштарӣ — баррасии корманд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payment proof.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentProof'
+          description: ''
+  /api/v1/customers/payment-proofs/{id}/review/:
+    post:
+      operationId: customers_payment_proofs_review_create
+      description: Далелҳои пардохти боркардаи муштарӣ — баррасии корманд.
+      summary: Баррасии далели пардохт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payment proof.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentProofReviewRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentProofReviewRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentProofReviewRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentProof'
+          description: ''
+  /api/v1/customers/payments/:
+    get:
+      operationId: customers_payments_list
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: method
+        schema:
+          type: string
+          enum:
+          - bank_transfer
+          - card_manual
+          - cash
+          - other
+        description: |-
+          * `bank_transfer` - Bank transfer
+          * `cash` - Cash
+          * `card_manual` - Card (manual)
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: plan
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - confirmed
+          - pending
+          - rejected
+          - reversed
+        description: |-
+          * `pending` - Pending
+          * `confirmed` - Confirmed
+          * `rejected` - Rejected
+          * `reversed` - Reversed
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerPaymentList'
+          description: ''
+    post:
+      operationId: customers_payments_create
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
+  /api/v1/customers/payments/{id}/:
+    get:
+      operationId: customers_payments_retrieve
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
+    delete:
+      operationId: customers_payments_destroy
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/payments/{id}/allocate/:
+    post:
+      operationId: customers_payments_allocate_create
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      summary: Тақсими пардохт ба қистҳо
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentAllocateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentAllocateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentAllocateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
+  /api/v1/customers/payments/{id}/confirm/:
+    post:
+      operationId: customers_payments_confirm_create
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      summary: Тасдиқи пардохт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentVersionActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentVersionActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentVersionActionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
+  /api/v1/customers/payments/{id}/reject/:
+    post:
+      operationId: customers_payments_reject_create
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      summary: Рад кардани пардохт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReasonActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentReasonActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentReasonActionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
+  /api/v1/customers/payments/{id}/reverse/:
+    post:
+      operationId: customers_payments_reverse_create
+      description: Сабт, тақсим, тасдиқ, рад ва сторнои пардохти муштарӣ.
+      summary: Сторнои пардохт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReasonActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentReasonActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentReasonActionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
   /api/v1/customers/property-links/:
     get:
       operationId: customers_property_links_list
@@ -27974,6 +29374,366 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalTokenResponse'
           description: ''
+  /api/v1/portal/balance/:
+    get:
+      operationId: portal_balance_list
+      description: |-
+        ``GET /api/v1/portal/balance/`` — тавозун аз СЕРВЕР (§42).
+
+        Viewset аст, на ``APIView``, то ``CustomerScopedViewSetMixin`` ҳамон
+        дарвозаи ягона (``IsCustomerMembership`` + ҳалли профил) бошад.
+        ``queryset`` танҳо барои қарордоди ``GenericViewSet`` лозим аст ва ҳеҷ
+        гоҳ list намешавад.
+      summary: Тавозуни муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - portal-payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalBalanceList'
+          description: ''
+  /api/v1/portal/contracts/:
+    get:
+      operationId: portal_contracts_list
+      description: '``GET /api/v1/portal/contracts/`` ва ``…/{id}/``.'
+      summary: Рӯйхати шартномаҳои муштарӣ
+      parameters:
+      - in: query
+        name: contract_type
+        schema:
+          type: string
+          enum:
+          - addendum
+          - handover_agreement
+          - installment_agreement
+          - other
+          - reservation_agreement
+          - sale_contract
+        description: |-
+          * `reservation_agreement` - Reservation agreement
+          * `sale_contract` - Sale contract
+          * `installment_agreement` - Installment agreement
+          * `handover_agreement` - Handover agreement
+          * `addendum` - Addendum
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - awaiting_signature
+          - cancelled
+          - completed
+          - draft
+          - prepared
+          - sent_to_customer
+          - signed
+          - superseded
+        description: |-
+          * `draft` - Draft
+          * `prepared` - Prepared
+          * `sent_to_customer` - Sent to customer
+          * `awaiting_signature` - Awaiting signature
+          * `signed` - Signed
+          * `active` - Active
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `superseded` - Superseded
+      tags:
+      - portal-contracts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalContractListList'
+          description: ''
+  /api/v1/portal/contracts/{id}/:
+    get:
+      operationId: portal_contracts_retrieve
+      description: '``GET /api/v1/portal/contracts/`` ва ``…/{id}/``.'
+      summary: Тафсилоти шартнома
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract.
+        required: true
+      tags:
+      - portal-contracts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalContractDetail'
+          description: ''
+  /api/v1/portal/documents/:
+    get:
+      operationId: portal_documents_list
+      description: '``GET /api/v1/portal/documents/`` + ``…/{id}/download/``.'
+      summary: Рӯйхати ҳуҷҷатҳои муштарӣ
+      parameters:
+      - in: query
+        name: contract
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: document_type
+        schema:
+          type: string
+          enum:
+          - addendum
+          - certificate
+          - contract
+          - floor_plan
+          - handover_act
+          - other
+          - payment_schedule
+          - receipt
+          - technical_passport
+          - warranty
+        description: |-
+          * `contract` - Contract
+          * `addendum` - Addendum
+          * `payment_schedule` - Payment schedule
+          * `receipt` - Receipt
+          * `floor_plan` - Floor plan
+          * `handover_act` - Handover act
+          * `technical_passport` - Technical passport
+          * `certificate` - Certificate
+          * `warranty` - Warranty
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - portal-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalDocumentList'
+          description: ''
+  /api/v1/portal/documents/{id}/:
+    get:
+      operationId: portal_documents_retrieve
+      description: '``GET /api/v1/portal/documents/`` + ``…/{id}/download/``.'
+      summary: Тафсилоти ҳуҷҷат
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract document.
+        required: true
+      tags:
+      - portal-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDocument'
+          description: ''
+  /api/v1/portal/documents/{id}/download/:
+    get:
+      operationId: portal_documents_download_retrieve
+      description: |-
+        URL-и кӯтоҳмуддат — ТАНҲО пас аз санҷиши эгадорӣ.
+
+        ``get_object()`` аллакай ҳам ``for_company``, ҳам
+        ``filter(customer=profile)``, ҳам филтри намоёниро гузаштааст: ҳуҷҷати
+        муштарии дигар ё ҳуҷҷати ``internal`` то ин ҷо НАМЕРАСАД (404).
+      summary: URL-и имзошудаи боргирӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer contract document.
+        required: true
+      tags:
+      - portal-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalDocumentDownload'
+          description: ''
+  /api/v1/portal/installments/:
+    get:
+      operationId: portal_installments_list
+      description: '``GET /api/v1/portal/installments/`` — нақша + ҷадвал + ҷамъбаст.'
+      summary: Нақшаҳои қистҳои муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - completed
+          - draft
+          - restructured
+        description: |-
+          * `draft` - Draft
+          * `active` - Active
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+          * `restructured` - Restructured
+      tags:
+      - portal-installments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalInstallmentPlanList'
+          description: ''
+  /api/v1/portal/installments/{id}/:
+    get:
+      operationId: portal_installments_retrieve
+      description: '``GET /api/v1/portal/installments/`` — нақша + ҷадвал + ҷамъбаст.'
+      summary: Тафсилоти нақшаи қистҳо
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this installment plan.
+        required: true
+      tags:
+      - portal-installments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalInstallmentPlan'
+          description: ''
   /api/v1/portal/me/:
     get:
       operationId: portal_me_retrieve
@@ -28015,6 +29775,249 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalMe'
+          description: ''
+  /api/v1/portal/payment-proofs/:
+    get:
+      operationId: portal_payment_proofs_list
+      description: |-
+        ``GET/POST /api/v1/portal/payment-proofs/``.
+
+        ЯГОНА ҷои навиштани муштарӣ дар ин домен. ``PUT``/``PATCH``/``DELETE``
+        ҚАСДАН нестанд: далели фиристодашуда таърих аст ва таҳрири он маънои
+        иваз кардани ҳуҷҷатеро дошт, ки корманд аллакай дида истодааст.
+      summary: Далелҳои пардохти муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - rejected
+          - submitted
+          - under_review
+        description: |-
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+      tags:
+      - portal-payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalPaymentProofList'
+          description: ''
+    post:
+      operationId: portal_payment_proofs_create
+      description: |-
+        ``GET/POST /api/v1/portal/payment-proofs/``.
+
+        ЯГОНА ҷои навиштани муштарӣ дар ин домен. ``PUT``/``PATCH``/``DELETE``
+        ҚАСДАН нестанд: далели фиристодашуда таърих аст ва таҳрири он маънои
+        иваз кардани ҳуҷҷатеро дошт, ки корманд аллакай дида истодааст.
+      summary: Боркунии далели пардохт
+      tags:
+      - portal-payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalPaymentProofCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalPaymentProofCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalPaymentProofCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPaymentProof'
+          description: ''
+  /api/v1/portal/payment-proofs/{id}/:
+    get:
+      operationId: portal_payment_proofs_retrieve
+      description: |-
+        ``GET/POST /api/v1/portal/payment-proofs/``.
+
+        ЯГОНА ҷои навиштани муштарӣ дар ин домен. ``PUT``/``PATCH``/``DELETE``
+        ҚАСДАН нестанд: далели фиристодашуда таърих аст ва таҳрири он маънои
+        иваз кардани ҳуҷҷатеро дошт, ки корманд аллакай дида истодааст.
+      summary: Тафсилоти далели пардохт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payment proof.
+        required: true
+      tags:
+      - portal-payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPaymentProof'
+          description: ''
+  /api/v1/portal/payments/:
+    get:
+      operationId: portal_payments_list
+      description: '``GET /api/v1/portal/payments/`` + ``…/{id}/receipt/`` + ``balance/``.'
+      summary: Пардохтҳои муштарӣ
+      parameters:
+      - in: query
+        name: method
+        schema:
+          type: string
+          enum:
+          - bank_transfer
+          - card_manual
+          - cash
+          - other
+        description: |-
+          * `bank_transfer` - Bank transfer
+          * `cash` - Cash
+          * `card_manual` - Card (manual)
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - confirmed
+          - pending
+          - rejected
+          - reversed
+        description: |-
+          * `pending` - Pending
+          * `confirmed` - Confirmed
+          * `rejected` - Rejected
+          * `reversed` - Reversed
+      tags:
+      - portal-payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalPaymentList'
+          description: ''
+  /api/v1/portal/payments/{id}/:
+    get:
+      operationId: portal_payments_retrieve
+      description: '``GET /api/v1/portal/payments/`` + ``…/{id}/receipt/`` + ``balance/``.'
+      summary: Тафсилоти пардохт
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - portal-payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalPayment'
+          description: ''
+  /api/v1/portal/payments/{id}/receipt/:
+    get:
+      operationId: portal_payments_receipt_retrieve
+      description: |-
+        Расид ТАНҲО барои пардохти тасдиқшуда.
+
+        Расид ҳангоми тасдиқ ХУДКОР дода мешавад (ниг. ``confirm_payment``):
+        ин ҷо он танҳо хонда мешавад, то муштарӣ рақами ҳуҷҷатро сарф карда
+        натавонад.
+      summary: Расиди пардохт (барои чоп)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer payment.
+        required: true
+      tags:
+      - portal-payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalReceipt'
           description: ''
   /api/v1/portal/properties/:
     get:
@@ -48584,6 +50587,39 @@ components:
           minimum: 0
         code:
           $ref: '#/components/schemas/CodeEnum'
+    AdjustItemRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/InstallmentAdjustmentKindEnum'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - item
+      - kind
+      - reason
     AgentRef:
       type: object
       properties:
@@ -48659,6 +50695,19 @@ components:
       - reservations_created
       - showings_completed
       - weighted_value
+    AllocationRowRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - item
     AllowedActionItem:
       type: object
       description: Як амали иҷозатдодашуда бо талаботи он.
@@ -52161,6 +54210,19 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
+    CancelPlanRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
         expected_version:
           type: integer
           minimum: 0
@@ -56743,6 +58805,17 @@ components:
       - seo_title
       - summary
       - title
+    ContractApprovalRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/ConstructionApprovalDecisionEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - decision
     ContractMilestone:
       type: object
       properties:
@@ -56841,6 +58914,25 @@ components:
       - contract
       - due_date
       - name
+    ContractPartyRequest:
+      type: object
+      properties:
+        party_role:
+          $ref: '#/components/schemas/CustomerContractPartyRoleEnum'
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+        full_name:
+          type: string
+          default: ''
+          maxLength: 255
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - party_role
     ContractReviseRequest:
       type: object
       description: 'Revision: сабаб ва тағйири маблағ ҲАТМӢ; ``value_delta`` метавонад
@@ -56975,6 +59067,23 @@ components:
         * `service` - Service
         * `equipment_rental` - Equipment rental
         * `other` - Other
+    ContractVersionRequestRequest:
+      type: object
+      description: Версияи нав. ``changes`` танҳо майдонҳои рӯйхати сафедро мегирад.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        changes:
+          type: object
+          additionalProperties: {}
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     ContractorTransitionRequest:
       type: object
       description: |-
@@ -58162,6 +60271,263 @@ components:
       - updated_at
       - updated_by
       - user
+    CustomerContract:
+      type: object
+      description: Шартнома барои корманд — ҳамаи майдонҳо, аз ҷумла ``internal_note``.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
+        contract_number:
+          type: string
+          readOnly: true
+        external_number:
+          type: string
+          readOnly: true
+        contract_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerContractTypeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerContractStatusEnum'
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        signed_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        effective_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        version:
+          type: integer
+          readOnly: true
+        supersedes:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        internal_note:
+          type: string
+          readOnly: true
+        documents_count:
+          type: integer
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - contract_number
+      - contract_type
+      - contract_value
+      - created_at
+      - created_by
+      - currency
+      - customer
+      - documents_count
+      - effective_date
+      - external_number
+      - id
+      - internal_note
+      - project_name
+      - property
+      - row_version
+      - signed_date
+      - status
+      - supersedes
+      - unit_number
+      - updated_at
+      - updated_by
+      - version
+    CustomerContractCreateRequest:
+      type: object
+      description: Сохтани шартнома. Рақам ва ҳолат ин ҷо НЕСТАНД — сервис онҳоро
+        медиҳад.
+      properties:
+        customer:
+          type: string
+          format: uuid
+        property:
+          type: string
+          format: uuid
+        contract_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerContractTypeEnum'
+          default: sale_contract
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          default: '0.00'
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+        external_number:
+          type: string
+          default: ''
+          maxLength: 64
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        internal_note:
+          type: string
+          default: ''
+          maxLength: 4000
+      required:
+      - customer
+      - property
+    CustomerContractPartyRoleEnum:
+      enum:
+      - buyer
+      - co_buyer
+      - seller
+      - guarantor
+      - representative
+      type: string
+      description: |-
+        * `buyer` - Buyer
+        * `co_buyer` - Co-buyer
+        * `seller` - Seller
+        * `guarantor` - Guarantor
+        * `representative` - Representative
+    CustomerContractStatusEnum:
+      enum:
+      - draft
+      - prepared
+      - sent_to_customer
+      - awaiting_signature
+      - signed
+      - active
+      - completed
+      - cancelled
+      - superseded
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `prepared` - Prepared
+        * `sent_to_customer` - Sent to customer
+        * `awaiting_signature` - Awaiting signature
+        * `signed` - Signed
+        * `active` - Active
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+        * `superseded` - Superseded
+    CustomerContractTransitionRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/CustomerContractStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        signed_date:
+          type: string
+          format: date
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - to_status
+    CustomerContractTypeEnum:
+      enum:
+      - reservation_agreement
+      - sale_contract
+      - installment_agreement
+      - handover_agreement
+      - addendum
+      - other
+      type: string
+      description: |-
+        * `reservation_agreement` - Reservation agreement
+        * `sale_contract` - Sale contract
+        * `installment_agreement` - Installment agreement
+        * `handover_agreement` - Handover agreement
+        * `addendum` - Addendum
+        * `other` - Other
+    CustomerContractUpdate:
+      type: object
+      description: |-
+        PATCH — ТАНҲО дар ``draft``/``prepared`` (санҷиши viewset).
+
+        ``status``/``version``/``supersedes``/``contract_number`` ҚАСДАН нестанд:
+        ҳолат аз ``transition/`` меояд ва версия аз ``version/``.
+      properties:
+        contract_type:
+          $ref: '#/components/schemas/CustomerContractTypeEnum'
+        external_number:
+          type: string
+          maxLength: 64
+        currency:
+          type: string
+          maxLength: 3
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        internal_note:
+          type: string
     CustomerCreateRequest:
       type: object
       description: Сохтани профили портал барои контакти мавҷудаи CRM.
@@ -58180,6 +60546,187 @@ components:
           maxLength: 4000
       required:
       - contact
+    CustomerDocument:
+      type: object
+      description: |-
+        Ҳуҷҷат барои корманд.
+
+        ``file`` ҳамчун ID меравад (корманд ба ``/files/`` дастрасии худро дорад);
+        ``object_key``/``bucket`` ҳатто ин ҷо НЕСТАНД — калиди объектӣ дар ҳеҷ
+        ҷавоби API-и домен ҷой надорад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        contract:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        file:
+          type: string
+          format: uuid
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+          default: ''
+        content_type:
+          type: string
+          readOnly: true
+          default: ''
+        size:
+          type: integer
+          readOnly: true
+          default: 0
+        document_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerDocumentTypeEnum'
+          readOnly: true
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/CustomerDocumentVisibilityEnum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        issued_at:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        uploaded_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - content_type
+      - contract
+      - created_at
+      - created_by
+      - customer
+      - document_type
+      - file
+      - filename
+      - id
+      - issued_at
+      - property
+      - row_version
+      - size
+      - title
+      - updated_at
+      - updated_by
+      - uploaded_by
+      - visibility
+    CustomerDocumentCreateRequest:
+      type: object
+      properties:
+        customer:
+          type: string
+          format: uuid
+        file:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        document_type:
+          allOf:
+          - $ref: '#/components/schemas/CustomerDocumentTypeEnum'
+          default: other
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/CustomerDocumentVisibilityEnum'
+          default: internal
+        contract:
+          type: string
+          format: uuid
+          nullable: true
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        issued_at:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - customer
+      - file
+      - title
+    CustomerDocumentTypeEnum:
+      enum:
+      - contract
+      - addendum
+      - payment_schedule
+      - receipt
+      - floor_plan
+      - handover_act
+      - technical_passport
+      - certificate
+      - warranty
+      - other
+      type: string
+      description: |-
+        * `contract` - Contract
+        * `addendum` - Addendum
+        * `payment_schedule` - Payment schedule
+        * `receipt` - Receipt
+        * `floor_plan` - Floor plan
+        * `handover_act` - Handover act
+        * `technical_passport` - Technical passport
+        * `certificate` - Certificate
+        * `warranty` - Warranty
+        * `other` - Other
+    CustomerDocumentVisibilityEnum:
+      enum:
+      - internal
+      - customer_visible
+      - customer_required
+      type: string
+      description: |-
+        * `internal` - Internal
+        * `customer_visible` - Customer visible
+        * `customer_required` - Customer required
     CustomerInvitationChannelEnum:
       enum:
       - email
@@ -58230,6 +60777,228 @@ components:
       - channel
       - expires_at
       - invitation_id
+    CustomerPayment:
+      type: object
+      description: Пардохт барои корманд; ``reference`` мувофиқи ``pii_visible``.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        contract:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        plan:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        payment_number:
+          type: string
+          readOnly: true
+        payment_date:
+          type: string
+          format: date
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        method:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPaymentMethodEnum'
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPaymentStatusEnum'
+          readOnly: true
+        reversed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reject_reason:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        confirmed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        allocation_total:
+          type: number
+          format: double
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - allocation_total
+      - amount
+      - archived_at
+      - confirmed_at
+      - confirmed_by
+      - contract
+      - created_at
+      - created_by
+      - currency
+      - customer
+      - id
+      - method
+      - notes
+      - payment_date
+      - payment_number
+      - plan
+      - property
+      - reference
+      - reject_reason
+      - reversed_by
+      - row_version
+      - status
+      - updated_at
+      - updated_by
+    CustomerPaymentAllocateRequest:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationRowRequest'
+        auto_allocate:
+          type: boolean
+          default: false
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+    CustomerPaymentCreateRequest:
+      type: object
+      description: Сабти пардохт. Ҳолат ҳамеша ``pending`` — вуруди он қабул намешавад.
+      properties:
+        customer:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        payment_date:
+          type: string
+          format: date
+          nullable: true
+        method:
+          allOf:
+          - $ref: '#/components/schemas/CustomerPaymentMethodEnum'
+          default: bank_transfer
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+        reference:
+          type: string
+          default: ''
+          maxLength: 128
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        contract:
+          type: string
+          format: uuid
+          nullable: true
+        plan:
+          type: string
+          format: uuid
+          nullable: true
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationRowRequest'
+        auto_allocate:
+          type: boolean
+          default: false
+        notes:
+          type: string
+          default: ''
+          maxLength: 4000
+      required:
+      - amount
+      - customer
+    CustomerPaymentMethodEnum:
+      enum:
+      - bank_transfer
+      - cash
+      - card_manual
+      - other
+      type: string
+      description: |-
+        * `bank_transfer` - Bank transfer
+        * `cash` - Cash
+        * `card_manual` - Card (manual)
+        * `other` - Other
+    CustomerPaymentStatusEnum:
+      enum:
+      - pending
+      - confirmed
+      - rejected
+      - reversed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `confirmed` - Confirmed
+        * `rejected` - Rejected
+        * `reversed` - Reversed
     CustomerPortalStatusEnum:
       enum:
       - invited
@@ -60737,6 +63506,17 @@ components:
       - subject
       - transmittal_number
       - updated_at
+    DocumentVisibilityRequest:
+      type: object
+      properties:
+        visibility:
+          $ref: '#/components/schemas/CustomerDocumentVisibilityEnum'
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - visibility
     DomainTypeEnum:
       enum:
       - subdomain
@@ -63956,6 +66736,28 @@ components:
         * `male` - Male
         * `female` - Female
         * `unspecified` - Unspecified
+    GenerateScheduleRequest:
+      type: object
+      properties:
+        count:
+          type: integer
+          maximum: 600
+          minimum: 1
+        first_due_date:
+          type: string
+          format: date
+        frequency:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/InstallmentFrequencyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - count
+      - expected_version
+      - first_due_date
     GoodsReceipt:
       type: object
       description: 'Асоси serializer-ҳои хониш: ҳамаи FK-ҳо сатр мешаванд.'
@@ -65239,6 +68041,312 @@ components:
         * `concrete` - Concrete
         * `handover` - Handover
         * `custom` - Custom
+    InstallmentAdjustmentKindEnum:
+      enum:
+      - due_date_shift
+      - amount_change
+      - fee_waiver
+      - discount
+      - write_off
+      - other
+      type: string
+      description: |-
+        * `due_date_shift` - Due date shift
+        * `amount_change` - Amount change
+        * `fee_waiver` - Fee waiver
+        * `discount` - Discount
+        * `write_off` - Write off
+        * `other` - Other
+    InstallmentFrequencyEnum:
+      enum:
+      - monthly
+      - quarterly
+      - custom
+      type: string
+      description: |-
+        * `monthly` - Monthly
+        * `quarterly` - Quarterly
+        * `custom` - Custom
+    InstallmentItemStatusEnum:
+      enum:
+      - upcoming
+      - due
+      - partially_paid
+      - paid
+      - overdue
+      - cancelled
+      type: string
+      description: |-
+        * `upcoming` - Upcoming
+        * `due` - Due
+        * `partially_paid` - Partially paid
+        * `paid` - Paid
+        * `overdue` - Overdue
+        * `cancelled` - Cancelled
+    InstallmentPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        contract:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        plan_number:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        down_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        financed_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        end_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        frequency:
+          allOf:
+          - $ref: '#/components/schemas/InstallmentFrequencyEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/InstallmentPlanStatusEnum'
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        supersedes:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        items_count:
+          type: integer
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - contract
+      - created_at
+      - created_by
+      - currency
+      - customer
+      - down_payment
+      - end_date
+      - financed_amount
+      - frequency
+      - id
+      - items_count
+      - note
+      - plan_number
+      - property
+      - row_version
+      - start_date
+      - status
+      - supersedes
+      - total_amount
+      - unit_number
+      - updated_at
+      - updated_by
+      - version
+    InstallmentPlanCreateRequest:
+      type: object
+      description: '``financed_amount`` ин ҷо НЕСТ — онро танҳо сервис мебарорад (§33).'
+      properties:
+        customer:
+          type: string
+          format: uuid
+        property:
+          type: string
+          format: uuid
+        contract:
+          type: string
+          format: uuid
+          nullable: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        down_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          default: '0.00'
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+        frequency:
+          allOf:
+          - $ref: '#/components/schemas/InstallmentFrequencyEnum'
+          default: monthly
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 4000
+      required:
+      - customer
+      - property
+      - total_amount
+    InstallmentPlanStatusEnum:
+      enum:
+      - draft
+      - active
+      - completed
+      - cancelled
+      - restructured
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `active` - Active
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+        * `restructured` - Restructured
+    InstallmentScheduleItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan:
+          type: string
+          format: uuid
+          readOnly: true
+        sequence:
+          type: integer
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        principal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/InstallmentItemStatusEnum'
+          readOnly: true
+        paid_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        outstanding_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - amount
+      - archived_at
+      - created_at
+      - due_date
+      - fee
+      - id
+      - outstanding_amount
+      - paid_amount
+      - plan
+      - principal
+      - row_version
+      - sequence
+      - status
+      - updated_at
     InterestLevelEnum:
       enum:
       - viewed
@@ -70986,6 +74094,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CostTransfer'
+    PaginatedCustomerContractList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerContract'
+    PaginatedCustomerDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerDocument'
     PaginatedCustomerList:
       type: object
       required:
@@ -71009,6 +74163,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Customer'
+    PaginatedCustomerPaymentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerPayment'
     PaginatedCustomerPropertyList:
       type: object
       required:
@@ -71791,6 +74968,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InspectionTemplate'
+    PaginatedInstallmentPlanList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstallmentPlan'
+    PaginatedInstallmentScheduleItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstallmentScheduleItem'
     PaginatedLandingFeaturedOptionsList:
       type: object
       required:
@@ -72389,6 +75612,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentAllocation'
+    PaginatedPaymentProofList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentProof'
     PaginatedPaymentRecordList:
       type: object
       required:
@@ -72412,6 +75658,144 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PaymentRecord'
+    PaginatedPortalBalanceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalBalance'
+    PaginatedPortalContractListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalContractList'
+    PaginatedPortalDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDocument'
+    PaginatedPortalInstallmentPlanList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalInstallmentPlan'
+    PaginatedPortalPaymentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalPayment'
+    PaginatedPortalPaymentProofList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalPaymentProof'
     PaginatedPortalPropertyListList:
       type: object
       required:
@@ -75447,6 +78831,33 @@ components:
         display_order:
           type: integer
           minimum: 0
+    PatchedCustomerContractUpdateRequest:
+      type: object
+      description: |-
+        PATCH — ТАНҲО дар ``draft``/``prepared`` (санҷиши viewset).
+
+        ``status``/``version``/``supersedes``/``contract_number`` ҚАСДАН нестанд:
+        ҳолат аз ``transition/`` меояд ва версия аз ``version/``.
+      properties:
+        contract_type:
+          $ref: '#/components/schemas/CustomerContractTypeEnum'
+        external_number:
+          type: string
+          maxLength: 64
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        internal_note:
+          type: string
     PatchedCustomerUpdateRequest:
       type: object
       description: |-
@@ -78520,6 +81931,160 @@ components:
         * `cash` - Cash
         * `card` - Card
         * `other` - Other
+    PaymentProof:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        payment:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        file:
+          type: string
+          format: uuid
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+          default: ''
+        amount_claimed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        paid_at_claimed:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentProofStatusEnum'
+          readOnly: true
+        review_note:
+          type: string
+          readOnly: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_payment:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        updated_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - amount_claimed
+      - archived_at
+      - created_at
+      - created_by
+      - created_payment
+      - customer
+      - file
+      - filename
+      - id
+      - paid_at_claimed
+      - payment
+      - property
+      - review_note
+      - reviewed_at
+      - reviewed_by
+      - row_version
+      - status
+      - updated_at
+      - updated_by
+    PaymentProofReviewRequest:
+      type: object
+      description: Баррасии далел. Тасдиқи МОЛИЯВӢ ин ҷо НЕСТ — ниг. ``review_proof``.
+      properties:
+        decision:
+          $ref: '#/components/schemas/PaymentProofStatusEnum'
+        review_note:
+          type: string
+          default: ''
+          maxLength: 500
+        create_payment:
+          type: boolean
+          default: false
+        payment:
+          type: string
+          format: uuid
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - decision
+      - expected_version
+    PaymentProofStatusEnum:
+      enum:
+      - submitted
+      - under_review
+      - accepted
+      - rejected
+      type: string
+      description: |-
+        * `submitted` - Submitted
+        * `under_review` - Under review
+        * `accepted` - Accepted
+        * `rejected` - Rejected
+    PaymentReasonActionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - reason
     PaymentRecord:
       type: object
       description: Намоиши пардохт — реквизит ва шарҳ маскшуда (ниг. docstring-и модул).
@@ -78718,6 +82283,14 @@ components:
           default: ''
       required:
       - expected_version
+    PaymentVersionActionRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     Permission:
       type: object
       properties:
@@ -78801,6 +82374,14 @@ components:
       - code
       - id
       - name
+    PlanVersionActionRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
     PortalActivateRequest:
       type: object
       description: Фаъолсозӣ бо токени даъватнома.
@@ -78826,6 +82407,50 @@ components:
       required:
       - password
       - token
+    PortalBalance:
+      type: object
+      description: Тавозуни муштарӣ — ҳамаи ададҳо аз сервер (§42).
+      properties:
+        currency:
+          type: string
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        down_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        outstanding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        overdue:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        next_due_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - contract_value
+      - currency
+      - down_payment
+      - next_due_amount
+      - next_due_date
+      - outstanding
+      - overdue
+      - paid
     PortalBuildingRef:
       type: object
       properties:
@@ -78841,6 +82466,177 @@ components:
       - address
       - id
       - name
+    PortalContractDetail:
+      type: object
+      description: Тафсилоти шартнома + тарафҳо + ҳуҷҷатҳои НАМОЁН.
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_number:
+          type: string
+        external_number:
+          type: string
+        contract_type:
+          type: string
+        status:
+          type: string
+        currency:
+          type: string
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        signed_date:
+          type: string
+          format: date
+          nullable: true
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        version:
+          type: integer
+        unit_number:
+          type: string
+        project_name:
+          type: string
+        parties:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalContractParty'
+        documents_count:
+          type: integer
+      required:
+      - contract_number
+      - contract_type
+      - contract_value
+      - currency
+      - documents_count
+      - effective_date
+      - external_number
+      - id
+      - parties
+      - project_name
+      - signed_date
+      - status
+      - unit_number
+      - version
+    PortalContractList:
+      type: object
+      description: Сатри рӯйхати «шартномаҳои ман».
+      properties:
+        id:
+          type: string
+          format: uuid
+        contract_number:
+          type: string
+        external_number:
+          type: string
+        contract_type:
+          type: string
+        status:
+          type: string
+        currency:
+          type: string
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        signed_date:
+          type: string
+          format: date
+          nullable: true
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        version:
+          type: integer
+        unit_number:
+          type: string
+        project_name:
+          type: string
+      required:
+      - contract_number
+      - contract_type
+      - contract_value
+      - currency
+      - effective_date
+      - external_number
+      - id
+      - project_name
+      - signed_date
+      - status
+      - unit_number
+      - version
+    PortalContractParty:
+      type: object
+      description: |-
+        Тарафи шартнома.
+
+        Ном танҳо барои ҲАМОН ҳуҷҷате нишон дода мешавад, ки муштарӣ худаш имзо
+        гузоштааст ва нусхаи коғазии он дар дасти ӯст — ин ошкоркунии нав нест.
+        Телефон, email ва ҳар маълумоти дигари тараф ин ҷо НЕСТ.
+      properties:
+        party_role:
+          type: string
+        name:
+          type: string
+      required:
+      - name
+      - party_role
+    PortalDocument:
+      type: object
+      description: Ҳуҷҷати намоён. ``file_id``/``object_key`` ҚАСДАН НЕСТАНД.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        document_type:
+          type: string
+        visibility:
+          type: string
+        issued_at:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        content_type:
+          type: string
+        size:
+          type: integer
+      required:
+      - content_type
+      - created_at
+      - document_type
+      - id
+      - issued_at
+      - size
+      - title
+      - visibility
+    PortalDocumentDownload:
+      type: object
+      description: |-
+        URL-и имзошуда ва мӯҳлати он.
+
+        URL кӯтоҳмуддат аст (``FILE_SIGNED_URL_TTL``) ва дар ҳеҷ log сабт
+        намешавад — ниг. ``services_contract.document_download_url``.
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: integer
+        filename:
+          type: string
+      required:
+      - expires_in
+      - filename
+      - url
     PortalFloorRef:
       type: object
       description: |-
@@ -78864,6 +82660,56 @@ components:
       - id
       - name
       - number
+    PortalInstallmentPlan:
+      type: object
+      description: |-
+        Нақша + ҷадвал + ҷамъбаст дар ЯК ҷавоб.
+
+        Се дархости алоҳида (нақша, ҷадвал, ҷамъбаст) маънои онро дошт, ки
+        саҳифаи муштарӣ се лаҳзаи гуногуни базаро мебинад ва ҷамъ бо ҷадвал
+        мувофиқ намеомад.
+      properties:
+        id:
+          type: string
+          format: uuid
+        plan_number:
+          type: string
+        status:
+          type: string
+        frequency:
+          type: string
+        version:
+          type: integer
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        unit_number:
+          type: string
+        project_name:
+          type: string
+        summary:
+          $ref: '#/components/schemas/PortalPlanSummary'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalScheduleItem'
+      required:
+      - end_date
+      - frequency
+      - id
+      - items
+      - plan_number
+      - project_name
+      - start_date
+      - status
+      - summary
+      - unit_number
+      - version
     PortalLoginRequest:
       type: object
       description: 'Вуруди муштарӣ: email ё телефон + парол.'
@@ -78918,6 +82764,160 @@ components:
       - portal_status
       - preferred_language
       - properties_count
+    PortalPayment:
+      type: object
+      description: Пардохт барои муштарӣ. ``reference`` ва ``notes`` ҚАСДАН НЕСТАНД.
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_number:
+          type: string
+        payment_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        method:
+          type: string
+        status:
+          type: string
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        has_receipt:
+          type: boolean
+      required:
+      - amount
+      - confirmed_at
+      - currency
+      - has_receipt
+      - id
+      - method
+      - payment_date
+      - payment_number
+      - status
+    PortalPaymentProof:
+      type: object
+      description: Далели пардохт дар кабинети муштарӣ.
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount_claimed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        paid_at_claimed:
+          type: string
+          format: date
+        status:
+          type: string
+        review_note:
+          type: string
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - amount_claimed
+      - created_at
+      - id
+      - paid_at_claimed
+      - review_note
+      - reviewed_at
+      - status
+    PortalPaymentProofCreateRequest:
+      type: object
+      description: |-
+        Боркунии далел.
+
+        ``status`` ва ``review_note`` ин ҷо НЕСТАНД: муштарӣ ҳолати баррасиро
+        таъин карда наметавонад — вагарна ҳар скриншот «қабулшуда» мешуд.
+      properties:
+        file:
+          type: string
+          format: uuid
+        amount_claimed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        paid_at_claimed:
+          type: string
+          format: date
+        property:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - amount_claimed
+      - file
+      - paid_at_claimed
+    PortalPlanSummary:
+      type: object
+      description: Ҷамъбасти нақша — пурра аз сервер.
+      properties:
+        currency:
+          type: string
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        down_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        financed_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        scheduled_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        paid_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        outstanding_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        overdue_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        items_count:
+          type: integer
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        next_due_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - currency
+      - down_payment
+      - financed_amount
+      - items_count
+      - next_due_amount
+      - next_due_date
+      - outstanding_amount
+      - overdue_amount
+      - paid_amount
+      - scheduled_amount
+      - total_amount
     PortalPreference:
       type: object
       description: Танзимоти огоҳинома — ягона бахши таҳриршавандаи профил.
@@ -79060,6 +83060,81 @@ components:
       - status
       - total_area
       - unit_number
+    PortalReceipt:
+      type: object
+      description: Расид барои чоп. ``is_fiscal`` ҲАМЕША ``false`` аст — ниг. сервис.
+      properties:
+        receipt_number:
+          type: string
+        issued_at:
+          type: string
+        payment_number:
+          type: string
+        payment_date:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+        method:
+          type: string
+        customer_number:
+          type: string
+        property:
+          type: string
+        allocations:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        is_fiscal:
+          type: boolean
+      required:
+      - allocations
+      - amount
+      - currency
+      - customer_number
+      - is_fiscal
+      - issued_at
+      - method
+      - payment_date
+      - payment_number
+      - property
+      - receipt_number
+    PortalScheduleItem:
+      type: object
+      description: Сатри ҷадвал. ``outstanding_amount`` ҳосилшаванда аст, на майдон.
+      properties:
+        id:
+          type: string
+          format: uuid
+        sequence:
+          type: integer
+        due_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        paid_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        outstanding_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        status:
+          type: string
+      required:
+      - amount
+      - due_date
+      - id
+      - outstanding_amount
+      - paid_amount
+      - sequence
+      - status
     PortalTokenResponse:
       type: object
       description: Ҷавоби вуруд/навсозӣ. ``refresh`` дар cookie меравад, на ин ҷо.
@@ -87683,6 +91758,28 @@ components:
           type: integer
       required:
       - expected_version
+    RestructureRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleRowRequest'
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - items
+      - reason
     ResultEnum:
       enum:
       - pass
@@ -88546,6 +92643,31 @@ components:
       - on_time_rate
       - planned
       - total
+    ScheduleRowRequest:
+      type: object
+      description: Сатри ҷадвали ДАСТӢ (§35) — ҳамон санҷиши баробарӣ ба он тааллуқ
+        дорад.
+      properties:
+        due_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        principal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - amount
+      - due_date
     ScheduleStatusChangeRequest:
       type: object
       description: '`expected_version`-и ҳатмӣ барои ҳар mutation-и муҳим.'
@@ -88650,6 +92772,19 @@ components:
       required:
       - id
       - name
+    SetScheduleRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleRowRequest'
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - items
     SeverityLevelEnum:
       enum:
       - low

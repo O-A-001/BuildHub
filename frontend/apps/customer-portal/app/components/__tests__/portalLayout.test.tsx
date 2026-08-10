@@ -18,7 +18,9 @@ const t = (key: string): string => translate("tg", key);
 /** Ҳамаи бахшҳои меню бо тартиби қарордод. */
 const NAV = [
   ["/dashboard", "customerPortal.nav.dashboard"],
-  ["/units", "customerPortal.nav.units"],
+  // Роҳ `properties` аст (ҳамон номи router-и backend), матн — «Квартираҳои
+  // ман»: истилоҳи дохилӣ дар роҳ мемонад, дар экран не.
+  ["/properties", "customerPortal.nav.units"],
   ["/contracts", "customerPortal.nav.contracts"],
   ["/payments", "customerPortal.nav.payments"],
   ["/progress", "customerPortal.nav.progress"],
