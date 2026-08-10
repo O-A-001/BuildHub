@@ -97,6 +97,28 @@ export const insights: FinanceNamespace = {
       "Боркашӣ иҷозати ҷудои «finance.export»-ро талаб мекунад — «finance.view» кофӣ НЕСТ.",
     "finance.reports.auditHint": "Ҳар боркашӣ дар журнали аудит сабт мешавад.",
     "finance.reports.filtersHint": "Ҳамон филтрҳои таҳлил татбиқ мешаванд.",
+
+    // --- хроми саҳифаҳои insights ---
+    // ЭЗОҲ: ин калидҳо префикси `finance.insights.` доранд, то бо калидҳои
+    // ҚАБАТИ МУШТАРАКи молия (namespace-и `common`) бархӯрд накунанд —
+    // `mergeFinanceNamespaces` калиди такрориро `Error` мепартояд.
+    "finance.insights.requestId": "Рамзи дархост",
+    "finance.insights.requiredPermission": "Иҷозати лозимӣ",
+    "finance.insights.reportHint":
+      "Ҳангоми муроҷиат ба маъмур ҳамин рамзи дархостро нишон диҳед.",
+    "finance.insights.reload": "Маълумотро нав кардан",
+    "finance.insights.unsavedChanges": "Тағйироти нигоҳ надошта гум мешаванд.",
+    "finance.insights.stayOnPage": "Дар саҳифа мемонам",
+    "finance.insights.leaveWithoutSaving": "Бе нигоҳдорӣ нав кардан",
+    "finance.insights.submitInProgress": "Дархост фиристода шуд, интизор шавед…",
+    "finance.insights.activeFilters": "Филтрҳои фаъол",
+    "finance.insights.breadcrumbs": "Роҳи паймудашуда",
+    "finance.insights.projectCount": "Шумораи лоиҳаҳо",
+    "finance.insights.vacNegative": "VAC манфӣ — аз буҷет мегузарем.",
+    "finance.insights.allocationPreview":
+      "Пешнамоиши сатр; манбаи ҳақиқӣ пас аз нигоҳдорӣ ҷавоби сервер аст.",
+    "finance.insights.basisSwitchHint":
+      "Ҳар дафъа ЯК ченак нишон дода мешавад — се ченак ҳеҷ гоҳ ҷамъ намешаванд.",
   },
 
   ru: {
@@ -189,6 +211,23 @@ export const insights: FinanceNamespace = {
       "Выгрузка требует отдельного права «finance.export» — «finance.view» НЕ достаточно.",
     "finance.reports.auditHint": "Каждая выгрузка пишется в журнал аудита.",
     "finance.reports.filtersHint": "Применяются те же фильтры, что и в аналитике.",
+
+    "finance.insights.requestId": "Код запроса",
+    "finance.insights.requiredPermission": "Требуемое право",
+    "finance.insights.reportHint": "При обращении к администратору укажите этот код запроса.",
+    "finance.insights.reload": "Обновить данные",
+    "finance.insights.unsavedChanges": "Несохранённые изменения будут потеряны.",
+    "finance.insights.stayOnPage": "Остаться на странице",
+    "finance.insights.leaveWithoutSaving": "Обновить без сохранения",
+    "finance.insights.submitInProgress": "Запрос отправлен, подождите…",
+    "finance.insights.activeFilters": "Активные фильтры",
+    "finance.insights.breadcrumbs": "Навигационная цепочка",
+    "finance.insights.projectCount": "Количество проектов",
+    "finance.insights.vacNegative": "VAC отрицательный — выходим за бюджет.",
+    "finance.insights.allocationPreview":
+      "Предварительный расчёт строки; источник истины — ответ сервера после сохранения.",
+    "finance.insights.basisSwitchHint":
+      "За раз показывается ОДИН показатель — три показателя никогда не складываются.",
   },
 
   en: {
@@ -279,5 +318,22 @@ export const insights: FinanceNamespace = {
       "Downloading needs the separate finance.export permission — finance.view is NOT enough.",
     "finance.reports.auditHint": "Every download is written to the audit log.",
     "finance.reports.filtersHint": "The same filters as analytics are applied.",
+
+    "finance.insights.requestId": "Request id",
+    "finance.insights.requiredPermission": "Required permission",
+    "finance.insights.reportHint": "Quote this request id when you contact an administrator.",
+    "finance.insights.reload": "Reload data",
+    "finance.insights.unsavedChanges": "Unsaved changes will be lost.",
+    "finance.insights.stayOnPage": "Stay on the page",
+    "finance.insights.leaveWithoutSaving": "Reload without saving",
+    "finance.insights.submitInProgress": "Request sent, please wait…",
+    "finance.insights.activeFilters": "Active filters",
+    "finance.insights.breadcrumbs": "Breadcrumbs",
+    "finance.insights.projectCount": "Projects",
+    "finance.insights.vacNegative": "VAC is negative — the budget will be exceeded.",
+    "finance.insights.allocationPreview":
+      "Row preview; the source of truth is the server response after saving.",
+    "finance.insights.basisSwitchHint":
+      "One measure at a time — the three measures are never added together.",
   },
 };

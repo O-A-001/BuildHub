@@ -71,6 +71,11 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       label: t("equipment.common.moduleTitle"),
       visible: hasPermission("warehouse.view"),
     },
+    {
+      href: "/finance",
+      label: t("finance.common.moduleName"),
+      visible: hasPermission("finance.view"),
+    },
     { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
     { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },
     { href: "/audit", label: t("nav.audit"), visible: hasPermission("audit.view") },

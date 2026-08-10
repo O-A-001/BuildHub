@@ -44,6 +44,10 @@ export const foundation: FinanceNamespace = {
     "finance.costCodes.moveHint": "Ҳамаи наслон низ кӯчонида мешаванд.",
     "finance.costCodes.archiveHint": "Ҳазфи ҷисмонӣ нест — код бойгонӣ мешавад.",
     "finance.costCodes.archived": "Бойгонишуда",
+    "finance.costCodes.children": "Зеркодҳо",
+    "finance.costCodes.newChild": "Зеркоди нав",
+    "finance.costCodes.moveToRoot": "Ба реша кӯчонидан",
+    "finance.costCodes.restoreHint": "Код аз бойгонӣ бармегардад ва боз интихобшаванда мешавад.",
 
     // --- марказҳои хароҷот ---
     "finance.costCenters.title": "Марказҳои хароҷот",
@@ -72,6 +76,7 @@ export const foundation: FinanceNamespace = {
     "finance.periods.closeHint": "Бастани корӣ — бо «Аз нав кушодан» бармегардад.",
     "finance.periods.lockHint": "Қулфи НИҲОӢ: бозгашт нест, ислоҳ танҳо дар давраи оянда.",
     "finance.periods.noEditHint": "Сол ва моҳ шахсияти давраанд ва таҳрир намешаванд.",
+    "finance.periods.reopenHint": "Танҳо давраи басташуда аз нав кушода мешавад — қулфшуда не.",
   },
 
   ru: {
@@ -111,6 +116,10 @@ export const foundation: FinanceNamespace = {
     "finance.costCodes.moveHint": "Все потомки перемещаются вместе с кодом.",
     "finance.costCodes.archiveHint": "Физического удаления нет — код уходит в архив.",
     "finance.costCodes.archived": "В архиве",
+    "finance.costCodes.children": "Подкоды",
+    "finance.costCodes.newChild": "Новый подкод",
+    "finance.costCodes.moveToRoot": "Переместить в корень",
+    "finance.costCodes.restoreHint": "Код вернётся из архива и снова станет доступен для выбора.",
 
     "finance.costCenters.title": "Центры затрат",
     "finance.costCenters.subtitle": "«Где» затраты: проект, здание, этаж, узел, склад, отдел",
@@ -138,6 +147,7 @@ export const foundation: FinanceNamespace = {
     "finance.periods.lockHint":
       "ОКОНЧАТЕЛЬНАЯ блокировка: возврата нет, исправление — в следующем периоде.",
     "finance.periods.noEditHint": "Год и месяц — идентичность периода и не редактируются.",
+    "finance.periods.reopenHint": "Заново открывается только закрытый период — заблокированный нет.",
   },
 
   en: {
@@ -177,6 +187,10 @@ export const foundation: FinanceNamespace = {
     "finance.costCodes.moveHint": "All descendants move together with the code.",
     "finance.costCodes.archiveHint": "There is no hard delete — the code is archived.",
     "finance.costCodes.archived": "Archived",
+    "finance.costCodes.children": "Subcodes",
+    "finance.costCodes.newChild": "New subcode",
+    "finance.costCodes.moveToRoot": "Move to root",
+    "finance.costCodes.restoreHint": "The code leaves the archive and becomes selectable again.",
 
     "finance.costCenters.title": "Cost centers",
     "finance.costCenters.subtitle": "The where of cost: project, building, floor, node, warehouse",
@@ -204,5 +218,6 @@ export const foundation: FinanceNamespace = {
     "finance.periods.lockHint":
       "FINAL lock: no way back, corrections go into the next period only.",
     "finance.periods.noEditHint": "Year and month are the period identity and cannot be edited.",
+    "finance.periods.reopenHint": "Only a closed period reopens — a locked one never does.",
   },
 };

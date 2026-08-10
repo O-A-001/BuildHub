@@ -80,6 +80,20 @@ export const contracts: FinanceNamespace = {
     "finance.commitments.releaseTitle": "Озод кардани ӯҳдадорӣ",
     "finance.commitments.readOnlyHint":
       "Сатр танҳо аз манбаи худ сохта мешавад — навишти мустақим вуҷуд надорад.",
+    "finance.commitments.sourceDocument": "Ҳуҷҷати манбаъ",
+    "finance.commitments.releaseAmount": "Маблағи озодшаванда",
+    "finance.commitments.releaseHint":
+      "Озодкунӣ маблағро аз ledger мебарорад — сатри ҳуҷҷат тағйир намеёбад.",
+
+    // --- бахшҳои саҳифаи тафсилот ---
+    "finance.contracts.timelineTitle": "Таърихи ҳуҷҷат",
+    "finance.contracts.invoicesTitle": "Ҳисобномаҳои шартнома",
+    "finance.contracts.commitmentTitle": "Ӯҳдадории шартнома",
+    "finance.contracts.commitmentPending":
+      "Ӯҳдадорӣ ҳанӯз нест — он маҳз дар лаҳзаи тасдиқ таваллуд мешавад.",
+    "finance.contracts.counterpartyName": "Номи тарафи муқобил",
+    "finance.contracts.createHint":
+      "Сатрҳоро ҳозир ҳам илова кардан мумкин аст; маблағи ҳар сатрро сервер ҳисоб мекунад.",
   },
 
   ru: {
@@ -157,6 +171,19 @@ export const contracts: FinanceNamespace = {
     "finance.commitments.releaseTitle": "Освобождение обязательства",
     "finance.commitments.readOnlyHint":
       "Строка создаётся только из своего источника — прямой записи нет.",
+    "finance.commitments.sourceDocument": "Документ-источник",
+    "finance.commitments.releaseAmount": "Сумма к освобождению",
+    "finance.commitments.releaseHint":
+      "Освобождение убирает сумму из реестра — сам документ при этом не меняется.",
+
+    "finance.contracts.timelineTitle": "История документа",
+    "finance.contracts.invoicesTitle": "Счета по договору",
+    "finance.contracts.commitmentTitle": "Обязательство по договору",
+    "finance.contracts.commitmentPending":
+      "Обязательства ещё нет — оно рождается в момент утверждения.",
+    "finance.contracts.counterpartyName": "Имя контрагента",
+    "finance.contracts.createHint":
+      "Строки можно добавить сразу; сумму каждой строки считает сервер.",
   },
 
   en: {
@@ -234,5 +261,18 @@ export const contracts: FinanceNamespace = {
     "finance.commitments.releaseTitle": "Release commitment",
     "finance.commitments.readOnlyHint":
       "A row is only created from its source — there is no direct write.",
+    "finance.commitments.sourceDocument": "Source document",
+    "finance.commitments.releaseAmount": "Amount to release",
+    "finance.commitments.releaseHint":
+      "Releasing removes the amount from the ledger; the source document itself does not change.",
+
+    "finance.contracts.timelineTitle": "Document history",
+    "finance.contracts.invoicesTitle": "Contract invoices",
+    "finance.contracts.commitmentTitle": "Contract commitment",
+    "finance.contracts.commitmentPending":
+      "There is no commitment yet — it is born the moment the contract is approved.",
+    "finance.contracts.counterpartyName": "Counterparty name",
+    "finance.contracts.createHint":
+      "Lines can be added right away; the server computes every line amount.",
   },
 };

@@ -264,6 +264,11 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
     "finance.analytics.",
     "finance.alerts.",
     "finance.reports.",
+    // Хроми саҳифаҳои insights (рамзи дархост, диалоги ихтилофи версия ва ғ.).
+    // Префикси ҶУДО қасдан аст: ҳамин калидҳо дар қабати муштараки молия низ
+    // лозим мешаванд, вале то он даме, ки namespace-и `common` онҳоро эълон
+    // накунад, ду таъриф ба хатои «калиди такрорӣ» меовард.
+    "finance.insights.",
   ],
 };
 

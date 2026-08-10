@@ -32,6 +32,7 @@ export const common: FinanceNamespace = {
     "finance.common.nav.changeOrders": "Фармоишҳои тағйирот",
     "finance.common.nav.analytics": "Таҳлил",
     "finance.common.nav.reports": "Ҳисоботҳо",
+    "finance.common.nav.projects": "Лоиҳаҳо",
 
     // --- амалҳо ---
     "finance.common.action.create": "Сохтан",
@@ -100,6 +101,8 @@ export const common: FinanceNamespace = {
     "finance.common.field.supplier": "Таъминкунанда",
     "finance.common.field.counterparty": "Тарафи муқобил",
     "finance.common.field.file": "Файл",
+    "finance.common.field.code": "Рамз",
+    "finance.common.field.actions": "Амалҳо",
 
     // --- ҳолатҳои саҳифа ---
     "finance.common.loading": "Бор шуда истодааст…",
@@ -119,6 +122,45 @@ export const common: FinanceNamespace = {
     "finance.common.serverCalculated": "Ин рақамро сервер ҳисоб мекунад.",
     "finance.common.generatedAt": "Лаҳзаи ҳисоб",
     "finance.common.cachedResult": "Рақамҳо аз кэш — метавонанд каме кӯҳна бошанд.",
+
+    // --- хроми саҳифа (сарлавҳа, филтр, ҷадвал, диалог) ---
+    "finance.common.breadcrumbs": "Роҳи навигатсия",
+    "finance.common.back": "Бозгашт",
+    "finance.common.filters": "Филтрҳо",
+    "finance.common.activeFilters": "Филтрҳои фаъол",
+    "finance.common.clearFilters": "Тоза кардани филтрҳо",
+    "finance.common.search": "Ҷустуҷӯ",
+    "finance.common.searchPlaceholder": "Рақам ё ном…",
+    "finance.common.all": "Ҳама",
+    "finance.common.retry": "Такрор",
+    "finance.common.required": "ҳатмӣ",
+    "finance.common.unknown": "Номаълум",
+    "finance.common.notSet": "Муайян нашуд",
+    "finance.common.noResults": "Натиҷа нест",
+    "finance.common.noResultsHint": "Филтрро сабуктар кунед ё матни ҷустуҷӯро тағйир диҳед.",
+    "finance.common.notFoundHint": "Шояд ҳуҷҷат ҳазф шудааст ё истинод нодуруст аст.",
+    "finance.common.page": "Саҳифа",
+    "finance.common.showing": "Нишон дода мешавад",
+    "finance.common.of": "аз",
+    "finance.common.previous": "Қаблӣ",
+    "finance.common.next": "Баъдӣ",
+    "finance.common.confirm": "Тасдиқ кардан",
+    "finance.common.cancel": "Бекор",
+    "finance.common.reload": "Аз нав бор кардан",
+    "finance.common.stayOnPage": "Дар саҳифа мондан",
+    "finance.common.leaveWithoutSaving": "Бе нигоҳдорӣ нав кардан",
+    "finance.common.unsavedChanges": "Тағйироти нигоҳ надошта ҳаст.",
+    "finance.common.submitInProgress": "Дархост фиристода шуд…",
+    "finance.common.conflictTitle": "Ихтилофи версия",
+    "finance.common.requestId": "Рамзи дархост",
+    "finance.common.requiredPermission": "Иҷозати лозимӣ",
+    "finance.common.reportHint": "Ҳангоми муроҷиат ин рамзро нишон диҳед.",
+    "finance.common.viewAll": "Ҳамаро дидан",
+    "finance.common.masked": "Пинҳон",
+    "finance.common.maskedHint":
+      "Қимати пурра танҳо бо иҷозати «finance.view_sensitive» дида мешавад.",
+    "finance.common.yes": "Ҳа",
+    "finance.common.no": "Не",
 
     // --- истилоҳоти молиявӣ (ном + шарҳ) ---
     "finance.common.term.budget": "Буҷет",
@@ -160,8 +202,25 @@ export const common: FinanceNamespace = {
     "finance.common.term.unallocatedHint": "Қисми хароҷот, ки ҳанӯз ба кодҳо тақсим нашудааст.",
     "finance.common.term.atRisk": "Дар хатар",
     "finance.common.term.atRiskHint": "Буҷет мусбат аст, вале VAC манфӣ — лоиҳа аз план мегузарад.",
+    "finance.common.term.paid": "Пардохтшуда",
+    "finance.common.term.paidHint": "Пуле, ки ба таъминкунанда воқеан гузаронида шуд.",
     "finance.common.term.noGrandTotal":
       "Ин чор ченак ҶУДОянд ва ҳеҷ гоҳ ҷамъ намешаванд — вагарна як хариди 10 000 чор бор ҳисоб мешавад.",
+
+    // --- саҳифаҳои молиявии лоиҳа ---
+    "finance.common.projects.title": "Молияи лоиҳаҳо",
+    "finance.common.projects.subtitle":
+      "Буҷет, ӯҳдадорӣ, хароҷоти воқеӣ ва пешбинӣ дар буриши лоиҳа",
+    "finance.common.projects.emptyTitle": "Лоиҳаи молиявӣ нест",
+    "finance.common.projects.emptyHint":
+      "Аввал буҷет созед — он гоҳ лоиҳа дар ин рӯйхат пайдо мешавад.",
+    "finance.common.projects.overviewSubtitle":
+      "Ҷамъбасти молиявии лоиҳа — ҳамаи рақамҳо аз сервер меоянд",
+    "finance.common.projects.byCostCode": "Буриш аз рӯи кодҳои хароҷот",
+    "finance.common.projects.openBudget": "Сатрҳои буҷет",
+    "finance.common.projects.openVersions": "Версияҳои буҷет",
+    "finance.common.projects.openImport": "Воридоти сатрҳо",
+    "finance.common.projects.noFinance": "Барои ин лоиҳа ҳанӯз рақами молиявӣ нест.",
   },
 
   ru: {
@@ -186,6 +245,7 @@ export const common: FinanceNamespace = {
     "finance.common.nav.changeOrders": "Изменения (CO)",
     "finance.common.nav.analytics": "Аналитика",
     "finance.common.nav.reports": "Отчёты",
+    "finance.common.nav.projects": "Проекты",
 
     // --- действия ---
     "finance.common.action.create": "Создать",
@@ -254,6 +314,8 @@ export const common: FinanceNamespace = {
     "finance.common.field.supplier": "Поставщик",
     "finance.common.field.counterparty": "Контрагент",
     "finance.common.field.file": "Файл",
+    "finance.common.field.code": "Код",
+    "finance.common.field.actions": "Действия",
 
     // --- состояния страницы ---
     "finance.common.loading": "Загрузка…",
@@ -273,6 +335,45 @@ export const common: FinanceNamespace = {
     "finance.common.serverCalculated": "Этот показатель рассчитывает сервер.",
     "finance.common.generatedAt": "Момент расчёта",
     "finance.common.cachedResult": "Данные из кэша — могут быть слегка устаревшими.",
+
+    // --- хром страницы (заголовок, фильтры, таблица, диалог) ---
+    "finance.common.breadcrumbs": "Навигационная цепочка",
+    "finance.common.back": "Назад",
+    "finance.common.filters": "Фильтры",
+    "finance.common.activeFilters": "Активных фильтров",
+    "finance.common.clearFilters": "Сбросить фильтры",
+    "finance.common.search": "Поиск",
+    "finance.common.searchPlaceholder": "Номер или название…",
+    "finance.common.all": "Все",
+    "finance.common.retry": "Повторить",
+    "finance.common.required": "обязательно",
+    "finance.common.unknown": "Неизвестно",
+    "finance.common.notSet": "Не задано",
+    "finance.common.noResults": "Ничего не найдено",
+    "finance.common.noResultsHint": "Ослабьте фильтр или измените строку поиска.",
+    "finance.common.notFoundHint": "Возможно, документ удалён или ссылка неверна.",
+    "finance.common.page": "Страница",
+    "finance.common.showing": "Показано",
+    "finance.common.of": "из",
+    "finance.common.previous": "Назад",
+    "finance.common.next": "Вперёд",
+    "finance.common.confirm": "Подтвердить",
+    "finance.common.cancel": "Отмена",
+    "finance.common.reload": "Обновить данные",
+    "finance.common.stayOnPage": "Остаться на странице",
+    "finance.common.leaveWithoutSaving": "Обновить без сохранения",
+    "finance.common.unsavedChanges": "Есть несохранённые изменения.",
+    "finance.common.submitInProgress": "Запрос отправлен…",
+    "finance.common.conflictTitle": "Конфликт версий",
+    "finance.common.requestId": "Идентификатор запроса",
+    "finance.common.requiredPermission": "Требуемое право",
+    "finance.common.reportHint": "Сообщите этот идентификатор при обращении.",
+    "finance.common.viewAll": "Показать все",
+    "finance.common.masked": "Скрыто",
+    "finance.common.maskedHint":
+      "Полное значение видно только с правом «finance.view_sensitive».",
+    "finance.common.yes": "Да",
+    "finance.common.no": "Нет",
 
     // --- финансовая терминология ---
     "finance.common.term.budget": "Бюджет",
@@ -310,8 +411,25 @@ export const common: FinanceNamespace = {
     "finance.common.term.unallocatedHint": "Часть затрат, ещё не разнесённая по кодам.",
     "finance.common.term.atRisk": "В зоне риска",
     "finance.common.term.atRiskHint": "Бюджет положителен, но VAC отрицателен — идёт перерасход.",
+    "finance.common.term.paid": "Оплачено",
+    "finance.common.term.paidHint": "Деньги, фактически перечисленные поставщику.",
     "finance.common.term.noGrandTotal":
       "Эти четыре показателя РАЗДЕЛЬНЫ и никогда не суммируются — иначе покупка на 10 000 будет учтена четырежды.",
+
+    // --- финансовые страницы проекта ---
+    "finance.common.projects.title": "Финансы проектов",
+    "finance.common.projects.subtitle":
+      "Бюджет, обязательства, фактические затраты и прогноз в разрезе проектов",
+    "finance.common.projects.emptyTitle": "Финансовых проектов нет",
+    "finance.common.projects.emptyHint":
+      "Сначала создайте бюджет — тогда проект появится в этом списке.",
+    "finance.common.projects.overviewSubtitle":
+      "Финансовая сводка проекта — все числа приходят с сервера",
+    "finance.common.projects.byCostCode": "Разрез по кодам затрат",
+    "finance.common.projects.openBudget": "Строки бюджета",
+    "finance.common.projects.openVersions": "Версии бюджета",
+    "finance.common.projects.openImport": "Импорт строк",
+    "finance.common.projects.noFinance": "По этому проекту ещё нет финансовых данных.",
   },
 
   en: {
@@ -336,6 +454,7 @@ export const common: FinanceNamespace = {
     "finance.common.nav.changeOrders": "Change orders",
     "finance.common.nav.analytics": "Analytics",
     "finance.common.nav.reports": "Reports",
+    "finance.common.nav.projects": "Projects",
 
     // --- actions ---
     "finance.common.action.create": "Create",
@@ -404,6 +523,8 @@ export const common: FinanceNamespace = {
     "finance.common.field.supplier": "Supplier",
     "finance.common.field.counterparty": "Counterparty",
     "finance.common.field.file": "File",
+    "finance.common.field.code": "Code",
+    "finance.common.field.actions": "Actions",
 
     // --- page states ---
     "finance.common.loading": "Loading…",
@@ -423,6 +544,45 @@ export const common: FinanceNamespace = {
     "finance.common.serverCalculated": "This figure is calculated by the server.",
     "finance.common.generatedAt": "Calculated at",
     "finance.common.cachedResult": "Figures come from cache and may be slightly stale.",
+
+    // --- page chrome (header, filters, table, dialog) ---
+    "finance.common.breadcrumbs": "Breadcrumbs",
+    "finance.common.back": "Back",
+    "finance.common.filters": "Filters",
+    "finance.common.activeFilters": "Active filters",
+    "finance.common.clearFilters": "Clear filters",
+    "finance.common.search": "Search",
+    "finance.common.searchPlaceholder": "Number or name…",
+    "finance.common.all": "All",
+    "finance.common.retry": "Retry",
+    "finance.common.required": "required",
+    "finance.common.unknown": "Unknown",
+    "finance.common.notSet": "Not set",
+    "finance.common.noResults": "No results",
+    "finance.common.noResultsHint": "Relax the filter or change the search text.",
+    "finance.common.notFoundHint": "The document may have been deleted, or the link is wrong.",
+    "finance.common.page": "Page",
+    "finance.common.showing": "Showing",
+    "finance.common.of": "of",
+    "finance.common.previous": "Previous",
+    "finance.common.next": "Next",
+    "finance.common.confirm": "Confirm",
+    "finance.common.cancel": "Cancel",
+    "finance.common.reload": "Reload",
+    "finance.common.stayOnPage": "Stay on the page",
+    "finance.common.leaveWithoutSaving": "Reload without saving",
+    "finance.common.unsavedChanges": "There are unsaved changes.",
+    "finance.common.submitInProgress": "Request in flight…",
+    "finance.common.conflictTitle": "Version conflict",
+    "finance.common.requestId": "Request ID",
+    "finance.common.requiredPermission": "Required permission",
+    "finance.common.reportHint": "Quote this identifier when you report the problem.",
+    "finance.common.viewAll": "View all",
+    "finance.common.masked": "Hidden",
+    "finance.common.maskedHint":
+      "The full value requires the finance.view_sensitive permission.",
+    "finance.common.yes": "Yes",
+    "finance.common.no": "No",
 
     // --- financial terminology ---
     "finance.common.term.budget": "Budget",
@@ -459,7 +619,24 @@ export const common: FinanceNamespace = {
     "finance.common.term.unallocatedHint": "Cost not yet split across cost codes.",
     "finance.common.term.atRisk": "At risk",
     "finance.common.term.atRiskHint": "Budget is positive but VAC is negative — an overrun.",
+    "finance.common.term.paid": "Paid",
+    "finance.common.term.paidHint": "Money actually transferred to the supplier.",
     "finance.common.term.noGrandTotal":
       "These four measures are SEPARATE and are never summed — otherwise one 10,000 purchase is counted four times.",
+
+    // --- project finance pages ---
+    "finance.common.projects.title": "Project finance",
+    "finance.common.projects.subtitle":
+      "Budget, commitments, actual cost and forecast, per project",
+    "finance.common.projects.emptyTitle": "No financial projects",
+    "finance.common.projects.emptyHint":
+      "Create a budget first — the project then shows up in this list.",
+    "finance.common.projects.overviewSubtitle":
+      "Project financial summary — every figure comes from the server",
+    "finance.common.projects.byCostCode": "Breakdown by cost code",
+    "finance.common.projects.openBudget": "Budget lines",
+    "finance.common.projects.openVersions": "Budget versions",
+    "finance.common.projects.openImport": "Import lines",
+    "finance.common.projects.noFinance": "This project has no financial figures yet.",
   },
 };

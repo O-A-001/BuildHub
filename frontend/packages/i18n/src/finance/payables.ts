@@ -82,6 +82,30 @@ export const payables: FinanceNamespace = {
     "finance.paymentAllocations.unallocated": "Тақсимнашуда",
     "finance.paymentAllocations.readOnlyHint":
       "Сатр танҳо аз худи пардохт таваллуд мешавад.",
+    "finance.paymentAllocations.invoiceColumn": "Ҳисобнома",
+    "finance.paymentAllocations.addRow": "Илова кардани ҳисобнома",
+    "finance.paymentAllocations.removeRow": "Ҳазфи сатри тақсим",
+
+    // --- бахшҳои саҳифаи тафсилот ---
+    "finance.invoices.action.dispute": "Ба баҳс гузоштан",
+    "finance.invoices.timelineTitle": "Таърихи ҳуҷҷат",
+    "finance.invoices.paymentsTitle": "Пардохтҳои ҳисобнома",
+    "finance.invoices.contract": "Шартномаи лоиҳа",
+    "finance.invoices.linesTotal": "Ҷамъи сатрҳо (сервер)",
+    "finance.invoices.matchFlagsTitle": "Аломатҳои тафовут",
+    "finance.invoices.matchNoFlags": "Ҳеҷ тафовут ёфт нашуд.",
+    "finance.invoices.matchNotRun":
+      "Мутобиқат ҳанӯз иҷро нашудааст — тугмаи «Мутобиқат кардан»-ро пахш кунед.",
+    "finance.invoices.matchCheckedAt": "Лаҳзаи санҷиш",
+    "finance.invoices.matchTolerance": "Таҳаммул (%)",
+    "finance.invoices.matchLineColumn": "Сатри ҳисобнома",
+    "finance.invoices.matchPoPrice": "Нархи фармоиш",
+    "finance.invoices.matchInvoicePrice": "Нархи ҳисобнома",
+    "finance.invoices.createHint":
+      "Сатрҳоро илова кунед; ҷамъро сервер ҳисоб мекунад ва бо «ҷамъи даъвошуда» муқоиса менамояд.",
+    "finance.payments.timelineTitle": "Таърихи ҳуҷҷат",
+    "finance.payments.reverseTitle": "Сторнои пардохт",
+    "finance.payments.reversedBy": "Ҳуҷҷати сторно",
   },
 
   ru: {
@@ -158,6 +182,28 @@ export const payables: FinanceNamespace = {
     "finance.paymentAllocations.allocated": "Распределено",
     "finance.paymentAllocations.unallocated": "Не распределено",
     "finance.paymentAllocations.readOnlyHint": "Строка рождается только из самого платежа.",
+    "finance.paymentAllocations.invoiceColumn": "Счёт",
+    "finance.paymentAllocations.addRow": "Добавить счёт",
+    "finance.paymentAllocations.removeRow": "Удалить строку распределения",
+
+    "finance.invoices.action.dispute": "Открыть спор",
+    "finance.invoices.timelineTitle": "История документа",
+    "finance.invoices.paymentsTitle": "Платежи по счёту",
+    "finance.invoices.contract": "Договор проекта",
+    "finance.invoices.linesTotal": "Сумма строк (сервер)",
+    "finance.invoices.matchFlagsTitle": "Признаки расхождений",
+    "finance.invoices.matchNoFlags": "Расхождений не найдено.",
+    "finance.invoices.matchNotRun": "Сверка ещё не выполнялась — нажмите «Сверить».",
+    "finance.invoices.matchCheckedAt": "Момент проверки",
+    "finance.invoices.matchTolerance": "Допуск (%)",
+    "finance.invoices.matchLineColumn": "Строка счёта",
+    "finance.invoices.matchPoPrice": "Цена заказа",
+    "finance.invoices.matchInvoicePrice": "Цена счёта",
+    "finance.invoices.createHint":
+      "Добавьте строки; итог считает сервер и сверяет его с «заявленной суммой».",
+    "finance.payments.timelineTitle": "История документа",
+    "finance.payments.reverseTitle": "Сторнирование платежа",
+    "finance.payments.reversedBy": "Документ сторно",
   },
 
   en: {
@@ -233,5 +279,27 @@ export const payables: FinanceNamespace = {
     "finance.paymentAllocations.allocated": "Allocated",
     "finance.paymentAllocations.unallocated": "Unallocated",
     "finance.paymentAllocations.readOnlyHint": "A row is only born from the payment itself.",
+    "finance.paymentAllocations.invoiceColumn": "Invoice",
+    "finance.paymentAllocations.addRow": "Add invoice",
+    "finance.paymentAllocations.removeRow": "Remove allocation row",
+
+    "finance.invoices.action.dispute": "Raise dispute",
+    "finance.invoices.timelineTitle": "Document history",
+    "finance.invoices.paymentsTitle": "Invoice payments",
+    "finance.invoices.contract": "Project contract",
+    "finance.invoices.linesTotal": "Line total (server)",
+    "finance.invoices.matchFlagsTitle": "Variance flags",
+    "finance.invoices.matchNoFlags": "No variance was found.",
+    "finance.invoices.matchNotRun": "The match has not run yet — press Run match.",
+    "finance.invoices.matchCheckedAt": "Checked at",
+    "finance.invoices.matchTolerance": "Tolerance (%)",
+    "finance.invoices.matchLineColumn": "Invoice line",
+    "finance.invoices.matchPoPrice": "Order price",
+    "finance.invoices.matchInvoicePrice": "Invoice price",
+    "finance.invoices.createHint":
+      "Add the lines; the server computes the total and compares it with the claimed total.",
+    "finance.payments.timelineTitle": "Document history",
+    "finance.payments.reverseTitle": "Reverse payment",
+    "finance.payments.reversedBy": "Reversal document",
   },
 };
