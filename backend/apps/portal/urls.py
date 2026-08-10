@@ -37,9 +37,12 @@ from .views_portal_billing import (
     PortalPaymentProofViewSet,
     PortalPaymentViewSet,
 )
+from .views_portal_dashboard import PortalDashboardViewSet
+from .views_portal_handover import PortalHandoverViewSet, PortalWarrantyRequestViewSet
 from .views_portal_progress import PortalProgressViewSet
 from .views_portal_property import PortalPropertyViewSet
 from .views_portal_request import PortalNotificationViewSet, PortalRequestViewSet
+from .views_portal_upload import PortalUploadViewSet
 
 router = DefaultRouter()
 
@@ -70,6 +73,20 @@ router.register("progress", PortalProgressViewSet, basename="portal-progress")
 # ``{pk}`` мегузорад — доми Phase 4 ин ҷо такрор намешавад.
 router.register("requests", PortalRequestViewSet, basename="portal-requests")
 router.register("notifications", PortalNotificationViewSet, basename="portal-notifications")
+
+# --- 9.8: боркунии файл аз портал (ислоҳи 1) ---------------------------------
+# ``uploads`` ҳеҷ ``{pk}`` надорад — ҳарду action ``detail=False``-анд ва
+# DefaultRouter онҳоро ҳамчун роҳи собит месозад.
+router.register("uploads", PortalUploadViewSet, basename="portal-uploads")
+
+# --- 9.8: супоридан ва кафолат -----------------------------------------------
+router.register("handover", PortalHandoverViewSet, basename="portal-handover")
+router.register("warranty", PortalWarrantyRequestViewSet, basename="portal-warranty")
+
+# --- 9.9: сарлавҳаи кабинет ---------------------------------------------------
+# ``dashboard`` низ ``pk`` надорад: он ҳамеша маълумоти ХУДИ дархосткунандаро
+# медиҳад (ҳамон қарори ``balance``).
+router.register("dashboard", PortalDashboardViewSet, basename="portal-dashboard")
 
 urlpatterns = [
     # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).

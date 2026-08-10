@@ -131,9 +131,16 @@ def _portal_client(company, customer):
     return client
 
 
-def _file(company):
+def _file(company, uploaded_by=None):
+    """Файли далели пардохт.
+
+    ``uploaded_by`` пас аз ислоҳи Phase 9.8 ҲАТМИСТ, агар файл тавассути API-и
+    портал васл шавад: ``services_upload.ensure_customer_file`` муаллифро
+    месанҷад, то муштарӣ файли каси дигарро ҳамчун далели худ надиҳад.
+    """
     return FileObject.objects.create(
         company=company,
+        uploaded_by=uploaded_by,
         category="payment_proof",
         original_filename="receipt.png",
         object_key=f"companies/{company.id}/payment_proof/{uuid.uuid4()}",
@@ -581,7 +588,7 @@ def test_customer_uploads_a_proof_and_staff_reviews_it(api, make_company, auth_c
     created = client.post(
         PORTAL_PROOFS,
         {
-            "file": str(_file(company).id),
+            "file": str(_file(company, alice.user).id),
             "amount_claimed": "15000.00",
             "paid_at_claimed": dt.date.today().isoformat(),
             "property": str(link.id),

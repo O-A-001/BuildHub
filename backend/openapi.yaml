@@ -18642,6 +18642,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/v1/customers/{id}/timeline/:
+    get:
+      operationId: customers_timeline_list
+      description: |-
+        Ҳикояи КОРИИ як муштарӣ — аз ҷадвалҳои домен, на аз audit.
+
+        Сабаб дар ``services_dashboard`` навишта шудааст: ``AuditEvent`` сабти
+        техникист ва ``old_values``-и он метавонад ёддошти дохилиро дар бар
+        гирад, бинобар ин ба сатҳи муросилот бароварда намешавад — ҳатто ба
+        корманд, зеро ҳамон endpoint пагоҳ ба нақши поёнтар кушода мешавад.
+      summary: Timeline-и муштарӣ (шартнома, пардохт, ҳуҷҷат, дархост, супоридан)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer profile.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: portal_status
+        schema:
+          type: string
+          enum:
+          - active
+          - archived
+          - disabled
+          - invited
+          - suspended
+        description: |-
+          * `invited` - Invited
+          * `active` - Active
+          * `suspended` - Suspended
+          * `disabled` - Disabled
+          * `archived` - Archived
+      - in: query
+        name: preferred_language
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+          - tg
+        description: |-
+          * `tg` - Tajik
+          * `ru` - Russian
+          * `en` - English
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerTimelineRowList'
+          description: ''
   /api/v1/customers/contracts/:
     get:
       operationId: customers_contracts_list
@@ -19168,6 +19250,727 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CustomerDocument'
+          description: ''
+  /api/v1/customers/handovers/:
+    get:
+      operationId: customers_handovers_list
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - awaiting_resolution
+          - cancelled
+          - completed
+          - inspection_in_progress
+          - issues_found
+          - not_ready
+          - preparing
+          - ready
+          - ready_for_acceptance
+          - scheduled
+        description: |-
+          * `not_ready` - Not ready
+          * `preparing` - Preparing
+          * `ready` - Ready
+          * `scheduled` - Scheduled
+          * `inspection_in_progress` - Inspection in progress
+          * `issues_found` - Issues found
+          * `awaiting_resolution` - Awaiting resolution
+          * `ready_for_acceptance` - Ready for acceptance
+          * `accepted` - Accepted
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPropertyHandoverList'
+          description: ''
+    post:
+      operationId: customers_handovers_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PropertyHandoverCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PropertyHandoverCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PropertyHandoverCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyHandover'
+          description: ''
+  /api/v1/customers/handovers/{id}/:
+    get:
+      operationId: customers_handovers_retrieve
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyHandover'
+          description: ''
+    patch:
+      operationId: customers_handovers_partial_update
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPropertyHandoverUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPropertyHandoverUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPropertyHandoverUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyHandoverUpdate'
+          description: ''
+    delete:
+      operationId: customers_handovers_destroy
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/handovers/{id}/accept/:
+    post:
+      operationId: customers_handovers_accept_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Қабули объект аз ҷониби корманд
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverAcceptStaffRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverAcceptStaffRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverAcceptStaffRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyHandover'
+          description: ''
+  /api/v1/customers/handovers/{id}/acceptance/:
+    get:
+      operationId: customers_handovers_acceptance_retrieve
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Ҳолати қабули дутарафа
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverAcceptance'
+          description: ''
+  /api/v1/customers/handovers/{id}/appointments/:
+    get:
+      operationId: customers_handovers_appointments_list
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Вохӯриҳои супоридан
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - awaiting_resolution
+          - cancelled
+          - completed
+          - inspection_in_progress
+          - issues_found
+          - not_ready
+          - preparing
+          - ready
+          - ready_for_acceptance
+          - scheduled
+        description: |-
+          * `not_ready` - Not ready
+          * `preparing` - Preparing
+          * `ready` - Ready
+          * `scheduled` - Scheduled
+          * `inspection_in_progress` - Inspection in progress
+          * `issues_found` - Issues found
+          * `awaiting_resolution` - Awaiting resolution
+          * `ready_for_acceptance` - Ready for acceptance
+          * `accepted` - Accepted
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHandoverAppointmentList'
+          description: ''
+  /api/v1/customers/handovers/{id}/checklist/:
+    get:
+      operationId: customers_handovers_checklist_retrieve
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Рӯйхати санҷиши супоридан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklist'
+          description: ''
+    post:
+      operationId: customers_handovers_checklist_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Сохтани рӯйхат ё гузоштани натиҷаи сатр
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistItemUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistItemUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistItemUpdateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklist'
+          description: ''
+  /api/v1/customers/handovers/{id}/defects/:
+    get:
+      operationId: customers_handovers_defects_list
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Нуқсҳои супоридан
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - awaiting_resolution
+          - cancelled
+          - completed
+          - inspection_in_progress
+          - issues_found
+          - not_ready
+          - preparing
+          - ready
+          - ready_for_acceptance
+          - scheduled
+        description: |-
+          * `not_ready` - Not ready
+          * `preparing` - Preparing
+          * `ready` - Ready
+          * `scheduled` - Scheduled
+          * `inspection_in_progress` - Inspection in progress
+          * `issues_found` - Issues found
+          * `awaiting_resolution` - Awaiting resolution
+          * `ready_for_acceptance` - Ready for acceptance
+          * `accepted` - Accepted
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHandoverDefectList'
+          description: ''
+    post:
+      operationId: customers_handovers_defects_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Сабти нуқс (нуқси воқеии Phase 5 сохта мешавад)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverDefectCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverDefectCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverDefectCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverDefect'
+          description: ''
+  /api/v1/customers/handovers/{id}/documents/:
+    get:
+      operationId: customers_handovers_documents_list
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Ҳуҷҷатҳои супоридан
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - awaiting_resolution
+          - cancelled
+          - completed
+          - inspection_in_progress
+          - issues_found
+          - not_ready
+          - preparing
+          - ready
+          - ready_for_acceptance
+          - scheduled
+        description: |-
+          * `not_ready` - Not ready
+          * `preparing` - Preparing
+          * `ready` - Ready
+          * `scheduled` - Scheduled
+          * `inspection_in_progress` - Inspection in progress
+          * `issues_found` - Issues found
+          * `awaiting_resolution` - Awaiting resolution
+          * `ready_for_acceptance` - Ready for acceptance
+          * `accepted` - Accepted
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHandoverDocumentList'
+          description: ''
+    post:
+      operationId: customers_handovers_documents_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Васли ҳуҷҷат
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverDocumentCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverDocumentCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverDocumentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverDocument'
+          description: ''
+  /api/v1/customers/handovers/{id}/readiness/:
+    get:
+      operationId: customers_handovers_readiness_retrieve
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Санҷиши омодагии супоридан (§63)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverReadiness'
+          description: ''
+  /api/v1/customers/handovers/{id}/schedule/:
+    post:
+      operationId: customers_handovers_schedule_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Таъини вохӯрии супоридан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverAppointment'
+          description: ''
+  /api/v1/customers/handovers/{id}/transition/:
+    post:
+      operationId: customers_handovers_transition_create
+      description: '``/api/v1/customers/handovers/`` — тамоми раванди супоридан.'
+      summary: Гузариши ҳолати супоридан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverTransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverTransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverTransitionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PropertyHandover'
           description: ''
   /api/v1/customers/installment-plans/:
     get:
@@ -21227,6 +22030,506 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CustomerRequest'
+          description: ''
+  /api/v1/customers/warranty-periods/:
+    get:
+      operationId: customers_warranty_periods_list
+      description: '``/api/v1/customers/warranty-periods/`` — давраҳои кафолат.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warranty_type
+        schema:
+          type: string
+          enum:
+          - engineering
+          - equipment
+          - finishing
+          - other
+          - structure
+        description: |-
+          * `structure` - Structure
+          * `finishing` - Finishing
+          * `engineering` - Engineering systems
+          * `equipment` - Equipment
+          * `other` - Other
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWarrantyPeriodList'
+          description: ''
+    post:
+      operationId: customers_warranty_periods_create
+      description: '``/api/v1/customers/warranty-periods/`` — давраҳои кафолат.'
+      tags:
+      - customers-warranty
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarrantyPeriodCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WarrantyPeriodCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WarrantyPeriodCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyPeriod'
+          description: ''
+  /api/v1/customers/warranty-periods/{id}/:
+    get:
+      operationId: customers_warranty_periods_retrieve
+      description: '``/api/v1/customers/warranty-periods/`` — давраҳои кафолат.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty period.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyPeriod'
+          description: ''
+    patch:
+      operationId: customers_warranty_periods_partial_update
+      description: '``/api/v1/customers/warranty-periods/`` — давраҳои кафолат.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty period.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWarrantyPeriodRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWarrantyPeriodRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWarrantyPeriodRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyPeriod'
+          description: ''
+    delete:
+      operationId: customers_warranty_periods_destroy
+      description: '``/api/v1/customers/warranty-periods/`` — давраҳои кафолат.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty period.
+        required: true
+      tags:
+      - customers-warranty
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/warranty-requests/:
+    get:
+      operationId: customers_warranty_requests_list
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - electrical
+          - equipment
+          - facade
+          - finishing
+          - heating
+          - joinery
+          - other
+          - plumbing
+          - structural
+          - waterproofing
+        description: |-
+          * `plumbing` - Plumbing
+          * `electrical` - Electrical
+          * `heating` - Heating / HVAC
+          * `waterproofing` - Waterproofing
+          * `finishing` - Finishing
+          * `joinery` - Windows and doors
+          * `facade` - Facade
+          * `structural` - Structural
+          * `equipment` - Equipment
+          * `other` - Other
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - closed
+          - in_progress
+          - rejected
+          - resolved
+          - scheduled
+          - submitted
+          - under_review
+        description: |-
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `closed` - Closed
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWarrantyRequestList'
+          description: ''
+    post:
+      operationId: customers_warranty_requests_create
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      tags:
+      - customers-warranty
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarrantyRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WarrantyRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WarrantyRequestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyRequest'
+          description: ''
+  /api/v1/customers/warranty-requests/{id}/:
+    get:
+      operationId: customers_warranty_requests_retrieve
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyRequest'
+          description: ''
+    patch:
+      operationId: customers_warranty_requests_partial_update
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyRequest'
+          description: ''
+    delete:
+      operationId: customers_warranty_requests_destroy
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      tags:
+      - customers-warranty
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/warranty-requests/{id}/history/:
+    get:
+      operationId: customers_warranty_requests_history_list
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      summary: Таърихи ҳолати даъво
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - electrical
+          - equipment
+          - facade
+          - finishing
+          - heating
+          - joinery
+          - other
+          - plumbing
+          - structural
+          - waterproofing
+        description: |-
+          * `plumbing` - Plumbing
+          * `electrical` - Electrical
+          * `heating` - Heating / HVAC
+          * `waterproofing` - Waterproofing
+          * `finishing` - Finishing
+          * `joinery` - Windows and doors
+          * `facade` - Facade
+          * `structural` - Structural
+          * `equipment` - Equipment
+          * `other` - Other
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: property
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - closed
+          - in_progress
+          - rejected
+          - resolved
+          - scheduled
+          - submitted
+          - under_review
+        description: |-
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `closed` - Closed
+      tags:
+      - customers-warranty
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWarrantyStatusHistoryList'
+          description: ''
+  /api/v1/customers/warranty-requests/{id}/transition/:
+    post:
+      operationId: customers_warranty_requests_transition_create
+      description: '``/api/v1/customers/warranty-requests/`` — даъвоҳои кафолатӣ.'
+      summary: Гузариши ҳолати даъвои кафолатӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      tags:
+      - customers-warranty
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarrantyTransitionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WarrantyTransitionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WarrantyTransitionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarrantyRequest'
           description: ''
   /api/v1/entrances/:
     get:
@@ -30592,6 +31895,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalContractDetail'
           description: ''
+  /api/v1/portal/dashboard/:
+    get:
+      operationId: portal_dashboard_list
+      description: '``GET /api/v1/portal/dashboard/`` — ЯК дархост барои тамоми саҳифа.'
+      summary: Сарлавҳаи кабинети муштарӣ
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - portal-dashboard
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalDashboardList'
+          description: ''
   /api/v1/portal/documents/:
     get:
       operationId: portal_documents_list
@@ -30716,6 +32060,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalDocumentDownload'
+          description: ''
+  /api/v1/portal/handover/:
+    get:
+      operationId: portal_handover_list
+      description: '``/api/v1/portal/handover/`` — рӯйхат, тафсилот, қабул.'
+      summary: Равандҳои супоридани объекти ман
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - awaiting_resolution
+          - cancelled
+          - completed
+          - inspection_in_progress
+          - issues_found
+          - not_ready
+          - preparing
+          - ready
+          - ready_for_acceptance
+          - scheduled
+        description: |-
+          * `not_ready` - Not ready
+          * `preparing` - Preparing
+          * `ready` - Ready
+          * `scheduled` - Scheduled
+          * `inspection_in_progress` - Inspection in progress
+          * `issues_found` - Issues found
+          * `awaiting_resolution` - Awaiting resolution
+          * `ready_for_acceptance` - Ready for acceptance
+          * `accepted` - Accepted
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      tags:
+      - portal-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalHandoverListList'
+          description: ''
+  /api/v1/portal/handover/{id}/:
+    get:
+      operationId: portal_handover_retrieve
+      description: '``/api/v1/portal/handover/`` — рӯйхат, тафсилот, қабул.'
+      summary: Тафсилоти супоридан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - portal-handover
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHandoverDetail'
+          description: ''
+  /api/v1/portal/handover/{id}/accept/:
+    post:
+      operationId: portal_handover_accept_create
+      description: '``/api/v1/portal/handover/`` — рӯйхат, тафсилот, қабул.'
+      summary: Қабули объект аз ҷониби муштарӣ
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this property handover.
+        required: true
+      tags:
+      - portal-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalHandoverAcceptRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalHandoverAcceptRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalHandoverAcceptRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHandoverDetail'
           description: ''
   /api/v1/portal/installments/:
     get:
@@ -31856,6 +33329,357 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalRequestDetail'
+          description: ''
+  /api/v1/portal/uploads/complete/:
+    post:
+      operationId: portal_uploads_complete_create
+      description: |-
+        ``/api/v1/portal/uploads/`` — ду action-и собит, ҳеҷ ``list``/``retrieve``.
+
+        Рӯйхати файлҳо ҚАСДАН нест: муштарӣ файлро на «дар анбор», балки дар
+        сатри вобастааш мебинад (далели пардохт, замимаи дархост, далели кафолат)
+        ва ҳар яке серҳадҳои худро дорад.
+      summary: Ба итмом расонидани боркунӣ
+      tags:
+      - portal-uploads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalUploadCompleteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalUploadCompleteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalUploadCompleteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalUploadFile'
+          description: ''
+  /api/v1/portal/uploads/presign/:
+    post:
+      operationId: portal_uploads_presign_create
+      description: |-
+        ``/api/v1/portal/uploads/`` — ду action-и собит, ҳеҷ ``list``/``retrieve``.
+
+        Рӯйхати файлҳо ҚАСДАН нест: муштарӣ файлро на «дар анбор», балки дар
+        сатри вобастааш мебинад (далели пардохт, замимаи дархост, далели кафолат)
+        ва ҳар яке серҳадҳои худро дорад.
+      summary: Presign барои боркунии файли муштарӣ
+      tags:
+      - portal-uploads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalUploadPresignRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalUploadPresignRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalUploadPresignRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalUploadPresignResponse'
+          description: ''
+  /api/v1/portal/warranty/:
+    get:
+      operationId: portal_warranty_list
+      description: |-
+        ``/api/v1/portal/warranty/`` — даъвоҳои кафолатии ман.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: даъвои фиристодашуда
+        таърих аст ва корманд аллакай онро мебинад.
+      summary: Даъвоҳои кафолатии муштарӣ
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - electrical
+          - equipment
+          - facade
+          - finishing
+          - heating
+          - joinery
+          - other
+          - plumbing
+          - structural
+          - waterproofing
+        description: |-
+          * `plumbing` - Plumbing
+          * `electrical` - Electrical
+          * `heating` - Heating / HVAC
+          * `waterproofing` - Waterproofing
+          * `finishing` - Finishing
+          * `joinery` - Windows and doors
+          * `facade` - Facade
+          * `structural` - Structural
+          * `equipment` - Equipment
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - closed
+          - in_progress
+          - rejected
+          - resolved
+          - scheduled
+          - submitted
+          - under_review
+        description: |-
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `closed` - Closed
+      tags:
+      - portal-warranty
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalWarrantyRequestList'
+          description: ''
+    post:
+      operationId: portal_warranty_create
+      description: |-
+        ``/api/v1/portal/warranty/`` — даъвоҳои кафолатии ман.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: даъвои фиристодашуда
+        таърих аст ва корманд аллакай онро мебинад.
+      summary: Сохтани даъвои кафолатӣ
+      tags:
+      - portal-warranty
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalWarrantyRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalWarrantyRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalWarrantyRequestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalWarrantyRequest'
+          description: ''
+  /api/v1/portal/warranty/{id}/:
+    get:
+      operationId: portal_warranty_retrieve
+      description: |-
+        ``/api/v1/portal/warranty/`` — даъвоҳои кафолатии ман.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: даъвои фиристодашуда
+        таърих аст ва корманд аллакай онро мебинад.
+      summary: Тафсилоти даъво
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      tags:
+      - portal-warranty
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalWarrantyRequest'
+          description: ''
+  /api/v1/portal/warranty/{id}/evidence/:
+    post:
+      operationId: portal_warranty_evidence_create
+      description: |-
+        ``/api/v1/portal/warranty/`` — даъвоҳои кафолатии ман.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: даъвои фиристодашуда
+        таърих аст ва корманд аллакай онро мебинад.
+      summary: Васли далел ба даъво
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this warranty request.
+        required: true
+      tags:
+      - portal-warranty
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalWarrantyEvidenceCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalWarrantyEvidenceCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalWarrantyEvidenceCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalWarrantyRequest'
+          description: ''
+  /api/v1/portal/warranty/periods/:
+    get:
+      operationId: portal_warranty_periods_list
+      description: |-
+        ``/api/v1/portal/warranty/`` — даъвоҳои кафолатии ман.
+
+        ``PUT``/``PATCH``/``DELETE`` ҚАСДАН нестанд: даъвои фиристодашуда
+        таърих аст ва корманд аллакай онро мебинад.
+      summary: Давраҳои кафолати объектҳои ман
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - electrical
+          - equipment
+          - facade
+          - finishing
+          - heating
+          - joinery
+          - other
+          - plumbing
+          - structural
+          - waterproofing
+        description: |-
+          * `plumbing` - Plumbing
+          * `electrical` - Electrical
+          * `heating` - Heating / HVAC
+          * `waterproofing` - Waterproofing
+          * `finishing` - Finishing
+          * `joinery` - Windows and doors
+          * `facade` - Facade
+          * `structural` - Structural
+          * `equipment` - Equipment
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - closed
+          - in_progress
+          - rejected
+          - resolved
+          - scheduled
+          - submitted
+          - under_review
+        description: |-
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `closed` - Closed
+      tags:
+      - portal-warranty
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalWarrantyPeriodList'
           description: ''
   /api/v1/procurement/analytics/purchase-orders/:
     get:
@@ -58231,6 +60055,18 @@ components:
       required:
       - expires_in
       - url
+    ConstructionInspectionItemResultEnum:
+      enum:
+      - pass
+      - fail
+      - not_applicable
+      - not_checked
+      type: string
+      description: |-
+        * `pass` - Pass
+        * `fail` - Fail
+        * `not_applicable` - Not applicable
+        * `not_checked` - Not checked
     ConstructionInspectionItemSeverityEnum:
       enum:
       - minor
@@ -63384,6 +65220,31 @@ components:
       required:
       - expected_version
       - to_status
+    CustomerTimelineRow:
+      type: object
+      description: Як сатри timeline-и корманд (§77).
+      properties:
+        kind:
+          type: string
+        at:
+          type: string
+          format: date-time
+        title:
+          type: string
+        reference:
+          type: string
+        status:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+      required:
+      - at
+      - entity_id
+      - kind
+      - reference
+      - status
+      - title
     CustomerUpdate:
       type: object
       description: |-
@@ -69161,6 +71022,622 @@ components:
         * `rejected` - Rejected
         * `posted` - Posted
         * `reversed` - Reversed
+    HandoverAcceptStaffRequest:
+      type: object
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        signed_document:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - expected_version
+    HandoverAcceptance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        handover:
+          type: string
+          format: uuid
+          readOnly: true
+        accepted_by_customer:
+          type: boolean
+          readOnly: true
+        accepted_by_customer_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        accepted_by_customer_user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        accepted_by_staff:
+          type: boolean
+          readOnly: true
+        accepted_by_staff_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        accepted_by_staff_user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        signed_document:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - accepted_by_customer
+      - accepted_by_customer_at
+      - accepted_by_customer_user
+      - accepted_by_staff
+      - accepted_by_staff_at
+      - accepted_by_staff_user
+      - archived_at
+      - created_at
+      - handover
+      - id
+      - note
+      - row_version
+      - signed_document
+      - updated_at
+    HandoverAppointment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        handover:
+          type: string
+          format: uuid
+          readOnly: true
+        scheduled_at:
+          type: string
+          format: date-time
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+        staff:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/HandoverAppointmentStatusEnum'
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - created_at
+      - handover
+      - id
+      - location
+      - note
+      - row_version
+      - scheduled_at
+      - staff
+      - status
+      - updated_at
+    HandoverAppointmentStatusEnum:
+      enum:
+      - proposed
+      - confirmed
+      - rescheduled
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `proposed` - Proposed
+        * `confirmed` - Confirmed
+        * `rescheduled` - Rescheduled
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+    HandoverChecklist:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        handover:
+          type: string
+          format: uuid
+          readOnly: true
+        template:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        template_name:
+          type: string
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverChecklistItem'
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - completed_at
+      - created_at
+      - handover
+      - id
+      - items
+      - row_version
+      - template
+      - template_name
+      - updated_at
+    HandoverChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        checklist:
+          type: string
+          format: uuid
+          readOnly: true
+        key:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        result:
+          allOf:
+          - $ref: '#/components/schemas/HandoverChecklistResultEnum'
+          readOnly: true
+        requires_reading:
+          type: boolean
+          readOnly: true
+        reading_value:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        checked_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - checked_at
+      - checked_by
+      - checklist
+      - created_at
+      - id
+      - key
+      - note
+      - reading_value
+      - requires_reading
+      - result
+      - row_version
+      - sort_order
+      - title
+      - updated_at
+    HandoverChecklistItemUpdateRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+        result:
+          $ref: '#/components/schemas/HandoverChecklistResultEnum'
+        reading_value:
+          type: string
+          default: ''
+          maxLength: 64
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - item
+      - result
+    HandoverChecklistResultEnum:
+      enum:
+      - pending
+      - ok
+      - issue
+      - not_applicable
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `ok` - OK
+        * `issue` - Issue
+        * `not_applicable` - Not applicable
+    HandoverDefect:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        handover:
+          type: string
+          format: uuid
+          readOnly: true
+        checklist_item:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        construction_defect:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        reported_by_kind:
+          allOf:
+          - $ref: '#/components/schemas/HandoverDefectReporterEnum'
+          readOnly: true
+        status_cache:
+          type: string
+          readOnly: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - checklist_item
+      - construction_defect
+      - created_at
+      - description
+      - handover
+      - id
+      - reported_by_kind
+      - resolved_at
+      - row_version
+      - status_cache
+      - title
+      - updated_at
+    HandoverDefectCreateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 4000
+        checklist_item:
+          type: string
+          format: uuid
+          nullable: true
+        reported_by_kind:
+          allOf:
+          - $ref: '#/components/schemas/HandoverDefectReporterEnum'
+          default: staff
+        severity:
+          type: string
+          minLength: 1
+          default: medium
+          maxLength: 16
+      required:
+      - title
+    HandoverDefectReporterEnum:
+      enum:
+      - customer
+      - staff
+      type: string
+      description: |-
+        * `customer` - Customer
+        * `staff` - Staff
+    HandoverDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        handover:
+          type: string
+          format: uuid
+          readOnly: true
+        file:
+          type: string
+          format: uuid
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+          default: ''
+        document_type:
+          allOf:
+          - $ref: '#/components/schemas/HandoverDocumentTypeEnum'
+          readOnly: true
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/CustomerDocumentVisibilityEnum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - created_at
+      - document_type
+      - file
+      - file_name
+      - handover
+      - id
+      - row_version
+      - title
+      - updated_at
+      - visibility
+    HandoverDocumentCreateRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uuid
+        document_type:
+          allOf:
+          - $ref: '#/components/schemas/HandoverDocumentTypeEnum'
+          default: other
+        visibility:
+          type: string
+          minLength: 1
+          default: internal
+          maxLength: 20
+        title:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - file
+    HandoverDocumentTypeEnum:
+      enum:
+      - handover_act
+      - keys_receipt
+      - technical_passport
+      - meter_readings
+      - warranty
+      - other
+      type: string
+      description: |-
+        * `handover_act` - Handover act
+        * `keys_receipt` - Keys receipt
+        * `technical_passport` - Technical passport
+        * `meter_readings` - Meter readings
+        * `warranty` - Warranty
+        * `other` - Other
+    HandoverReadiness:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverReadinessBlocker'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverReadinessBlocker'
+      required:
+      - blockers
+      - ready
+      - warnings
+    HandoverReadinessBlocker:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+    HandoverScheduleRequest:
+      type: object
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+        expected_version:
+          type: integer
+          minimum: 0
+        location:
+          type: string
+          default: ''
+          maxLength: 255
+        staff:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - expected_version
+      - scheduled_at
+    HandoverStatusEnum:
+      enum:
+      - not_ready
+      - preparing
+      - ready
+      - scheduled
+      - inspection_in_progress
+      - issues_found
+      - awaiting_resolution
+      - ready_for_acceptance
+      - accepted
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `not_ready` - Not ready
+        * `preparing` - Preparing
+        * `ready` - Ready
+        * `scheduled` - Scheduled
+        * `inspection_in_progress` - Inspection in progress
+        * `issues_found` - Issues found
+        * `awaiting_resolution` - Awaiting resolution
+        * `ready_for_acceptance` - Ready for acceptance
+        * `accepted` - Accepted
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+    HandoverTransitionRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/HandoverStatusEnum'
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - expected_version
+      - to_status
     HeaderStyleEnum:
       enum:
       - default
@@ -69759,7 +72236,7 @@ components:
           readOnly: true
         result:
           allOf:
-          - $ref: '#/components/schemas/ResultEnum'
+          - $ref: '#/components/schemas/ConstructionInspectionItemResultEnum'
           readOnly: true
         comment:
           type: string
@@ -69943,7 +72420,7 @@ components:
           minLength: 1
           maxLength: 64
         result:
-          $ref: '#/components/schemas/ResultEnum'
+          $ref: '#/components/schemas/ConstructionInspectionItemResultEnum'
         comment:
           type: string
           default: ''
@@ -76448,6 +78925,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CustomerRequestStatusHistory'
+    PaginatedCustomerTimelineRowList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerTimelineRow'
     PaginatedDailyReportHistoryList:
       type: object
       required:
@@ -77138,6 +79638,75 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GoodsReceipt'
+    PaginatedHandoverAppointmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverAppointment'
+    PaginatedHandoverDefectList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverDefect'
+    PaginatedHandoverDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverDocument'
     PaginatedImportJobListList:
       type: object
       required:
@@ -77943,6 +80512,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalContractList'
+    PaginatedPortalDashboardList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDashboard'
     PaginatedPortalDocumentList:
       type: object
       required:
@@ -77966,6 +80558,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalDocument'
+    PaginatedPortalHandoverListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalHandoverList'
     PaginatedPortalInstallmentPlanList:
       type: object
       required:
@@ -78150,6 +80765,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalRequestMessage'
+    PaginatedPortalWarrantyPeriodList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalWarrantyPeriod'
+    PaginatedPortalWarrantyRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalWarrantyRequest'
     PaginatedProcurementSettingsList:
       type: object
       required:
@@ -78495,6 +81156,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProjectMedia'
+    PaginatedPropertyHandoverList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyHandover'
     PaginatedPublicNavigationItemList:
       type: object
       required:
@@ -79967,6 +82651,75 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WarehouseLocation'
+    PaginatedWarrantyPeriodList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WarrantyPeriod'
+    PaginatedWarrantyRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WarrantyRequest'
+    PaginatedWarrantyStatusHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WarrantyStatusHistory'
     PaginatedWbsNodeList:
       type: object
       required:
@@ -82762,6 +85515,12 @@ components:
           nullable: true
         is_active:
           type: boolean
+    PatchedPropertyHandoverUpdateRequest:
+      type: object
+      description: Танҳо ``note`` таҳрир мешавад — ҳама чизи дигар аз сервис меояд.
+      properties:
+        note:
+          type: string
     PatchedPurchaseOrderLineRequest:
       type: object
       description: Сатри PO барои viewset-и сатрҳо; ҷамъ ва received танҳо read-only.
@@ -83895,6 +86654,31 @@ components:
           type: string
           format: uuid
           nullable: true
+    PatchedWarrantyPeriodRequest:
+      type: object
+      properties:
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          nullable: true
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        warranty_type:
+          $ref: '#/components/schemas/WarrantyTypeEnum'
+        starts_at:
+          type: string
+          format: date
+        ends_at:
+          type: string
+          format: date
+        terms:
+          type: string
     PatchedWbsNodeUpdateRequest:
       type: object
       description: |-
@@ -85020,6 +87804,214 @@ components:
       required:
       - name
       - party_role
+    PortalDashboard:
+      type: object
+      description: |-
+        Сарлавҳаи кабинет — §74.
+
+        Ҳар блок serializer-и ХУДРО дорад ва ҳеҷ ``DictField``-и озод нест:
+        маҳз ``DictField`` роҳи ҳамвори ихроҷи майдони тасодуфӣ мешуд.
+      properties:
+        property:
+          $ref: '#/components/schemas/PortalDashboardProperty'
+        finance:
+          $ref: '#/components/schemas/PortalDashboardFinance'
+        progress:
+          $ref: '#/components/schemas/PortalDashboardProgress'
+        documents:
+          $ref: '#/components/schemas/PortalDashboardDocuments'
+        requests:
+          $ref: '#/components/schemas/PortalDashboardRequests'
+        handover:
+          $ref: '#/components/schemas/PortalDashboardHandover'
+        notifications:
+          $ref: '#/components/schemas/PortalDashboardNotifications'
+      required:
+      - documents
+      - finance
+      - handover
+      - notifications
+      - progress
+      - property
+      - requests
+    PortalDashboardDocumentRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        document_type:
+          type: string
+        issued_at:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - document_type
+      - id
+      - issued_at
+      - title
+    PortalDashboardDocuments:
+      type: object
+      properties:
+        recent:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDashboardDocumentRow'
+        requires_action_count:
+          type: integer
+      required:
+      - recent
+      - requires_action_count
+    PortalDashboardFinance:
+      type: object
+      properties:
+        currency:
+          type: string
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        outstanding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        overdue:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        next_due_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - contract_value
+      - currency
+      - next_due_amount
+      - next_due_date
+      - outstanding
+      - overdue
+      - paid
+    PortalDashboardHandover:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        readiness:
+          type: boolean
+        appointment:
+          allOf:
+          - $ref: '#/components/schemas/PortalHandoverAppointment'
+          nullable: true
+        blockers_count:
+          type: integer
+      required:
+      - appointment
+      - blockers_count
+      - readiness
+      - status
+    PortalDashboardNotifications:
+      type: object
+      properties:
+        unread_count:
+          type: integer
+      required:
+      - unread_count
+    PortalDashboardProgress:
+      type: object
+      properties:
+        overall_percent:
+          type: string
+          nullable: true
+        latest_update:
+          allOf:
+          - $ref: '#/components/schemas/PortalDashboardProgressUpdate'
+          nullable: true
+      required:
+      - latest_update
+      - overall_percent
+    PortalDashboardProgressUpdate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        as_of_date:
+          type: string
+          format: date
+      required:
+      - as_of_date
+      - id
+      - title
+    PortalDashboardProperty:
+      type: object
+      properties:
+        primary:
+          allOf:
+          - $ref: '#/components/schemas/PortalDashboardPropertyRow'
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalDashboardPropertyRow'
+        count:
+          type: integer
+      required:
+      - count
+      - items
+      - primary
+    PortalDashboardPropertyRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_name:
+          type: string
+        unit_number:
+          type: string
+        status:
+          type: string
+        role:
+          type: string
+      required:
+      - id
+      - project_name
+      - role
+      - status
+      - unit_number
+    PortalDashboardRequests:
+      type: object
+      properties:
+        open_count:
+          type: integer
+        unread_count:
+          type: integer
+      required:
+      - open_count
+      - unread_count
     PortalDocument:
       type: object
       description: Ҳуҷҷати намоён. ``file_id``/``object_key`` ҚАСДАН НЕСТАНД.
@@ -85094,6 +88086,243 @@ components:
       - id
       - name
       - number
+    PortalHandoverAcceptRequest:
+      type: object
+      description: |-
+        Қабули муштарӣ.
+
+        ``expected_version`` ҲАТМИСТ: ду клики паиҳам набояд ду қабул созанд —
+        дархости дуюм ``stale_version`` мегирад (ниг. ``services_handover``).
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - expected_version
+    PortalHandoverAppointment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+        status:
+          type: string
+      required:
+      - id
+      - location
+      - scheduled_at
+      - status
+    PortalHandoverChecklistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        result:
+          type: string
+        reading_value:
+          type: string
+        sort_order:
+          type: integer
+      required:
+      - id
+      - reading_value
+      - result
+      - sort_order
+      - title
+    PortalHandoverDefect:
+      type: object
+      description: |-
+        Проексияи БЕХАТАРи нуқс.
+
+        ``construction_defect``, масъул, ёддошти дохилӣ ва шарҳи ``is_internal``
+        ин ҷо НЕСТАНД — ниг. ``models_handover``.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        reported_by_kind:
+          type: string
+        status:
+          type: string
+        is_open:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - description
+      - id
+      - is_open
+      - reported_by_kind
+      - resolved_at
+      - status
+      - title
+    PortalHandoverDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handover_number:
+          type: string
+        status:
+          type: string
+        readiness:
+          type: boolean
+        blockers_count:
+          type: integer
+        property_id:
+          type: string
+          format: uuid
+          nullable: true
+        unit_number:
+          type: string
+        project_name:
+          type: string
+        appointment:
+          allOf:
+          - $ref: '#/components/schemas/PortalHandoverAppointment'
+          nullable: true
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        row_version:
+          type: integer
+        checklist:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalHandoverChecklistItem'
+        defects:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalHandoverDefect'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalHandoverDocument'
+        accepted_by_customer:
+          type: boolean
+        accepted_by_staff:
+          type: boolean
+      required:
+      - accepted_at
+      - accepted_by_customer
+      - accepted_by_staff
+      - appointment
+      - blockers_count
+      - checklist
+      - completed_at
+      - created_at
+      - defects
+      - documents
+      - handover_number
+      - id
+      - project_name
+      - property_id
+      - readiness
+      - row_version
+      - status
+      - unit_number
+    PortalHandoverDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        document_type:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - document_type
+      - id
+      - title
+    PortalHandoverList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handover_number:
+          type: string
+        status:
+          type: string
+        readiness:
+          type: boolean
+        blockers_count:
+          type: integer
+        property_id:
+          type: string
+          format: uuid
+          nullable: true
+        unit_number:
+          type: string
+        project_name:
+          type: string
+        appointment:
+          allOf:
+          - $ref: '#/components/schemas/PortalHandoverAppointment'
+          nullable: true
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        row_version:
+          type: integer
+      required:
+      - accepted_at
+      - appointment
+      - blockers_count
+      - completed_at
+      - created_at
+      - handover_number
+      - id
+      - project_name
+      - property_id
+      - readiness
+      - row_version
+      - status
+      - unit_number
     PortalInstallmentPlan:
       type: object
       description: |-
@@ -85960,6 +89189,239 @@ components:
       - rooms
       - status
       - total_area
+    PortalUploadCompleteRequest:
+      type: object
+      properties:
+        file_id:
+          type: string
+          format: uuid
+        checksum:
+          type: string
+          default: ''
+          maxLength: 128
+      required:
+      - file_id
+    PortalUploadFile:
+      type: object
+      description: |-
+        Проексияи БЕХАТАРи файл барои муштарӣ.
+
+        ``object_key``, ``bucket`` ва ``uploaded_by`` ин ҷо НЕСТАНД: калиди объект
+        сохтори дохилии анборро ошкор мекунад ва муштарӣ барои кор бо файл танҳо
+        ``id``-ро лозим дорад.
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          type: string
+        original_filename:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - category
+      - completed_at
+      - content_type
+      - created_at
+      - id
+      - original_filename
+      - size
+      - status
+    PortalUploadPresignCategoryEnum:
+      enum:
+      - payment_proof
+      - request_attachment
+      - warranty_evidence
+      type: string
+      description: |-
+        * `payment_proof` - payment_proof
+        * `request_attachment` - request_attachment
+        * `warranty_evidence` - warranty_evidence
+    PortalUploadPresignRequest:
+      type: object
+      description: |-
+        Дархости presign.
+
+        ``is_private`` ҚАСДАН НЕСТ: ҳар файли портал хусусист ва интихоб ба
+        муштарӣ дода намешавад. ``category`` ҳатмист — «пешфарзи умумӣ» маънои
+        файли бе мақсадро дошт, ки баъдан ба ҳар ҷо васл мешуд.
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content_type:
+          type: string
+          minLength: 1
+          maxLength: 120
+        size:
+          type: integer
+          minimum: 1
+        category:
+          $ref: '#/components/schemas/PortalUploadPresignCategoryEnum'
+      required:
+      - category
+      - content_type
+      - filename
+      - size
+    PortalUploadPresignResponse:
+      type: object
+      properties:
+        file:
+          $ref: '#/components/schemas/PortalUploadFile'
+        upload:
+          $ref: '#/components/schemas/PortalUploadTarget'
+      required:
+      - file
+      - upload
+    PortalUploadTarget:
+      type: object
+      description: Ҷои боркунӣ — ҳамон қарордоди ``apps.files``-и мавҷуда.
+      properties:
+        method:
+          type: string
+        url:
+          type: string
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_in:
+          type: integer
+          nullable: true
+      required:
+      - method
+      - url
+    PortalWarrantyEvidenceCreateRequest:
+      type: object
+      properties:
+        file_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 10
+        caption:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - file_ids
+    PortalWarrantyPeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        warranty_type:
+          type: string
+        starts_at:
+          type: string
+          format: date
+        ends_at:
+          type: string
+          format: date
+        terms:
+          type: string
+        is_active:
+          type: boolean
+      required:
+      - ends_at
+      - id
+      - is_active
+      - starts_at
+      - terms
+      - warranty_type
+    PortalWarrantyRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        request_number:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        location_note:
+          type: string
+        status:
+          type: string
+        reject_reason:
+          type: string
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        property_id:
+          type: string
+          format: uuid
+          nullable: true
+        is_open:
+          type: boolean
+      required:
+      - category
+      - created_at
+      - description
+      - id
+      - is_open
+      - location_note
+      - property_id
+      - reject_reason
+      - request_number
+      - resolved_at
+      - scheduled_at
+      - status
+    PortalWarrantyRequestCreateRequest:
+      type: object
+      description: |-
+        Сохтани даъво.
+
+        ``status`` ва ``request_number`` ин ҷо НЕСТАНД — ҳарду аз сервис меоянд.
+      properties:
+        property:
+          type: string
+          format: uuid
+        category:
+          type: string
+          minLength: 1
+          maxLength: 20
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        location_note:
+          type: string
+          default: ''
+          maxLength: 255
+        preferred_contact:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - category
+      - description
+      - property
     PreferredContactTimeEnum:
       enum:
       - any
@@ -89419,6 +92881,110 @@ components:
       required:
       - code
       - name
+    PropertyHandover:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_number:
+          type: string
+          readOnly: true
+          default: ''
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        handover_number:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/HandoverStatusEnum'
+          readOnly: true
+        readiness_checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        blockers_snapshot:
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancel_reason:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - accepted_at
+      - archived_at
+      - blockers_snapshot
+      - cancel_reason
+      - completed_at
+      - created_at
+      - customer
+      - customer_number
+      - handover_number
+      - id
+      - note
+      - property
+      - readiness_checked_at
+      - row_version
+      - status
+      - unit_number
+      - updated_at
+    PropertyHandoverCreateRequest:
+      type: object
+      properties:
+        property:
+          type: string
+          format: uuid
+        note:
+          type: string
+          default: ''
+      required:
+      - property
+    PropertyHandoverUpdate:
+      type: object
+      description: Танҳо ``note`` таҳрир мешавад — ҳама чизи дигар аз сервис меояд.
+      properties:
+        note:
+          type: string
     PropertyPublicExpectedVersionRequest:
       type: object
       properties:
@@ -94911,18 +98477,6 @@ components:
       - expected_version
       - items
       - reason
-    ResultEnum:
-      enum:
-      - pass
-      - fail
-      - not_applicable
-      - not_checked
-      type: string
-      description: |-
-        * `pass` - Pass
-        * `fail` - Fail
-        * `not_applicable` - Not applicable
-        * `not_checked` - Not checked
     ReverseSaleRequest:
       type: object
       description: Дархости бекор кардани фурӯш — сабаб ҳатмист.
@@ -103961,6 +107515,347 @@ components:
         * `site` - Site
         * `returns` - Returns
         * `quarantine` - Quarantine
+    WarrantyPeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          nullable: true
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        warranty_type:
+          $ref: '#/components/schemas/WarrantyTypeEnum'
+        starts_at:
+          type: string
+          format: date
+        ends_at:
+          type: string
+          format: date
+        terms:
+          type: string
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - created_at
+      - ends_at
+      - id
+      - row_version
+      - starts_at
+      - updated_at
+    WarrantyPeriodCreateRequest:
+      type: object
+      properties:
+        warranty_type:
+          allOf:
+          - $ref: '#/components/schemas/WarrantyTypeEnum'
+          default: other
+        starts_at:
+          type: string
+          format: date
+        ends_at:
+          type: string
+          format: date
+        terms:
+          type: string
+          default: ''
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          nullable: true
+        project:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - ends_at
+      - starts_at
+    WarrantyRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_number:
+          type: string
+          readOnly: true
+          default: ''
+        property:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        request_number:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/WarrantyRequestCategoryEnum'
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        location_note:
+          type: string
+          readOnly: true
+        preferred_contact:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/WarrantyRequestStatusEnum'
+          readOnly: true
+        reject_reason:
+          type: string
+          readOnly: true
+        scheduled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        construction_defect:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        warranty_period:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        accepted_after_expiry:
+          type: boolean
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - accepted_after_expiry
+      - archived_at
+      - category
+      - construction_defect
+      - created_at
+      - customer
+      - customer_number
+      - description
+      - id
+      - location_note
+      - preferred_contact
+      - property
+      - reject_reason
+      - request_number
+      - resolved_at
+      - row_version
+      - scheduled_at
+      - status
+      - unit_number
+      - updated_at
+      - warranty_period
+    WarrantyRequestCategoryEnum:
+      enum:
+      - plumbing
+      - electrical
+      - heating
+      - waterproofing
+      - finishing
+      - joinery
+      - facade
+      - structural
+      - equipment
+      - other
+      type: string
+      description: |-
+        * `plumbing` - Plumbing
+        * `electrical` - Electrical
+        * `heating` - Heating / HVAC
+        * `waterproofing` - Waterproofing
+        * `finishing` - Finishing
+        * `joinery` - Windows and doors
+        * `facade` - Facade
+        * `structural` - Structural
+        * `equipment` - Equipment
+        * `other` - Other
+    WarrantyRequestCreateRequest:
+      type: object
+      properties:
+        customer:
+          type: string
+          format: uuid
+        property:
+          type: string
+          format: uuid
+        category:
+          allOf:
+          - $ref: '#/components/schemas/WarrantyRequestCategoryEnum'
+          default: other
+        description:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        location_note:
+          type: string
+          default: ''
+          maxLength: 255
+        preferred_contact:
+          type: string
+          default: ''
+          maxLength: 255
+        allow_expired:
+          type: boolean
+          default: false
+      required:
+      - customer
+      - description
+      - property
+    WarrantyRequestStatusEnum:
+      enum:
+      - submitted
+      - under_review
+      - accepted
+      - rejected
+      - scheduled
+      - in_progress
+      - resolved
+      - closed
+      type: string
+      description: |-
+        * `submitted` - Submitted
+        * `under_review` - Under review
+        * `accepted` - Accepted
+        * `rejected` - Rejected
+        * `scheduled` - Scheduled
+        * `in_progress` - In progress
+        * `resolved` - Resolved
+        * `closed` - Closed
+    WarrantyStatusHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        request:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          allOf:
+          - $ref: '#/components/schemas/WarrantyRequestStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - created_at
+      - from_status
+      - id
+      - reason
+      - request
+      - to_status
+    WarrantyTransitionRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/WarrantyRequestStatusEnum'
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        create_internal_defect:
+          type: boolean
+          default: false
+      required:
+      - expected_version
+      - to_status
+    WarrantyTypeEnum:
+      enum:
+      - structure
+      - finishing
+      - engineering
+      - equipment
+      - other
+      type: string
+      description: |-
+        * `structure` - Structure
+        * `finishing` - Finishing
+        * `engineering` - Engineering systems
+        * `equipment` - Equipment
+        * `other` - Other
     WbsArchiveRequest:
       type: object
       properties:

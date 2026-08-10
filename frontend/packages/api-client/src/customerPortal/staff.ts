@@ -36,6 +36,8 @@ import {
   createStaffPaymentProofsApi,
   createStaffPaymentsApi,
 } from "./staffBilling";
+import { createStaffProgressPublicationsApi } from "./staffProgress";
+import { createStaffRequestsApi } from "./staffRequests";
 
 /** `/customers/property-links/` — роҳи СОБИТ (пеш аз `{id}` меистад). */
 const PROPERTY_LINKS = `${STAFF_ROOT}property-links/`;
@@ -152,6 +154,13 @@ export function createStaffCustomerPortalApi(http: CustomerPortalHttp) {
     installmentPlans: createStaffInstallmentPlansApi(http),
     payments: createStaffPaymentsApi(http),
     paymentProofs: createStaffPaymentProofsApi(http),
+
+    // --- 9.6–9.7: нашри пешрафт ва дархостҳо (боз ҳам роҳҳои СОБИТ) --------
+    // Ҳарду ПЕШ аз router-и холии `CustomerViewSet` сабт шудаанд, бинобар ин
+    // `progress-publications` ва `requests` ҳеҷ гоҳ ҳамчун `{customerId}`
+    // хонда намешаванд.
+    progressPublications: createStaffProgressPublicationsApi(http),
+    requests: createStaffRequestsApi(http),
 
     /**
      * Даъвати муштарӣ ба портал — `POST /customers/{id}/invite/`.

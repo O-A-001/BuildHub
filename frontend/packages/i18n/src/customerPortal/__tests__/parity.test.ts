@@ -143,6 +143,14 @@ const COMMON_KEYS = [
   "customerPortal.dashboard.documents.latest",
   "customerPortal.dashboard.documents.empty",
   "customerPortal.dashboard.documents.link",
+  // кортҳои 9.6/9.7 — акнун маълумоти ВОҚЕӢ доранд, на `placeholder`
+  "customerPortal.dashboard.progress.latest",
+  "customerPortal.dashboard.progress.empty",
+  "customerPortal.dashboard.progress.link",
+  "customerPortal.dashboard.requests.count",
+  "customerPortal.dashboard.requests.empty",
+  "customerPortal.dashboard.requests.link",
+  "customerPortal.dashboard.requests.new",
 ];
 
 /**
@@ -418,6 +426,171 @@ const PAYMENTS_KEYS = [
   "customerPortal.proofs.status.rejected",
 ];
 
+/**
+ * Калидҳои namespace-и `progress` (сарчашма: `../progress.ts`).
+ *
+ * ҲЕҶ калиди `status.*` ин ҷо НЕСТ ва ин ҚАСДАН аст: барои муштарӣ танҳо
+ * нашри `published` вуҷуд дорад (`CUSTOMER_VISIBLE_PUBLICATION_STATUSES` дар
+ * backend як элемент дорад). Матни ҳолате, ки ҳеҷ гоҳ намоиш дода намешавад,
+ * як роҳи иловагии ошкор шудани маълумоти дохилӣ мебуд.
+ */
+const PROGRESS_KEYS = [
+  "customerPortal.progress.title",
+  "customerPortal.progress.subtitle",
+  "customerPortal.progress.empty",
+  "customerPortal.progress.error",
+  "customerPortal.progress.open",
+  "customerPortal.progress.latest",
+  "customerPortal.progress.hint",
+  "customerPortal.progress.detail.title",
+  "customerPortal.progress.detail.error",
+  "customerPortal.progress.field.period",
+  "customerPortal.progress.field.stage",
+  "customerPortal.progress.field.asOf",
+  "customerPortal.progress.field.publishedAt",
+  "customerPortal.progress.field.project",
+  "customerPortal.progress.field.building",
+  "customerPortal.progress.field.percent",
+  "customerPortal.progress.field.buildingPercent",
+  "customerPortal.progress.field.forecastMonth",
+  "customerPortal.progress.forecast.hint",
+  "customerPortal.progress.milestones.title",
+  "customerPortal.progress.milestones.empty",
+  "customerPortal.progress.photos.title",
+  "customerPortal.progress.photos.empty",
+  "customerPortal.progress.photos.alt",
+  "customerPortal.progress.property.title",
+  "customerPortal.progress.property.empty",
+  "customerPortal.progress.property.error",
+];
+
+/**
+ * Калидҳои namespace-и `requests` (сарчашма: `../requests.ts`).
+ *
+ * Навъҳо, дараҷаҳо ва ҳолатҳо ЯК ба ЯК ба `CustomerRequestType`/
+ * `CustomerRequestPriority`/`CustomerRequestStatus`-и
+ * `backend/apps/portal/models_request.py` мувофиқанд — ҳамон рӯйхат дар
+ * `api-client/src/customerPortal/__tests__/contract.test.ts` бо худи Python
+ * муқоиса мешавад.
+ */
+const REQUESTS_KEYS = [
+  "customerPortal.requests.title",
+  "customerPortal.requests.subtitle",
+  "customerPortal.requests.empty",
+  "customerPortal.requests.error",
+  "customerPortal.requests.open",
+  "customerPortal.requests.new",
+  "customerPortal.requests.unread",
+  "customerPortal.requests.closed",
+  "customerPortal.requests.detail.title",
+  "customerPortal.requests.detail.error",
+  "customerPortal.requests.field.number",
+  "customerPortal.requests.field.subject",
+  "customerPortal.requests.field.type",
+  "customerPortal.requests.field.priority",
+  "customerPortal.requests.field.status",
+  "customerPortal.requests.field.createdAt",
+  "customerPortal.requests.field.lastMessageAt",
+  "customerPortal.requests.field.resolvedAt",
+  "customerPortal.requests.field.unit",
+  "customerPortal.requests.field.description",
+  // форма
+  "customerPortal.requests.form.title",
+  "customerPortal.requests.form.hint",
+  "customerPortal.requests.form.subject",
+  "customerPortal.requests.form.description",
+  "customerPortal.requests.form.type",
+  "customerPortal.requests.form.priority",
+  "customerPortal.requests.form.property",
+  "customerPortal.requests.form.propertyNone",
+  "customerPortal.requests.form.submit",
+  "customerPortal.requests.form.submitting",
+  "customerPortal.requests.form.success",
+  "customerPortal.requests.form.error.required",
+  "customerPortal.requests.form.error.failed",
+  // 429 матни ХУДРО дорад — «хатои номаълум» ин ҷо мамнӯъ аст
+  "customerPortal.requests.form.error.rateLimited",
+  // мукотиба
+  "customerPortal.requests.messages.title",
+  "customerPortal.requests.messages.empty",
+  "customerPortal.requests.messages.error",
+  "customerPortal.requests.messages.you",
+  "customerPortal.requests.messages.company",
+  "customerPortal.requests.messages.system",
+  "customerPortal.requests.messages.new",
+  "customerPortal.requests.messages.placeholder",
+  "customerPortal.requests.messages.send",
+  "customerPortal.requests.messages.sending",
+  "customerPortal.requests.messages.error.required",
+  "customerPortal.requests.messages.error.failed",
+  "customerPortal.requests.messages.attach",
+  "customerPortal.requests.messages.attachments",
+  "customerPortal.requests.messages.uploading",
+  "customerPortal.requests.messages.error.upload",
+  // бекор кардан
+  "customerPortal.requests.cancel.action",
+  "customerPortal.requests.cancel.reason",
+  "customerPortal.requests.cancel.submit",
+  "customerPortal.requests.cancel.submitting",
+  "customerPortal.requests.cancel.error.required",
+  "customerPortal.requests.cancel.error.failed",
+  "customerPortal.requests.cancel.unavailable",
+  // 9 навъи `CustomerRequestType`
+  "customerPortal.requests.type.general",
+  "customerPortal.requests.type.document_request",
+  "customerPortal.requests.type.payment_question",
+  "customerPortal.requests.type.contract_question",
+  "customerPortal.requests.type.property_question",
+  "customerPortal.requests.type.handover_question",
+  "customerPortal.requests.type.defect_warranty",
+  "customerPortal.requests.type.appointment",
+  "customerPortal.requests.type.other",
+  // 4 дараҷаи `CustomerRequestPriority`
+  "customerPortal.requests.priority.low",
+  "customerPortal.requests.priority.normal",
+  "customerPortal.requests.priority.high",
+  "customerPortal.requests.priority.urgent",
+  // 6 ҳолати `CustomerRequestStatus`
+  "customerPortal.requests.status.open",
+  "customerPortal.requests.status.in_progress",
+  "customerPortal.requests.status.waiting_customer",
+  "customerPortal.requests.status.resolved",
+  "customerPortal.requests.status.closed",
+  "customerPortal.requests.status.cancelled",
+];
+
+/**
+ * Калидҳои namespace-и `notifications` (сарчашма: `../notifications.ts`).
+ *
+ * `event.*` рӯйдодҳои `portal/events.py`-ро мепӯшонанд. Сервер `title`-ро ба
+ * ЯК забон нигоҳ медорад, бинобар ин экран аз рӯи КОДи `type` тарҷума
+ * мекунад; агар код нашиносад, `title`-и сервер намоиш дода мешавад — коди
+ * хом ҳеҷ гоҳ.
+ */
+const NOTIFICATIONS_KEYS = [
+  "customerPortal.notifications.title",
+  "customerPortal.notifications.subtitle",
+  "customerPortal.notifications.empty",
+  "customerPortal.notifications.error",
+  "customerPortal.notifications.nav",
+  "customerPortal.notifications.unread",
+  "customerPortal.notifications.readAll",
+  "customerPortal.notifications.readAllDone",
+  "customerPortal.notifications.readAllError",
+  "customerPortal.notifications.markRead",
+  "customerPortal.notifications.field.createdAt",
+  // 9 рӯйдоди `EVENT_TITLES`-и backend (9.8/9.9 ҳанӯз намеоянд)
+  "customerPortal.notifications.event.portal.contract.available",
+  "customerPortal.notifications.event.portal.document.available",
+  "customerPortal.notifications.event.portal.installment.due_soon",
+  "customerPortal.notifications.event.portal.installment.overdue",
+  "customerPortal.notifications.event.portal.payment.confirmed",
+  "customerPortal.notifications.event.portal.payment.rejected",
+  "customerPortal.notifications.event.portal.progress.updated",
+  "customerPortal.notifications.event.portal.request.replied",
+  "customerPortal.notifications.event.portal.request.resolved",
+];
+
 /** Калидҳои namespace-и `profile` (сарчашма: `../profile.ts`). */
 const PROFILE_KEYS = [
   "customerPortal.profile.title",
@@ -476,6 +649,9 @@ const ALL_EXPECTED_KEYS = [
   ...DOCUMENTS_KEYS,
   ...INSTALLMENTS_KEYS,
   ...PAYMENTS_KEYS,
+  ...PROGRESS_KEYS,
+  ...REQUESTS_KEYS,
+  ...NOTIFICATIONS_KEYS,
   ...PROFILE_KEYS,
   ...[...PORTAL_ERROR_CODES, ...SHARED_ERROR_CODES].map(
     (code) => `customerPortal.errors.${code}`
@@ -496,6 +672,9 @@ const NAMESPACE_PREFIXES: Record<string, readonly string[]> = {
     "customerPortal.receipts.",
     "customerPortal.proofs.",
   ],
+  progress: ["customerPortal.progress."],
+  requests: ["customerPortal.requests."],
+  notifications: ["customerPortal.notifications."],
   profile: ["customerPortal.profile.", "customerPortal.settings."],
   errors: ["customerPortal.errors."],
 };

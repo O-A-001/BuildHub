@@ -21,7 +21,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { formatDate } from "@buildhub/i18n";
-import type { CustomerBalance, CustomerPropertyDetail } from "@buildhub/types";
+import type {
+  CustomerBalance,
+  CustomerProgressPublicationListItem,
+  CustomerPropertyDetail,
+} from "@buildhub/types";
 import { useCustomerAuth } from "../../../auth";
 import { StatusBadge } from "../../../components/StatusBadge";
 import {
@@ -32,6 +36,7 @@ import {
   noData,
   numberOrNone,
   percentOrNone,
+  progressPercent,
   roleText,
   textOrNone,
 } from "../../../components/portalValue";
@@ -42,11 +47,11 @@ import { useLocale } from "../../../locale";
  * Бахшҳое, ки backend ҳоло `null` медиҳад — тартиби намоиш.
  *
  * «Молия» аз ин рӯйхат БАРОМАД: аз мавҷи 9.4/9.5 он маълумоти ВОҚЕиро аз
- * `GET /portal/balance/` мегирад.
+ * `GET /portal/balance/` мегирад. «Рафти сохтмон» низ БАРОМАД: аз мавҷи 9.6
+ * он навсозии ВОҚЕиро аз `GET /portal/progress/` мегирад.
  */
 const PENDING_SECTIONS = [
   "customerPortal.properties.section.contract",
-  "customerPortal.properties.section.progress",
   "customerPortal.properties.section.handover",
 ];
 
@@ -62,13 +67,18 @@ export default function PropertyDetailPage() {
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [balance, setBalance] = useState<CustomerBalance | null>(null);
   const [balanceErrorKey, setBalanceErrorKey] = useState<string | null>(null);
+  const [progress, setProgress] = useState<CustomerProgressPublicationListItem | null>(null);
+  const [progressErrorKey, setProgressErrorKey] = useState<string | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     if (propertyId === "") return;
     setErrorKey(null);
     setBalanceErrorKey(null);
+    setProgressErrorKey(null);
+    let detail: CustomerPropertyDetail;
     try {
-      setItem(await client.customerPortal.properties.get(propertyId));
+      detail = await client.customerPortal.properties.get(propertyId);
+      setItem(detail);
     } catch (error) {
       setItem(null);
       setErrorKey(portalErrorKey(locale, error, "customerPortal.properties.detail.error"));
@@ -85,6 +95,29 @@ export default function PropertyDetailPage() {
       setBalance(null);
       setBalanceErrorKey(
         portalErrorKey(locale, error, "customerPortal.installments.summary.error")
+      );
+    }
+
+    // Рафти сохтмон: нашр ба ЛОИҲА/БИНО баста аст, на ба квартира — бинобар
+    // ин филтри `project` меравад ва сатри бинои БЕГОНА ин ҷо партофта
+    // мешавад (филтри НАМОИШ, на амниятӣ: эгадорӣ дар backend санҷида шуд).
+    const projectId = detail.project.id;
+    if (projectId === null) {
+      setProgress(null);
+      return;
+    }
+    try {
+      const page = await client.customerPortal.progress.list({ project: projectId });
+      const buildingId = detail.building.id;
+      setProgress(
+        page.results.find(
+          (row) => row.building.id === null || row.building.id === buildingId
+        ) ?? null
+      );
+    } catch (error) {
+      setProgress(null);
+      setProgressErrorKey(
+        portalErrorKey(locale, error, "customerPortal.progress.property.error")
       );
     }
   }, [client, locale, propertyId]);
@@ -239,6 +272,48 @@ export default function PropertyDetailPage() {
         )}
         <Link className="row-link" href="/installments">
           {t("customerPortal.installments.title")}
+        </Link>
+      </section>
+
+      {/* --- РАФТИ СОХТМОН: навсозии ВОҚЕИИ нашршуда (9.6) ---------------- */}
+      <section className="card">
+        <h2>{t("customerPortal.properties.section.progress")}</h2>
+        {progressErrorKey !== null ? (
+          <p className="error" role="alert">
+            {t(progressErrorKey)}
+          </p>
+        ) : progress === null ? (
+          <p className="k">{t("customerPortal.progress.property.empty")}</p>
+        ) : (
+          <>
+            <p className="v">{textOrNone(t, progress.title)}</p>
+            <p className="k">
+              {`${t("customerPortal.progress.field.asOf")}: ${dateOrNone(
+                locale,
+                t,
+                progress.as_of_date
+              )}`}
+            </p>
+            {progress.building_percent === null && progress.percent === null ? null : (
+              <p className="k">
+                {progress.building_percent === null
+                  ? `${t("customerPortal.progress.field.percent")}: ${progressPercent(
+                      locale,
+                      t,
+                      progress.percent
+                    )}`
+                  : `${t("customerPortal.progress.field.buildingPercent")}: ${progressPercent(
+                      locale,
+                      t,
+                      progress.building_percent
+                    )}`}
+              </p>
+            )}
+            {progress.summary === "" ? null : <p>{progress.summary}</p>}
+          </>
+        )}
+        <Link className="row-link" href={`/properties/${propertyId}/progress`}>
+          {t("customerPortal.progress.title")}
         </Link>
       </section>
 

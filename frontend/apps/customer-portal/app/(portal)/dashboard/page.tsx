@@ -10,9 +10,21 @@
 //   * «Ҳуҷҷати нав» — сатри ПЕШИНи `GET /portal/documents/` (backend бо
 //     `-created_at` мураттаб мекунад, бинобар ин сатри аввал навтарин аст).
 //
-// Кортҳои `progress`/`requests`/`acceptance` ҲАНӮЗ холианд — маълумоти онҳо
-// дар мавҷҳои 9.6+ меояд. Рақами тахминӣ (нол ба ҷои «ҳанӯз намедонем»)
-// харидорро гумроҳ мекард.
+// Аз мавҷи 9.6/9.7 сар карда, ду корти дигар низ маълумоти ВОҚЕӢ доранд:
+//   * «Рафти сохтмон» — сатри ПЕШИНи `GET /portal/progress/` (backend бо
+//     `-as_of_date` мураттаб мекунад, бинобар ин сатри аввал навтарин аст);
+//   * «Дархостҳои кушода» — `count`-и `GET /portal/requests/` бо филтри
+//     ҳолат. Шумориши маҳаллӣ ин ҷо МАМНӮЪ аст: рӯйхат саҳифабандӣ шудааст
+//     ва саҳифаи аввал рақами нодуруст медод (§42).
+//
+// Корти `acceptance` ҳанӯз холист — он дар мавҷи 9.8 маълумот мегирад. Рақами
+// тахминӣ (нол ба ҷои «ҳанӯз намедонем») харидорро гумроҳ мекард.
+//
+// *** ЧАРО ДАРХОСТҲОИ КУШОДА СЕ ДАРХОСТ АСТ ***
+// `filterset_fields`-и backend танҳо `status`-и ЯГОНА қабул мекунад (на
+// рӯйхат), ва «кушода» се ҳолат аст (`OPEN_REQUEST_STATUSES`). Се дархости
+// сабуки `page_size=1` аз як дархости пурраи рӯйхат камтар маълумот мебарорад
+// ва ҳисобро дар СЕРВЕР мегузорад.
 //
 // *** ХАТО САҲИФАРО НАМЕКУШАД ***
 // Ҳар корт манбаи ХУДРО дорад: агар тавозун наомад, кортҳои дигар ҳамон тавр
@@ -22,23 +34,25 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import type { CustomerBalance, CustomerDocument } from "@buildhub/types";
+import {
+  OPEN_REQUEST_STATUSES,
+  type CustomerBalance,
+  type CustomerDocument,
+  type CustomerProgressPublicationListItem,
+} from "@buildhub/types";
 import { useCustomerAuth } from "../../auth";
 import {
   dateOrNone,
   enumText,
   moneyOrNone,
+  progressPercent,
   textOrNone,
 } from "../../components/portalValue";
 import { portalErrorKey } from "../../errors";
 import { useLocale } from "../../locale";
 
-/** Кортҳои бе маълумот — маҳз он бахшҳое, ки backend ҳанӯз надорад. */
-const PENDING_CARDS = [
-  "customerPortal.dashboard.card.progress",
-  "customerPortal.dashboard.card.requests",
-  "customerPortal.dashboard.card.acceptance",
-];
+/** Кортҳои бе маълумот — маҳз он бахше, ки backend ҳанӯз надорад. */
+const PENDING_CARDS = ["customerPortal.dashboard.card.acceptance"];
 
 export default function DashboardPage() {
   const { locale, t } = useLocale();
@@ -48,6 +62,9 @@ export default function DashboardPage() {
   const [balanceErrorKey, setBalanceErrorKey] = useState<string | null>(null);
   const [contractsCount, setContractsCount] = useState<number | null>(null);
   const [latestDocument, setLatestDocument] = useState<CustomerDocument | null>(null);
+  const [latestProgress, setLatestProgress] =
+    useState<CustomerProgressPublicationListItem | null>(null);
+  const [openRequests, setOpenRequests] = useState<number | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     setBalanceErrorKey(null);
@@ -72,6 +89,26 @@ export default function DashboardPage() {
       setLatestDocument(page.results[0] ?? null);
     } catch {
       setLatestDocument(null);
+    }
+
+    try {
+      const page = await client.customerPortal.progress.list();
+      setLatestProgress(page.results[0] ?? null);
+    } catch {
+      setLatestProgress(null);
+    }
+
+    try {
+      // Се ҳолати «кушода» — ҳар яке саҳифаи як сатра; рақам аз `count`-и
+      // СЕРВЕР меояд, на аз дарозии массив.
+      const pages = await Promise.all(
+        OPEN_REQUEST_STATUSES.map((status) =>
+          client.customerPortal.requests.list({ status, page_size: 1 })
+        )
+      );
+      setOpenRequests(pages.reduce((total, page) => total + page.count, 0));
+    } catch {
+      setOpenRequests(null);
     }
   }, [client, locale]);
 
@@ -191,6 +228,51 @@ export default function DashboardPage() {
         )}
         <Link className="row-link" href="/documents">
           {t("customerPortal.dashboard.documents.link")}
+        </Link>
+      </section>
+
+      {/* --- РАФТИ СОХТМОН: навсозии охирини НАШРШУДА (9.6) ---------------- */}
+      <section className="card">
+        <h2>{t("customerPortal.dashboard.card.progress")}</h2>
+        {latestProgress === null ? (
+          <p className="k">{t("customerPortal.dashboard.progress.empty")}</p>
+        ) : (
+          <>
+            <p className="k">{t("customerPortal.dashboard.progress.latest")}</p>
+            <p className="v">{textOrNone(t, latestProgress.title)}</p>
+            <p className="k">{dateOrNone(locale, t, latestProgress.as_of_date)}</p>
+            {latestProgress.percent === null ? null : (
+              <p className="k">
+                {`${t("customerPortal.progress.field.percent")}: ${progressPercent(
+                  locale,
+                  t,
+                  latestProgress.percent
+                )}`}
+              </p>
+            )}
+          </>
+        )}
+        <Link className="row-link" href="/progress">
+          {t("customerPortal.dashboard.progress.link")}
+        </Link>
+      </section>
+
+      {/* --- ДАРХОСТҲОИ КУШОДА: рақам аз `count`-и СЕРВЕР (9.7) ------------ */}
+      <section className="card">
+        <h2>{t("customerPortal.dashboard.card.requests")}</h2>
+        {openRequests === null || openRequests === 0 ? (
+          <p className="k">{t("customerPortal.dashboard.requests.empty")}</p>
+        ) : (
+          <>
+            <p className="k">{t("customerPortal.dashboard.requests.count")}</p>
+            <p className="v">{openRequests}</p>
+          </>
+        )}
+        <Link className="row-link" href="/requests">
+          {t("customerPortal.dashboard.requests.link")}
+        </Link>
+        <Link className="row-link" href="/requests/new">
+          {t("customerPortal.dashboard.requests.new")}
         </Link>
       </section>
 

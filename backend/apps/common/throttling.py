@@ -114,6 +114,14 @@ class ThrottleScope:
     #: муваққатист ва пас аз restart сифр мешавад, яъне маҳдудияти
     #: «10 дар як рӯз»-и §56-ро кафолат дода наметавонад.
     PORTAL_REQUEST = "portal_request"
+    #: Боркунии файл аз ПОРТАЛ (Phase 9.8).
+    #:
+    #: 【ЧАРО SCOPE-и ҶУДОГОНА】Endpoint-и кормандии ``/api/v1/files/**`` умуман
+    #: throttle надорад ва ба муштарӣ баста аст. Портал сарҳади ХУДРО мегирад:
+    #: муштарӣ корбари беруна аст ва presign-и бемаҳдудият маънои сохтани
+    #: ҳазорҳо сатри ``pending`` ва калиди S3-ро дошт. Аз ``portal_request``
+    #: ҷудост, зеро ба ҳар дархост чанд замима рост меояд.
+    PORTAL_UPLOAD = "portal_upload"
 
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
@@ -152,6 +160,7 @@ PORTAL_SCOPES: tuple[str, ...] = (
     ThrottleScope.PORTAL_LOGIN,
     ThrottleScope.PORTAL_ACTIVATE,
     ThrottleScope.PORTAL_REQUEST,
+    ThrottleScope.PORTAL_UPLOAD,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.

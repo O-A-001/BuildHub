@@ -14,13 +14,29 @@ import { contracts } from "./contracts";
 import { documents } from "./documents";
 import { errors } from "./errors";
 import { installments } from "./installments";
+import { notifications } from "./notifications";
 import { payments } from "./payments";
 import { profile } from "./profile";
+import { progress } from "./progress";
 import { properties } from "./properties";
+import { requests } from "./requests";
 
 export type { CustomerPortalNamespace, CustomerPortalNamespaceEntry } from "./types";
 
-export { auth, common, contracts, documents, errors, installments, payments, profile, properties };
+export {
+  auth,
+  common,
+  contracts,
+  documents,
+  errors,
+  installments,
+  notifications,
+  payments,
+  profile,
+  progress,
+  properties,
+  requests,
+};
 
 /**
  * Ҳамаи namespace-ҳои портал бо ном. Тартиб муайян аст: аввал муштарак
@@ -42,6 +58,9 @@ export const customerPortalNamespaces: readonly CustomerPortalNamespaceEntry[] =
   ["documents", documents],
   ["installments", installments],
   ["payments", payments],
+  ["progress", progress],
+  ["requests", requests],
+  ["notifications", notifications],
   ["profile", profile],
   ["errors", errors],
 ];

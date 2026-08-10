@@ -614,3 +614,121 @@ select:focus-visible {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* --- 9.6/9.7: пешрафт, мукотиба ва огоҳиномаҳо ---------------------------- */
+
+/* Нишони огоҳинома дар сарлавҳа. Матн ҳамеша дар канори рақам меистад — рақами
+   танҳо барои screen-reader бемаъно мебуд (§95). */
+.topbar .bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.topbar .bell .pill {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Марраҳои расида — рӯйхати оддии матнӣ. */
+.milestones {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+}
+
+/* Галереяи аксҳо: як сутун дар телефон, ду аз 480px боло. `object-fit` нест —
+   акси сохтмон набояд бурида шавад. */
+.gallery {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.gallery img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+@media (min-width: 480px) {
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Матни озод дар textarea — ҳамон намуди `input`, вале бо баландии ростӣ. */
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 16px маҳз барои пешгирии zoom-и худкори iOS. */
+  font-size: 16px;
+  font-family: inherit;
+  background: var(--surface);
+  color: var(--fg);
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Мукотиба: ду тараф. Ранг ва ҷойгиршавӣ ТАКРОРи маъноанд — дар ҳар паём
+   матни «Шумо»/«Ширкат» ҳатман навишта мешавад. */
+.thread {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.thread .msg {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 92%;
+}
+
+.thread .msg--mine {
+  justify-self: end;
+  background: var(--surface-2, var(--surface));
+  border-color: var(--accent);
+}
+
+.thread .msg--theirs {
+  justify-self: start;
+}
+
+.thread .attachments {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+/* Корти огоҳиномаи ХОНДАНАШУДА — канори чап. Матни «Нахондашуда» дар канори
+   он ҳатмист. */
+.card--unread {
+  border-left: 4px solid var(--accent);
+}

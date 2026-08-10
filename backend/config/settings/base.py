@@ -560,6 +560,12 @@ REST_FRAMEWORK = {
         # `portal.services_request.check_rate_limit` аз ХУДИ ҷадвал меояд —
         # ниг. шарҳи `ThrottleScope.PORTAL_REQUEST`.
         "portal_request": env("THROTTLE_PORTAL_REQUEST", default="30/min"),
+        # --- Боркунии файл аз портал (Phase 9.8) ---
+        # Аз `portal_request` фарохтар: як дархост метавонад чанд замима дошта
+        # бошад ва ҳар замима як `presign` + як `complete` аст. Вале ҳамоно
+        # маҳдуд: ҳар `presign` сатри `FileObject(pending)` ва калиди S3
+        # месозад, бинобар ин цикли бемаҳдудият анбори партовро мезояд.
+        "portal_upload": env("THROTTLE_PORTAL_UPLOAD", default="60/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -617,6 +623,33 @@ PORTAL_ACTIVATION_URL_BASE = env("PORTAL_ACTIVATION_URL_BASE", default="")
 # навбати корманд маъно гум мекунад.
 PORTAL_REQUEST_DAILY_LIMIT = env.int("PORTAL_REQUEST_DAILY_LIMIT", default=10)
 PORTAL_REQUEST_URGENT_DAILY_LIMIT = env.int("PORTAL_REQUEST_URGENT_DAILY_LIMIT", default=1)
+
+# --- Боркунии файл аз ПОРТАЛ (Phase 9.8) -------------------------------------
+# *** ЧАРО ҲАДДИ ҶУДОГОНА ВА ТАНГТАР АЗ `FILE_*` ***
+# `FILE_MAX_UPLOAD_BYTES`/`FILE_ALLOWED_CONTENT_TYPES` сарҳади КОРМАНДанд ва
+# барои воридоти Excel, ҳуҷҷати Word ва сабти занг фарох гузошта шудаанд.
+# Муштарӣ корбари БЕРУНА аст ва ҳамагӣ се чиз мефиристад: скриншоти пардохт,
+# аксии нуқс ва PDF. Ҳар формати иловагӣ сатҳи ҳамларо васеъ мекунад ва ҳеҷ
+# фоидаи корӣ надорад, бинобар ин рӯйхат ин ҷо БАСТА ва ҳаҷм хурдтар аст.
+# Ҳадди ҷорӣ (10 MiB) аз ҳадди умумӣ (25 MiB) КАМТАР аст — санҷиши
+# `test_portal_uploads` маҳз ҳамин муносибатро талаб мекунад.
+PORTAL_UPLOAD_MAX_BYTES = env.int("PORTAL_UPLOAD_MAX_BYTES", default=10 * 1024 * 1024)
+PORTAL_UPLOAD_ALLOWED_CONTENT_TYPES = env.list(
+    "PORTAL_UPLOAD_ALLOWED_CONTENT_TYPES",
+    default=["image/png", "image/jpeg", "image/webp", "application/pdf"],
+)
+
+# --- Омодагии супоридан (Phase 9.8, §63) -------------------------------------
+# *** ЧАРО СИЁСАТ ДАР ТАНЗИМОТ, НА ДАР КОД ***
+# «Кай калидро додан мумкин аст» қарори ТИҶОРАТист, на техникӣ: як ширкат то
+# сентҳои охирин интизор мешавад, дигаре бо қарзи хурд ҳам месупорад. Ин ду
+# калид ПЕШФАРЗи tenant-анд; ҳар ширкат метавонад онро дар `PortalHandoverPolicy`
+# (ниг. `apps/portal/models_handover.py`) бознависӣ кунад.
+#: `none` — қарз ба супоридан халал намерасонад; `no_overdue` — танҳо қисти
+#: ГУЗАШТА мамониат мекунад; `fully_paid` — ҳар қарзи кушода мамониат мекунад.
+PORTAL_HANDOVER_PAYMENT_POLICY = env("PORTAL_HANDOVER_PAYMENT_POLICY", default="no_overdue")
+#: Ҳадди фоизи нашршудаи сохтмон, ки объектро «омода» мешуморад.
+PORTAL_HANDOVER_PROGRESS_THRESHOLD = env.int("PORTAL_HANDOVER_PROGRESS_THRESHOLD", default=100)
 
 # --- Банди объект (reservations, Phase 3) ------------------------------------
 # Мӯҳлати банд қоидаи бизнес аст, на константаи код: ширкатҳо онро вобаста ба
@@ -788,6 +821,27 @@ SPECTACULAR_SETTINGS = {
             "apps.portal.models_progress.ProgressPublicationStatus"
         ),
         "CustomerRequestTypeEnum": "apps.portal.models_request.CustomerRequestType",
+        # --- Phase 9.8: супоридан ва кафолат ---------------------------------
+        # Ҳашт set-и нав. Ҳамаи онҳо дар майдонҳои ҳамноми доменҳои пешин
+        # меоянд (``status``, ``to_status``, ``result``, ``category``,
+        # ``document_type``, ``warranty_type``, ``reported_by_kind``,
+        # ``payment_policy``), бинобар ин номи ОШКОР мегиранд — вагарна
+        # spectacular номи hash-дор месозад ва ҳар мавҷи нав онро ҷойиваз
+        # мекунад (дарси ``RoleEnum``).
+        "HandoverStatusEnum": "apps.portal.models_handover.HandoverStatus",
+        "HandoverAppointmentStatusEnum": ("apps.portal.models_handover.HandoverAppointmentStatus"),
+        "HandoverChecklistResultEnum": ("apps.portal.models_handover.HandoverChecklistItemResult"),
+        # ТАРАФИ МУҚОБИЛ: то Phase 9.8 майдони ``result`` танҳо як set дошт ва
+        # spectacular онро бе ном ҳал мекард. Ҳозир ду set шуд ва ҲАРДУ бояд
+        # ном гиранд — вагарна номи компоненти мавҷудаи Phase 5 ба
+        # ``Result99bEnum``-и hash-дор иваз мешавад.
+        "ConstructionInspectionItemResultEnum": ("apps.construction.models_inspection.ItemResult"),
+        "HandoverDocumentTypeEnum": "apps.portal.models_handover.HandoverDocumentType",
+        "HandoverDefectReporterEnum": "apps.portal.models_handover.HandoverDefectReporter",
+        "HandoverPaymentPolicyEnum": "apps.portal.models_handover.HandoverPaymentPolicy",
+        "WarrantyTypeEnum": "apps.portal.models_warranty.WarrantyType",
+        "WarrantyRequestCategoryEnum": ("apps.portal.models_warranty.WarrantyRequestCategory"),
+        "WarrantyRequestStatusEnum": "apps.portal.models_warranty.WarrantyRequestStatus",
         "CustomerPaymentStatusEnum": "apps.portal.models_payment.CustomerPaymentStatus",
         "CustomerPaymentMethodEnum": "apps.portal.models_payment.CustomerPaymentMethod",
         "PaymentProofStatusEnum": "apps.portal.models_payment.PaymentProofStatus",

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@buildhub/i18n";
 import PortalLayout from "../../(portal)/layout";
+import { resetUnreadCount } from "../unreadNotifications";
 import { resetNavigation, routerCalls, setTestLocation } from "./_harness/nextNavigation";
 import { apiError, installFetch } from "./_harness/portalFetch";
 import { fakeMe, renderPortal } from "./_harness/render";
@@ -36,11 +37,15 @@ const ACTIVE_SESSION = {
   "/portal/auth/refresh/": { status: 200, body: { access: "access-token" } },
   "/portal/me/": { status: 200, body: fakeMe() },
   "/portal/auth/logout/": { status: 204 },
+  // Нишони огоҳинома ЯК бор пас аз барқарор шудани сессия пурсида мешавад.
+  "/portal/notifications/unread-count/": { status: 200, body: { count: 0 } },
 };
 
 describe("protected portal layout", () => {
   beforeEach(() => {
     resetNavigation("/dashboard");
+    // Анбори шумора модулист ва байни ду тест зинда мемонад.
+    resetUnreadCount();
   });
 
   it("shows every navigation section once the session is restored", async () => {
@@ -58,8 +63,57 @@ describe("protected portal layout", () => {
       const link = screen.getByRole("link", { name: t(labelKey) });
       expect(link).toHaveAttribute("href", href);
     }
-    expect(screen.getAllByRole("link")).toHaveLength(NAV.length);
+    // NAV + истиноди огоҳиномаҳо дар сарлавҳа (он ба меню дохил намешавад:
+    // қарордоди Phase 9 маҳз ҳамин 10 бахшро дорад).
+    expect(screen.getAllByRole("link")).toHaveLength(NAV.length + 1);
     expect(screen.getByText("мазмуни ҳимояшуда")).toBeInTheDocument();
+  });
+
+  it("shows the unread notification count once, without polling", async () => {
+    const installed = installFetch({
+      ...ACTIVE_SESSION,
+      "/portal/notifications/unread-count/": { status: 200, body: { count: 3 } },
+    });
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    // Рақам ҳамроҳи МАТН меояд — «3»-и танҳо барои screen-reader бемаъно
+    // мебуд (§95).
+    const bell = await screen.findByRole("link", {
+      name: `${t("customerPortal.notifications.nav")}: ${t(
+        "customerPortal.notifications.unread"
+      )} 3`,
+    });
+    expect(bell).toHaveAttribute("href", "/notifications");
+    expect(bell).toHaveTextContent("3");
+
+    // ЯК дархост, на ҳалқаи даврӣ.
+    const counted = installed.calls.filter((call) =>
+      call.url.endsWith("/portal/notifications/unread-count/")
+    );
+    expect(counted).toHaveLength(1);
+  });
+
+  it("hides the badge when the count endpoint fails", async () => {
+    installFetch({
+      ...ACTIVE_SESSION,
+      "/portal/notifications/unread-count/": apiError(500, "internal_error"),
+    });
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    // Истинод ҳаст, вале БЕ рақам — нокомии нишон кабинетро намебандад.
+    const bell = await screen.findByRole("link", {
+      name: t("customerPortal.notifications.nav"),
+    });
+    expect(bell.querySelector(".pill")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("marks the current section and offers language + sign-out", async () => {

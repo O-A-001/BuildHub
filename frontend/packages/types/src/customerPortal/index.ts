@@ -133,6 +133,86 @@ export {
   PROOF_STATUSES,
 } from "./payment";
 
+// --- 9.6: пешрафти сохтмон ---------------------------------------------------
+// Номҳо ошкоро номбар мешаванд: домени `construction` аллакай даҳҳо типи
+// `Progress*` дорад (`ProgressUpdate`, `ProgressSnapshot`, `ProgressEvidence`)
+// ва реша `export *` мекунад — бархӯрди ном TS2308 медиҳад. Ҳамин сабаб типи
+// нашр `CustomerProgressPublication*` ном дорад, на `Publication*`.
+export type {
+  CustomerProgressFilters,
+  CustomerProgressPublicationDetail,
+  CustomerProgressPublicationListItem,
+  ProgressMedia,
+  ProgressMilestone,
+  PublicationStatus,
+  StaffProgressBlockers,
+  StaffProgressMedia,
+  StaffProgressMediaCreateBody,
+  StaffProgressPublication,
+  StaffProgressPublicationCreateBody,
+  StaffProgressPublicationFilters,
+  StaffProgressPublicationUpdateBody,
+  StaffProgressTranslation,
+  StaffProgressTranslationBody,
+  StaffProgressUnpublishBody,
+} from "./progress";
+export { PROGRESS_PUBLICATION_STATUSES } from "./progress";
+
+// --- 9.7: дархостҳо ----------------------------------------------------------
+export type {
+  CreateMessageBody,
+  CreateRequestBody,
+  CustomerRequestCancelBody,
+  CustomerRequestDetail,
+  CustomerRequestFilters,
+  CustomerRequestListItem,
+  CustomerRequestMessage,
+  RequestAttachment,
+  RequestAuthorKind,
+  RequestPriority,
+  RequestStatus,
+  RequestType,
+  StaffCustomerRequest,
+  StaffRequestAssignBody,
+  StaffRequestAttachment,
+  StaffRequestCreateBody,
+  StaffRequestFilters,
+  StaffRequestMessage,
+  StaffRequestMessageCreateBody,
+  StaffRequestStatusHistory,
+  StaffRequestTransitionBody,
+  StaffRequestUpdateBody,
+} from "./request";
+export {
+  CLOSED_REQUEST_STATUSES,
+  OPEN_REQUEST_STATUSES,
+  REQUEST_AUTHOR_KINDS,
+  REQUEST_PRIORITIES,
+  REQUEST_STATUSES,
+  REQUEST_TYPES,
+} from "./request";
+
+// --- 9.7: огоҳиномаҳо --------------------------------------------------------
+export type {
+  NotificationReadAllResult,
+  PortalNotification,
+  PortalNotificationFilters,
+  PortalNotificationStatus,
+  UnreadCount,
+} from "./notification";
+export { PORTAL_NOTIFICATION_STATUSES } from "./notification";
+
+// --- 9.8: боркунии файли муштарӣ (лозими замимаи 9.7) ------------------------
+export type {
+  PortalUploadCategory,
+  PortalUploadCompleteBody,
+  PortalUploadFile,
+  PortalUploadPresignBody,
+  PortalUploadPresignResponse,
+  PortalUploadTarget,
+} from "./upload";
+export { PORTAL_UPLOAD_CATEGORIES } from "./upload";
+
 export type {
   CustomerInvitationChannel,
   CustomerInvitationResult,

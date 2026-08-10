@@ -17,11 +17,16 @@ import type {
   CustomerInstallmentPlan,
   CustomerPayment,
   CustomerPortalMe,
+  CustomerProgressPublicationListItem,
   CustomerPropertyDetail,
   CustomerPropertyListItem,
   CustomerReceipt,
+  CustomerRequestDetail,
+  CustomerRequestListItem,
+  CustomerRequestMessage,
   InstallmentScheduleItem,
   PaymentProof,
+  PortalNotification,
 } from "@buildhub/types";
 import { CustomerAuthProvider } from "../../../auth";
 import { LocaleProvider, LOCALE_STORAGE_KEY } from "../../../locale";
@@ -329,6 +334,123 @@ export function fakePaymentProof(overrides: Partial<PaymentProof> = {}): Payment
     review_note: "",
     reviewed_at: null,
     created_at: "2026-07-20T12:00:00Z",
+    ...overrides,
+  };
+}
+
+// =============================================================================
+// Fixture-ҳои 9.6/9.7
+// =============================================================================
+
+export const FAKE_PUBLICATION_ID = "bbbbbbbb-cccc-2222-3333-444444444444";
+export const FAKE_REQUEST_ID = "cccccccc-dddd-2222-3333-444444444444";
+export const FAKE_MESSAGE_ID = "dddddddd-eeee-2222-3333-444444444444";
+export const FAKE_NOTIFICATION_ID = "eeeeeeee-ffff-2222-3333-444444444444";
+
+/**
+ * Нашри пешрафт — `PortalProgressSerializer`.
+ *
+ * Ҳеҷ калиди ДОХИЛӢ (`variance`, `at_risk`, `wbs`, `contractor`, `cost`) ин
+ * ҷо НЕСТ ва набояд илова шавад: тести «маълумоти дохилӣ дар DOM нест» бе
+ * fixture-и воқеӣ маънои худро гум мекунад — агар худи fixture чунин калид
+ * надошта бошад, тест ҳамеша сабз мешуд. Сарчашмаи ҳақиқат ҳамон рӯйхати
+ * `SNAPSHOT_ALLOWED_KEYS`-и backend аст.
+ */
+export function fakeProgressPublication(
+  overrides: Partial<CustomerProgressPublicationListItem> = {}
+): CustomerProgressPublicationListItem {
+  return {
+    id: FAKE_PUBLICATION_ID,
+    title: "Августи 2026",
+    period_label: "Августи 2026",
+    as_of_date: "2026-08-31",
+    published_at: "2026-09-02T10:00:00Z",
+    project: { id: "bbbbbbbb-1111-2222-3333-444444444444", name: "Сафед Дара" },
+    building: {
+      id: "cccccccc-1111-2222-3333-444444444444",
+      name: "Блоки А",
+      address: "ш. Душанбе, кӯчаи Рӯдакӣ 100",
+    },
+    percent: "42.5",
+    building_percent: "51.0",
+    stage_label: "Корҳои фасад",
+    summary: "Фасади блоки А ба анҷом расид.",
+    body: "Дар моҳи август корҳои фасад ва шабакаи барқ иҷро шуданд.",
+    locale: "tg",
+    forecast_month: "2027-03",
+    milestones: [{ name: "Бом пӯшида шуд", actual_date: "2026-08-12" }],
+    photos: [
+      {
+        id: "aaaaaaaa-dddd-2222-3333-444444444444",
+        caption: "Фасади блоки А",
+        url: "https://cdn.example.com/progress-1.jpg",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** Сатри рӯйхати дархостҳо — `PortalRequestListSerializer`. */
+export function fakeRequestListItem(
+  overrides: Partial<CustomerRequestListItem> = {}
+): CustomerRequestListItem {
+  return {
+    id: FAKE_REQUEST_ID,
+    request_number: "REQ-2026-000012",
+    request_type: "payment_question",
+    subject: "Саволи ҷадвали пардохт",
+    priority: "normal",
+    status: "waiting_customer",
+    created_at: "2026-08-01T09:00:00Z",
+    last_message_at: "2026-08-03T11:00:00Z",
+    resolved_at: null,
+    unread_count: 1,
+    unit_number: "12",
+    ...overrides,
+  };
+}
+
+/** Тафсилоти дархост — `PortalRequestDetailSerializer`. */
+export function fakeRequestDetail(
+  overrides: Partial<CustomerRequestDetail> = {}
+): CustomerRequestDetail {
+  return {
+    ...fakeRequestListItem(),
+    description: "Чаро маблағи қисти август тағйир ёфт?",
+    messages_count: 2,
+    ...overrides,
+  };
+}
+
+/** Паём — `PortalRequestMessageSerializer` (БЕ номи муаллиф). */
+export function fakeRequestMessage(
+  overrides: Partial<CustomerRequestMessage> = {}
+): CustomerRequestMessage {
+  return {
+    id: FAKE_MESSAGE_ID,
+    author_kind: "customer",
+    body: "Салом, лутфан шарҳ диҳед.",
+    created_at: "2026-08-01T09:00:00Z",
+    read_at: null,
+    attachments: [],
+    ...overrides,
+  };
+}
+
+/** Огоҳинома — `PortalNotificationSerializer` (калид `payload`, на `data`). */
+export function fakeNotification(
+  overrides: Partial<PortalNotification> = {}
+): PortalNotification {
+  return {
+    id: FAKE_NOTIFICATION_ID,
+    type: "portal.request.replied",
+    // Сервер сарлавҳаро ба ЯК забон медиҳад — экран аз рӯи `type` тарҷума
+    // мекунад.
+    title: "Ба дархости шумо ҷавоб омад",
+    status: "unread",
+    created_at: "2026-08-03T11:00:00Z",
+    read_at: null,
+    payload: { event: "portal.request.replied", request_id: FAKE_REQUEST_ID },
     ...overrides,
   };
 }

@@ -29,6 +29,14 @@ export { pythonEnumValues, routerPrefixes } from "../../finance/__tests__/backen
 
 export const PORTAL_APP = join(REPO_ROOT, "backend", "apps", "portal");
 export const COMMON_API = join(REPO_ROOT, "backend", "apps", "common", "api");
+/**
+ * `apps/notifications` — сарчашмаи `Notification.Status`.
+ *
+ * Огоҳиномаи портал сатри ҲАМОН модели умумӣ аст (`portal` ҷадвали дуюм
+ * насохтааст), бинобар ин enum-и ҳолат бояд аз ҲАМИН файл гирифта шавад, на
+ * аз `models_request.py`.
+ */
+export const NOTIFICATIONS_APP = join(REPO_ROOT, "backend", "apps", "notifications");
 export const TYPES_SRC = join(
   REPO_ROOT,
   "frontend",
@@ -44,6 +52,10 @@ export function backendFile(name: string): string {
 
 export function commonApiFile(name: string): string {
   return readFileSync(join(COMMON_API, name), "utf8");
+}
+
+export function notificationsFile(name: string): string {
+  return readFileSync(join(NOTIFICATIONS_APP, name), "utf8");
 }
 
 export function typesFile(name: string): string {

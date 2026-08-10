@@ -3,18 +3,23 @@
 // Формаи «Далели пардохтро бор кунед» — ЯГОНА амали НАВИШТАНи харидор.
 //
 // *** СЕ ҚАДАМ, ЯК ТУГМА ***
-//   1. `presign-upload` — иҷозати боркунӣ ва URL-и имзошуда;
+//   1. `POST /portal/uploads/presign/` — иҷозати боркунӣ ва URL-и имзошуда;
 //   2. `PUT` мустақим ба анбор (бе `Authorization` — имзо дар худи URL аст);
-//   3. `complete-upload` — файл `ready` мешавад;
+//   3. `POST /portal/uploads/complete/` — файл `ready` мешавад;
 // ва танҳо баъд `POST /portal/payment-proofs/` бо `id`-и ҳамон файл.
-// Ҳамин тартиб дар `apps/dashboard` низ истифода мешавад
-// (`features/unit-public/UnitPublicEditor.tsx`) — қадами нав ин ҷо сохта
-// нашудааст.
+//
+// *** ЧАРО РОҲИ КОРМАНДИИ `/files/` ДИГАР КОР НАМЕКУНАД ***
+// Backend ҳоло далели пардохтро тавассути
+// `services_upload.ensure_customer_file` месанҷад: файл бояд аз ҷониби ҲАМИН
+// корбар ва дар категорияи `payment_proof` бор шуда бошад. Бе ин санҷиш
+// муштарии A метавонист ID-и файли муштарии B-ро тахмин зада, расиди ӯро
+// ҳамчун далели ХУДИ худ пешниҳод кунад. Файли аз `/files/presign-upload/`
+// омада ҳеҷ як аз ду шартро иҷро карда наметавонад.
 //
 // *** ЧАРО ФАЙЛ ХУСУСӢ БОР МЕШАВАД ***
-// Расиди бонкӣ маълумоти молиявии харидор аст. `isPrivate: true` маънои онро
-// дорад, ки он ТАНҲО бо URL-и имзошуда хонда мешавад — ҳеҷ линки доимии
-// оммавӣ пайдо намешавад.
+// Расиди бонкӣ маълумоти молиявии харидор аст. Дар `/portal/uploads/` интихоб
+// умуман вуҷуд надорад: ҲАР файли портал хусусист ва танҳо бо URL-и имзошуда
+// хонда мешавад.
 //
 // *** ҲОЛАТИ БАРРАСӢ ДАР ФОРМА НЕСТ ***
 // `status`/`review_note`-ро танҳо корманд мегузорад (backend онҳоро дар
@@ -25,6 +30,7 @@ import React, { useState } from "react";
 import { useCustomerAuth } from "../auth";
 import { portalErrorKey } from "../errors";
 import { useLocale } from "../locale";
+import { uploadPortalFile } from "./portalUpload";
 
 export function PaymentProofForm({
   onSubmitted,
@@ -33,7 +39,7 @@ export function PaymentProofForm({
   onSubmitted: () => void;
 }): React.ReactElement {
   const { locale, t } = useLocale();
-  const { client, files } = useCustomerAuth();
+  const { client } = useCustomerAuth();
 
   const [file, setFile] = useState<File | null>(null);
   const [amount, setAmount] = useState("");
@@ -56,11 +62,7 @@ export function PaymentProofForm({
     try {
       let uploadedId: string;
       try {
-        const uploaded = await files.uploadFile(file, {
-          category: "payment-proof",
-          isPrivate: true,
-        });
-        uploadedId = uploaded.id;
+        uploadedId = await uploadPortalFile(client, file, "payment_proof");
       } catch (error) {
         // Хатои АНБОР аз хатои домен фарқ мекунад: харидор бояд бидонад, ки
         // худи файл нарасид, на маблағ нодуруст аст.

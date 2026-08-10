@@ -27,6 +27,11 @@ from .views_staff_billing import (
     PaymentProofViewSet,
 )
 from .views_staff_customer import CustomerPropertyViewSet, CustomerViewSet
+from .views_staff_handover import (
+    CustomerHandoverViewSet,
+    CustomerWarrantyRequestViewSet,
+    WarrantyPeriodViewSet,
+)
 from .views_staff_progress import CustomerProgressPublicationViewSet
 from .views_staff_request import CustomerRequestViewSet
 
@@ -49,6 +54,15 @@ router.register(
     basename="customer-progress-publications",
 )
 router.register("requests", CustomerRequestViewSet, basename="customer-requests")
+
+# --- 9.8: супоридан ва кафолат (боз ҳам префикси СОБИТ) ----------------------
+router.register("handovers", CustomerHandoverViewSet, basename="customer-handovers")
+router.register("warranty-periods", WarrantyPeriodViewSet, basename="customer-warranty-periods")
+router.register(
+    "warranty-requests",
+    CustomerWarrantyRequestViewSet,
+    basename="customer-warranty-requests",
+)
 
 # --- 9.1: муштариён, даъват ва ҳолати портал ---------------------------------
 # Префикси холӣ: router аллакай зери ``customers/`` сабт шудааст

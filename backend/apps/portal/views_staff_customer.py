@@ -43,7 +43,7 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 
-from . import services_customer, services_property
+from . import services_customer, services_dashboard, services_property
 from .models_customer import CustomerProfile
 from .models_property import CustomerProperty
 from .serializers_staff import (
@@ -57,6 +57,7 @@ from .serializers_staff import (
     CustomerStatusSerializer,
     CustomerUpdateSerializer,
 )
+from .serializers_staff_handover import CustomerTimelineRowSerializer
 
 VIEW_PERMISSION = "customers.view"
 MANAGE_PERMISSION = "customers.manage"
@@ -109,6 +110,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
         "destroy": MANAGE_PERMISSION,
         "invite": INVITE_PERMISSION,
         "status": MANAGE_PERMISSION,
+        "timeline": VIEW_PERMISSION,
         "properties": MANAGE_PERMISSION,
         "link_property": MANAGE_PERMISSION,
         "property_status": MANAGE_PERMISSION,
@@ -220,6 +222,24 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                 request=request,
             )
         return Response(safe_json(self._render(customer)))
+
+    # --- timeline (§77) -------------------------------------------------------
+    @extend_schema(
+        tags=[STAFF_TAG],
+        summary="Timeline-и муштарӣ (шартнома, пардохт, ҳуҷҷат, дархост, супоридан)",
+        responses={200: CustomerTimelineRowSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="timeline")
+    def timeline(self, request, pk=None):
+        """Ҳикояи КОРИИ як муштарӣ — аз ҷадвалҳои домен, на аз audit.
+
+        Сабаб дар ``services_dashboard`` навишта шудааст: ``AuditEvent`` сабти
+        техникист ва ``old_values``-и он метавонад ёддошти дохилиро дар бар
+        гирад, бинобар ин ба сатҳи муросилот бароварда намешавад — ҳатто ба
+        корманд, зеро ҳамон endpoint пагоҳ ба нақши поёнтар кушода мешавад.
+        """
+        rows = services_dashboard.build_customer_timeline(self.get_object())
+        return Response(safe_json(CustomerTimelineRowSerializer(rows, many=True).data))
 
     # --- алоқаи объект --------------------------------------------------------
     def _links_queryset(self, customer):

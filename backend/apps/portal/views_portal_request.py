@@ -32,7 +32,7 @@ from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
 from apps.common.utils import safe_json
 from apps.notifications.models import Notification
 
-from . import services_request
+from . import services_request, services_upload
 from .mixins import CustomerScopedViewSetMixin
 from .models_property import CustomerProperty
 from .models_request import (
@@ -60,11 +60,16 @@ PORTAL_REQUESTS_TAG = "portal-requests"
 PORTAL_NOTIFICATIONS_TAG = "portal-notifications"
 
 
-def resolve_tenant_files(company, file_ids) -> list[Any]:
-    """Файлҳоро ТАНҲО дар доираи ҳамин tenant ҳал мекунад.
+def resolve_tenant_files(company, file_ids, *, user=None) -> list[Any]:
+    """Файлҳоро ТАНҲО дар доираи ҳамин tenant (ва муаллиф) ҳал мекунад.
 
     Файли ширкати дигар ба queryset намеояд ва 404 медиҳад — ID-и хом ҳеҷ гоҳ
     мустақим қабул намешавад (ҳамон қоидаи ``public_site``).
+
+    ``user`` (ислоҳи Phase 9.8): агар дода шавад, файл ҳатман аз ҷониби ҲАМИН
+    корбар ва дар категорияи иҷозатдодашудаи портал бор шуда бошад. Бе ин
+    санҷиш муштарии A метавонист замимаи муштарии B-ро ба мукотибаи худ
+    гузорад ва онро ба корманд нишон диҳад.
 
     Функсияи сатҳи МОДУЛ аст, на метод: дар бадани синф номи ``list``-и
     built-in бо action-и ``list``-и viewset бархӯрд мекунад ва аннотатсияи
@@ -77,6 +82,14 @@ def resolve_tenant_files(company, file_ids) -> list[Any]:
     rows = list(FileObject.objects.for_company(company).filter(pk__in=file_ids))
     if len(rows) != len(set(file_ids)):
         raise err.CustomerDocumentNotFound(details={"file_ids": [str(item) for item in file_ids]})
+    if user is not None:
+        for row in rows:
+            services_upload.ensure_customer_file(
+                company=company,
+                user=user,
+                file=row,
+                categories=frozenset({services_upload.CATEGORY_REQUEST_ATTACHMENT}),
+            )
     return rows
 
 
@@ -220,7 +233,9 @@ class PortalRequestViewSet(
 
         write = PortalRequestMessageCreateSerializer(data=request.data)
         write.is_valid(raise_exception=True)
-        files = resolve_tenant_files(request.company, write.validated_data["file_ids"])
+        files = resolve_tenant_files(
+            request.company, write.validated_data["file_ids"], user=request.user
+        )
         message = services_request.add_message(
             request_row=row,
             author_kind=RequestAuthorKind.CUSTOMER,

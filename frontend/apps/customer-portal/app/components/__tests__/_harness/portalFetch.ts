@@ -38,6 +38,13 @@ export function apiError(status: number, code: string, message = code): FakeRepl
  * `NEXT_PUBLIC_API_BASE_URL`-ро худаш мегузорад ва он дар тест метавонад
  * ҳар чиз бошад. Роҳи номаълум 404 мегирад — ин ҳам ҳолати воқеист ва
  * тестро хомӯшона сабз намекунад.
+ *
+ * *** ДУ ЗИНАИ МУТОБИҚАТ (иловаи мавҷи 9.6) ***
+ * Аввал URL-и ПУРРА санҷида мешавад — ҳамин тавр тест метавонад маҳз
+ * `…/progress/?project=…`-ро ҳадаф гирад. Агар мутобиқат набошад, роҳ БЕ
+ * query санҷида мешавад: `buildQuery` филтрҳоро ба URL мечаспонад ва бе ин
+ * зина ҳар саҳифаи филтрдор 404 мегирифт ва тест хатои «маълумот нест»-ро
+ * ҳамчун рафтори дуруст мехонд.
  */
 export function installFetch(routes: FakeRoutes): InstalledFetch {
   const calls: InstalledFetch["calls"] = [];
@@ -48,7 +55,11 @@ export function installFetch(routes: FakeRoutes): InstalledFetch {
     const body: unknown = rawBody === undefined ? undefined : JSON.parse(rawBody);
     calls.push({ method: init?.method ?? "GET", url, body });
 
-    const match = Object.keys(routes).find((path) => url.endsWith(path));
+    const withoutQuery = url.split("?")[0] ?? url;
+    const keys = Object.keys(routes);
+    const match =
+      keys.find((path) => url.endsWith(path)) ??
+      keys.find((path) => withoutQuery.endsWith(path));
     const route = match === undefined ? undefined : routes[match];
     const reply: FakeReply =
       route === undefined

@@ -17,8 +17,10 @@ import {
   FAKE_PROPERTY_ID,
   fakeBalance,
   fakeMe,
+  fakeProgressPublication,
   fakePropertyDetail,
   moneyText,
+  page,
   renderPortal,
 } from "./_harness/render";
 
@@ -31,6 +33,10 @@ const SESSION = {
   // хатои тавозунро нишон медод ва тестҳои дигар онро ҳамчун хатои квартира
   // мехонданд.
   "/portal/balance/": { status: 200, body: fakeBalance() },
+  // Бахши «Рафти сохтмон» низ аз 9.6 маълумоти ВОҚЕӢ дорад. Пешфарз ХОЛӢ
+  // аст: аксари тестҳои ин файл ба он дахл надоранд ва набудани роҳ 404
+  // медод, ки ҳамчун хатои квартира хонда мешуд.
+  "/portal/progress/": { status: 200, body: page([]) },
 };
 
 const DETAIL_PATH = `/portal/properties/${FAKE_PROPERTY_ID}/`;
@@ -85,21 +91,49 @@ describe("property detail page", () => {
     expect(text).not.toContain("customerPortal.");
   });
 
-  it("marks the contract/progress/handover blocks as not available yet", async () => {
+  it("marks the contract/handover blocks as not available yet", async () => {
     installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
     renderPortal(<PropertyDetailPage />);
 
     for (const key of [
       "customerPortal.properties.section.contract",
-      "customerPortal.properties.section.progress",
       "customerPortal.properties.section.handover",
     ]) {
       expect(await screen.findByRole("heading", { name: t(key) })).toBeInTheDocument();
     }
-    // «Молия» дигар дар ин рӯйхат НЕСТ — он аз 9.4/9.5 маълумоти воқеӣ дорад.
+    // «Молия» (9.4/9.5) ва «Рафти сохтмон» (9.6) дигар дар ин рӯйхат НЕСТАНД —
+    // ҳарду маълумоти ВОҚЕӢ доранд.
     expect(
       screen.getAllByText(t("customerPortal.properties.section.pending"))
-    ).toHaveLength(3);
+    ).toHaveLength(2);
+  });
+
+  it("fills the construction block with the published update, not a placeholder", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() },
+      "/portal/progress/": {
+        status: 200,
+        // Нашри сатҳи ЛОИҲА (`building.id === null`) низ ба ин объект тааллуқ
+        // дорад — маҳз ин ҳолат филтри маҳаллиро месанҷад.
+        body: page([
+          fakeProgressPublication({
+            building: { id: null, name: "", address: "" },
+            building_percent: null,
+          }),
+        ]),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByRole("heading", { name: t("customerPortal.properties.section.progress") })
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Августи 2026")).toBeInTheDocument();
+    // Истиноди лентаи пурраи ҳамин объект.
+    expect(
+      screen.getByRole("link", { name: t("customerPortal.progress.title") })
+    ).toHaveAttribute("href", `/properties/${FAKE_PROPERTY_ID}/progress`);
   });
 
   it("fills the finance block with the numbers the server sent", async () => {

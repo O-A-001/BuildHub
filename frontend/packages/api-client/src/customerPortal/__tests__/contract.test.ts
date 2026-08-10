@@ -28,6 +28,7 @@ import {
   declaredPaths,
   interfaceKeys,
   modelSerializerFields,
+  notificationsFile,
   pythonEnumValues,
   routerPrefixes,
   serializerFields,
@@ -55,14 +56,41 @@ const viewsStaffBillingPy = backendFile("views_staff_billing.py");
 const viewsPropertyPy = backendFile("views_portal_property.py");
 const viewsPortalBillingPy = backendFile("views_portal_billing.py");
 
+// --- 9.6/9.7 -----------------------------------------------------------------
+const serializersPortalProgressPy = backendFile("serializers_portal_progress.py");
+const serializersPortalRequestPy = backendFile("serializers_portal_request.py");
+const serializersStaffProgressPy = backendFile("serializers_staff_progress.py");
+const serializersStaffRequestPy = backendFile("serializers_staff_request.py");
+const modelsProgressPy = backendFile("models_progress.py");
+const modelsRequestPy = backendFile("models_request.py");
+const viewsPortalProgressPy = backendFile("views_portal_progress.py");
+const viewsPortalRequestPy = backendFile("views_portal_request.py");
+const viewsStaffProgressPy = backendFile("views_staff_progress.py");
+const viewsStaffRequestPy = backendFile("views_staff_request.py");
+//: Огоҳинома ҷадвали ХУДИ портал нест — enum-и ҳолат аз app-и умумӣ меояд.
+const notificationsModelsPy = notificationsFile("models.py");
+
 const commonTs = typesFile("common.ts");
 const propertyTs = typesFile("property.ts");
 const staffTs = typesFile("staff.ts");
 const contractTs = typesFile("contract.ts");
 const installmentTs = typesFile("installment.ts");
 const paymentTs = typesFile("payment.ts");
+const progressTs = typesFile("progress.ts");
+const requestTs = typesFile("request.ts");
+const notificationTs = typesFile("notification.ts");
 /** Ҳамаи типҳои домен дар як сатр — номҳо дар пакет ягонаанд. */
-const typesTs = [commonTs, propertyTs, staffTs, contractTs, installmentTs, paymentTs].join("\n");
+const typesTs = [
+  commonTs,
+  propertyTs,
+  staffTs,
+  contractTs,
+  installmentTs,
+  paymentTs,
+  progressTs,
+  requestTs,
+  notificationTs,
+].join("\n");
 
 // =============================================================================
 // Сабткунандаи даъватҳо
@@ -105,16 +133,36 @@ function createRecorder(): { calls: Recorded[]; http: CustomerPortalHttp } {
 // Марзи ОШКОРИ пӯшиш
 // =============================================================================
 //
-// Backend аллакай роҳҳои 9.6/9.7-ро (пешрафт, дархост, огоҳинома) дорад, вале
-// api-client онҳоро ҲАНӮЗ надорад — он мавҷи ҷудогона аст.
-//
 // *** ЧАРО РӮЙХАТИ ОШКОР, НА ФИЛТРИ НАРМ ***
 // Агар тест «ҳар префикси Python бояд роҳ дошта бошад»-ро танҳо сафед мекард,
 // он ҳеҷ гоҳ сурх намешуд ва мавҷи оянда роҳро аз хотир менавишт. Ин рӯйхат
 // баръакс: ҳар префикси НАВИ дар ин ҷо ЭЪЛОННАШУДА фавран тестро мешиканад.
-// Мавҷи 9.6/9.7 бояд онро ХОЛӢ кунад, на дароз.
-const PENDING_PORTAL_PREFIXES: readonly string[] = ["progress", "requests", "notifications"];
-const PENDING_STAFF_PREFIXES: readonly string[] = ["progress-publications", "requests"];
+//
+// *** ҲОЛАТИ ҶОРӢ ***
+// Мавҷи 9.6/9.7 қарзи ХУДРО пурра пӯшид: `progress`, `requests` ва
+// `notifications` (сарҳади муштарӣ) ва `progress-publications`, `requests`
+// (сарҳади корманд) акнун дар api-client роҳи ХУДРО доранд ва аз ин рӯйхат
+// БАРОВАРДА шуданд. `uploads` низ ин ҷо нест — замимаи паёми дархост бе он
+// умуман кор намекунад, бинобар ин мизоҷи он ҳамин мавҷ сохта шуд.
+//
+// Дар рӯйхат ТАНҲО қарзи мавҷи ОЯНДА (9.8 супоридан/кафолат ва 9.9 dashboard)
+// мемонад: backend роҳҳояшро аллакай эълон кардааст, вале сарҳади frontend-и
+// онҳо мавҷи ҷудогона аст.
+const PENDING_PORTAL_PREFIXES: readonly string[] = ["handover", "warranty", "dashboard"];
+const PENDING_STAFF_PREFIXES: readonly string[] = [
+  "handovers",
+  "warranty-periods",
+  "warranty-requests",
+];
+
+/**
+ * Action-ҳои НАВИ `CustomerViewSet`, ки мизоҷ ҳанӯз надорад.
+ *
+ * `timeline` аз мавҷи 9.9 (dashboard-и корманд) меояд ва ҳамон қоидаро
+ * мегирад: он ин ҷо ОШКОРО эълон мешавад, то мавҷи frontend-и 9.9 маҷбур
+ * шавад ё роҳро васл кунад, ё ин сатрро ошкоро бардорад.
+ */
+const PENDING_STAFF_ACTIONS: readonly string[] = ["timeline"];
 
 const CUSTOMER_ID = "11111111-1111-1111-1111-111111111111";
 const LINK_ID = "22222222-2222-2222-2222-222222222222";
@@ -125,6 +173,11 @@ const PAYMENT_ID = "66666666-6666-6666-6666-666666666666";
 const PROOF_ID = "77777777-7777-7777-7777-777777777777";
 const ITEM_ID = "88888888-8888-8888-8888-888888888888";
 const FILE_ID = "99999999-9999-9999-9999-999999999999";
+// --- 9.6/9.7 -----------------------------------------------------------------
+const PUBLICATION_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const MEDIA_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+const REQUEST_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+const NOTIFICATION_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 
 /**
  * Ҳар функсияи API як бор даъват мешавад — рӯйхат ДАСТӢ навишта шудааст.
@@ -165,6 +218,33 @@ async function callEverything(): Promise<Recorded[]> {
     paid_at_claimed: "2026-08-01",
   });
   await api.balance.get();
+
+  // --- 9.6: пешрафт (сарҳади МУШТАРӢ, ТАНҲО хондан) -------------------------
+  await api.progress.list();
+  await api.progress.get(PUBLICATION_ID);
+
+  // --- 9.7: дархостҳо ва огоҳиномаҳо (сарҳади МУШТАРӢ) ----------------------
+  await api.requests.list();
+  await api.requests.get(REQUEST_ID);
+  await api.requests.create({ subject: "Савол оид ба ҷадвал" });
+  await api.requests.messages(REQUEST_ID);
+  await api.requests.sendMessage(REQUEST_ID, { body: "Салом" });
+  await api.requests.read(REQUEST_ID);
+  await api.requests.cancel(REQUEST_ID, { reason: "дигар лозим нест" }, 1);
+
+  await api.notifications.list();
+  await api.notifications.unreadCount();
+  await api.notifications.read(NOTIFICATION_ID);
+  await api.notifications.readAll();
+
+  // --- 9.8: боркунии файл (лозими замимаи 9.7) ------------------------------
+  await api.uploads.presign({
+    filename: "act.pdf",
+    content_type: "application/pdf",
+    size: 1024,
+    category: "request_attachment",
+  });
+  await api.uploads.complete({ file_id: FILE_ID });
 
   // --- 9.1–9.2: сарҳади КОРМАНД ---------------------------------------------
   await api.staff.customers.list();
@@ -242,6 +322,38 @@ async function callEverything(): Promise<Recorded[]> {
   await api.staff.paymentProofs.get(PROOF_ID);
   await api.staff.paymentProofs.review(PROOF_ID, { decision: "accepted" }, 1);
 
+  // --- 9.6: нашри пешрафт (сарҳади КОРМАНД) ---------------------------------
+  await api.staff.progressPublications.list();
+  await api.staff.progressPublications.get(PUBLICATION_ID);
+  await api.staff.progressPublications.create({
+    project: CUSTOMER_ID,
+    title: "Августи 2026",
+    as_of_date: "2026-08-31",
+  });
+  await api.staff.progressPublications.update(PUBLICATION_ID, { title: "Сентябр" }, 1);
+  await api.staff.progressPublications.remove(PUBLICATION_ID, 2);
+  await api.staff.progressPublications.translations(PUBLICATION_ID);
+  await api.staff.progressPublications.setTranslation(PUBLICATION_ID, { locale: "tg" });
+  await api.staff.progressPublications.media(PUBLICATION_ID);
+  await api.staff.progressPublications.addMedia(PUBLICATION_ID, { file: FILE_ID });
+  await api.staff.progressPublications.removeMedia(PUBLICATION_ID, MEDIA_ID);
+  await api.staff.progressPublications.blockers(PUBLICATION_ID);
+  await api.staff.progressPublications.publish(PUBLICATION_ID, 3);
+  await api.staff.progressPublications.unpublish(PUBLICATION_ID, { reason: "хато" }, 4);
+
+  // --- 9.7: дархостҳо (сарҳади КОРМАНД) -------------------------------------
+  await api.staff.requests.list();
+  await api.staff.requests.get(REQUEST_ID);
+  await api.staff.requests.create({ customer: CUSTOMER_ID, subject: "Занги муштарӣ" });
+  await api.staff.requests.update(REQUEST_ID, { priority: "high" }, 1);
+  await api.staff.requests.remove(REQUEST_ID, 2);
+  await api.staff.requests.messages(REQUEST_ID);
+  await api.staff.requests.sendMessage(REQUEST_ID, { body: "Ҷавоб" });
+  await api.staff.requests.read(REQUEST_ID);
+  await api.staff.requests.assign(REQUEST_ID, { assigned_to: CUSTOMER_ID }, 3);
+  await api.staff.requests.transition(REQUEST_ID, { to_status: "resolved" }, 4);
+  await api.staff.requests.history(REQUEST_ID);
+
   return calls;
 }
 
@@ -295,6 +407,10 @@ describe("customer portal contract: роҳҳо", () => {
       "balance",
       "payments",
       "payment-proofs",
+      "progress",
+      "requests",
+      "notifications",
+      "uploads",
       ...PENDING_PORTAL_PREFIXES,
     ]);
 
@@ -372,6 +488,18 @@ describe("customer portal contract: роҳҳо", () => {
         `post ${PORTAL_ROOT}auth/logout/`,
         `post ${PORTAL_ROOT}auth/refresh/`,
         `post ${PORTAL_ROOT}payment-proofs/`,
+        // --- 9.7: мукотиба ва огоҳинома ---
+        // Ҳамаи инҳо `POST`-анд ва ҳеҷ як `PATCH`/`DELETE` нест: паём таърих
+        // аст ва таҳрир намешавад (`http_method_names` дар backend).
+        `post ${PORTAL_ROOT}requests/`,
+        `post ${PORTAL_ROOT}requests/${REQUEST_ID}/messages/`,
+        `post ${PORTAL_ROOT}requests/${REQUEST_ID}/read/`,
+        `post ${PORTAL_ROOT}requests/${REQUEST_ID}/cancel/`,
+        `post ${PORTAL_ROOT}notifications/${NOTIFICATION_ID}/read/`,
+        `post ${PORTAL_ROOT}notifications/read-all/`,
+        // --- 9.8: боркунӣ (ягона роҳи файли муштарӣ) ---
+        `post ${PORTAL_ROOT}uploads/presign/`,
+        `post ${PORTAL_ROOT}uploads/complete/`,
       ].sort()
     );
 
@@ -382,6 +510,54 @@ describe("customer portal contract: роҳҳо", () => {
     // …ва ҳеҷ як аз онҳо `patch`/`delete` надорад.
     expect(viewsPortalBillingPy).not.toContain('"patch"');
     expect(viewsPortalBillingPy).not.toContain('"delete"');
+
+    // Пешрафт ТАНҲО хондан аст — ҳеҷ `post` дар viewset нест.
+    expect(viewsPortalProgressPy).toContain('http_method_names = ["get", "head", "options"]');
+    // Дархост ва огоҳинома `post` доранд, вале `patch`/`delete` НЕ.
+    expect(viewsPortalRequestPy).toContain('http_method_names = ["get", "post", "head", "options"]');
+    expect(viewsPortalRequestPy).not.toContain('"patch"');
+    expect(viewsPortalRequestPy).not.toContain('"delete"');
+  });
+
+  it("роҳҳои 9.6/9.7-и муштарӣ айнан ба action-ҳои backend мувофиқанд", async () => {
+    // `views_portal_progress.py` ҳеҷ `@action` надорад — ленаи пешрафт танҳо
+    // `list`/`retrieve` аст.
+    expect(actionSegments(viewsPortalProgressPy)).toEqual([]);
+    // Дархост ва огоҳинома дар ЯК файл зиндагӣ мекунанд, бинобар ин action-ҳо
+    // ҳам якҷоя меоянд.
+    expect(actionSegments(viewsPortalRequestPy).sort()).toEqual(
+      ["messages", "read", "cancel", "unread-count", "read-all"].sort()
+    );
+
+    const portalPaths = [
+      ...new Set(
+        (await callEverything())
+          .map((call) => call.path)
+          .filter((path) => path.startsWith(PORTAL_ROOT))
+      ),
+    ];
+
+    for (const path of [
+      `${PORTAL_ROOT}progress/`,
+      `${PORTAL_ROOT}progress/${PUBLICATION_ID}/`,
+      `${PORTAL_ROOT}requests/`,
+      `${PORTAL_ROOT}requests/${REQUEST_ID}/`,
+      `${PORTAL_ROOT}requests/${REQUEST_ID}/messages/`,
+      `${PORTAL_ROOT}requests/${REQUEST_ID}/read/`,
+      `${PORTAL_ROOT}requests/${REQUEST_ID}/cancel/`,
+      `${PORTAL_ROOT}notifications/`,
+      `${PORTAL_ROOT}notifications/unread-count/`,
+      `${PORTAL_ROOT}notifications/${NOTIFICATION_ID}/read/`,
+      `${PORTAL_ROOT}notifications/read-all/`,
+    ]) {
+      expect(portalPaths).toContain(path);
+    }
+
+    // `unread-count` ва `read-all` роҳҳои СОБИТанд (`detail=False`): агар
+    // мизоҷ онҳоро ҳамчун `{id}` менавишт, DRF «unread-count»-ро ҳамчун pk
+    // мехонд ва 404 медод.
+    expect(viewsPortalRequestPy).toContain('url_path="unread-count"');
+    expect(viewsPortalRequestPy).toContain('url_path="read-all"');
   });
 
   it("роҳҳои корманд ба `urls_staff.py` ва action-ҳои viewset мувофиқанд", async () => {
@@ -394,11 +570,20 @@ describe("customer portal contract: роҳҳо", () => {
       "installment-plans",
       "payments",
       "payment-proofs",
+      "progress-publications",
+      "requests",
       ...PENDING_STAFF_PREFIXES,
     ]);
 
     expect(actionSegments(viewsStaffPy).sort()).toEqual(
-      ["invite", "status", "properties", "properties/link", "properties/*/status"].sort()
+      [
+        "invite",
+        "status",
+        "properties",
+        "properties/link",
+        "properties/*/status",
+        ...PENDING_STAFF_ACTIONS,
+      ].sort()
     );
 
     expect(actionSegments(viewsStaffBillingPy).sort()).toEqual(
@@ -470,7 +655,35 @@ describe("customer portal contract: роҳҳо", () => {
         `${STAFF_ROOT}payment-proofs/`,
         `${STAFF_ROOT}payment-proofs/${PROOF_ID}/`,
         `${STAFF_ROOT}payment-proofs/${PROOF_ID}/review/`,
+
+        `${STAFF_ROOT}progress-publications/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/translations/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/media/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/media/${MEDIA_ID}/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/blockers/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/publish/`,
+        `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/unpublish/`,
+
+        `${STAFF_ROOT}requests/`,
+        `${STAFF_ROOT}requests/${REQUEST_ID}/`,
+        `${STAFF_ROOT}requests/${REQUEST_ID}/messages/`,
+        `${STAFF_ROOT}requests/${REQUEST_ID}/read/`,
+        `${STAFF_ROOT}requests/${REQUEST_ID}/assign/`,
+        `${STAFF_ROOT}requests/${REQUEST_ID}/transition/`,
+        `${STAFF_ROOT}requests/${REQUEST_ID}/history/`,
       ].sort()
+    );
+  });
+
+  it("action-ҳои 9.6/9.7-и КОРМАНД айнан аз viewset-ҳо меоянд", () => {
+    // `media/*` шакли `url_path="media/(?P<media_id>[^/.]+)"` аст — параметр
+    // ба `*` нормализатсия мешавад, то тест ба НОМИ он вобаста набошад.
+    expect(actionSegments(viewsStaffProgressPy).sort()).toEqual(
+      ["translations", "media", "media/*", "blockers", "publish", "unpublish"].sort()
+    );
+    expect(actionSegments(viewsStaffRequestPy).sort()).toEqual(
+      ["messages", "read", "assign", "transition", "history"].sort()
     );
   });
 
@@ -518,6 +731,16 @@ describe("customer portal contract: expected_version", () => {
       { method: "post", path: `${STAFF_ROOT}payments/${PAYMENT_ID}/reverse/` },
 
       { method: "post", path: `${STAFF_ROOT}payment-proofs/${PROOF_ID}/review/` },
+
+      { method: "patch", path: `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/` },
+      { method: "del", path: `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/` },
+      { method: "post", path: `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/publish/` },
+      { method: "post", path: `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/unpublish/` },
+
+      { method: "patch", path: `${STAFF_ROOT}requests/${REQUEST_ID}/` },
+      { method: "del", path: `${STAFF_ROOT}requests/${REQUEST_ID}/` },
+      { method: "post", path: `${STAFF_ROOT}requests/${REQUEST_ID}/assign/` },
+      { method: "post", path: `${STAFF_ROOT}requests/${REQUEST_ID}/transition/` },
     ];
 
     for (const target of needVersion) {
@@ -542,10 +765,38 @@ describe("customer portal contract: expected_version", () => {
       `${STAFF_ROOT}installment-plans/`,
       `${STAFF_ROOT}payments/`,
       `${PORTAL_ROOT}payment-proofs/`,
+
+      // --- 9.6/9.7 ---
+      `${PORTAL_ROOT}requests/`,
+      `${PORTAL_ROOT}requests/${REQUEST_ID}/messages/`,
+      `${STAFF_ROOT}progress-publications/`,
+      `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/translations/`,
+      `${STAFF_ROOT}progress-publications/${PUBLICATION_ID}/media/`,
+      `${STAFF_ROOT}requests/`,
+      `${STAFF_ROOT}requests/${REQUEST_ID}/messages/`,
     ];
     for (const path of creates) {
       const call = calls.find((item) => item.method === "post" && item.path === path);
       expect(call, path).toBeDefined();
+      expect(call?.body, path).not.toHaveProperty("expected_version");
+    }
+  });
+
+  it("`cancel` ЯГОНА mutation-и МУШТАРӢ бо версия аст", async () => {
+    const calls = await callEverything();
+    const cancel = calls.find(
+      (item) => item.path === `${PORTAL_ROOT}requests/${REQUEST_ID}/cancel/`
+    );
+    expect(cancel?.body).toHaveProperty("expected_version");
+
+    // `read` ҳолати сатрро тағйир намедиҳад ва версия НАМЕГИРАД — serializer
+    // -и он умуман вуҷуд надорад (`request=None` дар `extend_schema`).
+    for (const path of [
+      `${PORTAL_ROOT}requests/${REQUEST_ID}/read/`,
+      `${PORTAL_ROOT}notifications/${NOTIFICATION_ID}/read/`,
+      `${PORTAL_ROOT}notifications/read-all/`,
+    ]) {
+      const call = calls.find((item) => item.path === path);
       expect(call?.body, path).not.toHaveProperty("expected_version");
     }
   });
@@ -636,6 +887,40 @@ describe("customer portal contract: enum-ҳо", () => {
     });
   }
 
+  // --- 9.6: пешрафт ---------------------------------------------------------
+  it("PROGRESS_PUBLICATION_STATUSES = ProgressPublicationStatus.choices", () => {
+    expect(tsConstArray(progressTs, "PROGRESS_PUBLICATION_STATUSES")).toEqual(
+      textChoices(modelsProgressPy, "ProgressPublicationStatus")
+    );
+  });
+
+  it("танҳо `published` ба портал мебарояд — қоида дар ҳарду тараф", () => {
+    // Backend рӯйхати намоёниро ҚАСДАН як элемент кардааст («пешфарз рад
+    // кун»). Агар он рӯзе дароз шавад, ин тест сурх мешавад ва матни i18n низ
+    // бояд илова гардад.
+    expect(modelsProgressPy).toContain("CUSTOMER_VISIBLE_PUBLICATION_STATUSES");
+    expect(modelsProgressPy).toContain("{ProgressPublicationStatus.PUBLISHED}");
+  });
+
+  // --- 9.7: дархостҳо -------------------------------------------------------
+  const requestEnums: readonly [string, string][] = [
+    ["REQUEST_TYPES", "CustomerRequestType"],
+    ["REQUEST_PRIORITIES", "CustomerRequestPriority"],
+    ["REQUEST_STATUSES", "CustomerRequestStatus"],
+    ["REQUEST_AUTHOR_KINDS", "RequestAuthorKind"],
+  ];
+  for (const [tsName, pyName] of requestEnums) {
+    it(`${tsName} = ${pyName}.choices`, () => {
+      expect(tsConstArray(requestTs, tsName)).toEqual(textChoices(modelsRequestPy, pyName));
+    });
+  }
+
+  it("PORTAL_NOTIFICATION_STATUSES = Notification.Status.choices", () => {
+    expect(tsConstArray(notificationTs, "PORTAL_NOTIFICATION_STATUSES")).toEqual(
+      textChoices(notificationsModelsPy, "Notification.Status")
+    );
+  });
+
   it("ҳолати нақшаи НАМОЁН барои муштарӣ зерсети `PLAN_STATUSES` аст", () => {
     // Backend `draft`/`cancelled`-ро аз портал мебарорад; тип ҳамаи ҳолатҳоро
     // нигоҳ медорад, зеро корманд ҳамон enum-ро мебинад.
@@ -696,6 +981,130 @@ describe("customer portal contract: майдонҳои сарҳади МУШТА
       );
     });
   }
+
+  // --- 9.6: пешрафт ---------------------------------------------------------
+  const progressCases: readonly [string, string][] = [
+    ["CustomerProgressPublicationListItem", "PortalProgressSerializer"],
+    ["ProgressMilestone", "PortalProgressMilestoneSerializer"],
+    ["ProgressMedia", "PortalProgressPhotoSerializer"],
+  ];
+  for (const [tsName, pyName] of progressCases) {
+    it(`${tsName} = ${pyName}`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersPortalProgressPy, pyName).sort()
+      );
+    });
+  }
+
+  it("`Detail`-и пешрафт ҲАМОН сатри рӯйхат аст (як serializer дар backend)", () => {
+    // `PortalProgressViewSet.list` ва `.retrieve` ҳарду ҲАМОН
+    // `PortalProgressSerializer`-ро истифода мебаранд. Ду interface-и ҷудо
+    // рӯзе аз ҳам ҷудо мешуданд, бинобар ин `Detail` alias аст — ва маҳз
+    // ҳамин сатр санҷида мешавад (`interfaceKeys` alias-и оддиро намехонад).
+    expect(progressTs).toContain(
+      "export type CustomerProgressPublicationDetail = CustomerProgressPublicationListItem;"
+    );
+    expect(viewsPortalProgressPy).toContain("serializer_class = PortalProgressSerializer");
+    expect(viewsPortalProgressPy).toContain("PortalProgressSerializer(self._row(self.get_object()))");
+  });
+
+  it("сарҳади пешрафт ҳеҷ майдони ДОХИЛИИ сохтмонро надорад", () => {
+    // Рӯйхат аз `serializers_portal_progress.py` («ЧИ ҲЕҶ ГОҲ НАМЕБАРОЯД»).
+    // Набудани ТИП роҳи тасодуфан render карданро мебандад (§81).
+    const keys = interfaceKeys(typesTs, "CustomerProgressPublicationListItem");
+    for (const forbidden of [
+      "variance",
+      "at_risk",
+      "is_stale",
+      "schedule_delay_days",
+      "forecast_completion",
+      "own_percent",
+      "contractor",
+      "contractor_name",
+      "cost",
+      "wbs",
+      "wbs_node",
+      "source_snapshot_id",
+      "defects",
+    ]) {
+      expect(keys, forbidden).not.toContain(forbidden);
+    }
+    // …ва худи allowlist-и backend низ ҳамин рӯйхатро эълон мекунад.
+    expect(serializersPortalProgressPy).toContain("SNAPSHOT_ALLOWED_KEYS");
+    // Санаи ДАҚИҚи анҷом нест — танҳо моҳ.
+    expect(keys).toContain("forecast_month");
+    expect(keys).not.toContain("forecast_date");
+  });
+
+  it("марра БЕ санаи НАҚШАВӢ меояд", () => {
+    // `planned_date` дар `MILESTONE_KEYS`-и backend қасдан нест: он
+    // ӯҳдадории дохилист, на ваъда ба харидор.
+    expect(serializersPortalProgressPy).toContain(
+      'MILESTONE_KEYS: tuple[str, ...] = ("name", "actual_date")'
+    );
+    expect(interfaceKeys(typesTs, "ProgressMilestone")).not.toContain("planned_date");
+  });
+
+  // --- 9.7: дархостҳо ва огоҳиномаҳо ---------------------------------------
+  const requestCases: readonly [string, string][] = [
+    ["CustomerRequestListItem", "PortalRequestListSerializer"],
+    ["CustomerRequestDetail", "PortalRequestDetailSerializer"],
+    ["CustomerRequestMessage", "PortalRequestMessageSerializer"],
+    ["RequestAttachment", "PortalRequestAttachmentSerializer"],
+    ["CreateRequestBody", "PortalRequestCreateSerializer"],
+    ["CreateMessageBody", "PortalRequestMessageCreateSerializer"],
+    ["PortalNotification", "PortalNotificationSerializer"],
+    ["UnreadCount", "PortalNotificationCountSerializer"],
+    ["NotificationReadAllResult", "PortalNotificationReadAllSerializer"],
+  ];
+  for (const [tsName, pyName] of requestCases) {
+    it(`${tsName} = ${pyName}`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersPortalRequestPy, pyName).sort()
+      );
+    });
+  }
+
+  it("бадани `cancel` = serializer БЕ `expected_version`", () => {
+    expect(interfaceKeys(typesTs, "CustomerRequestCancelBody").sort()).toEqual(
+      serializerFields(serializersPortalRequestPy, "PortalRequestCancelSerializer")
+        .filter((name) => name !== "expected_version")
+        .sort()
+    );
+  });
+
+  it("огоҳинома калиди `payload` дорад, на `data` (номи захирашудаи DRF)", () => {
+    const keys = interfaceKeys(typesTs, "PortalNotification");
+    expect(keys).toContain("payload");
+    expect(keys).not.toContain("data");
+    // Ҳамон қарор дар худи backend.
+    expect(serializersPortalRequestPy).toContain("payload = serializers.DictField()");
+    // `body` низ нест: он метавонист матни дохилиро дошта бошад.
+    expect(keys).not.toContain("body");
+  });
+
+  it("сарҳади дархост ташкили ДОХИЛИИ корро ошкор намекунад", () => {
+    for (const tsName of ["CustomerRequestListItem", "CustomerRequestDetail"]) {
+      const keys = interfaceKeys(typesTs, tsName);
+      for (const forbidden of [
+        "assigned_to",
+        "crm_activity_id",
+        "unread_for_staff",
+        "created_by",
+        "updated_by",
+        "status_history",
+        "closed_at",
+      ]) {
+        expect(keys, `${tsName}.${forbidden}`).not.toContain(forbidden);
+      }
+    }
+    // Паём номи муаллифро надорад — танҳо `author_kind`.
+    const message = interfaceKeys(typesTs, "CustomerRequestMessage");
+    expect(message).toContain("author_kind");
+    for (const forbidden of ["author", "author_name", "read_by_staff_at"]) {
+      expect(message, forbidden).not.toContain(forbidden);
+    }
+  });
 
   it("`display_name` ягона PII-и иҷозатдодашуда аст — телефон/email нестанд", () => {
     const keys = interfaceKeys(typesTs, "CustomerProfileSummary");
@@ -827,6 +1236,95 @@ describe("customer portal contract: майдонҳои сарҳади КОРМА
     it(`${tsName} = ${pyName} БЕ expected_version`, () => {
       expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
         serializerFields(serializersStaffBillingPy, pyName)
+          .filter((name) => name !== "expected_version")
+          .sort()
+      );
+    });
+  }
+
+  // --- 9.6: нашри пешрафт (`ModelSerializer`-ҳо) ----------------------------
+  const staffProgressReadCases: readonly [string, string][] = [
+    ["StaffProgressPublication", "ProgressPublicationSerializer"],
+    ["StaffProgressTranslation", "ProgressTranslationSerializer"],
+    ["StaffProgressMedia", "ProgressMediaSerializer"],
+    ["StaffProgressPublicationUpdateBody", "ProgressPublicationUpdateSerializer"],
+  ];
+  for (const [tsName, pyName] of staffProgressReadCases) {
+    it(`${tsName} = ${pyName}.Meta.fields`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        modelSerializerFields(serializersStaffProgressPy, pyName).sort()
+      );
+    });
+  }
+
+  const staffProgressWriteCases: readonly [string, string][] = [
+    ["StaffProgressPublicationCreateBody", "ProgressPublicationCreateSerializer"],
+    ["StaffProgressTranslationBody", "ProgressTranslationWriteSerializer"],
+    ["StaffProgressMediaCreateBody", "ProgressMediaCreateSerializer"],
+    ["StaffProgressUnpublishBody", "ProgressUnpublishSerializer"],
+    ["StaffProgressBlockers", "ProgressBlockersSerializer"],
+  ];
+  for (const [tsName, pyName] of staffProgressWriteCases) {
+    it(`${tsName} = ${pyName} БЕ expected_version`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersStaffProgressPy, pyName)
+          .filter((name) => name !== "expected_version")
+          .sort()
+      );
+    });
+  }
+
+  it("`publish` бадани худ надорад (танҳо версия)", () => {
+    expect(serializerFields(serializersStaffProgressPy, "ProgressPublishSerializer")).toEqual([
+      "expected_version",
+    ]);
+  });
+
+  it("ҳолати нашр дар бадани навиштан НЕСТ — он аз `publish/` меояд", () => {
+    // Агар `publication_status` навишташаванда мебуд, як `PATCH`-и оддӣ
+    // метавонист нашрро бе ягон blocker кушояд.
+    for (const tsName of [
+      "StaffProgressPublicationCreateBody",
+      "StaffProgressPublicationUpdateBody",
+    ]) {
+      const keys = interfaceKeys(typesTs, tsName);
+      for (const forbidden of [
+        "publication_status",
+        "published_at",
+        "published_by",
+        "published_snapshot",
+      ]) {
+        expect(keys, `${tsName}.${forbidden}`).not.toContain(forbidden);
+      }
+    }
+  });
+
+  // --- 9.7: дархостҳо -------------------------------------------------------
+  const staffRequestReadCases: readonly [string, string][] = [
+    ["StaffCustomerRequest", "CustomerRequestSerializer"],
+    ["StaffRequestMessage", "CustomerRequestMessageSerializer"],
+    ["StaffRequestAttachment", "CustomerRequestAttachmentSerializer"],
+    ["StaffRequestStatusHistory", "CustomerRequestStatusHistorySerializer"],
+    ["StaffRequestUpdateBody", "CustomerRequestUpdateSerializer"],
+  ];
+  for (const [tsName, pyName] of staffRequestReadCases) {
+    it(`${tsName} = ${pyName}.Meta.fields`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        modelSerializerFields(serializersStaffRequestPy, pyName).sort()
+      );
+    });
+  }
+
+  const staffRequestWriteCases: readonly [string, string][] = [
+    ["StaffRequestCreateBody", "CustomerRequestCreateSerializer"],
+    ["StaffRequestMessageCreateBody", "CustomerRequestMessageCreateSerializer"],
+    ["StaffRequestTransitionBody", "CustomerRequestTransitionSerializer"],
+    ["StaffRequestAssignBody", "CustomerRequestAssignSerializer"],
+  ];
+  for (const [tsName, pyName] of staffRequestWriteCases) {
+    it(`${tsName} = ${pyName} БЕ expected_version`, () => {
+      expect(interfaceKeys(typesTs, tsName).sort()).toEqual(
+        serializerFields(serializersStaffRequestPy, pyName)
           .filter((name) => name !== "expected_version")
           .sort()
       );

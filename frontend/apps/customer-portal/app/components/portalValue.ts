@@ -239,6 +239,76 @@ export function scheduleTone(status: string): string {
   }
 }
 
+/**
+ * Ранги нишонаи ҳолати ДАРХОСТ (9.7).
+ *
+ * Ранг ТАКРОРи маънист: матн ҳамеша дар канори он меистад
+ * (`enumText(..., "customerPortal.requests.status.")`). `waiting_customer`
+ * ранги «интизор» мегирад, зеро навбат аз ХАРИДОР аст — вале худи ҷумла
+ * («дар интизори ҷавоби шумо») инро мегӯяд, на ранг.
+ */
+export function requestTone(status: string): string {
+  switch (status) {
+    case "resolved":
+      return "badge badge--done";
+    case "open":
+    case "in_progress":
+      return "badge badge--ok";
+    case "closed":
+    case "cancelled":
+      return "badge badge--off";
+    default:
+      // `waiting_customer` ва ҳар ҳолати нав.
+      return "badge badge--wait";
+  }
+}
+
+/**
+ * Фоизи иҷро: «42,5 %» ё «маълумот нест».
+ *
+ * Қимат САТРи Decimal-и snapshot-и ЯХКАРДА аст. `parseFloat` ин ҷо низ
+ * МАМНӮЪ: рақами экран бояд айнан ҳамон бошад, ки ширкат тасдиқ кардааст.
+ */
+export function progressPercent(
+  locale: Locale,
+  t: Translate,
+  value: string | null | undefined
+): string {
+  if (value === null || value === undefined || value === "") return noData(t);
+  return `${formatDecimal(locale, value, 1)} %`;
+}
+
+/**
+ * Моҳи тахминии анҷом: «2027-03» -> «03.2027».
+ *
+ * Санаи ДАҚИҚ сохта НАМЕШАВАД: backend қасдан танҳо моҳ медиҳад ва илова
+ * кардани рӯз (масалан «01») ба ваъдаи шартномавӣ монанд мешуд.
+ */
+export function forecastMonthText(t: Translate, value: string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return noData(t);
+  const match = /^(\d{4})-(\d{2})$/.exec(value.trim());
+  if (match === null) return noData(t);
+  return `${match[2]}.${match[1]}`;
+}
+
+/**
+ * Сарлавҳаи огоҳинома аз рӯи КОДи рӯйдод.
+ *
+ * Backend `title`-ро ба ЯК забон нигоҳ медорад, бинобар ин тартиб чунин
+ * аст: тарҷумаи коди `type` → худи `title`-и сервер → «маълумот нест».
+ * Коди хом (`portal.request.replied`) ҳеҷ гоҳ ба экран намебарояд.
+ */
+export function notificationTitle(
+  locale: Locale,
+  t: Translate,
+  type: string,
+  title: string
+): string {
+  const key = `customerPortal.notifications.event.${type}`;
+  if (type !== "" && hasTranslation(locale, key)) return t(key);
+  return textOrNone(t, title);
+}
+
 /** Ранги нишонаи ҳолати ПАРДОХТ ва далели пардохт. */
 export function paymentTone(status: string): string {
   switch (status) {

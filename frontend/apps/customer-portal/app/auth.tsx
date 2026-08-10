@@ -22,7 +22,6 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiClient, type Tokens } from "@buildhub/api-client";
-import { createFilesApi, type FilesApi } from "@buildhub/api-client/src/files";
 import type { CustomerPortalMe } from "@buildhub/types";
 
 /** Роҳи барқарорсозии сессияи ПОРТАЛ (на `/auth/refresh/`-и кормандӣ). */
@@ -51,16 +50,19 @@ export interface CustomerAuthState {
   logout: () => Promise<void>;
   activate: (token: string, password: string) => Promise<void>;
   refreshMe: () => Promise<void>;
-  /** Ҳамон `ApiClient`-и муштарак — саҳифаҳои домен аз он истифода мебаранд. */
-  client: ApiClient;
   /**
-   * Боркунии файл (`presign -> PUT -> complete`) барои далели пардохт.
+   * Ҳамон `ApiClient`-и муштарак — саҳифаҳои домен аз он истифода мебаранд.
    *
-   * ЯГОНА ҷои истифода — форма дар `/payments`. Он бо ҲАМОН токени портал
-   * кор мекунад (ниг. `portalFilesSession`), на бо сессияи кормандии
-   * `browserFilesSession()`.
+   * *** `FilesApi` ДИГАР ИН ҶО НЕСТ (тағйири мавҷи 9.7/9.8) ***
+   * Пештар портал `createFilesApi` -и КОРМАНДиро (`/files/presign-upload/`)
+   * бо токени худ истифода мебурд. Backend ҳоло талаб мекунад, ки ҳар файли
+   * ба сатри муштарӣ вобаста аз ҷониби ҲАМИН корбар ва дар категорияи
+   * иҷозатдодашуда бор шуда бошад (`services_upload.ensure_customer_file`) —
+   * ва ин ду шартро танҳо `/portal/uploads/` иҷро мекунад. Боркунӣ акнун аз
+   * ҳамин `client` мегузарад (`components/portalUpload.ts`), бинобар ин
+   * қабати дуюми транспорт умуман нест шуд.
    */
-  files: FilesApi;
+  client: ApiClient;
 }
 
 const CustomerAuthContext = createContext<CustomerAuthState | null>(null);
@@ -82,30 +84,6 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         refreshPath: PORTAL_REFRESH_PATH,
         // `companyId` ҚАСДАН НЕСТ: харидор ширкат интихоб намекунад —
         // tenant аз худи token меояд.
-      }),
-    []
-  );
-
-  /**
-   * `FilesApi` бо сессияи ПОРТАЛ.
-   *
-   * Ду тафовути муҳим аз `browserFilesSession()`:
-   *   * `companyId` ҳамеша `null` — харидор ширкат интихоб намекунад ва
-   *     `localStorage["bh.company"]`-и dashboard ба дархости ӯ намеафтад;
-   *   * `setAccessToken(null)` НАДИДА гирифта мешавад: `FilesApi` навсозии
-   *     худро аз роҳи КОРМАНДӢ (`/auth/refresh/`) мекунад ва он дар портал
-   *     ҳамеша ноком аст — агар мо ба он гӯш мекардем, як 401-и файл
-   *     сессияи пурраи харидорро мекушт.
-   */
-  const files = useMemo(
-    () =>
-      createFilesApi({
-        getAccessToken: () => accessTokenInMemory,
-        setAccessToken: (token) => {
-          if (token !== null) accessTokenInMemory = token;
-        },
-        companyId: () => null,
-        csrfToken: () => csrfTokenInMemory ?? readCsrfCookie(),
       }),
     []
   );
@@ -190,8 +168,8 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   }, [client]);
 
   const value = useMemo<CustomerAuthState>(
-    () => ({ me, loading, login, logout, activate, refreshMe, client, files }),
-    [me, loading, login, logout, activate, refreshMe, client, files]
+    () => ({ me, loading, login, logout, activate, refreshMe, client }),
+    [me, loading, login, logout, activate, refreshMe, client]
   );
 
   return <CustomerAuthContext.Provider value={value}>{children}</CustomerAuthContext.Provider>;

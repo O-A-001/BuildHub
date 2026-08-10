@@ -96,6 +96,13 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.documents.latest": "Ҳуҷҷати нав",
     "customerPortal.dashboard.documents.empty": "Ҳоло ҳуҷҷат кушода нашудааст.",
     "customerPortal.dashboard.documents.link": "Ҳамаи ҳуҷҷатҳо",
+    "customerPortal.dashboard.progress.latest": "Навсозии охирин",
+    "customerPortal.dashboard.progress.empty": "Ҳоло навсозии сохтмон нашр нашудааст.",
+    "customerPortal.dashboard.progress.link": "Ҳамаи навсозиҳо",
+    "customerPortal.dashboard.requests.count": "Дархостҳои кушода",
+    "customerPortal.dashboard.requests.empty": "Дархости кушода надоред.",
+    "customerPortal.dashboard.requests.link": "Ҳамаи дархостҳо",
+    "customerPortal.dashboard.requests.new": "Дархости нав",
   },
 
   ru: {
@@ -166,6 +173,13 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.documents.latest": "Новый документ",
     "customerPortal.dashboard.documents.empty": "Пока документы не открыты.",
     "customerPortal.dashboard.documents.link": "Все документы",
+    "customerPortal.dashboard.progress.latest": "Последнее обновление",
+    "customerPortal.dashboard.progress.empty": "Пока обновления стройки не опубликованы.",
+    "customerPortal.dashboard.progress.link": "Все обновления",
+    "customerPortal.dashboard.requests.count": "Открытые обращения",
+    "customerPortal.dashboard.requests.empty": "Открытых обращений нет.",
+    "customerPortal.dashboard.requests.link": "Все обращения",
+    "customerPortal.dashboard.requests.new": "Новое обращение",
   },
 
   en: {
@@ -236,5 +250,12 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.dashboard.documents.latest": "New document",
     "customerPortal.dashboard.documents.empty": "No document is available yet.",
     "customerPortal.dashboard.documents.link": "All documents",
+    "customerPortal.dashboard.progress.latest": "Latest update",
+    "customerPortal.dashboard.progress.empty": "No construction update is published yet.",
+    "customerPortal.dashboard.progress.link": "All updates",
+    "customerPortal.dashboard.requests.count": "Open requests",
+    "customerPortal.dashboard.requests.empty": "You have no open request.",
+    "customerPortal.dashboard.requests.link": "All requests",
+    "customerPortal.dashboard.requests.new": "New request",
   },
 };

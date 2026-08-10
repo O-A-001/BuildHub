@@ -27,7 +27,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.utils import safe_json
 
-from . import services_contract, services_installment, services_payment
+from . import services_contract, services_installment, services_payment, services_upload
 from .mixins import CustomerScopedViewSetMixin
 from .models_contract import CustomerContract, CustomerContractDocument
 from .models_installment import (
@@ -409,10 +409,21 @@ class PortalPaymentProofViewSet(
             if link is None:
                 raise err.CustomerPropertyNotFound()
 
+        # *** ЧАРО САНҶИШИ ФАЙЛ ИН ҶО (ислоҳи Phase 9.8) ***
+        # ``TenantPrimaryKeyRelatedField`` файлро танҳо дар доираи ширкат
+        # маҳдуд мекунад. Вале дар як ширкат даҳҳо муштарӣ ҳастанд ва бе
+        # санҷиши ``uploaded_by`` муштарии A метавонист ID-и файли муштарии
+        # B-ро тахмин зада, расиди ӯро ҳамчун далели ХУДИ худ пешниҳод кунад.
+        proof_file = services_upload.ensure_customer_file(
+            company=request.company,
+            user=request.user,
+            file=write.validated_data["file"],
+            categories=frozenset({services_upload.CATEGORY_PAYMENT_PROOF}),
+        )
         proof = services_payment.submit_proof(
             company=request.company,
             customer=profile,
-            file=write.validated_data["file"],
+            file=proof_file,
             amount_claimed=write.validated_data["amount_claimed"],
             paid_at_claimed=write.validated_data["paid_at_claimed"],
             property=link,

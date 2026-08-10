@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LOCALES, type Locale } from "@buildhub/i18n";
 import { useCustomerAuth } from "../auth";
+import { setUnreadCount, useUnreadCount } from "../components/unreadNotifications";
 import { useLocale } from "../locale";
 
 /**
@@ -43,14 +44,39 @@ const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
 ];
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
-  const { me, loading, logout } = useCustomerAuth();
+  const { me, loading, logout, client } = useCustomerAuth();
   const { locale, setLocale, t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
+  const unread = useUnreadCount();
 
   useEffect(() => {
     if (!loading && me === null) router.replace("/login");
   }, [loading, me, router]);
+
+  // *** ШУМОРАИ ОГОҲИНОМА: ЯК БОР, БЕ POLLING ***
+  // Кабинет аз телефон кушода мешавад ва пурсиши даврӣ трафику батареяро
+  // бемаъно масраф мекунад. Рақам ин ҷо ЯК бор — пас аз барқарор шудани
+  // сессия — гирифта мешавад; баъд аз амали худи корбар саҳифаи
+  // `/notifications` онро мустақим нав мекунад (`setUnreadCount`).
+  useEffect(() => {
+    if (loading || me === null) return;
+    let cancelled = false;
+    const read = async (): Promise<void> => {
+      try {
+        const { count } = await client.customerPortal.notifications.unreadCount();
+        if (!cancelled) setUnreadCount(count);
+      } catch {
+        // Нишон умуман пайдо намешавад — ин хатои НОФАЪОЛ аст ва кабинетро
+        // намебандад.
+        if (!cancelled) setUnreadCount(null);
+      }
+    };
+    void read();
+    return () => {
+      cancelled = true;
+    };
+  }, [client, loading, me]);
 
   if (loading) {
     return (
@@ -75,6 +101,25 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       <header className="topbar">
         <span className="brand">{t("customerPortal.common.appName")}</span>
         <div className="tools">
+          {/*
+            Нишони огоҳинома. Рақам ҳамеша бо МАТН ҳамроҳ меравад
+            (`aria-label`), вагарна барои screen-reader он танҳо як адади
+            бемаъно мебуд (§95).
+          */}
+          <Link
+            className="bell"
+            href="/notifications"
+            aria-label={
+              unread === null || unread === 0
+                ? t("customerPortal.notifications.nav")
+                : `${t("customerPortal.notifications.nav")}: ${t(
+                    "customerPortal.notifications.unread"
+                  )} ${unread}`
+            }
+          >
+            {t("customerPortal.notifications.nav")}
+            {unread !== null && unread > 0 ? <span className="pill">{unread}</span> : null}
+          </Link>
           <label htmlFor="portal-locale" className="muted">
             {t("customerPortal.common.language.label")}
           </label>

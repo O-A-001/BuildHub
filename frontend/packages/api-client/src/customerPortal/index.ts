@@ -24,8 +24,11 @@ import {
 } from "./billing";
 import { PORTAL_ROOT, type CustomerPortalHttp } from "./http";
 import { createPortalMeApi } from "./me";
+import { createPortalProgressApi } from "./progress";
 import { createPortalPropertiesApi } from "./properties";
+import { createPortalNotificationsApi, createPortalRequestsApi } from "./requests";
 import { createStaffCustomerPortalApi } from "./staff";
+import { createPortalUploadsApi } from "./uploads";
 
 export function createCustomerPortalApi(http: CustomerPortalHttp) {
   return {
@@ -76,6 +79,24 @@ export function createCustomerPortalApi(http: CustomerPortalHttp) {
     /** `GET /portal/balance/` — тавозун аз СЕРВЕР (§42). */
     balance: createPortalBalanceApi(http),
 
+    /** `GET /portal/progress/` — лентаи навсозиҳои сохтмон (9.6). */
+    progress: createPortalProgressApi(http),
+
+    /** `/portal/requests/` — дархостҳо ва мукотиба (9.7). */
+    requests: createPortalRequestsApi(http),
+
+    /** `/portal/notifications/` — огоҳиномаҳои in-app (9.7, §117). */
+    notifications: createPortalNotificationsApi(http),
+
+    /**
+     * `/portal/uploads/` — presign/complete-и файли МУШТАРӢ.
+     *
+     * Ягона роҳи боркунӣ дар портал: backend файлро бо `uploaded_by` ва
+     * `category` месанҷад, бинобар ин роҳи кормандии `/files/` дигар кор
+     * намекунад.
+     */
+    uploads: createPortalUploadsApi(http),
+
     /** Мизи кории корманд — `/customers/…`. */
     staff: createStaffCustomerPortalApi(http),
   };
@@ -107,6 +128,19 @@ export {
   type PortalPaymentProofsApi,
   type PortalPaymentsApi,
 } from "./billing";
+export { createPortalProgressApi, type PortalProgressApi } from "./progress";
+export {
+  createPortalNotificationsApi,
+  createPortalRequestsApi,
+  type PortalNotificationsApi,
+  type PortalRequestsApi,
+} from "./requests";
+export {
+  createStaffProgressPublicationsApi,
+  type StaffProgressPublicationsApi,
+} from "./staffProgress";
+export { createStaffRequestsApi, type StaffRequestsApi } from "./staffRequests";
+export { createPortalUploadsApi, type PortalUploadsApi } from "./uploads";
 export {
   createStaffContractsApi,
   createStaffDocumentsApi,
