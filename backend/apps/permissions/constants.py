@@ -693,6 +693,32 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Дидани реквизит ва шарҳҳои махфии молиявӣ",
     ),
     ("finance.export", "finance", "export", "medium", "Содироти ҳисоботҳои молиявӣ"),
+    # --- Phase 8: workforce (қувваи корӣ) -------------------------------------
+    # Ҷудоӣ аз рӯи ХАТАР: PII (view_sensitive), тасдиқҳо (approve_*/verify_*)
+    # ва ислоҳи ҳозирӣ (correct_attendance) ҳамеша иҷозатҳои ҷудоянд.
+    ("workforce.view", "workforce", "view", "low", "Дидани феҳристи кормандон"),
+    ("workforce.view_sensitive", "workforce", "view_sensitive", "high", "Дидани маълумоти шахсии корманд (PII)"),
+    ("workforce.manage", "workforce", "manage", "medium", "Сохтан ва таҳрири корманд"),
+    ("workforce.manage_employment", "workforce", "manage_employment", "medium", "Идоракунии сабтҳои шуғл"),
+    ("workforce.manage_skills", "workforce", "manage_skills", "medium", "Идоракунии касбу малака"),
+    ("workforce.verify_certification", "workforce", "verify_certification", "high", "Тасдиқи сертификатҳо"),
+    ("workforce.manage_contractors", "workforce", "manage_contractors", "medium", "Идоракунии пудратчиёни workforce"),
+    ("workforce.manage_teams", "workforce", "manage_teams", "medium", "Идоракунии бригадаҳо ва дастаҳо"),
+    ("workforce.assign", "workforce", "assign", "medium", "Таъини корманд ба лоиҳа/вазифа"),
+    ("workforce.view_attendance", "workforce", "view_attendance", "low", "Дидани ҳозирӣ"),
+    ("workforce.manage_attendance", "workforce", "manage_attendance", "medium", "Сабти ҳозирӣ (check-in/out)"),
+    ("workforce.correct_attendance", "workforce", "correct_attendance", "high", "Ислоҳи ҳозирӣ бо сабаб"),
+    ("workforce.view_timesheets", "workforce", "view_timesheets", "low", "Дидани varaqaи корвақт"),
+    ("workforce.manage_timesheets", "workforce", "manage_timesheets", "medium", "Сохтан ва пешниҳоди varaqaи корвақт"),
+    ("workforce.approve_timesheets", "workforce", "approve_timesheets", "high", "Тасдиқи varaqaи корвақт"),
+    ("workforce.manage_leave", "workforce", "manage_leave", "medium", "Дархости рухсатӣ"),
+    ("workforce.approve_leave", "workforce", "approve_leave", "high", "Тасдиқи рухсатӣ"),
+    ("workforce.manage_documents", "workforce", "manage_documents", "medium", "Идоракунии ҳуҷҷатҳои корманд"),
+    ("workforce.verify_documents", "workforce", "verify_documents", "high", "Тасдиқи ҳуҷҷатҳои корманд"),
+    ("workforce.manage_safety", "workforce", "manage_safety", "medium", "Идоракунии омодагии бехатарӣ"),
+    ("workforce.manage_site_access", "workforce", "manage_site_access", "high", "Идоракунии дастрасӣ ба объект"),
+    ("workforce.view_analytics", "workforce", "view_analytics", "low", "Дидани аналитикаи workforce"),
+    ("workforce.export", "workforce", "export", "medium", "Содироти ҳисоботҳои workforce"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1162,6 +1188,46 @@ _ACCOUNTING = _merge(
 _ENGINEERING = _merge(_ENGINEERING, _FINANCE_VIEW)
 _PROCUREMENT_ROLE = _merge(_PROCUREMENT_ROLE, _FINANCE_VIEW)
 
+# --- Phase 8: workforce -------------------------------------------------------
+_WF_VIEW = ["workforce.view", "workforce.view_attendance", "workforce.view_timesheets"]
+# Роҳбари сайт/прораб: ҳама корҳои амалиётӣ БЕ тасдиқи ниҳоӣ ва БЕ PII.
+_WF_OPERATE = [
+    *_WF_VIEW,
+    "workforce.manage",
+    "workforce.manage_skills",
+    "workforce.manage_teams",
+    "workforce.assign",
+    "workforce.manage_attendance",
+    "workforce.manage_timesheets",
+    "workforce.manage_leave",
+    "workforce.manage_safety",
+]
+_WF_HR = [
+    *_WF_OPERATE,
+    "workforce.view_sensitive",
+    "workforce.manage_employment",
+    "workforce.manage_contractors",
+    "workforce.manage_documents",
+    "workforce.verify_documents",
+    "workforce.verify_certification",
+    "workforce.correct_attendance",
+    "workforce.approve_leave",
+    "workforce.view_analytics",
+    "workforce.export",
+]
+_WF_FULL = [
+    *_WF_HR,
+    "workforce.approve_timesheets",
+    "workforce.manage_site_access",
+]
+
+_MANAGER = _merge(_MANAGER, _WF_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _WF_OPERATE + ["workforce.view_analytics"])
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _WF_OPERATE + ["workforce.view_analytics"])
+_ENGINEERING = _merge(_ENGINEERING, _WF_OPERATE)
+_ACCOUNTING = _merge(_ACCOUNTING, _WF_VIEW + ["workforce.view_analytics", "workforce.export"])
+_HR_ROLE = _merge(_EMPLOYEE, _WF_HR)
+
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "owner": ("Owner", "*"),
@@ -1177,7 +1243,7 @@ ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "cashier": ("Cashier", _ACCOUNTING),
     "procurement_manager": ("Procurement Manager", _PROCUREMENT_ROLE),
     "warehouse_manager": ("Warehouse Manager", _WAREHOUSE_ROLE),
-    "hr_manager": ("HR Manager", _BRANCH_MANAGER),
+    "hr_manager": ("HR Manager", _HR_ROLE),
     "document_controller": ("Document Controller", _DOCUMENT_CONTROL),
     "support_manager": ("Support Manager", _SALES),
     "employee": ("Employee", _EMPLOYEE),

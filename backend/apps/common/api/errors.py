@@ -346,6 +346,72 @@ class ErrorCode:
     #: Давраи молиявӣ баста аст — тағйирот дар давраи нав сабт шавад.
     FINANCE_PERIOD_LOCKED = "finance_period_locked"
 
+    # --- Phase 8: workforce --------------------------------------------------
+    #: Корманд ёфт нашуд.
+    WORKER_NOT_FOUND = "worker_not_found"
+    #: Корманд ёфт нашуд.
+    WORKER_WRONG_TENANT = "worker_wrong_tenant"
+    #: Корманд фаъол нест.
+    WORKER_NOT_ACTIVE = "worker_not_active"
+    #: Корманд аллакай аз кор озод шудааст.
+    WORKER_ALREADY_TERMINATED = "worker_already_terminated"
+    #: Рақами корманд банд аст.
+    WORKER_NUMBER_CONFLICT = "worker_number_conflict"
+    #: Касб ёфт нашуд.
+    TRADE_NOT_FOUND = "trade_not_found"
+    #: Малака ёфт нашуд.
+    SKILL_NOT_FOUND = "skill_not_found"
+    #: Мӯҳлати сертификат гузаштааст.
+    CERTIFICATION_EXPIRED = "certification_expired"
+    #: Сертификати зарурӣ мавҷуд нест.
+    CERTIFICATION_REQUIRED = "certification_required"
+    #: Сертификат нодуруст аст.
+    CERTIFICATION_INVALID = "certification_invalid"
+    #: Пудратчӣ ёфт нашуд.
+    CONTRACTOR_NOT_FOUND = "contractor_not_found"
+    #: Пудратчии блокшуда таъиноти нав гирифта наметавонад.
+    CONTRACTOR_BLOCKED = "contractor_blocked"
+    #: Даста ёфт нашуд.
+    TEAM_NOT_FOUND = "team_not_found"
+    #: Корманд аллакай узви фаъоли ин даста аст.
+    TEAM_MEMBER_DUPLICATE = "team_member_duplicate"
+    #: Таъинот нодуруст аст.
+    ASSIGNMENT_INVALID = "assignment_invalid"
+    #: Таъинот бо таъиноти дигар мепайвандад.
+    ASSIGNMENT_OVERLAP = "assignment_overlap"
+    #: Ҷамъи таъинот аз 100% мегузарад.
+    ASSIGNMENT_CAPACITY_EXCEEDED = "assignment_capacity_exceeded"
+    #: Корманд тахассуси заруриро надорад.
+    ASSIGNMENT_QUALIFICATION_MISSING = "assignment_qualification_missing"
+    #: Баст ёфт нашуд.
+    SHIFT_NOT_FOUND = "shift_not_found"
+    #: Баст бо басти дигар мепайвандад.
+    SHIFT_OVERLAP = "shift_overlap"
+    #: Корманд аллакай check-in кардааст.
+    ATTENDANCE_ALREADY_CHECKED_IN = "attendance_already_checked_in"
+    #: Корманд ҳанӯз check-in накардааст.
+    ATTENDANCE_NOT_CHECKED_IN = "attendance_not_checked_in"
+    #: Корманд аллакай check-out кардааст.
+    ATTENDANCE_ALREADY_CHECKED_OUT = "attendance_already_checked_out"
+    #: Вақти ҳозирӣ нодуруст аст.
+    ATTENDANCE_TIME_INVALID = "attendance_time_invalid"
+    #: Varaqaи корвақт ёфт нашуд.
+    TIMESHEET_NOT_FOUND = "timesheet_not_found"
+    #: Varaqaи корвақт қулф шудааст.
+    TIMESHEET_ALREADY_LOCKED = "timesheet_already_locked"
+    #: Сатрҳои корвақт мепайванданд.
+    TIMESHEET_OVERLAP = "timesheet_overlap"
+    #: Дархости изофакорӣ нодуруст аст.
+    OVERTIME_INVALID = "overtime_invalid"
+    #: Рухсатӣ бо рухсатии дигар мепайвандад.
+    LEAVE_OVERLAP = "leave_overlap"
+    #: Гузариши ҳолати рухсатӣ нодуруст аст.
+    LEAVE_TRANSITION_INVALID = "leave_transition_invalid"
+    #: Мӯҳлати ҳуҷҷати корманд гузаштааст.
+    WORKER_DOCUMENT_EXPIRED = "worker_document_expired"
+    #: Дастрасӣ ба объект манъ аст.
+    SITE_ACCESS_DENIED = "site_access_denied"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -439,6 +505,39 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.CHANGE_ORDER_NOT_FOUND: 404,
     ErrorCode.CHANGE_ORDER_ALREADY_APPLIED: 409,
     ErrorCode.FINANCE_PERIOD_LOCKED: 422,
+    # --- Phase 8 ---
+    ErrorCode.WORKER_NOT_FOUND: 404,
+    ErrorCode.WORKER_WRONG_TENANT: 404,
+    ErrorCode.WORKER_NOT_ACTIVE: 422,
+    ErrorCode.WORKER_ALREADY_TERMINATED: 422,
+    ErrorCode.WORKER_NUMBER_CONFLICT: 409,
+    ErrorCode.TRADE_NOT_FOUND: 404,
+    ErrorCode.SKILL_NOT_FOUND: 404,
+    ErrorCode.CERTIFICATION_EXPIRED: 422,
+    ErrorCode.CERTIFICATION_REQUIRED: 422,
+    ErrorCode.CERTIFICATION_INVALID: 422,
+    ErrorCode.CONTRACTOR_NOT_FOUND: 404,
+    ErrorCode.CONTRACTOR_BLOCKED: 422,
+    ErrorCode.TEAM_NOT_FOUND: 404,
+    ErrorCode.TEAM_MEMBER_DUPLICATE: 409,
+    ErrorCode.ASSIGNMENT_INVALID: 422,
+    ErrorCode.ASSIGNMENT_OVERLAP: 409,
+    ErrorCode.ASSIGNMENT_CAPACITY_EXCEEDED: 422,
+    ErrorCode.ASSIGNMENT_QUALIFICATION_MISSING: 422,
+    ErrorCode.SHIFT_NOT_FOUND: 404,
+    ErrorCode.SHIFT_OVERLAP: 409,
+    ErrorCode.ATTENDANCE_ALREADY_CHECKED_IN: 409,
+    ErrorCode.ATTENDANCE_NOT_CHECKED_IN: 422,
+    ErrorCode.ATTENDANCE_ALREADY_CHECKED_OUT: 409,
+    ErrorCode.ATTENDANCE_TIME_INVALID: 422,
+    ErrorCode.TIMESHEET_NOT_FOUND: 404,
+    ErrorCode.TIMESHEET_ALREADY_LOCKED: 422,
+    ErrorCode.TIMESHEET_OVERLAP: 409,
+    ErrorCode.OVERTIME_INVALID: 422,
+    ErrorCode.LEAVE_OVERLAP: 409,
+    ErrorCode.LEAVE_TRANSITION_INVALID: 422,
+    ErrorCode.WORKER_DOCUMENT_EXPIRED: 422,
+    ErrorCode.SITE_ACCESS_DENIED: 422,
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.PARSE_ERROR: 400,
     ErrorCode.AUTHENTICATION_REQUIRED: 401,
