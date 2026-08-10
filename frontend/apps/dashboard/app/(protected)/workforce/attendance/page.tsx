@@ -47,7 +47,7 @@ import {
 const CORRECT_ATTENDANCE = "workforce.correct_attendance";
 
 /** Калиди i18n барои ҳар майдони ислоҳшаванда. */
-export const CORRECTABLE_FIELD_LABEL_KEYS: Readonly<
+const CORRECTABLE_FIELD_LABEL_KEYS: Readonly<
   Record<AttendanceCorrectableField, string>
 > = {
   break_minutes: "workforce.attendance.breakMinutes",

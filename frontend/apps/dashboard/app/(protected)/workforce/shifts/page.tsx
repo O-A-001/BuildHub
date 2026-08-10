@@ -44,7 +44,7 @@ import {
 const MANAGE_ATTENDANCE = "workforce.manage_attendance";
 
 /** Санаҳои воридшударо ба рӯйхати ISO тоза мекунад (вергул/сатри нав). */
-export function parseBulkDates(raw: string): string[] {
+function parseBulkDates(raw: string): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const piece of raw.split(/[\n,;]+/)) {
