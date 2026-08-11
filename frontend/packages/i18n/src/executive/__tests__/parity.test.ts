@@ -63,13 +63,50 @@ const SHARED_ERROR_CODES = [
   "immutable_record",
 ];
 
+/** `code`-ҳои кортҳои боло — `services_dashboard._cards`. */
+const DASHBOARD_CARD_CODES = [
+  "projects",
+  "budget",
+  "actual",
+  "variance_percent",
+  "units_sold",
+  "sell_through_rate",
+  "receivables_overdue",
+  "tasks_overdue",
+];
+
+/** Бахшҳои тафсилоти лоиҳа — калидҳои `services_dashboard._SECTION_FIELDS`. */
+const PROJECT_SECTION_CODES = [
+  "finance",
+  "progress",
+  "schedule",
+  "quality",
+  "procurement",
+  "sales",
+  "workforce",
+  "customers",
+];
+
 /**
  * ҲАМАИ enum-ҳои модул: `гурӯҳ -> рамзҳо`.
  * Сарчашма: нақшаи Phase 10 (давра, ҳадаф, саломатӣ, хавф, огоҳинома).
  */
 const ENUM_GROUPS: Record<string, string[]> = {
-  period: ["day", "week", "month", "quarter", "year", "ytd", "custom"],
-  targetStatus: ["ahead", "on_track", "behind", "missed", "no_target"],
+  // `day`/`week`/`month`/`ytd` рамзҳои UI мебошанд; `today`/`7d`/`30d`/
+  // `quarter`/`year`/`custom` — АЙНАН `services_engine.PERIOD_CODES`.
+  period: ["day", "week", "month", "quarter", "year", "ytd", "custom", "today", "7d", "30d"],
+  // `good`/`warning`/`critical`/`no_target` = `services_kpi.STATUS_VALUES`;
+  // боқимонда рамзҳои намоиши UI мебошанд.
+  targetStatus: [
+    "ahead",
+    "on_track",
+    "behind",
+    "missed",
+    "no_target",
+    "good",
+    "warning",
+    "critical",
+  ],
   healthStatus: ["healthy", "watch", "at_risk", "critical"],
   healthMetric: [
     "schedule",
@@ -81,6 +118,7 @@ const ENUM_GROUPS: Record<string, string[]> = {
     "workforce",
     "procurement",
     "customer",
+    "cost",
   ],
   riskCategory: [
     "schedule",
@@ -114,6 +152,18 @@ const ENUM_GROUPS: Record<string, string[]> = {
   ],
   alertSeverity: ["info", "warning", "critical"],
   alertStatus: ["new", "acknowledged", "in_progress", "resolved", "dismissed"],
+  //: `services_dashboard.SEVERITY_WEIGHTS`
+  severity: ["critical", "high", "medium", "low"],
+  //: `services_dashboard.IMPACT_WEIGHTS`
+  impact: ["schedule", "cost", "quality", "customer", "procurement", "workforce"],
+  //: калидҳои `services_dashboard._SECTION_FIELDS`
+  section: PROJECT_SECTION_CODES,
+  //: `code`-ҳои `services_dashboard._cards`
+  card: DASHBOARD_CARD_CODES,
+  //: `models_portfolio.PortfolioStatus`
+  portfolioStatus: ["active", "paused", "completed", "archived"],
+  //: `models_foundation.SavedViewScope`
+  savedViewScope: ["private", "company"],
 };
 
 /** Кадом namespace соҳиби кадом гурӯҳи enum аст. */
@@ -130,7 +180,225 @@ const ENUM_GROUP_OWNER: Record<string, string> = {
   alertCategory: "alerts",
   alertSeverity: "alerts",
   alertStatus: "alerts",
+  severity: "dashboard",
+  impact: "dashboard",
+  section: "dashboard",
+  card: "dashboard",
+  savedViewScope: "dashboard",
+  portfolioStatus: "portfolio",
 };
+
+/**
+ * ҲАМАИ 53 коди реестри `backend/apps/executive/kpi_registry.py` — бо ҳамон
+ * тартиб. Backend калиди номро худаш ҳосил мекунад
+ * (`name_key = f"executive.kpi.{code}.name"`), бинобар ин як коди фаромӯшшуда
+ * дар экран калиди хом медиҳад.
+ */
+const BACKEND_KPI_CODES = [
+  "sales.leads_new",
+  "sales.lead_conversion_rate",
+  "sales.deals_won",
+  "sales.win_rate",
+  "sales.revenue_booked",
+  "inventory.units_available",
+  "inventory.units_reserved",
+  "inventory.units_sold",
+  "inventory.sell_through_rate",
+  "construction.progress_percent",
+  "construction.tasks_open",
+  "construction.tasks_overdue",
+  "construction.milestones_completed",
+  "schedule.milestone_on_time_rate",
+  "schedule.delay_days_avg",
+  "schedule.critical_path_slip_days",
+  "schedule.projects_delayed",
+  "finance.budget_total",
+  "finance.budget_utilization",
+  "finance.cost_variance",
+  "finance.change_orders_pending",
+  "finance.margin_percent",
+  "cash.inflow",
+  "cash.outflow",
+  "cash.receivables_overdue",
+  "cash.collection_rate",
+  "procurement.requests_pending",
+  "procurement.po_cycle_days",
+  "procurement.on_time_delivery_rate",
+  "procurement.savings_rate",
+  "warehouse.stock_value",
+  "warehouse.stock_out_events",
+  "warehouse.slow_moving_value",
+  "warehouse.inventory_turnover",
+  "workforce.headcount",
+  "workforce.attendance_rate",
+  "workforce.overtime_hours",
+  "workforce.safety_incidents",
+  "quality.inspection_pass_rate",
+  "quality.defects_open",
+  "quality.defect_close_days_avg",
+  "quality.rework_cost",
+  "customers.portal_active_users",
+  "customers.requests_open",
+  "customers.first_response_hours",
+  "customers.installments_overdue",
+  "handover.units_ready",
+  "handover.units_completed",
+  "handover.warranty_requests_open",
+  "risk.open_risks",
+  "risk.high_severity_risks",
+  "risk.alerts_open",
+  "risk.projects_at_risk",
+];
+
+/** `kpi_registry.KPI_DOMAINS` — 13 домен. */
+const BACKEND_KPI_DOMAINS = [
+  "sales",
+  "inventory",
+  "construction",
+  "schedule",
+  "finance",
+  "cash",
+  "procurement",
+  "warehouse",
+  "workforce",
+  "quality",
+  "customers",
+  "handover",
+  "risk",
+];
+
+/** `kpi_registry.KPI_UNITS`. */
+const BACKEND_KPI_UNITS = ["count", "currency", "percent", "days", "hours", "ratio", "score"];
+
+/** `kpi_registry.KPI_DIRECTIONS`. */
+const BACKEND_KPI_DIRECTIONS = [
+  "higher_is_better",
+  "lower_is_better",
+  "target_range",
+  "informational",
+];
+
+/**
+ * `reason_key`-и ҳар банди `services_dashboard.ACTION_RULES`.
+ * Backend онро чунин месозад: `f"executive.action.{rule['code']}"`.
+ */
+const BACKEND_ACTION_CODES = [
+  "schedule.delay",
+  "schedule.entries_overdue",
+  "schedule.milestones_missed",
+  "cost.budget_overrun",
+  "quality.critical_defects",
+  "quality.defects_overdue",
+  "procurement.deliveries_overdue",
+  "customer.receivables_overdue",
+  "construction.tasks_overdue",
+];
+
+/**
+ * ҲАМАИ `reason_key`-ҳои `services_health.py`: `ченак -> сабабҳо`.
+ * Backend онҳоро дар `_dimension()` чунин месозад:
+ * `f"executive.health.{code}.{reason_key}"`.
+ */
+const BACKEND_HEALTH_REASONS: Record<string, string[]> = {
+  schedule: [
+    "no_access",
+    "no_snapshot",
+    "stale_snapshot",
+    "delay_critical",
+    "variance_critical",
+    "delay_warning",
+    "variance_warning",
+    "on_track",
+  ],
+  cost: ["no_access", "no_budget", "overrun_critical", "overrun_warning", "within_budget"],
+  quality: [
+    "no_access",
+    "critical_defects",
+    "overdue_defects_critical",
+    "pass_rate_critical",
+    "critical_defects_warning",
+    "overdue_defects_warning",
+    "pass_rate_warning",
+    "no_data",
+    "acceptable",
+  ],
+  procurement: ["no_access", "deliveries_critical", "deliveries_warning", "on_schedule"],
+  workforce: ["no_access", "no_roster", "presence_critical", "presence_warning", "staffed"],
+  customer: ["no_access", "no_schedule", "overdue_critical", "overdue_warning", "collecting"],
+};
+
+/**
+ * ҲАМАИ 58 майдони сатри лоиҳа — АЙНАН аз
+ * `services_dashboard._SECTION_FIELDS` (бахш ба бахш, бо ҳамон тартиб).
+ */
+const BACKEND_PROJECT_FIELDS = [
+  // finance
+  "currency",
+  "budget",
+  "current_budget",
+  "committed",
+  "actual",
+  "paid",
+  "invoiced",
+  "outstanding",
+  "etc",
+  "eac",
+  "vac",
+  "variance_percent",
+  "margin_percent",
+  "at_risk",
+  // progress
+  "progress_planned",
+  "progress_actual",
+  "progress_variance",
+  "progress_as_of",
+  "schedule_delay_days",
+  "progress_at_risk",
+  "progress_stale",
+  // schedule
+  "schedule_entries_total",
+  "schedule_entries_overdue",
+  "milestones_total",
+  "milestones_achieved",
+  "milestones_missed",
+  "milestones_on_time",
+  "milestones_critical_open",
+  "milestone_on_time_rate",
+  // quality
+  "tasks_total",
+  "tasks_open",
+  "tasks_overdue",
+  "defects_total",
+  "defects_open",
+  "defects_overdue",
+  "defects_critical_open",
+  "inspections_decided",
+  "inspections_passed",
+  "inspection_pass_rate",
+  // procurement
+  "procurement_requests_pending",
+  "procurement_orders_overdue",
+  // sales
+  "units_total",
+  "units_available",
+  "units_reserved",
+  "units_sold",
+  "sell_through_rate",
+  "inventory_value_total",
+  "inventory_value_sold",
+  // workforce
+  "workforce_roster",
+  "workforce_present_today",
+  "workforce_worked_minutes",
+  "workforce_overtime_minutes",
+  // customers
+  "receivables_scheduled",
+  "receivables_paid",
+  "receivables_outstanding",
+  "receivables_overdue",
+  "receivables_overdue_items",
+  "collection_rate",
+];
 
 /**
  * ҲАМАИ нишондиҳандаҳо (§31–43): `домен -> номҳо`.
@@ -256,9 +524,32 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
     "executive.alertSeverity.",
     "executive.alertStatus.",
   ],
+  dashboard: [
+    "executive.dashboard.",
+    "executive.card.",
+    "executive.action.",
+    "executive.severity.",
+    "executive.impact.",
+    "executive.section.",
+    "executive.settings.",
+    "executive.savedView.",
+    "executive.savedViewScope.",
+  ],
+  portfolio: ["executive.portfolio.", "executive.portfolioStatus."],
+  project: ["executive.project.", "executive.field.", "executive.compare."],
 };
 
-const NAMESPACE_NAMES = ["common", "errors", "kpi", "health", "risk", "alerts"];
+const NAMESPACE_NAMES = [
+  "common",
+  "errors",
+  "kpi",
+  "health",
+  "risk",
+  "alerts",
+  "dashboard",
+  "portfolio",
+  "project",
+];
 
 const keysOf = (locale: Locale): string[] => Object.keys(executiveMessages[locale]).sort();
 
@@ -651,6 +942,12 @@ describe("executive KPI names (§31–43)", () => {
     for (const [group, names] of Object.entries(KPI_GROUPS)) {
       for (const name of names) known.add(`executive.kpi.${group}.${name}`);
     }
+    for (const code of BACKEND_KPI_CODES) known.add(`executive.kpi.${code}.name`);
+    for (const domain of BACKEND_KPI_DOMAINS) known.add(`executive.kpi.domain.${domain}`);
+    for (const unit of BACKEND_KPI_UNITS) known.add(`executive.kpi.unit.${unit}`);
+    for (const direction of BACKEND_KPI_DIRECTIONS) {
+      known.add(`executive.kpi.direction.${direction}`);
+    }
     const unexpected = Object.keys(executiveMessages.tg).filter(
       (key) => key.startsWith("executive.kpi.") && !known.has(key)
     );
@@ -667,5 +964,149 @@ describe("executive KPI names (§31–43)", () => {
       "sales",
       "workforce",
     ]);
+  });
+});
+
+// ============================================================================
+// Қарордоди backend — маҳз ин блок «коди хом дар экран»-ро мебандад: ҳар
+// рӯйхат аз худи Python нусхабардорӣ шудааст, на аз луғати TypeScript.
+// ============================================================================
+describe("executive backend contract", () => {
+  it("names every KPI of the backend registry", () => {
+    expect(BACKEND_KPI_CODES).toHaveLength(53);
+    expect(new Set(BACKEND_KPI_CODES).size).toBe(BACKEND_KPI_CODES.length);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BACKEND_KPI_CODES) {
+        if (executiveMessages[locale][`executive.kpi.${code}.name`] === undefined) {
+          missing.push(`${locale}: executive.kpi.${code}.name`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("labels every KPI domain, unit and direction of the registry", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const domain of BACKEND_KPI_DOMAINS) {
+        if (executiveMessages[locale][`executive.kpi.domain.${domain}`] === undefined) {
+          missing.push(`${locale}: domain.${domain}`);
+        }
+      }
+      for (const unit of BACKEND_KPI_UNITS) {
+        if (executiveMessages[locale][`executive.kpi.unit.${unit}`] === undefined) {
+          missing.push(`${locale}: unit.${unit}`);
+        }
+      }
+      for (const direction of BACKEND_KPI_DIRECTIONS) {
+        if (executiveMessages[locale][`executive.kpi.direction.${direction}`] === undefined) {
+          missing.push(`${locale}: direction.${direction}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("translates every action-required reason_key of the backend", () => {
+    expect(BACKEND_ACTION_CODES).toHaveLength(9);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BACKEND_ACTION_CODES) {
+        if (executiveMessages[locale][`executive.action.${code}`] === undefined) {
+          missing.push(`${locale}: executive.action.${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no action key outside the manual list", () => {
+    // `executive.action.<code>` коди НУҚТАДОР дорад (`schedule.delay`),
+    // бинобар ин тести умумии enum ба он намерасад — санҷиш ин ҷост.
+    const known = new Set(BACKEND_ACTION_CODES.map((code) => `executive.action.${code}`));
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.action.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it("translates every health reason_key of the backend", () => {
+    const keys = Object.entries(BACKEND_HEALTH_REASONS).flatMap(([dimension, reasons]) =>
+      reasons.map((reason) => `executive.health.${dimension}.${reason}`)
+    );
+    expect(keys).toHaveLength(36);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const key of keys) {
+        if (executiveMessages[locale][key] === undefined) missing.push(`${locale}: ${key}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("covers the six health dimensions of `services_health.DIMENSION_CODES`", () => {
+    expect(Object.keys(BACKEND_HEALTH_REASONS)).toEqual([
+      "schedule",
+      "cost",
+      "quality",
+      "procurement",
+      "workforce",
+      "customer",
+    ]);
+  });
+
+  it("labels every dashboard card code", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of DASHBOARD_CARD_CODES) {
+        if (executiveMessages[locale][`executive.card.${code}`] === undefined) {
+          missing.push(`${locale}: executive.card.${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("labels every project section", () => {
+    expect(PROJECT_SECTION_CODES).toHaveLength(8);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of PROJECT_SECTION_CODES) {
+        if (executiveMessages[locale][`executive.section.${code}`] === undefined) {
+          missing.push(`${locale}: executive.section.${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("labels every project row field", () => {
+    expect(BACKEND_PROJECT_FIELDS).toHaveLength(58);
+    expect(new Set(BACKEND_PROJECT_FIELDS).size).toBe(BACKEND_PROJECT_FIELDS.length);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const field of BACKEND_PROJECT_FIELDS) {
+        if (executiveMessages[locale][`executive.field.${field}`] === undefined) {
+          missing.push(`${locale}: executive.field.${field}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no project field key outside the manual list", () => {
+    const known = new Set(BACKEND_PROJECT_FIELDS.map((field) => `executive.field.${field}`));
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.field.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it("keeps the compare limits of `services_dashboard` in the wording", () => {
+    for (const locale of LOCALES) {
+      expect(executiveMessages[locale]["executive.compare.tooFew"]).toContain("2");
+      expect(executiveMessages[locale]["executive.compare.tooMany"]).toContain("10");
+    }
   });
 });

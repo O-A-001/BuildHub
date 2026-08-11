@@ -70,6 +70,17 @@ COMPARE_URL = "/api/v1/executive/projects/compare/"
 KPI_VALUES_URL = "/api/v1/executive/kpis/values/"
 PORTFOLIOS_URL = "/api/v1/executive/portfolios/"
 
+# --- Phase 10.5 / 10.6 --------------------------------------------------------
+RISKS_URL = "/api/v1/executive/risks/"
+RISK_SUGGEST_URL = "/api/v1/executive/risks/suggest/"
+RISK_CATEGORIES_URL = "/api/v1/executive/risk-categories/"
+RISK_MATRIX_URL = "/api/v1/executive/risk-matrix/"
+ALERTS_URL = "/api/v1/executive/alerts/"
+ALERTS_EVALUATE_URL = "/api/v1/executive/alerts/evaluate/"
+ALERT_RULES_URL = "/api/v1/executive/alert-rules/"
+ALERT_METRICS_URL = "/api/v1/executive/alert-metrics/"
+INBOX_URL = "/api/v1/executive/inbox/"
+
 #: Санаи собити ҳамаи тестҳо. ``freeze``-и берунӣ истифода намешавад:
 #: ҳар сервис ``now``-ро ошкоро мегирад ва тест онро медиҳад.
 TODAY = dt.date(2026, 8, 11)
@@ -590,6 +601,92 @@ def build_critical(company) -> Project:
         overdue_items=3,
     )
     return project
+
+
+# =============================================================================
+# Phase 10.5 / 10.6 — хатар ва огоҳӣ
+# =============================================================================
+def risk_category(company, code="schedule"):
+    """Категорияи хатар — луғати системавӣ lazily seed мешавад."""
+    from apps.executive import services_risk
+
+    return services_risk.resolve_category(company, code)
+
+
+def make_risk(
+    company,
+    *,
+    project=None,
+    probability: int = 3,
+    impact: int = 3,
+    category_code: str = "schedule",
+    title: str = "Хатари санҷишӣ",
+    visibility: str = "normal",
+    actor=None,
+    **extra,
+):
+    """Хатар БЕВОСИТА аз сервис — ҳамон роҳе, ки API меравад.
+
+    ORM-и хом истифода намешавад: маҳз ``create_risk`` ``exposure``/``level``-ро
+    месозад ва тест набояд онҳоро дастӣ ҳисоб кунад.
+    """
+    from apps.executive import services_risk
+
+    return services_risk.create_risk(
+        company=company,
+        actor=actor,
+        title=title,
+        category=risk_category(company, category_code),
+        probability=probability,
+        impact=impact,
+        project=project,
+        visibility=visibility,
+        **extra,
+    )
+
+
+def make_alert_rule(
+    company,
+    *,
+    code: str = "delay_rule",
+    metric: str = "schedule.delay_days",
+    operator: str = "gt",
+    threshold: str = "5",
+    severity: str = "high",
+    category: str = "schedule",
+    auto_resolve: bool = True,
+    cooldown_hours: int = 0,
+    is_active: bool = True,
+):
+    from apps.executive.models_alert import ExecutiveAlertRule
+
+    return ExecutiveAlertRule.objects.create(
+        company=company,
+        code=code,
+        name=code,
+        category=category,
+        metric=metric,
+        operator=operator,
+        threshold=Decimal(threshold),
+        severity=severity,
+        is_active=is_active,
+        auto_resolve=auto_resolve,
+        cooldown_hours=cooldown_hours,
+    )
+
+
+def approval_policy(company, document_type, *, role: str, min_amount="0"):
+    """Сиёсати тасдиқ бо ЯК қадами нақшӣ — барои inbox-и §66."""
+    from apps.procurement.models_foundation import ApprovalPolicy, ApprovalStep
+
+    policy = ApprovalPolicy.objects.create(
+        company=company,
+        document_type=document_type,
+        min_amount=Decimal(min_amount),
+        is_active=True,
+    )
+    ApprovalStep.objects.create(company=company, policy=policy, sequence=1, approver_role=role)
+    return policy
 
 
 def ready_portfolio(make_company, *, name=None, slug=None) -> dict[str, Any]:

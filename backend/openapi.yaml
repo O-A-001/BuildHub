@@ -24104,6 +24104,651 @@ paths:
               schema:
                 $ref: '#/components/schemas/EquipmentUsageLog'
           description: ''
+  /api/v1/executive/alert-metrics/:
+    get:
+      operationId: executive_alert_metrics_list
+      description: |-
+        ``GET /executive/alert-metrics/`` — РӮЙХАТИ САФЕД барои конструктори UI.
+
+        Бе ин endpoint frontend маҷбур мешуд рӯйхати кодҳоро дар худаш такрор
+        кунад — ва он нусха ногузир аз реестри backend ҷудо мешуд.
+      summary: Метрикаҳои иҷозатдодашудаи қоидаи огоҳӣ
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertMetric'
+          description: ''
+  /api/v1/executive/alert-rules/:
+    get:
+      operationId: executive_alert_rules_list
+      description: CRUD-и қоидаи огоҳӣ. ``metric`` ҳамеша аз рӯйхати сафед (§111).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - compliance
+          - customer
+          - finance
+          - handover
+          - procurement
+          - quality
+          - sales
+          - schedule
+          - system
+          - warehouse
+          - workforce
+        description: |-
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `sales` - Sales
+          * `procurement` - Procurement
+          * `warehouse` - Warehouse
+          * `quality` - Quality
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `handover` - Handover
+          * `compliance` - Compliance
+          * `system` - System
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: severity
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - info
+          - warning
+        description: |-
+          * `info` - Info
+          * `warning` - Warning
+          * `high` - High
+          * `critical` - Critical
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAlertRuleList'
+          description: ''
+    post:
+      operationId: executive_alert_rules_create
+      description: CRUD-и қоидаи огоҳӣ. ``metric`` ҳамеша аз рӯйхати сафед (§111).
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertRuleWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertRuleWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+          description: ''
+  /api/v1/executive/alert-rules/{id}/:
+    get:
+      operationId: executive_alert_rules_retrieve
+      description: CRUD-и қоидаи огоҳӣ. ``metric`` ҳамеша аз рӯйхати сафед (§111).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert rule.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+          description: ''
+    put:
+      operationId: executive_alert_rules_update
+      description: CRUD-и қоидаи огоҳӣ. ``metric`` ҳамеша аз рӯйхати сафед (§111).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert rule.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertRuleWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertRuleWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+          description: ''
+    patch:
+      operationId: executive_alert_rules_partial_update
+      description: CRUD-и қоидаи огоҳӣ. ``metric`` ҳамеша аз рӯйхати сафед (§111).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert rule.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+          description: ''
+    delete:
+      operationId: executive_alert_rules_destroy
+      description: CRUD-и қоидаи огоҳӣ. ``metric`` ҳамеша аз рӯйхати сафед (§111).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert rule.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/alerts/:
+    get:
+      operationId: executive_alerts_list
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - compliance
+          - customer
+          - finance
+          - handover
+          - procurement
+          - quality
+          - sales
+          - schedule
+          - system
+          - warehouse
+          - workforce
+        description: |-
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `sales` - Sales
+          * `procurement` - Procurement
+          * `warehouse` - Warehouse
+          * `quality` - Quality
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `handover` - Handover
+          * `compliance` - Compliance
+          * `system` - System
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: ready_for_review
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: severity
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - info
+          - warning
+        description: |-
+          * `info` - Info
+          * `warning` - Warning
+          * `high` - High
+          * `critical` - Critical
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - acknowledged
+          - dismissed
+          - in_progress
+          - open
+          - resolved
+        description: |-
+          * `open` - Open
+          * `acknowledged` - Acknowledged
+          * `in_progress` - In progress
+          * `resolved` - Resolved
+          * `dismissed` - Dismissed
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExecutiveAlertList'
+          description: ''
+    post:
+      operationId: executive_alerts_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      summary: Огоҳии дастӣ (бе қоида); source_type/source_id ҳатмӣ (§132)
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualAlertWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualAlertWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualAlertWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+  /api/v1/executive/alerts/{id}/:
+    get:
+      operationId: executive_alerts_retrieve
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+    delete:
+      operationId: executive_alerts_destroy
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/alerts/{id}/acknowledge/:
+    post:
+      operationId: executive_alerts_acknowledge_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertAcknowledgeWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertAcknowledgeWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertAcknowledgeWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+  /api/v1/executive/alerts/{id}/assign/:
+    post:
+      operationId: executive_alerts_assign_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertAssignWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertAssignWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertAssignWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+  /api/v1/executive/alerts/{id}/dismiss/:
+    post:
+      operationId: executive_alerts_dismiss_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertDismissWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertDismissWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertDismissWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+  /api/v1/executive/alerts/{id}/resolve/:
+    post:
+      operationId: executive_alerts_resolve_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertResolveWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertResolveWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertResolveWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+  /api/v1/executive/alerts/{id}/transition/:
+    post:
+      operationId: executive_alerts_transition_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive alert.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertTransitionWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertTransitionWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertTransitionWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveAlert'
+          description: ''
+  /api/v1/executive/alerts/evaluate/:
+    post:
+      operationId: executive_alerts_evaluate_create
+      description: |-
+        Хониши огоҳӣ + амалҳои ҳаёти он.
+
+        ``PUT``/``PATCH``-и умумӣ ҚАСДАН нест: ҳолати огоҳӣ танҳо аз
+        ``acknowledge``/``transition``/``resolve``/``dismiss`` ҳаракат мекунад —
+        вагарна матритсаи гузариш бемаъно мешуд.
+      summary: Муҳаррики арзёбиро ФАВРАН меронад (идемпотентӣ)
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluateResult'
+          description: ''
   /api/v1/executive/dashboard/:
     get:
       operationId: executive_dashboard_retrieve
@@ -24215,6 +24860,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ActionRequired'
+          description: ''
+  /api/v1/executive/inbox/:
+    get:
+      operationId: executive_inbox_retrieve
+      description: '``GET /executive/inbox/`` — шаш бахши кории роҳбар.'
+      summary: 'Management Inbox: критикӣ, мӯҳлат, тасдиқҳои интизории ман'
+      parameters:
+      - in: query
+        name: section
+        schema:
+          type: string
+        description: 'Танҳо як бахш: critical|due_today|overdue|awaiting_my_decision|acknowledged|resolved'
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
           description: ''
   /api/v1/executive/kpis/:
     get:
@@ -25097,6 +25764,1376 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExecutiveCompare'
+          description: ''
+  /api/v1/executive/risk-categories/:
+    get:
+      operationId: executive_risk_categories_list
+      description: |-
+        CRUD-и луғати категорияи хатар (§48).
+
+        ``list`` луғати системавиро LAZILY seed мекунад: ширкати нав ҳеҷ сатр
+        надорад ва аввалин экрани хатар холӣ мемонд (ҳамон қарори
+        ``crm.ensure_system_deal_stages``).
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_system
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskCategoryList'
+          description: ''
+    post:
+      operationId: executive_risk_categories_create
+      description: |-
+        CRUD-и луғати категорияи хатар (§48).
+
+        ``list`` луғати системавиро LAZILY seed мекунад: ширкати нав ҳеҷ сатр
+        надорад ва аввалин экрани хатар холӣ мемонд (ҳамон қарори
+        ``crm.ensure_system_deal_stages``).
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskCategoryWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskCategoryWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskCategoryWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskCategory'
+          description: ''
+  /api/v1/executive/risk-categories/{id}/:
+    get:
+      operationId: executive_risk_categories_retrieve
+      description: |-
+        CRUD-и луғати категорияи хатар (§48).
+
+        ``list`` луғати системавиро LAZILY seed мекунад: ширкати нав ҳеҷ сатр
+        надорад ва аввалин экрани хатар холӣ мемонд (ҳамон қарори
+        ``crm.ensure_system_deal_stages``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this risk category.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskCategory'
+          description: ''
+    put:
+      operationId: executive_risk_categories_update
+      description: |-
+        CRUD-и луғати категорияи хатар (§48).
+
+        ``list`` луғати системавиро LAZILY seed мекунад: ширкати нав ҳеҷ сатр
+        надорад ва аввалин экрани хатар холӣ мемонд (ҳамон қарори
+        ``crm.ensure_system_deal_stages``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this risk category.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskCategoryWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskCategoryWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskCategoryWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskCategory'
+          description: ''
+    patch:
+      operationId: executive_risk_categories_partial_update
+      description: |-
+        CRUD-и луғати категорияи хатар (§48).
+
+        ``list`` луғати системавиро LAZILY seed мекунад: ширкати нав ҳеҷ сатр
+        надорад ва аввалин экрани хатар холӣ мемонд (ҳамон қарори
+        ``crm.ensure_system_deal_stages``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this risk category.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskCategory'
+          description: ''
+    delete:
+      operationId: executive_risk_categories_destroy
+      description: |-
+        CRUD-и луғати категорияи хатар (§48).
+
+        ``list`` луғати системавиро LAZILY seed мекунад: ширкати нав ҳеҷ сатр
+        надорад ва аввалин экрани хатар холӣ мемонд (ҳамон қарори
+        ``crm.ensure_system_deal_stages``).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this risk category.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/risk-matrix/:
+    get:
+      operationId: executive_risk_matrix_retrieve
+      description: |-
+        ``GET /executive/risk-matrix/`` — 5×5 бо шумора ва ID барои клик.
+
+        ``APIView`` атрибути ``action`` надорад, бинобар ин иҷозат аз рӯи МЕТОД
+        ҳал мешавад ва методи ношинос коди бесоҳиб мегирад (ҳамон қоидаи
+        «пешфарз рад кун»-и ``views_foundation``).
+      summary: Матритсаи хатар 5×5
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+        description: Коди категория
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: Танҳо хатари ин лоиҳа
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMatrix'
+          description: ''
+  /api/v1/executive/risks/:
+    get:
+      operationId: executive_risks_list
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      summary: Феҳристи хатар
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskList'
+          description: ''
+    post:
+      operationId: executive_risks_create
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Risk'
+          description: ''
+  /api/v1/executive/risks/{id}/:
+    get:
+      operationId: executive_risks_retrieve
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Risk'
+          description: ''
+    put:
+      operationId: executive_risks_update
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Risk'
+          description: ''
+    patch:
+      operationId: executive_risks_partial_update
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Risk'
+          description: ''
+    delete:
+      operationId: executive_risks_destroy
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/risks/{id}/assess/:
+    post:
+      operationId: executive_risks_assess_create
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      summary: Баҳогузории нав (exposure ва level серверӣ ҳисоб мешаванд)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskAssessWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskAssessWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskAssessWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Risk'
+          description: ''
+  /api/v1/executive/risks/{id}/assessments/:
+    get:
+      operationId: executive_risks_assessments_list
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskAssessmentList'
+          description: ''
+  /api/v1/executive/risks/{id}/history/:
+    get:
+      operationId: executive_risks_history_list
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskStatusHistoryList'
+          description: ''
+  /api/v1/executive/risks/{id}/mitigations/:
+    get:
+      operationId: executive_risks_mitigations_list
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskMitigationList'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMitigation'
+          description: ''
+    post:
+      operationId: executive_risks_mitigations_create
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskMitigationWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskMitigationWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskMitigationWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskMitigationList'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMitigation'
+          description: ''
+  /api/v1/executive/risks/{id}/mitigations/{mitigation_id}/:
+    patch:
+      operationId: executive_risks_mitigations_partial_update
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: path
+        name: mitigation_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRiskMitigationWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRiskMitigationWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRiskMitigationWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMitigation'
+          description: ''
+        '204':
+          description: No response body
+    delete:
+      operationId: executive_risks_mitigations_destroy
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: path
+        name: mitigation_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskMitigation'
+          description: ''
+        '204':
+          description: No response body
+  /api/v1/executive/risks/{id}/reviews/:
+    get:
+      operationId: executive_risks_reviews_list
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskReviewList'
+          description: ''
+  /api/v1/executive/risks/{id}/transition/:
+    post:
+      operationId: executive_risks_transition_create
+      description: CRUD-и хатар + баҳогузорӣ, гузариш, чора, бознигарӣ ва таърих.
+      summary: Гузариши ҳолати хатар (§110)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project risk.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskTransitionWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RiskTransitionWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RiskTransitionWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Risk'
+          description: ''
+  /api/v1/executive/risks/suggest/:
+    post:
+      operationId: executive_risks_suggest_create
+      description: 'ИДЕМПОТЕНТӢ: даъвати такрорӣ хатари дуюм намесозад (§53).'
+      summary: Хатарҳои системавиро аз қоидаҳои детерминистӣ месозад
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: level
+        schema:
+          type: string
+          enum:
+          - critical
+          - high
+          - low
+          - medium
+        description: |-
+          * `low` - Low
+          * `medium` - Medium
+          * `high` - High
+          * `critical` - Critical
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - customer
+          - finance
+          - manual
+          - procurement
+          - quality
+          - schedule
+          - system_rule
+          - workforce
+        description: |-
+          * `manual` - Manual
+          * `schedule` - Schedule
+          * `finance` - Finance
+          * `quality` - Quality
+          * `procurement` - Procurement
+          * `workforce` - Workforce
+          * `customer` - Customer
+          * `system_rule` - System rule
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - assessing
+          - cancelled
+          - closed
+          - identified
+          - mitigating
+          - monitoring
+        description: |-
+          * `identified` - Identified
+          * `assessing` - Assessing
+          * `mitigating` - Mitigating
+          * `monitoring` - Monitoring
+          * `accepted` - Accepted
+          * `closed` - Closed
+          * `cancelled` - Cancelled
+      - in: query
+        name: visibility
+        schema:
+          type: string
+          enum:
+          - normal
+          - restricted
+        description: |-
+          * `normal` - Normal
+          * `restricted` - Restricted
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiskList'
           description: ''
   /api/v1/executive/saved-views/:
     get:
@@ -55756,6 +57793,208 @@ components:
       - reservations_created
       - showings_completed
       - weighted_value
+    AlertAcknowledgeWriteRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 2000
+    AlertAssignWriteRequest:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+        note:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - user
+    AlertDismissWriteRequest:
+      type: object
+      description: |-
+        Сабаб ҲАТМИСТ — вагарна «рад» ҳазфи хомӯш мешуд.
+
+        ``allow_blank=True`` ҚАСДАН аст: санҷиши холӣ будан дар СЕРВИС меравад ва
+        ``ALERT``-и домен 422 медиҳад. Агар serializer онро мебаст, ҳамон қоида
+        ду ҷо (400-и схема ва 422-и домен) мезист ва мизоҷ ду коди гуногун
+        мегирифт.
+      properties:
+        reason:
+          type: string
+          maxLength: 2000
+      required:
+      - reason
+    AlertMetric:
+      type: object
+      description: '``GET /executive/alert-metrics/`` — рӯйхати САФЕД барои конструктори
+        UI.'
+      properties:
+        code:
+          type: string
+        name_key:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        permission:
+          type: string
+          nullable: true
+        higher_is_worse:
+          type: boolean
+      required:
+      - category
+      - code
+      - higher_is_worse
+      - name_key
+      - permission
+      - unit
+    AlertResolveWriteRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+    AlertRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertCategoryEnum'
+          readOnly: true
+        metric:
+          type: string
+          readOnly: true
+        operator:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertOperatorEnum'
+          readOnly: true
+        threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+        severity:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertSeverityEnum'
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        auto_resolve:
+          type: boolean
+          readOnly: true
+        cooldown_hours:
+          type: integer
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - auto_resolve
+      - category
+      - code
+      - cooldown_hours
+      - created_at
+      - description
+      - id
+      - is_active
+      - metric
+      - name
+      - operator
+      - row_version
+      - severity
+      - threshold
+      - updated_at
+    AlertRuleWriteRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9_]{1,64}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 2000
+        category:
+          $ref: '#/components/schemas/ExecutiveAlertCategoryEnum'
+        metric:
+          type: string
+          minLength: 1
+          maxLength: 64
+        operator:
+          $ref: '#/components/schemas/ExecutiveAlertOperatorEnum'
+        threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+        severity:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertSeverityEnum'
+          default: warning
+        is_active:
+          type: boolean
+          default: true
+        auto_resolve:
+          type: boolean
+          default: true
+        cooldown_hours:
+          type: integer
+          maximum: 720
+          minimum: 0
+          default: 0
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - category
+      - code
+      - metric
+      - name
+      - operator
+      - threshold
+    AlertTransitionWriteRequest:
+      type: object
+      properties:
+        to_status:
+          $ref: '#/components/schemas/ExecutiveAlertStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - to_status
     AllocationRowRequest:
       type: object
       properties:
@@ -70775,6 +73014,32 @@ components:
         * `remaining_commitment` - Remaining commitment
         * `budget_remaining` - Budget remaining
         * `progress_based` - Progress based
+    EvaluateResult:
+      type: object
+      description: Ҳисобкунакҳои як иҷрои муҳаррик — ҳамон калидҳои ``evaluate_rules``.
+      properties:
+        rules:
+          type: integer
+        rows:
+          type: integer
+        created:
+          type: integer
+        updated:
+          type: integer
+        resolved:
+          type: integer
+        flagged:
+          type: integer
+        skipped:
+          type: integer
+      required:
+      - created
+      - flagged
+      - resolved
+      - rows
+      - rules
+      - skipped
+      - updated
     EvidenceCreated:
       type: object
       description: Ҷавоби ``request-evidence-upload``.
@@ -70822,6 +73087,202 @@ components:
       - expected_version
       - filename
       - size
+    ExecutiveAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        rule:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        rule_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertCategoryEnum'
+          readOnly: true
+        severity:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertSeverityEnum'
+          readOnly: true
+        title_key:
+          type: string
+          readOnly: true
+        detail:
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fingerprint:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveAlertStatusEnum'
+          readOnly: true
+        metric_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        threshold_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        first_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+        occurrence_count:
+          type: integer
+          readOnly: true
+        acknowledged_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        resolved_reason:
+          type: string
+          readOnly: true
+        ready_for_review:
+          type: boolean
+          readOnly: true
+        dismissed_reason:
+          type: string
+          readOnly: true
+        source_type:
+          type: string
+          readOnly: true
+        source_id:
+          type: string
+          readOnly: true
+        source_link:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - acknowledged_at
+      - category
+      - created_at
+      - detail
+      - dismissed_reason
+      - fingerprint
+      - first_seen_at
+      - id
+      - last_seen_at
+      - metric_value
+      - occurrence_count
+      - project
+      - ready_for_review
+      - resolved_at
+      - resolved_reason
+      - row_version
+      - rule
+      - rule_code
+      - severity
+      - source_id
+      - source_link
+      - source_type
+      - status
+      - threshold_value
+      - title_key
+      - updated_at
+    ExecutiveAlertCategoryEnum:
+      enum:
+      - schedule
+      - finance
+      - sales
+      - procurement
+      - warehouse
+      - quality
+      - workforce
+      - customer
+      - handover
+      - compliance
+      - system
+      type: string
+      description: |-
+        * `schedule` - Schedule
+        * `finance` - Finance
+        * `sales` - Sales
+        * `procurement` - Procurement
+        * `warehouse` - Warehouse
+        * `quality` - Quality
+        * `workforce` - Workforce
+        * `customer` - Customer
+        * `handover` - Handover
+        * `compliance` - Compliance
+        * `system` - System
+    ExecutiveAlertOperatorEnum:
+      enum:
+      - gt
+      - gte
+      - lt
+      - lte
+      - eq
+      type: string
+      description: |-
+        * `gt` - Greater than
+        * `gte` - Greater than or equal
+        * `lt` - Less than
+        * `lte` - Less than or equal
+        * `eq` - Equal
+    ExecutiveAlertSeverityEnum:
+      enum:
+      - info
+      - warning
+      - high
+      - critical
+      type: string
+      description: |-
+        * `info` - Info
+        * `warning` - Warning
+        * `high` - High
+        * `critical` - Critical
+    ExecutiveAlertStatusEnum:
+      enum:
+      - open
+      - acknowledged
+      - in_progress
+      - resolved
+      - dismissed
+      type: string
+      description: |-
+        * `open` - Open
+        * `acknowledged` - Acknowledged
+        * `in_progress` - In progress
+        * `resolved` - Resolved
+        * `dismissed` - Dismissed
     ExecutiveCompare:
       type: object
       properties:
@@ -71150,6 +73611,64 @@ components:
       - generated_at
       - period
       - projects
+    ExecutiveRiskMitigationStatusEnum:
+      enum:
+      - planned
+      - in_progress
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `planned` - Planned
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+    ExecutiveRiskSourceEnum:
+      enum:
+      - manual
+      - schedule
+      - finance
+      - quality
+      - procurement
+      - workforce
+      - customer
+      - system_rule
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `schedule` - Schedule
+        * `finance` - Finance
+        * `quality` - Quality
+        * `procurement` - Procurement
+        * `workforce` - Workforce
+        * `customer` - Customer
+        * `system_rule` - System rule
+    ExecutiveRiskStatusEnum:
+      enum:
+      - identified
+      - assessing
+      - mitigating
+      - monitoring
+      - accepted
+      - closed
+      - cancelled
+      type: string
+      description: |-
+        * `identified` - Identified
+        * `assessing` - Assessing
+        * `mitigating` - Mitigating
+        * `monitoring` - Monitoring
+        * `accepted` - Accepted
+        * `closed` - Closed
+        * `cancelled` - Cancelled
+    ExecutiveRiskVisibilityEnum:
+      enum:
+      - normal
+      - restricted
+      type: string
+      description: |-
+        * `normal` - Normal
+        * `restricted` - Restricted
     ExecutiveSavedView:
       type: object
       properties:
@@ -73875,6 +76394,29 @@ components:
       - status
       - total_rows
       - valid_rows
+    Inbox:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        sections:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              additionalProperties: {}
+          description: 'Бахшҳо: critical, due_today, overdue, awaiting_my_decision,
+            acknowledged, resolved. Ҳар банд ``source_link``-и худро дорад.'
+      required:
+      - counts
+      - generated_at
+      - sections
     InductionTypeEnum:
       enum:
       - site_induction
@@ -77113,6 +79655,39 @@ components:
           minimum: 0
       required:
       - expected_version
+    ManualAlertWriteRequest:
+      type: object
+      description: Огоҳии ДАСТӢ. ``source_type``/``source_id`` ҲАТМӢ (§132).
+      properties:
+        category:
+          $ref: '#/components/schemas/ExecutiveAlertCategoryEnum'
+        severity:
+          $ref: '#/components/schemas/ExecutiveAlertSeverityEnum'
+        title_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        detail:
+          type: object
+          additionalProperties: {}
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        source_type:
+          type: string
+          minLength: 1
+          maxLength: 32
+        source_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+      - category
+      - severity
+      - source_id
+      - source_type
+      - title_key
     ManualStatusEnum:
       enum:
       - healthy
@@ -80046,6 +82621,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActivityType'
+    PaginatedAlertRuleList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertRule'
     PaginatedApprovalPolicyList:
       type: object
       required:
@@ -81748,6 +84346,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EstimateSection'
+    PaginatedExecutiveAlertList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutiveAlert'
     PaginatedExecutiveSavedViewList:
       type: object
       required:
@@ -83749,6 +86370,144 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReservationStatusHistory'
+    PaginatedRiskAssessmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskAssessment'
+    PaginatedRiskCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskCategory'
+    PaginatedRiskList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Risk'
+    PaginatedRiskMitigationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskMitigation'
+    PaginatedRiskReviewList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskReview'
+    PaginatedRiskStatusHistoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskStatusHistory'
     PaginatedRoleList:
       type: object
       required:
@@ -88032,6 +90791,38 @@ components:
           oneOf:
           - $ref: '#/components/schemas/WorkerSkillLevelEnum'
           - $ref: '#/components/schemas/BlankEnum'
+    PatchedRiskMitigationWriteRequest:
+      type: object
+      description: '``completed_at`` вуруд НАМЕГИРАД — он ФАКТи сервер аст.'
+      properties:
+        action:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskMitigationStatusEnum'
+          default: planned
+        progress_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+        note:
+          type: string
+          default: ''
+          maxLength: 4000
+        expected_version:
+          type: integer
+          writeOnly: true
     PatchedRoleUpdateRequest:
       type: object
       properties:
@@ -101140,6 +103931,464 @@ components:
       required:
       - revision
       - upload
+    Risk:
+      type: object
+      description: Хониши хатар. ``category_code`` барои UI, то он пурсиши дуюм накунад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        portfolio:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          format: uuid
+          readOnly: true
+        category_code:
+          type: string
+          readOnly: true
+        probability:
+          type: integer
+          readOnly: true
+        impact:
+          type: integer
+          readOnly: true
+        exposure:
+          type: integer
+          readOnly: true
+        level:
+          allOf:
+          - $ref: '#/components/schemas/SeverityLevelEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskStatusEnum'
+          readOnly: true
+        owner:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        identified_at:
+          type: string
+          format: date
+          readOnly: true
+        review_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskSourceEnum'
+          readOnly: true
+        rule_code:
+          type: string
+          readOnly: true
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskVisibilityEnum'
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        close_reason:
+          type: string
+          readOnly: true
+        open_mitigations:
+          type: integer
+          description: |-
+            Шумораи чораҳои КУШОДА.
+
+            ``annotate`` дар queryset-и view гузошта мешавад; ин ҷо ``getattr``
+            бо пешфарз аст, то serializer берун аз он контекст низ кор кунад
+            (масалан дар ҷавоби ``create``).
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - category_code
+      - close_reason
+      - closed_at
+      - created_at
+      - description
+      - due_date
+      - exposure
+      - id
+      - identified_at
+      - impact
+      - level
+      - open_mitigations
+      - owner
+      - portfolio
+      - probability
+      - project
+      - review_date
+      - row_version
+      - rule_code
+      - source
+      - status
+      - title
+      - updated_at
+      - visibility
+    RiskAssessWriteRequest:
+      type: object
+      description: '``POST /executive/risks/{id}/assess/``.'
+      properties:
+        probability:
+          type: integer
+          maximum: 5
+          minimum: 1
+        impact:
+          type: integer
+          maximum: 5
+          minimum: 1
+        comment:
+          type: string
+          default: ''
+          maxLength: 4000
+      required:
+      - impact
+      - probability
+    RiskAssessment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        risk:
+          type: string
+          format: uuid
+          readOnly: true
+        probability:
+          type: integer
+          readOnly: true
+        impact:
+          type: integer
+          readOnly: true
+        exposure:
+          type: integer
+          readOnly: true
+        comment:
+          type: string
+          readOnly: true
+        assessed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        assessed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - assessed_at
+      - assessed_by
+      - comment
+      - created_at
+      - exposure
+      - id
+      - impact
+      - probability
+      - risk
+    RiskCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        is_system:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - id
+      - is_active
+      - is_system
+      - name
+      - row_version
+      - sort_order
+      - updated_at
+    RiskCategoryWriteRequest:
+      type: object
+      description: |-
+        ``code`` бо regex маҳдуд аст: он ба ҳисобот ва ба қоидаҳои системавӣ
+        меравад ва фосила/аломати махсус дар он ҳисоботро мешикаст.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: ^[a-z0-9_]{1,32}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        sort_order:
+          type: integer
+          default: 0
+        is_active:
+          type: boolean
+          default: true
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - code
+      - name
+    RiskMatrix:
+      type: object
+      properties:
+        size:
+          type: integer
+        total:
+          type: integer
+        levels:
+          type: object
+          additionalProperties:
+            type: integer
+        cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskMatrixCell'
+      required:
+      - cells
+      - levels
+      - size
+      - total
+    RiskMatrixCell:
+      type: object
+      properties:
+        probability:
+          type: integer
+        impact:
+          type: integer
+        exposure:
+          type: integer
+        level:
+          type: string
+        count:
+          type: integer
+        risk_ids:
+          type: array
+          items:
+            type: string
+      required:
+      - count
+      - exposure
+      - impact
+      - level
+      - probability
+      - risk_ids
+    RiskMitigation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        risk:
+          type: string
+          format: uuid
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        owner:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskMitigationStatusEnum'
+          readOnly: true
+        progress_percent:
+          type: integer
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - completed_at
+      - created_at
+      - due_date
+      - id
+      - note
+      - owner
+      - progress_percent
+      - risk
+      - row_version
+      - status
+      - updated_at
+    RiskMitigationWriteRequest:
+      type: object
+      description: '``completed_at`` вуруд НАМЕГИРАД — он ФАКТи сервер аст.'
+      properties:
+        action:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskMitigationStatusEnum'
+          default: planned
+        progress_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+          default: 0
+        note:
+          type: string
+          default: ''
+          maxLength: 4000
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - action
+    RiskReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        risk:
+          type: string
+          format: uuid
+          readOnly: true
+        old_probability:
+          type: integer
+          readOnly: true
+        new_probability:
+          type: integer
+          readOnly: true
+        old_impact:
+          type: integer
+          readOnly: true
+        new_impact:
+          type: integer
+          readOnly: true
+        comment:
+          type: string
+          readOnly: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - comment
+      - created_at
+      - id
+      - new_impact
+      - new_probability
+      - old_impact
+      - old_probability
+      - reviewed_at
+      - reviewed_by
+      - risk
     RiskStatusEnum:
       enum:
       - normal
@@ -101150,6 +104399,129 @@ components:
         * `normal` - Normal
         * `watch` - Watch
         * `high` - High
+    RiskStatusHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        risk:
+          type: string
+          format: uuid
+          readOnly: true
+        from_status:
+          type: string
+          readOnly: true
+        to_status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - created_at
+      - from_status
+      - id
+      - reason
+      - risk
+      - to_status
+    RiskTransitionWriteRequest:
+      type: object
+      description: |-
+        ``POST /executive/risks/{id}/transition/``.
+
+        ``reason`` ин ҷо ``required=False`` аст, вале барои
+        ``accepted|closed|cancelled`` дар СЕРВИС ҳатмӣ мешавад — санҷиш ба
+        ҳолати мақсад вобаста аст ва serializer онро намедонад.
+      properties:
+        to_status:
+          $ref: '#/components/schemas/ExecutiveRiskStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 4000
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - to_status
+    RiskWriteRequest:
+      type: object
+      description: |-
+        Сохтан/таҳрири хатар.
+
+        ``exposure``/``level``/``status`` ин ҷо НЕСТАНД — ниг. docstring-и модул.
+        ``category`` бо КОД дода мешавад, на бо ID: код қарордоди устувор аст ва
+        ҳамон чизест, ки қоидаҳои системавӣ истифода мебаранд.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 4000
+        category_code:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: ^[a-z0-9_]{1,32}$
+        probability:
+          type: integer
+          maximum: 5
+          minimum: 1
+        impact:
+          type: integer
+          maximum: 5
+          minimum: 1
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        portfolio:
+          type: string
+          format: uuid
+          nullable: true
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+        identified_at:
+          type: string
+          format: date
+        review_date:
+          type: string
+          format: date
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        visibility:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveRiskVisibilityEnum'
+          default: normal
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - category_code
+      - impact
+      - probability
+      - title
     Role:
       type: object
       properties:

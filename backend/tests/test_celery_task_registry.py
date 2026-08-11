@@ -68,6 +68,9 @@ EXPECTED_TASKS = [
     # phase 9 — портали муштарӣ (tasks.py barrel)
     "apps.portal.tasks.mark_overdue_installments",
     "apps.portal.tasks.notify_installments_due_soon",
+    # phase 10 — Маркази назорати роҳбарият (tasks.py barrel рӯи tasks_alerts)
+    "apps.executive.tasks.evaluate_executive_alert_rules",
+    "apps.executive.tasks.refresh_project_health",
 ]
 
 

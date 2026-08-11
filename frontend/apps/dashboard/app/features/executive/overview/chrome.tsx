@@ -1,0 +1,231 @@
+"use client";
+
+// Хроми муштараки саҳифаҳои ин мавҷ: subnav (§122) ва навори филтрҳо (§25).
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { EXECUTIVE_PERIODS } from "@buildhub/types";
+import { useAuth } from "@buildhub/auth";
+import { useLocale } from "../../../locale";
+import {
+  EXECUTIVE_PERMISSIONS,
+  ExecutiveFilterField,
+  ExecutiveFilterBar,
+  controlStyle,
+} from "../shared";
+import { executiveRoutes } from "./routes";
+import type { ExecutiveFilters } from "./filters";
+
+// =============================================================================
+// 1. Subnav (§122)
+// =============================================================================
+
+interface SubnavItem {
+  href: string;
+  labelKey: string;
+  permission: string;
+}
+
+/**
+ * Бандҳои subnav.
+ *
+ * *** ЧАРО ТАНҲО БАНДҲОИ МАВҶУД ***
+ * Нақшаи §122 дувоздаҳ бахш дорад (Фурӯш, Молия, Сохтмон, Харид, Қувваи
+ * корӣ, Сифат, Муштариён, Хавфҳо, Огоҳиҳо, Ҳисоботҳо…), вале ин мавҷ маҳз
+ * чорторо месозад. Банди ғайрифаъоли «ба зудӣ» дар DOM ҚАСДАН нест: он ба
+ * screen reader ҳамчун истиноди воқеӣ мерасид, дар ҷустуҷӯи саҳифа пайдо
+ * мешуд ва ба роҳбар ваъдаи дурӯғ медод. Мавҷи оянда банди худро ба ҳамин
+ * рӯйхат илова мекунад — як сатр.
+ */
+const SUBNAV: readonly SubnavItem[] = [
+  {
+    href: executiveRoutes.overview,
+    labelKey: "executive.nav.overview",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+  {
+    href: executiveRoutes.projects,
+    labelKey: "executive.nav.portfolio",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+  {
+    href: executiveRoutes.portfolio,
+    labelKey: "executive.portfolio.title",
+    permission: EXECUTIVE_PERMISSIONS.viewPortfolio,
+  },
+  {
+    href: executiveRoutes.targets,
+    labelKey: "executive.targets.title",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+  {
+    href: executiveRoutes.settings,
+    labelKey: "executive.settings.title",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+];
+
+export function ExecutiveSubnav() {
+  const { t } = useLocale();
+  const { hasPermission } = useAuth();
+  const pathname = usePathname();
+
+  const items = SUBNAV.filter((item) => hasPermission(item.permission));
+  if (items.length === 0) return null;
+
+  return (
+    <nav aria-label={t("executive.dashboard.subnav")} className="bhx-tabs">
+      {items.map((item) => {
+        const active = pathname === item.href;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="bhx-tab bhx-focusable"
+            aria-current={active ? "page" : undefined}
+            aria-selected={active}
+            role="tab"
+          >
+            {t(item.labelKey)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+// =============================================================================
+// 2. Навори филтрҳо
+// =============================================================================
+
+export interface ExecutiveOption {
+  value: string;
+  label: string;
+}
+
+export interface ExecutiveFiltersBarProps {
+  filters: ExecutiveFilters;
+  onChange: (patch: Partial<ExecutiveFilters>) => void;
+  portfolios?: readonly ExecutiveOption[];
+  projects?: readonly ExecutiveOption[];
+  disabled?: boolean;
+}
+
+/**
+ * Давра ҳамеша намоён аст (`toolbar`), портфел ва лоиҳа низ: ҳар се
+ * контексти ҲАР рақами саҳифаанд, на филтри «иловагӣ».
+ */
+export function ExecutiveFiltersBar({
+  filters,
+  onChange,
+  portfolios = [],
+  projects = [],
+  disabled = false,
+}: ExecutiveFiltersBarProps) {
+  const { t } = useLocale();
+  const custom = filters.period === "custom";
+
+  return (
+    <ExecutiveFilterBar
+      summary={t("executive.common.filters")}
+      toolbar={
+        <>
+          <ExecutiveFilterField
+            label={t("executive.common.field.period")}
+            htmlFor="executive-period"
+          >
+            {() => (
+              <select
+                id="executive-period"
+                value={filters.period}
+                disabled={disabled}
+                onChange={(event) => onChange({ period: event.target.value })}
+                style={controlStyle(false)}
+              >
+                {EXECUTIVE_PERIODS.map((code) => (
+                  <option key={code} value={code}>
+                    {t(`executive.period.${code}`)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </ExecutiveFilterField>
+
+          <ExecutiveFilterField
+            label={t("executive.dashboard.portfolioFilter")}
+            htmlFor="executive-portfolio"
+          >
+            {() => (
+              <select
+                id="executive-portfolio"
+                value={filters.portfolio}
+                disabled={disabled}
+                onChange={(event) => onChange({ portfolio: event.target.value })}
+                style={controlStyle(false)}
+              >
+                <option value="">{t("executive.dashboard.allPortfolios")}</option>
+                {portfolios.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </ExecutiveFilterField>
+
+          <ExecutiveFilterField
+            label={t("executive.common.field.project")}
+            htmlFor="executive-project"
+          >
+            {() => (
+              <select
+                id="executive-project"
+                value={filters.project}
+                disabled={disabled}
+                onChange={(event) => onChange({ project: event.target.value })}
+                style={controlStyle(false)}
+              >
+                <option value="">{t("executive.dashboard.allProjects")}</option>
+                {projects.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </ExecutiveFilterField>
+        </>
+      }
+    >
+      {/* Санаҳо танҳо барои давраи ДИЛХОҲ маъно доранд — вагарна сервер
+          онҳоро сарфи назар мекунад ва корбар «филтри кор накарда»-ро мебинад. */}
+      <ExecutiveFilterField
+        label={t("executive.common.field.dateFrom")}
+        htmlFor="executive-date-from"
+      >
+        {() => (
+          <input
+            id="executive-date-from"
+            type="date"
+            value={filters.date_from}
+            disabled={disabled || !custom}
+            onChange={(event) => onChange({ date_from: event.target.value })}
+            style={controlStyle(false)}
+          />
+        )}
+      </ExecutiveFilterField>
+      <ExecutiveFilterField label={t("executive.common.field.dateTo")} htmlFor="executive-date-to">
+        {() => (
+          <input
+            id="executive-date-to"
+            type="date"
+            value={filters.date_to}
+            disabled={disabled || !custom}
+            onChange={(event) => onChange({ date_to: event.target.value })}
+            style={controlStyle(false)}
+          />
+        )}
+      </ExecutiveFilterField>
+    </ExecutiveFilterBar>
+  );
+}

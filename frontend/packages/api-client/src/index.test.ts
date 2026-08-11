@@ -79,6 +79,10 @@ describe("ApiClient domain registry", () => {
     // constructor wiring-и `createCustomerPortalApi`-ро гум кардааст ва
     // `apps/customer-portal` хомӯшона `undefined.login(...)` мехонд.
     "customerPortal",
+    // Phase 10 — Маркази назорати роҳбарият. Набудани ин калид маънои онро
+    // дорад, ки constructor wiring-и `createExecutiveApi`-ро гум кардааст ва
+    // ҳар саҳифаи `/executive/*` хомӯшона `undefined.dashboard` мехонд.
+    "executive",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

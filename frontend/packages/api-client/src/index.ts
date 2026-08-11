@@ -76,6 +76,7 @@ import { createEquipmentApi, type EquipmentApi } from "./equipment";
 import { createFinanceApi, type FinanceApi } from "./finance";
 import { createWorkforceApi, type WorkforceApi } from "./workforce";
 import { createCustomerPortalApi, type CustomerPortalApi } from "./customerPortal";
+import { createExecutiveApi, type ExecutiveApi } from "./executive";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -230,6 +231,19 @@ export class ApiClient {
    */
   readonly customerPortal: CustomerPortalApi;
 
+  /**
+   * Phase 10 — Маркази назорати роҳбарият (`./executive/`).
+   *
+   * Набудани ин калид маънои онро дорад, ки constructor wiring-и
+   * `createExecutiveApi`-ро гум кардааст ва ҳар саҳифаи `/executive/*`
+   * хомӯшона `undefined.dashboard.summary(...)` мехонд.
+   *
+   * Seam-и он ЯГОНА seam-и системаест, ки `put` дорад: `preferences/` ва
+   * `projects/{id}/health-override/` дар backend қасдан `PUT`-анд ва
+   * `PATCH` надоранд.
+   */
+  readonly executive: ExecutiveApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -308,6 +322,16 @@ export class ApiClient {
       post: (p, b) => this.post(p, b),
       patch: (p, b) => this.patch(p, b),
       // `remove(path, body)` — версия дар БАДАН меравад, на дар query.
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.executive = createExecutiveApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      // `preferences/` ва `health-override/` дар backend ТАНҲО `PUT` доранд.
+      put: (p, b) => this.put(p, b),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
     });
@@ -476,6 +500,26 @@ export class ApiClient {
 
   private patch<T>(path: string, body: unknown): Promise<T> {
     return this.json<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+  }
+
+  /**
+   * `PUT` — иваз кардани ПУРРАи сатр.
+   *
+   * *** ЧАРО ИН МЕТОД ТО PHASE 10 ЛОЗИМ НАБУД ***
+   * Тамоми API-и BuildHub ба `PATCH` такя мекунад: ҳар serializer-и
+   * навиштан `partial=True` мегирад ва фиристодани майдонҳои тағйирнаёфта
+   * танҳо роҳи гум кардани навсозии каси дигар мебуд. Ду захираи Phase 10
+   * истиснои ОШКОРанд ва ҳарду сабаби худро доранд:
+   *
+   * * `executive/preferences/` — сатри ЯГОНАИ дархосткунанда, ки `pk`
+   *   надорад ва `ViewSet` шуда наметавонад (`ExecutivePreferenceView`);
+   * * `executive/projects/{id}/health-override/` — «як сатр ба як лоиҳа»,
+   *   ки бо ҳамон дархост ҳам сохта ва ҳам навсозӣ мешавад.
+   *
+   * Ҳарду `PATCH` НАДОРАНД: дархости `PATCH` ба онҳо 405 мегирад.
+   */
+  private put<T>(path: string, body: unknown): Promise<T> {
+    return this.json<T>(path, { method: "PUT", body: JSON.stringify(body) });
   }
 
   /**
@@ -974,3 +1018,4 @@ export * from "./equipment";
 export * from "./finance";
 export * from "./workforce";
 export * from "./customerPortal";
+export * from "./executive";

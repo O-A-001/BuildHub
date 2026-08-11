@@ -109,6 +109,11 @@ ALLOWED_PAYLOAD_KEYS: Final[frozenset[str]] = frozenset(
         "category",
         "domain",
         "scope",
+        # Сатҳи хатар (``low|medium|high|critical``) — он аз
+        # ``models_risk.RiskLevel`` меояд, яъне коди СЕРВЕРӢ аст ва аз
+        # ``probability × impact`` ҳосил мешавад. Худи ду тира ва матни
+        # тавсиф ин ҷо ҚАСДАН НЕСТАНД.
+        "level",
         # Коди KPI — он аз реестри БАСТАИ код меояд (``kpi_registry``), яъне
         # матни озоди корбар нест ва ҳеҷ маълумоти шахсӣ дар бар надорад.
         # Худи ҚИМАТ бошад ин ҷо ҚАСДАН НЕСТ.

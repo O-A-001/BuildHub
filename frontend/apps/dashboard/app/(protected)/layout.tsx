@@ -49,6 +49,15 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   const nav: readonly NavItem[] = [
     { href: "/dashboard", label: t("nav.dashboard"), visible: true },
+    // Маркази назорати роҳбарият — АВВАЛИН банд пас аз `/dashboard`.
+    // Ин саҳифаи РОҲБАРИЯТ аст: он ҷамъбасти ҳамаи модулҳои поёнро медиҳад,
+    // бинобар ин дар ҷои поёни рӯйхат маъно надошт — соҳиби ширкат бояд онро
+    // якум бинад, на пас аз ёздаҳ модули амалиётӣ.
+    {
+      href: "/executive",
+      label: t("executive.common.moduleName"),
+      visible: hasPermission("executive.view"),
+    },
     { href: "/projects", label: t("nav.projects"), visible: hasPermission("project.view") },
     { href: "/inventory", label: t("nav.inventory"), visible: hasPermission("unit.view") },
     {

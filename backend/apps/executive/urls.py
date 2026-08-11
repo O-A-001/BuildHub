@@ -28,6 +28,12 @@ from __future__ import annotations
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .views_alert import (
+    AlertMetricListView,
+    ExecutiveAlertRuleViewSet,
+    ExecutiveAlertViewSet,
+    ExecutiveInboxView,
+)
 from .views_dashboard import EXECUTIVE_DASHBOARD_URLPATTERNS
 from .views_foundation import (
     ExecutiveKPIViewSet,
@@ -36,6 +42,7 @@ from .views_foundation import (
     ExecutiveTargetViewSet,
 )
 from .views_portfolio import ExecutivePortfolioViewSet, ProjectHealthOverrideView
+from .views_risk import ExecutiveRiskViewSet, RiskCategoryViewSet, RiskMatrixView
 
 router = DefaultRouter()
 
@@ -50,6 +57,14 @@ router.register("saved-views", ExecutiveSavedViewViewSet, basename="executive-sa
 
 # --- портфели лоиҳаҳо (Phase 10.2) --------------------------------------------
 router.register("portfolios", ExecutivePortfolioViewSet, basename="executive-portfolios")
+
+# --- феҳристи хатар (Phase 10.5) ----------------------------------------------
+router.register("risk-categories", RiskCategoryViewSet, basename="executive-risk-categories")
+router.register("risks", ExecutiveRiskViewSet, basename="executive-risks")
+
+# --- огоҳӣ (Phase 10.6) --------------------------------------------------------
+router.register("alert-rules", ExecutiveAlertRuleViewSet, basename="executive-alert-rules")
+router.register("alerts", ExecutiveAlertViewSet, basename="executive-alerts")
 
 #: Бекоркунии дастии саломатӣ — ``ViewSet`` бе router: он ``pk``-и худро
 #: надорад ва ҳамеша ба ЛОИҲА баста аст (як сатр ба як лоиҳа).
@@ -66,5 +81,11 @@ urlpatterns = [
         _health_override,
         name="executive-health-override",
     ),
+    # Матритсаи хатар ва inbox — роҳҳои СОБИТ (§58, §66). Онҳо ҳеҷ ``pk``
+    # надоранд ва бо ``router.urls`` бархӯрд намекунанд, вале мувофиқи
+    # қарордоди ҳамин файл ҳамоно ПЕШ аз router меистанд.
+    path("risk-matrix/", RiskMatrixView.as_view(), name="executive-risk-matrix"),
+    path("alert-metrics/", AlertMetricListView.as_view(), name="executive-alert-metrics"),
+    path("inbox/", ExecutiveInboxView.as_view(), name="executive-inbox"),
     *router.urls,
 ]

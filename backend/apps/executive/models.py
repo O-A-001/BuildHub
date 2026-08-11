@@ -12,6 +12,16 @@ import шавад. Ҳар мавҷи Phase 10 файли ``models_<домен>.p
 
 from __future__ import annotations
 
+from .models_alert import (
+    AlertCategory,
+    AlertOperator,
+    AlertSeverity,
+    AlertStatus,
+    ExecutiveAlert,
+    ExecutiveAlertAcknowledgement,
+    ExecutiveAlertAssignment,
+    ExecutiveAlertRule,
+)
 from .models_foundation import (
     ExecutiveDashboardPreference,
     ExecutiveDateRange,
@@ -25,15 +35,47 @@ from .models_portfolio import (
     ProjectPortfolio,
     ProjectPortfolioMembership,
 )
+from .models_risk import (
+    MitigationStatus,
+    ProjectRisk,
+    RiskAssessment,
+    RiskCategory,
+    RiskLevel,
+    RiskMitigationAction,
+    RiskReview,
+    RiskSource,
+    RiskStatus,
+    RiskStatusHistory,
+    RiskVisibility,
+)
 
 __all__ = [
+    "AlertCategory",
+    "AlertOperator",
+    "AlertSeverity",
+    "AlertStatus",
+    "ExecutiveAlert",
+    "ExecutiveAlertAcknowledgement",
+    "ExecutiveAlertAssignment",
+    "ExecutiveAlertRule",
     "ExecutiveDashboardPreference",
     "ExecutiveDateRange",
     "ExecutiveKPITarget",
     "ExecutiveSavedView",
+    "MitigationStatus",
     "PortfolioStatus",
     "ProjectHealthOverride",
     "ProjectPortfolio",
     "ProjectPortfolioMembership",
+    "ProjectRisk",
+    "RiskAssessment",
+    "RiskCategory",
+    "RiskLevel",
+    "RiskMitigationAction",
+    "RiskReview",
+    "RiskSource",
+    "RiskStatus",
+    "RiskStatusHistory",
+    "RiskVisibility",
     "SavedViewScope",
 ]
