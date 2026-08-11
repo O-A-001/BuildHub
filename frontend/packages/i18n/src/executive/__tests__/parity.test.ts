@@ -200,8 +200,10 @@ const ENUM_GROUPS: Record<string, string[]> = {
   severity: ["critical", "high", "medium", "low"],
   //: `services_dashboard.IMPACT_WEIGHTS`
   impact: ["schedule", "cost", "quality", "customer", "procurement", "workforce"],
-  //: калидҳои `services_dashboard._SECTION_FIELDS`
-  section: PROJECT_SECTION_CODES,
+  // Калидҳои `services_dashboard._SECTION_FIELDS` ПЛЮС ду `reason_key`-и
+  // `services_sections`, ки бо ҳамон префикси `executive.section.` меоянд:
+  // `_unavailable()` ва блоки молиявии бе `executive.view_customers`.
+  section: [...PROJECT_SECTION_CODES, "scope_not_expressible", "permission_required"],
   //: `code`-ҳои `services_dashboard._cards`
   card: DASHBOARD_CARD_CODES,
   //: `models_portfolio.PortfolioStatus`
@@ -598,6 +600,21 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
   ],
   portfolio: ["executive.portfolio.", "executive.portfolioStatus."],
   project: ["executive.project.", "executive.field.", "executive.compare."],
+  // --- 10.7/10.8 ---
+  //
+  // `executive.sections.` (ҷамъ) бо `executive.section.`-и namespace-и
+  // `dashboard` бархӯрд НАМЕКУНАД: «sections.» ҳеҷ гоҳ бо «section.» сар
+  // намешавад ва баръакс — ҳамон ҳолати `alerts.`/`alert.`.
+  //
+  // `executive.finance.` се калиди ҲУШДОРи §70/§71/§73-ро дорад
+  // (`note_key`/`disclaimer_key`-и худи backend).
+  sections: ["executive.sections.", "executive.finance."],
+  // --- 10.9 ---
+  // `executive.trend.` (танҳо) — `name_key`-и ченакҳои `services_trends`.
+  trends: ["executive.trends.", "executive.trend."],
+  search: ["executive.search."],
+  reports: ["executive.reports."],
+  review: ["executive.review."],
 };
 
 const NAMESPACE_NAMES = [
@@ -611,6 +628,11 @@ const NAMESPACE_NAMES = [
   "dashboard",
   "portfolio",
   "project",
+  "sections",
+  "trends",
+  "search",
+  "reports",
+  "review",
 ];
 
 /**
@@ -650,6 +672,123 @@ const BACKEND_ALERT_METRIC_CODES = [
  * `f"executive.inbox.approval.{document_type}"`.
  */
 const BACKEND_INBOX_APPROVAL_TYPES = ["PR", "PO", "BUD", "EST", "CON", "INV", "CO"];
+
+// ============================================================================
+// Phase 10.7 / 10.8 / 10.9 — бахшҳо, тренд, ҷустуҷӯ, ҳисобот, баррасӣ
+// ============================================================================
+
+/** Калидҳои `services_sections.SECTION_PERMISSIONS` — ҳашт бахши §95. */
+const BACKEND_ANALYTICS_SECTIONS = [
+  "sales",
+  "finance",
+  "construction",
+  "procurement",
+  "warehouse",
+  "workforce",
+  "quality",
+  "customers",
+];
+
+/**
+ * ҲАМАИ 12 ченаки `services_trends.TREND_METRICS` бо ҳамон тартиб.
+ *
+ * Backend калиди номро ХУДАШ ҳосил мекунад
+ * (`name_key = f"executive.trend.{code}"`), бинобар ин як коди фаромӯшшуда
+ * дар интихобкунандаи тренд коди хомро ба ҷои номи ченак медиҳад (§127).
+ */
+const BACKEND_TREND_METRIC_CODES = [
+  "sales.units_sold",
+  "sales.value_sold",
+  "cash.collected",
+  "customers.receivables_overdue",
+  "customers.receivables_overdue_items",
+  "construction.progress_actual",
+  "finance.budget",
+  "finance.actual",
+  "finance.forecast",
+  "quality.defects_critical_open",
+  "workforce.headcount",
+  "risk.open_risks",
+];
+
+/** `services_trends.TREND_WINDOWS` — §82. */
+const BACKEND_TREND_WINDOWS = ["7d", "30d", "90d", "12m"];
+
+/** `services_trends` — ду қимати `source` (§136). */
+const BACKEND_TREND_SOURCES = ["snapshot", "live"];
+
+/** Калидҳои `services_search.TYPE_PERMISSIONS` — нӯҳ навъи §87. */
+const BACKEND_SEARCH_TYPES = [
+  "project",
+  "customer",
+  "unit",
+  "supplier",
+  "worker",
+  "contract",
+  "po",
+  "invoice",
+  "risk",
+];
+
+/** Slug-ҳои `services_reports.REPORTS` — §83. */
+const BACKEND_REPORT_SLUGS = [
+  "executive-summary",
+  "portfolio-review",
+  "project-health",
+  "sales-inventory",
+  "finance",
+  "construction",
+  "risk",
+  "customer-handover",
+];
+
+/** `services_reports.FORMATS` — PDF ҚАСДАН нест. */
+const BACKEND_REPORT_FORMATS = ["csv", "xlsx"];
+
+/** `services_reports.REVIEW_SECTIONS` — нӯҳ бахши §84 бо тартиби ЧОП. */
+const BACKEND_REVIEW_SECTIONS = [
+  "overview",
+  "portfolio_health",
+  "financial",
+  "sales",
+  "delivery",
+  "quality",
+  "supply_chain",
+  "people",
+  "risks_and_actions",
+];
+
+/**
+ * Кодҳои `services_reports._SUMMARY_RULES`.
+ * Backend онҳоро чунин месозад: `f"executive.review.{rule['code']}"`.
+ */
+const BACKEND_REVIEW_SUMMARY_CODES = [
+  "portfolio.critical_projects",
+  "portfolio.at_risk_projects",
+  "finance.budget_overrun",
+  "schedule.delayed_projects",
+  "quality.critical_defects",
+  "customers.receivables_overdue_items",
+];
+
+/**
+ * Се калиди ҲУШДОР, ки худи `services_sections` мефиристад.
+ *
+ * Ҳарду аввал `note_key` мебошанд ва сеюм `disclaimer_key`. Онҳо ихтиёрӣ
+ * нестанд: бе онҳо саҳифаи молия маржаро ҳамчун «фоида» мехонд ва пули
+ * харидорро ҳамчун захираи пардохти таъминкунанда (§70, §71, §73).
+ */
+const BACKEND_FINANCE_NOTE_KEYS = [
+  "executive.finance.collections_not_project_cost",
+  "executive.finance.projected_margin_internal_metric",
+  "executive.finance.cash_flow_two_streams",
+];
+
+/** Ду `reason_key`-и блоки ДАСТНОРАС (`services_sections`). */
+const BACKEND_SECTION_REASON_KEYS = [
+  "executive.section.scope_not_expressible",
+  "executive.section.permission_required",
+];
 
 const keysOf = (locale: Locale): string[] => Object.keys(executiveMessages[locale]).sort();
 
@@ -847,6 +986,16 @@ describe("executive module chrome", () => {
       "alerts",
       "targets",
       "reports",
+      // --- бандҳои §122, ки мавҷи 10.7–10.9 илова кард ---
+      "finance",
+      "construction",
+      "procurement",
+      "warehouse",
+      "quality",
+      "trends",
+      "review",
+      "riskMatrix",
+      "inbox",
     ];
     const missing: string[] = [];
     for (const locale of LOCALES) {
@@ -1277,6 +1426,233 @@ describe("executive backend contract", () => {
     for (const locale of LOCALES) {
       expect(executiveMessages[locale]["executive.compare.tooFew"]).toContain("2");
       expect(executiveMessages[locale]["executive.compare.tooMany"]).toContain("10");
+    }
+  });
+});
+
+// ============================================================================
+// Phase 10.7 / 10.8 — бахшҳои аналитикӣ
+// ============================================================================
+describe("executive analytics sections (§95)", () => {
+  const missingKeys = (keys: readonly string[]): string[] => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const key of keys) {
+        if (executiveMessages[locale][key] === undefined) missing.push(`${locale}: ${key}`);
+      }
+    }
+    return missing;
+  };
+
+  it("names and describes every one of the eight sections", () => {
+    expect(BACKEND_ANALYTICS_SECTIONS).toHaveLength(8);
+    const keys = BACKEND_ANALYTICS_SECTIONS.flatMap((code) => [
+      `executive.sections.${code}.title`,
+      `executive.sections.${code}.subtitle`,
+    ]);
+    expect(missingKeys(keys)).toEqual([]);
+  });
+
+  it("explains an unavailable block instead of leaving it empty", () => {
+    // Блоки `{available: false}` ХАТО нест ва «холӣ» низ нест — бе ин ду матн
+    // корбар сабабро ҳеҷ гоҳ намефаҳмид.
+    expect(
+      missingKeys(["executive.sections.unavailable", "executive.sections.unavailableHint"])
+    ).toEqual([]);
+  });
+
+  it("translates both `reason_key`s the backend sends for a blocked block", () => {
+    expect(missingKeys(BACKEND_SECTION_REASON_KEYS)).toEqual([]);
+  });
+
+  it("carries the §70/§71/§73 warning texts the backend asks for by key", () => {
+    // Ин се калид АЙНАН аз `note_key`/`disclaimer_key`-и Python меоянд.
+    expect(BACKEND_FINANCE_NOTE_KEYS).toHaveLength(3);
+    expect(missingKeys(BACKEND_FINANCE_NOTE_KEYS)).toEqual([]);
+  });
+
+  it("never calls the projected margin a profit", () => {
+    // §71 — маҳз ҳамин калима набояд бошад: рақам фоидаи баҳисобгирӣ НЕСТ.
+    const forbidden: Record<Locale, readonly string[]> = {
+      tg: ["фоидаи софи", "фоидаи ширкат"],
+      ru: ["чистая прибыль", "прибыль компании"],
+      en: ["net profit", "company profit"],
+    };
+    const wrong: string[] = [];
+    for (const locale of LOCALES) {
+      const margin = executiveMessages[locale]["executive.sections.finance.projectedMargin"] ?? "";
+      const disclaimer =
+        executiveMessages[locale]["executive.finance.projected_margin_internal_metric"] ?? "";
+      for (const word of forbidden[locale]) {
+        if (margin.toLowerCase().includes(word)) wrong.push(`${locale}: title/${word}`);
+        // Дар матни ҳушдор калима метавонад бо инкор ояд («на фоида»), вале
+        // дар САРЛАВҲА ҳеҷ гоҳ. Санҷиши сарлавҳа сахт аст, ҳушдор — не.
+      }
+      expect(disclaimer.length).toBeGreaterThan(20);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("defines no `executive.finance.` key outside the backend list", () => {
+    const known = new Set(BACKEND_FINANCE_NOTE_KEYS);
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.finance.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+});
+
+// ============================================================================
+// Phase 10.9 — тренд, ҷустуҷӯ, ҳисобот ва баррасӣ
+// ============================================================================
+describe("executive trends (§82, §136)", () => {
+  it("names every trend metric of the backend registry", () => {
+    expect(BACKEND_TREND_METRIC_CODES).toHaveLength(12);
+    expect(new Set(BACKEND_TREND_METRIC_CODES).size).toBe(BACKEND_TREND_METRIC_CODES.length);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BACKEND_TREND_METRIC_CODES) {
+        if (executiveMessages[locale][`executive.trend.${code}`] === undefined) {
+          missing.push(`${locale}: executive.trend.${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no `executive.trend.` key outside the metric registry", () => {
+    // Коди ченак НУҚТАДОР аст (`sales.units_sold`), бинобар ин тести умумии
+    // enum ба он намерасад — санҷиш маҳз ин ҷост.
+    const known = new Set(
+      BACKEND_TREND_METRIC_CODES.map((code) => `executive.trend.${code}`)
+    );
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.trend.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it("labels every window and both `source` values", () => {
+    const keys = [
+      ...BACKEND_TREND_WINDOWS.map((code) => `executive.trends.window.${code}`),
+      ...BACKEND_TREND_SOURCES.map((code) => `executive.trends.source.${code}`),
+      ...BACKEND_TREND_SOURCES.map((code) => `executive.trends.sourceHint.${code}`),
+    ];
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const key of keys) {
+        if (executiveMessages[locale][key] === undefined) missing.push(`${locale}: ${key}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("gives `snapshot` and `live` two DIFFERENT texts (§136)", () => {
+    // Ҳамон матн барои ҳарду маънои онро дошт, ки роҳбар таърих ва як нуқтаи
+    // имрӯзаро якхела мехонад — маҳз он чизе, ки §136 мебандад.
+    for (const locale of LOCALES) {
+      expect(executiveMessages[locale]["executive.trends.source.snapshot"]).not.toBe(
+        executiveMessages[locale]["executive.trends.source.live"]
+      );
+    }
+  });
+});
+
+describe("executive global search (§87, §135)", () => {
+  it("labels every searchable type of the backend", () => {
+    expect(BACKEND_SEARCH_TYPES).toHaveLength(9);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const type of BACKEND_SEARCH_TYPES) {
+        if (executiveMessages[locale][`executive.search.type.${type}`] === undefined) {
+          missing.push(`${locale}: ${type}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no search type key outside the manual list", () => {
+    const known = new Set(
+      BACKEND_SEARCH_TYPES.map((type) => `executive.search.type.${type}`)
+    );
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.search.type.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+});
+
+describe("executive reports (§83, §134)", () => {
+  it("names every report slug and both formats", () => {
+    expect(BACKEND_REPORT_SLUGS).toHaveLength(8);
+    const keys = [
+      ...BACKEND_REPORT_SLUGS.map((slug) => `executive.reports.slug.${slug}`),
+      ...BACKEND_REPORT_FORMATS.map((format) => `executive.reports.format.${format}`),
+    ];
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const key of keys) {
+        if (executiveMessages[locale][key] === undefined) missing.push(`${locale}: ${key}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no report slug key outside the manual list", () => {
+    const known = new Set(
+      BACKEND_REPORT_SLUGS.map((slug) => `executive.reports.slug.${slug}`)
+    );
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.reports.slug.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it("mentions that PDF does not exist", () => {
+    // Дар лоиҳа инфрасохтори PDF нест ва корбар бояд сабабро бидонад,
+    // вагарна ӯ онро абадан ҷустуҷӯ мекунад.
+    for (const locale of LOCALES) {
+      expect(executiveMessages[locale]["executive.reports.noPdf"]).toContain("PDF");
+    }
+  });
+});
+
+describe("executive weekly review (§84)", () => {
+  it("names all nine sections in the backend order", () => {
+    expect(BACKEND_REVIEW_SECTIONS).toHaveLength(9);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BACKEND_REVIEW_SECTIONS) {
+        if (executiveMessages[locale][`executive.review.section.${code}`] === undefined) {
+          missing.push(`${locale}: ${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("translates every `reason_key` the rule-based summary can emit", () => {
+    expect(BACKEND_REVIEW_SUMMARY_CODES).toHaveLength(6);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BACKEND_REVIEW_SUMMARY_CODES) {
+        if (executiveMessages[locale][`executive.review.${code}`] === undefined) {
+          missing.push(`${locale}: executive.review.${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("distinguishes «no access» from «no data»", () => {
+    // Бахши `null` маънои «шумо инро намебинед»-ро дорад. Агар он ҳамон
+    // матни «маълумот нест»-ро мегирифт, роҳбар қарори нодуруст мегирифт.
+    for (const locale of LOCALES) {
+      expect(executiveMessages[locale]["executive.review.noAccess"]).not.toBe(
+        executiveMessages[locale]["executive.common.empty"]
+      );
+      expect(executiveMessages[locale]["executive.review.noAccessHint"]).toBeDefined();
     }
   });
 });

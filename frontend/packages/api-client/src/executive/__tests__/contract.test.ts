@@ -56,6 +56,12 @@ const TYPE_FILES = [
   "risk.ts",
   "alert.ts",
   "inbox.ts",
+  // --- 10.7/10.8/10.9 ---
+  "sections.ts",
+  "trends.ts",
+  "search.ts",
+  "reports.ts",
+  "review.ts",
 ] as const;
 const ALL_TYPES = TYPE_FILES.map((name) => typesFile(name)).join("\n");
 
@@ -71,6 +77,10 @@ const CLIENT_FILES = [
   "risks.ts",
   "alerts.ts",
   "inbox.ts",
+  "sections.ts",
+  "trends.ts",
+  "search.ts",
+  "reports.ts",
   "index.ts",
 ] as const;
 
@@ -96,6 +106,11 @@ const ALERT_METRICS = backendFile("alert_metrics.py");
 const INBOX_SERVICE = backendFile("services_inbox.py");
 const ALERT_SERIALIZERS = backendFile("serializers_alert.py");
 const RISK_SERIALIZERS = backendFile("serializers_risk.py");
+// --- 10.7/10.8/10.9 ---
+const SECTIONS_SERVICE = backendFile("services_sections.py");
+const TRENDS_SERVICE = backendFile("services_trends.py");
+const SEARCH_SERVICE = backendFile("services_search.py");
+const REPORTS_SERVICE = backendFile("services_reports.py");
 
 type FieldCase = readonly [
   pythonFile: string,
@@ -177,6 +192,23 @@ const PLAIN_SERIALIZERS: readonly FieldCase[] = [
   // --- 10.6 Management Inbox ---
   ["serializers_alert.py", "InboxItemSerializer", "ExecutiveInboxItem", ["kind","id","title_key","severity","category","status","project_id","due_date","source_link"]],
   ["serializers_alert.py", "InboxSerializer", "ExecutiveInbox", ["generated_at","counts","sections"]],
+  // --- 10.7/10.8 бахшҳои аналитикӣ: ТАНҲО лифофа схема дорад ---
+  // Мазмуни бахш ошкоро эълон НАМЕШАВАД (набори калидҳо ба иҷозат вобаста
+  // аст, §107/§134), бинобар ин ин ҷо низ танҳо лифофа муқоиса мешавад.
+  ["views_sections.py", "SectionEnvelopeSerializer", "ExecutiveSectionEnvelope", ["section","generated_at","period","cached","filters"]],
+  // --- 10.9 тренд ---
+  ["views_trends.py", "TrendPointSerializer", "ExecutiveTrendPoint", ["date","value"]],
+  ["views_trends.py", "TrendTableRowSerializer", "ExecutiveTrendTableRow", ["date","value","delta","delta_percent"]],
+  ["views_trends.py", "TrendSerializer", "ExecutiveTrend", ["metric","name_key","unit","aggregate","window","date_from","date_to","source","as_of","points","table","generated_at","filters"]],
+  ["views_trends.py", "TrendMetricSerializer", "ExecutiveTrendMetric", ["code","name_key","unit","aggregate","permission"]],
+  ["views_trends.py", "TrendMetricListSerializer", "ExecutiveTrendMetricList", ["count","windows","metrics"]],
+  // --- 10.9 ҷустуҷӯ ---
+  ["views_trends.py", "SearchResultSerializer", "ExecutiveSearchResult", ["type","id","label","sublabel","url"]],
+  ["views_trends.py", "SearchSerializer", "ExecutiveSearchResponse", ["query","types","count","truncated","counts","results"]],
+  // --- 10.9 ҳисобот ва баррасӣ ---
+  ["views_reports.py", "ReportCatalogItemSerializer", "ExecutiveReportCatalogItem", ["slug","title","columns"]],
+  ["views_reports.py", "ReportCatalogSerializer", "ExecutiveReportCatalog", ["reports","formats"]],
+  ["views_reports.py", "ReviewSerializer", "ExecutiveReview", ["generated_at","period","sections_order","summary","summary_inputs","sections"]],
 ];
 
 /** 17 коди хатои домении Phase 10 — блоки «Phase 10»-и `errors.py`. */
@@ -768,6 +800,258 @@ describe("executive contract: Management Inbox (§66)", () => {
   });
 });
 
+// =============================================================================
+// Phase 10.7 / 10.8 — бахшҳои аналитикӣ
+// =============================================================================
+describe("executive contract: бахшҳои аналитикӣ (10.7/10.8)", () => {
+  const sections = typesText("sections.ts");
+
+  it("`SECTION_PERMISSIONS` бо `EXECUTIVE_ANALYTICS_SECTIONS` мехонад (8 бахш)", () => {
+    const python = pythonDictKeys(SECTIONS_SERVICE, "SECTION_PERMISSIONS");
+    expect(python).toHaveLength(8);
+    expect(tsConstArray(sections, "EXECUTIVE_ANALYTICS_SECTIONS")).toEqual(python);
+  });
+
+  it("иҷозати ҲАР бахш дар TS ҳамон коди Python аст (§95, §107)", () => {
+    // Гейти калидӣ: агар як бахш дар TS иҷозати нодуруст мегирифт, subnav
+    // банди ҳамеша-403-ро нишон медод ё баръакс банди дастрасро пинҳон мекард.
+    const anchor = SECTIONS_SERVICE.indexOf("SECTION_PERMISSIONS: Final[dict[str, str]] = {");
+    expect(anchor).toBeGreaterThan(-1);
+    const body = SECTIONS_SERVICE.slice(anchor, SECTIONS_SERVICE.indexOf("\n}", anchor));
+    for (const entry of body.matchAll(/^ {4}"([a-z]+)":\s*"([a-z_.]+)",/gm)) {
+      const [, code, permission] = entry;
+      expect(sections, `иҷозати бахши «${code}»`).toContain(`  ${code}: "${permission}",`);
+    }
+  });
+
+  it("ҳудуди `aging_days` бо backend мехонанд (§33)", () => {
+    expect(SECTIONS_SERVICE).toContain("DEFAULT_INVENTORY_AGING_DAYS: Final = 90");
+    expect(SECTIONS_SERVICE).toContain("MAX_INVENTORY_AGING_DAYS: Final = 1095");
+    expect(sections).toContain("export const EXECUTIVE_AGING_DAYS_DEFAULT = 90;");
+    expect(sections).toContain("export const EXECUTIVE_AGING_DAYS_MAX = 1095;");
+  });
+
+  it("сатилҳои пиршавӣ ва ҳадди таъминкунандагон бо backend мехонанд", () => {
+    const buckets = /INVENTORY_AGING_BUCKETS: Final\[tuple\[int, \.\.\.\]\] = \(([^)]*)\)/.exec(
+      SECTIONS_SERVICE
+    );
+    expect(buckets).not.toBeNull();
+    const numbers = Array.from((buckets?.[1] ?? "").matchAll(/\d+/g)).map((match) => match[0]);
+    expect(numbers).toEqual(["30", "60", "90", "180"]);
+    expect(sections).toContain(
+      `export const EXECUTIVE_AGING_BUCKETS = [${numbers.join(", ")}] as const;`
+    );
+    expect(SECTIONS_SERVICE).toContain("LATE_SUPPLIER_LIMIT: Final = 5");
+    expect(sections).toContain("export const EXECUTIVE_LATE_SUPPLIER_LIMIT = 5;");
+  });
+
+  it("ҳарду `reason_key`-и блоки дастнорас дар TS ҳастанд", () => {
+    // Бе онҳо саҳифа блоки `available: false`-ро ҳамчун «маълумот нест»
+    // мехонд — ва маҳз ҳамин фарқ дар §107 муҳим аст.
+    expect(SECTIONS_SERVICE).toContain(
+      'REASON_SCOPE_NOT_EXPRESSIBLE: Final = "executive.section.scope_not_expressible"'
+    );
+    expect(SECTIONS_SERVICE).toContain('"reason_key": "executive.section.permission_required"');
+    expect(sections).toContain('"executive.section.scope_not_expressible"');
+    expect(sections).toContain('"executive.section.permission_required"');
+  });
+
+  it("§70 ва §71 калидҳои ҳушдорро дар ҷавоб доранд", () => {
+    // Ҳарду майдон дар backend ҲАТМӢ мебошанд; агар онҳо аз тип меафтоданд,
+    // саҳифа матни огоҳиро нишон дода наметавонист.
+    expect(SECTIONS_SERVICE).toContain('"is_project_cost": False');
+    expect(SECTIONS_SERVICE).toContain('"is_accounting_profit": False');
+    expect(SECTIONS_SERVICE).toContain(
+      '"disclaimer_key": "executive.finance.projected_margin_internal_metric"'
+    );
+    expect(SECTIONS_SERVICE).toContain(
+      '"note_key": "executive.finance.collections_not_project_cost"'
+    );
+    expect(SECTIONS_SERVICE).toContain('"note_key": "executive.finance.cash_flow_two_streams"');
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveCustomerCollections")).toContain("is_project_cost");
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveProjectedMargin")).toContain(
+      "is_accounting_profit"
+    );
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveProjectedMargin")).toContain("disclaimer_key");
+  });
+
+  it("«ҷамъоварии муштарӣ» ва «хароҷоти лоиҳа» ду калиди ҶУДО мемонанд (§70)", () => {
+    const finance = interfaceKeys(ALL_TYPES, "ExecutiveFinanceSection");
+    expect(finance).toContain("project_costs");
+    expect(finance).toContain("customer_collections");
+    // Ҳеҷ калиди «ҷамъбасти умумии пул» — маҳз он як бор роҳбарро водор кард,
+    // ки қарзи харидорро ҳамчун захираи пардохти таъминкунанда бихонад.
+    expect(finance).not.toContain("total_cash");
+    expect(finance).not.toContain("money_summary");
+  });
+});
+
+// =============================================================================
+// Phase 10.9 — тренд, ҷустуҷӯ, ҳисобот ва баррасӣ
+// =============================================================================
+describe("executive contract: тренд (10.9 — §82, §136)", () => {
+  const trends = typesText("trends.ts");
+  const codes = Array.from(TRENDS_SERVICE.matchAll(/_metric\(\s*\n?\s*"([a-z_.]+)"/g)).map(
+    (match) => match[1] ?? ""
+  );
+
+  it("реестри тренд ҳамон ченакҳоро бо ҳамон тартиб дорад", () => {
+    expect(codes.length).toBeGreaterThan(0);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(tsConstArray(trends, "EXECUTIVE_TREND_METRIC_CODES")).toEqual(codes);
+  });
+
+  it("`name_key`-и ченак аз рӯи ҚОИДА сохта мешавад, на дастӣ", () => {
+    expect(TRENDS_SERVICE).toContain('name_key=f"executive.trend.{code}"');
+  });
+
+  it("тирезаҳо ва пешфарзи онҳо бо backend мехонанд", () => {
+    const constants = pythonModuleConstants(TRENDS_SERVICE);
+    const python = ["WINDOW_7D", "WINDOW_30D", "WINDOW_90D", "WINDOW_12M"].map(
+      (name) => constants[name] ?? ""
+    );
+    expect(python).toEqual(["7d", "30d", "90d", "12m"]);
+    expect(tsConstArray(trends, "EXECUTIVE_TREND_WINDOWS")).toEqual(python);
+    expect(TRENDS_SERVICE).toContain("DEFAULT_WINDOW: Final = WINDOW_30D");
+    expect(trends).toContain(
+      'export const EXECUTIVE_TREND_DEFAULT_WINDOW: ExecutiveTrendWindow = "30d";'
+    );
+  });
+
+  it("`source` ва ҷамъкунакҳо бо backend мехонанд (§136)", () => {
+    const constants = pythonModuleConstants(TRENDS_SERVICE);
+    expect([constants.SOURCE_SNAPSHOT, constants.SOURCE_LIVE]).toEqual(["snapshot", "live"]);
+    expect(tsConstArray(trends, "EXECUTIVE_TREND_SOURCES")).toEqual(["snapshot", "live"]);
+    expect([constants.AGG_SUM, constants.AGG_AVG]).toEqual(["sum", "avg"]);
+    expect(tsConstArray(trends, "EXECUTIVE_TREND_AGGREGATES")).toEqual(["sum", "avg"]);
+  });
+
+  it("ҳадди нуқтаҳо бо backend мехонад", () => {
+    expect(TRENDS_SERVICE).toContain("MAX_POINTS: Final = 400");
+    expect(trends).toContain("export const EXECUTIVE_TREND_MAX_POINTS = 400;");
+  });
+
+  it("ҳар воҳиди реестр дар `EXECUTIVE_TREND_UNITS` маълум аст", () => {
+    const units = new Set(
+      Array.from(TRENDS_SERVICE.matchAll(/_metric\([^)]*?"(count|currency|percent)",/gs)).map(
+        (match) => match[1] ?? ""
+      )
+    );
+    const known = new Set(tsConstArray(trends, "EXECUTIVE_TREND_UNITS"));
+    expect([...units].filter((unit) => !known.has(unit))).toEqual([]);
+  });
+});
+
+describe("executive contract: ҷустуҷӯи умумӣ (10.9 — §87, §135)", () => {
+  const search = typesText("search.ts");
+
+  it("`TYPE_PERMISSIONS` бо `EXECUTIVE_SEARCH_TYPES` мехонад (9 навъ)", () => {
+    const python = pythonDictKeys(SEARCH_SERVICE, "TYPE_PERMISSIONS");
+    expect(python).toHaveLength(9);
+    expect(tsConstArray(search, "EXECUTIVE_SEARCH_TYPES")).toEqual(python);
+  });
+
+  it("иҷозати ҲАР навъ ҳамон коди Python аст", () => {
+    // §87: навъе, ки корбар иҷозат надорад, УМУМАН пурсида намешавад. Агар
+    // TS иҷозати дигар медошт, UI навъро пинҳон мекард, вале сервер онро
+    // ҳамоно мегардонд (ё баръакс).
+    const anchor = SEARCH_SERVICE.indexOf("TYPE_PERMISSIONS: Final[dict[str, str]] = {");
+    expect(anchor).toBeGreaterThan(-1);
+    const body = SEARCH_SERVICE.slice(anchor, SEARCH_SERVICE.indexOf("\n}", anchor));
+    for (const entry of body.matchAll(/^ {4}"([a-z]+)":\s*"([a-z_.]+)",/gm)) {
+      const [, code, permission] = entry;
+      expect(search, `иҷозати навъи «${code}»`).toContain(`  ${code}: "${permission}",`);
+    }
+  });
+
+  it("ҳудуди матн ва ҳадди натиҷа бо backend мехонанд", () => {
+    expect(SEARCH_SERVICE).toContain("PER_TYPE_LIMIT: Final = 5");
+    expect(SEARCH_SERVICE).toContain("TOTAL_LIMIT: Final = 50");
+    expect(SEARCH_SERVICE).toContain("MIN_TERM_LENGTH: Final = 2");
+    expect(SEARCH_SERVICE).toContain("MAX_TERM_LENGTH: Final = 128");
+    expect(search).toContain("export const EXECUTIVE_SEARCH_PER_TYPE_LIMIT = 5;");
+    expect(search).toContain("export const EXECUTIVE_SEARCH_TOTAL_LIMIT = 50;");
+    expect(search).toContain("export const EXECUTIVE_SEARCH_MIN_TERM_LENGTH = 2;");
+    expect(search).toContain("export const EXECUTIVE_SEARCH_MAX_TERM_LENGTH = 128;");
+  });
+
+  it("ҳар навъ дар `SEARCH_URL_TEMPLATES` роҳи худро дорад (§132)", () => {
+    const templates = pythonDictKeys(SEARCH_SERVICE, "SEARCH_URL_TEMPLATES");
+    expect(templates.sort()).toEqual(pythonDictKeys(SEARCH_SERVICE, "TYPE_PERMISSIONS").sort());
+  });
+});
+
+describe("executive contract: ҳисоботҳо ва баррасӣ (10.9 — §83, §84)", () => {
+  const reports = typesText("reports.ts");
+  const review = typesText("review.ts");
+  const slugs = Array.from(REPORTS_SERVICE.matchAll(/^\s{12}slug="([a-z-]+)",/gm)).map(
+    (match) => match[1] ?? ""
+  );
+
+  it("`REPORTS` ҳамон slug-ҳоро бо ҳамон тартиб дорад", () => {
+    expect(slugs).toHaveLength(8);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(tsConstArray(reports, "EXECUTIVE_REPORT_SLUGS")).toEqual(slugs);
+  });
+
+  it("форматҳо ва иҷозати содирот бо backend мехонанд (PDF НЕСТ)", () => {
+    // `FORMATS` ИСТИНОД мегирад (`(FORMAT_CSV, FORMAT_XLSX)`), на сатр —
+    // `pythonTuple` барои он массиви холӣ медиҳад.
+    expect(pythonTupleRefs(REPORTS_SERVICE, "FORMATS", pythonModuleConstants(REPORTS_SERVICE)))
+      .toEqual(["csv", "xlsx"]);
+    expect(tsConstArray(reports, "EXECUTIVE_REPORT_FORMATS")).toEqual(["csv", "xlsx"]);
+    expect(REPORTS_SERVICE).toContain('EXPORT_PERMISSION: Final = "executive.export"');
+    expect(reports).toContain(
+      'export const EXECUTIVE_REPORT_PERMISSION = "executive.export";'
+    );
+  });
+
+  it("`REVIEW_SECTIONS` — нӯҳ бахш бо ҳамон тартиби ЧОП (§84)", () => {
+    const python = pythonTuple(REPORTS_SERVICE, "REVIEW_SECTIONS");
+    expect(python).toEqual([
+      "overview",
+      "portfolio_health",
+      "financial",
+      "sales",
+      "delivery",
+      "quality",
+      "supply_chain",
+      "people",
+      "risks_and_actions",
+    ]);
+    expect(tsConstArray(review, "EXECUTIVE_REVIEW_SECTIONS")).toEqual(python);
+    // Калиди ҳар бахш дар ҷавоб ҲАМЕША ҳаст — бахши манъшуда `null` мешавад.
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveReviewSections").sort()).toEqual(
+      [...python].sort()
+    );
+  });
+
+  it("кодҳои ҷамъбасти ҚОИДАВӢ бо `_SUMMARY_RULES` мехонанд", () => {
+    const python = pythonCodeValues(REPORTS_SERVICE, "_SUMMARY_RULES: Final", "def _summary");
+    expect(python).toHaveLength(6);
+    expect(tsConstArray(review, "EXECUTIVE_REVIEW_SUMMARY_CODES")).toEqual(python);
+  });
+
+  it("`reason_key`-и ҷамъбаст аз рӯи ҚОИДА сохта мешавад", () => {
+    expect(REPORTS_SERVICE).toContain('"reason_key": f"executive.review.{rule[\'code\']}"');
+  });
+
+  it("`summary_inputs` ҳамаи рақамҳои воридиро дорад (§84 — «чаро?»)", () => {
+    const anchor = REPORTS_SERVICE.indexOf("    facts = {");
+    expect(anchor).toBeGreaterThan(-1);
+    const body = REPORTS_SERVICE.slice(anchor, REPORTS_SERVICE.indexOf("\n    }", anchor));
+    const fields = Array.from(body.matchAll(/^\s{8}"([a-z_]+)":/gm)).map((match) => match[1] ?? "");
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveReviewSummaryInputs").sort()).toEqual(
+      [...fields].sort()
+    );
+  });
+
+  it("ҳадди хатарҳои баста бо backend мехонад", () => {
+    expect(REPORTS_SERVICE).toContain("MAX_REVIEW_RISKS: Final = 25");
+    expect(review).toContain("export const EXECUTIVE_REVIEW_MAX_RISKS = 25;");
+  });
+});
+
 describe("executive contract: маскаи иҷозат (§107)", () => {
   it.each(ROW_FIELD_GROUPS)(
     "%s == %s (майдонҳо)",
@@ -875,6 +1159,15 @@ describe("executive contract: роҳҳо", () => {
   const dashboardPaths = urlPatternPaths(
     backendFile("views_dashboard.py"),
     "EXECUTIVE_DASHBOARD_URLPATTERNS"
+  );
+  const sectionPaths = urlPatternPaths(
+    backendFile("views_sections.py"),
+    "EXECUTIVE_SECTION_URLPATTERNS"
+  );
+  const trendPaths = urlPatternPaths(backendFile("views_trends.py"), "EXECUTIVE_TREND_URLPATTERNS");
+  const reportPaths = urlPatternPaths(
+    backendFile("views_reports.py"),
+    "EXECUTIVE_REPORT_URLPATTERNS"
   );
   const urlsPaths = declaredPaths(urls);
 
@@ -995,6 +1288,66 @@ describe("executive contract: роҳҳо", () => {
     expect(clientFile("alerts.ts")).not.toContain("http.put<ExecutiveAlert>");
   });
 
+  it("ҳашт роҳи БАХШ ҳамон роҳҳое мебошанд, ки клиент даъват мекунад (§95)", () => {
+    // Роҳ аз коди бахш сохта мешавад (`dashboard/${code}/`), бинобар ин
+    // санҷиш ду тараф дорад: рӯйхати backend ва қолиби клиент.
+    expect(sectionPaths).toEqual([
+      "dashboard/sales/",
+      "dashboard/finance/",
+      "dashboard/construction/",
+      "dashboard/procurement/",
+      "dashboard/warehouse/",
+      "dashboard/workforce/",
+      "dashboard/quality/",
+      "dashboard/customers/",
+    ]);
+    const client = clientFile("sections.ts");
+    expect(client).toContain("${EXECUTIVE_ROOT}dashboard/${code}/`");
+    for (const path of sectionPaths) {
+      const code = path.replace("dashboard/", "").replace("/", "");
+      expect(client, `бахши «${code}» дар sections.ts нест`).toContain(`sectionPath("${code}")`);
+    }
+  });
+
+  it("роҳҳои тренд, ҷустуҷӯ, ҳисобот ва баррасӣ бо клиент мехонанд (10.9)", () => {
+    expect(trendPaths).toEqual(["trends/metrics/", "trends/", "search/"]);
+    expect(reportPaths).toEqual(["reports/", "reports/<slug:slug>/", "review/"]);
+
+    expect(clientFile("trends.ts")).toContain("${EXECUTIVE_ROOT}trends/metrics/`");
+    expect(clientFile("trends.ts")).toContain("${EXECUTIVE_ROOT}trends/`");
+    expect(clientFile("search.ts")).toContain("${EXECUTIVE_ROOT}search/`");
+    expect(clientFile("reports.ts")).toContain("${EXECUTIVE_ROOT}reports/`");
+    expect(clientFile("reports.ts")).toContain("${EXECUTIVE_ROOT}reports/${slug}/");
+    expect(clientFile("reports.ts")).toContain("${EXECUTIVE_ROOT}review/`");
+  });
+
+  it("боркашии ҳисобот методи ХОНДАН надорад — танҳо роҳ (§83)", () => {
+    // Ҷавоб файли `text/csv`/`xlsx` аст, на JSON: `http.get` онро
+    // `JSON.parse` мекард ва фавран мешикаст. Ҳамон қарори `finance.reports`.
+    const client = clientFile("reports.ts");
+    expect(client).toContain("downloadPath:");
+    expect(client).not.toContain("http.get<Blob>");
+    expect(client).not.toContain("reports/${slug}/`, ");
+    expect(backendFile("views_reports.py")).toContain(
+      'response["Content-Disposition"] = f\'attachment; filename="{filename}"\''
+    );
+    expect(backendFile("views_reports.py")).toContain('response["X-Report-Rows"]');
+  });
+
+  it("бахшҳо ПЕШ аз `EXECUTIVE_DASHBOARD_URLPATTERNS` дохил мешаванд", () => {
+    // Ҳарду роҳи пурраанд ва бархӯрд надоранд, вале тартиб дар `urls.py`
+    // ошкор нигоҳ дошта мешавад: `dashboard/` бо `dashboard/sales/` як
+    // префикс дорад ва ивази яке ба `<str:…>` доми хомӯш месохт.
+    const sectionsAt = urls.indexOf("*EXECUTIVE_SECTION_URLPATTERNS");
+    const dashboardAt = urls.indexOf("*EXECUTIVE_DASHBOARD_URLPATTERNS");
+    const trendsAt = urls.indexOf("*EXECUTIVE_TREND_URLPATTERNS");
+    const reportsAt = urls.indexOf("*EXECUTIVE_REPORT_URLPATTERNS");
+    const routerAt = urls.indexOf("*router.urls");
+    expect(sectionsAt).toBeGreaterThan(-1);
+    expect(sectionsAt).toBeLessThan(dashboardAt);
+    expect(Math.max(trendsAt, reportsAt)).toBeLessThan(routerAt);
+  });
+
   it("ҳеҷ сегменти ИХТИРОЪШУДА дар клиент нест", () => {
     const known = new Set<string>(["executive"]);
     for (const prefix of prefixes) known.add(prefix);
@@ -1003,7 +1356,15 @@ describe("executive contract: роҳҳо", () => {
         if (piece.length > 0 && piece !== "*") known.add(piece);
       }
     }
-    for (const segment of fixedPathSegments(...dashboardPaths, ...urlsPaths)) known.add(segment);
+    for (const segment of fixedPathSegments(
+      ...dashboardPaths,
+      ...sectionPaths,
+      ...trendPaths,
+      ...reportPaths,
+      ...urlsPaths
+    )) {
+      known.add(segment);
+    }
 
     const invented = new Set<string>();
     for (const name of CLIENT_FILES) {

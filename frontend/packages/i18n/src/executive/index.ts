@@ -17,11 +17,32 @@ import { inbox } from "./inbox";
 import { kpi } from "./kpi";
 import { portfolio } from "./portfolio";
 import { project } from "./project";
+import { reports } from "./reports";
+import { review } from "./review";
 import { risk } from "./risk";
+import { search } from "./search";
+import { sections } from "./sections";
+import { trends } from "./trends";
 
 export type { ExecutiveNamespace, ExecutiveNamespaceEntry } from "./types";
 
-export { alerts, common, dashboard, errors, health, inbox, kpi, portfolio, project, risk };
+export {
+  alerts,
+  common,
+  dashboard,
+  errors,
+  health,
+  inbox,
+  kpi,
+  portfolio,
+  project,
+  reports,
+  review,
+  risk,
+  search,
+  sections,
+  trends,
+};
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном. Тартиб муайян аст: аввал муштарак
@@ -44,6 +65,12 @@ export const executiveNamespaces: readonly ExecutiveNamespaceEntry[] = [
   ["dashboard", dashboard],
   ["portfolio", portfolio],
   ["project", project],
+  // --- 10.7/10.8/10.9: бахшҳо, тренд, ҷустуҷӯ, ҳисобот ва баррасӣ ---
+  ["sections", sections],
+  ["trends", trends],
+  ["search", search],
+  ["reports", reports],
+  ["review", review],
 ];
 
 /**

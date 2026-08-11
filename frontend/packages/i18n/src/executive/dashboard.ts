@@ -93,6 +93,13 @@ export const dashboard: ExecutiveNamespace = {
     "executive.section.sales": "Фурӯш",
     "executive.section.workforce": "Қувваи корӣ",
     "executive.section.customers": "Муштариён",
+    // --- сабабҳои блоки ДАСТНОРАС (`services_sections`) ---
+    // Ҳарду `reason_key`-и backend мебошанд ва бо ҳамон префикси
+    // `executive.section.` меоянд, бинобар ин соҳиби онҳо ҳамин namespace аст.
+    "executive.section.scope_not_expressible":
+      "Ин рақам барои чанд лоиҳа якҷоя ҳисоб намешавад — сервиси домен танҳо як лоиҳаро ифода мекунад.",
+    "executive.section.permission_required":
+      "Барои дидани ин блок иҷозати алоҳидаи домен лозим аст.",
 
     // --- танзимоти мизи корӣ ---
     "executive.settings.title": "Танзимоти мизи корӣ",
@@ -200,6 +207,10 @@ export const dashboard: ExecutiveNamespace = {
     "executive.section.sales": "Продажи",
     "executive.section.workforce": "Персонал",
     "executive.section.customers": "Клиенты",
+    "executive.section.scope_not_expressible":
+      "Это число не рассчитывается сразу по нескольким проектам — доменный сервис работает только с одним проектом.",
+    "executive.section.permission_required":
+      "Для просмотра этого блока нужно отдельное доменное право.",
 
     "executive.settings.title": "Настройки панели",
     "executive.settings.subtitle":
@@ -303,6 +314,10 @@ export const dashboard: ExecutiveNamespace = {
     "executive.section.sales": "Sales",
     "executive.section.workforce": "Workforce",
     "executive.section.customers": "Customers",
+    "executive.section.scope_not_expressible":
+      "This number cannot be computed across several projects at once — the domain service works with a single project only.",
+    "executive.section.permission_required":
+      "Viewing this block requires a separate domain permission.",
 
     "executive.settings.title": "Dashboard settings",
     "executive.settings.subtitle": "Card order, hidden widgets and default filters",

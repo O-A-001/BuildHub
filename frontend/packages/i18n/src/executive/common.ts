@@ -31,6 +31,14 @@ export const common: ExecutiveNamespace = {
     "executive.nav.reports": "Ҳисоботҳо",
     "executive.nav.riskMatrix": "Матритсаи хавф",
     "executive.nav.inbox": "Қуттии корӣ",
+    // --- бахшҳои аналитикӣ ва 10.9 (§122) ---
+    "executive.nav.finance": "Молия",
+    "executive.nav.construction": "Сохтмон",
+    "executive.nav.procurement": "Таъминот",
+    "executive.nav.warehouse": "Анбор",
+    "executive.nav.quality": "Сифат",
+    "executive.nav.trends": "Тамоюлҳо",
+    "executive.nav.review": "Баррасии ҳафтагӣ",
 
     // --- амалҳо ---
     "executive.common.action.retry": "Такрор кӯшиш кардан",
@@ -126,6 +134,13 @@ export const common: ExecutiveNamespace = {
     "executive.nav.reports": "Отчёты",
     "executive.nav.riskMatrix": "Матрица рисков",
     "executive.nav.inbox": "Рабочий ящик",
+    "executive.nav.finance": "Финансы",
+    "executive.nav.construction": "Строительство",
+    "executive.nav.procurement": "Снабжение",
+    "executive.nav.warehouse": "Склад",
+    "executive.nav.quality": "Качество",
+    "executive.nav.trends": "Тренды",
+    "executive.nav.review": "Еженедельный обзор",
 
     "executive.common.action.retry": "Повторить",
     "executive.common.action.refresh": "Обновить",
@@ -215,6 +230,13 @@ export const common: ExecutiveNamespace = {
     "executive.nav.reports": "Reports",
     "executive.nav.riskMatrix": "Risk matrix",
     "executive.nav.inbox": "Inbox",
+    "executive.nav.finance": "Finance",
+    "executive.nav.construction": "Construction",
+    "executive.nav.procurement": "Procurement",
+    "executive.nav.warehouse": "Warehouse",
+    "executive.nav.quality": "Quality",
+    "executive.nav.trends": "Trends",
+    "executive.nav.review": "Weekly review",
 
     "executive.common.action.retry": "Retry",
     "executive.common.action.refresh": "Refresh",

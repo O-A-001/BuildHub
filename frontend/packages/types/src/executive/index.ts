@@ -226,3 +226,160 @@ export {
   INBOX_RESOLVED_WINDOW_DAYS,
   INBOX_SECTIONS,
 } from "./inbox";
+
+// --- Phase 10.7/10.8: бахшҳои аналитикӣ -------------------------------------
+export type {
+  ExecutiveAnalyticsSection,
+  ExecutiveAnalyticsSectionResponse,
+  ExecutiveCashFlow,
+  ExecutiveCashFlowMonth,
+  ExecutiveConstructionByProject,
+  ExecutiveConstructionDefects,
+  ExecutiveConstructionDelay,
+  ExecutiveConstructionMilestones,
+  ExecutiveConstructionProgress,
+  ExecutiveConstructionSchedule,
+  ExecutiveConstructionSection,
+  ExecutiveConstructionTasks,
+  ExecutiveCrmFunnelStep,
+  ExecutiveCrmLeadSource,
+  ExecutiveCrmSnapshot,
+  ExecutiveCustomerCollections,
+  ExecutiveCustomersByProject,
+  ExecutiveCustomersHandover,
+  ExecutiveCustomersPortal,
+  ExecutiveCustomersReceivables,
+  ExecutiveCustomersRequests,
+  ExecutiveCustomersSection,
+  ExecutiveCustomersWarranty,
+  ExecutiveFinanceByProject,
+  ExecutiveFinanceSection,
+  ExecutiveHandoverSnags,
+  ExecutiveInventoryAging,
+  ExecutiveInventoryAgingBucket,
+  ExecutiveLateSupplier,
+  ExecutiveProcurementByProject,
+  ExecutiveProcurementSection,
+  ExecutiveProcurementTotals,
+  ExecutiveProjectCosts,
+  ExecutiveProjectedMargin,
+  ExecutivePurchaseOrders,
+  ExecutivePurchaseRequests,
+  ExecutiveQualityByProject,
+  ExecutiveQualityDefects,
+  ExecutiveQualityInspections,
+  ExecutiveQualitySection,
+  ExecutiveReceiptQuality,
+  ExecutiveSalesByProject,
+  ExecutiveSalesInventoryValue,
+  ExecutiveSalesMonth,
+  ExecutiveSalesSection,
+  ExecutiveSalesSectionParams,
+  ExecutiveSalesUnits,
+  ExecutiveSalesVelocity,
+  ExecutiveSectionBlock,
+  ExecutiveSectionEnvelope,
+  ExecutiveSectionFilters,
+  ExecutiveSectionResponseMap,
+  ExecutiveSectionRowIdentity,
+  ExecutiveSectionUnavailable,
+  ExecutiveWarehouseAlerts,
+  ExecutiveWarehouseConsumption,
+  ExecutiveWarehouseConsumptionMonth,
+  ExecutiveWarehouseConsumptionProject,
+  ExecutiveWarehouseSection,
+  ExecutiveWarehouseStock,
+  ExecutiveWarehouseValue,
+  ExecutiveWorkforceAttendance,
+  ExecutiveWorkforceByProject,
+  ExecutiveWorkforceCertifications,
+  ExecutiveWorkforceHours,
+  ExecutiveWorkforceOnSite,
+  ExecutiveWorkforceSection,
+} from "./sections";
+export {
+  EXECUTIVE_AGING_BUCKETS,
+  EXECUTIVE_AGING_DAYS_DEFAULT,
+  EXECUTIVE_AGING_DAYS_MAX,
+  EXECUTIVE_AGING_DAYS_MIN,
+  EXECUTIVE_ANALYTICS_SECTIONS,
+  EXECUTIVE_ANALYTICS_SECTION_PERMISSIONS,
+  EXECUTIVE_LATE_SUPPLIER_LIMIT,
+  EXECUTIVE_SECTION_PERMISSION_REASON_KEY,
+  EXECUTIVE_SECTION_SCOPE_REASON_KEY,
+} from "./sections";
+
+// --- Phase 10.9: тренд ------------------------------------------------------
+export type {
+  ExecutiveTrend,
+  ExecutiveTrendAggregate,
+  ExecutiveTrendFilters,
+  ExecutiveTrendMetric,
+  ExecutiveTrendMetricCode,
+  ExecutiveTrendMetricList,
+  ExecutiveTrendParams,
+  ExecutiveTrendPoint,
+  ExecutiveTrendSource,
+  ExecutiveTrendTableRow,
+  ExecutiveTrendUnit,
+  ExecutiveTrendWindow,
+} from "./trends";
+export {
+  EXECUTIVE_TREND_AGGREGATES,
+  EXECUTIVE_TREND_DEFAULT_WINDOW,
+  EXECUTIVE_TREND_MAX_POINTS,
+  EXECUTIVE_TREND_METRIC_CODES,
+  EXECUTIVE_TREND_SOURCES,
+  EXECUTIVE_TREND_UNITS,
+  EXECUTIVE_TREND_WINDOWS,
+} from "./trends";
+
+// --- Phase 10.9: ҷустуҷӯи умумӣ ---------------------------------------------
+export type {
+  ExecutiveSearchParams,
+  ExecutiveSearchResponse,
+  ExecutiveSearchResult,
+  ExecutiveSearchType,
+} from "./search";
+export {
+  EXECUTIVE_SEARCH_MAX_TERM_LENGTH,
+  EXECUTIVE_SEARCH_MIN_TERM_LENGTH,
+  EXECUTIVE_SEARCH_PER_TYPE_LIMIT,
+  EXECUTIVE_SEARCH_TOTAL_LIMIT,
+  EXECUTIVE_SEARCH_TYPES,
+  EXECUTIVE_SEARCH_TYPE_PERMISSIONS,
+} from "./search";
+
+// --- Phase 10.9: ҳисоботҳо --------------------------------------------------
+export type {
+  ExecutiveReportCatalog,
+  ExecutiveReportCatalogItem,
+  ExecutiveReportDownloadParams,
+  ExecutiveReportFormat,
+  ExecutiveReportSlug,
+} from "./reports";
+export {
+  EXECUTIVE_REPORT_FORMATS,
+  EXECUTIVE_REPORT_PERMISSION,
+  EXECUTIVE_REPORT_SLUGS,
+} from "./reports";
+
+// --- Phase 10.9: бастаи баррасӣ (§84) ---------------------------------------
+export type {
+  ExecutiveReview,
+  ExecutiveReviewOverview,
+  ExecutiveReviewPortfolioHealth,
+  ExecutiveReviewProjectHealth,
+  ExecutiveReviewRisk,
+  ExecutiveReviewRisksAndActions,
+  ExecutiveReviewSection,
+  ExecutiveReviewSections,
+  ExecutiveReviewSummaryCode,
+  ExecutiveReviewSummaryInputs,
+  ExecutiveReviewSummaryItem,
+} from "./review";
+export {
+  EXECUTIVE_REVIEW_MAX_RISKS,
+  EXECUTIVE_REVIEW_SECTIONS,
+  EXECUTIVE_REVIEW_SUMMARY_CODES,
+} from "./review";

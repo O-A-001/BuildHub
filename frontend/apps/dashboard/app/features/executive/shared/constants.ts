@@ -63,6 +63,25 @@ export const executiveRoutes = {
   workforce: "/executive/workforce",
   customers: "/executive/customers",
 
+  // --- бахшҳои аналитикии 10.7/10.8 (§95, §122) ---
+  //
+  // *** ЧАРО `finance` ДАР ПАҲЛӮИ `financial` МЕИСТАД ***
+  // `financial` номи мавҷи W1 буд ва ҳанӯз саҳифа надорад. Роҳи ВОҚЕӢ аз
+  // коди БАХШИ backend меояд (`services_sections.SECTION_PERMISSIONS`), ки
+  // `finance` аст. Ҳамон қоида барои `construction`/`procurement`/
+  // `warehouse`/`quality`: як ном дар ду ҷо — як манбаи ҳақиқат.
+  finance: "/executive/finance",
+  construction: "/executive/construction",
+  procurement: "/executive/procurement",
+  warehouse: "/executive/warehouse",
+  quality: "/executive/quality",
+
+  // --- 10.9 ---
+  /** `/executive/trends` — тренди як ченак (§82, §136). */
+  trends: "/executive/trends",
+  /** `/executive/review` — бастаи баррасии ҳафтагӣ барои ЧОП (§84). */
+  review: "/executive/review",
+
   risks: "/executive/risks",
   risk: (id: string): string => `/executive/risks/${id}`,
   /** `/executive/risks/new` — формаи сабти хавфи нав (Phase 10.5). */
@@ -140,6 +159,25 @@ export const EXECUTIVE_SECTION_PERMISSIONS: Readonly<Record<string, ExecutivePer
   alerts: EXECUTIVE_PERMISSIONS.view,
   targets: EXECUTIVE_PERMISSIONS.view,
   reports: EXECUTIVE_PERMISSIONS.export,
+
+  // --- бахшҳои 10.7/10.8: АЙНАН `services_sections.SECTION_PERMISSIONS` ---
+  //
+  // Тести қарордоди api-client ин ҷадвалро бо худи Python дуҷониба муқоиса
+  // мекунад (`EXECUTIVE_ANALYTICS_SECTION_PERMISSIONS`). Ин ҷо он ба
+  // `ExecutivePermission` баста мешавад, то навиштани коди номавҷуд ҳатто
+  // компилятсия нашавад.
+  finance: EXECUTIVE_PERMISSIONS.viewFinancial,
+  construction: EXECUTIVE_PERMISSIONS.viewOperations,
+  procurement: EXECUTIVE_PERMISSIONS.viewOperations,
+  warehouse: EXECUTIVE_PERMISSIONS.viewOperations,
+  quality: EXECUTIVE_PERMISSIONS.viewOperations,
+
+  // --- 10.9 ---
+  // Тренд ва баррасӣ иҷозати ИЛОВАГӢ надоранд: ҳар ченак ва ҳар бахши
+  // дохилии онҳо дарвозаи ХУДРО дар СЕРВЕР дорад ва манъшуда умуман
+  // намеояд (ченак аз рӯйхат, бахш ҳамчун `null`).
+  trends: EXECUTIVE_PERMISSIONS.view,
+  review: EXECUTIVE_PERMISSIONS.view,
 };
 
 // =============================================================================

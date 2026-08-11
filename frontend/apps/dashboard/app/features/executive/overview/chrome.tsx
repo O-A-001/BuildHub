@@ -13,6 +13,8 @@ import {
   ExecutiveFilterBar,
   controlStyle,
 } from "../shared";
+import { ANALYTICS_NAV_ITEMS } from "../analytics/routes";
+import { ExecutiveSearch } from "../analytics/search-view";
 import { executiveRoutes } from "./routes";
 import type { ExecutiveFilters } from "./filters";
 
@@ -30,12 +32,15 @@ interface SubnavItem {
  * Бандҳои subnav.
  *
  * *** ЧАРО ТАНҲО БАНДҲОИ МАВҶУД ***
- * Нақшаи §122 дувоздаҳ бахш дорад (Фурӯш, Молия, Сохтмон, Харид, Қувваи
- * корӣ, Сифат, Муштариён, Хавфҳо, Огоҳиҳо, Ҳисоботҳо…), вале ин мавҷ маҳз
- * чорторо месозад. Банди ғайрифаъоли «ба зудӣ» дар DOM ҚАСДАН нест: он ба
- * screen reader ҳамчун истиноди воқеӣ мерасид, дар ҷустуҷӯи саҳифа пайдо
- * мешуд ва ба роҳбар ваъдаи дурӯғ медод. Мавҷи оянда банди худро ба ҳамин
- * рӯйхат илова мекунад — як сатр.
+ * Банди ғайрифаъоли «ба зудӣ» дар DOM ҚАСДАН нест: он ба screen reader
+ * ҳамчун истиноди воқеӣ мерасид, дар ҷустуҷӯи саҳифа пайдо мешуд ва ба
+ * роҳбар ваъдаи дурӯғ медод.
+ *
+ * *** НАВОР ҲОЛО ПУРРА АСТ (§122) ***
+ * Бандҳои бахшҳои аналитикӣ (фурӯш, молия, сохтмон, таъминот, анбор, сифат,
+ * қувваи корӣ, муштариён) ва абзорҳои 10.9 (тамоюл, баррасӣ, ҳисобот) аз
+ * `analytics/routes.ts` меоянд: он ҷо ҳар банд иҷозати ХУДРО дар паҳлӯи роҳ
+ * эълон мекунад ва ҳеҷ рӯйхати дуюм нест.
  */
 const SUBNAV: readonly SubnavItem[] = [
   {
@@ -88,8 +93,17 @@ const SUBNAV: readonly SubnavItem[] = [
     labelKey: "executive.settings.title",
     permission: EXECUTIVE_PERMISSIONS.view,
   },
+  // --- мавҷи 10.7–10.9: бахшҳои аналитикӣ, тамоюл, баррасӣ, ҳисобот ---
+  ...ANALYTICS_NAV_ITEMS,
 ];
 
+/**
+ * Навори бахш + ҷустуҷӯи умумӣ (§87, §90).
+ *
+ * Ҷустуҷӯ маҳз ин ҷо меистад ва на дар ҳар саҳифа: он контексти ТАМОМИ
+ * модул аст ва такрори он дар понздаҳ саҳифа маънои понздаҳ нусхаи debounce
+ * ва понздаҳ ҷои фаромӯш кардани он мебуд.
+ */
 export function ExecutiveSubnav() {
   const { t } = useLocale();
   const { hasPermission } = useAuth();
@@ -99,23 +113,30 @@ export function ExecutiveSubnav() {
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label={t("executive.dashboard.subnav")} className="bhx-tabs">
-      {items.map((item) => {
-        const active = pathname === item.href;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="bhx-tab bhx-focusable"
-            aria-current={active ? "page" : undefined}
-            aria-selected={active}
-            role="tab"
-          >
-            {t(item.labelKey)}
-          </Link>
-        );
-      })}
-    </nav>
+    <div
+      className="row"
+      style={{ gap: 12, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}
+    >
+      <nav aria-label={t("executive.dashboard.subnav")} className="bhx-tabs">
+        {items.map((item) => {
+          const active = pathname === item.href;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="bhx-tab bhx-focusable"
+              aria-current={active ? "page" : undefined}
+              aria-selected={active}
+              role="tab"
+            >
+              {t(item.labelKey)}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <ExecutiveSearch />
+    </div>
   );
 }
 

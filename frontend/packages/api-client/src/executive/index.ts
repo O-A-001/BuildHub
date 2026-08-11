@@ -21,12 +21,16 @@ import { type ExecutiveHttp } from "./http";
 import { createExecutiveInboxApi } from "./inbox";
 import { createExecutiveKpisApi } from "./kpis";
 import { createExecutivePortfoliosApi } from "./portfolios";
+import { createExecutiveReportsApi } from "./reports";
 import { createExecutiveRiskCategoriesApi, createExecutiveRisksApi } from "./risks";
+import { createExecutiveSearchApi } from "./search";
+import { createExecutiveSectionsApi } from "./sections";
 import {
   createExecutivePreferencesApi,
   createExecutiveSavedViewsApi,
   createExecutiveTargetsApi,
 } from "./settings";
+import { createExecutiveTrendsApi } from "./trends";
 
 export function createExecutiveApi(http: ExecutiveHttp) {
   return {
@@ -65,6 +69,18 @@ export function createExecutiveApi(http: ExecutiveHttp) {
 
     /** `GET /executive/inbox/` — Management Inbox (§66). */
     inbox: createExecutiveInboxApi(http),
+
+    /** `/executive/dashboard/{sales|finance|…}/` — ҳашт бахши аналитикӣ. */
+    sections: createExecutiveSectionsApi(http),
+
+    /** `/executive/trends/…` — реестри ченакҳо ва худи тренд (§82, §136). */
+    trends: createExecutiveTrendsApi(http),
+
+    /** `GET /executive/search/` — ҷустуҷӯи умумӣ (§87, §135). */
+    search: createExecutiveSearchApi(http),
+
+    /** `/executive/reports/…` + `review/` — содирот ва бастаи чоп (§83, §84). */
+    reports: createExecutiveReportsApi(http),
   };
 }
 
@@ -104,3 +120,7 @@ export {
   type ExecutiveAlertsApi,
 } from "./alerts";
 export { createExecutiveInboxApi, type ExecutiveInboxApi } from "./inbox";
+export { createExecutiveSectionsApi, type ExecutiveSectionsApi } from "./sections";
+export { createExecutiveTrendsApi, type ExecutiveTrendsApi } from "./trends";
+export { createExecutiveSearchApi, type ExecutiveSearchApi } from "./search";
+export { createExecutiveReportsApi, type ExecutiveReportsApi } from "./reports";
