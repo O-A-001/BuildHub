@@ -479,6 +479,47 @@ class ErrorCode:
     #: Муштарӣ аз ҳадди дархостҳои иҷозатдодашуда гузашт.
     CUSTOMER_REQUEST_RATE_LIMITED = "customer_request_rate_limited"
 
+    # --- Phase 10: executive control center ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9: блоки нав
+    # ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад — ҳам дар
+    # ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``. Тести contract-и мизоҷ
+    # (``frontend/packages/api-client``) маҳз аз ҳамин ду анкер марзи блокро
+    # мебурад.
+    #: Корбар ба Маркази назорати роҳбарият роҳ надорад.
+    EXECUTIVE_ACCESS_DENIED = "executive_access_denied"
+    #: Лоиҳа дар доираи дастрасии Марказ ёфт нашуд (нест ё берун аз scope).
+    EXECUTIVE_PROJECT_NOT_FOUND = "executive_project_not_found"
+    #: Портфели лоиҳаҳо ёфт нашуд.
+    EXECUTIVE_PORTFOLIO_NOT_FOUND = "executive_portfolio_not_found"
+    #: Чунин KPI дар реестр вуҷуд надорад.
+    KPI_NOT_FOUND = "kpi_not_found"
+    #: Ҳадафи KPI нодуруст аст (ҳадҳо, давра ё KPI-и маълумотӣ).
+    KPI_TARGET_INVALID = "kpi_target_invalid"
+    #: Таркиби портфел нодуруст аст (лоиҳаи бегона ё такрорӣ).
+    PORTFOLIO_MEMBERSHIP_INVALID = "portfolio_membership_invalid"
+    #: Сатри хатар ёфт нашуд.
+    RISK_NOT_FOUND = "risk_not_found"
+    #: Гузариши ҳолати хатар иҷозат дода намешавад.
+    RISK_TRANSITION_INVALID = "risk_transition_invalid"
+    #: Баҳогузории хатар нодуруст аст (эҳтимол/таъсир берун аз ҳудуд).
+    RISK_ASSESSMENT_INVALID = "risk_assessment_invalid"
+    #: Огоҳии роҳбарият ёфт нашуд.
+    ALERT_NOT_FOUND = "alert_not_found"
+    #: Гузариши ҳолати огоҳӣ иҷозат дода намешавад.
+    ALERT_TRANSITION_INVALID = "alert_transition_invalid"
+    #: Огоҳӣ аллакай ҳал шудааст — амали такрорӣ манъ.
+    ALERT_ALREADY_RESOLVED = "alert_already_resolved"
+    #: Давраи дархостшуда нодуруст аст (аз > то, ё берун аз ҳудуди иҷозат).
+    EXECUTIVE_DATE_RANGE_INVALID = "executive_date_range_invalid"
+    #: Объекти Марказ ба ширкати дигар тааллуқ дорад.
+    EXECUTIVE_WRONG_TENANT = "executive_wrong_tenant"
+    #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
+    EXECUTIVE_STALE_VERSION = "executive_stale_version"
+    #: Снапшоти ҳисоботӣ барои давраи дархостшуда ёфт нашуд.
+    EXECUTIVE_SNAPSHOT_NOT_FOUND = "executive_snapshot_not_found"
+    #: Намуди нигоҳдошташуда ёфт нашуд (ё ба корбари дигар тааллуқ дорад).
+    EXECUTIVE_SAVED_VIEW_NOT_FOUND = "executive_saved_view_not_found"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -771,4 +812,35 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.CUSTOMER_PROGRESS_NOT_PUBLISHED: 404,
     ErrorCode.CUSTOMER_HANDOVER_ALREADY_ACCEPTED: 409,
     ErrorCode.CUSTOMER_REQUEST_RATE_LIMITED: 429,
+    # --- Phase 10: executive control center ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 404 — «нест ё нодиданӣ». Дар ин домен 404 боз як вазифа дорад: сатре,
+    #     ки БЕРУН аз scope-и лоиҳаи корбар аст, набояд бо 403 мавҷудияти худро
+    #     ошкор кунад. Барои ҳамин `executive_project_not_found` 404 аст, на
+    #     403 — «лоиҳа ҳаст, вале ту онро надорӣ» худаш маълумоти тиҷоратист.
+    #     Ҳамин мантиқ ба `executive_saved_view_not_found` (намуди хусусии каси
+    #     дигар) татбиқ мешавад.
+    #   * 403 — танҳо он ҷое, ки худи МУНОСИБАТ аллакай маълум аст: дарвозаи
+    #     умумии Марказ (`executive_access_denied`) ва tenant-и бегона
+    #     (`executive_wrong_tenant`).
+    #   * 409 — дархост дуруст, вале ҳолати ҷории сатр онро қабул намекунад
+    #     (version-и кӯҳна, огоҳии аллакай ҳалшуда).
+    #   * 422 — дархост дуруст ва ҳолат мувофиқ, вале қоидаи бизнес монеъ аст.
+    ErrorCode.EXECUTIVE_ACCESS_DENIED: 403,
+    ErrorCode.EXECUTIVE_PROJECT_NOT_FOUND: 404,
+    ErrorCode.EXECUTIVE_PORTFOLIO_NOT_FOUND: 404,
+    ErrorCode.KPI_NOT_FOUND: 404,
+    ErrorCode.KPI_TARGET_INVALID: 422,
+    ErrorCode.PORTFOLIO_MEMBERSHIP_INVALID: 422,
+    ErrorCode.RISK_NOT_FOUND: 404,
+    ErrorCode.RISK_TRANSITION_INVALID: 422,
+    ErrorCode.RISK_ASSESSMENT_INVALID: 422,
+    ErrorCode.ALERT_NOT_FOUND: 404,
+    ErrorCode.ALERT_TRANSITION_INVALID: 422,
+    ErrorCode.ALERT_ALREADY_RESOLVED: 409,
+    ErrorCode.EXECUTIVE_DATE_RANGE_INVALID: 422,
+    ErrorCode.EXECUTIVE_WRONG_TENANT: 403,
+    ErrorCode.EXECUTIVE_STALE_VERSION: 409,
+    ErrorCode.EXECUTIVE_SNAPSHOT_NOT_FOUND: 404,
+    ErrorCode.EXECUTIVE_SAVED_VIEW_NOT_FOUND: 404,
 }

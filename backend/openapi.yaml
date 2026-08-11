@@ -24104,6 +24104,580 @@ paths:
               schema:
                 $ref: '#/components/schemas/EquipmentUsageLog'
           description: ''
+  /api/v1/executive/kpis/:
+    get:
+      operationId: executive_kpis_list
+      description: |-
+        ``GET /executive/kpis/`` ва ``GET /executive/kpis/{code}/``.
+
+        Манбаъ — реестри КОД (``kpi_registry``), на база. Ҷавоб ҳадафи
+        амалкунандаро низ дар бар мегирад, то мизоҷ ду дархост нафиристад.
+
+        ҚИМАТИ KPI дар ин мавҷ ҳисоб НАМЕШАВАД (ниг. эзоҳи
+        ``ExecutiveKPISerializer``).
+      summary: Реестри KPI + ҳадафҳои ҷорӣ
+      parameters:
+      - in: query
+        name: domain
+        schema:
+          type: string
+        description: Филтр аз рӯи домени KPI
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: Ҳадафҳоро барои ин лоиҳа ҳал кун
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExecutiveKPI'
+          description: ''
+  /api/v1/executive/kpis/{code}/:
+    get:
+      operationId: executive_kpis_retrieve
+      description: |-
+        ``GET /executive/kpis/`` ва ``GET /executive/kpis/{code}/``.
+
+        Манбаъ — реестри КОД (``kpi_registry``), на база. Ҷавоб ҳадафи
+        амалкунандаро низ дар бар мегирад, то мизоҷ ду дархост нафиристад.
+
+        ҚИМАТИ KPI дар ин мавҷ ҳисоб НАМЕШАВАД (ниг. эзоҳи
+        ``ExecutiveKPISerializer``).
+      summary: Таърифи як KPI + ҳадафи он
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+          pattern: ^[^/]+$
+        required: true
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: Ҳадафро барои ин лоиҳа ҳал кун
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveKPIDetail'
+          description: ''
+  /api/v1/executive/preferences/:
+    get:
+      operationId: executive_preferences_retrieve
+      description: |-
+        ``GET``/``PUT /executive/preferences/`` барои корбари ДАРХОСТКУНАНДА.
+
+        *** ЧАРО ``APIView``, НА ``ViewSet`` ***
+        Ин захира ``pk`` надорад ва дошта наметавонад: он ҳамеша сатри ХУДИ
+        дархосткунанда аст. ID дар роҳ танҳо як роҳи кӯшиши хондани танзимоти
+        каси дигар мешуд (ҳамон қарори ``PortalBalanceViewSet``-и Phase 9).
+
+        ДИҚҚАТ: ``APIView`` атрибути ``action`` НАДОРАД, бинобар ин луғати
+        ``required_permissions`` ин ҷо кор намекунад — он ҳамеша ба ``"default"``
+        меафтод. Иҷозат тавассути ``get_required_permission`` аз рӯи МЕТОД ҳал
+        мешавад ва методи ношинос коди бесоҳиб мегирад (ҳамон қоидаи «пешфарз
+        рад кун»).
+      summary: Танзимоти мизи кории роҳбарият
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutivePreference'
+          description: ''
+    put:
+      operationId: executive_preferences_update
+      description: |-
+        ``GET``/``PUT /executive/preferences/`` барои корбари ДАРХОСТКУНАНДА.
+
+        *** ЧАРО ``APIView``, НА ``ViewSet`` ***
+        Ин захира ``pk`` надорад ва дошта наметавонад: он ҳамеша сатри ХУДИ
+        дархосткунанда аст. ID дар роҳ танҳо як роҳи кӯшиши хондани танзимоти
+        каси дигар мешуд (ҳамон қарори ``PortalBalanceViewSet``-и Phase 9).
+
+        ДИҚҚАТ: ``APIView`` атрибути ``action`` НАДОРАД, бинобар ин луғати
+        ``required_permissions`` ин ҷо кор намекунад — он ҳамеша ба ``"default"``
+        меафтод. Иҷозат тавассути ``get_required_permission`` аз рӯи МЕТОД ҳал
+        мешавад ва методи ношинос коди бесоҳиб мегирад (ҳамон қоидаи «пешфарз
+        рад кун»).
+      summary: Навсозии танзимоти мизи корӣ
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutivePreferenceWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExecutivePreferenceWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExecutivePreferenceWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutivePreference'
+          description: ''
+  /api/v1/executive/saved-views/:
+    get:
+      operationId: executive_saved_views_list
+      description: |-
+        CRUD-и намудҳо бо СОҲИБӢ.
+
+        Хониш: намудҳои ХУДИ корбар + намудҳои ``scope="company"``.
+        Навиштан: ТАНҲО намудҳои худи корбар — намуди умумии каси дигар барои
+        таҳрир 404 медиҳад (сатр дар queryset-и навиштан умуман нест).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - private
+        description: |-
+          * `private` - Private
+          * `company` - Company
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExecutiveSavedViewList'
+          description: ''
+    post:
+      operationId: executive_saved_views_create
+      description: |-
+        CRUD-и намудҳо бо СОҲИБӢ.
+
+        Хониш: намудҳои ХУДИ корбар + намудҳои ``scope="company"``.
+        Навиштан: ТАНҲО намудҳои худи корбар — намуди умумии каси дигар барои
+        таҳрир 404 медиҳад (сатр дар queryset-и навиштан умуман нест).
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutiveSavedViewWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExecutiveSavedViewWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExecutiveSavedViewWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveSavedViewWrite'
+          description: ''
+  /api/v1/executive/saved-views/{id}/:
+    get:
+      operationId: executive_saved_views_retrieve
+      description: |-
+        CRUD-и намудҳо бо СОҲИБӢ.
+
+        Хониш: намудҳои ХУДИ корбар + намудҳои ``scope="company"``.
+        Навиштан: ТАНҲО намудҳои худи корбар — намуди умумии каси дигар барои
+        таҳрир 404 медиҳад (сатр дар queryset-и навиштан умуман нест).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive saved view.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveSavedView'
+          description: ''
+    put:
+      operationId: executive_saved_views_update
+      description: |-
+        Навсозии оддӣ — бо version-и ҳатмӣ ва сатри қулфшуда.
+
+        Version дар дохили ҳамон transaction-е санҷида мешавад, ки навиштанро
+        иҷро мекунад, бинобар ин байни санҷиш ва навиштан race нест: дархости
+        кӯҳна ҳеҷ майдонеро тағйир дода наметавонад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive saved view.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutiveSavedViewWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExecutiveSavedViewWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExecutiveSavedViewWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveSavedViewWrite'
+          description: ''
+    patch:
+      operationId: executive_saved_views_partial_update
+      description: |-
+        CRUD-и намудҳо бо СОҲИБӢ.
+
+        Хониш: намудҳои ХУДИ корбар + намудҳои ``scope="company"``.
+        Навиштан: ТАНҲО намудҳои худи корбар — намуди умумии каси дигар барои
+        таҳрир 404 медиҳад (сатр дар queryset-и навиштан умуман нест).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive saved view.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExecutiveSavedViewWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExecutiveSavedViewWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExecutiveSavedViewWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveSavedViewWrite'
+          description: ''
+    delete:
+      operationId: executive_saved_views_destroy
+      description: |-
+        CRUD-и намудҳо бо СОҲИБӢ.
+
+        Хониш: намудҳои ХУДИ корбар + намудҳои ``scope="company"``.
+        Навиштан: ТАНҲО намудҳои худи корбар — намуди умумии каси дигар барои
+        таҳрир 404 медиҳад (сатр дар queryset-и навиштан умуман нест).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive saved view.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/targets/:
+    get:
+      operationId: executive_targets_list
+      description: |-
+        CRUD-и ҳадафҳои KPI.
+
+        *** ЧАРО ХОНИШ ``executive.view`` АСТ, НА ``manage_targets`` ***
+        Ҳадаф дар ҳар корти мизи корӣ намоён аст (``/executive/kpis/`` онро дар
+        бар мегирад). Агар хониш ҳам ``manage_targets`` мехост, ҳар корбари
+        оддии Марказ ду ҷавоби мухталиф мегирифт: корт бо ҳадаф ва рӯйхати
+        ҳадафҳо бо 403. НАВИШТАН бошад ҳатман ``manage_targets`` мехоҳад.
+      parameters:
+      - in: query
+        name: kpi_code
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedKPITargetList'
+          description: ''
+    post:
+      operationId: executive_targets_create
+      description: |-
+        CRUD-и ҳадафҳои KPI.
+
+        *** ЧАРО ХОНИШ ``executive.view`` АСТ, НА ``manage_targets`` ***
+        Ҳадаф дар ҳар корти мизи корӣ намоён аст (``/executive/kpis/`` онро дар
+        бар мегирад). Агар хониш ҳам ``manage_targets`` мехост, ҳар корбари
+        оддии Марказ ду ҷавоби мухталиф мегирифт: корт бо ҳадаф ва рӯйхати
+        ҳадафҳо бо 403. НАВИШТАН бошад ҳатман ``manage_targets`` мехоҳад.
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KPITargetWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KPITargetWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KPITargetWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPITargetWrite'
+          description: ''
+  /api/v1/executive/targets/{id}/:
+    get:
+      operationId: executive_targets_retrieve
+      description: |-
+        CRUD-и ҳадафҳои KPI.
+
+        *** ЧАРО ХОНИШ ``executive.view`` АСТ, НА ``manage_targets`` ***
+        Ҳадаф дар ҳар корти мизи корӣ намоён аст (``/executive/kpis/`` онро дар
+        бар мегирад). Агар хониш ҳам ``manage_targets`` мехост, ҳар корбари
+        оддии Марказ ду ҷавоби мухталиф мегирифт: корт бо ҳадаф ва рӯйхати
+        ҳадафҳо бо 403. НАВИШТАН бошад ҳатман ``manage_targets`` мехоҳад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive kpi target.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPITarget'
+          description: ''
+    put:
+      operationId: executive_targets_update
+      description: |-
+        Навсозии оддӣ — бо version-и ҳатмӣ ва сатри қулфшуда.
+
+        Version дар дохили ҳамон transaction-е санҷида мешавад, ки навиштанро
+        иҷро мекунад, бинобар ин байни санҷиш ва навиштан race нест: дархости
+        кӯҳна ҳеҷ майдонеро тағйир дода наметавонад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive kpi target.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KPITargetWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KPITargetWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KPITargetWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPITargetWrite'
+          description: ''
+    patch:
+      operationId: executive_targets_partial_update
+      description: |-
+        CRUD-и ҳадафҳои KPI.
+
+        *** ЧАРО ХОНИШ ``executive.view`` АСТ, НА ``manage_targets`` ***
+        Ҳадаф дар ҳар корти мизи корӣ намоён аст (``/executive/kpis/`` онро дар
+        бар мегирад). Агар хониш ҳам ``manage_targets`` мехост, ҳар корбари
+        оддии Марказ ду ҷавоби мухталиф мегирифт: корт бо ҳадаф ва рӯйхати
+        ҳадафҳо бо 403. НАВИШТАН бошад ҳатман ``manage_targets`` мехоҳад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive kpi target.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedKPITargetWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedKPITargetWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedKPITargetWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPITargetWrite'
+          description: ''
+    delete:
+      operationId: executive_targets_destroy
+      description: |-
+        CRUD-и ҳадафҳои KPI.
+
+        *** ЧАРО ХОНИШ ``executive.view`` АСТ, НА ``manage_targets`` ***
+        Ҳадаф дар ҳар корти мизи корӣ намоён аст (``/executive/kpis/`` онро дар
+        бар мегирад). Агар хониш ҳам ``manage_targets`` мехост, ҳар корбари
+        оддии Марказ ду ҷавоби мухталиф мегирифт: корт бо ҳадаф ва рӯйхати
+        ҳадафҳо бо 403. НАВИШТАН бошад ҳатман ``manage_targets`` мехоҳад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this executive kpi target.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/files/:
     get:
       operationId: files_list
@@ -69320,6 +69894,311 @@ components:
       - expected_version
       - filename
       - size
+    ExecutiveDateRangeEnum:
+      enum:
+      - last_7_days
+      - last_30_days
+      - last_90_days
+      - month_to_date
+      - quarter_to_date
+      - year_to_date
+      - custom
+      type: string
+      description: |-
+        * `last_7_days` - Last 7 days
+        * `last_30_days` - Last 30 days
+        * `last_90_days` - Last 90 days
+        * `month_to_date` - Month to date
+        * `quarter_to_date` - Quarter to date
+        * `year_to_date` - Year to date
+        * `custom` - Custom
+    ExecutiveKPI:
+      type: object
+      description: |-
+        Як сатри реестри KPI + ҳадафи ҷории он.
+
+        ``value`` ва ``status`` дар ин мавҷ ҚАСДАН НЕСТАНД: ҳисоби қимат ба мавҷи
+        оянда тааллуқ дорад ва майдони «ҳамеша null» дар қарордоди оммавӣ бадтар
+        аз набудани майдон аст — мизоҷ онро ҳамчун «сифр» мехонад.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name_key:
+          type: string
+          readOnly: true
+        domain:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          readOnly: true
+        source_domain:
+          type: string
+          readOnly: true
+        description_key:
+          type: string
+          readOnly: true
+        accepts_target:
+          type: boolean
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveKPITargetInline'
+          readOnly: true
+          nullable: true
+      required:
+      - accepts_target
+      - code
+      - description_key
+      - direction
+      - domain
+      - name_key
+      - source_domain
+      - target
+      - unit
+    ExecutiveKPIDetail:
+      type: object
+      description: |-
+        Таърифи як KPI. Ҳозир айнан ҳамон майдонҳо, вале компоненти ҶУДО —
+        то мавҷи оянда ба detail майдон илова кунад ва рӯйхатро вайрон накунад.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name_key:
+          type: string
+          readOnly: true
+        domain:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          readOnly: true
+        source_domain:
+          type: string
+          readOnly: true
+        description_key:
+          type: string
+          readOnly: true
+        accepts_target:
+          type: boolean
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveKPITargetInline'
+          readOnly: true
+          nullable: true
+      required:
+      - accepts_target
+      - code
+      - description_key
+      - direction
+      - domain
+      - name_key
+      - source_domain
+      - target
+      - unit
+    ExecutiveKPITargetInline:
+      type: object
+      description: Ҳадафи амалкунанда дар дохили сатри KPI.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        target_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        warning_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        critical_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+          readOnly: true
+        effective_to:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - critical_threshold
+      - effective_from
+      - effective_to
+      - id
+      - project
+      - target_value
+      - warning_threshold
+    ExecutivePreference:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        card_order: {}
+        hidden_widgets: {}
+        default_project:
+          type: string
+          format: uuid
+          nullable: true
+        default_portfolio:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        date_range_code:
+          $ref: '#/components/schemas/ExecutiveDateRangeEnum'
+        compact:
+          type: boolean
+        row_version:
+          type: integer
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - default_portfolio
+      - id
+      - row_version
+      - updated_at
+    ExecutivePreferenceWriteRequest:
+      type: object
+      properties:
+        card_order: {}
+        hidden_widgets: {}
+        default_project:
+          type: string
+          format: uuid
+          nullable: true
+        date_range_code:
+          $ref: '#/components/schemas/ExecutiveDateRangeEnum'
+        compact:
+          type: boolean
+    ExecutiveSavedView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/ExecutiveSavedViewScopeEnum'
+          readOnly: true
+        filters:
+          readOnly: true
+        route:
+          type: string
+          readOnly: true
+        is_owner:
+          type: boolean
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - filters
+      - id
+      - is_owner
+      - name
+      - route
+      - row_version
+      - scope
+      - slug
+      - updated_at
+    ExecutiveSavedViewScopeEnum:
+      enum:
+      - private
+      - company
+      type: string
+      description: |-
+        * `private` - Private
+        * `company` - Company
+    ExecutiveSavedViewWrite:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        scope:
+          $ref: '#/components/schemas/ExecutiveSavedViewScopeEnum'
+        filters: {}
+        route:
+          type: string
+          maxLength: 255
+      required:
+      - name
+      - slug
+    ExecutiveSavedViewWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        scope:
+          $ref: '#/components/schemas/ExecutiveSavedViewScopeEnum'
+        filters: {}
+        route:
+          type: string
+          maxLength: 255
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - name
+      - slug
     ExpectedVersionRequest:
       type: object
       properties:
@@ -73237,6 +74116,157 @@ components:
         * `harness` - Harness
         * `eye_protection` - Eye protection
         * `hearing_protection` - Hearing protection
+    KPITarget:
+      type: object
+      description: Хониши ҳадаф.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kpi_code:
+          type: string
+          maxLength: 64
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        portfolio:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        target_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        warning_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        critical_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - effective_from
+      - id
+      - kpi_code
+      - portfolio
+      - row_version
+      - updated_at
+    KPITargetWrite:
+      type: object
+      description: |-
+        Сохтан/таҳрири ҳадаф.
+
+        ``portfolio`` дар рӯйхат НЕСТ: он сутуни резервии мавҷи оянда аст ва ҳеҷ
+        endpoint-и ин мавҷ ба он наменависад (ниг. ``models_foundation``).
+      properties:
+        kpi_code:
+          type: string
+          maxLength: 64
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        target_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        warning_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        critical_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+      required:
+      - effective_from
+      - kpi_code
+    KPITargetWriteRequest:
+      type: object
+      description: |-
+        Сохтан/таҳрири ҳадаф.
+
+        ``portfolio`` дар рӯйхат НЕСТ: он сутуни резервии мавҷи оянда аст ва ҳеҷ
+        endpoint-и ин мавҷ ба он наменависад (ниг. ``models_foundation``).
+      properties:
+        kpi_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        target_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        warning_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        critical_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - effective_from
+      - kpi_code
     LandingFeaturedOption:
       type: object
       properties:
@@ -79500,6 +80530,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EstimateSection'
+    PaginatedExecutiveSavedViewList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutiveSavedView'
     PaginatedFileObjectList:
       type: object
       required:
@@ -79822,6 +80875,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InstallmentScheduleItem'
+    PaginatedKPITargetList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/KPITarget'
     PaginatedLandingFeaturedOptionsList:
       type: object
       required:
@@ -84407,6 +85483,27 @@ components:
           type: string
           format: uuid
           nullable: true
+    PatchedExecutiveSavedViewWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        scope:
+          $ref: '#/components/schemas/ExecutiveSavedViewScopeEnum'
+        filters: {}
+        route:
+          type: string
+          maxLength: 255
+        expected_version:
+          type: integer
+          writeOnly: true
     PatchedFinanceSettingsRequest:
       type: object
       description: Танзимоти молиявии ширкат — singleton; ``company`` танҳо хонданист.
@@ -84539,6 +85636,49 @@ components:
           type: string
           format: date-time
           nullable: true
+    PatchedKPITargetWriteRequest:
+      type: object
+      description: |-
+        Сохтан/таҳрири ҳадаф.
+
+        ``portfolio`` дар рӯйхат НЕСТ: он сутуни резервии мавҷи оянда аст ва ҳеҷ
+        endpoint-и ин мавҷ ба он наменависад (ниг. ``models_foundation``).
+      properties:
+        kpi_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        target_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        warning_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        critical_threshold:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+        expected_version:
+          type: integer
+          writeOnly: true
     PatchedLandingPageWriteRequest:
       type: object
       properties:

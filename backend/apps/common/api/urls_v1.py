@@ -40,4 +40,8 @@ urlpatterns = [
     #   * `customers/` — мизи кории КОРМАНД (иҷозатҳои `customers.*`).
     path("portal/", include("apps.portal.urls")),
     path("customers/", include("apps.portal.urls_staff")),
+    # Phase 10 — Маркази назорати роҳбарият. Ҳамон қарордоди Phase 5–9:
+    # префикс ин ҷо, реестри router дар `apps/executive/urls.py`-и оркестратор
+    # (роҳҳои СОБИТ дар он ПЕШ аз router меистанд).
+    path("executive/", include("apps.executive.urls")),
 ]

@@ -41,6 +41,10 @@ import { workforceMessages } from "./workforce";
 // `customerPortal.` доранд ва parity-и худӣ доранд
 // (`customerPortal/__tests__/parity.test.ts`).
 import { customerPortalMessages } from "./customerPortal";
+// Луғати Маркази идораи роҳбарӣ (Phase 10) — ҳамон нақшаи васл. Калидҳояш
+// префикси `executive.` доранд ва parity-и худӣ доранд
+// (`executive/__tests__/parity.test.ts`).
+import { executiveMessages } from "./executive";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -1487,6 +1491,7 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["finance", financeMessages],
   ["workforce", workforceMessages],
   ["customerPortal", customerPortalMessages],
+  ["executive", executiveMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

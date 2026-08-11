@@ -1,0 +1,271 @@
+// Доимиҳои МАРКАЗИ ИДОРАИ РОҲБАРӢ (Phase 10) — иҷозатҳо, роҳҳо,
+// namespace-ҳои нишонаҳо, пешфарзи филтрҳо ва ёварони ФОРМАТ.
+//
+// Ин файл ҲЕҶ дархост намефиристад ва ҳеҷ компонент намесозад — танҳо
+// қиматҳои собит ва функсияҳои СОФ, то ҳам саҳифа ва ҳам тест онро бе дарахти
+// React ворид кунанд (ҳамон нақшаи `features/customers/shared/constants.ts`).
+//
+// *** ҲИСОБ ДАР КЛИЕНТ МАМНӮЪ (§31) ***
+// Ҳар рақами роҳбарӣ — маблағ, фоиз, фарқ, тамоюл — аз СЕРВЕР меояд. Ёварони
+// поён танҳо ФОРМАТ мекунанд: ҳеҷ ҷамъ, ҳеҷ тақсим, ҳеҷ табдили `Decimal` ба
+// `number` барои намоиш.
+
+import { formatDate, formatDecimal, formatMoney, type Locale } from "@buildhub/i18n";
+
+// =============================================================================
+// 1. Иҷозатҳо
+// =============================================================================
+//
+// Гейти UI қарори ниҳоӣ НЕСТ — сервер ҳамонро аз нав месанҷад. Ин рӯйхат
+// сарҳади НАМОИШ аст: бе `viewFinancial` корбар корти пулро умуман намебинад,
+// то ба тугмаи корнакарда назанад.
+
+export const EXECUTIVE_PERMISSIONS = {
+  /** Дари вуруд ба модул: бе он ягон саҳифаи `/executive/*` кушода намешавад. */
+  view: "executive.view",
+  viewCompany: "executive.view_company",
+  viewPortfolio: "executive.view_portfolio",
+  viewSales: "executive.view_sales",
+  viewFinancial: "executive.view_financial",
+  viewOperations: "executive.view_operations",
+  viewWorkforce: "executive.view_workforce",
+  viewCustomers: "executive.view_customers",
+  /** Тафсилоти ҳассос: маблағи аҳди мушаххас, музди меҳнат, ҳошияи лоиҳа. */
+  viewSensitive: "executive.view_sensitive",
+  manageTargets: "executive.manage_targets",
+  managePortfolio: "executive.manage_portfolio",
+  manageRisks: "executive.manage_risks",
+  manageAlerts: "executive.manage_alerts",
+  export: "executive.export",
+} as const;
+
+export type ExecutivePermission =
+  (typeof EXECUTIVE_PERMISSIONS)[keyof typeof EXECUTIVE_PERMISSIONS];
+
+// =============================================================================
+// 2. Роҳҳо (§88) — ҳар истиноди UI аз ҳамин ҷо меояд
+// =============================================================================
+//
+// Ҳеҷ саҳифа сатри роҳро дастӣ намесозад: тағйири суроға дар ЯК ҷо мешавад ва
+// drill-down-и `KPICard.href` ҳамеша ба ҳамон бахши иҷозатдодашуда меравад.
+
+export const executiveRoutes = {
+  home: "/executive",
+  overview: "/executive",
+  company: "/executive/company",
+
+  portfolio: "/executive/portfolio",
+  portfolioProject: (id: string): string => `/executive/portfolio/${id}`,
+
+  sales: "/executive/sales",
+  financial: "/executive/financial",
+  operations: "/executive/operations",
+  workforce: "/executive/workforce",
+  customers: "/executive/customers",
+
+  risks: "/executive/risks",
+  risk: (id: string): string => `/executive/risks/${id}`,
+
+  alerts: "/executive/alerts",
+  alert: (id: string): string => `/executive/alerts/${id}`,
+
+  targets: "/executive/targets",
+  reports: "/executive/reports",
+} as const;
+
+/** Бахши модул -> иҷозати ХОНИШи он (барои гейти навигатсия). */
+export const EXECUTIVE_SECTION_PERMISSIONS: Readonly<Record<string, ExecutivePermission>> = {
+  company: EXECUTIVE_PERMISSIONS.viewCompany,
+  portfolio: EXECUTIVE_PERMISSIONS.viewPortfolio,
+  sales: EXECUTIVE_PERMISSIONS.viewSales,
+  financial: EXECUTIVE_PERMISSIONS.viewFinancial,
+  operations: EXECUTIVE_PERMISSIONS.viewOperations,
+  workforce: EXECUTIVE_PERMISSIONS.viewWorkforce,
+  customers: EXECUTIVE_PERMISSIONS.viewCustomers,
+  risks: EXECUTIVE_PERMISSIONS.view,
+  alerts: EXECUTIVE_PERMISSIONS.view,
+  targets: EXECUTIVE_PERMISSIONS.view,
+  reports: EXECUTIVE_PERMISSIONS.export,
+};
+
+// =============================================================================
+// 3. Namespace-ҳои нишонаҳо (§127)
+// =============================================================================
+//
+// Ҳеҷ коди хом дар UI: ҳар enum namespace-и ХУДРО дар `@buildhub/i18n`
+// (`executive.*`) дорад. `labels.ts`-и маҳаллӣ ҚАСДАН нест — он kludge-и
+// муваққатии Phase 9 буд.
+
+export const EXECUTIVE_NAMESPACES = {
+  period: "executive.period",
+  targetStatus: "executive.targetStatus",
+  healthStatus: "executive.healthStatus",
+  healthMetric: "executive.healthMetric",
+  riskCategory: "executive.riskCategory",
+  riskStatus: "executive.riskStatus",
+  riskLevel: "executive.riskLevel",
+  riskLikelihood: "executive.riskLikelihood",
+  riskImpact: "executive.riskImpact",
+  alertCategory: "executive.alertCategory",
+  alertSeverity: "executive.alertSeverity",
+  alertStatus: "executive.alertStatus",
+} as const;
+
+// =============================================================================
+// 4. Пешфарзи филтрҳо
+// =============================================================================
+//
+// ҚОИДА: ҳар филтр пешфарзи ХОЛӢ (`""`) дорад, то `useQueryState` онро аз URL
+// ҳазф кунад ва `?status=` (холӣ) ба сервер наравад. Истиснои ягона `period`
+// аст: экрани роҳбар бе давра маъно надорад ва пешфарзи он `month`-и ошкоро
+// мебошад — вагарна сервер давраи «пешфарзи худ»-ро интихоб мекард ва ду
+// корбар ду рақами гуногунро як хел мефаҳмиданд.
+
+/** Филтри УМУМИИ ҳар экрани ҷамъбастӣ (dashboard, company, sales …). */
+export const EXECUTIVE_FILTER_DEFAULTS = {
+  period: "month",
+  date_from: "",
+  date_to: "",
+  project: "",
+  branch: "",
+};
+// Номи `ExecutiveFilterValues` ҚАСДАН гирифта нашуд: он дар `hooks.ts` ба
+// шакли `Record<string, QueryStateValue>` (қарордоди generic-и рӯйхат)
+// зиндагӣ мекунад ва barrel ҳарду номро содир мекунад.
+export type ExecutiveOverviewFilterValues = typeof EXECUTIVE_FILTER_DEFAULTS;
+
+/** Портфели лоиҳаҳо. */
+export const PORTFOLIO_FILTER_DEFAULTS = {
+  search: "",
+  health_status: "",
+  project_status: "",
+  branch: "",
+};
+export type PortfolioFilterValues = typeof PORTFOLIO_FILTER_DEFAULTS;
+
+/** Феҳристи хавфҳо. */
+export const RISK_FILTER_DEFAULTS = {
+  search: "",
+  category: "",
+  status: "",
+  level: "",
+  likelihood: "",
+  impact: "",
+  project: "",
+  owner: "",
+};
+export type RiskFilterValues = typeof RISK_FILTER_DEFAULTS;
+
+/** Огоҳиномаҳо. */
+export const ALERT_FILTER_DEFAULTS = {
+  search: "",
+  category: "",
+  severity: "",
+  status: "",
+  project: "",
+};
+export type AlertFilterValues = typeof ALERT_FILTER_DEFAULTS;
+
+/** Ҳадафҳо. */
+export const TARGET_FILTER_DEFAULTS = {
+  search: "",
+  metric: "",
+  period: "",
+  status: "",
+};
+export type TargetFilterValues = typeof TARGET_FILTER_DEFAULTS;
+
+/**
+ * Филтрҳои холиро аз дархост мепартояд ва сатрҳои ададро табдил медиҳад.
+ *
+ * `page`/`page_size` бо `number` мераванд, вагарна DRF сатри «1»-ро мегирифт —
+ * ҳамон ёвари `customers/shared/constants.ts`.
+ */
+export function toQuery(
+  // `object`, на `Record<string, unknown>`: `TFilters & {page…}`-и generic
+  // index signature надорад ва ба `Record` мувофиқ намешавад.
+  params: object,
+  numberKeys: readonly string[] = ["page", "page_size"]
+): Record<string, string | number | boolean> {
+  const result: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    if (numberKeys.includes(key)) {
+      const parsed = typeof value === "number" ? value : Number.parseInt(String(value), 10);
+      if (Number.isFinite(parsed)) result[key] = parsed;
+      continue;
+    }
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+// =============================================================================
+// 5. Ёварони ФОРМАТ (ҳисоб НЕ — танҳо намоиш)
+// =============================================================================
+
+/** Матни холии ягона — дар ҳама ҷадвалҳо ва кортҳо айнан ҳамин аломат. */
+export const EMPTY_TEXT = "—";
+
+/** Шумораи бутуни сервер (`count`, `open_risks` ва ғ.). */
+export function countText(
+  locale: Locale,
+  value: number | null | undefined,
+  fallback: string = EMPTY_TEXT
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return fallback;
+  return formatDecimal(locale, String(Math.trunc(value)), 0);
+}
+
+/**
+ * Қимати `DecimalString`-и сервер.
+ *
+ * Сатр ҳеҷ гоҳ ба `number` табдил намеёбад — `formatDecimal` бо BigInt кор
+ * мекунад ва дақиқии маблағҳои калон гум намешавад.
+ */
+export function decimalText(
+  locale: Locale,
+  value: string | null | undefined,
+  digits = 2,
+  fallback: string = EMPTY_TEXT
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  return formatDecimal(locale, value, digits);
+}
+
+/** Маблағ бо асъор — асъор ҳамеша аз худи сатри сервер меояд. */
+export function moneyText(
+  locale: Locale,
+  value: string | null | undefined,
+  currency: string,
+  fallback: string = EMPTY_TEXT
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  return formatMoney(locale, value, currency);
+}
+
+/**
+ * Фоизи сервер. Сервер АЛЛАКАЙ фоизро медиҳад (масалан `"12.50"` = 12,5%) —
+ * UI онро аз таносуб ҳисоб намекунад.
+ */
+export function percentText(
+  locale: Locale,
+  value: string | null | undefined,
+  digits = 1,
+  fallback: string = EMPTY_TEXT
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  return `${formatDecimal(locale, value, digits)}%`;
+}
+
+/** Сана барои намоиш; қимати холӣ -> fallback. */
+export function dateText(
+  locale: Locale,
+  value: string | null | undefined,
+  fallback: string = EMPTY_TEXT
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  return formatDate(locale, value);
+}

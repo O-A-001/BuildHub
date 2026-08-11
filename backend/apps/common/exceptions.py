@@ -1382,3 +1382,112 @@ class CustomerRequestRateLimited(AppError):
     code = ErrorCode.CUSTOMER_REQUEST_RATE_LIMITED
     http_status = 429
     default_message = "Шумо аз ҳадди дархостҳо гузаштед — каме баъдтар кӯшиш кунед."
+
+
+# =============================================================================
+# Phase 10: executive control center
+# =============================================================================
+# Ҳар коди §109 синфи худро дорад, то ҳеҷ сервис ``AppError``-и хом насозад —
+# коди хом на статуси дуруст мегирад ва на дар реестр намоён мешавад.
+
+
+class ExecutiveAccessDenied(AppError):
+    code = ErrorCode.EXECUTIVE_ACCESS_DENIED
+    http_status = 403
+    default_message = "Маркази назорати роҳбарият барои шумо дастрас нест."
+
+
+class ExecutiveProjectNotFound(AppError):
+    code = ErrorCode.EXECUTIVE_PROJECT_NOT_FOUND
+    http_status = 404
+    default_message = "Лоиҳа ёфт нашуд."
+
+
+class ExecutivePortfolioNotFound(AppError):
+    code = ErrorCode.EXECUTIVE_PORTFOLIO_NOT_FOUND
+    http_status = 404
+    default_message = "Портфели лоиҳаҳо ёфт нашуд."
+
+
+class KPINotFound(AppError):
+    code = ErrorCode.KPI_NOT_FOUND
+    http_status = 404
+    default_message = "Чунин KPI дар реестр вуҷуд надорад."
+
+
+class KPITargetInvalid(AppError):
+    code = ErrorCode.KPI_TARGET_INVALID
+    http_status = 422
+    default_message = "Ҳадафи KPI нодуруст аст."
+
+
+class PortfolioMembershipInvalid(AppError):
+    code = ErrorCode.PORTFOLIO_MEMBERSHIP_INVALID
+    http_status = 422
+    default_message = "Таркиби портфел нодуруст аст."
+
+
+class RiskNotFound(AppError):
+    code = ErrorCode.RISK_NOT_FOUND
+    http_status = 404
+    default_message = "Сатри хатар ёфт нашуд."
+
+
+class RiskTransitionInvalid(AppError):
+    code = ErrorCode.RISK_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати хатар иҷозат дода намешавад."
+
+
+class RiskAssessmentInvalid(AppError):
+    code = ErrorCode.RISK_ASSESSMENT_INVALID
+    http_status = 422
+    default_message = "Баҳогузории хатар нодуруст аст."
+
+
+class AlertNotFound(AppError):
+    code = ErrorCode.ALERT_NOT_FOUND
+    http_status = 404
+    default_message = "Огоҳӣ ёфт нашуд."
+
+
+class AlertTransitionInvalid(AppError):
+    code = ErrorCode.ALERT_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати огоҳӣ иҷозат дода намешавад."
+
+
+class AlertAlreadyResolved(AppError):
+    code = ErrorCode.ALERT_ALREADY_RESOLVED
+    http_status = 409
+    default_message = "Огоҳӣ аллакай ҳал шудааст."
+
+
+class ExecutiveDateRangeInvalid(AppError):
+    code = ErrorCode.EXECUTIVE_DATE_RANGE_INVALID
+    http_status = 422
+    default_message = "Давраи дархостшуда нодуруст аст."
+
+
+class ExecutiveWrongTenant(AppError):
+    code = ErrorCode.EXECUTIVE_WRONG_TENANT
+    http_status = 403
+    default_message = "Объект ба ширкати дигар тааллуқ дорад."
+
+
+class ExecutiveStaleVersion(AppError):
+    code = ErrorCode.EXECUTIVE_STALE_VERSION
+    http_status = 409
+    default_message = "Версияи сатр кӯҳна аст — маълумотро аз нав хонед."
+
+
+class ExecutiveSnapshotNotFound(AppError):
+    code = ErrorCode.EXECUTIVE_SNAPSHOT_NOT_FOUND
+    http_status = 404
+    default_message = "Снапшоти ҳисоботӣ ёфт нашуд."
+
+
+class ExecutiveSavedViewNotFound(AppError):
+    code = ErrorCode.EXECUTIVE_SAVED_VIEW_NOT_FOUND
+    http_status = 404
+    default_message = "Намуди нигоҳдошташуда ёфт нашуд."

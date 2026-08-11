@@ -75,6 +75,7 @@ LOCAL_APPS = [
     "apps.finance",
     "apps.workforce",
     "apps.portal",
+    "apps.executive",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -774,6 +775,20 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 10: Маркази назорати роҳбарият ----------------------------
+        # ``scope`` дар система аллакай СЕ set дошт (``CRMAnalyticsScopeEnum``,
+        # ``ConstructionWbsTemplateScopeEnum``, ``QualificationRequirementScopeEnum``)
+        # ва ҳар се ошкоро пин шудаанд. Set-и ЧОРУМ (намуди нигоҳдошташуда)
+        # бе ин сатр номи hash-дори ``Scope2d2Enum`` мегирифт — яъне
+        # компоненти оммавӣ ба хэши маҷмӯи choice баста мешуд ва ҳар мавҷи нав
+        # онро ҷойиваз мекард (дарси ``RoleEnum``).
+        # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — literal танҳо
+        # вақте кор мекунад, ки label == value.
+        "ExecutiveSavedViewScopeEnum": "apps.executive.models_foundation.SavedViewScope",
+        # ``date_range_code`` ҳозир бархӯрд надорад, вале ошкоро пин мешавад:
+        # ҳамин ки домени оянда set-и дуюми давра орад, номи компоненти
+        # оммавии мо ба hash иваз мешуд (ҳамон қарори Phase 9.6–9.7).
+        "ExecutiveDateRangeEnum": "apps.executive.models_foundation.ExecutiveDateRange",
         # --- Phase 9: портали муштарӣ ---------------------------------------
         # Панҷ бархӯрди нав: ``status``/``to_status``/``role``/``channel`` дар
         # портал set-ҳои худро доранд ва бо доменҳои пешин ҳамном мешаванд.

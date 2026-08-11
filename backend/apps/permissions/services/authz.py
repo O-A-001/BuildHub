@@ -9,6 +9,10 @@ Design (02-product/permissions-matrix.md, 08-security/authorization-security.md)
 
 from __future__ import annotations
 
+from typing import Any
+
+from django.db.models import Q
+
 from apps.common import exceptions as err
 from apps.permissions.constants import (
     CUSTOMER_ROLE_CODE,
@@ -16,6 +20,13 @@ from apps.permissions.constants import (
     OWNER_ROLE_CODE,
 )
 from apps.permissions.models import MembershipRole, MembershipScope, RolePermission
+
+#: 【Phase 10】Кодҳои дарвозаи Маркази назорати роҳбарият. Онҳо ин ҷо (на дар
+#: худи app-и ``executive``) эълон мешаванд, зеро ``accessible_project_ids``
+#: ҷузъи ЯГОНА эвалюатори scope аст ва app-и домен ҳеҷ гоҳ scope-и худро
+#: наменависад.
+EXECUTIVE_VIEW = "executive.view"
+EXECUTIVE_VIEW_COMPANY = "executive.view_company"
 
 
 def _active_role_codes(membership) -> set[str]:
@@ -175,6 +186,87 @@ def can_assign_role(actor_membership, role, *, target_membership=None) -> bool:
         RolePermission.objects.filter(role=role).values_list("permission__code", flat=True)
     )
     return granted.issubset(set(permission_codes(actor_membership)))
+
+
+# =============================================================================
+# 【Phase 10】Scope-и ЛОИҲА барои Маркази назорати роҳбарият
+# =============================================================================
+# *** ЧАРО ``MembershipScope.ScopeType.PROJECT`` ИСТИФОДА НАМЕШАВАД ***
+#
+# Ин навъ дар модел вуҷуд дорад, вале дар ТАМОМИ система ҳеҷ ҷо татбиқ
+# нашудааст: ``resource_type``/``resource_id`` ғайр аз миграцияҳо дар ҳеҷ
+# файл хонда намешаванд ва ҳеҷ раванди корӣ чунин сатр намесозад. Такя ба он
+# scope-и «ҳамеша холӣ» медод, яъне дарвозаи хомӯшона кушода.
+#
+# ``Project`` низ на майдони ``manager`` дорад ва на ``branch``. Ягона
+# ҷадвале, ки воқеан мегӯяд «ин корбар ба ин лоиҳа тааллуқ дорад»,
+# ``construction.ConstructionRoleAssignment`` аст — маҳз ҳамон ҷадвале, ки
+# мудири лоиҳа/прораб/муҳандис аз он ҷо таъин мешаванд. Аз ин рӯ манбаи
+# ҳақиқати scope ҳамон аст.
+#
+# Намунаи тарзи фикр — ``apps/crm/analytics_crm.py::resolve_scope``.
+
+
+def accessible_project_ids(membership) -> tuple[Any, ...] | None:
+    """Лоиҳаҳое, ки ин узвият дар Маркази назорат дида метавонад.
+
+    ``None`` = БЕ маҳдудият (тамоми ширкат). ``tuple`` = МАҲЗ ҳамин лоиҳаҳо.
+
+    *** ``None`` ВА ``()`` ДУ ЧИЗИ ГУНОГУНАНД ***
+    ``()`` маънои «ҳеҷ лоиҳа» дорад ва бояд ба ҷамъбандии СИФР оварад, на ба
+    «филтр нест → ҳама сатр». Маҳз ин фарқият хатари асосии ҳар қабати scope
+    аст: як ``if not project_ids:``-и бепарво тамоми ширкатро ба корбари бе
+    ягон лоиҳа мекушояд. Барои ҳамин ин ҷо ``None``-и ошкор бармегардад ва
+    ``project_scope_q`` танҳо ``None``-ро ҳамчун «бе филтр» мефаҳмад.
+
+    Зинанизом:
+
+    1. узвияти ғайрифаъол (ё ``None``) → ``()`` — ҳеҷ чиз;
+    2. ``executive.view_company`` → ``None`` — тамоми ширкат (``owner`` низ
+       ба ин зина меафтад, зеро ӯ ҳамаи кодҳоро дорад);
+    3. бе ``executive.view`` → ``PermissionDenied`` — вай умуман ба Марказ
+       роҳ надорад ва набояд «рӯйхати холӣ» гирад, вагарна UI-и роҳбариятро
+       мекушояд ва танҳо холӣ мебинад;
+    4. вагарна → лоиҳаҳои таъинот аз ``ConstructionRoleAssignment``.
+    """
+    if membership is None or not membership.is_active:
+        return ()
+    if has_permission(membership, EXECUTIVE_VIEW_COMPANY):
+        return None
+    if not has_permission(membership, EXECUTIVE_VIEW):
+        raise err.PermissionDenied(
+            details={
+                "required_permission": EXECUTIVE_VIEW,
+                "required_any_of": [EXECUTIVE_VIEW, EXECUTIVE_VIEW_COMPANY],
+            }
+        )
+    # Import-и лозим дар дохили функсия: ``apps.permissions`` пойгоҳи
+    # ҳамаи app-ҳост ва import-и сатҳи модул ба ``apps.construction`` даври
+    # import месохт.
+    from apps.construction.models import ConstructionRoleAssignment
+
+    rows = (
+        ConstructionRoleAssignment.objects.for_company(membership.company)
+        .filter(user=membership.user, project__deleted_at__isnull=True)
+        .values_list("project_id", flat=True)
+    )
+    # ``sorted(..., key=str)``: дар SQLite ``values_list`` метавонад сатр
+    # диҳад, дар Postgres ``UUID`` — тартиб бояд дар ҳар ду база як хел бошад.
+    return tuple(sorted(set(rows), key=str))
+
+
+def project_scope_q(project_ids: tuple[Any, ...] | None, field: str = "project_id") -> Q:
+    """``Q``-и филтри лоиҳа аз натиҷаи ``accessible_project_ids``.
+
+    ``None`` → ``Q()`` (бе филтр, тамоми ширкат).
+    ``()`` → ``Q(<field>__in=[])`` — сифр сатр. Ин ҚАСДАН ``Q()``-и холӣ НЕСТ.
+
+    ``field`` барои ҷадвалҳое, ки лоиҳа дар масофаи дигар аст (масалан
+    ``project__id`` ё ``unit__building__project_id``).
+    """
+    if project_ids is None:
+        return Q()
+    return Q(**{f"{field}__in": list(project_ids)})
 
 
 def can_invite_with_role(actor_membership, role) -> bool:

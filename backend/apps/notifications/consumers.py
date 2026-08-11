@@ -87,6 +87,15 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # ширкат намеравад.
         await self.send_json({"type": "portal", "data": event["payload"]})
 
+    async def executive_event(self, event):
+        # Phase 10: огоҳӣ/хатари роҳбарият ва тағйири «саломатии лоиҳа». Ҳамон
+        # канали `company.<id>` бо ҳамон изолятсияи tenant. Payload дар
+        # `apps/executive/events.py` бо рӯйхати САФЕДи ТАНГТАРИН филтр мешавад:
+        # WebSocket иҷозати `executive.view_financial`-ро санҷида наметавонад,
+        # бинобар ин на маблағ, на қимати KPI ва на матни озод ҳеҷ гоҳ ба
+        # гурӯҳи ширкат намеравад — рӯйдод сигнали «аз нав хон» аст.
+        await self.send_json({"type": "executive", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership
