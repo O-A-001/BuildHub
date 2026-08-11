@@ -1,0 +1,345 @@
+"use client";
+
+// Диалоги модалии ягона + диалоги ихтилофи версия (409 `stale_version` /
+// `customer_stale_version`).
+//
+// Ҳамон механизми Phase 5–8: `<dialog>` бо фолбэки бе `showModal()` (jsdom),
+// доми фокус, Esc, баргардонидани фокус ва манъи пӯшидан ҳангоми `pending`.
+
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { useCustomersText } from "./labels";
+import { customersRequestId, isStaleVersionError } from "./errors";
+import { customersColors, srOnly, useCustomersSharedStyles } from "./styles";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+export interface CustomersDialogProps {
+  open: boolean;
+  title: string;
+  message?: string;
+  children?: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Амали бебозгашт: тугма сурх мешавад ва огоҳии ошкоро пайдо мешавад. */
+  danger?: boolean;
+  /** Дархост дар ҳоли иҷро — ҳама тугмаҳо баста мешаванд. */
+  pending?: boolean;
+  /** Паёми хатои АЛЛАКАЙ маҳаллисозишуда. */
+  error?: string | null;
+  confirmDisabled?: boolean;
+  dismissible?: boolean;
+  onConfirm?: (() => void) | undefined;
+  onCancel: () => void;
+  style?: CSSProperties;
+}
+
+export function CustomersDialog({
+  open,
+  title,
+  message,
+  children,
+  confirmLabel,
+  cancelLabel,
+  danger = false,
+  pending = false,
+  error = null,
+  confirmDisabled = false,
+  dismissible = true,
+  onConfirm,
+  onCancel,
+  style,
+}: CustomersDialogProps) {
+  const { ct } = useCustomersText();
+  useCustomersSharedStyles();
+
+  const generatedId = useId();
+  const titleId = `customers-dialog-title-${generatedId}`;
+  const messageId = `customers-dialog-message-${generatedId}`;
+
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const [nativeModal, setNativeModal] = useState(true);
+
+  const requestClose = useCallback(() => {
+    if (pending || !dismissible) return;
+    onCancel();
+  }, [pending, dismissible, onCancel]);
+
+  useEffect(() => {
+    const element = dialogRef.current;
+    if (!open || element === null) return;
+
+    const previouslyFocused = document.activeElement;
+    const canShowModal = typeof element.showModal === "function";
+    setNativeModal(canShowModal);
+
+    if (canShowModal) {
+      if (!element.hasAttribute("open")) element.showModal();
+    } else if (!element.hasAttribute("open")) {
+      element.setAttribute("open", "");
+    }
+
+    const firstField = bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? null;
+    (firstField ?? cancelRef.current)?.focus();
+
+    return () => {
+      if (typeof element.close === "function" && element.hasAttribute("open")) element.close();
+      else element.removeAttribute("open");
+      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      requestClose();
+      return;
+    }
+    if (event.key !== "Tab") return;
+
+    const root = dialogRef.current;
+    if (root === null) return;
+    const nodes = [...root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
+    if (nodes.length === 0) return;
+
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (first === undefined || last === undefined) return;
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.target === dialogRef.current) requestClose();
+  };
+
+  const onNativeCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault();
+    requestClose();
+  };
+
+  const dialog = (
+    <dialog
+      ref={dialogRef}
+      className="bhc-dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={message ? messageId : undefined}
+      onKeyDown={onKeyDown}
+      onClick={onBackdropClick}
+      onCancel={onNativeCancel}
+      style={{
+        position: "fixed",
+        inset: 0,
+        margin: "auto",
+        zIndex: 50,
+        width: "calc(100% - 32px)",
+        maxWidth: 560,
+        maxHeight: "85vh",
+        overflowY: "auto",
+        border: `1px solid ${customersColors.border}`,
+        borderRadius: 12,
+        padding: 20,
+        background: customersColors.surface,
+        color: customersColors.text,
+        ...style,
+      }}
+    >
+      <div className="stack" style={{ gap: 12 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+          {title}
+        </h2>
+
+        {message ? (
+          <p id={messageId} style={{ margin: 0 }}>
+            {message}
+          </p>
+        ) : null}
+
+        {danger ? (
+          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
+            {ct("customers.common.confirmIrreversible")}
+          </p>
+        ) : null}
+
+        {children ? (
+          <div ref={bodyRef} className="stack" style={{ gap: 10 }}>
+            {children}
+          </div>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="error" style={{ margin: 0 }}>
+            {error}
+          </p>
+        ) : null}
+
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="bhc-focusable"
+            onClick={onCancel}
+            disabled={pending}
+          >
+            {cancelLabel ?? ct("customers.common.cancel")}
+          </button>
+          {onConfirm ? (
+            <button
+              type="button"
+              className="bhc-focusable"
+              onClick={onConfirm}
+              disabled={pending || confirmDisabled}
+              style={{
+                background: danger ? customersColors.danger : customersColors.accent,
+                borderColor: danger ? customersColors.danger : customersColors.accent,
+                color: "#fff",
+                fontWeight: 600,
+              }}
+            >
+              {pending
+                ? ct("customers.common.saving")
+                : (confirmLabel ?? ct("customers.common.confirm"))}
+            </button>
+          ) : null}
+        </div>
+
+        {pending ? (
+          <span role="status" aria-live="polite" style={srOnly}>
+            {ct("customers.common.submitInProgress")}
+          </span>
+        ) : null}
+      </div>
+    </dialog>
+  );
+
+  // Фолбэк: муҳит `showModal()` надорад — рӯйпӯшро худамон месозем.
+  return (
+    <>
+      {nativeModal ? null : (
+        <div
+          aria-hidden="true"
+          onClick={requestClose}
+          style={{ position: "fixed", inset: 0, background: customersColors.overlay, zIndex: 49 }}
+        />
+      )}
+      {dialog}
+    </>
+  );
+}
+
+// --- диалоги ихтилофи версия -------------------------------------------------
+
+export interface CustomersVersionConflictDialogProps {
+  /** Хатои mutation; барои ҳар хатои ғайри `stale_version` ҳеҷ чиз render намешавад. */
+  error: unknown;
+  /** Маълумоти тозаро мегирад; метавонад `Promise` бошад. */
+  onReload: () => void | Promise<unknown>;
+  onDismiss: () => void;
+  hasUnsavedChanges?: boolean;
+  hint?: string;
+}
+
+/**
+ * 409 `stale_version`: сабт аз ҷониби корбари дигар тағйир ёфт.
+ *
+ * «Маҷбуран нигоҳ доштан» вуҷуд надорад — он тағйири шахси дигарро бесадо
+ * мекушт. Ягона роҳ — аз нав хондан.
+ */
+export function CustomersVersionConflictDialog({
+  error,
+  onReload,
+  onDismiss,
+  hasUnsavedChanges = false,
+  hint,
+}: CustomersVersionConflictDialogProps) {
+  const { ct } = useCustomersText();
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+
+  const open = isStaleVersionError(error);
+
+  const confirm = useCallback(() => {
+    setReloadError(null);
+    let outcome: void | Promise<unknown>;
+    try {
+      outcome = onReload();
+    } catch {
+      setReloadError(ct("customerPortal.errors.unknown"));
+      return;
+    }
+    if (!(outcome instanceof Promise)) return;
+    setReloading(true);
+    outcome.then(
+      () => setReloading(false),
+      () => {
+        setReloading(false);
+        setReloadError(ct("customerPortal.errors.unknown"));
+      }
+    );
+  }, [ct, onReload]);
+
+  if (!open) return null;
+
+  const requestId = customersRequestId(error);
+
+  return (
+    <CustomersDialog
+      open
+      title={ct("customers.common.conflictTitle")}
+      message={ct("customerPortal.errors.stale_version")}
+      confirmLabel={
+        hasUnsavedChanges ? ct("customers.common.leaveWithoutSaving") : ct("customers.common.reload")
+      }
+      cancelLabel={
+        hasUnsavedChanges ? ct("customers.common.stayOnPage") : ct("customers.common.cancel")
+      }
+      danger={hasUnsavedChanges}
+      pending={reloading}
+      error={reloadError}
+      dismissible={!hasUnsavedChanges}
+      onConfirm={confirm}
+      onCancel={onDismiss}
+    >
+      {hasUnsavedChanges ? (
+        <p style={{ margin: 0, fontWeight: 600 }}>{ct("customers.common.unsavedChanges")}</p>
+      ) : null}
+
+      {hint ? (
+        <p className="muted" style={{ margin: 0 }}>
+          {hint}
+        </p>
+      ) : null}
+
+      {requestId ? (
+        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          {ct("customers.common.requestId")}:{" "}
+          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+            {requestId}
+          </span>
+        </p>
+      ) : null}
+
+      <p style={{ margin: 0, fontSize: 12, color: customersColors.textMuted }}>
+        {ct("customers.common.conflictHint")}
+      </p>
+    </CustomersDialog>
+  );
+}

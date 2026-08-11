@@ -22,6 +22,11 @@ import { useAuth } from "@buildhub/auth";
 import { LOCALES } from "@buildhub/i18n";
 import { useLocale } from "../locale";
 import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
+// Луғати модули муштариён ҳанӯз дар `@buildhub/i18n` НЕСТ (дар ҳамин мавҷ
+// агенти дигар ба `packages/i18n/src/customerPortal/*` менависад ва ду
+// агент дар як файл бархӯрд мекарданд). То кӯчонидан номи банди меню аз
+// луғати маҳаллии худи модул гирифта мешавад — имзо ҳамон имзои `t` аст.
+import { customersText } from "../features/customers/shared/labels";
 
 interface NavItem {
   href: string;
@@ -75,6 +80,14 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: "/finance",
       label: t("finance.common.moduleName"),
       visible: hasPermission("finance.view"),
+    },
+    // Муштариён — пас аз молия ва пеш аз қувваи корӣ: ҳарду бахши «пул» дар
+    // паҳлӯи ҳам меистанд, зеро корманди фурӯш аз `/finance` маҳз ба
+    // пардохти муштарӣ мегузарад.
+    {
+      href: "/customers",
+      label: customersText(locale, "customers.common.moduleName"),
+      visible: hasPermission("customers.view"),
     },
     {
       href: "/workforce",

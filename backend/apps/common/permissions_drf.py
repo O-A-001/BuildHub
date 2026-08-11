@@ -3,6 +3,21 @@
 These raise ``AppError`` subclasses (rendered by the exception handler with a
 stable code) instead of returning False, so clients get precise codes like
 ``company_required`` / ``membership_inactive`` / ``permission_denied``.
+
+*** ДАРВОЗАИ ЯГОНАИ МУШТАРӢ (Phase 9) ***
+
+Аз Phase 9 сар карда, як ``Membership`` метавонад ба МУШТАРӢ тааллуқ дошта
+бошад (``member_type="customer"``). Муштарӣ ҳамон корбар ва ҳамон tenant аст,
+бинобар ин ҳар endpoint-и дохилӣ бе дарвозаи ошкор барои ӯ КУШОДА мебуд.
+
+Дарвоза маҳз дар ``HasActiveCompany`` меистад — ва на дар ҷои дигар:
+``HasPermission`` (ва тавассути он амалан ҳамаи viewset-ҳои дохилӣ) аз он мерос
+мегирад, бинобар ин як санҷиш тамоми API-и дохилиро мепӯшонад. View-и
+истисно бояд ошкоро ``allow_customer_membership = True`` эълон кунад.
+
+Акси он низ ҳатмист: ``IsCustomerMembership`` корманди оддиро ба портали
+муштарӣ РОҲ НАМЕДИҲАД. Ду тарафи як дарвоза — то «фаромӯш кардани» яке аз
+онҳо дар review намоён бошад.
 """
 
 from __future__ import annotations
@@ -22,6 +37,11 @@ class IsAuthenticated(BasePermission):
 class HasActiveCompany(BasePermission):
     """Require a resolved, active company + active membership on the request."""
 
+    #: Оё ХУДИ синфи permission узвияти муштариро қабул мекунад. View низ
+    #: метавонад ҳамин ном бо ``True`` эълон кунад — ҳарду манбаъ санҷида
+    #: мешаванд, то истисно ё дар синф ё дар view ОШКОР навишта шавад.
+    allow_customer_membership: bool = False
+
     def has_permission(self, request, view) -> bool:
         if not getattr(request, "user", None) or not request.user.is_authenticated:
             raise err.AuthenticationRequired()
@@ -36,6 +56,50 @@ class HasActiveCompany(BasePermission):
             raise err.MembershipRequired()
         if not membership.is_active:
             raise err.MembershipInactive()
+        self._check_member_type(request, view, membership)
+        return True
+
+    def _check_member_type(self, request, view, membership) -> None:
+        """Дарвозаи ``member_type`` — узвияти муштарӣ ба API-и дохилӣ роҳ надорад.
+
+        ``getattr`` бо пешфарзи ``False`` истифода мешавад, то ҳар view-и
+        мавҷуда (ки чунин атрибут надорад) худ ба худ ПӮШИДА бошад — қоидаи
+        «пешфарз рад кун».
+        """
+        from apps.memberships.models import MemberType
+
+        if membership.member_type != MemberType.CUSTOMER:
+            return
+        allowed = self.allow_customer_membership or getattr(
+            view, "allow_customer_membership", False
+        )
+        if not allowed:
+            raise err.CustomerAccessDenied()
+
+
+class IsCustomerMembership(HasActiveCompany):
+    """Тарафи МУҚОБИЛ: танҳо узвияти муштарӣ — корманд рад мешавад.
+
+    Ҳамаи view-ҳои ``/api/v1/portal/…`` маҳз ҳаминро истифода мебаранд.
+    Иҷозатҳои RBAC ин ҷо санҷида НАМЕШАВАНД: муштарӣ ҳеҷ иҷозати дохилӣ
+    надорад ва дастрасии ӯ бо ЭГАДОРӢ (ownership-и ``CustomerProfile``) ҳал
+    мешавад — ниг. эзоҳи ``ROLE_TEMPLATES["customer"]`` дар
+    ``apps/permissions/constants.py``.
+    """
+
+    #: Ин синф худаш истиснои дарвозаи боло аст.
+    allow_customer_membership = True
+
+    def has_permission(self, request, view) -> bool:
+        super().has_permission(request, view)
+        from apps.memberships.models import MemberType
+
+        membership = request.membership
+        if membership.member_type != MemberType.CUSTOMER:
+            raise err.CustomerAccessDenied(
+                "Ин бахш танҳо барои муштариён аст.",
+                details={"required_member_type": MemberType.CUSTOMER.value},
+            )
         return True
 
 

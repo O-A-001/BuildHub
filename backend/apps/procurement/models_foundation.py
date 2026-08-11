@@ -55,6 +55,22 @@ class DocumentType(models.TextChoices):
     VENDOR_INVOICE = "INV", "Vendor invoice"
     PAYMENT = "PAY", "Payment record"
     CHANGE_ORDER = "CO", "Change order"
+    # --- Phase 9 (портали муштарӣ) ---
+    # ҲАМОН сабаби Phase 7: як реестри навъи ҳуҷҷат — як манбаи ҳақиқат.
+    # Моделҳо дар `apps/portal` мемонанд, вале рақамро ҳамин ҳисобкунак медиҳад.
+    #
+    # ФАРҚИ МУҲИМ: `CUSTOMER` ягона навъест, ки рақами БЕ СОЛ мегирад
+    # (`CUS-000001`), зеро рақами муштарӣ идентификатори доимии шахс аст, на
+    # ҳуҷҷати як соли молиявӣ. Ниг. `services_sequences.allocate_number`
+    # (параметри `include_year`) ва `YEARLESS_DOCUMENT_TYPES`.
+    CUSTOMER = "CUS", "Customer"
+    CUSTOMER_CONTRACT = "CSC", "Customer sale contract"
+    INSTALLMENT_PLAN = "INS", "Installment plan"
+    CUSTOMER_PAYMENT = "CPAY", "Customer payment"
+    CUSTOMER_RECEIPT = "RCP", "Customer receipt"
+    CUSTOMER_REQUEST = "REQ", "Customer request"
+    HANDOVER = "HND", "Handover act"
+    WARRANTY_REQUEST = "WRQ", "Warranty request"
 
 
 class ApprovalDocumentType(models.TextChoices):
@@ -81,6 +97,17 @@ class ApprovalDocumentType(models.TextChoices):
     VENDOR_INVOICE = "INV", "Vendor invoice"
     PAYMENT = "PAY", "Payment record"
     CHANGE_ORDER = "CO", "Change order"
+    # --- Phase 9 (портали муштарӣ) — оина ба `DocumentType` ---
+    # Такрор ҳатмист: `test_approval_document_type_superset` маҳз ҳамин ду
+    # рӯйхатро дар ҳамдигар месанҷад, то навъи нав хомӯшона гум нашавад.
+    CUSTOMER = "CUS", "Customer"
+    CUSTOMER_CONTRACT = "CSC", "Customer sale contract"
+    INSTALLMENT_PLAN = "INS", "Installment plan"
+    CUSTOMER_PAYMENT = "CPAY", "Customer payment"
+    CUSTOMER_RECEIPT = "RCP", "Customer receipt"
+    CUSTOMER_REQUEST = "REQ", "Customer request"
+    HANDOVER = "HND", "Handover act"
+    WARRANTY_REQUEST = "WRQ", "Warranty request"
 
 
 class ProcurementSettings(InventoryModel):

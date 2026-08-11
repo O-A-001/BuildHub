@@ -1182,3 +1182,203 @@ class SiteAccessDenied(AppError):
     code = ErrorCode.SITE_ACCESS_DENIED
     http_status = 422
     default_message = "Дастрасӣ ба объект манъ аст."
+
+
+# --- Phase 9: customer portal ------------------------------------------------
+# Ҳар код синфи худро дорад — сервисҳо ҳеҷ гоҳ ``AppError(code=...)``-и
+# «хоми» намесозанд, вагарна статуси HTTP аз ЯК ҷо идора намешавад. Статусҳо
+# аз ``DEFAULT_HTTP_STATUS`` меоянд; ин ҷо онҳо ошкоро такрор мешаванд, то
+# хондани файл фарқи 403/404/409/422-ро дар як нигоҳ нишон диҳад (ҳамон
+# услуби блокҳои Phase 5–8).
+
+
+class CustomerNotFound(AppError):
+    code = ErrorCode.CUSTOMER_NOT_FOUND
+    http_status = 404
+    default_message = "Муштарӣ ёфт нашуд."
+
+
+class CustomerPortalDisabled(AppError):
+    code = ErrorCode.CUSTOMER_PORTAL_DISABLED
+    http_status = 403
+    default_message = "Дастрасии портал барои ин муштарӣ хомӯш карда шудааст."
+
+
+class CustomerInvitationInvalid(AppError):
+    code = ErrorCode.CUSTOMER_INVITATION_INVALID
+    http_status = 400
+    default_message = "Даъватномаи муштарӣ нодуруст аст."
+
+
+class CustomerInvitationExpired(AppError):
+    code = ErrorCode.CUSTOMER_INVITATION_EXPIRED
+    http_status = 410
+    default_message = "Мӯҳлати даъватномаи муштарӣ гузаштааст."
+
+
+class CustomerPropertyNotFound(AppError):
+    code = ErrorCode.CUSTOMER_PROPERTY_NOT_FOUND
+    http_status = 404
+    default_message = "Объекти муштарӣ ёфт нашуд."
+
+
+class CustomerPropertyAccessDenied(AppError):
+    code = ErrorCode.CUSTOMER_PROPERTY_ACCESS_DENIED
+    http_status = 403
+    default_message = "Ин объект ба шумо тааллуқ надорад."
+
+
+class CustomerContractNotFound(AppError):
+    code = ErrorCode.CUSTOMER_CONTRACT_NOT_FOUND
+    http_status = 404
+    default_message = "Шартномаи муштарӣ ёфт нашуд."
+
+
+class CustomerContractNotAvailable(AppError):
+    code = ErrorCode.CUSTOMER_CONTRACT_NOT_AVAILABLE
+    http_status = 422
+    default_message = "Шартнома ҳанӯз ба портал дастрас нест."
+
+
+class InstallmentPlanNotFound(AppError):
+    code = ErrorCode.INSTALLMENT_PLAN_NOT_FOUND
+    http_status = 404
+    default_message = "Нақшаи қистҳо ёфт нашуд."
+
+
+class InstallmentScheduleInvalid(AppError):
+    code = ErrorCode.INSTALLMENT_SCHEDULE_INVALID
+    http_status = 422
+    default_message = "Ҷадвали қистҳо нодуруст аст."
+
+
+class InstallmentAlreadyPaid(AppError):
+    code = ErrorCode.INSTALLMENT_ALREADY_PAID
+    http_status = 409
+    default_message = "Қист аллакай пурра пардохт шудааст."
+
+
+class InstallmentOverpayment(AppError):
+    code = ErrorCode.INSTALLMENT_OVERPAYMENT
+    http_status = 422
+    default_message = "Пардохт аз маблағи боқимондаи қист зиёд аст."
+
+
+class CustomerPaymentNotFound(AppError):
+    code = ErrorCode.CUSTOMER_PAYMENT_NOT_FOUND
+    http_status = 404
+    default_message = "Пардохти муштарӣ ёфт нашуд."
+
+
+class CustomerPaymentInvalid(AppError):
+    code = ErrorCode.CUSTOMER_PAYMENT_INVALID
+    http_status = 422
+    default_message = "Пардохти муштарӣ нодуруст аст."
+
+
+class CustomerPaymentAlreadyReversed(AppError):
+    code = ErrorCode.CUSTOMER_PAYMENT_ALREADY_REVERSED
+    http_status = 409
+    default_message = "Пардохт аллакай бекор карда шудааст."
+
+
+class PaymentProofInvalid(AppError):
+    code = ErrorCode.PAYMENT_PROOF_INVALID
+    http_status = 422
+    default_message = "Далели пардохт нодуруст ё нохоно аст."
+
+
+class CustomerDocumentNotFound(AppError):
+    code = ErrorCode.CUSTOMER_DOCUMENT_NOT_FOUND
+    http_status = 404
+    default_message = "Ҳуҷҷати муштарӣ ёфт нашуд."
+
+
+class CustomerRequestNotFound(AppError):
+    code = ErrorCode.CUSTOMER_REQUEST_NOT_FOUND
+    http_status = 404
+    default_message = "Дархости муштарӣ ёфт нашуд."
+
+
+class CustomerRequestTransitionInvalid(AppError):
+    code = ErrorCode.CUSTOMER_REQUEST_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати дархост иҷозат дода намешавад."
+
+
+class HandoverNotReady(AppError):
+    code = ErrorCode.HANDOVER_NOT_READY
+    http_status = 422
+    default_message = "Объект ба супоридан омода нест."
+
+
+class HandoverNotFound(AppError):
+    code = ErrorCode.HANDOVER_NOT_FOUND
+    http_status = 404
+    default_message = "Санади супоридан ёфт нашуд."
+
+
+class HandoverTransitionInvalid(AppError):
+    code = ErrorCode.HANDOVER_TRANSITION_INVALID
+    http_status = 422
+    default_message = "Гузариши ҳолати супоридан иҷозат дода намешавад."
+
+
+class WarrantyExpired(AppError):
+    code = ErrorCode.WARRANTY_EXPIRED
+    http_status = 422
+    default_message = "Мӯҳлати кафолат гузаштааст."
+
+
+class WarrantyRequestInvalid(AppError):
+    code = ErrorCode.WARRANTY_REQUEST_INVALID
+    http_status = 422
+    default_message = "Дархости кафолат нодуруст аст."
+
+
+class CustomerWrongTenant(AppError):
+    code = ErrorCode.CUSTOMER_WRONG_TENANT
+    http_status = 403
+    default_message = "Объект ба ширкати дигар тааллуқ дорад."
+
+
+class CustomerStaleVersion(AppError):
+    code = ErrorCode.CUSTOMER_STALE_VERSION
+    http_status = 409
+    default_message = "Версияи сатр кӯҳна аст — маълумотро аз нав хонед."
+
+
+class CustomerAccessDenied(AppError):
+    code = ErrorCode.CUSTOMER_ACCESS_DENIED
+    http_status = 403
+    default_message = "Ин бахш барои узвияти шумо дастрас нест."
+
+
+class CustomerAlreadyActive(AppError):
+    code = ErrorCode.CUSTOMER_ALREADY_ACTIVE
+    http_status = 409
+    default_message = "Муштарӣ аллакай дастрасии фаъоли портал дорад."
+
+
+class CustomerPlanNotEditable(AppError):
+    code = ErrorCode.CUSTOMER_PLAN_NOT_EDITABLE
+    http_status = 422
+    default_message = "Нақшаи қистҳо дигар таҳрир намешавад."
+
+
+class CustomerProgressNotPublished(AppError):
+    code = ErrorCode.CUSTOMER_PROGRESS_NOT_PUBLISHED
+    http_status = 404
+    default_message = "Пешрафти сохтмон ҳанӯз нашр нашудааст."
+
+
+class CustomerHandoverAlreadyAccepted(AppError):
+    code = ErrorCode.CUSTOMER_HANDOVER_ALREADY_ACCEPTED
+    http_status = 409
+    default_message = "Санади супоридан аллакай қабул шудааст."
+
+
+class CustomerRequestRateLimited(AppError):
+    code = ErrorCode.CUSTOMER_REQUEST_RATE_LIMITED
+    http_status = 429
+    default_message = "Шумо аз ҳадди дархостҳо гузаштед — каме баъдтар кӯшиш кунед."

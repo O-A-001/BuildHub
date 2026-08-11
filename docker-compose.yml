@@ -220,6 +220,35 @@ services:
       start_period: 15s
     networks: [public]
 
+  # Портали муштарӣ (Phase 9). Порти host НАДОРАД — танҳо тавассути nginx дар
+  # `http://localhost:8081/customer/`.
+  frontend-customer:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP: customer-portal
+        # ҚАСДАН нисбӣ: портал ҳамон origin-и dashboard-ро дорад ва CSP
+        # `connect-src 'self'` аст — суроғаи мутлақ дархостро мебаст.
+        NEXT_PUBLIC_API_BASE_URL: /api/v1
+    image: buildhub-frontend-customer:local
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      # Роҳи ПУРРА бо `basePath` ҳатмист: `/` дар ин app 404 медиҳад, зеро
+      # ҳамаи саҳифаҳо зери `/customer` мезиянд. Бе `/customer` контейнер
+      # абадӣ `unhealthy` мемонд.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/customer/login >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks: [public]
+
   nginx:
     image: nginx:1.27-alpine
     volumes:
@@ -230,6 +259,7 @@ services:
       backend: {condition: service_healthy}
       frontend-dashboard: {condition: service_started}
       frontend-public: {condition: service_started}
+      frontend-customer: {condition: service_started}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
       interval: 15s

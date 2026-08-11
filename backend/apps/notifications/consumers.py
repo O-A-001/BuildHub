@@ -79,6 +79,14 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # (телефон, email, рақами сертификат) ҳеҷ гоҳ ба гурӯҳи ширкат намеравад.
         await self.send_json({"type": "workforce", "data": event["payload"]})
 
+    async def portal_event(self, event):
+        # Phase 9 (§60): шартнома/қист/пардохт/ҳуҷҷат/пешрафт/дархост/супоридан
+        # ва кафолати муштарӣ. Ҳамон канали `company.<id>` бо ҳамон изолятсияи
+        # tenant; payload дар `apps/portal/events.py` бо рӯйхати САФЕДи
+        # ТАНГТАРИН филтр мешавад — на PII ва на МАБЛАҒ ҳеҷ гоҳ ба гурӯҳи
+        # ширкат намеравад.
+        await self.send_json({"type": "portal", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership

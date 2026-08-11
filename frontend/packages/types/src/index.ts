@@ -1249,4 +1249,8 @@ export * from "./finance";
 // базавӣ, зеро `workforce/common.ts` типҳои ҳамин файлро `import type`
 // мекунад.
 export * from "./workforce";
+// Phase 9 — портали муштарӣ (`./customerPortal/`). ОХИРИН меистад ва ҳамон
+// қоидаро мерос мегирад: `customerPortal/common.ts` типи базавии ҳамин
+// файлро (`UUID`) `import type` мекунад.
+export * from "./customerPortal";
 

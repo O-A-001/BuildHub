@@ -697,28 +697,197 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     # Ҷудоӣ аз рӯи ХАТАР: PII (view_sensitive), тасдиқҳо (approve_*/verify_*)
     # ва ислоҳи ҳозирӣ (correct_attendance) ҳамеша иҷозатҳои ҷудоянд.
     ("workforce.view", "workforce", "view", "low", "Дидани феҳристи кормандон"),
-    ("workforce.view_sensitive", "workforce", "view_sensitive", "high", "Дидани маълумоти шахсии корманд (PII)"),
+    (
+        "workforce.view_sensitive",
+        "workforce",
+        "view_sensitive",
+        "high",
+        "Дидани маълумоти шахсии корманд (PII)",
+    ),
     ("workforce.manage", "workforce", "manage", "medium", "Сохтан ва таҳрири корманд"),
-    ("workforce.manage_employment", "workforce", "manage_employment", "medium", "Идоракунии сабтҳои шуғл"),
+    (
+        "workforce.manage_employment",
+        "workforce",
+        "manage_employment",
+        "medium",
+        "Идоракунии сабтҳои шуғл",
+    ),
     ("workforce.manage_skills", "workforce", "manage_skills", "medium", "Идоракунии касбу малака"),
-    ("workforce.verify_certification", "workforce", "verify_certification", "high", "Тасдиқи сертификатҳо"),
-    ("workforce.manage_contractors", "workforce", "manage_contractors", "medium", "Идоракунии пудратчиёни workforce"),
-    ("workforce.manage_teams", "workforce", "manage_teams", "medium", "Идоракунии бригадаҳо ва дастаҳо"),
+    (
+        "workforce.verify_certification",
+        "workforce",
+        "verify_certification",
+        "high",
+        "Тасдиқи сертификатҳо",
+    ),
+    (
+        "workforce.manage_contractors",
+        "workforce",
+        "manage_contractors",
+        "medium",
+        "Идоракунии пудратчиёни workforce",
+    ),
+    (
+        "workforce.manage_teams",
+        "workforce",
+        "manage_teams",
+        "medium",
+        "Идоракунии бригадаҳо ва дастаҳо",
+    ),
     ("workforce.assign", "workforce", "assign", "medium", "Таъини корманд ба лоиҳа/вазифа"),
     ("workforce.view_attendance", "workforce", "view_attendance", "low", "Дидани ҳозирӣ"),
-    ("workforce.manage_attendance", "workforce", "manage_attendance", "medium", "Сабти ҳозирӣ (check-in/out)"),
-    ("workforce.correct_attendance", "workforce", "correct_attendance", "high", "Ислоҳи ҳозирӣ бо сабаб"),
+    (
+        "workforce.manage_attendance",
+        "workforce",
+        "manage_attendance",
+        "medium",
+        "Сабти ҳозирӣ (check-in/out)",
+    ),
+    (
+        "workforce.correct_attendance",
+        "workforce",
+        "correct_attendance",
+        "high",
+        "Ислоҳи ҳозирӣ бо сабаб",
+    ),
     ("workforce.view_timesheets", "workforce", "view_timesheets", "low", "Дидани varaqaи корвақт"),
-    ("workforce.manage_timesheets", "workforce", "manage_timesheets", "medium", "Сохтан ва пешниҳоди varaqaи корвақт"),
-    ("workforce.approve_timesheets", "workforce", "approve_timesheets", "high", "Тасдиқи varaqaи корвақт"),
+    (
+        "workforce.manage_timesheets",
+        "workforce",
+        "manage_timesheets",
+        "medium",
+        "Сохтан ва пешниҳоди varaqaи корвақт",
+    ),
+    (
+        "workforce.approve_timesheets",
+        "workforce",
+        "approve_timesheets",
+        "high",
+        "Тасдиқи varaqaи корвақт",
+    ),
     ("workforce.manage_leave", "workforce", "manage_leave", "medium", "Дархости рухсатӣ"),
     ("workforce.approve_leave", "workforce", "approve_leave", "high", "Тасдиқи рухсатӣ"),
-    ("workforce.manage_documents", "workforce", "manage_documents", "medium", "Идоракунии ҳуҷҷатҳои корманд"),
-    ("workforce.verify_documents", "workforce", "verify_documents", "high", "Тасдиқи ҳуҷҷатҳои корманд"),
-    ("workforce.manage_safety", "workforce", "manage_safety", "medium", "Идоракунии омодагии бехатарӣ"),
-    ("workforce.manage_site_access", "workforce", "manage_site_access", "high", "Идоракунии дастрасӣ ба объект"),
-    ("workforce.view_analytics", "workforce", "view_analytics", "low", "Дидани аналитикаи workforce"),
+    (
+        "workforce.manage_documents",
+        "workforce",
+        "manage_documents",
+        "medium",
+        "Идоракунии ҳуҷҷатҳои корманд",
+    ),
+    (
+        "workforce.verify_documents",
+        "workforce",
+        "verify_documents",
+        "high",
+        "Тасдиқи ҳуҷҷатҳои корманд",
+    ),
+    (
+        "workforce.manage_safety",
+        "workforce",
+        "manage_safety",
+        "medium",
+        "Идоракунии омодагии бехатарӣ",
+    ),
+    (
+        "workforce.manage_site_access",
+        "workforce",
+        "manage_site_access",
+        "high",
+        "Идоракунии дастрасӣ ба объект",
+    ),
+    (
+        "workforce.view_analytics",
+        "workforce",
+        "view_analytics",
+        "low",
+        "Дидани аналитикаи workforce",
+    ),
     ("workforce.export", "workforce", "export", "medium", "Содироти ҳисоботҳои workforce"),
+    # --- Phase 9: портали муштарӣ (customers) ---------------------------------
+    # ДИҚҚАТ: ин иҷозатҳо ТАНҲО барои тарафи КОРМАНД (`/api/v1/customers/…`)-анд.
+    # Худи муштарӣ ҳеҷ яке аз онҳоро НАМЕГИРАД — ниг. эзоҳи
+    # ``ROLE_TEMPLATES["customer"]``.
+    #
+    # Ҷудоӣ боз аз рӯи ХАТАР: PII-и харидор (`view_sensitive`), пул
+    # (`manage_installments`/`manage_payments`/`confirm_payments`) ва он чи
+    # ба муштарӣ ОШКОР мешавад (`manage_progress_publication`) — ҳар се
+    # категория иҷозатҳои ҷудо доранд. Махсусан `confirm_payments` аз
+    # `manage_payments` ҷудост: сабти пардохт ва ТАСДИҚи он набояд дар як
+    # даст бошанд, вагарна як нафар метавонад пардохти нестро тасдиқ кунад.
+    ("customers.view", "customers", "view", "low", "Дидани муштариён ва портали онҳо"),
+    ("customers.manage", "customers", "manage", "medium", "Сохтан ва таҳрири профили муштарӣ"),
+    ("customers.invite", "customers", "invite", "medium", "Даъвати муштарӣ ба портал"),
+    (
+        "customers.view_sensitive",
+        "customers",
+        "view_sensitive",
+        "high",
+        "Дидани маълумоти шахсӣ ва молиявии муштарӣ",
+    ),
+    (
+        "customers.manage_contracts",
+        "customers",
+        "manage_contracts",
+        "high",
+        "Идоракунии шартномаҳои муштарӣ",
+    ),
+    (
+        "customers.manage_installments",
+        "customers",
+        "manage_installments",
+        "high",
+        "Идоракунии нақшаи қистҳо",
+    ),
+    (
+        "customers.manage_payments",
+        "customers",
+        "manage_payments",
+        "high",
+        "Сабт ва таҳрири пардохтҳои муштарӣ",
+    ),
+    (
+        "customers.confirm_payments",
+        "customers",
+        "confirm_payments",
+        "high",
+        "Тасдиқ ё радди пардохти муштарӣ",
+    ),
+    (
+        "customers.manage_documents",
+        "customers",
+        "manage_documents",
+        "medium",
+        "Идоракунии ҳуҷҷатҳои муштарӣ",
+    ),
+    (
+        "customers.manage_requests",
+        "customers",
+        "manage_requests",
+        "medium",
+        "Ҷавоб ва идоракунии дархостҳои муштарӣ",
+    ),
+    (
+        "customers.manage_progress_publication",
+        "customers",
+        "manage_progress_publication",
+        "high",
+        "Нашри пешрафти сохтмон ба портали муштарӣ",
+    ),
+    (
+        "customers.manage_handover",
+        "customers",
+        "manage_handover",
+        "high",
+        "Идоракунии супоридани объект",
+    ),
+    (
+        "customers.manage_warranty",
+        "customers",
+        "manage_warranty",
+        "medium",
+        "Идоракунии кафолат ва дархостҳои кафолатӣ",
+    ),
+    ("customers.export", "customers", "export", "medium", "Содироти ҳисоботҳои муштариён"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1222,11 +1391,50 @@ _WF_FULL = [
 ]
 
 _MANAGER = _merge(_MANAGER, _WF_FULL)
-_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _WF_OPERATE + ["workforce.view_analytics"])
-_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _WF_OPERATE + ["workforce.view_analytics"])
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, [*_WF_OPERATE, "workforce.view_analytics"])
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, [*_WF_OPERATE, "workforce.view_analytics"])
 _ENGINEERING = _merge(_ENGINEERING, _WF_OPERATE)
-_ACCOUNTING = _merge(_ACCOUNTING, _WF_VIEW + ["workforce.view_analytics", "workforce.export"])
+_ACCOUNTING = _merge(_ACCOUNTING, [*_WF_VIEW, "workforce.view_analytics", "workforce.export"])
 _HR_ROLE = _merge(_EMPLOYEE, _WF_HR)
+
+# --- Phase 9: портали муштарӣ -------------------------------------------------
+# Зинанизом: VIEW -> OPERATE -> FINANCE -> FULL. Ҳар зина зинаи поинро пурра
+# дар бар мегирад, бинобар ин иҷозати «фаромӯшшуда» пайдо намешавад.
+_CUSTOMERS_VIEW = ["customers.view"]
+# Кори ҲАРРӮЗАИ фурӯш/дастгирӣ: профил, даъватнома, ҳуҷҷат ва дархостҳо —
+# вале БЕ пул ва БЕ PII-и молиявӣ.
+_CUSTOMERS_OPERATE = [
+    *_CUSTOMERS_VIEW,
+    "customers.manage",
+    "customers.invite",
+    "customers.manage_documents",
+    "customers.manage_requests",
+]
+# Тарафи ПУЛ. `confirm_payments` ин ҷо ҳаст, зеро муҳосиб маҳз ҳамон нафарест,
+# ки расиди бонкро месанҷад; вале ӯ `manage_progress_publication` ва
+# `manage_handover`-ро НАМЕГИРАД — онҳо қарори сохтмон/роҳбариятанд.
+_CUSTOMERS_FINANCE = [
+    *_CUSTOMERS_OPERATE,
+    "customers.manage_contracts",
+    "customers.manage_installments",
+    "customers.manage_payments",
+    "customers.confirm_payments",
+]
+_CUSTOMERS_FULL = [
+    *_CUSTOMERS_FINANCE,
+    "customers.view_sensitive",
+    "customers.manage_progress_publication",
+    "customers.manage_handover",
+    "customers.manage_warranty",
+    "customers.export",
+]
+
+# Роҳбарият пурра; фурӯш кори ҳаррӯзаро мебарад; муҳосибот пулро идора
+# мекунад ва содирот мегирад. ``owner`` бе ин ҳам ``*`` дорад.
+_MANAGER = _merge(_MANAGER, _CUSTOMERS_FULL)
+_SALES_MANAGER = _merge(_SALES_MANAGER, _CUSTOMERS_OPERATE)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _CUSTOMERS_OPERATE)
+_ACCOUNTING = _merge(_ACCOUNTING, _merge(_CUSTOMERS_FINANCE, ["customers.export"]))
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
@@ -1248,9 +1456,25 @@ ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
     "support_manager": ("Support Manager", _SALES),
     "employee": ("Employee", _EMPLOYEE),
     "contractor": ("Contractor", _CONTRACTOR),
+    # --- Phase 9: нақши портали муштарӣ ---
+    # 【ЧАРО РӮЙХАТ ХОЛӢ АСТ — ИН ХАТО НЕСТ】
+    # Муштарӣ ҳеҷ иҷозати ДОХИЛӢ надорад ва ҳеҷ гоҳ нахоҳад дошт. Дастрасии ӯ
+    # бо RBAC ҳал НАМЕШАВАД, балки бо ЭГАДОРӢ: view-и портал аз
+    # ``CustomerProfile``-и худи корбар оғоз мекунад ва танҳо сатрҳои ба ҳамон
+    # профил вобастаро мебинад. Агар ба ин нақш ягон коди ``customers.*`` дода
+    # шавад, муштарӣ ба МИЗИ КОРИИ КОРМАНД роҳ мекушояд — маҳз ҳамин хатоест,
+    # ки ин эзоҳ пешгирӣ мекунад.
+    #
+    # Нақш умуман барои он вуҷуд дорад, ки ҳар узвият дар система нақше дошта
+    # бошад (ҳисоботҳо ва UI-и рӯйхати аъзоён ба ин такя мекунанд).
+    "customer": ("Муштарӣ", []),
 }
 
 OWNER_ROLE_CODE = "owner"
+#: Нақши узвияти портали муштарӣ. Он ба КОРМАНД дода намешавад ва корманд
+#: онро ба каси дигар дода наметавонад — ниг.
+#: ``apps/permissions/services/authz.py::can_assign_role``.
+CUSTOMER_ROLE_CODE = "customer"
 #: Baseline role every invitee may receive (the accept-time fallback). Granting
 #: it confers no privilege the inviter lacks, so ``membership.invite`` alone is
 #: allowed to pre-assign it — anything above this needs ``role.assign``.

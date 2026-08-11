@@ -74,6 +74,7 @@ LOCAL_APPS = [
     "apps.equipment",
     "apps.finance",
     "apps.workforce",
+    "apps.portal",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -399,6 +400,21 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="10", hour="9"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 9: портали муштарӣ -------------------------------------------
+    # Тамға пеш аз ёддиҳонӣ меравад (00:35 -> 08:05), то муштарӣ ҳолати
+    # ҲАМИН рӯзро бинад, на ҳолати дирӯзаро. Ҳарду идемпотентанд: сатри
+    # аллакай ``overdue`` номзад нест ва калиди ҳаррӯза огоҳиномаи дуюмро
+    # мебандад.
+    "portal-mark-overdue-installments": {
+        "task": "apps.portal.tasks.mark_overdue_installments",
+        "schedule": crontab(minute="35", hour="0"),
+        "options": {"queue": "maintenance"},
+    },
+    "portal-notify-installments-due-soon": {
+        "task": "apps.portal.tasks.notify_installments_due_soon",
+        "schedule": crontab(minute="5", hour="8"),
+        "options": {"queue": "notifications"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -529,6 +545,27 @@ REST_FRAMEWORK = {
         # POST-и меҳмон нисбат ба хониш хеле камтар бояд бошад — ин ҷо ҳадди
         # сахт мегузорем; қабати дуюм (IP + телефон) дар `antispam` мемонад.
         "public_inquiry": env("THROTTLE_PUBLIC_INQUIRY", default="20/min"),
+        # --- Портали муштарӣ (Phase 9.1) ---
+        # Ҳарду сарҳади БЕ auth-и порталанд ва калиди сатил tenant+IP аст
+        # (``PublicScopedRateThrottle``). Ҳадди вуруд аз ``login``-и кормандӣ
+        # каме фарохтар аст (муштарӣ паролро камтар менависад ва зудтар хато
+        # мекунад), вале фаъолсозӣ сахттар: он токени якдафъаинаро масраф
+        # мекунад ва bruteforce-и он маънои гирифтани ҳисоби каси дигарро
+        # дорад.
+        "portal_login": env("THROTTLE_PORTAL_LOGIN", default="10/min"),
+        "portal_activate": env("THROTTLE_PORTAL_ACTIVATE", default="5/min"),
+        # --- Дархостҳои муштарӣ (Phase 9.7) ---
+        # Сарҳади БО auth аст (калид ширкат+корбар). Ин ҳадди HTTP аст ва
+        # abuse-и лаҳзавиро мебандад; ҳадди КОРИИ «10 дар як рӯз» дар
+        # `portal.services_request.check_rate_limit` аз ХУДИ ҷадвал меояд —
+        # ниг. шарҳи `ThrottleScope.PORTAL_REQUEST`.
+        "portal_request": env("THROTTLE_PORTAL_REQUEST", default="30/min"),
+        # --- Боркунии файл аз портал (Phase 9.8) ---
+        # Аз `portal_request` фарохтар: як дархост метавонад чанд замима дошта
+        # бошад ва ҳар замима як `presign` + як `complete` аст. Вале ҳамоно
+        # маҳдуд: ҳар `presign` сатри `FileObject(pending)` ва калиди S3
+        # месозад, бинобар ин цикли бемаҳдудият анбори партовро мезояд.
+        "portal_upload": env("THROTTLE_PORTAL_UPLOAD", default="60/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -563,6 +600,56 @@ TOTP_ISSUER = env("TOTP_ISSUER", default="BuildHub")
 
 # --- Idempotency ------------------------------------------------------------
 IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
+
+# --- Портали муштарӣ (Phase 9) ----------------------------------------------
+# *** ЧАРО ИН КАЛИД УМУМАН ҲАСТ ***
+# Токени даъвати муштарӣ якдафъаина аст ва дар база танҳо sha256-и он мемонад.
+# Дар production он бо email/SMS меравад ва дар ҳеҷ ҷавоби API намебарояд.
+# Вале барои демо, QA ва тестҳои e2e як роҳи гирифтани токен ЛОЗИМ аст —
+# вагарна ҳар санҷиш маҷбур мешуд ба ҷадвали дохилӣ даст расонад ё почтаи
+# сохта хонад. Аз ин рӯ калиди ОШКОР гузошта мешавад: ``True`` танҳо дар
+# dev/test, ва ``config/settings/production.py`` дар вақти оғоз онро месанҷад
+# (ҳамон намунаи ``OTP_EXPOSE_CODE``).
+PORTAL_EXPOSE_INVITE_TOKEN = env.bool("PORTAL_EXPOSE_INVITE_TOKEN", default=DEBUG)
+# Асоси линки фаъолсозӣ барои frontend (``<base>/<token>``). Холӣ = танҳо токен.
+PORTAL_ACTIVATION_URL_BASE = env("PORTAL_ACTIVATION_URL_BASE", default="")
+
+# --- Ҳадди дархостҳои муштарӣ (Phase 9.7, §56) -------------------------------
+# *** ЧАРО ДАР ДОМЕН, НА ТАНҲО ДАР THROTTLE ***
+# Throttle сатили лаҳзавӣ дар cache аст: пас аз restart-и Redis он сифр
+# мешавад ва «10 дар як рӯз» дигар кафолат надорад. Ин ду калид ҳадди КОРӢ
+# мебошанд ва аз ХУДИ ҷадвали дархостҳо (тирезаи 24-соатаи ғултон) ҳисоб
+# мешаванд. Ҳадди `urgent` алоҳидааст: агар ҳама дархост «таъҷилӣ» бошад,
+# навбати корманд маъно гум мекунад.
+PORTAL_REQUEST_DAILY_LIMIT = env.int("PORTAL_REQUEST_DAILY_LIMIT", default=10)
+PORTAL_REQUEST_URGENT_DAILY_LIMIT = env.int("PORTAL_REQUEST_URGENT_DAILY_LIMIT", default=1)
+
+# --- Боркунии файл аз ПОРТАЛ (Phase 9.8) -------------------------------------
+# *** ЧАРО ҲАДДИ ҶУДОГОНА ВА ТАНГТАР АЗ `FILE_*` ***
+# `FILE_MAX_UPLOAD_BYTES`/`FILE_ALLOWED_CONTENT_TYPES` сарҳади КОРМАНДанд ва
+# барои воридоти Excel, ҳуҷҷати Word ва сабти занг фарох гузошта шудаанд.
+# Муштарӣ корбари БЕРУНА аст ва ҳамагӣ се чиз мефиристад: скриншоти пардохт,
+# аксии нуқс ва PDF. Ҳар формати иловагӣ сатҳи ҳамларо васеъ мекунад ва ҳеҷ
+# фоидаи корӣ надорад, бинобар ин рӯйхат ин ҷо БАСТА ва ҳаҷм хурдтар аст.
+# Ҳадди ҷорӣ (10 MiB) аз ҳадди умумӣ (25 MiB) КАМТАР аст — санҷиши
+# `test_portal_uploads` маҳз ҳамин муносибатро талаб мекунад.
+PORTAL_UPLOAD_MAX_BYTES = env.int("PORTAL_UPLOAD_MAX_BYTES", default=10 * 1024 * 1024)
+PORTAL_UPLOAD_ALLOWED_CONTENT_TYPES = env.list(
+    "PORTAL_UPLOAD_ALLOWED_CONTENT_TYPES",
+    default=["image/png", "image/jpeg", "image/webp", "application/pdf"],
+)
+
+# --- Омодагии супоридан (Phase 9.8, §63) -------------------------------------
+# *** ЧАРО СИЁСАТ ДАР ТАНЗИМОТ, НА ДАР КОД ***
+# «Кай калидро додан мумкин аст» қарори ТИҶОРАТист, на техникӣ: як ширкат то
+# сентҳои охирин интизор мешавад, дигаре бо қарзи хурд ҳам месупорад. Ин ду
+# калид ПЕШФАРЗи tenant-анд; ҳар ширкат метавонад онро дар `PortalHandoverPolicy`
+# (ниг. `apps/portal/models_handover.py`) бознависӣ кунад.
+#: `none` — қарз ба супоридан халал намерасонад; `no_overdue` — танҳо қисти
+#: ГУЗАШТА мамониат мекунад; `fully_paid` — ҳар қарзи кушода мамониат мекунад.
+PORTAL_HANDOVER_PAYMENT_POLICY = env("PORTAL_HANDOVER_PAYMENT_POLICY", default="no_overdue")
+#: Ҳадди фоизи нашршудаи сохтмон, ки объектро «омода» мешуморад.
+PORTAL_HANDOVER_PROGRESS_THRESHOLD = env.int("PORTAL_HANDOVER_PROGRESS_THRESHOLD", default=100)
 
 # --- Банди объект (reservations, Phase 3) ------------------------------------
 # Мӯҳлати банд қоидаи бизнес аст, на константаи код: ширкатҳо онро вобаста ба
@@ -687,6 +774,89 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 9: портали муштарӣ ---------------------------------------
+        # Панҷ бархӯрди нав: ``status``/``to_status``/``role``/``channel`` дар
+        # портал set-ҳои худро доранд ва бо доменҳои пешин ҳамном мешаванд.
+        # ДИҚҚАТ: ин ҷо роҳи КЛАСС дода мешавад, на рӯйхати literal — literal
+        # танҳо вақте кор мекунад, ки label == value, вале ин enum-ҳо label-и
+        # хонданӣ доранд (``"Co-buyer"`` ва ғ.).
+        "CustomerPortalStatusEnum": "apps.portal.models_customer.PortalStatus",
+        "CustomerInvitationChannelEnum": ("apps.portal.models_customer.CustomerInvitation.Channel"),
+        "CustomerPropertyStatusEnum": "apps.portal.models_property.PropertyLinkStatus",
+        "CustomerPropertyRoleEnum": "apps.portal.models_property.PropertyRole",
+        # --- Phase 9.3–9.5: шартнома, қист ва пардохти муштарӣ ---------------
+        # Мавҷи AR боз шаш бархӯрди нав овард: ``status``, ``to_status``,
+        # ``document_type``, ``contract_type``, ``method`` ва ``decision`` дар
+        # ин домен set-ҳои худро доранд ва бо AP-и Phase 7 ҳамном мешаванд.
+        # Ҳама роҳи КЛАСС мегиранд (label != value).
+        "CustomerContractStatusEnum": "apps.portal.models_contract.CustomerContractStatus",
+        "CustomerContractTypeEnum": "apps.portal.models_contract.CustomerContractType",
+        "CustomerContractPartyRoleEnum": "apps.portal.models_contract.ContractPartyRole",
+        # ``ContractApprovalDecision`` (approved/rejected) АЙНАН ҳамон set-и
+        # ``ConstructionApprovalDecisionEnum`` аст ва ҚАСДАН override
+        # НАМЕГИРАД: ду ном барои ЯК set хатои «duplication issues»-и худи
+        # spectacular медиҳад. Ҳарду домен як компонентро мубодила мекунанд.
+        "CustomerDocumentTypeEnum": "apps.portal.models_contract.CustomerDocumentType",
+        "CustomerDocumentVisibilityEnum": "apps.portal.models_contract.DocumentVisibility",
+        "InstallmentPlanStatusEnum": "apps.portal.models_installment.InstallmentPlanStatus",
+        "InstallmentItemStatusEnum": "apps.portal.models_installment.InstallmentItemStatus",
+        "InstallmentFrequencyEnum": "apps.portal.models_installment.InstallmentFrequency",
+        "InstallmentAdjustmentKindEnum": (
+            "apps.portal.models_installment.InstallmentAdjustmentKind"
+        ),
+        # --- Phase 9.6–9.7: пешрафт ва дархостҳои муштарӣ --------------------
+        # ``CustomerRequestStatus`` дар ду майдон меояд (``status`` ва
+        # ``to_status``) ва ҳарду бо set-ҳои доменҳои пешин бархӯрд мекунанд —
+        # бе override spectacular номи hash-дори ``StatusF08Enum`` месозад.
+        # Роҳи КЛАСС дода мешавад, на рӯйхати literal (label != value).
+        "CustomerRequestStatusEnum": "apps.portal.models_request.CustomerRequestStatus",
+        # ``RequestAuthorKind`` низ дар ду майдон меояд (``author_kind`` ва
+        # ``actor_kind``) — як set бо ду ном хатои «duplication issues» медод.
+        "CustomerRequestAuthorKindEnum": "apps.portal.models_request.RequestAuthorKind",
+        # ``ProgressPublicationStatus`` ва ``CustomerRequestType`` ҳозир
+        # бархӯрд надоранд, вале ошкоро пин мешаванд: ҳамин ки домени оянда
+        # set-и дуюми ``publication_status``/``request_type`` орад, номи
+        # компоненти оммавии мо ба hash иваз мешуд (дарси ``RoleEnum``).
+        "CustomerProgressPublicationStatusEnum": (
+            "apps.portal.models_progress.ProgressPublicationStatus"
+        ),
+        "CustomerRequestTypeEnum": "apps.portal.models_request.CustomerRequestType",
+        # --- Phase 9.8: супоридан ва кафолат ---------------------------------
+        # Ҳашт set-и нав. Ҳамаи онҳо дар майдонҳои ҳамноми доменҳои пешин
+        # меоянд (``status``, ``to_status``, ``result``, ``category``,
+        # ``document_type``, ``warranty_type``, ``reported_by_kind``,
+        # ``payment_policy``), бинобар ин номи ОШКОР мегиранд — вагарна
+        # spectacular номи hash-дор месозад ва ҳар мавҷи нав онро ҷойиваз
+        # мекунад (дарси ``RoleEnum``).
+        "HandoverStatusEnum": "apps.portal.models_handover.HandoverStatus",
+        "HandoverAppointmentStatusEnum": ("apps.portal.models_handover.HandoverAppointmentStatus"),
+        "HandoverChecklistResultEnum": ("apps.portal.models_handover.HandoverChecklistItemResult"),
+        # ТАРАФИ МУҚОБИЛ: то Phase 9.8 майдони ``result`` танҳо як set дошт ва
+        # spectacular онро бе ном ҳал мекард. Ҳозир ду set шуд ва ҲАРДУ бояд
+        # ном гиранд — вагарна номи компоненти мавҷудаи Phase 5 ба
+        # ``Result99bEnum``-и hash-дор иваз мешавад.
+        "ConstructionInspectionItemResultEnum": ("apps.construction.models_inspection.ItemResult"),
+        "HandoverDocumentTypeEnum": "apps.portal.models_handover.HandoverDocumentType",
+        "HandoverDefectReporterEnum": "apps.portal.models_handover.HandoverDefectReporter",
+        "HandoverPaymentPolicyEnum": "apps.portal.models_handover.HandoverPaymentPolicy",
+        "WarrantyTypeEnum": "apps.portal.models_warranty.WarrantyType",
+        "WarrantyRequestCategoryEnum": ("apps.portal.models_warranty.WarrantyRequestCategory"),
+        "WarrantyRequestStatusEnum": "apps.portal.models_warranty.WarrantyRequestStatus",
+        "CustomerPaymentStatusEnum": "apps.portal.models_payment.CustomerPaymentStatus",
+        "CustomerPaymentMethodEnum": "apps.portal.models_payment.CustomerPaymentMethod",
+        "PaymentProofStatusEnum": "apps.portal.models_payment.PaymentProofStatus",
+        # 【ТАРАФИ МУҚОБИЛ】Ҳамин ки set-и дуюми ``contract_type`` пайдо шуд,
+        # spectacular ҲАРДУРО дар бархӯрд мешуморад ва номи мавҷудаи Phase 7-ро
+        # ба ``ContractType378Enum``-и hash-дор иваз мекард — яъне як мавҷи нав
+        # компоненти оммавии кӯҳнаро менумерад. Пин кардани номи ҚАБЛӢ схемаро
+        # бетағйир мемонад (ҳамон қарори ``RoleEnum``-и боло).
+        "ContractTypeEnum": "apps.finance.models_contract.ProjectContract.ContractType",
+        # 【ЧАРО ТАРАФИ МУҚОБИЛ ҲАМ ПИН МЕШАВАД】Ҳамин ки дуюмин set-и
+        # ``role`` пайдо шуд, spectacular ҲАРДУРО дар бархӯрд мешуморад ва
+        # номи ``RoleEnum``-и мавҷударо ба ``RoleC43Enum``-и hash-дор иваз
+        # мекард — яъне як мавҷи нав компоненти оммавии Phase 8-ро
+        # менумерад. Пин кардани номи ҚАБЛӢ схемаро бетағйир мемонад.
+        "RoleEnum": "apps.workforce.models_org.WorkTeamMember.Role",
         # --- Phase 8: workforce ---------------------------------------------
         "AttendanceSourceEnum": "apps.workforce.models_attendance.AttendanceSource",
         "TimesheetEntrySourceEnum": "apps.workforce.models_time.TimesheetEntrySource",

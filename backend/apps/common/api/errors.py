@@ -412,6 +412,73 @@ class ErrorCode:
     #: Дастрасӣ ба объект манъ аст.
     SITE_ACCESS_DENIED = "site_access_denied"
 
+    # --- Phase 9: customer portal ---------------------------------------------
+    #: Муштарӣ ёфт нашуд (ё аз tenant-и дигар аст).
+    CUSTOMER_NOT_FOUND = "customer_not_found"
+    #: Дастрасии портал барои ин муштарӣ хомӯш карда шудааст.
+    CUSTOMER_PORTAL_DISABLED = "customer_portal_disabled"
+    #: Даъватномаи муштарӣ нодуруст ё аллакай истифода шудааст.
+    CUSTOMER_INVITATION_INVALID = "customer_invitation_invalid"
+    #: Мӯҳлати даъватномаи муштарӣ гузаштааст.
+    CUSTOMER_INVITATION_EXPIRED = "customer_invitation_expired"
+    #: Объекти муштарӣ ёфт нашуд.
+    CUSTOMER_PROPERTY_NOT_FOUND = "customer_property_not_found"
+    #: Ин объект ба муштарии ҷорӣ тааллуқ надорад.
+    CUSTOMER_PROPERTY_ACCESS_DENIED = "customer_property_access_denied"
+    #: Шартномаи муштарӣ ёфт нашуд.
+    CUSTOMER_CONTRACT_NOT_FOUND = "customer_contract_not_found"
+    #: Шартнома ҳанӯз ба портал дастрас нашудааст (нашр нашуда/имзо нашуда).
+    CUSTOMER_CONTRACT_NOT_AVAILABLE = "customer_contract_not_available"
+    #: Нақшаи қистҳо ёфт нашуд.
+    INSTALLMENT_PLAN_NOT_FOUND = "installment_plan_not_found"
+    #: Ҷадвали қистҳо нодуруст аст (ҷамъ, санаҳо ё шумораи қистҳо).
+    INSTALLMENT_SCHEDULE_INVALID = "installment_schedule_invalid"
+    #: Қист аллакай пурра пардохт шудааст.
+    INSTALLMENT_ALREADY_PAID = "installment_already_paid"
+    #: Пардохт аз маблағи боқимондаи қист зиёд аст.
+    INSTALLMENT_OVERPAYMENT = "installment_overpayment"
+    #: Пардохти муштарӣ ёфт нашуд.
+    CUSTOMER_PAYMENT_NOT_FOUND = "customer_payment_not_found"
+    #: Пардохти муштарӣ нодуруст аст.
+    CUSTOMER_PAYMENT_INVALID = "customer_payment_invalid"
+    #: Пардохт аллакай бекор карда шудааст.
+    CUSTOMER_PAYMENT_ALREADY_REVERSED = "customer_payment_already_reversed"
+    #: Далели пардохт (расид/скриншот) нодуруст ё нохоно аст.
+    PAYMENT_PROOF_INVALID = "payment_proof_invalid"
+    #: Ҳуҷҷати муштарӣ ёфт нашуд.
+    CUSTOMER_DOCUMENT_NOT_FOUND = "customer_document_not_found"
+    #: Дархости муштарӣ ёфт нашуд.
+    CUSTOMER_REQUEST_NOT_FOUND = "customer_request_not_found"
+    #: Гузариши ҳолати дархости муштарӣ иҷозат дода намешавад.
+    CUSTOMER_REQUEST_TRANSITION_INVALID = "customer_request_transition_invalid"
+    #: Объект ба супоридан омода нест (нуқс, санҷиш ё қарзи кушода).
+    HANDOVER_NOT_READY = "handover_not_ready"
+    #: Санади супоридан ёфт нашуд.
+    HANDOVER_NOT_FOUND = "handover_not_found"
+    #: Гузариши ҳолати супоридан иҷозат дода намешавад.
+    HANDOVER_TRANSITION_INVALID = "handover_transition_invalid"
+    #: Мӯҳлати кафолат гузаштааст.
+    WARRANTY_EXPIRED = "warranty_expired"
+    #: Дархости кафолат нодуруст аст.
+    WARRANTY_REQUEST_INVALID = "warranty_request_invalid"
+    #: Объекти портал ба tenant-и дигар тааллуқ дорад.
+    CUSTOMER_WRONG_TENANT = "customer_wrong_tenant"
+    #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
+    CUSTOMER_STALE_VERSION = "customer_stale_version"
+    #: Дарвозаи ``member_type``: узвияти муштарӣ ба API-и дохилӣ (ё корманд ба
+    #: портали муштарӣ) роҳ надорад — ниг. ``apps/common/permissions_drf.py``.
+    CUSTOMER_ACCESS_DENIED = "customer_access_denied"
+    #: Муштарӣ аллакай дастрасии фаъоли портал дорад.
+    CUSTOMER_ALREADY_ACTIVE = "customer_already_active"
+    #: Нақшаи қистҳо дигар таҳрир намешавад (тасдиқшуда/пардохт оғозшуда).
+    CUSTOMER_PLAN_NOT_EDITABLE = "customer_plan_not_editable"
+    #: Пешрафти сохтмон барои ин объект ҳанӯз нашр нашудааст.
+    CUSTOMER_PROGRESS_NOT_PUBLISHED = "customer_progress_not_published"
+    #: Санади супоридан аллакай қабул шудааст — амали такрорӣ манъ.
+    CUSTOMER_HANDOVER_ALREADY_ACCEPTED = "customer_handover_already_accepted"
+    #: Муштарӣ аз ҳадди дархостҳои иҷозатдодашуда гузашт.
+    CUSTOMER_REQUEST_RATE_LIMITED = "customer_request_rate_limited"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -656,4 +723,52 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.APARTMENT_PUBLISH_VALIDATION_FAILED: 422,
     ErrorCode.APARTMENT_STALE_VERSION: 409,
     ErrorCode.APARTMENT_BULK_VALIDATION_FAILED: 422,
+    # --- Phase 9: customer portal ---------------------------------------------
+    # 【ЧАРО БЛОК ДАР ОХИР】Дар Phase 8 блоки нав дар МИЁНАИ ин луғат гузошта
+    # шуд ва тести contract-и молия, ки ба тартиби анкерҳо такя мекард, шикаст.
+    # Аз ин рӯ ҳар блоки нав аз ҳамин ҷо ба поён ИЛОВА мешавад ва анкерҳои
+    # мавҷуда («Phase N → …») даст нахӯрда мемонанд.
+    #
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 404 — «нест ё нодиданӣ». Барои муштарӣ ин ЯГОНА ҷавоби дуруст аст:
+    #     сатри ширкати дигар набояд бо 403 мавҷудияти худро ошкор кунад.
+    #   * 403 — «ҳаст, вале ту ҳаққи он надорӣ» — танҳо дар ҷойе, ки худи
+    #     МУНОСИБАТ маълум аст (портал хомӯш, объекти муштарии ДИГАР, дарвозаи
+    #     `member_type`).
+    #   * 409 — дархост дуруст, вале ҳолати ҷории сатр онро қабул намекунад.
+    #   * 422 — дархост дуруст ва ҳолат мувофиқ, вале қоидаи бизнес монеъ аст.
+    #   * 410 — даъватнома вуҷуд дошт ва МӮҲЛАТАШ ГУЗАШТ (аз 400-и «нодуруст»
+    #     фарқ мекунад, то UI паёми дурустро нишон диҳад).
+    ErrorCode.CUSTOMER_NOT_FOUND: 404,
+    ErrorCode.CUSTOMER_PORTAL_DISABLED: 403,
+    ErrorCode.CUSTOMER_INVITATION_INVALID: 400,
+    ErrorCode.CUSTOMER_INVITATION_EXPIRED: 410,
+    ErrorCode.CUSTOMER_PROPERTY_NOT_FOUND: 404,
+    ErrorCode.CUSTOMER_PROPERTY_ACCESS_DENIED: 403,
+    ErrorCode.CUSTOMER_CONTRACT_NOT_FOUND: 404,
+    ErrorCode.CUSTOMER_CONTRACT_NOT_AVAILABLE: 422,
+    ErrorCode.INSTALLMENT_PLAN_NOT_FOUND: 404,
+    ErrorCode.INSTALLMENT_SCHEDULE_INVALID: 422,
+    ErrorCode.INSTALLMENT_ALREADY_PAID: 409,
+    ErrorCode.INSTALLMENT_OVERPAYMENT: 422,
+    ErrorCode.CUSTOMER_PAYMENT_NOT_FOUND: 404,
+    ErrorCode.CUSTOMER_PAYMENT_INVALID: 422,
+    ErrorCode.CUSTOMER_PAYMENT_ALREADY_REVERSED: 409,
+    ErrorCode.PAYMENT_PROOF_INVALID: 422,
+    ErrorCode.CUSTOMER_DOCUMENT_NOT_FOUND: 404,
+    ErrorCode.CUSTOMER_REQUEST_NOT_FOUND: 404,
+    ErrorCode.CUSTOMER_REQUEST_TRANSITION_INVALID: 422,
+    ErrorCode.HANDOVER_NOT_READY: 422,
+    ErrorCode.HANDOVER_NOT_FOUND: 404,
+    ErrorCode.HANDOVER_TRANSITION_INVALID: 422,
+    ErrorCode.WARRANTY_EXPIRED: 422,
+    ErrorCode.WARRANTY_REQUEST_INVALID: 422,
+    ErrorCode.CUSTOMER_WRONG_TENANT: 403,
+    ErrorCode.CUSTOMER_STALE_VERSION: 409,
+    ErrorCode.CUSTOMER_ACCESS_DENIED: 403,
+    ErrorCode.CUSTOMER_ALREADY_ACTIVE: 409,
+    ErrorCode.CUSTOMER_PLAN_NOT_EDITABLE: 422,
+    ErrorCode.CUSTOMER_PROGRESS_NOT_PUBLISHED: 404,
+    ErrorCode.CUSTOMER_HANDOVER_ALREADY_ACCEPTED: 409,
+    ErrorCode.CUSTOMER_REQUEST_RATE_LIMITED: 429,
 }

@@ -1,0 +1,772 @@
+/*
+ * Стили портали муштарӣ — MOBILE-FIRST ва ҚАСДАН аз dashboard фарқкунанда.
+ *
+ * Хонанда корманд нест: ӯ портени худро аз телефон мекушояд, шояд як бор дар
+ * моҳ. Аз ин рӯ:
+ *   * ҳарф КАЛОН (16px асос — дар iOS ҳама чизи хурдтар ҳангоми фокус
+ *     zoom-и худкор медиҳад ва форма «меҷаҳад»);
+ *   * ҳадафи ламс на камтар аз 44px;
+ *   * як сутун, ҷадвал нест, зичии иттилоот паст;
+ *   * навигатсия дар ПОЁН (ангушти ишорат ба он мерасад), на дар боло.
+ */
+
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --fg: #10233a;
+  --muted: #5b6b7f;
+  --border: #dbe3ec;
+  --accent: #1d6fd6;
+  --accent-fg: #ffffff;
+  --danger: #b91c1c;
+  --radius: 14px;
+  /* Баландии навигатсияи поён + минтақаи бехатари iOS. */
+  --nav-height: 64px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+h2 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.error {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* --- қолиб ---------------------------------------------------------------- */
+
+.shell {
+  min-height: 100vh;
+  /* Ҷои навигатсияи собити поён, то мазмуни охирин зери он напечад. */
+  padding-bottom: calc(var(--nav-height) + 16px);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar .brand {
+  font-weight: 600;
+}
+
+.topbar .tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.content {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+}
+
+/* --- навигатсияи поён ------------------------------------------------------ */
+
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  /* Бахшҳо аз 9 зиёданд — уфуқӣ ғелонда мешавад, на ба ду қатор мешиканад. */
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 6px 8px;
+  height: var(--nav-height);
+}
+
+.bottom-nav a {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.bottom-nav a[aria-current="page"] {
+  background: #e8f1fd;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* --- кортҳо --------------------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.card .k {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.card .v {
+  font-size: 15px;
+  margin-top: 6px;
+}
+
+/* Рӯйхати кортҳо — семантикаи `<ul>` бе нуқтаҳо. */
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Ҷуфтҳои «ном -> қимат». Дар 390px ду сутун бе overflow ҷой мешаванд. */
+.pairs {
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 12px;
+}
+
+.pairs dt {
+  color: var(--muted);
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pairs dd {
+  margin: 0;
+  font-size: 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Истиноди «Тафсилот» — ҳадафи ламси 44px. */
+.row-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* Планировка — ҳеҷ гоҳ аз бари экран берун намеравад. */
+.plan {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+/* --- нишонаи ҳолат -------------------------------------------------------- */
+/*
+ * РАНГ ЯГОНА НИШОНА НЕСТ (§95): дар канори ранг ҳамеша МАТН меистад ва
+ * нуқта танҳо такрори визуалист. Аз ин рӯ ҳеҷ ҳолат бе матн намемонад.
+ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.badge .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge--wait {
+  border-color: #f0c36d;
+  color: #8a5a00;
+  background: #fdf5e6;
+}
+
+.badge--ok {
+  border-color: #9ac4f2;
+  color: #14507f;
+  background: #eaf3fd;
+}
+
+.badge--done {
+  border-color: #92cba5;
+  color: #1d6b3a;
+  background: #ecf7f0;
+}
+
+.badge--off {
+  border-color: #ddd;
+  color: var(--muted);
+  background: #f2f2f2;
+}
+
+/*
+ * «Мӯҳлат гузашт» ва «рад шуд». Ранг ин ҷо низ ЯГОНА нишона НЕСТ: дар дохили
+ * нишона матни пурра меистад ва сатри ҷадвал ғайр аз ранг лаби чапи ғафс
+ * мегирад (`.row--overdue`) — се сигнали мустақил.
+ */
+.badge--alert {
+  border-color: #e3a1a1;
+  color: #9b1c1c;
+  background: #fdecec;
+}
+
+/* --- формаҳо -------------------------------------------------------------- */
+
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+label {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 16px маҳз барои пешгирии zoom-и худкори iOS. */
+  font-size: 16px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+button {
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Форма дар дохили корт — бе маҳдудияти 420px ва бе марказонидан. */
+.form-block {
+  display: grid;
+  gap: 16px;
+}
+
+.form-block fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.form-block legend {
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Чекбокс: худи қатор ҳадафи ламс аст, на танҳо мураббаи 16px. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--fg);
+  font-size: 16px;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+/* Фокус ҲАМЕША намоён — қоидаи дастрасӣ (§95). */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Ҷадвал/мазмуни васеъ — ғелониш дар ДОХИЛИ контейнер, на дар саҳифа. */
+.scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.center {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+/* --- ҷамъбасти молиявӣ ---------------------------------------------------- */
+/*
+ * Ҳар «хонача» як адади СЕРВЕР аст (§42). Дар мобил ду сутун, дар экрани
+ * калон чор — ҳеҷ адад ба сатри дуюм намешиканад ва ҳеҷ ғелониши уфуқӣ
+ * пайдо намешавад.
+ */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.stat {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  min-width: 0;
+}
+
+.stat .k {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.stat .v {
+  font-size: 17px;
+  font-weight: 600;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Хоначаи «мӯҳлат гузашт» — ранг + матни ҳолат дар худи хонача. */
+.stat--alert {
+  border-color: #e3a1a1;
+  background: #fdecec;
+}
+
+.stat--alert .v {
+  color: #9b1c1c;
+}
+
+/* --- ҷадвали қистҳо ------------------------------------------------------- */
+/*
+ * *** ЧАРО `<table>`, НА РӮЙХАТИ КОРТҲО ***
+ * Ҷадвали пардохт маълумоти ҶАДВАЛӢ аст: screen-reader бояд «сатри 3,
+ * сутуни «Мӯҳлат»»-ро гӯяд. Ду дарахти параллел (ҷадвал барои desktop ва
+ * кортҳо барои мобил) маънои ДУ нусхаи ҳамон матн дар DOM-ро дошт — ҳам
+ * барои screen-reader такрор, ҳам барои тест.
+ *
+ * Аз ин рӯ як ҷадвал мемонад ва дар экрани танг ҳамон ҷадвал ба намуди
+ * КОРТ табдил меёбад: ҳар `<td>` сатри алоҳида мешавад ва барчаспи худро аз
+ * `data-label` мегирад (матни он аз i18n дар JSX омадааст, на аз CSS).
+ */
+
+.schedule {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.schedule caption {
+  caption-side: top;
+  text-align: start;
+  color: var(--muted);
+  font-size: 14px;
+  padding-bottom: 8px;
+}
+
+.schedule th,
+.schedule td {
+  padding: 10px 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.schedule thead th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Сатри мӯҳлатгузашта: лаби ғафс + пасзамина. Матни ҳолат ҳамеша дар сутуни
+   «Ҳолат» меистад — ранг танҳо онро такрор мекунад. */
+.schedule tr.row--overdue td {
+  background: #fdecec;
+}
+
+.schedule tr.row--overdue td:first-child {
+  box-shadow: inset 3px 0 0 0 #9b1c1c;
+}
+
+@media (max-width: 640px) {
+  .schedule thead {
+    /* Сарлавҳаҳо пинҳон мешаванд, вале барои screen-reader боқӣ мемонанд:
+       ҳар хонача барчаспи ХУДРО дар `data-label` дорад. */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .schedule tr {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    background: var(--surface);
+  }
+
+  .schedule td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    white-space: normal;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .schedule td:last-child {
+    border-bottom: 0;
+  }
+
+  .schedule td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+    flex: 0 0 auto;
+  }
+
+  .schedule tr.row--overdue td:first-child {
+    box-shadow: none;
+  }
+
+  .schedule tr.row--overdue {
+    border-color: #9b1c1c;
+  }
+}
+
+/* --- расиди чопӣ ---------------------------------------------------------- */
+
+.receipt {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.receipt .receipt-title {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+
+.receipt .notice {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/*
+ * ЧОП: танҳо худи расид меравад. Навигатсия, панели боло ва тугмаи «Чоп»
+ * дар коғаз маъно надоранд — ва тугма дар чоп ҳамчун росткунҷаи сиёҳ
+ * мебаромад.
+ */
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .topbar,
+  .bottom-nav,
+  .no-print {
+    display: none !important;
+  }
+
+  .shell {
+    padding-bottom: 0;
+  }
+
+  .content {
+    max-width: none;
+    padding: 0;
+  }
+
+  .receipt {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+}
+
+/* --- экрани калон --------------------------------------------------------- */
+
+@media (min-width: 640px) {
+  .card-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* --- 9.6/9.7: пешрафт, мукотиба ва огоҳиномаҳо ---------------------------- */
+
+/* Нишони огоҳинома дар сарлавҳа. Матн ҳамеша дар канори рақам меистад — рақами
+   танҳо барои screen-reader бемаъно мебуд (§95). */
+.topbar .bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.topbar .bell .pill {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Марраҳои расида — рӯйхати оддии матнӣ. */
+.milestones {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+}
+
+/* Галереяи аксҳо: як сутун дар телефон, ду аз 480px боло. `object-fit` нест —
+   акси сохтмон набояд бурида шавад. */
+.gallery {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.gallery img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+@media (min-width: 480px) {
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Матни озод дар textarea — ҳамон намуди `input`, вале бо баландии ростӣ. */
+textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 16px маҳз барои пешгирии zoom-и худкори iOS. */
+  font-size: 16px;
+  font-family: inherit;
+  background: var(--surface);
+  color: var(--fg);
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Мукотиба: ду тараф. Ранг ва ҷойгиршавӣ ТАКРОРи маъноанд — дар ҳар паём
+   матни «Шумо»/«Ширкат» ҳатман навишта мешавад. */
+.thread {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.thread .msg {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 92%;
+}
+
+.thread .msg--mine {
+  justify-self: end;
+  background: var(--surface-2, var(--surface));
+  border-color: var(--accent);
+}
+
+.thread .msg--theirs {
+  justify-self: start;
+}
+
+.thread .attachments {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+/* Корти огоҳиномаи ХОНДАНАШУДА — канори чап. Матни «Нахондашуда» дар канори
+   он ҳатмист. */
+.card--unread {
+  border-left: 4px solid var(--accent);
+}
+
+/* Рӯйхати ҳамвор (рӯйхати санҷиш, нуқсҳо, ҳуҷҷатҳо, давраҳои кафолат,
+   хатти вақти даъво). Ҳар сатр чанд қатор дорад: ном, ҳолат ва шарҳ — ҳама
+   ҳамчун МАТН, то ранг ягона нишона набошад (§95). */
+.plain-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.plain-list > li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.plain-list .v {
+  font-size: 15px;
+}
+
+.plain-list .k {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Тасдиқи амали иҷрошуда («Қабули шумо сабт шуд»). Ранг ТАКРОРи маъност:
+   матн худаш ҳамон чизро мегӯяд. */
+.ok {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 15px;
+}

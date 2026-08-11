@@ -100,6 +100,29 @@ class ThrottleScope:
     #: сарҳади бе auth, бинобар ин ҳадди он аз хондан ҷудост.
     PUBLIC_INQUIRY = "public_inquiry"
 
+    # --- Портали муштарӣ (Phase 9.1) ---
+    #: Вуруди муштарӣ — сарҳади БЕ auth, калиди сатил tenant+IP.
+    PORTAL_LOGIN = "portal_login"
+    #: Фаъолсозӣ бо токени даъватнома — токени якдафъаинаро масраф мекунад,
+    #: бинобар ин ҳадди он аз вуруд САХТТАР аст.
+    PORTAL_ACTIVATE = "portal_activate"
+    #: Сохтани дархост ва паём аз портал (Phase 9.7).
+    #:
+    #: 【ЧАРО ДУ ҚАБАТ】Ин ҷо қабати HTTP аст ва бо ҷуфти ширкат+корбар кор
+    #: мекунад. Қабати ДУЮМ дар ``portal.services_request.check_rate_limit``
+    #: аст ва аз ХУДИ ҷадвал мехонад. Танҳо throttle кофӣ нест: cache
+    #: муваққатист ва пас аз restart сифр мешавад, яъне маҳдудияти
+    #: «10 дар як рӯз»-и §56-ро кафолат дода наметавонад.
+    PORTAL_REQUEST = "portal_request"
+    #: Боркунии файл аз ПОРТАЛ (Phase 9.8).
+    #:
+    #: 【ЧАРО SCOPE-и ҶУДОГОНА】Endpoint-и кормандии ``/api/v1/files/**`` умуман
+    #: throttle надорад ва ба муштарӣ баста аст. Портал сарҳади ХУДРО мегирад:
+    #: муштарӣ корбари беруна аст ва presign-и бемаҳдудият маънои сохтани
+    #: ҳазорҳо сатри ``pending`` ва калиди S3-ро дошт. Аз ``portal_request``
+    #: ҷудост, зеро ба ҳар дархост чанд замима рост меояд.
+    PORTAL_UPLOAD = "portal_upload"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -130,6 +153,14 @@ PUBLIC_SCOPES: tuple[str, ...] = (
     ThrottleScope.PUBLIC_BOOTSTRAP,
     ThrottleScope.PUBLIC_SEARCH,
     ThrottleScope.PUBLIC_INQUIRY,
+)
+
+#: Scope-ҳои портали муштарӣ (Phase 9) — ҲАМА ҲАТМАН дар танзимот бошанд.
+PORTAL_SCOPES: tuple[str, ...] = (
+    ThrottleScope.PORTAL_LOGIN,
+    ThrottleScope.PORTAL_ACTIVATE,
+    ThrottleScope.PORTAL_REQUEST,
+    ThrottleScope.PORTAL_UPLOAD,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
@@ -250,7 +281,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
     ҳимояи runtime-и fail-closed мемонад.
     """
     rates: dict[str, Any] = api_settings.DEFAULT_THROTTLE_RATES or {}
-    declared = routed_throttle_scopes() | set(PUBLIC_SCOPES)
+    declared = routed_throttle_scopes() | set(PUBLIC_SCOPES) | set(PORTAL_SCOPES)
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:
         return []

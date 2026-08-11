@@ -75,6 +75,7 @@ import { createWarehouseApi, type WarehouseApi } from "./warehouse";
 import { createEquipmentApi, type EquipmentApi } from "./equipment";
 import { createFinanceApi, type FinanceApi } from "./finance";
 import { createWorkforceApi, type WorkforceApi } from "./workforce";
+import { createCustomerPortalApi, type CustomerPortalApi } from "./customerPortal";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -121,7 +122,22 @@ export interface ClientOptions {
    * ҳатмист.
    */
   csrfToken?: () => string | null;
+  /**
+   * Роҳи барқарорсозии сессия. Пешфарз `/auth/refresh/` — сессияи КОРМАНДӢ.
+   *
+   * *** ЧАРО ИН ТАНЗИМ ЛОЗИМ ШУД (Phase 9) ***
+   * Портали муштарӣ cookie-и ҶУДОГОНАИ refresh дорад (`bh_portal_refresh`)
+   * ва endpoint-и ҷудогона — `/portal/auth/refresh/`. Бе ин майдон
+   * `tryRefresh()` (401-и худкор) ва `refreshSession()` ҳарду ба
+   * `/auth/refresh/`-и кормандӣ мезаданд: харидор пас аз ҳар 401 хомӯшона
+   * баромада мешуд, ва дар браузере, ки dashboard низ кушода буд, портал
+   * сессияи КОРМАНДРО барқарор мекард — ҳамдастрасии байни ду қабат.
+   */
+  refreshPath?: string;
 }
+
+/** Роҳи пешфарзи refresh — сессияи кормандӣ (dashboard/super-admin). */
+const DEFAULT_REFRESH_PATH = "/auth/refresh/";
 
 export class ApiClient {
   /**
@@ -201,6 +217,19 @@ export class ApiClient {
    */
   readonly workforce: WorkforceApi;
 
+  /**
+   * Phase 9 — портали муштарӣ (`./customerPortal/`).
+   *
+   * ДУ сарҳад дар як домен: `me`/`properties`/auth — он чи МУШТАРӢ мебинад
+   * (`/portal/…`), ва `staff.*` — мизи кории КОРМАНД (`/customers/…`).
+   * Аз ин рӯ seam-и он ҳам `patch`/`del`/`withVersion` мегирад: навиштан
+   * ТАНҲО дар тарафи корманд ҳаст, харидор ҳеҷ сабтро ҳазф намекунад.
+   *
+   * Ҳангоми истифода дар портал `refreshPath`-и `ClientOptions` ҳатман ба
+   * `/portal/auth/refresh/` гузошта шавад — ниг. эзоҳи он майдон.
+   */
+  readonly customerPortal: CustomerPortalApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -273,6 +302,15 @@ export class ApiClient {
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
     });
+    this.customerPortal = createCustomerPortalApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      patch: (p, b) => this.patch(p, b),
+      // `remove(path, body)` — версия дар БАДАН меравад, на дар query.
+      del: (p, b) => this.remove(p, b),
+      withVersion: (b, v) => this.withVersion(b, v),
+    });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
@@ -328,7 +366,7 @@ export class ApiClient {
     const csrf = this.opts.csrfToken?.();
     if (csrf) headers["X-CSRF-Token"] = csrf;
 
-    const res = await fetch(`${BASE}/auth/refresh/`, {
+    const res = await fetch(`${BASE}${this.opts.refreshPath ?? DEFAULT_REFRESH_PATH}`, {
       method: "POST",
       headers,
       credentials: "include",
@@ -351,7 +389,7 @@ export class ApiClient {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const csrf = this.opts.csrfToken?.();
     if (csrf) headers["X-CSRF-Token"] = csrf;
-    return fetch(`${BASE}/auth/refresh/`, {
+    return fetch(`${BASE}${this.opts.refreshPath ?? DEFAULT_REFRESH_PATH}`, {
       method: "POST",
       headers,
       credentials: "include",
@@ -935,3 +973,4 @@ export * from "./warehouse";
 export * from "./equipment";
 export * from "./finance";
 export * from "./workforce";
+export * from "./customerPortal";
