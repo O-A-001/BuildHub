@@ -6,9 +6,17 @@
 эълон мекунанд ва оркестратор МАҲЗ ИН ҶО сабт мекунад — то бархӯрди route дар
 ЯК ҷо ошкор шавад, на дар runtime.
 
-ТАРТИБ: роҳҳои СОБИТ (``preferences/``) ҲАТМАН пеш аз ``router.urls``
-меистанд — вагарна ``DefaultRouter`` калимаи аввали роҳро ҳамчун ``pk``
-мегирад (доми Phase 4/5).
+ТАРТИБ: роҳҳои СОБИТ (``preferences/``, ``dashboard/``, ``projects/…``,
+``kpis/values/``) ҲАТМАН пеш аз ``router.urls`` меистанд — вагарна
+``DefaultRouter`` калимаи аввали роҳро ҳамчун ``pk`` мегирад (доми Phase 4/5).
+
+Ду доми мушаххаси ҳамин файл:
+
+* ``kpis/values/`` бояд пеш аз ``ExecutiveKPIViewSet``-и router бошад, зеро
+  ``lookup_value_regex="[^/]+"``-и он «values»-ро ҳамчун коди KPI мехонд;
+* ``projects/compare/`` бояд пеш аз ``projects/<uuid:project_id>/`` бошад —
+  ин ҷо ``uuid`` ҳимоя мекунад, вале тартиб ҳамоно ошкор нигоҳ дошта
+  мешавад, то ивази навъи роҳ дар оянда доми хомӯш насозад.
 
 АМНИЯТ: ҳар view-и ин router ``HasPermission`` бо калиди ``"default"``-и
 пӯшида дорад ва ``allow_customer_membership`` эълон НАМЕКУНАД — узвияти
@@ -20,12 +28,14 @@ from __future__ import annotations
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
+from .views_dashboard import EXECUTIVE_DASHBOARD_URLPATTERNS
 from .views_foundation import (
     ExecutiveKPIViewSet,
     ExecutivePreferenceView,
     ExecutiveSavedViewViewSet,
     ExecutiveTargetViewSet,
 )
+from .views_portfolio import ExecutivePortfolioViewSet, ProjectHealthOverrideView
 
 router = DefaultRouter()
 
@@ -38,8 +48,23 @@ router.register("targets", ExecutiveTargetViewSet, basename="executive-targets")
 # --- намудҳои нигоҳдошташуда --------------------------------------------------
 router.register("saved-views", ExecutiveSavedViewViewSet, basename="executive-saved-views")
 
+# --- портфели лоиҳаҳо (Phase 10.2) --------------------------------------------
+router.register("portfolios", ExecutivePortfolioViewSet, basename="executive-portfolios")
+
+#: Бекоркунии дастии саломатӣ — ``ViewSet`` бе router: он ``pk``-и худро
+#: надорад ва ҳамеша ба ЛОИҲА баста аст (як сатр ба як лоиҳа).
+_health_override = ProjectHealthOverrideView.as_view(
+    {"get": "retrieve", "put": "update", "delete": "destroy"}
+)
+
 urlpatterns = [
-    # Роҳи СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).
+    # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).
     path("preferences/", ExecutivePreferenceView.as_view(), name="executive-preferences"),
+    *EXECUTIVE_DASHBOARD_URLPATTERNS,
+    path(
+        "projects/<uuid:project_id>/health-override/",
+        _health_override,
+        name="executive-health-override",
+    ),
     *router.urls,
 ]

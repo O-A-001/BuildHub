@@ -82,12 +82,13 @@ class ExecutiveKPITarget(InventoryModel):
     (``sales.win_rate``), ҳам рӯз. Як навъи ягона барои ҳар се ҳадд маънои
     онро дорад, ки ҳисоби ``target_status`` ҳеҷ гоҳ навъро тахмин намезанад.
 
-    *** ``portfolio`` ЧАРО ``UUIDField`` АСТ, НА FK ***
-    Модели ``ExecutivePortfolio`` ба мавҷи ОЯНДА тааллуқ дорад. Сутун аз
-    ҳозир ҷой мегирад, то ҳадафҳои портфел бе миграцияи вазнини ҷадвали
-    пурра илова шаванд; ҳеҷ endpoint-и ин мавҷ ба он наменависад ва
-    serializer онро танҳо read-only нишон медиҳад. Ҳангоми пайдо шудани
-    модел ин майдон ба ``ForeignKey`` табдил меёбад.
+    *** ``portfolio`` — АЗ ``UUIDField`` БА ``ForeignKey`` (Phase 10.2) ***
+    Дар мавҷи W0 ин сутун ``UUIDField``-и оддӣ буд, зеро ҷадвали портфел
+    ҳанӯз вуҷуд надошт. Ҳоло ``ProjectPortfolio`` мавҷуд аст ва майдон бо
+    миграцияи ``AlterField`` ба FK табдил ёфт — вагарна ҳадафи портфел ба
+    сатри нестшуда ишора карда метавонист ва ҳеҷ кас инро намедид.
+    ``CASCADE``: нест шудани портфел ҳадафҳои маҳз ҳамон портфелро низ
+    бемаъно мекунад.
     """
 
     kpi_code = models.CharField(max_length=64, db_index=True)
@@ -98,8 +99,13 @@ class ExecutiveKPITarget(InventoryModel):
         on_delete=models.CASCADE,
         related_name="executive_kpi_targets",
     )
-    #: Резерв барои мавҷи портфел — ниг. docstring.
-    portfolio = models.UUIDField(null=True, blank=True, db_index=True)
+    portfolio = models.ForeignKey(
+        "executive.ProjectPortfolio",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="kpi_targets",
+    )
 
     target_value = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
     warning_threshold = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
@@ -194,8 +200,17 @@ class ExecutiveDashboardPreference(InventoryModel):
         on_delete=models.SET_NULL,
         related_name="+",
     )
-    #: Резерв барои мавҷи портфел (ҳамон қарори ``ExecutiveKPITarget.portfolio``).
-    default_portfolio = models.UUIDField(null=True, blank=True)
+    #: FK аз Phase 10.2 (ҳамон қарори ``ExecutiveKPITarget.portfolio``).
+    #: ``SET_NULL``, на ``CASCADE``: нест шудани портфел набояд ТАНЗИМОТИ
+    #: корбарро (тартиби кортҳо, давра) нест кунад — танҳо интихоби
+    #: пешфарзи ӯ холӣ мешавад.
+    default_portfolio = models.ForeignKey(
+        "executive.ProjectPortfolio",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
     date_range_code = models.CharField(
         max_length=32,
         choices=ExecutiveDateRange.choices,

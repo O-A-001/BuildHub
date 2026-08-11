@@ -785,6 +785,11 @@ SPECTACULAR_SETTINGS = {
         # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — literal танҳо
         # вақте кор мекунад, ки label == value.
         "ExecutiveSavedViewScopeEnum": "apps.executive.models_foundation.SavedViewScope",
+        # ``status``-и портфел set-и ЧАНДУМИН «status»-и система аст. Бе ин
+        # сатр он номи hash-дори ``Status778Enum`` мегирифт — яъне номи
+        # компоненти оммавӣ ба тартиби бор шудани модулҳо баста мешуд ва ҳар
+        # домени нав онро ҷойиваз мекард (ҳамон дарси ``RoleEnum``).
+        "ExecutivePortfolioStatusEnum": "apps.executive.models_portfolio.PortfolioStatus",
         # ``date_range_code`` ҳозир бархӯрд надорад, вале ошкоро пин мешавад:
         # ҳамин ки домени оянда set-и дуюми давра орад, номи компоненти
         # оммавии мо ба hash иваз мешуд (ҳамон қарори Phase 9.6–9.7).

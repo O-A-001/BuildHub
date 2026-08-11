@@ -19,11 +19,21 @@ from .models_foundation import (
     ExecutiveSavedView,
     SavedViewScope,
 )
+from .models_portfolio import (
+    PortfolioStatus,
+    ProjectHealthOverride,
+    ProjectPortfolio,
+    ProjectPortfolioMembership,
+)
 
 __all__ = [
     "ExecutiveDashboardPreference",
     "ExecutiveDateRange",
     "ExecutiveKPITarget",
     "ExecutiveSavedView",
+    "PortfolioStatus",
+    "ProjectHealthOverride",
+    "ProjectPortfolio",
+    "ProjectPortfolioMembership",
     "SavedViewScope",
 ]

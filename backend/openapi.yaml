@@ -24104,6 +24104,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/EquipmentUsageLog'
           description: ''
+  /api/v1/executive/dashboard/:
+    get:
+      operationId: executive_dashboard_retrieve
+      description: '``GET /executive/dashboard/`` — ҷамъбасти САБУК (§24, §95).'
+      summary: Мизи кории роҳбарият — кортҳо ва саломатии портфел
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveDashboard'
+          description: ''
+  /api/v1/executive/dashboard/action-required/:
+    get:
+      operationId: executive_dashboard_action_required_retrieve
+      description: '``GET /executive/dashboard/action-required/`` — §26, §27.'
+      summary: Масъалаҳои талаби амал бо афзалияти ФОРМУЛАВӢ
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionRequired'
+          description: ''
   /api/v1/executive/kpis/:
     get:
       operationId: executive_kpis_list
@@ -24175,6 +24287,418 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExecutiveKPIDetail'
           description: ''
+  /api/v1/executive/kpis/values/:
+    get:
+      operationId: executive_kpis_values_retrieve
+      description: '``GET /executive/kpis/values/`` — KPI-и тамоми доираи дастрас.'
+      summary: Қиматҳои KPI бо муқоисаи давраи гузашта
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: domain
+        schema:
+          type: string
+        description: Доменҳои KPI бо вергул
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPIValueList'
+          description: ''
+  /api/v1/executive/portfolios/:
+    get:
+      operationId: executive_portfolios_list
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - archived
+          - completed
+          - paused
+        description: |-
+          * `active` - Active
+          * `paused` - Paused
+          * `completed` - Completed
+          * `archived` - Archived
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortfolioList'
+          description: ''
+    post:
+      operationId: executive_portfolios_create
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortfolioWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortfolioWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+          description: ''
+  /api/v1/executive/portfolios/{id}/:
+    get:
+      operationId: executive_portfolios_retrieve
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project portfolio.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+          description: ''
+    put:
+      operationId: executive_portfolios_update
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project portfolio.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortfolioWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortfolioWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+          description: ''
+    patch:
+      operationId: executive_portfolios_partial_update
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project portfolio.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+          description: ''
+    delete:
+      operationId: executive_portfolios_destroy
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project portfolio.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/portfolios/{id}/projects/:
+    post:
+      operationId: executive_portfolios_projects_create
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project portfolio.
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioProjectWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortfolioProjectWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortfolioProjectWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+          description: ''
+  /api/v1/executive/portfolios/{id}/projects/{project_id}/:
+    delete:
+      operationId: executive_portfolios_projects_destroy
+      description: |-
+        CRUD-и портфел + идоракунии таркиб.
+
+        ``ModelViewSet``-и оддӣ НЕСТ: ``create``/``update`` ба
+        ``services_portfolio`` мераванд, зеро се дарвозаи домен (tenant-и мудир,
+        такрори код, эҳёи сатри нарм ҳазфшуда) набояд дар serializer пароканда
+        шаванд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project portfolio.
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/portfolios/{portfolio_id}/kpis/:
+    get:
+      operationId: executive_portfolios_kpis_retrieve
+      description: '``GET /executive/portfolios/{portfolio_id}/kpis/``.'
+      summary: KPI-и як портфел
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: domain
+        schema:
+          type: string
+        description: Доменҳои KPI бо вергул
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: portfolio_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPIValueList'
+          description: ''
   /api/v1/executive/preferences/:
     get:
       operationId: executive_preferences_retrieve
@@ -24240,6 +24764,339 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExecutivePreference'
+          description: ''
+  /api/v1/executive/projects/:
+    get:
+      operationId: executive_projects_list
+      description: '``GET /executive/projects/`` — §91.'
+      summary: Лоиҳаҳо бо саломатӣ ва KPI-и асосӣ
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveProjectList'
+          description: ''
+  /api/v1/executive/projects/{project_id}/:
+    get:
+      operationId: executive_project_detail
+      description: '``GET /executive/projects/{project_id}/`` — §129, §130.'
+      summary: Тафсилоти як лоиҳа бо бахшҳои ҷудо
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveProjectDetail'
+          description: ''
+  /api/v1/executive/projects/{project_id}/health-override/:
+    get:
+      operationId: executive_projects_health_override_retrieve
+      description: |-
+        Ҷавоб ҳамеша ЛИФОФА аст: ``{"override": null}`` ё ``{"override": {...}}``.
+
+        Ҷисми ``null``-и холӣ ҳамчун ``Content-Type``-и нодуруст бармегашт ва
+        мизоҷи JSON онро хонда наметавонист; лифофа қарордодро устувор
+        мекунад ва майдонҳои иловагии оянда ҷой мегиранд.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOverrideEnvelope'
+          description: ''
+    put:
+      operationId: executive_projects_health_override_update
+      description: |-
+        ``GET``/``PUT``/``DELETE /executive/projects/{project_id}/health-override/``.
+
+        Бекоркунии дастӣ ҳолати СИСТЕМАВИРО пинҳон намекунад — ниг.
+        ``services_health.project_health``. Ин ҷо танҳо сатри танзимот идора
+        мешавад.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - executive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HealthOverrideWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HealthOverrideWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HealthOverrideWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOverrideEnvelope'
+          description: ''
+    delete:
+      operationId: executive_projects_health_override_destroy
+      description: |-
+        ``GET``/``PUT``/``DELETE /executive/projects/{project_id}/health-override/``.
+
+        Бекоркунии дастӣ ҳолати СИСТЕМАВИРО пинҳон намекунад — ниг.
+        ``services_health.project_health``. Ин ҷо танҳо сатри танзимот идора
+        мешавад.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/executive/projects/{project_id}/kpis/:
+    get:
+      operationId: executive_projects_kpis_retrieve
+      description: '``GET /executive/projects/{project_id}/kpis/``.'
+      summary: KPI-и як лоиҳа
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: domain
+        schema:
+          type: string
+        description: Доменҳои KPI бо вергул
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPIValueList'
+          description: ''
+  /api/v1/executive/projects/compare/:
+    get:
+      operationId: executive_projects_compare_retrieve
+      description: '``GET /executive/projects/compare/?ids=a,b,c`` — §22.'
+      summary: Муқоисаи 2–10 лоиҳа дар як ҷадвал
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: ids
+        schema:
+          type: string
+        description: ID-ҳои лоиҳа бо вергул
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutiveCompare'
           description: ''
   /api/v1/executive/saved-views/:
     get:
@@ -54119,6 +54976,45 @@ paths:
           description: ''
 components:
   schemas:
+    ActionItem:
+      type: object
+      properties:
+        code:
+          type: string
+        severity:
+          type: string
+        impact:
+          type: string
+        count:
+          type: integer
+        reason_key:
+          type: string
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        source_link:
+          type: object
+          additionalProperties: {}
+        priority:
+          type: string
+        priority_inputs:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - count
+      - impact
+      - priority
+      - priority_inputs
+      - project_code
+      - project_id
+      - project_name
+      - reason_key
+      - severity
+      - source_link
     ActionRequest:
       type: object
       description: Payload-и амалҳои versioned — танҳо version-и ҳатмӣ.
@@ -54128,6 +55024,25 @@ components:
           minimum: 0
       required:
       - expected_version
+    ActionRequired:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          $ref: '#/components/schemas/Period'
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionItem'
+      required:
+      - count
+      - generated_at
+      - items
+      - period
     Activity:
       type: object
       description: |-
@@ -66568,6 +67483,19 @@ components:
       - temperature_c
       - weather
       - worker_count
+    DashboardCard:
+      type: object
+      properties:
+        code:
+          type: string
+        value:
+          type: string
+        unit:
+          type: string
+      required:
+      - code
+      - unit
+      - value
     DealStage:
       type: object
       description: |-
@@ -69894,6 +70822,65 @@ components:
       - expected_version
       - filename
       - size
+    ExecutiveCompare:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          $ref: '#/components/schemas/Period'
+        columns:
+          type: array
+          items:
+            type: string
+        projects:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - columns
+      - generated_at
+      - period
+      - projects
+    ExecutiveDashboard:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          $ref: '#/components/schemas/Period'
+        cached:
+          type: boolean
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardCard'
+        projects:
+          type: integer
+        health:
+          type: object
+          additionalProperties:
+            type: integer
+        totals:
+          type: object
+          additionalProperties: {}
+          description: Набори калидҳо ба иҷозати дархосткунанда вобаста аст (§107).
+        last_refreshed:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - cached
+      - cards
+      - generated_at
+      - health
+      - last_refreshed
+      - period
+      - projects
+      - totals
     ExecutiveDateRangeEnum:
       enum:
       - last_7_days
@@ -70053,6 +71040,18 @@ components:
       - project
       - target_value
       - warning_threshold
+    ExecutivePortfolioStatusEnum:
+      enum:
+      - active
+      - paused
+      - completed
+      - archived
+      type: string
+      description: |-
+        * `active` - Active
+        * `paused` - Paused
+        * `completed` - Completed
+        * `archived` - Archived
     ExecutivePreference:
       type: object
       properties:
@@ -70100,6 +71099,57 @@ components:
           $ref: '#/components/schemas/ExecutiveDateRangeEnum'
         compact:
           type: boolean
+    ExecutiveProjectDetail:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          $ref: '#/components/schemas/Period'
+        project:
+          type: object
+          additionalProperties: {}
+        health:
+          $ref: '#/components/schemas/Health'
+        sections:
+          type: object
+          additionalProperties: {}
+          description: 'Бахшҳо: finance, progress, schedule, quality, procurement,
+            sales, workforce, customers. Бахши манъшуда умуман нест.'
+        action_required:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionItem'
+      required:
+      - action_required
+      - generated_at
+      - health
+      - period
+      - project
+      - sections
+    ExecutiveProjectList:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          $ref: '#/components/schemas/Period'
+        count:
+          type: integer
+        projects:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: Ҳар сатр майдони ``health`` ва KPI-и лоиҳа дорад; набори калидҳо
+            ба иҷозат вобаста аст (§107).
+      required:
+      - count
+      - generated_at
+      - period
+      - projects
     ExecutiveSavedView:
       type: object
       properties:
@@ -72529,6 +73579,93 @@ components:
         * `centered` - Centered
         * `minimal` - Minimal
         * `transparent` - Transparent
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+        system_status:
+          type: string
+        score:
+          type: integer
+        blocking_dimensions:
+          type: array
+          items:
+            type: string
+        dimensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthDimension'
+        override:
+          type: object
+          additionalProperties: {}
+          nullable: true
+      required:
+      - blocking_dimensions
+      - dimensions
+      - override
+      - score
+      - status
+      - system_status
+    HealthDimension:
+      type: object
+      properties:
+        code:
+          type: string
+        status:
+          type: string
+        points:
+          type: integer
+        reason_key:
+          type: string
+        detail:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - detail
+      - points
+      - reason_key
+      - status
+    HealthOverrideEnvelope:
+      type: object
+      description: |-
+        Лифофаи ҷавоби ``health-override``.
+
+        Сатр набошад ҳам ҷавоб ҳамеша объекти JSON мемонад — ``null``-и холӣ
+        ``Content-Type``-и дуруст намедод ва мизоҷ онро парс карда наметавонист.
+      properties:
+        override:
+          allOf:
+          - $ref: '#/components/schemas/ProjectHealthOverride'
+          nullable: true
+      required:
+      - override
+    HealthOverrideWriteRequest:
+      type: object
+      description: |-
+        Бекоркунии дастии саломатӣ (§138).
+
+        ``reason`` МАҶБУРИСТ ва холӣ буда наметавонад — ҳамон шарт дар база
+        ``CheckConstraint`` аст. Такрори он ин ҷо барои он аст, ки корбар 422-и
+        фаҳмо гирад, на 500-и constraint.
+      properties:
+        manual_status:
+          $ref: '#/components/schemas/ManualStatusEnum'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - manual_status
+      - reason
     HoldCreateRequest:
       type: object
       description: |-
@@ -74267,6 +75404,75 @@ components:
       required:
       - effective_from
       - kpi_code
+    KPIValue:
+      type: object
+      properties:
+        code:
+          type: string
+        name_key:
+          type: string
+        domain:
+          type: string
+        unit:
+          type: string
+        direction:
+          type: string
+        value:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        delta:
+          type: string
+          nullable: true
+        delta_percent:
+          type: string
+          nullable: true
+        target:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        status:
+          type: string
+        source:
+          type: string
+          nullable: true
+      required:
+      - code
+      - delta
+      - delta_percent
+      - direction
+      - domain
+      - name_key
+      - previous
+      - source
+      - status
+      - target
+      - unit
+      - value
+    KPIValueList:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          $ref: '#/components/schemas/Period'
+        cached:
+          type: boolean
+        count:
+          type: integer
+        kpis:
+          type: array
+          items:
+            $ref: '#/components/schemas/KPIValue'
+      required:
+      - cached
+      - count
+      - generated_at
+      - kpis
+      - period
     LandingFeaturedOption:
       type: object
       properties:
@@ -75907,6 +77113,18 @@ components:
           minimum: 0
       required:
       - expected_version
+    ManualStatusEnum:
+      enum:
+      - healthy
+      - watch
+      - at_risk
+      - critical
+      type: string
+      description: |-
+        * `healthy` - healthy
+        * `watch` - watch
+        * `at_risk` - at_risk
+        * `critical` - critical
     MarkLostRequest:
       type: object
       properties:
@@ -81887,6 +83105,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalWarrantyRequest'
+    PaginatedPortfolioList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Portfolio'
     PaginatedProcurementSettingsList:
       type: object
       required:
@@ -88649,6 +89890,21 @@ components:
           minimum: 0
       required:
       - expected_version
+    Period:
+      type: object
+      properties:
+        code:
+          type: string
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+      required:
+      - code
+      - date_from
+      - date_to
     Permission:
       type: object
       properties:
@@ -90562,6 +91818,117 @@ components:
       - category
       - description
       - property
+    Portfolio:
+      type: object
+      description: Хониши портфел + лоиҳаҳои ДАСТРАС.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        manager:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutivePortfolioStatusEnum'
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        project_ids:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        project_count:
+          type: integer
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - description
+      - id
+      - manager
+      - name
+      - project_count
+      - project_ids
+      - row_version
+      - sort_order
+      - status
+      - updated_at
+    PortfolioProjectWriteRequest:
+      type: object
+      description: '``POST /executive/portfolios/{id}/projects/``.'
+      properties:
+        project:
+          type: string
+          format: uuid
+        note:
+          type: string
+          default: ''
+      required:
+      - project
+    PortfolioWriteRequest:
+      type: object
+      description: |-
+        Сохтан/таҳрири портфел.
+
+        ``ModelSerializer`` НЕСТ ва ин қасдан: навиштан аз ``services_portfolio``
+        меравад (се дарвозаи tenant/scope/такрор) ва ``.save()``-и serializer
+        онҳоро гузашта метавонист.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: ^[A-Za-z0-9_-]{1,32}$
+        description:
+          type: string
+          default: ''
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExecutivePortfolioStatusEnum'
+          default: active
+        sort_order:
+          type: integer
+          default: 0
+        expected_version:
+          type: integer
+          writeOnly: true
+      required:
+      - code
+      - name
     PreferredContactTimeEnum:
       enum:
       - any
@@ -93386,6 +94753,54 @@ components:
           nullable: true
       required:
       - etc_method
+    ProjectHealthOverride:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+        manual_status:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        set_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - expires_at
+      - id
+      - manual_status
+      - project
+      - reason
+      - row_version
+      - set_by
+      - updated_at
     ProjectList:
       type: object
       properties:
