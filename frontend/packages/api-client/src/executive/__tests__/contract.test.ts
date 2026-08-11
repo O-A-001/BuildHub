@@ -30,11 +30,14 @@ import {
   pythonDictKeys,
   pythonEnumValues,
   pythonModuleConstants,
+  pythonRefList,
   pythonStringLiterals,
+  pythonTransitionMap,
   pythonTuple,
   pythonTupleRefs,
   routerPrefixes,
   serializerFields,
+  textChoiceMap,
   textChoices,
   tsConstArray,
   typesFile,
@@ -50,6 +53,9 @@ const TYPE_FILES = [
   "preferences.ts",
   "savedView.ts",
   "target.ts",
+  "risk.ts",
+  "alert.ts",
+  "inbox.ts",
 ] as const;
 const ALL_TYPES = TYPE_FILES.map((name) => typesFile(name)).join("\n");
 
@@ -62,10 +68,19 @@ const CLIENT_FILES = [
   "kpis.ts",
   "portfolios.ts",
   "settings.ts",
+  "risks.ts",
+  "alerts.ts",
+  "inbox.ts",
   "index.ts",
 ] as const;
 
-const VIEW_FILES = ["views_foundation.py", "views_dashboard.py", "views_portfolio.py"] as const;
+const VIEW_FILES = [
+  "views_foundation.py",
+  "views_dashboard.py",
+  "views_portfolio.py",
+  "views_risk.py",
+  "views_alert.py",
+] as const;
 const ALL_VIEWS = VIEW_FILES.map((name) => backendFile(name));
 
 const REGISTRY = backendFile("kpi_registry.py");
@@ -73,6 +88,14 @@ const ENGINE = backendFile("services_engine.py");
 const HEALTH = backendFile("services_health.py");
 const DASHBOARDS = backendFile("services_dashboard.py");
 const KPI_SERVICE = backendFile("services_kpi.py");
+const RISK_MODELS = backendFile("models_risk.py");
+const RISK_SERVICE = backendFile("services_risk.py");
+const ALERT_MODELS = backendFile("models_alert.py");
+const ALERT_SERVICE = backendFile("services_alert.py");
+const ALERT_METRICS = backendFile("alert_metrics.py");
+const INBOX_SERVICE = backendFile("services_inbox.py");
+const ALERT_SERIALIZERS = backendFile("serializers_alert.py");
+const RISK_SERIALIZERS = backendFile("serializers_risk.py");
 
 type FieldCase = readonly [
   pythonFile: string,
@@ -92,6 +115,16 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers_foundation.py", "ExecutivePreferenceWriteSerializer", "ExecutivePreferenceWriteBody", ["card_order","hidden_widgets","default_project","date_range_code","compact"]],
   ["serializers_foundation.py", "ExecutiveSavedViewSerializer", "ExecutiveSavedView", ["id","name","slug","scope","filters","route","is_owner","row_version","created_at","updated_at"]],
   ["serializers_foundation.py", "ExecutiveSavedViewWriteSerializer", "ExecutiveSavedViewWriteBody", ["name","slug","scope","filters","route"]],
+  // --- 10.5 феҳристи хавф ---
+  ["serializers_risk.py", "RiskCategorySerializer", "ExecutiveRiskCategory", ["id","code","name","sort_order","is_system","is_active","row_version","created_at","updated_at"]],
+  ["serializers_risk.py", "RiskSerializer", "ExecutiveRisk", ["id","project","portfolio","title","description","category","category_code","probability","impact","exposure","level","status","owner","identified_at","review_date","due_date","source","rule_code","visibility","closed_at","close_reason","open_mitigations","row_version","created_at","updated_at"]],
+  ["serializers_risk.py", "RiskMitigationSerializer", "ExecutiveRiskMitigation", ["id","risk","action","owner","due_date","status","progress_percent","completed_at","note","row_version","created_at","updated_at"]],
+  ["serializers_risk.py", "RiskAssessmentSerializer", "ExecutiveRiskAssessment", ["id","risk","probability","impact","exposure","comment","assessed_by","assessed_at","created_at"]],
+  ["serializers_risk.py", "RiskReviewSerializer", "ExecutiveRiskReview", ["id","risk","old_probability","new_probability","old_impact","new_impact","comment","reviewed_by","reviewed_at","created_at"]],
+  ["serializers_risk.py", "RiskStatusHistorySerializer", "ExecutiveRiskStatusHistory", ["id","risk","from_status","to_status","reason","actor","created_at"]],
+  // --- 10.6 огоҳӣ ---
+  ["serializers_alert.py", "AlertRuleSerializer", "ExecutiveAlertRule", ["id","code","name","description","category","metric","operator","threshold","severity","is_active","auto_resolve","cooldown_hours","row_version","created_at","updated_at"]],
+  ["serializers_alert.py", "ExecutiveAlertSerializer", "ExecutiveAlert", ["id","rule","rule_code","category","severity","title_key","detail","project","fingerprint","status","metric_value","threshold_value","first_seen_at","last_seen_at","occurrence_count","acknowledged_at","resolved_at","resolved_reason","ready_for_review","dismissed_reason","source_type","source_id","source_link","row_version","created_at","updated_at"]],
 ];
 
 /**
@@ -122,6 +155,28 @@ const PLAIN_SERIALIZERS: readonly FieldCase[] = [
   // --- 10.4 KPI ---
   ["views_dashboard.py", "KPIValueSerializer", "ExecutiveKPIValue", ["code","name_key","domain","unit","direction","value","previous","delta","delta_percent","target","status","source"]],
   ["views_dashboard.py", "KPIValueListSerializer", "ExecutiveKPIValueList", ["generated_at","period","cached","count","kpis"]],
+  // --- 10.5 хавф: вуруд ва матритса ---
+  ["serializers_risk.py", "RiskCategoryWriteSerializer", "ExecutiveRiskCategoryWriteBody", ["code","name","sort_order","is_active"]],
+  // `exposure`/`level`/`status` ин ҷо ҚАСДАН НЕСТАНД — ҳар се СЕРВЕРианд.
+  ["serializers_risk.py", "RiskWriteSerializer", "ExecutiveRiskWriteBody", ["title","description","category_code","probability","impact","project","portfolio","owner","identified_at","review_date","due_date","visibility"]],
+  ["serializers_risk.py", "RiskAssessWriteSerializer", "ExecutiveRiskAssessBody", ["probability","impact","comment"]],
+  ["serializers_risk.py", "RiskTransitionWriteSerializer", "ExecutiveRiskTransitionBody", ["to_status","reason"]],
+  ["serializers_risk.py", "RiskMitigationWriteSerializer", "ExecutiveRiskMitigationWriteBody", ["action","owner","due_date","status","progress_percent","note"]],
+  ["serializers_risk.py", "RiskMatrixCellSerializer", "ExecutiveRiskMatrixCell", ["probability","impact","exposure","level","count","risk_ids"]],
+  ["serializers_risk.py", "RiskMatrixSerializer", "ExecutiveRiskMatrix", ["size","total","levels","cells"]],
+  // --- 10.6 огоҳӣ: реестр, вуруд ва амалҳо ---
+  ["serializers_alert.py", "AlertMetricSerializer", "ExecutiveAlertMetric", ["code","name_key","category","unit","permission","higher_is_worse"]],
+  ["serializers_alert.py", "AlertRuleWriteSerializer", "ExecutiveAlertRuleWriteBody", ["code","name","description","category","metric","operator","threshold","severity","is_active","auto_resolve","cooldown_hours"]],
+  ["serializers_alert.py", "ManualAlertWriteSerializer", "ExecutiveManualAlertBody", ["category","severity","title_key","detail","project","source_type","source_id"]],
+  ["serializers_alert.py", "AlertAcknowledgeWriteSerializer", "ExecutiveAlertAcknowledgeBody", ["note"]],
+  ["serializers_alert.py", "AlertAssignWriteSerializer", "ExecutiveAlertAssignBody", ["user","note"]],
+  ["serializers_alert.py", "AlertTransitionWriteSerializer", "ExecutiveAlertTransitionBody", ["to_status","reason"]],
+  ["serializers_alert.py", "AlertResolveWriteSerializer", "ExecutiveAlertResolveBody", ["reason"]],
+  ["serializers_alert.py", "AlertDismissWriteSerializer", "ExecutiveAlertDismissBody", ["reason"]],
+  ["views_alert.py", "EvaluateResultSerializer", "ExecutiveAlertEvaluateResult", ["rules","rows","created","updated","resolved","flagged","skipped"]],
+  // --- 10.6 Management Inbox ---
+  ["serializers_alert.py", "InboxItemSerializer", "ExecutiveInboxItem", ["kind","id","title_key","severity","category","status","project_id","due_date","source_link"]],
+  ["serializers_alert.py", "InboxSerializer", "ExecutiveInbox", ["generated_at","counts","sections"]],
 ];
 
 /** 17 коди хатои домении Phase 10 — блоки «Phase 10»-и `errors.py`. */
@@ -145,35 +200,51 @@ const EXECUTIVE_ERROR_CODES: readonly string[] = [
   "executive_saved_view_not_found",
 ];
 
-/** Префиксҳои router, ки клиенти ин МАВҶ (10.2–10.4) истифода мебарад. */
+/** Префиксҳои router, ки клиенти ин домен истифода мебарад (10.2–10.6). */
 const USED_ROUTER_PREFIXES: readonly string[] = [
   "kpis",
   "targets",
   "saved-views",
   "portfolios",
-];
-
-/**
- * Префиксҳои router-и мавҷҳои ДИГАРИ Phase 10 (10.5 хавфҳо, 10.6 огоҳиҳо).
- *
- * *** ЧАРО ОНҲО ИН ҶО ОШКОРО НОМБАР МЕШАВАНД ***
- * `urls.py` як файли ОРКЕСТРАТОР аст ва ҳамаи мавҷҳо ба он менависанд.
- * Агар тест «ҳар префикси backend методи клиент дошта бошад»-ро бе истисно
- * талаб мекард, мавҷи ҳамсоя гейти моро мешикаст ва рӯзи дигар касе онро
- * хомӯш мекард. Ва агар мо санҷишро умуман мебардоштем, префикси ИХТИРОЪШУДА
- * аз назар мемонд. Аз ин рӯ рӯйхати ДАСТӢ: префикси нав, ки на дар ин ҷо ва
- * на дар боло нест, тестро сурх мекунад ва касе бояд қарор қабул кунад —
- * «мавҷи ман аст» ё «фаромӯш шудааст».
- */
-const OTHER_WAVE_ROUTER_PREFIXES: readonly string[] = [
   "risk-categories",
   "risks",
   "alert-rules",
   "alerts",
 ];
 
+/**
+ * Префиксҳои router-и мавҷҳои ДИГАРИ Phase 10.
+ *
+ * *** ЧАРО РӮЙХАТ ХОЛӢ АСТ, ВАЛЕ БОҚӢ МОНД ***
+ * `urls.py` як файли ОРКЕСТРАТОР аст ва ҳамаи мавҷҳо ба он менависанд. Пас
+ * аз он ки 10.5 (хавфҳо) ва 10.6 (огоҳиҳо) ба клиент васл шуданд, ҳеҷ
+ * префикси «мавҷи ҳамсоя» намонд. Худи санҷиш нигоҳ дошта мешавад: префикси
+ * НАВ, ки на дар `USED_ROUTER_PREFIXES` ва на дар ин ҷо нест, тестро сурх
+ * мекунад ва касе бояд қарор қабул кунад — «мавҷи ман аст» ё «фаромӯш
+ * шудааст». Бе он префикси ИХТИРОЪШУДА хомӯшона мегузашт.
+ */
+const OTHER_WAVE_ROUTER_PREFIXES: readonly string[] = [];
+
 /** Сегментҳои action-и клиент — ҳар яке бояд дар ягон viewset вуҷуд дошта бошад. */
-const USED_ACTIONS: readonly string[] = ["projects", "projects/*"];
+const USED_ACTIONS: readonly string[] = [
+  "projects",
+  "projects/*",
+  // --- 10.5 хавф ---
+  "assess",
+  "transition",
+  "mitigations",
+  "mitigations/*",
+  "reviews",
+  "assessments",
+  "history",
+  "suggest",
+  // --- 10.6 огоҳӣ ---
+  "acknowledge",
+  "assign",
+  "resolve",
+  "dismiss",
+  "evaluate",
+];
 
 /**
  * Гурӯҳҳои маскаи иҷозат: коди иҷозат -> интерфейси TS.
@@ -449,6 +520,254 @@ describe("executive contract: enum-ҳо ва луғатҳо", () => {
   });
 });
 
+// =============================================================================
+// Phase 10.5 / 10.6 — хавф, огоҳӣ ва inbox
+// =============================================================================
+describe("executive contract: enum-ҳои хавф (10.5)", () => {
+  const statusMap = textChoiceMap(RISK_MODELS, "RiskStatus");
+  const mitigationMap = textChoiceMap(RISK_MODELS, "MitigationStatus");
+  const risk = typesText("risk.ts");
+
+  it("`RiskStatus` бо `RISK_STATUSES` мехонад (7 ҳолат)", () => {
+    const python = textChoices(RISK_MODELS, "RiskStatus");
+    expect(python).toEqual([
+      "identified",
+      "assessing",
+      "mitigating",
+      "monitoring",
+      "accepted",
+      "closed",
+      "cancelled",
+    ]);
+    expect(tsConstArray(risk, "RISK_STATUSES")).toEqual(python);
+  });
+
+  it("`RiskLevel` бо `RISK_LEVELS` мехонад", () => {
+    expect(tsConstArray(risk, "RISK_LEVELS")).toEqual(textChoices(RISK_MODELS, "RiskLevel"));
+  });
+
+  it("`RiskSource` бо `RISK_SOURCES` мехонад", () => {
+    expect(tsConstArray(risk, "RISK_SOURCES")).toEqual(textChoices(RISK_MODELS, "RiskSource"));
+  });
+
+  it("`RiskVisibility` бо `RISK_VISIBILITY` мехонад (§108)", () => {
+    expect(tsConstArray(risk, "RISK_VISIBILITY")).toEqual(
+      textChoices(RISK_MODELS, "RiskVisibility")
+    );
+  });
+
+  it("`MitigationStatus` бо `MITIGATION_STATUSES` мехонад", () => {
+    expect(tsConstArray(risk, "MITIGATION_STATUSES")).toEqual(
+      textChoices(RISK_MODELS, "MitigationStatus")
+    );
+    expect(Object.values(mitigationMap)).toHaveLength(4);
+  });
+
+  it("`OPEN_RISK_STATUSES` бо рӯйхати хавфи «зинда» мехонад", () => {
+    const python = pythonRefList(RISK_MODELS, "OPEN_RISK_STATUSES", statusMap);
+    expect(python).toEqual(["identified", "assessing", "mitigating", "monitoring", "accepted"]);
+    expect(tsConstArray(risk, "OPEN_RISK_STATUSES")).toEqual(python);
+  });
+
+  it("`SYSTEM_RISK_CATEGORY_CODES` — 13 категорияи системавӣ бо ҳамон тартиб", () => {
+    const python = pythonTupleRefs(
+      RISK_MODELS,
+      "SYSTEM_RISK_CATEGORY_CODES",
+      pythonClassConstantMap(RISK_MODELS, "RiskCategoryCode")
+    );
+    expect(python).toHaveLength(13);
+    expect(tsConstArray(risk, "SYSTEM_RISK_CATEGORY_CODES")).toEqual(python);
+  });
+
+  it("`RISK_TRANSITIONS` матритсаи §110-ро айнан такрор мекунад", () => {
+    // Такрори клиентӣ ТАНҲО тугмаро пинҳон мекунад; қарор аз они сервер аст.
+    // Вале агар ду матритса аз ҳам ҷудо шаванд, роҳбар тугмаеро мебинад, ки
+    // ҳамеша 422 медиҳад — маҳз ҳамин ҷо баста мешавад.
+    const python = pythonTransitionMap(RISK_SERVICE, "RISK_TRANSITIONS", statusMap);
+    expect(Object.keys(python).sort()).toEqual([...textChoices(RISK_MODELS, "RiskStatus")].sort());
+    for (const [from, allowed] of Object.entries(python)) {
+      const declared = new RegExp(`\\n  ${from}: \\[([^\\]]*)\\]`).exec(risk);
+      expect(declared, `гузариши «${from}» дар RISK_TRANSITIONS-и TS нест`).not.toBeNull();
+      const tsAllowed = (declared?.[1] ?? "")
+        .split(",")
+        .map((piece) => piece.trim().replace(/^"|"$/g, ""))
+        .filter((piece) => piece.length > 0);
+      expect(tsAllowed.sort()).toEqual([...allowed].sort());
+    }
+  });
+
+  it("`REASON_REQUIRED_STATUSES` — сабаб маҳз барои се ҳолат ҳатмист", () => {
+    const python = pythonRefList(RISK_SERVICE, "REASON_REQUIRED_STATUSES", statusMap);
+    expect(python.sort()).toEqual(["accepted", "cancelled", "closed"]);
+    expect(tsConstArray(risk, "RISK_REASON_REQUIRED_STATUSES").sort()).toEqual(python);
+  });
+
+  it("андозаи матритса ва ҳудуди баҳо бо backend мехонанд", () => {
+    expect(RISK_SERVICE).toContain("MATRIX_SIZE: Final = 5");
+    expect(risk).toContain("export const RISK_MATRIX_SIZE = 5;");
+    // `min_value=1, max_value=5` -и ҳарду serializer-и баҳо.
+    expect(RISK_SERIALIZERS).toContain("min_value=1, max_value=5");
+    expect(risk).toContain("export const RISK_SCORE_MIN = 1;");
+    expect(risk).toContain("export const RISK_SCORE_MAX = 5;");
+  });
+
+  it("`exposure`, `level` ва `status` дар ҳеҷ бадани навишти клиент нестанд", () => {
+    // Гейти асосии 10.5: сервер онҳоро ҳисоб мекунад ва база носозгориро рад
+    // мекунад. Агар онҳо ба `ExecutiveRiskWriteBody` меафтоданд, саҳифа
+    // метавонист `exposure`-и дастнависро фиристад.
+    const body = interfaceKeys(ALL_TYPES, "ExecutiveRiskWriteBody");
+    expect(body).not.toContain("exposure");
+    expect(body).not.toContain("level");
+    expect(body).not.toContain("status");
+    expect(RISK_SERIALIZERS).toContain("read_only_fields = fields");
+  });
+});
+
+describe("executive contract: enum-ҳои огоҳӣ (10.6)", () => {
+  const statusMap = textChoiceMap(ALERT_MODELS, "AlertStatus");
+  const alert = typesText("alert.ts");
+  const alertConstants = pythonModuleConstants(ALERT_MODELS);
+
+  it("`AlertCategory` — 11 домени §60 бо ҳамон тартиб", () => {
+    const python = textChoices(ALERT_MODELS, "AlertCategory");
+    expect(python).toHaveLength(11);
+    expect(tsConstArray(alert, "ALERT_CATEGORIES")).toEqual(python);
+  });
+
+  it("`AlertOperator` — панҷ амал ва бас (§111)", () => {
+    const python = textChoices(ALERT_MODELS, "AlertOperator");
+    expect(python).toEqual(["gt", "gte", "lt", "lte", "eq"]);
+    expect(tsConstArray(alert, "ALERT_OPERATORS")).toEqual(python);
+  });
+
+  it("`AlertSeverity` бо `ALERT_SEVERITIES` мехонад", () => {
+    expect(tsConstArray(alert, "ALERT_SEVERITIES")).toEqual(
+      textChoices(ALERT_MODELS, "AlertSeverity")
+    );
+  });
+
+  it("`AlertStatus` бо `ALERT_STATUSES` мехонад", () => {
+    expect(tsConstArray(alert, "ALERT_STATUSES")).toEqual(
+      textChoices(ALERT_MODELS, "AlertStatus")
+    );
+  });
+
+  it("`OPEN_ALERT_STATUSES` бо огоҳии «зинда» мехонад", () => {
+    const python = pythonRefList(ALERT_MODELS, "OPEN_ALERT_STATUSES", statusMap);
+    expect(python).toEqual(["open", "acknowledged", "in_progress"]);
+    expect(tsConstArray(alert, "OPEN_ALERT_STATUSES")).toEqual(python);
+  });
+
+  it("`ALERT_TRANSITIONS` матритсаи `services_alert`-ро айнан такрор мекунад", () => {
+    const python = pythonTransitionMap(ALERT_SERVICE, "ALERT_TRANSITIONS", statusMap);
+    expect(Object.keys(python).sort()).toEqual(
+      [...textChoices(ALERT_MODELS, "AlertStatus")].sort()
+    );
+    for (const [from, allowed] of Object.entries(python)) {
+      const declared = new RegExp(`\\n  ${from}: \\[([^\\]]*)\\]`).exec(alert);
+      expect(declared, `гузариши «${from}» дар ALERT_TRANSITIONS-и TS нест`).not.toBeNull();
+      const tsAllowed = (declared?.[1] ?? "")
+        .split(",")
+        .map((piece) => piece.trim().replace(/^"|"$/g, ""))
+        .filter((piece) => piece.length > 0);
+      expect(tsAllowed.sort()).toEqual([...allowed].sort());
+    }
+  });
+
+  it("сабабҳои мошинии ҳал бо `ALERT_RESOLVED_REASONS` мехонанд", () => {
+    expect(tsConstArray(alert, "ALERT_RESOLVED_REASONS")).toEqual([
+      alertConstants.RESOLVED_REASON_CONDITION_CLEARED ?? "",
+      alertConstants.RESOLVED_REASON_MANUAL ?? "",
+    ]);
+  });
+
+  it("`cooldown_hours` ҳамон ҳадди 720-и serializer-ро дорад", () => {
+    expect(ALERT_SERIALIZERS).toContain("min_value=0, max_value=720");
+    expect(alert).toContain("export const ALERT_COOLDOWN_MAX_HOURS = 720;");
+  });
+
+  it("реестри метрика 19 код дорад ва ҳар воҳиди он дар TS маълум аст", () => {
+    const codes = Array.from(ALERT_METRICS.matchAll(/_metric\(\s*\n?\s*"([a-z_.]+)"/g)).map(
+      (match) => match[1] ?? ""
+    );
+    expect(codes).toHaveLength(19);
+    expect(new Set(codes).size).toBe(codes.length);
+
+    const units = new Set(
+      Array.from(ALERT_METRICS.matchAll(/unit="([a-z]+)"/g)).map((match) => match[1] ?? "")
+    );
+    const known = new Set(tsConstArray(alert, "ALERT_METRIC_UNITS"));
+    expect([...units].filter((unit) => !known.has(unit))).toEqual([]);
+  });
+
+  it("`name_key`-и метрика аз рӯи ҚОИДА сохта мешавад, на дастӣ", () => {
+    // Калиди дастнависи хато ба frontend мерафт ва конструктори қоида коди
+    // хомро ба ҷои номи метрика нишон медод (§127).
+    expect(ALERT_METRICS).toContain('f"executive.alert.metric.{self.code}"');
+  });
+
+  it("`metric` танҳо аз рӯйхати САФЕД қабул мешавад (§111)", () => {
+    // Агар ин валидатсия аз backend мерафт, `<select>`-и UI ягона қулф
+    // мемонд — ва вуруди озод дар devtools кофӣ буд.
+    expect(ALERT_SERIALIZERS).toContain("def validate_metric");
+    expect(ALERT_SERIALIZERS).toContain("if value not in ALERT_METRICS");
+  });
+
+  it("`dismiss` бе сабаб дар СЕРВИС рад мешавад", () => {
+    expect(ALERT_SERVICE).toContain("Барои рад кардани огоҳӣ сабаб ҳатмист.");
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveAlertDismissBody")).toEqual(["reason"]);
+    // Дар TS `reason` ИХТИЁРӢ нест — вагарна саҳифа онро нафиристода метавонист.
+    expect(typesText("alert.ts")).toContain("export interface ExecutiveAlertDismissBody {\n  reason: string;");
+  });
+
+  it("`resolve`-и такрорӣ 409 `alert_already_resolved` медиҳад", () => {
+    expect(ALERT_SERVICE).toContain("raise err.AlertAlreadyResolved");
+    expect(EXECUTIVE_ERROR_CODES).toContain("alert_already_resolved");
+  });
+});
+
+describe("executive contract: Management Inbox (§66)", () => {
+  const inbox = typesText("inbox.ts");
+
+  it("`INBOX_SECTIONS` — шаш бахш бо ҳамон тартиби намоиш", () => {
+    const python = pythonTuple(INBOX_SERVICE, "INBOX_SECTIONS");
+    expect(python).toEqual([
+      "critical",
+      "due_today",
+      "overdue",
+      "awaiting_my_decision",
+      "acknowledged",
+      "resolved",
+    ]);
+    expect(tsConstArray(inbox, "INBOX_SECTIONS")).toEqual(python);
+  });
+
+  it("ҳар се навъи банд дар backend вуҷуд дорад", () => {
+    const kinds = tsConstArray(inbox, "INBOX_ITEM_KINDS");
+    expect(kinds).toEqual(["alert", "risk", "approval"]);
+    for (const kind of kinds) expect(INBOX_SERVICE).toContain(`"kind": "${kind}"`);
+  });
+
+  it("ҳадди бахш ва тирезаи «ҳалшуда» бо backend мехонанд", () => {
+    expect(INBOX_SERVICE).toContain("MAX_SECTION_ITEMS: Final = 50");
+    expect(INBOX_SERVICE).toContain("RESOLVED_WINDOW_DAYS: Final = 7");
+    expect(inbox).toContain("export const INBOX_MAX_SECTION_ITEMS = 50;");
+    expect(inbox).toContain("export const INBOX_RESOLVED_WINDOW_DAYS = 7;");
+  });
+
+  it("`source_link`-и inbox `url` дорад, вале `source_link`-и огоҳӣ — не (§132)", () => {
+    // Ду шакли ҶУДО: inbox роҳро аз `SOURCE_URL_TEMPLATES` тайёр мегирад,
+    // огоҳии оддӣ танҳо навъ ва ID медиҳад ва роҳро худи UI месозад.
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveInboxSourceLink").sort()).toEqual([
+      "id",
+      "type",
+      "url",
+    ]);
+    expect(interfaceKeys(ALL_TYPES, "ExecutiveAlertSourceLink").sort()).toEqual(["id", "type"]);
+    expect(ALERT_MODELS).toContain('return {"type": self.source_type or "", "id": self.source_id or ""}');
+  });
+});
+
 describe("executive contract: маскаи иҷозат (§107)", () => {
   it.each(ROW_FIELD_GROUPS)(
     "%s == %s (майдонҳо)",
@@ -644,6 +963,36 @@ describe("executive contract: роҳҳо", () => {
     expect(clientFile("settings.ts")).toContain("http.put<ExecutivePreference>");
     expect(clientFile("dashboard.ts")).toContain("http.put<ExecutiveHealthOverrideEnvelope>");
     expect(clientFile("http.ts")).toContain("put<T>(path: string, body: unknown): Promise<T>;");
+  });
+
+  it("се роҳи СОБИТи 10.5/10.6 дар клиент ҳамон роҳро доранд", () => {
+    // Онҳо дар `urls.py` ПЕШ аз `router.urls` меистанд, вале мизоҷ роҳи
+    // ПУРРАро мефиристад ва ба тартиб вобаста нест — санҷиш маҳз матни роҳ аст.
+    expect(urlsPaths).toContain("risk-matrix/");
+    expect(urlsPaths).toContain("alert-metrics/");
+    expect(urlsPaths).toContain("inbox/");
+    expect(clientFile("risks.ts")).toContain("${EXECUTIVE_ROOT}risk-matrix/`");
+    expect(clientFile("alerts.ts")).toContain("${EXECUTIVE_ROOT}alert-metrics/`");
+    expect(clientFile("inbox.ts")).toContain("${EXECUTIVE_ROOT}inbox/`");
+  });
+
+  it("ҳар action-и хавф ва огоҳӣ дар клиент даъват мешавад", () => {
+    const risks = clientFile("risks.ts");
+    for (const segment of ["assess", "transition", "mitigations", "reviews", "assessments", "history", "suggest"]) {
+      expect(risks, `action-и «${segment}» дар risks.ts нест`).toContain(`${segment}/\``);
+    }
+    const alerts = clientFile("alerts.ts");
+    for (const segment of ["acknowledge", "assign", "transition", "resolve", "dismiss", "evaluate"]) {
+      expect(alerts, `action-и «${segment}» дар alerts.ts нест`).toContain(`${segment}/\``);
+    }
+  });
+
+  it("огоҳӣ `PATCH`/`PUT` НАДОРАД — ҳолат танҳо аз action ҳаракат мекунад", () => {
+    expect(backendFile("views_alert.py")).toContain(
+      'http_method_names = ["get", "post", "delete", "head", "options"]'
+    );
+    expect(clientFile("alerts.ts")).not.toContain("http.patch<ExecutiveAlert>");
+    expect(clientFile("alerts.ts")).not.toContain("http.put<ExecutiveAlert>");
   });
 
   it("ҳеҷ сегменти ИХТИРОЪШУДА дар клиент нест", () => {

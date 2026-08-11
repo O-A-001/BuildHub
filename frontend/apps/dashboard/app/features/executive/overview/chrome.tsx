@@ -53,6 +53,31 @@ const SUBNAV: readonly SubnavItem[] = [
     labelKey: "executive.portfolio.title",
     permission: EXECUTIVE_PERMISSIONS.viewPortfolio,
   },
+  // --- мавҷи 10.5/10.6: хавф, огоҳӣ ва қуттии корӣ ---
+  //
+  // Ҳар се `executive.view` мехоҳанд (ҳамон `EXECUTIVE_SECTION_PERMISSIONS`):
+  // хониш дари модул аст, навиштан коди ҶУДО дорад
+  // (`manage_risks`/`manage_alerts`) ва он дар худи саҳифа санҷида мешавад.
+  {
+    href: executiveRoutes.risks,
+    labelKey: "executive.nav.risks",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+  {
+    href: executiveRoutes.riskMatrix,
+    labelKey: "executive.nav.riskMatrix",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+  {
+    href: executiveRoutes.alerts,
+    labelKey: "executive.nav.alerts",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
+  {
+    href: executiveRoutes.inbox,
+    labelKey: "executive.nav.inbox",
+    permission: EXECUTIVE_PERMISSIONS.view,
+  },
   {
     href: executiveRoutes.targets,
     labelKey: "executive.targets.title",

@@ -48,6 +48,10 @@ from .models_risk import (
     RiskStatusHistory,
     RiskVisibility,
 )
+from .models_snapshot import (
+    ExecutiveSnapshot,
+    SnapshotSource,
+)
 
 __all__ = [
     "AlertCategory",
@@ -62,6 +66,7 @@ __all__ = [
     "ExecutiveDateRange",
     "ExecutiveKPITarget",
     "ExecutiveSavedView",
+    "ExecutiveSnapshot",
     "MitigationStatus",
     "PortfolioStatus",
     "ProjectHealthOverride",
@@ -78,4 +83,5 @@ __all__ = [
     "RiskStatusHistory",
     "RiskVisibility",
     "SavedViewScope",
+    "SnapshotSource",
 ]

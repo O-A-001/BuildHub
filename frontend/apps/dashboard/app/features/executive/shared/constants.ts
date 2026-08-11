@@ -65,13 +65,67 @@ export const executiveRoutes = {
 
   risks: "/executive/risks",
   risk: (id: string): string => `/executive/risks/${id}`,
+  /** `/executive/risks/new` — формаи сабти хавфи нав (Phase 10.5). */
+  riskNew: "/executive/risks/new",
+  /**
+   * `/executive/risk-matrix` — матритсаи 5×5 (§58).
+   *
+   * Роҳ ҲАМСОНИ роҳи backend аст (`risk-matrix/`), на зерроҳи `risks/`:
+   * `/executive/risks/matrix` бо `/executive/risks/{id}` бархӯрд мекард ва
+   * Next «matrix»-ро ҳамчун ID мехонд — ҳамон доми `DefaultRouter`-и §11.
+   */
+  riskMatrix: "/executive/risk-matrix",
 
   alerts: "/executive/alerts",
   alert: (id: string): string => `/executive/alerts/${id}`,
+  /** `/executive/alerts/rules` — конструктори қоида (§111). */
+  alertRules: "/executive/alerts/rules",
+
+  /** `/executive/inbox` — Management Inbox (§66). */
+  inbox: "/executive/inbox",
 
   targets: "/executive/targets",
   reports: "/executive/reports",
 } as const;
+
+// =============================================================================
+// 2b. Истиноди объекти МАНБАЪ (§132)
+// =============================================================================
+//
+// `services_inbox.SOURCE_URL_TEMPLATES` ҲАМИН ҷадвалро дар backend дорад ва
+// банди inbox `url`-и тайёр мегирад. Вале `ExecutiveAlert.source_link` танҳо
+// `{type, id}` медиҳад — қарордоди Phase 5–9: роҳи frontend дар backend
+// навишта намешавад. Аз ин рӯ ҳамон ҷадвал ин ҷо низ ҳаст.
+//
+// *** НАВЪИ НОШИНОС `null` МЕГИРАД, НА РОҲИ САХТА ***
+// §132 «огоҳии мурда»-ро манъ мекунад: агар мо роҳи тахминӣ месохтем, корбар
+// ба 404 мерафт ва фикр мекард, ки объект нест шудааст. `null` ба UI имкон
+// медиҳад тугмаро ғайрифаъол кунад ва сабабро бигӯяд.
+
+export const EXECUTIVE_SOURCE_ROUTES: Readonly<Record<string, (id: string) => string>> = {
+  project: (id) => `/executive/projects/${id}`,
+  portfolio: (id) => `/executive/portfolio/${id}`,
+  risk: (id) => `/executive/risks/${id}`,
+  alert: (id) => `/executive/alerts/${id}`,
+  purchase_request: (id) => `/procurement/requests/${id}`,
+  purchase_order: (id) => `/procurement/orders/${id}`,
+  project_budget: (id) => `/finance/budgets/${id}`,
+  estimate: (id) => `/finance/estimates/${id}`,
+  project_contract: (id) => `/finance/contracts/${id}`,
+  vendor_invoice: (id) => `/finance/invoices/${id}`,
+  change_order: (id) => `/finance/change-orders/${id}`,
+};
+
+/** Роҳи объекти манбаъ; навъи ношинос ё ID-и холӣ -> `null` (§132). */
+export function executiveSourceHref(
+  link: { type?: string | null; id?: string | null } | null | undefined
+): string | null {
+  const type = link?.type ?? "";
+  const id = link?.id ?? "";
+  if (type === "" || id === "") return null;
+  const build = EXECUTIVE_SOURCE_ROUTES[type];
+  return build === undefined ? null : build(id);
+}
 
 /** Бахши модул -> иҷозати ХОНИШи он (барои гейти навигатсия). */
 export const EXECUTIVE_SECTION_PERMISSIONS: Readonly<Record<string, ExecutivePermission>> = {
@@ -104,11 +158,17 @@ export const EXECUTIVE_NAMESPACES = {
   riskCategory: "executive.riskCategory",
   riskStatus: "executive.riskStatus",
   riskLevel: "executive.riskLevel",
+  riskSource: "executive.riskSource",
+  riskVisibility: "executive.riskVisibility",
+  mitigationStatus: "executive.mitigationStatus",
   riskLikelihood: "executive.riskLikelihood",
   riskImpact: "executive.riskImpact",
   alertCategory: "executive.alertCategory",
   alertSeverity: "executive.alertSeverity",
   alertStatus: "executive.alertStatus",
+  alertOperator: "executive.alertOperator",
+  inboxSection: "executive.inboxSection",
+  inboxKind: "executive.inbox.kind",
 } as const;
 
 // =============================================================================
@@ -143,25 +203,30 @@ export const PORTFOLIO_FILTER_DEFAULTS = {
 };
 export type PortfolioFilterValues = typeof PORTFOLIO_FILTER_DEFAULTS;
 
-/** Феҳристи хавфҳо. */
+/**
+ * Феҳристи хавфҳо — АЙНАН `ExecutiveRiskViewSet.filterset_fields` + `search`.
+ *
+ * `likelihood`/`impact`-и алоҳида ҚАСДАН нестанд: backend аз рӯи онҳо филтр
+ * НАМЕКУНАД. Гузариш аз ҳуҷайраи матритса ба рӯйхат бо `probability`/`impact`
+ * дар URL-и саҳифаи МАТРИТСА мемонад, на дар дархости феҳрист.
+ */
 export const RISK_FILTER_DEFAULTS = {
   search: "",
-  category: "",
   status: "",
   level: "",
-  likelihood: "",
-  impact: "",
+  category: "",
   project: "",
-  owner: "",
+  source: "",
+  visibility: "",
 };
 export type RiskFilterValues = typeof RISK_FILTER_DEFAULTS;
 
-/** Огоҳиномаҳо. */
+/** Огоҳиномаҳо — `ExecutiveAlertViewSet.filterset_fields` + `search`. */
 export const ALERT_FILTER_DEFAULTS = {
   search: "",
-  category: "",
-  severity: "",
   status: "",
+  severity: "",
+  category: "",
   project: "",
 };
 export type AlertFilterValues = typeof ALERT_FILTER_DEFAULTS;

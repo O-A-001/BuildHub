@@ -76,30 +76,55 @@ export const HEALTH_TONES: Readonly<Record<string, ExecutiveTone>> = {
   critical: "danger",
 };
 
-/** Ҳолати ХАВФ дар феҳрист (`RiskStatus`). */
+/** Ҳолати ХАВФ дар феҳрист (`models_risk.RiskStatus` — ҳамон ҳафт код). */
 export const RISK_STATUS_TONES: Readonly<Record<string, ExecutiveTone>> = {
-  open: "warning",
+  identified: "warning",
+  assessing: "info",
   mitigating: "info",
-  monitoring: "info",
-  escalated: "danger",
+  monitoring: "accent",
   accepted: "neutral",
   closed: "muted",
+  cancelled: "muted",
 };
 
-/** Дараҷаи вазнинии ОГОҲИНОМА (`AlertSeverity`). */
+/** Ҳолати ЧОРАИ КОҲИШ (`MitigationStatus`). */
+export const MITIGATION_STATUS_TONES: Readonly<Record<string, ExecutiveTone>> = {
+  planned: "neutral",
+  in_progress: "info",
+  completed: "success",
+  cancelled: "muted",
+};
+
+/** Дараҷаи вазнинии ОГОҲИНОМА (`AlertSeverity` — чор код). */
 export const ALERT_SEVERITY_TONES: Readonly<Record<string, ExecutiveTone>> = {
   info: "info",
   warning: "warning",
+  high: "danger",
   critical: "danger",
 };
 
 /** Ҳолати коркарди ОГОҲИНОМА (`AlertStatus`). */
 export const ALERT_STATUS_TONES: Readonly<Record<string, ExecutiveTone>> = {
-  new: "warning",
+  open: "warning",
   acknowledged: "info",
   in_progress: "accent",
   resolved: "success",
   dismissed: "muted",
+};
+
+/**
+ * Бахши Management Inbox (`INBOX_SECTIONS`).
+ *
+ * Ранг ин ҷо низ ЯГОНА ҳомили маъно нест: номи бахш ҳамеша матни тарҷумашуда
+ * дорад ва оҳанг танҳо такрори визуалист (§28).
+ */
+export const INBOX_SECTION_TONES: Readonly<Record<string, ExecutiveTone>> = {
+  critical: "danger",
+  due_today: "warning",
+  overdue: "danger",
+  awaiting_my_decision: "accent",
+  acknowledged: "info",
+  resolved: "success",
 };
 
 /** Ҳолати ҲАДАФ (`TargetStatus`). */

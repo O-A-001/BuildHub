@@ -92,6 +92,90 @@ export function pythonClassConstants(source: string, className: string): string[
 }
 
 /**
+ * `НОМ -> қимат` -и як синфи `models.TextChoices`.
+ *
+ * `textChoices` танҳо ҚИМАТҲОро медиҳад, вале собитҳои монанди
+ * `OPEN_RISK_STATUSES` ба худи АЪЗО истинод мекунанд
+ * (`RiskStatus.IDENTIFIED`), на ба сатр. Барои ҳал кардани онҳо харитаи
+ * `IDENTIFIED -> "identified"` лозим аст.
+ *
+ * `pythonClassConstantMap` ин ҷо кор намекунад: аъзои `TextChoices` шакли
+ * `NAME = "value", "Label"`-ро дорад, на `NAME: Final = "value"`.
+ */
+export function textChoiceMap(source: string, className: string): Record<string, string> {
+  const anchor = source.indexOf(`\nclass ${className}(`);
+  if (anchor === -1) throw new Error(`Синфи «${className}» дар манбаи Python ёфт нашуд.`);
+  const next = source.indexOf("\nclass ", anchor + 1);
+  const body = source.slice(anchor, next === -1 ? source.length : next);
+  const out: Record<string, string> = {};
+  for (const match of body.matchAll(/^\s{4}([A-Z][A-Z_0-9]*)\s*=\s*"([^"]*)"/gm)) {
+    out[match[1] ?? ""] = match[2] ?? "";
+  }
+  return out;
+}
+
+/**
+ * Ҳамаи истинодҳои `Enum.MEMBER` -и як собити сатҳи модул, аз сарлавҳаи он то
+ * аввалин сатри `\n)`.
+ *
+ * `pythonTupleRefs` танҳо шакли `= (…)`-ро мебинад; ин ҷо ҳам
+ * `= (RiskStatus.A, …)` ва ҳам `= frozenset(\n    {RiskStatus.A, …}\n)` кор
+ * мекунанд — ҳарду дар манбаи воқеӣ вомехӯранд.
+ */
+export function pythonRefList(
+  source: string,
+  name: string,
+  lookup: Readonly<Record<string, string>>
+): string[] {
+  const header = new RegExp(`^${name}(?::[^=]+)?\\s*=\\s*`, "m").exec(source);
+  if (header === null) throw new Error(`Собити «${name}» дар манбаи Python ёфт нашуд.`);
+  const close = source.indexOf("\n)", header.index);
+  if (close === -1) throw new Error(`Бадани собити «${name}» хонда нашуд.`);
+  return Array.from(source.slice(header.index, close).matchAll(/\.([A-Z][A-Z_0-9]*)/g)).map(
+    (match) => {
+      const value = lookup[match[1] ?? ""];
+      if (value === undefined) throw new Error(`Истиноди номаълум дар «${name}»: ${match[1]}`);
+      return value;
+    }
+  );
+}
+
+/**
+ * Матритсаи гузариш `{Enum.FROM: frozenset({Enum.TO, …}), …}` ҳамчун
+ * `{"from": ["to", …]}`.
+ *
+ * Фосилаҳо пеш аз таҳлил ба ЯК ҷой мубаддал мешаванд: дар манбаи воқеӣ як
+ * банд чандсатра аст (`RiskStatus.MONITORING`) ва regex-и сатр ба сатр онро
+ * хомӯшона аз даст медод.
+ */
+export function pythonTransitionMap(
+  source: string,
+  name: string,
+  lookup: Readonly<Record<string, string>>
+): Record<string, string[]> {
+  const header = new RegExp(`^${name}(?::[^=]+)?\\s*=\\s*\\{`, "m").exec(source);
+  if (header === null) throw new Error(`Матритсаи «${name}» дар манбаи Python ёфт нашуд.`);
+  const open = source.indexOf("{", header.index);
+  const close = source.indexOf("\n}", open);
+  if (close === -1) throw new Error(`Бадани матритсаи «${name}» хонда нашуд.`);
+  const flat = source.slice(open + 1, close).replace(/\s+/g, " ");
+
+  const resolve = (member: string): string => {
+    const value = lookup[member];
+    if (value === undefined) throw new Error(`Истиноди номаълум дар «${name}»: ${member}`);
+    return value;
+  };
+
+  const out: Record<string, string[]> = {};
+  for (const entry of flat.matchAll(/\w+\.([A-Z][A-Z_0-9]*)\s*:\s*frozenset\(([^)]*)\)/g)) {
+    out[resolve(entry[1] ?? "")] = Array.from(
+      (entry[2] ?? "").matchAll(/\.([A-Z][A-Z_0-9]*)/g)
+    ).map((member) => resolve(member[1] ?? ""));
+  }
+  return out;
+}
+
+/**
  * Ҳамаи сатрҳои як собити `NAME … = frozenset({…})` ё `NAME … = (…)`.
  *
  * `pythonTuple` танҳо шакли қавс дорад ва `frozenset(` -ро намебинад; ин ҷо

@@ -120,38 +120,82 @@ const ENUM_GROUPS: Record<string, string[]> = {
     "customer",
     "cost",
   ],
+  //: `models_risk.SYSTEM_RISK_CATEGORY_CODES` — 13 коди системавӣ.
   riskCategory: [
     "schedule",
-    "budget",
+    "cost",
+    "sales",
+    "finance",
+    "procurement",
     "quality",
     "safety",
-    "legal",
-    "market",
-    "supply",
     "workforce",
-    "financial",
-    "environmental",
-    "reputational",
+    "customer",
+    "legal",
+    "technical",
+    "external",
     "other",
   ],
-  riskStatus: ["open", "mitigating", "monitoring", "escalated", "accepted", "closed"],
+  //: `models_risk.RiskStatus`
+  riskStatus: [
+    "identified",
+    "assessing",
+    "mitigating",
+    "monitoring",
+    "accepted",
+    "closed",
+    "cancelled",
+  ],
+  //: `models_risk.RiskLevel`
   riskLevel: ["low", "medium", "high", "critical"],
+  //: `models_risk.RiskSource`
+  riskSource: [
+    "manual",
+    "schedule",
+    "finance",
+    "quality",
+    "procurement",
+    "workforce",
+    "customer",
+    "system_rule",
+  ],
+  //: `models_risk.RiskVisibility` (§108)
+  riskVisibility: ["normal", "restricted"],
+  //: `models_risk.MitigationStatus`
+  mitigationStatus: ["planned", "in_progress", "completed", "cancelled"],
+  // Зинаҳои матритса — рамзҳои НАМОИШИ UI барои `probability`/`impact` (1..5).
+  // Backend рақам медиҳад; рақами урён дар ҳуҷайра маъно надорад.
   riskLikelihood: ["rare", "unlikely", "possible", "likely", "almost_certain"],
   riskImpact: ["negligible", "minor", "moderate", "major", "severe"],
+  //: `models_alert.AlertCategory` — 11 домен (§60)
   alertCategory: [
     "schedule",
-    "budget",
-    "cash",
+    "finance",
     "sales",
-    "quality",
-    "safety",
-    "workforce",
     "procurement",
+    "warehouse",
+    "quality",
+    "workforce",
     "customer",
+    "handover",
+    "compliance",
     "system",
   ],
-  alertSeverity: ["info", "warning", "critical"],
-  alertStatus: ["new", "acknowledged", "in_progress", "resolved", "dismissed"],
+  //: `models_alert.AlertSeverity`
+  alertSeverity: ["info", "warning", "high", "critical"],
+  //: `models_alert.AlertStatus`
+  alertStatus: ["open", "acknowledged", "in_progress", "resolved", "dismissed"],
+  //: `models_alert.AlertOperator` — панҷ амал ва бас (§111)
+  alertOperator: ["gt", "gte", "lt", "lte", "eq"],
+  //: `services_inbox.INBOX_SECTIONS` (§66)
+  inboxSection: [
+    "critical",
+    "due_today",
+    "overdue",
+    "awaiting_my_decision",
+    "acknowledged",
+    "resolved",
+  ],
   //: `services_dashboard.SEVERITY_WEIGHTS`
   severity: ["critical", "high", "medium", "low"],
   //: `services_dashboard.IMPACT_WEIGHTS`
@@ -175,11 +219,16 @@ const ENUM_GROUP_OWNER: Record<string, string> = {
   riskCategory: "risk",
   riskStatus: "risk",
   riskLevel: "risk",
+  riskSource: "risk",
+  riskVisibility: "risk",
+  mitigationStatus: "risk",
   riskLikelihood: "risk",
   riskImpact: "risk",
   alertCategory: "alerts",
   alertSeverity: "alerts",
   alertStatus: "alerts",
+  alertOperator: "alerts",
+  inboxSection: "inbox",
   severity: "dashboard",
   impact: "dashboard",
   section: "dashboard",
@@ -512,18 +561,30 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
   health: ["executive.health.", "executive.healthStatus.", "executive.healthMetric."],
   risk: [
     "executive.risks.",
+    // `executive.risk.` (танҳо) — `title_key`-и банди inbox барои хавф:
+    // `services_inbox._risk_item` онро сахт «executive.risk.item» мегузорад.
+    "executive.risk.",
     "executive.riskCategory.",
     "executive.riskStatus.",
     "executive.riskLevel.",
+    "executive.riskSource.",
+    "executive.riskVisibility.",
+    "executive.mitigationStatus.",
     "executive.riskLikelihood.",
     "executive.riskImpact.",
   ],
   alerts: [
     "executive.alerts.",
+    // `executive.alert.` (танҳо) — `name_key`-и метрикаҳои `alert_metrics.py`
+    // (`executive.alert.metric.<код>`). Он бо `executive.alerts.` бархӯрд
+    // намекунад: «alerts.» ҳеҷ гоҳ бо «alert.» сар намешавад.
+    "executive.alert.",
     "executive.alertCategory.",
     "executive.alertSeverity.",
     "executive.alertStatus.",
+    "executive.alertOperator.",
   ],
+  inbox: ["executive.inbox.", "executive.inboxSection."],
   dashboard: [
     "executive.dashboard.",
     "executive.card.",
@@ -546,10 +607,49 @@ const NAMESPACE_NAMES = [
   "health",
   "risk",
   "alerts",
+  "inbox",
   "dashboard",
   "portfolio",
   "project",
 ];
+
+/**
+ * ҲАМАИ 19 коди `backend/apps/executive/alert_metrics.py` — бо ҳамон тартиб.
+ *
+ * Backend калиди номро ХУДАШ ҳосил мекунад
+ * (`name_key = f"executive.alert.metric.{code}"`), бинобар ин як коди
+ * фаромӯшшуда дар конструктори қоида коди хомро ба ҷои номи метрика медиҳад.
+ */
+const BACKEND_ALERT_METRIC_CODES = [
+  "schedule.delay_days",
+  "schedule.entries_overdue",
+  "schedule.milestones_missed",
+  "schedule.progress_variance",
+  "finance.vac",
+  "finance.variance_percent",
+  "finance.budget_utilization",
+  "quality.defects_critical_open",
+  "quality.defects_overdue",
+  "quality.tasks_overdue",
+  "procurement.orders_overdue",
+  "procurement.requests_pending",
+  "sales.units_available",
+  "sales.sell_through_rate",
+  "customer.receivables_overdue",
+  "customer.receivables_overdue_items",
+  "customer.collection_rate",
+  "workforce.present_today",
+  "workforce.presence_rate",
+];
+
+/**
+ * Навъҳои ҳуҷҷат, ки ба бахши «Тасдиқҳои ман» мерасанд (§68).
+ *
+ * Сарчашма: `procurement.services_approvals._pending_specs()` — маҳз ҳафт
+ * банди он. `services_inbox._approval_item` калидро чунин месозад:
+ * `f"executive.inbox.approval.{document_type}"`.
+ */
+const BACKEND_INBOX_APPROVAL_TYPES = ["PR", "PO", "BUD", "EST", "CON", "INV", "CO"];
 
 const keysOf = (locale: Locale): string[] => Object.keys(executiveMessages[locale]).sort();
 
@@ -1101,6 +1201,76 @@ describe("executive backend contract", () => {
       (key) => key.startsWith("executive.field.") && !known.has(key)
     );
     expect(unexpected).toEqual([]);
+  });
+
+  it("names every alert metric of the backend registry (§111)", () => {
+    expect(BACKEND_ALERT_METRIC_CODES).toHaveLength(19);
+    expect(new Set(BACKEND_ALERT_METRIC_CODES).size).toBe(BACKEND_ALERT_METRIC_CODES.length);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BACKEND_ALERT_METRIC_CODES) {
+        if (executiveMessages[locale][`executive.alert.metric.${code}`] === undefined) {
+          missing.push(`${locale}: executive.alert.metric.${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no `executive.alert.` key outside the metric registry", () => {
+    // Коди метрика НУҚТАДОР аст (`schedule.delay_days`), бинобар ин тести
+    // умумии enum ба он намерасад — санҷиш маҳз ин ҷост.
+    const known = new Set(
+      BACKEND_ALERT_METRIC_CODES.map((code) => `executive.alert.metric.${code}`)
+    );
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.alert.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it("names every document type the inbox approvals section can show (§68)", () => {
+    expect(BACKEND_INBOX_APPROVAL_TYPES).toHaveLength(7);
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const type of BACKEND_INBOX_APPROVAL_TYPES) {
+        if (executiveMessages[locale][`executive.inbox.approval.${type}`] === undefined) {
+          missing.push(`${locale}: executive.inbox.approval.${type}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no approval key outside the manual list", () => {
+    const known = new Set(
+      BACKEND_INBOX_APPROVAL_TYPES.map((type) => `executive.inbox.approval.${type}`)
+    );
+    const unexpected = Object.keys(executiveMessages.tg).filter(
+      (key) => key.startsWith("executive.inbox.approval.") && !known.has(key)
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  it("labels every inbox item kind", () => {
+    const KINDS = ["alert", "risk", "approval"];
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const kind of KINDS) {
+        if (executiveMessages[locale][`executive.inbox.kind.${kind}`] === undefined) {
+          missing.push(`${locale}: ${kind}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("translates the `title_key` the inbox gives to a register risk", () => {
+    // `services_inbox._risk_item` онро сахт мегузорад — калиди ҳалнашуда дар
+    // рӯйхати роҳбар матни «executive.risk.item»-и хом медод.
+    for (const locale of LOCALES) {
+      expect(executiveMessages[locale]["executive.risk.item"]).toBeDefined();
+    }
   });
 
   it("keeps the compare limits of `services_dashboard` in the wording", () => {

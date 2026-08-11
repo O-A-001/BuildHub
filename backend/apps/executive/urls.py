@@ -42,7 +42,10 @@ from .views_foundation import (
     ExecutiveTargetViewSet,
 )
 from .views_portfolio import ExecutivePortfolioViewSet, ProjectHealthOverrideView
+from .views_reports import EXECUTIVE_REPORT_URLPATTERNS
 from .views_risk import ExecutiveRiskViewSet, RiskCategoryViewSet, RiskMatrixView
+from .views_sections import EXECUTIVE_SECTION_URLPATTERNS
+from .views_trends import EXECUTIVE_TREND_URLPATTERNS
 
 router = DefaultRouter()
 
@@ -75,7 +78,15 @@ _health_override = ProjectHealthOverrideView.as_view(
 urlpatterns = [
     # Роҳҳои СОБИТ — ҲАТМАН пеш аз router.urls (доми DefaultRouter-pk).
     path("preferences/", ExecutivePreferenceView.as_view(), name="executive-preferences"),
+    # Бахшҳои 10.7/10.8 ҲАТМАН ПЕШ аз ``EXECUTIVE_DASHBOARD_URLPATTERNS``
+    # меистанд. Ҳарду роҳи пурраанд ва бархӯрд надоранд, вале тартиб ошкор
+    # нигоҳ дошта мешавад: ``dashboard/`` бо ``dashboard/sales/`` як префикс
+    # дорад ва иваз кардани яке аз онҳо ба ``<str:...>`` доми хомӯш месохт.
+    *EXECUTIVE_SECTION_URLPATTERNS,
     *EXECUTIVE_DASHBOARD_URLPATTERNS,
+    # 10.9 — тренд, ҷустуҷӯ, ҳисобот ва бастаи баррасӣ.
+    *EXECUTIVE_TREND_URLPATTERNS,
+    *EXECUTIVE_REPORT_URLPATTERNS,
     path(
         "projects/<uuid:project_id>/health-override/",
         _health_override,

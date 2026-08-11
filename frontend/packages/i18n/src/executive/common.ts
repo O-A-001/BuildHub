@@ -29,6 +29,8 @@ export const common: ExecutiveNamespace = {
     "executive.nav.alerts": "Огоҳиномаҳо",
     "executive.nav.targets": "Ҳадафҳо",
     "executive.nav.reports": "Ҳисоботҳо",
+    "executive.nav.riskMatrix": "Матритсаи хавф",
+    "executive.nav.inbox": "Қуттии корӣ",
 
     // --- амалҳо ---
     "executive.common.action.retry": "Такрор кӯшиш кардан",
@@ -122,6 +124,8 @@ export const common: ExecutiveNamespace = {
     "executive.nav.alerts": "Оповещения",
     "executive.nav.targets": "Цели",
     "executive.nav.reports": "Отчёты",
+    "executive.nav.riskMatrix": "Матрица рисков",
+    "executive.nav.inbox": "Рабочий ящик",
 
     "executive.common.action.retry": "Повторить",
     "executive.common.action.refresh": "Обновить",
@@ -209,6 +213,8 @@ export const common: ExecutiveNamespace = {
     "executive.nav.alerts": "Alerts",
     "executive.nav.targets": "Targets",
     "executive.nav.reports": "Reports",
+    "executive.nav.riskMatrix": "Risk matrix",
+    "executive.nav.inbox": "Inbox",
 
     "executive.common.action.retry": "Retry",
     "executive.common.action.refresh": "Refresh",

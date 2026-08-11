@@ -12,13 +12,16 @@
 //   portfolios — портфел ва таркиби он;
 //   targets/preferences/savedViews — танзимот.
 
+import { createExecutiveAlertRulesApi, createExecutiveAlertsApi } from "./alerts";
 import {
   createExecutiveDashboardApi,
   createExecutiveProjectsApi,
 } from "./dashboard";
 import { type ExecutiveHttp } from "./http";
+import { createExecutiveInboxApi } from "./inbox";
 import { createExecutiveKpisApi } from "./kpis";
 import { createExecutivePortfoliosApi } from "./portfolios";
+import { createExecutiveRiskCategoriesApi, createExecutiveRisksApi } from "./risks";
 import {
   createExecutivePreferencesApi,
   createExecutiveSavedViewsApi,
@@ -47,6 +50,21 @@ export function createExecutiveApi(http: ExecutiveHttp) {
 
     /** `/executive/saved-views/…` — филтрҳои нигоҳдошташуда. */
     savedViews: createExecutiveSavedViewsApi(http),
+
+    /** `/executive/risk-categories/…` — луғати категорияи хавф (§48). */
+    riskCategories: createExecutiveRiskCategoriesApi(http),
+
+    /** `/executive/risks/…` + `risk-matrix/` — феҳристи хавф (Phase 10.5). */
+    risks: createExecutiveRisksApi(http),
+
+    /** `/executive/alert-rules/…` + `alert-metrics/` — конструктори қоида (§111). */
+    alertRules: createExecutiveAlertRulesApi(http),
+
+    /** `/executive/alerts/…` — огоҳиҳо ва амалҳои ҳаёти онҳо (Phase 10.6). */
+    alerts: createExecutiveAlertsApi(http),
+
+    /** `GET /executive/inbox/` — Management Inbox (§66). */
+    inbox: createExecutiveInboxApi(http),
   };
 }
 
@@ -73,3 +91,16 @@ export {
   type ExecutiveSavedViewsApi,
   type ExecutiveTargetsApi,
 } from "./settings";
+export {
+  createExecutiveRiskCategoriesApi,
+  createExecutiveRisksApi,
+  type ExecutiveRiskCategoriesApi,
+  type ExecutiveRisksApi,
+} from "./risks";
+export {
+  createExecutiveAlertRulesApi,
+  createExecutiveAlertsApi,
+  type ExecutiveAlertRulesApi,
+  type ExecutiveAlertsApi,
+} from "./alerts";
+export { createExecutiveInboxApi, type ExecutiveInboxApi } from "./inbox";

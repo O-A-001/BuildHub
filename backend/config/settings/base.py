@@ -434,6 +434,16 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="45", hour="*/4"),
         "options": {"queue": "maintenance"},
     },
+    # Суратгирии ҳаррӯза (§81, §82). Соати 01:15 ҚАСДАН пас аз
+    # ``portal-mark-overdue-installments`` (00:35) аст: пеш аз он қистҳои
+    # ҳанӯз тамғанашуда ҳамчун «дар вақт» ях мешуданд ва графики қарзи
+    # мӯҳлатгузашта абадан паст мемонд. Вазифа upsert аст ва сурати рӯзи
+    # ГУЗАШТАро бознависӣ намекунад — такрори иҷро бехатар аст.
+    "executive-refresh-snapshots": {
+        "task": "apps.executive.tasks.refresh_executive_snapshots",
+        "schedule": crontab(minute="15", hour="1"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------

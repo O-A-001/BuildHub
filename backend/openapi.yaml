@@ -24861,6 +24861,459 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActionRequired'
           description: ''
+  /api/v1/executive/dashboard/construction/:
+    get:
+      operationId: executive_dashboard_construction_retrieve
+      description: '``GET /executive/dashboard/construction/``.'
+      summary: 'Бахши сохтмон: пешрафт, қафомонӣ, marra, вазифа, нуқс'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/customers/:
+    get:
+      operationId: executive_dashboard_customers_retrieve
+      description: '``GET /executive/dashboard/customers/`` — ҳеҷ PII (§106).'
+      summary: 'Бахши муштариён: қарз, дархост, навбати супоридан, кафолат'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/finance/:
+    get:
+      operationId: executive_dashboard_finance_retrieve
+      description: '``GET /executive/dashboard/finance/`` — §70, §71, §73.'
+      summary: 'Бахши молия: буҷет/факт/EAC, ҷамъоварии муштарӣ ҶУДО, ҷараёни пул'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/procurement/:
+    get:
+      operationId: executive_dashboard_procurement_retrieve
+      description: '``GET /executive/dashboard/procurement/``.'
+      summary: 'Бахши таъминот: дархост, фармоиш, таъминкунандаи дермон, қабул'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/quality/:
+    get:
+      operationId: executive_dashboard_quality_retrieve
+      description: '``GET /executive/dashboard/quality/``.'
+      summary: 'Бахши сифат: фоизи қабул, нуқс, вақти ҳал, snag-и супоридан'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/sales/:
+    get:
+      operationId: executive_dashboard_sales_retrieve
+      description: '``GET /executive/dashboard/sales/`` — §32, §33.'
+      summary: 'Бахши фурӯш: фонд, суръат, пиршавӣ, воронкаи CRM'
+      parameters:
+      - in: query
+        name: aging_days
+        schema:
+          type: integer
+        description: Марзи «фонди пиршуда» бо рӯз (§33). Пешфарз 90, ҳадди боло 1095.
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/warehouse/:
+    get:
+      operationId: executive_dashboard_warehouse_retrieve
+      description: '``GET /executive/dashboard/warehouse/``.'
+      summary: 'Бахши анбор: огоҳиҳо, low stock, stockout, карантин, арзиш'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
+  /api/v1/executive/dashboard/workforce/:
+    get:
+      operationId: executive_dashboard_workforce_retrieve
+      description: '``GET /executive/dashboard/workforce/`` — ҳеҷ PII (§106).'
+      summary: 'Бахши қувваи корӣ: дар объект, ҳозирӣ, изофакорӣ, сертификат'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionEnvelope'
+          description: ''
   /api/v1/executive/inbox/:
     get:
       operationId: executive_inbox_retrieve
@@ -25764,6 +26217,203 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExecutiveCompare'
+          description: ''
+  /api/v1/executive/reports/:
+    get:
+      operationId: executive_reports_retrieve
+      description: '``GET /executive/reports/`` — рӯйхати ҳисоботҳо бо сутунҳои НАМОЁН.'
+      summary: Каталоги ҳисоботҳои роҳбарият
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportCatalog'
+          description: ''
+  /api/v1/executive/reports/{slug}/:
+    get:
+      operationId: executive_reports_download
+      description: '``GET /executive/reports/{slug}/?format=csv|xlsx`` — §83, §134.'
+      summary: Боркунии ҳисобот (CSV/XLSX). PDF нест — ниг. §83.
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - csv
+          - xlsx
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: slug
+        schema:
+          type: string
+          enum:
+          - construction
+          - customer-handover
+          - executive-summary
+          - finance
+          - portfolio-review
+          - project-health
+          - risk
+          - sales-inventory
+        description: Номи ҳисобот аз каталог.
+        required: true
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/executive/review/:
+    get:
+      operationId: executive_review_retrieve
+      description: |-
+        ``GET /executive/review/`` — бастаи баррасӣ барои ЧОП (§84).
+
+        Ин роҳ ``executive.export``-ро талаб НАМЕКУНАД: он ҳеҷ файл намедиҳад ва
+        ҳеҷ чиз аз система берун намебарорад — он ҳамон маълумоти мизи корист,
+        вале дар як ҷои сохторӣ. Ҳар бахши дохили он иҷозати ХУДРО дорад ва
+        бахши манъшуда ``null`` мешавад.
+      summary: 'Бастаи баррасӣ: бахшҳои 1–9 + ҷамъбасти ҚОИДАВӢ (бе AI)'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
           description: ''
   /api/v1/executive/risk-categories/:
     get:
@@ -27349,6 +27999,40 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/executive/search/:
+    get:
+      operationId: executive_search_retrieve
+      description: '``GET /executive/search/?q=&types=`` — §87, §135.'
+      summary: Ҷустуҷӯи умумӣ дар доменҳо (бе PII)
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Ҳадди натиҷа барои ҳар навъ (то 5).
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Матни ҷустуҷӯ.
+        required: true
+      - in: query
+        name: types
+        schema:
+          type: string
+        description: 'Навъҳо бо вергул. Иҷозатдодашуда: project, customer, unit, supplier,
+          worker, contract, po, invoice, risk. Холӣ = ҳама.'
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Search'
+          description: ''
   /api/v1/executive/targets/:
     get:
       operationId: executive_targets_list
@@ -27572,6 +28256,111 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/executive/trends/:
+    get:
+      operationId: executive_trends_retrieve
+      description: '``GET /executive/trends/?metric=&window=&project=`` — §82, §136.'
+      summary: 'Тренди як ченак: диаграмма ва ҷадвал'
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: metric
+        schema:
+          type: string
+          enum:
+          - cash.collected
+          - construction.progress_actual
+          - customers.receivables_overdue
+          - customers.receivables_overdue_items
+          - finance.actual
+          - finance.budget
+          - finance.forecast
+          - quality.defects_critical_open
+          - risk.open_risks
+          - sales.units_sold
+          - sales.value_sold
+          - workforce.headcount
+        description: Коди ченак аз ``/executive/trends/metrics/``.
+        required: true
+      - in: query
+        name: period
+        schema:
+          enum:
+          - today
+          - 7d
+          - 30d
+          - quarter
+          - year
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `today` - today
+          * `7d` - 7d
+          * `30d` - 30d
+          * `quarter` - quarter
+          * `year` - year
+          * `custom` - custom
+      - in: query
+        name: portfolio
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: window
+        schema:
+          type: string
+          enum:
+          - 12m
+          - 30d
+          - 7d
+          - 90d
+        description: Тирезаи тренд. Пешфарз ``30d``.
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trend'
+          description: ''
+  /api/v1/executive/trends/metrics/:
+    get:
+      operationId: executive_trends_metrics_retrieve
+      description: |-
+        ``GET /executive/trends/metrics/`` — реестри ченакҳо.
+
+        Ченаки домени МАНЪШУДА дар рӯйхат НЕСТ: тугмаи ҳамеша-403 ба frontend
+        дода намешавад (ҳамон қоидаи ``report_catalog``).
+      summary: Ченакҳои дастраси тренд
+      tags:
+      - executive
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendMetricList'
+          description: ''
   /api/v1/files/:
     get:
       operationId: files_list
@@ -103270,6 +104059,35 @@ components:
       required:
       - expected_version
       - reason
+    ReportCatalog:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportCatalogItem'
+        formats:
+          type: array
+          items:
+            type: string
+      required:
+      - formats
+      - reports
+    ReportCatalogItem:
+      type: object
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+      required:
+      - columns
+      - slug
+      - title
     RescheduleActivityRequest:
       type: object
       description: Дархости азнавтаъинкунии вақт — ҳарду вақт ҲАТМианд.
@@ -103848,6 +104666,40 @@ components:
       required:
       - expected_version
       - reason
+    Review:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          type: object
+          additionalProperties: {}
+        sections_order:
+          type: array
+          items:
+            type: string
+        summary:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        summary_inputs:
+          type: object
+          additionalProperties:
+            type: integer
+        sections:
+          type: object
+          additionalProperties: {}
+          description: Бахшҳои 1–9. Бахши манъшуда қимати ``null`` дорад — калид ҳамеша
+            ҳаст, то тартиби чоп нашиканад.
+      required:
+      - generated_at
+      - period
+      - sections
+      - sections_order
+      - summary
+      - summary_inputs
     ReviseNoteRequest:
       type: object
       description: |-
@@ -105295,6 +106147,81 @@ components:
       required:
       - expected_version
       - to_status
+    Search:
+      type: object
+      properties:
+        query:
+          type: string
+        types:
+          type: array
+          items:
+            type: string
+        count:
+          type: integer
+        truncated:
+          type: boolean
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchResult'
+      required:
+      - count
+      - counts
+      - query
+      - results
+      - truncated
+      - types
+    SearchResult:
+      type: object
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        sublabel:
+          type: string
+        url:
+          type: string
+      required:
+      - id
+      - label
+      - sublabel
+      - type
+      - url
+    SectionEnvelope:
+      type: object
+      description: |-
+        Сарлавҳаи ЯГОНАи ҳамаи бахшҳо.
+
+        Мазмуни бахш ҳамчун майдонҳои иловагӣ меояд ва дар схема ошкоро
+        эълон НАМЕШАВАД: набори калидҳо ба ИҶОЗАТ вобаста аст (§107, §134) ва
+        схемаи собит ба мизоҷ ваъдаи дурӯғ медод.
+      properties:
+        section:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        period:
+          type: object
+          additionalProperties: {}
+        cached:
+          type: boolean
+        filters:
+          type: object
+          additionalProperties: {}
+      required:
+      - cached
+      - filters
+      - generated_at
+      - period
+      - section
     SectionTranslationWriteRequest:
       type: object
       properties:
@@ -109914,6 +110841,125 @@ components:
       - recipient_ids
       - subject
       - transmittal_number
+    Trend:
+      type: object
+      properties:
+        metric:
+          type: string
+        name_key:
+          type: string
+        unit:
+          type: string
+        aggregate:
+          type: string
+        window:
+          type: string
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        source:
+          type: string
+        as_of:
+          type: string
+          format: date
+          nullable: true
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPoint'
+        table:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendTableRow'
+        generated_at:
+          type: string
+          format: date-time
+        filters:
+          type: object
+          additionalProperties: {}
+      required:
+      - aggregate
+      - as_of
+      - date_from
+      - date_to
+      - filters
+      - generated_at
+      - metric
+      - name_key
+      - points
+      - source
+      - table
+      - unit
+      - window
+    TrendMetric:
+      type: object
+      properties:
+        code:
+          type: string
+        name_key:
+          type: string
+        unit:
+          type: string
+        aggregate:
+          type: string
+        permission:
+          type: string
+      required:
+      - aggregate
+      - code
+      - name_key
+      - permission
+      - unit
+    TrendMetricList:
+      type: object
+      properties:
+        count:
+          type: integer
+        windows:
+          type: array
+          items:
+            type: string
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendMetric'
+      required:
+      - count
+      - metrics
+      - windows
+    TrendPoint:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: string
+      required:
+      - date
+      - value
+    TrendTableRow:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: string
+        delta:
+          type: string
+          nullable: true
+        delta_percent:
+          type: string
+          nullable: true
+      required:
+      - date
+      - delta
+      - delta_percent
+      - value
     Unit:
       type: object
       description: |-

@@ -15,8 +15,10 @@ re-export дар ин ҷо worker онҳоро НАМЕБИНАД ва job аб�
 from __future__ import annotations
 
 from .tasks_alerts import evaluate_executive_alert_rules, refresh_project_health
+from .tasks_snapshots import refresh_executive_snapshots
 
 __all__: list[str] = [
     "evaluate_executive_alert_rules",
+    "refresh_executive_snapshots",
     "refresh_project_health",
 ]

@@ -81,6 +81,32 @@ ALERT_RULES_URL = "/api/v1/executive/alert-rules/"
 ALERT_METRICS_URL = "/api/v1/executive/alert-metrics/"
 INBOX_URL = "/api/v1/executive/inbox/"
 
+# --- Phase 10.7 / 10.8 — бахшҳои аналитикӣ (§95) -------------------------------
+#: Бахш → роҳ. Тест аз ҳамин ҷадвал давр мезанад, то илова кардани бахши нав
+#: ҳамаи тестҳои иҷозат ва буҷети пурсишро худкор дар бар гирад.
+SECTION_URLS = {
+    "sales": "/api/v1/executive/dashboard/sales/",
+    "finance": "/api/v1/executive/dashboard/finance/",
+    "construction": "/api/v1/executive/dashboard/construction/",
+    "procurement": "/api/v1/executive/dashboard/procurement/",
+    "warehouse": "/api/v1/executive/dashboard/warehouse/",
+    "workforce": "/api/v1/executive/dashboard/workforce/",
+    "quality": "/api/v1/executive/dashboard/quality/",
+    "customers": "/api/v1/executive/dashboard/customers/",
+}
+
+# --- Phase 10.9 — тренд, ҷустуҷӯ, ҳисобот, баррасӣ ----------------------------
+TRENDS_URL = "/api/v1/executive/trends/"
+TREND_METRICS_URL = "/api/v1/executive/trends/metrics/"
+SEARCH_URL = "/api/v1/executive/search/"
+REPORTS_URL = "/api/v1/executive/reports/"
+REVIEW_URL = "/api/v1/executive/review/"
+
+
+def report_url(slug: str) -> str:
+    return f"/api/v1/executive/reports/{slug}/"
+
+
 #: Санаи собити ҳамаи тестҳо. ``freeze``-и берунӣ истифода намешавад:
 #: ҳар сервис ``now``-ро ошкоро мегирад ва тест онро медиҳад.
 TODAY = dt.date(2026, 8, 11)

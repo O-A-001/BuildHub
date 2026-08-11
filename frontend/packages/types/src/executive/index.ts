@@ -133,3 +133,96 @@ export type {
   ExecutiveKPITargetFilters,
   ExecutiveKPITargetWriteBody,
 } from "./target";
+
+// --- Phase 10.5: феҳристи хавф ----------------------------------------------
+export type {
+  ExecutiveRisk,
+  ExecutiveRiskAssessBody,
+  ExecutiveRiskAssessment,
+  ExecutiveRiskCategory,
+  ExecutiveRiskCategoryFilters,
+  ExecutiveRiskCategoryWriteBody,
+  ExecutiveRiskFilters,
+  ExecutiveRiskMatrix,
+  ExecutiveRiskMatrixCell,
+  ExecutiveRiskMatrixParams,
+  ExecutiveRiskMitigation,
+  ExecutiveRiskMitigationWriteBody,
+  ExecutiveRiskReview,
+  ExecutiveRiskStatusHistory,
+  ExecutiveRiskTransitionBody,
+  ExecutiveRiskWriteBody,
+  MitigationStatus,
+  RiskLevel,
+  RiskSource,
+  RiskStatus,
+  RiskVisibility,
+  SystemRiskCategoryCode,
+} from "./risk";
+export {
+  MITIGATION_STATUSES,
+  OPEN_RISK_STATUSES,
+  RISK_LEVELS,
+  RISK_MATRIX_SIZE,
+  RISK_REASON_REQUIRED_STATUSES,
+  RISK_SCORE_MAX,
+  RISK_SCORE_MIN,
+  RISK_SOURCES,
+  RISK_STATUSES,
+  RISK_TRANSITIONS,
+  RISK_VISIBILITY,
+  SYSTEM_RISK_CATEGORY_CODES,
+} from "./risk";
+
+// --- Phase 10.6: огоҳӣ ------------------------------------------------------
+export type {
+  AlertCategory,
+  AlertMetricUnit,
+  AlertOperator,
+  AlertResolvedReason,
+  AlertSeverity,
+  AlertStatus,
+  ExecutiveAlert,
+  ExecutiveAlertAcknowledgeBody,
+  ExecutiveAlertAssignBody,
+  ExecutiveAlertDismissBody,
+  ExecutiveAlertEvaluateResult,
+  ExecutiveAlertFilters,
+  ExecutiveAlertMetric,
+  ExecutiveAlertResolveBody,
+  ExecutiveAlertRule,
+  ExecutiveAlertRuleFilters,
+  ExecutiveAlertRuleWriteBody,
+  ExecutiveAlertSourceLink,
+  ExecutiveAlertTransitionBody,
+  ExecutiveManualAlertBody,
+} from "./alert";
+export {
+  ALERT_CATEGORIES,
+  ALERT_COOLDOWN_MAX_HOURS,
+  ALERT_METRIC_UNITS,
+  ALERT_OPERATORS,
+  ALERT_RESOLVED_REASONS,
+  ALERT_SEVERITIES,
+  ALERT_STATUSES,
+  ALERT_TRANSITIONS,
+  OPEN_ALERT_STATUSES,
+} from "./alert";
+
+// --- Phase 10.6: Management Inbox -------------------------------------------
+export type {
+  ExecutiveInbox,
+  ExecutiveInboxEntry,
+  ExecutiveInboxItem,
+  ExecutiveInboxItemExtras,
+  ExecutiveInboxItemKind,
+  ExecutiveInboxParams,
+  ExecutiveInboxSection,
+  ExecutiveInboxSourceLink,
+} from "./inbox";
+export {
+  INBOX_ITEM_KINDS,
+  INBOX_MAX_SECTION_ITEMS,
+  INBOX_RESOLVED_WINDOW_DAYS,
+  INBOX_SECTIONS,
+} from "./inbox";

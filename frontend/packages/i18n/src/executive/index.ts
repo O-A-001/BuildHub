@@ -13,6 +13,7 @@ import { common } from "./common";
 import { dashboard } from "./dashboard";
 import { errors } from "./errors";
 import { health } from "./health";
+import { inbox } from "./inbox";
 import { kpi } from "./kpi";
 import { portfolio } from "./portfolio";
 import { project } from "./project";
@@ -20,7 +21,7 @@ import { risk } from "./risk";
 
 export type { ExecutiveNamespace, ExecutiveNamespaceEntry } from "./types";
 
-export { alerts, common, dashboard, errors, health, kpi, portfolio, project, risk };
+export { alerts, common, dashboard, errors, health, inbox, kpi, portfolio, project, risk };
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном. Тартиб муайян аст: аввал муштарак
@@ -39,6 +40,7 @@ export const executiveNamespaces: readonly ExecutiveNamespaceEntry[] = [
   ["health", health],
   ["risk", risk],
   ["alerts", alerts],
+  ["inbox", inbox],
   ["dashboard", dashboard],
   ["portfolio", portfolio],
   ["project", project],

@@ -71,6 +71,7 @@ EXPECTED_TASKS = [
     # phase 10 — Маркази назорати роҳбарият (tasks.py barrel рӯи tasks_alerts)
     "apps.executive.tasks.evaluate_executive_alert_rules",
     "apps.executive.tasks.refresh_project_health",
+    "apps.executive.tasks.refresh_executive_snapshots",
 ]
 
 
