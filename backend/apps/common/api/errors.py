@@ -553,6 +553,55 @@ class ErrorCode:
     #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
     SAAS_STALE_VERSION = "saas_stale_version"
 
+    # --- Phase 11.2–11.3: бақайдгирӣ ва онбординг ---
+    # 【ЧАРО ҲАМИН БЛОК, НА БЛОКИ НАВ】Анкери `# --- Phase 11: saas platform ---`
+    # марзи қарордоди мизоҷро мебандад; кодҳои зерин ҳамон домени SaaS-анд
+    # (роҳи «меҳмон → ширкати кории тайёр»), бинобар ин ба ҲАМИН блок мераванд
+    # ва анкери нав насохта мешавад.
+    #: Email дар система аллакай ҳаст — бақайдгирии такрорӣ.
+    SIGNUP_EMAIL_TAKEN = "signup_email_taken"
+    #: Slug-и корфазо банд аст.
+    SIGNUP_SLUG_TAKEN = "signup_slug_taken"
+    #: `plan_code` вуҷуд надорад ё плани оммавӣ нест.
+    SIGNUP_PLAN_INVALID = "signup_plan_invalid"
+    #: Амал тасдиқи email-ро талаб мекунад (дарвозаи мулоими §11.2).
+    EMAIL_VERIFICATION_REQUIRED = "email_verification_required"
+    #: Токен/рамзи тасдиқи email нодуруст аст.
+    EMAIL_VERIFICATION_INVALID = "email_verification_invalid"
+    #: Токен/рамзи тасдиқи email мӯҳлаташ гузашт.
+    EMAIL_VERIFICATION_EXPIRED = "email_verification_expired"
+    #: Қадами онбординг шарти ВОҚЕИИ худро қонеъ намекунад.
+    ONBOARDING_STEP_INVALID = "onboarding_step_invalid"
+    #: Онбординг аллакай хотима ёфтааст — амали такрорӣ манъ.
+    ONBOARDING_ALREADY_COMPLETED = "onboarding_already_completed"
+
+    # --- Phase 11.4–11.6: панели платформа (админи SaaS) ---
+    # 【ЧАРО ИН ҶО, НА ДАР `apps.platform_admin`】Реестри кодҳо ЯГОНА аст: ҳар
+    # коди нав бояд дар ``ErrorCode`` + ``DEFAULT_HTTP_STATUS`` + синфи
+    # ``AppError`` бошад, вагарна handler статуси пешфарзи 500-ро мегирад ва
+    # мизоҷ коди устувор намебинад. Аз ин рӯ онҳо дар ҳамин файли муштарак
+    # эълон мешаванд, ҳатто агар танҳо `apps.platform_admin` онҳоро партояд.
+    #: Корбар ба панели платформа дастрасӣ надорад.
+    PLATFORM_ACCESS_DENIED = "platform_access_denied"
+    #: Нақши платформавии дархостшуда вуҷуд надорад ё ба ин амал рост намеояд.
+    PLATFORM_ROLE_INVALID = "platform_role_invalid"
+    #: Панели платформа MFA-и тасдиқшударо талаб мекунад.
+    PLATFORM_MFA_REQUIRED = "platform_mfa_required"
+    #: Боздоштани ширкат бе сабаби ошкор манъ аст.
+    COMPANY_SUSPENSION_REASON_REQUIRED = "company_suspension_reason_required"
+    #: Ширкат аллакай боздошта шудааст.
+    COMPANY_ALREADY_SUSPENDED = "company_already_suspended"
+    #: Ширкат боздошта нашудааст — барқарорсозӣ маъно надорад.
+    COMPANY_NOT_SUSPENDED = "company_not_suspended"
+    #: Воридшавӣ ба номи муштарӣ (impersonation) иҷозат дода намешавад.
+    IMPERSONATION_NOT_ALLOWED = "impersonation_not_allowed"
+    #: Сессияи impersonation мӯҳлаташ гузашт.
+    IMPERSONATION_SESSION_EXPIRED = "impersonation_session_expired"
+    #: Сессияи impersonation танҳо-хониш аст — навиштан манъ.
+    IMPERSONATION_READ_ONLY = "impersonation_read_only"
+    #: Сессияи дастгирӣ доираи маҳдуд дорад ва ин ресурсро намепӯшонад.
+    SUPPORT_SESSION_RESTRICTED = "support_session_restricted"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -902,4 +951,45 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.USAGE_METRIC_UNKNOWN: 422,
     ErrorCode.SAAS_WRONG_TENANT: 403,
     ErrorCode.SAAS_STALE_VERSION: 409,
+    # --- Phase 11.2–11.3: бақайдгирӣ ва онбординг ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 409 — ресурси НОМДОР банд аст (email, slug). Ин ҳолати ҳақиқии
+    #     ихтилофи манбаъ аст, на хатои формат: клиент ҳамон форма бо қимати
+    #     дигар мефиристад.
+    #   * 422 — сохт дуруст, вале қоидаи бизнес монеъ аст: плани ғайриоммавӣ,
+    #     қадами онбординг бе шарти воқеӣ.
+    #   * 403 — «ҳуҷҷат ҳаст, вале ҳуқуқ ҳанӯз нест»: то тасдиқи email як
+    #     ҳалқаи танг (даъвати дигарон) баста мемонад.
+    #   * 400 vs 410 барои тасдиқи email ҚАСДАН ҶУДОянд: 400 «рамз нодуруст»
+    #     (боз кӯшиш кунед), 410 «рамз буд, вале мурд» — UI бояд тугмаи
+    #     «фиристодани такрорӣ»-ро нишон диҳад, на майдони вуруд.
+    ErrorCode.SIGNUP_EMAIL_TAKEN: 409,
+    ErrorCode.SIGNUP_SLUG_TAKEN: 409,
+    ErrorCode.SIGNUP_PLAN_INVALID: 422,
+    ErrorCode.EMAIL_VERIFICATION_REQUIRED: 403,
+    ErrorCode.EMAIL_VERIFICATION_INVALID: 400,
+    ErrorCode.EMAIL_VERIFICATION_EXPIRED: 410,
+    ErrorCode.ONBOARDING_STEP_INVALID: 422,
+    ErrorCode.ONBOARDING_ALREADY_COMPLETED: 409,
+    # --- Phase 11.4–11.6: панели платформа (админи SaaS) ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 403 — дарвозаҳои дастрасии платформа ва маҳдудиятҳои сессияи
+    #     дастгирӣ/impersonation. Онҳо бояд ОШКОР бошанд: панел ба оператор
+    #     сабабро нишон медиҳад.
+    #   * 401 — ТАНҲО барои сессияи impersonation-и мӯҳлаташ гузашта: он
+    #     эътимодномаи алоҳида аст ва аз нав гирифта мешавад, бинобар ин
+    #     семантикаи «аз нав аутентификатсия кун»-ро мегирад.
+    #   * 409 — ҳолати ҷории ширкат амалро қабул намекунад (аллакай боздошта /
+    #     боздошта нашуда).
+    #   * 422 — қоидаи бизнес: нақши нодуруст, сабаби ҳатмии набуда.
+    ErrorCode.PLATFORM_ACCESS_DENIED: 403,
+    ErrorCode.PLATFORM_ROLE_INVALID: 422,
+    ErrorCode.PLATFORM_MFA_REQUIRED: 403,
+    ErrorCode.COMPANY_SUSPENSION_REASON_REQUIRED: 422,
+    ErrorCode.COMPANY_ALREADY_SUSPENDED: 409,
+    ErrorCode.COMPANY_NOT_SUSPENDED: 409,
+    ErrorCode.IMPERSONATION_NOT_ALLOWED: 403,
+    ErrorCode.IMPERSONATION_SESSION_EXPIRED: 401,
+    ErrorCode.IMPERSONATION_READ_ONLY: 403,
+    ErrorCode.SUPPORT_SESSION_RESTRICTED: 403,
 }

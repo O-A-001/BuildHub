@@ -35884,6 +35884,89 @@ paths:
               schema:
                 $ref: '#/components/schemas/WsTicket'
           description: ''
+  /api/v1/onboarding/:
+    get:
+      operationId: onboarding_retrieve
+      description: '``GET /api/v1/onboarding/`` — ҳолати пурраи роҳбалад.'
+      summary: Ҳолати онбординги ширкат
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
+  /api/v1/onboarding/finish/:
+    post:
+      operationId: onboarding_finish_create
+      description: '``POST /api/v1/onboarding/finish/`` — ҷамъбаст.'
+      summary: Хотимаи онбординг
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
+  /api/v1/onboarding/steps/{code}/complete/:
+    post:
+      operationId: onboarding_steps_complete_create
+      description: |-
+        ``POST /api/v1/onboarding/steps/{code}/complete/``.
+
+        Шарти ВОҚЕИИ қадам иҷро мешавад; нокомӣ 422 ``onboarding_step_invalid``
+        бо сабаби мошинӣ медиҳад (§5: ҳеҷ completion-и қалбакӣ).
+      summary: Тасдиқи қадами онбординг
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        description: Коди қадами онбординг (реестри `apps/companies/onboarding_steps.py`).
+        required: true
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
+  /api/v1/onboarding/steps/{code}/skip/:
+    post:
+      operationId: onboarding_steps_skip_create
+      description: '``POST /api/v1/onboarding/steps/{code}/skip/`` — танҳо қадами
+        ғайриҳатмӣ.'
+      summary: Партофтани қадами ғайриҳатмӣ
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        description: Коди қадами онбординг (реестри `apps/companies/onboarding_steps.py`).
+        required: true
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
   /api/v1/permissions/:
     get:
       operationId: permissions_list
@@ -35955,6 +36038,322 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/FeatureDefinition'
+          description: ''
+  /api/v1/platform/audit/:
+    get:
+      operationId: platform_audit_list
+      description: |-
+        ``GET /api/v1/platform/audit/`` — рӯйдодҳои сатҳи ПЛАТФОРМА.
+
+        Ду манбаъ: рӯйдодҳои бе ширкат (``company IS NULL``) ва рӯйдодҳое, ки
+        худи панели платформа ё сессияи дастгирӣ сохтааст (``source``). Журнали
+        дохилии ширкат ин ҷо намеояд — барои он endpoint-и худи ``apps.audit``
+        ҳаст ва он дарвозаи tenant-ро талаб мекунад.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformAuditEvent'
+          description: ''
+  /api/v1/platform/companies/:
+    get:
+      operationId: platform_companies_list
+      description: '``GET /api/v1/platform/companies/`` — рӯйхати ҳамаи ширкатҳо.'
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformCompanyRow'
+          description: ''
+  /api/v1/platform/companies/{company_id}/:
+    get:
+      operationId: platform_companies_retrieve
+      description: '``GET /api/v1/platform/companies/{id}/`` — тафсилот бо шаш бахш.'
+      parameters:
+      - in: path
+        name: company_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformCompanyDetail'
+          description: ''
+  /api/v1/platform/companies/{company_id}/reactivate/:
+    post:
+      operationId: platform_companies_reactivate_create
+      description: '``POST …/companies/{id}/reactivate/`` — барқарор кардани ширкат.'
+      parameters:
+      - in: path
+        name: company_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySuspension'
+          description: ''
+  /api/v1/platform/companies/{company_id}/suspend/:
+    post:
+      operationId: platform_companies_suspend_create
+      description: |-
+        ``POST …/companies/{id}/suspend/`` — боздоштани ширкат (§18).
+
+        Ҳеҷ маълумот ҳазф намешавад: танҳо ``Company.status`` иваз мешавад ва
+        дарвозаи марказии ``apps/common/tenancy.py`` тамоми API-и ин ширкатро
+        мебандад.
+      parameters:
+      - in: path
+        name: company_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySuspension'
+          description: ''
+  /api/v1/platform/dashboard/:
+    get:
+      operationId: platform_dashboard_retrieve
+      description: |-
+        ``GET /api/v1/platform/dashboard/`` — метрикаҳои умумии платформа.
+
+        MRR/ARR аз ``services_dashboard`` меоянд; формулаи ҳисоб (плани солона ба
+        12 тақсим мешавад) он ҷо ҳуҷҷат шудааст ва тести ошкор дорад.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformDashboard'
+          description: ''
+  /api/v1/platform/members/:
+    get:
+      operationId: platform_members_list
+      description: |-
+        ``GET|POST /api/v1/platform/members/`` — идораи узвияти платформа.
+
+        Ин ягона роҳи додани ҳақи платформа аст ва он ``platform.company_manage``
+        талаб мекунад, ки танҳо ``super_admin`` дорад. Яъне ``support`` ва
+        ``billing`` наметавонанд ҳақи худро баланд бардоранд — сарҳади асосии
+        зидди эскалатсияи имтиёз.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformMembership'
+          description: ''
+    post:
+      operationId: platform_members_create
+      description: |-
+        ``GET|POST /api/v1/platform/members/`` — идораи узвияти платформа.
+
+        Ин ягона роҳи додани ҳақи платформа аст ва он ``platform.company_manage``
+        талаб мекунад, ки танҳо ``super_admin`` дорад. Яъне ``support`` ва
+        ``billing`` наметавонанд ҳақи худро баланд бардоранд — сарҳади асосии
+        зидди эскалатсияи имтиёз.
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformMembershipCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformMembershipCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformMembershipCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMembership'
+          description: ''
+  /api/v1/platform/members/{membership_id}/:
+    delete:
+      operationId: platform_members_destroy
+      description: '``DELETE /api/v1/platform/members/{id}/`` — бекор кардани узвият.'
+      parameters:
+      - in: path
+        name: membership_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/support-sessions/:
+    get:
+      operationId: platform_support_sessions_list
+      description: |-
+        ``GET|POST /api/v1/platform/support-sessions/``.
+
+        ``POST`` сессияро мекушояд ва ҷуфти токенро бармегардонад; ``refresh``
+        илова бар бадан ба cookie-и ``bh_support_refresh`` бо роҳи
+        ``/api/v1/platform/`` меравад (ниг. ``cookies_platform``).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportSession'
+          description: ''
+    post:
+      operationId: platform_support_sessions_create
+      description: |-
+        ``GET|POST /api/v1/platform/support-sessions/``.
+
+        ``POST`` сессияро мекушояд ва ҷуфти токенро бармегардонад; ``refresh``
+        илова бар бадан ба cookie-и ``bh_support_refresh`` бо роҳи
+        ``/api/v1/platform/`` меравад (ниг. ``cookies_platform``).
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportSessionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupportSessionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportSessionCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportSessionToken'
+          description: ''
+  /api/v1/platform/support-sessions/{session_id}/end/:
+    post:
+      operationId: platform_support_sessions_end_create
+      description: |-
+        ``POST /api/v1/platform/support-sessions/{id}/end/`` — бастани сессия.
+
+        Ҳам сатри ``SupportSession`` ва ҳам ``UserSession``-и он баста мешаванд,
+        бинобар ин токени бароварда фавран кор намекунад — ду қулф барои як дар.
+        Такрори дархост бехатар аст (идемпотент).
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportSession'
           description: ''
   /api/v1/portal/auth/activate/:
     post:
@@ -44679,6 +45078,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Role'
+          description: ''
+  /api/v1/signup/:
+    post:
+      operationId: signup_create
+      description: |-
+        ``POST /api/v1/signup/`` — аз меҳмон то ширкати кории тайёр.
+
+        ``@idempotent`` ин ҷо ҲАТМӢ аст (бе ``required=False``): дукарата пахш
+        кардани тугмаи «Сохтан» ё такрори шабакавӣ метавонист ДУ tenant-и пурра
+        созад — гаронтарин такрори системаи мо. Frontend бо ҳар кӯшиши форма як
+        ``Idempotency-Key`` месозад ва такрори он ҳамон ҷавоби аввалро мегирад.
+      summary: Бақайдгирии ширкати нав (як дархост)
+      tags:
+      - saas-signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupResponse'
+          description: ''
+  /api/v1/signup/resend-verification/:
+    post:
+      operationId: signup_resend_verification_create
+      description: '``POST /api/v1/signup/resend-verification/`` — рамзи нав.'
+      summary: Фиристодани такрории рамзи тасдиқи email
+      tags:
+      - saas-signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/v1/signup/verify-email/:
+    post:
+      operationId: signup_verify_email_create
+      description: '``POST /api/v1/signup/verify-email/`` — ``{token}`` ё ``{code}``.'
+      summary: Тасдиқи email пас аз бақайдгирӣ
+      tags:
+      - saas-signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
           description: ''
   /api/v1/subscriptions/current/:
     get:
@@ -63413,6 +63902,25 @@ components:
       - name
       - slug
       - status
+    CompanyCounters:
+      type: object
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        suspended:
+          type: integer
+        pending:
+          type: integer
+        archived:
+          type: integer
+      required:
+      - active
+      - archived
+      - pending
+      - suspended
+      - total
     CompanyDomain:
       type: object
       description: Намоиши домейн. ``verification_token`` ҚАСДАН нест.
@@ -63493,6 +64001,37 @@ components:
         * `active` - Active
         * `suspended` - Suspended
         * `archived` - Archived
+    CompanySuspension:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        reason:
+          type: string
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: {}
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - company_id
+      - created_at
+      - id
+      - metadata
+      - reason
     CompleteActivityRequest:
       type: object
       description: |-
@@ -71810,6 +72349,15 @@ components:
       description: |-
         * `route` - Route
         * `external` - External
+    Detail:
+      type: object
+      properties:
+        detail:
+          type: string
+        debug_code:
+          type: string
+      required:
+      - detail
     DetailResponse:
       type: object
       description: Ҷавоби оддии матнӣ (паём барои корбар).
@@ -82738,6 +83286,75 @@ components:
           maxLength: 500
       required:
       - title
+    OnboardingState:
+      type: object
+      properties:
+        status:
+          type: string
+        current_step:
+          type: string
+        completed_count:
+          type: integer
+        total:
+          type: integer
+        progress_percent:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingStep'
+      required:
+      - completed_at
+      - completed_count
+      - current_step
+      - progress_percent
+      - started_at
+      - status
+      - steps
+      - total
+    OnboardingStep:
+      type: object
+      properties:
+        code:
+          type: string
+        title_key:
+          type: string
+        description_key:
+          type: string
+        order:
+          type: integer
+        required:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/OnboardingStepStatusEnum'
+        satisfied:
+          type: boolean
+      required:
+      - code
+      - description_key
+      - order
+      - required
+      - satisfied
+      - status
+      - title_key
+    OnboardingStepStatusEnum:
+      enum:
+      - pending
+      - completed
+      - skipped
+      type: string
+      description: |-
+        * `pending` - pending
+        * `completed` - completed
+        * `skipped` - skipped
     Opportunity:
       type: object
       properties:
@@ -93774,6 +94391,260 @@ components:
           minimum: 0
       required:
       - expected_version
+    PlatformAuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        category:
+          type: string
+        severity:
+          type: string
+        source:
+          type: string
+        company_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        entity_label:
+          type: string
+        reason:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: {}
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - category
+      - company_id
+      - entity_id
+      - entity_label
+      - entity_type
+      - id
+      - metadata
+      - occurred_at
+      - reason
+      - severity
+      - source
+    PlatformCompanyDetail:
+      type: object
+      description: Шаш бахши §17 — сохти онҳо дар ``services_companies.company_detail``.
+      properties:
+        overview:
+          type: object
+          additionalProperties: {}
+        subscription:
+          type: object
+          additionalProperties: {}
+        usage:
+          type: object
+          additionalProperties: {}
+        users:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        security:
+          type: object
+          additionalProperties: {}
+        audit:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - audit
+      - overview
+      - security
+      - subscription
+      - usage
+      - users
+    PlatformCompanyRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        status:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        owner_email:
+          type: string
+        plan_code:
+          type: string
+        subscription_status:
+          type: string
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        user_count:
+          type: integer
+        project_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        last_activity_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+      - last_activity_at
+      - name
+      - owner_email
+      - owner_id
+      - plan_code
+      - project_count
+      - slug
+      - status
+      - subscription_status
+      - trial_ends_at
+      - user_count
+    PlatformDashboard:
+      type: object
+      properties:
+        companies:
+          $ref: '#/components/schemas/CompanyCounters'
+        subscriptions:
+          $ref: '#/components/schemas/SubscriptionCounters'
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        arr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        new_companies_30d:
+          type: integer
+        active_users:
+          type: integer
+        storage_bytes:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+      required:
+      - active_users
+      - arr
+      - companies
+      - currency
+      - generated_at
+      - mrr
+      - new_companies_30d
+      - storage_bytes
+      - subscriptions
+    PlatformMembership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user_email:
+          type: string
+        role:
+          type: string
+        is_active:
+          type: boolean
+        granted_by_id:
+          type: string
+          format: uuid
+          nullable: true
+        granted_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        revoke_reason:
+          type: string
+        note:
+          type: string
+      required:
+      - granted_at
+      - granted_by_id
+      - id
+      - is_active
+      - note
+      - revoke_reason
+      - revoked_at
+      - role
+      - user_email
+      - user_id
+    PlatformMembershipCreateRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/PlatformMembershipCreateRoleEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - role
+      - user_id
+    PlatformMembershipCreateRoleEnum:
+      enum:
+      - billing
+      - super_admin
+      - support
+      type: string
+      description: |-
+        * `billing` - billing
+        * `super_admin` - super_admin
+        * `support` - support
+    PlatformReasonRequest:
+      type: object
+      description: |-
+        Бадани ягонаи ``suspend``/``reactivate``.
+
+        ``allow_blank=False`` ин ҷо ошкоро гузошта шудааст, вале қабати сервис
+        ҳамон санҷишро ТАКРОР мекунад ва коди дурусти
+        ``company_suspension_reason_required`` (422)-ро медиҳад. Ду қабат қасдан:
+        сервис метавонад аз ҷои дигар (management command, task) низ даъват шавад
+        ва он ҷо ҳеҷ serializer нест.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        metadata:
+          type: object
+          additionalProperties: {}
     PortalActivateRequest:
       type: object
       description: Фаъолсозӣ бо токени даъватнома.
@@ -95719,6 +96590,14 @@ components:
         * `morning` - Morning
         * `afternoon` - Afternoon
         * `evening` - Evening
+    PreferredLanguageEnum:
+      enum:
+      - tg
+      - ru
+      type: string
+      description: |-
+        * `tg` - Тоҷикӣ
+        * `ru` - Русский
     PresignUploadRequest:
       type: object
       properties:
@@ -104334,6 +105213,13 @@ components:
       - expected_version
       - scheduled_end
       - scheduled_start
+    ResendVerificationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
     Reservation:
       type: object
       description: Намоиши пурраи банд.
@@ -107173,6 +108059,168 @@ components:
       - unit
       - updated_at
       - warnings
+    SignupAccountRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          default: ''
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - email
+      - first_name
+      - password
+    SignupCompanyOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+      required:
+      - id
+      - name
+      - slug
+    SignupCompanyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        legal_name:
+          type: string
+          default: ''
+          maxLength: 255
+        country:
+          type: string
+          default: ''
+          maxLength: 64
+        city:
+          type: string
+          default: ''
+          maxLength: 128
+        timezone:
+          type: string
+          minLength: 1
+          default: Asia/Dushanbe
+          maxLength: 64
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/PreferredLanguageEnum'
+          default: tg
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+      required:
+      - name
+    SignupOnboardingOut:
+      type: object
+      properties:
+        status:
+          type: string
+        current_step:
+          type: string
+        total:
+          type: integer
+      required:
+      - current_step
+      - status
+      - total
+    SignupRequest:
+      type: object
+      properties:
+        account:
+          $ref: '#/components/schemas/SignupAccountRequest'
+        company:
+          $ref: '#/components/schemas/SignupCompanyRequest'
+        workspace:
+          $ref: '#/components/schemas/SignupWorkspaceRequest'
+        plan_code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - account
+      - company
+      - plan_code
+      - workspace
+    SignupResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        csrf_token:
+          type: string
+        user:
+          type: object
+          additionalProperties: {}
+        company:
+          $ref: '#/components/schemas/SignupCompanyOut'
+        subscription:
+          $ref: '#/components/schemas/SignupSubscriptionOut'
+        onboarding:
+          $ref: '#/components/schemas/SignupOnboardingOut'
+        email_verification_sent:
+          type: boolean
+        debug_code:
+          type: string
+      required:
+      - access
+      - company
+      - csrf_token
+      - email_verification_sent
+      - onboarding
+      - subscription
+      - user
+    SignupSubscriptionOut:
+      type: object
+      properties:
+        plan_code:
+          type: string
+        status:
+          type: string
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - plan_code
+      - status
+      - trial_ends_at
+    SignupWorkspaceRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: ^[-a-zA-Z0-9_]+$
+        logo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - slug
     SiteAccessRule:
       type: object
       properties:
@@ -108105,6 +109153,31 @@ components:
       - trial_days_left
       - trial_ends_at
       - usage
+    SubscriptionCounters:
+      type: object
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        trial:
+          type: integer
+        past_due:
+          type: integer
+        grace_period:
+          type: integer
+        cancelled:
+          type: integer
+        expired:
+          type: integer
+      required:
+      - active
+      - cancelled
+      - expired
+      - grace_period
+      - past_due
+      - total
+      - trial
     SubscriptionStatusEnum:
       enum:
       - trial
@@ -109773,6 +110846,115 @@ components:
           type: string
       required:
       - legal_name
+    SupportSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        target_user_id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        consent_ref:
+          type: string
+        read_only:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_reason:
+          type: string
+        is_live:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actor_id
+      - company_id
+      - consent_ref
+      - created_at
+      - ended_reason
+      - expires_at
+      - id
+      - is_live
+      - read_only
+      - reason
+      - revoked_at
+      - target_user_id
+    SupportSessionCreateRequest:
+      type: object
+      description: |-
+        Бадани кушодани сессия.
+
+        ``read_only`` пешфарз ``True`` аст ва ``ttl_minutes`` пешфарз надорад —
+        қабати сервис онро аз ``SUPPORT_SESSION_DEFAULT_TTL_MINUTES`` мегирад.
+        Ҳадди боло ин ҷо ҳам, ҳам дар сервис санҷида мешавад: serializer
+        ``validation_error`` (400) медиҳад танҳо барои шакли нодуруст, вале
+        қарори БИЗНЕСӢ («60 дақиқа ҳадди ниҳоист») дар сервис аст ва 422 медиҳад.
+      properties:
+        company:
+          type: string
+          format: uuid
+        target_user:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        consent_ref:
+          type: string
+          default: ''
+          maxLength: 255
+        read_only:
+          type: boolean
+          default: true
+        ttl_minutes:
+          type: integer
+          nullable: true
+      required:
+      - company
+      - target_user
+    SupportSessionToken:
+      type: object
+      description: |-
+        Ҷавоби кушодани сессия — сатр + ҷуфти токен.
+
+        ``refresh`` дар бадан ҳам бармегардад ва ҳам ба cookie-и
+        ``bh_support_refresh`` меравад. Ҳамон қарордоди ``/auth/login/``-и лоиҳа:
+        клиенти браузерӣ cookie-ро истифода мебарад, воситаи CLI-и дастгирӣ —
+        баданро.
+      properties:
+        session:
+          $ref: '#/components/schemas/SupportSession'
+        access:
+          type: string
+        refresh:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        max_ttl_minutes:
+          type: integer
+          default: 60
+      required:
+      - access
+      - expires_at
+      - refresh
+      - session
     TOTPConfirmRequest:
       type: object
       properties:
@@ -113819,7 +115001,7 @@ components:
           readOnly: true
         preferred_language:
           allOf:
-          - $ref: '#/components/schemas/UserPreferredLanguageEnum'
+          - $ref: '#/components/schemas/PreferredLanguageEnum'
           readOnly: true
         timezone:
           type: string
@@ -113861,14 +115043,6 @@ components:
       - phone_verified_at
       - preferred_language
       - timezone
-    UserPreferredLanguageEnum:
-      enum:
-      - tg
-      - ru
-      type: string
-      description: |-
-        * `tg` - Тоҷикӣ
-        * `ru` - Русский
     ValueTypeEnum:
       enum:
       - boolean
@@ -114390,6 +115564,23 @@ components:
           format: decimal
           pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
           nullable: true
+    VerifyEmailRequest:
+      type: object
+      description: |-
+        ``{token}`` ё ``{code}`` — ҳарду бо ҳамон hash муқоиса мешаванд.
+
+        Ду ном қасдан қабул мешавад: линки мактуб ``token``-ро мебарад, формаи
+        дастӣ ``code``-ро. Дар база ҳарду ҳамон ``OTPChallenge.code_hash``-анд,
+        бинобар ин ду роҳи ҷудои санҷиш лозим нест.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        token:
+          type: string
+        code:
+          type: string
     ViewTypeEnum:
       enum:
       - street

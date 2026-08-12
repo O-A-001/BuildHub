@@ -129,6 +129,21 @@ class ThrottleScope:
     #: ин ҷо tenant вуҷуд НАДОРАД (каталог глобалист) ва калид амалан ба IP
     #: меафтад — маҳз ҳамон рафтори дурусти саҳифаи бақайдгирӣ.
     SAAS_PLANS = "saas_plans"
+    #: Бақайдгирии ширкат (Phase 11.2) — сарҳади БЕ auth ва ЯГОНА нуқтае, ки
+    #: як дархост як tenant-и пурра месозад (корбар + ширкат + обуна). Ҳад
+    #: қасдан САХТ аст ва бо соат чен мешавад, на бо дақиқа: як одам дар як
+    #: соат панҷ ширкат намесозад, вале бот дар як дақиқа сад-то месохт.
+    SAAS_SIGNUP = "saas_signup"
+    #: Тасдиқ/фиристодани такрории рамзи email (Phase 11.2). Аз ``saas_signup``
+    #: ҶУДОСТ: корбари ҳақиқӣ метавонад рамзро гум кунад ва такрор пурсад, вале
+    #: ҳамин ҳалқа bruteforce-и рамзи 6-рақама низ ҳаст.
+    SAAS_VERIFY_EMAIL = "saas_verify_email"
+
+    # --- Панели платформа (Phase 11.4) ---
+    #: Вуруд ба панели админи платформа — сарҳади БЕ auth бо имтиёзи БАЛАНД.
+    #: Аз ``login``-и кормандӣ сахттар аст: як ҳисоби платформавии рабудашуда
+    #: ба ҲАМАИ tenant-ҳо дастрасӣ медиҳад, на ба яктояш.
+    PLATFORM_LOGIN = "platform_login"
 
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
@@ -175,7 +190,32 @@ PORTAL_SCOPES: tuple[str, ...] = (
 #: Ба ``check_throttle_scopes`` ошкоро илова мешавад (ҳамон қарори
 #: ``PUBLIC_SCOPES``/``PORTAL_SCOPES``): каталоги планҳо сарҳади бе auth аст ва
 #: набудани rate дар settings онро ба сатили эҳтиётӣ мепартофт.
-SAAS_SCOPES: tuple[str, ...] = (ThrottleScope.SAAS_PLANS,)
+SAAS_SCOPES: tuple[str, ...] = (
+    ThrottleScope.SAAS_PLANS,
+    ThrottleScope.SAAS_SIGNUP,
+    ThrottleScope.SAAS_VERIFY_EMAIL,
+)
+
+#: Scope-ҳои панели платформа (Phase 11.4) — ҲАТМАН дар танзимот бошанд.
+#:
+#: 【ЧАРО TUPLE-и ҶУДО ВА ЧАРО ОШКОРО ДАР `check_throttle_scopes`】Дарси
+#: `LoginView`/`InvitationAcceptView`: онҳо `throttle_scope`-и оддӣ доранд,
+#: вале `throttle_classes` эълон НАМЕКУНАНД, бинобар ин
+#: ``routed_throttle_scopes()`` онҳоро НАМЕБИНАД ва санҷиши система аз назар
+#: дур мемонад. Сарҳадҳои БЕ auth-и мо ҳамеша ба tuple-и групавӣ илова
+#: мешаванд, то мавҷудияти rate новобаста аз он ки view чӣ гуна навишта
+#: шудааст, талаб карда шавад.
+PLATFORM_SCOPES: tuple[str, ...] = (
+    ThrottleScope.PLATFORM_LOGIN,
+    # Чор scope-и кории панел дар `apps/platform_admin/constants.py` эълон
+    # мешаванд (он апп соҳиби реестри худ аст). Ин ҷо онҳо ошкоро такрор
+    # мешаванд, то `check_throttle_scopes` мавҷудияти rate-ро ҳатто пеш аз
+    # васл шудани URL-ҳо талаб кунад.
+    "platform_read",
+    "platform_write",
+    "platform_suspend",
+    "platform_impersonate",
+)
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
 #:
@@ -296,7 +336,11 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
     """
     rates: dict[str, Any] = api_settings.DEFAULT_THROTTLE_RATES or {}
     declared = (
-        routed_throttle_scopes() | set(PUBLIC_SCOPES) | set(PORTAL_SCOPES) | set(SAAS_SCOPES)
+        routed_throttle_scopes()
+        | set(PUBLIC_SCOPES)
+        | set(PORTAL_SCOPES)
+        | set(SAAS_SCOPES)
+        | set(PLATFORM_SCOPES)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:

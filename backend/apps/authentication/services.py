@@ -34,6 +34,21 @@ if TYPE_CHECKING:
 
 User = get_user_model()
 
+#: Claim-ҳое, ки ҳангоми ротатсияи refresh ҲАТМАН нигоҳ дошта мешаванд.
+#:
+#: *** ЧАРО ИН РӮЙХАТ ҲАЁТӢ АСТ ***
+#: Бе он ротатсия токени сессияи дастгириро ба токени ОДДИИ корбари ҳадаф
+#: табдил медод: claim-и ``impersonated`` мепарид, дарвозаи read-only хомӯш
+#: мешуд ва оператори дастгирӣ бо як дархости ``/auth/refresh/`` дастрасии
+#: пурраи ҳисоби бегонаро мегирифт. Номҳо бо
+#: ``apps/platform_admin/constants.py`` як хеланд; такрор қасдан аст, то
+#: ``apps.authentication`` ба апп-и платформа вобастагии import надошта бошад.
+IMPERSONATION_CARRIED_CLAIMS: tuple[str, ...] = (
+    "impersonated",
+    "act_sub",
+    "support_session_id",
+)
+
 
 # --- helpers ----------------------------------------------------------------
 def _ua_hash(request) -> str:
@@ -53,14 +68,32 @@ def _client_ip(request):
     return client_ip(request) or None
 
 
-def _apply_claims(token, *, session, company=None) -> None:
+def _apply_claims(token, *, session, company=None, extra_claims: dict | None = None) -> None:
+    """Claim-ҳои устувори токен + claim-ҳои иловагии даъваткунанда.
+
+    *** ЧАРО ``extra_claims`` (Phase 11.17) ***
+
+    Сессияи дастгирӣ (``apps/platform_admin``) ба се claim-и иловагӣ ниёз
+    дорад: ``impersonated``, ``act_sub`` (super admin-и ВОҚЕӢ) ва
+    ``support_session_id``. ``user_id`` бошад ҳамон корбари ҲАДАФ мемонад —
+    вагарна ҳар ``request.user``-и лоиҳа бояд аз нав навишта мешуд ва як ҷои
+    фаромӯшшуда маълумоти super admin-ро дар ҳисоби муштарӣ нишон медод.
+
+    Claim-ҳои базавӣ ОХИРИН навишта мешаванд (пас аз ``extra_claims``), то
+    даъваткунанда ҳеҷ гоҳ ``session_id``/``company_id``-ро иваз карда
+    натавонад — ҳатто бо хатогӣ.
+    """
+    for key, value in (extra_claims or {}).items():
+        token[key] = value
     token["family_id"] = str(session.family_id)
     token["session_id"] = str(session.id)
     if company is not None:
         token["company_id"] = str(company.pk)
 
 
-def issue_tokens(user, *, request=None, company=None) -> tuple[str, str, UserSession]:
+def issue_tokens(
+    user, *, request=None, company=None, extra_claims: dict | None = None
+) -> tuple[str, str, UserSession]:
     refresh = RefreshToken.for_user(user)
     lifetime = settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
     session = UserSession.objects.create(
@@ -72,9 +105,9 @@ def issue_tokens(user, *, request=None, company=None) -> tuple[str, str, UserSes
         ip=_client_ip(request),
         expires_at=timezone.now() + lifetime,
     )
-    _apply_claims(refresh, session=session, company=company)
+    _apply_claims(refresh, session=session, company=company, extra_claims=extra_claims)
     access = refresh.access_token
-    _apply_claims(access, session=session, company=company)
+    _apply_claims(access, session=session, company=company, extra_claims=extra_claims)
     return str(access), str(refresh), session
 
 
@@ -183,12 +216,15 @@ def rotate_refresh(raw_refresh: str, *, request=None) -> tuple[str, str]:
         pass
     new_refresh = RefreshToken.for_user(user)
     company = session.selected_company
-    _apply_claims(new_refresh, session=session, company=company)
+    # Claim-ҳои сессияи дастгирӣ бояд аз токени кӯҳна КӮЧОНИДА шаванд —
+    # ниг. ``IMPERSONATION_CARRIED_CLAIMS``.
+    carried = {key: payload[key] for key in IMPERSONATION_CARRIED_CLAIMS if key in payload}
+    _apply_claims(new_refresh, session=session, company=company, extra_claims=carried)
     session.current_jti = new_refresh["jti"]
     session.last_used_at = timezone.now()
     session.save(update_fields=["current_jti", "last_used_at", "updated_at"])
     access = new_refresh.access_token
-    _apply_claims(access, session=session, company=company)
+    _apply_claims(access, session=session, company=company, extra_claims=carried)
     return str(access), str(new_refresh)
 
 

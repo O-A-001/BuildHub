@@ -25,4 +25,20 @@ class CompanyJWTAuthentication(JWTAuthentication):
             session = UserSession.objects.filter(id=session_id).first()
             if session is None or not session.is_active:
                 raise AuthenticationFailed("Session revoked.", code="authentication_required")
+
+        # --- сессияи дастгирӣ (Phase 11.17) ---------------------------------
+        # Токени impersonation ``user_id``-и корбари ҲАДАФро мебарад, бинобар
+        # ин санҷиши ``UserSession``-и боло барои он кофӣ НЕСТ: сессияи
+        # дастгирӣ мӯҳлати ХУДРО дорад (≤ 60 дақ.) ва режими танҳо-хониш.
+        # Тамоми қоида дар ``apps.platform_admin`` мемонад — ин ҷо танҳо
+        # даъват. Import-и дохилӣ қасдан: агар апп-и платформа насб набошад,
+        # аутентификатсия набояд бо ``ImportError`` афтад.
+        if token.get("support_session_id"):
+            try:
+                from apps.platform_admin.authn_hooks import verify_support_session
+            except ImportError as exc:  # pragma: no cover — деплойи бе платформа
+                raise AuthenticationFailed(
+                    "Support session unavailable.", code="authentication_required"
+                ) from exc
+            verify_support_session(request, token)
         return user, token

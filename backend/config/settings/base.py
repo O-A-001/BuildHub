@@ -76,6 +76,8 @@ LOCAL_APPS = [
     "apps.workforce",
     "apps.portal",
     "apps.executive",
+    # Phase 11.4–11.6 — панели админи платформа (сарҳади БЕРУН аз tenant).
+    "apps.platform_admin",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -601,6 +603,34 @@ REST_FRAMEWORK = {
         # вазифаи он scraping-и цикливиро мулоим кардан аст, на маҳдуд кардани
         # меҳмони воқеӣ. Дар SSR ҳамаи дархостҳо аз ЯК IP-и frontend меоянд.
         "saas_plans": env("THROTTLE_SAAS_PLANS", default="120/min"),
+        # --- Бақайдгирӣ ва тасдиқи email (Phase 11.2) ---
+        # *** ЧАРО ҲАД БО СОАТ ЧЕН МЕШАВАД, НА БО ДАҚИҚА ***
+        # `POST /api/v1/signup/` ягона нуқтаи системаест, ки як дархост як
+        # tenant-и ПУРРА месозад: корбар + ширкат + филиал + узвият + нақш +
+        # обуна + онбординг. Ҳадди «дар як дақиқа» ин ҷо бемаъно аст — одами
+        # ҳақиқӣ дар як дақиқа як ширкат месозад, вале бот дар ҳамон дақиқа
+        # даҳҳо ширкати партовро месохт ва ҷадвалҳои асосиро ифлос мекард.
+        # Калиди сатил tenant+IP аст (`PublicScopedRateThrottle`), вале дар
+        # signup tenant ҳанӯз НЕСТ, бинобар ин ҳад амалан ба IP меафтад —
+        # маҳз рафтори дурусти саҳифаи бақайдгирӣ.
+        "saas_signup": env("THROTTLE_SAAS_SIGNUP", default="5/hour"),
+        # Тасдиқ ва фиристодани такрории рамз. Аз signup фарохтар (корбари
+        # ҳақиқӣ рамзро гум мекунад ва такрор мепурсад), вале ҳамоно маҳдуд:
+        # ҳамин ҳалқа bruteforce-и рамзи 6-рақама низ ҳаст. Қабати ДУЮМ дар
+        # худи `OTPChallenge.max_attempts` мемонад.
+        "saas_verify_email": env("THROTTLE_SAAS_VERIFY_EMAIL", default="20/hour"),
+        # --- Панели платформа (Phase 11.4) ---
+        # Аз `login`-и кормандӣ САХТТАР: як ҳисоби платформавии рабудашуда ба
+        # ҲАМАИ tenant-ҳо дастрасӣ медиҳад, на ба яктояш.
+        "platform_login": env("THROTTLE_PLATFORM_LOGIN", default="5/min"),
+        # Чор scope-и панел аз `apps/platform_admin/constants.py` меоянд.
+        # Ҳамон зинабандӣ: хондан фарох, навиштан тангтар, амали бебозгашт
+        # (боздоштани ширкат) боз ҳам тангтар, ва кушодани сессияи дастгирӣ —
+        # ҳадди САХТТАРИН дар тамоми система, зеро он калиди ҳисоби БЕГОНА аст.
+        "platform_read": env("THROTTLE_PLATFORM_READ", default="120/min"),
+        "platform_write": env("THROTTLE_PLATFORM_WRITE", default="30/min"),
+        "platform_suspend": env("THROTTLE_PLATFORM_SUSPEND", default="10/min"),
+        "platform_impersonate": env("THROTTLE_PLATFORM_IMPERSONATE", default="5/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -809,6 +839,21 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 11.2: забони формаи бақайдгирӣ -----------------------------
+        # `preferred_language` дар система ДУ маҷмӯи choice дорад: забони
+        # КОРМАНД (`accounts.User.Language` — tg/ru бо label-и тоҷикӣ) ва забони
+        # МУШТАРӢ (`crm.CRMContact.Language` — аллакай ҳамчун
+        # `ContactLanguageEnum` пин шудааст). То Phase 11 маҷмӯи корманд
+        # рақиб надошт ва номи тозаро худ мегирифт; формаи signup ҳамон
+        # маҷмӯъро дар компоненти ДАРХОСТ такрор мекунад ва spectacular
+        # бархӯрдро бо номи hash-дор (`PreferredLanguage508Enum`) ҳал мекард —
+        # яъне ҳар мавҷи нав метавонист номи компоненти оммавиро ҷойиваз кунад
+        # (дарси `RoleEnum`). Пин кардан ҳарду истифодаро ба ЯК компонент меорад.
+        "PreferredLanguageEnum": "apps.accounts.models.User.Language",
+        # Ҳолати қадами онбординг маҷмӯи МОДЕЛӢ надорад (он дар сервис ҳисоб
+        # мешавад), бинобар ин рӯйхати literal дода мешавад — ин ҷо label ба
+        # value баробар аст ва чунин шакл иҷозат дода мешавад.
+        "OnboardingStepStatusEnum": ["pending", "completed", "skipped"],
         # --- Phase 11: платформаи SaaS ---------------------------------------
         # Ҳарду set ҲОЗИР бархӯрд НАДОРАНД ва spectacular номи тозаро худаш
         # мебарорад. Бо вуҷуди ин онҳо ОШКОРО пин мешаванд — ҳамон қарори

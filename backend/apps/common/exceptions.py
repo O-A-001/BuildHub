@@ -1577,3 +1577,141 @@ class SaasStaleVersion(AppError):
     code = ErrorCode.SAAS_STALE_VERSION
     http_status = 409
     default_message = "Версияи сатр кӯҳна аст — маълумотро аз нав хонед."
+
+
+# =============================================================================
+# Phase 11.2–11.3: бақайдгирии ширкат ва онбординг
+# =============================================================================
+# Ҳамон қоида: ҳар код синфи ХУДРО дорад. ``AppError``-и хом бо ``code=...``
+# коди устувор мегирад, вале дар review намоён нест ва статусро осон гум
+# мекунад — тестҳои реестр маҳз як синф ба як кодро талаб мекунанд.
+
+
+class SignupEmailTaken(AppError):
+    code = ErrorCode.SIGNUP_EMAIL_TAKEN
+    http_status = 409
+    default_message = "Ин email аллакай сабт шудааст."
+
+
+class SignupSlugTaken(AppError):
+    code = ErrorCode.SIGNUP_SLUG_TAKEN
+    http_status = 409
+    default_message = "Ин суроғаи корфазо банд аст."
+
+
+class SignupPlanInvalid(AppError):
+    code = ErrorCode.SIGNUP_PLAN_INVALID
+    http_status = 422
+    default_message = "Плани интихобшуда дастрас нест."
+
+
+class EmailVerificationRequired(AppError):
+    """Дарвозаи МУЛОИМ: то тасдиқи email танҳо як ҳалқа баста мемонад.
+
+    Маҳз 403 (на 401): корбар аутентификатсия шудааст ва тамоми мизи кориаш
+    кушода аст — танҳо даъвати одамони нав интизори тасдиқ аст.
+    """
+
+    code = ErrorCode.EMAIL_VERIFICATION_REQUIRED
+    http_status = 403
+    default_message = "Аввал email-и худро тасдиқ кунед."
+
+
+class EmailVerificationInvalid(AppError):
+    code = ErrorCode.EMAIL_VERIFICATION_INVALID
+    http_status = 400
+    default_message = "Рамзи тасдиқ нодуруст аст."
+
+
+class EmailVerificationExpired(AppError):
+    """410, на 400: рамз ВУҶУД ДОШТ, вале мурд — UI бояд «такрор фиристед» диҳад."""
+
+    code = ErrorCode.EMAIL_VERIFICATION_EXPIRED
+    http_status = 410
+    default_message = "Мӯҳлати рамзи тасдиқ гузашт — рамзи навро дархост кунед."
+
+
+class OnboardingStepInvalid(AppError):
+    """Қадам шарти ВОҚЕИИ худро қонеъ намекунад (§5: бе completion-и қалбакӣ).
+
+    ``details`` ҳамеша ``{"step": ..., "reason": ...}`` дорад, то UI сабаби
+    МОШИНӢ дошта бошад ва матни тарҷумаро худаш интихоб кунад.
+    """
+
+    code = ErrorCode.ONBOARDING_STEP_INVALID
+    http_status = 422
+    default_message = "Шарти ин қадам ҳанӯз иҷро нашудааст."
+
+
+class OnboardingAlreadyCompleted(AppError):
+    code = ErrorCode.ONBOARDING_ALREADY_COMPLETED
+    http_status = 409
+    default_message = "Онбординг аллакай хотима ёфтааст."
+
+
+# =============================================================================
+# Phase 11.4–11.6: панели платформа (админи SaaS)
+# =============================================================================
+# Синфҳо дар ҳамин файли МУШТАРАК эълон мешаванд (на дар `apps.platform_admin`),
+# зеро реестри кодҳо ягона аст ва `exception_handler` маҳз аз ҳамин ҷо
+# статусро мегирад.
+
+
+class PlatformAccessDenied(AppError):
+    code = ErrorCode.PLATFORM_ACCESS_DENIED
+    http_status = 403
+    default_message = "Дастрасӣ ба панели платформа нест."
+
+
+class PlatformRoleInvalid(AppError):
+    code = ErrorCode.PLATFORM_ROLE_INVALID
+    http_status = 422
+    default_message = "Нақши платформавӣ нодуруст аст."
+
+
+class PlatformMFARequired(AppError):
+    code = ErrorCode.PLATFORM_MFA_REQUIRED
+    http_status = 403
+    default_message = "Барои панели платформа 2FA ҳатмист."
+
+
+class CompanySuspensionReasonRequired(AppError):
+    code = ErrorCode.COMPANY_SUSPENSION_REASON_REQUIRED
+    http_status = 422
+    default_message = "Сабаби боздоштани ширкат ҳатмист."
+
+
+class CompanyAlreadySuspended(AppError):
+    code = ErrorCode.COMPANY_ALREADY_SUSPENDED
+    http_status = 409
+    default_message = "Ширкат аллакай боздошта шудааст."
+
+
+class CompanyNotSuspended(AppError):
+    code = ErrorCode.COMPANY_NOT_SUSPENDED
+    http_status = 409
+    default_message = "Ширкат боздошта нашудааст."
+
+
+class ImpersonationNotAllowed(AppError):
+    code = ErrorCode.IMPERSONATION_NOT_ALLOWED
+    http_status = 403
+    default_message = "Воридшавӣ ба номи муштарӣ иҷозат дода намешавад."
+
+
+class ImpersonationSessionExpired(AppError):
+    code = ErrorCode.IMPERSONATION_SESSION_EXPIRED
+    http_status = 401
+    default_message = "Мӯҳлати сессияи impersonation гузашт."
+
+
+class ImpersonationReadOnly(AppError):
+    code = ErrorCode.IMPERSONATION_READ_ONLY
+    http_status = 403
+    default_message = "Сессияи impersonation танҳо-хониш аст."
+
+
+class SupportSessionRestricted(AppError):
+    code = ErrorCode.SUPPORT_SESSION_RESTRICTED
+    http_status = 403
+    default_message = "Сессияи дастгирӣ ин бахшро намепӯшонад."

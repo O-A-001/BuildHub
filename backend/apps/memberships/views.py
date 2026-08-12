@@ -106,6 +106,17 @@ class InvitationCreateView(APIView):
     )
     @idempotent("invitation_create")
     def post(self, request):
+        # *** ДАРВОЗАИ МУЛОИМИ ТАСДИҚИ EMAIL (Phase 11.2) ***
+        # Маҳз ҲАМИН ҳалқа то тасдиқи email баста мемонад ва ҳеҷ ҳалқаи дигар:
+        # ин ягона ҷоест, ки ҳисоби ҳанӯз тасдиқнашуда метавонад аз номи
+        # BuildHub ба шахси СЕЮМ мактуб фиристад. Дарвоза танҳо ба ҳисобҳое
+        # дахл дорад, ки аз роҳи signup омадаанд — ниг.
+        # ``services_signup._email_verification_pending``, вагарна ҳамаи
+        # ширкатҳои то Phase 11 якбора даъватро гум мекарданд.
+        from apps.companies.services_signup import require_verified_email
+
+        require_verified_email(request.user)
+
         data = InvitationCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         # An invitation must not be a back door around can_assign_role: the
