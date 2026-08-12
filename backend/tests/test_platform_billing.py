@@ -293,9 +293,12 @@ def test_invoice_list_and_filters(make_user, make_company):
     by_currency = client.get(INVOICES_URL, {"currency": "tjs"}).json()["results"]
     assert len(by_currency) == 3
 
-    empty = client.get(
-        INVOICES_URL, {"issued_from": (now + dt.timedelta(days=1)).date().isoformat()}
-    ).json()["results"]
+    # Санаи ошкоро ОЯНДА: филтр бо санаи МАҲАЛЛӢ кор мекунад, ва
+    # `now + 1 рӯз`-и UTC дар Душанбе (+05) метавонад ҳамон рӯзи маҳаллӣ
+    # бошад — он гоҳ ҳисобномаи ҳозира дуруст ба натиҷа медаромад ва
+    # тест «холӣ»-ро беасос талаб мекард.
+    future = timezone.localdate(now) + dt.timedelta(days=2)
+    empty = client.get(INVOICES_URL, {"issued_from": future.isoformat()}).json()["results"]
     assert empty == []
 
     row = next(r for r in client.get(INVOICES_URL).json()["results"] if r["number"] == "BINV-1")

@@ -103,17 +103,40 @@ def _as_bool(raw: Any) -> bool | None:
     return str(raw).strip().lower() in ("1", "true", "yes", "on")
 
 
-def _parse_moment(raw: str | None) -> dt.datetime | None:
-    """``2026-01-01`` ё ``2026-01-01T10:00:00Z`` — ҳарду шакл."""
+def _parse_moment(raw: str | None, *, end_of_day: bool = False) -> dt.datetime | None:
+    """``2026-01-01`` ё ``2026-01-01T10:00:00Z`` — ҳарду шакл.
+
+    *** ЧАРО ВАҚТИ МАҲАЛЛӢ, НА UTC ***
+
+    Оператор дар консол САНА менависад ва ҳамон санаро дар сутуни
+    ``issued_at`` мебинад — он ҷо сана бо вақти маҳаллии платформа
+    (``settings.TIME_ZONE``) нишон дода мешавад. Марзи UTC ин ду рақамро
+    ба ҳам номувофиқ мекард: дар Душанбе (+05) ҳисобномаи соати 01:00-и
+    маҳаллӣ дар UTC ҳанӯз рӯзи гузашта аст, ва филтри «аз имрӯз» онро
+    гум мекард.
+
+    *** ЧАРО ``end_of_day`` ***
+
+    Барои марзи БОЛОӢ сана маънои «то охири ҳамон рӯз»-ро дорад.
+    ``time.min`` ҳисобномаҳои худи ҳамон рӯзро истисно мекард — хатои
+    классикии off-by-one, ки танҳо баъд аз нимишаб намоён мешавад.
+
+    ``datetime``-и наиви (бе минтақа) низ ба минтақаи ҷорӣ баста мешавад,
+    вагарна Django ``RuntimeWarning`` медиҳад ва муқоисаро худсарона
+    тафсир мекунад.
+    """
     if not raw:
         return None
     parsed = parse_datetime(raw)
     if parsed is not None:
+        if timezone.is_naive(parsed):
+            return timezone.make_aware(parsed)
         return parsed
     day = parse_date(raw)
     if day is None:
         return None
-    return dt.datetime.combine(day, dt.time.min, tzinfo=dt.UTC)
+    moment = dt.datetime.combine(day, dt.time.max if end_of_day else dt.time.min)
+    return timezone.make_aware(moment)
 
 
 def _sum_money(queryset: QuerySet, expression) -> Decimal:
@@ -243,7 +266,7 @@ def invoice_queryset(params: dict[str, Any] | None = None) -> QuerySet:
     issued_from = _parse_moment(params.get("issued_from"))
     if issued_from is not None:
         queryset = queryset.filter(issued_at__gte=issued_from)
-    issued_to = _parse_moment(params.get("issued_to"))
+    issued_to = _parse_moment(params.get("issued_to"), end_of_day=True)
     if issued_to is not None:
         queryset = queryset.filter(issued_at__lte=issued_to)
 
@@ -331,7 +354,7 @@ def payment_queryset(params: dict[str, Any] | None = None) -> QuerySet:
     received_from = _parse_moment(params.get("received_from"))
     if received_from is not None:
         queryset = queryset.filter(received_at__gte=received_from)
-    received_to = _parse_moment(params.get("received_to"))
+    received_to = _parse_moment(params.get("received_to"), end_of_day=True)
     if received_to is not None:
         queryset = queryset.filter(received_at__lte=received_to)
     return queryset
