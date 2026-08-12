@@ -392,6 +392,13 @@ export class ApiClient {
       // (`request.data.get("reason", …)`) — бе аргументи дуюм ҳар бекоркунӣ
       // сатри таърихи «revoked»-и бемаъно мегирифт.
       del: (p, b) => this.remove(p, b),
+      // `platform/auth/login/` сарҳади БЕ auth аст: токени кӯҳна фиристода
+      // намешавад ва 401-и он занҷири refresh-ро оғоз НАМЕКУНАД — вагарна
+      // вуруди нокоми консол сессияи кормандии ҳамон браузерро мекушт.
+      postPublic: (p, b) => this.postPublicJson(p, b),
+      // Гардиш аз ҳамон `refreshPath`-е, ки 401-и худкор истифода мебарад —
+      // ду имплементатсия рӯзе ду роҳи гуногун месохт.
+      refreshSession: () => this.refreshSession(),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),

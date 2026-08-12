@@ -85,6 +85,9 @@ const SUB_SERIALIZERS = withoutPythonComments(subscriptionsFile("serializers.py"
 const SUB_URLS = subscriptionsFile("urls.py");
 const BILLING_MODELS = subscriptionsFile("models_billing.py");
 const BILLING_SERIALIZERS = withoutPythonComments(subscriptionsFile("serializers_billing.py"));
+/** Аналитикаи ШИРКАТ (11.32) — `usage/history/` ва `billing/summary/`. */
+const ANALYTICS_SERIALIZERS = withoutPythonComments(subscriptionsFile("serializers_analytics.py"));
+const ANALYTICS_SERVICES = subscriptionsFile("services_analytics.py");
 const BILLING_VIEWS = subscriptionsFile("views_billing.py");
 const LIFECYCLE_VIEWS = subscriptionsFile("views_subscription.py");
 const FEATURE_REGISTRY = subscriptionsFile("feature_registry.py");
@@ -161,14 +164,19 @@ describe("saas · роҳҳо бо `urls*.py` мувофиқанд", () => {
   });
 
   it("`apps/subscriptions/urls.py` МАҲЗ ҳамин роҳҳоро эълон мекунад", () => {
-    // Рӯйхати ПУРРА, на `toContain` — ва он аллакай як бор кор кард: дар
-    // нусхаи пешин ин тест ЧОР роҳро талаб мекард ва маҳз ҳамин ҷо мавҷи
-    // биллингро гирифт (`change-plan/`, `billing/…`, `usage/`). Роҳи нави
-    // фаромӯшшуда дигар хомӯшона намегузарад.
+    // Рӯйхати ПУРРА, на `toContain` — ва он аллакай ДУ бор кор кард:
+    //   * нусхаи аввал ЧОР роҳро талаб мекард ва мавҷи биллингро гирифт
+    //     (`change-plan/`, `billing/…`, `usage/`);
+    //   * нусхаи дуюм мавҷи аналитикаро гирифт (`billing/summary/`,
+    //     `usage/history/` — Phase 11.32).
+    // Ҳар ду бор ислоҳ ЯК хел буд: роҳро ба мизоҷ ВАСЛ кун, баъд рӯйхатро
+    // навсозӣ кун. Заиф кардани тест то «зермаҷмӯа» маънои онро медошт, ки
+    // роҳи нави фаромӯшшуда дигар ҳеҷ гоҳ дида намешавад.
     expect(declaredPaths(SUB_URLS).map(djangoPath)).toEqual([
       "plans/features/",
       "plans/",
       "billing/webhooks/*/",
+      "billing/summary/",
       "billing/profile/",
       "subscriptions/current/",
       "subscriptions/entitlements/",
@@ -176,11 +184,26 @@ describe("saas · роҳҳо бо `urls*.py` мувофиқанд", () => {
       "subscriptions/change-plan/",
       "subscriptions/cancel/",
       "subscriptions/reactivate/",
+      "usage/history/",
       "usage/",
       "",
     ]);
     // Ду router-и биллинг.
     expect(nestedRouterPrefixes(SUB_URLS)).toEqual(["billing/invoices", "billing/payments"]);
+  });
+
+  it("ҳар роҳи аналитикаи 11.32 ба мизоҷ ВАСЛ шудааст", () => {
+    // Ду роҳи охирини мавҷ: бе ин санҷиш онҳо метавонистанд дар рӯйхати
+    // боло «эътироф» шаванд, вале дар `api-client` ҳеҷ метод надошта бошанд
+    // — яъне тест сабз мешуд ва UI ҳамоно ба онҳо расида наметавонист.
+    expect(clientFile("billing.ts")).toContain("`${SAAS_BILLING_ROOT}summary/`");
+    expect(clientFile("http.ts")).toContain(
+      "SAAS_USAGE_HISTORY_ROOT = `${SAAS_USAGE_ROOT}history/`"
+    );
+    expect(clientFile("usage.ts")).toContain("http.get<SaasUsageHistory>(SAAS_USAGE_HISTORY_ROOT");
+    // Ҳарду дар `createSaasApi` дастрасанд (гурӯҳи `billing` ва `usage`).
+    expect(clientFile("billing.ts")).toContain("summary: ()");
+    expect(clientFile("usage.ts")).toContain("history: (");
   });
 
   it("роҳҳои биллинг ва давраи ҳаёт ҳамон сатрҳоянд", () => {
@@ -291,6 +314,17 @@ describe("saas · роҳҳо бо `urls*.py` мувофиқанд", () => {
 // =============================================================================
 
 describe("saas · enum-ҳо бо Python як хеланд", () => {
+  it("`SAAS_USAGE_WINDOWS` == калидҳои `USAGE_WINDOWS`-и Python", () => {
+    // Реестри тиреза дар КОД аст (ҳарду тараф). Сатри озоди мизоҷ
+    // `usage_window_invalid` (422) мегирифт — яъне дархости кафолатан нодуруст.
+    const anchor = ANALYTICS_SERVICES.indexOf("USAGE_WINDOWS: dict[str, int] = {");
+    expect(anchor).toBeGreaterThan(-1);
+    const body = ANALYTICS_SERVICES.slice(anchor, ANALYTICS_SERVICES.indexOf("\n}", anchor));
+    const python = Array.from(body.matchAll(/"([0-9a-z]+)":/g)).map((match) => match[1] ?? "");
+    expect(python).toEqual(["30d", "90d", "12m"]);
+    expect(tsConstArray(typesFile("billing.ts"), "SAAS_USAGE_WINDOWS")).toEqual(python);
+  });
+
   it("ҳафт ҳолати обуна", () => {
     const python = textChoices(SUB_MODELS, "Subscription.Status");
     expect(python).toEqual([
@@ -660,6 +694,48 @@ const PLAIN_CASES: readonly FieldCase[] = [
     serializerFields(BILLING_SERIALIZERS, "SaasUsageSerializer"),
     "SaasUsage",
     ["plan_code","status","is_active","over_limit_since","over_limit_resources","metrics"],
+  ],
+  [
+    "SaasUsagePointSerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasUsagePointSerializer"),
+    "SaasUsagePoint",
+    ["date","value"],
+  ],
+  [
+    "SaasUsageHistorySerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasUsageHistorySerializer"),
+    "SaasUsageHistory",
+    ["metric","unit","window","points","limit","source"],
+  ],
+  [
+    "SaasBillingSubscriptionSerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasBillingSubscriptionSerializer"),
+    "SaasBillingSubscriptionInfo",
+    ["plan_code","plan_name","status","is_active","current_period_end","cancel_at_period_end","trial_ends_at"],
+  ],
+  [
+    "SaasBillingTotalsSerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasBillingTotalsSerializer"),
+    "SaasBillingTotals",
+    ["invoiced","paid","outstanding"],
+  ],
+  [
+    "SaasBillingBucketSerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasBillingBucketSerializer"),
+    "SaasBillingBucket",
+    ["count","amount"],
+  ],
+  [
+    "SaasBillingInvoiceRowSerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasBillingInvoiceRowSerializer"),
+    "SaasBillingSummaryInvoice",
+    ["id","number","plan_code","period_start","period_end","total","amount_paid","amount_due","currency","status","issued_at","due_date","paid_at"],
+  ],
+  [
+    "SaasBillingSummarySerializer",
+    serializerFields(ANALYTICS_SERIALIZERS, "SaasBillingSummarySerializer"),
+    "SaasBillingSummary",
+    ["currency","subscription","totals","open_invoices","overdue_invoices","last_payment_at","invoices","generated_at"],
   ],
   [
     "SignupAccountSerializer",

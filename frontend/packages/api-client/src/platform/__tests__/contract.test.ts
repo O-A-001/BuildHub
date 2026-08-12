@@ -47,6 +47,8 @@ import { REPO_ROOT } from "../../construction/__tests__/backendSource";
 
 const CONSTANTS = platformFile("constants.py");
 const SERIALIZERS = withoutPythonComments(platformFile("serializers_platform.py"));
+/** Сарҳади сессияи консол (11.W4-A) — файли ҷудо, ниг. docstring-и он. */
+const AUTH_SERIALIZERS = withoutPythonComments(platformFile("serializers_platform_auth.py"));
 const MODELS = platformFile("models.py");
 const URLS = platformFile("urls.py");
 const VIEWS = platformFile("views_platform.py");
@@ -66,11 +68,20 @@ const TYPE_FILES = [
   "member.ts",
   "audit.ts",
   "support.ts",
+  "session.ts",
 ] as const;
-const ALL_TYPES = TYPE_FILES.map((name) => typesFile(name)).join("\n");
+/**
+ * `User` дар файли МУШТАРАКИ `types/src/index.ts` мезияд (аз Phase 1) ва
+ * `PlatformMe.user` маҳз ба он ишора мекунад — бе он `interfaceKeys` барои
+ * `UserSerializer` ҳеҷ манбаъ намеёфт.
+ */
+const ALL_TYPES = [...TYPE_FILES.map((name) => typesFile(name)), typesFile("../index.ts")].join(
+  "\n"
+);
 
 const CLIENT_FILES = [
   "http.ts",
+  "auth.ts",
   "dashboard.ts",
   "companies.ts",
   "members.ts",
@@ -235,6 +246,11 @@ describe("platform roles and permissions", () => {
  * намешавад) ва иваз шудани он ба `<str:…>` бояд ошкор бошад.
  */
 const BACKEND_PATHS = [
+  // Сарҳади сессияи ХУДИ консол (11.W4-A) — ҳар се роҳ дар мизоҷ васл аст.
+  "auth/login/",
+  "auth/refresh/",
+  "auth/logout/",
+  "me/",
   "dashboard/",
   "members/",
   "members/<uuid:membership_id>/",
@@ -298,7 +314,14 @@ describe("platform url contract", () => {
     // `apps/platform_admin` `@action`-и DRF надорад (ҳама `APIView`-анд),
     // бинобар ин сегментҳо аз худи роҳҳо гирифта мешаванд.
     expect(actionSegments(VIEWS, VIEWS_SUPPORT)).toEqual([]);
-    const fromPaths = BACKEND_PATHS.map((path) => path.split("/").filter(Boolean).pop() ?? "")
+    const fromPaths = BACKEND_PATHS
+      // Сарҳади сессия (`auth/**`, `me/`) амали ЗАХИРА нест: он решаи номдори
+      // ХУДРО дорад (`PLATFORM_AUTH_ROOT`, `PLATFORM_ME_ROOT`) ва тести
+      // алоҳида онро сатр ба сатр месанҷад. Кашидани `login`/`me` ба
+      // `PLATFORM_ACTIONS` маънои онро медошт, ки як `GET` дар рӯйхати
+      // «сегментҳои `POST`» нишинад.
+      .filter((path) => !path.startsWith("auth/") && path !== "me/")
+      .map((path) => path.split("/").filter(Boolean).pop() ?? "")
       .filter((segment) => !segment.startsWith("<"))
       .filter((segment) => !["dashboard", "members", "audit", "support-sessions", "companies"].includes(segment));
     expect(new Set(fromPaths)).toEqual(new Set(tsConstArray(ALL_CLIENT, "PLATFORM_ACTIONS")));
@@ -454,10 +477,46 @@ const CASES: readonly [string, string, string[]][] = [
   ]],
 ];
 
+/**
+ * Serializer-ҳои САРҲАДИ СЕССИЯ — манбаи ҷудо (`serializers_platform_auth.py`).
+ *
+ * Ҷудоӣ қасдан аст: файли домен шакли МАЪЛУМОТ-ро тавсиф мекунад, ин ҷо
+ * бошад парол ва рамзи 2FA мегузарад. Тест ҳамон ҷудоиро такрор мекунад, то
+ * манбаи ҳар рӯйхат дар як нигоҳ маълум бошад.
+ */
+const AUTH_CASES: readonly [string, string, string[]][] = [
+  ["PlatformLoginSerializer", "PlatformLoginBody", ["identifier", "password", "totp_code"]],
+  ["PlatformMembershipInfoSerializer", "PlatformMembershipInfo", ["role", "granted_at"]],
+  ["PlatformMeSerializer", "PlatformMe", ["user", "platform_membership", "permissions"]],
+  ["PlatformSessionSerializer", "PlatformSession", [
+    "user",
+    "platform_membership",
+    "permissions",
+    "access",
+    "csrf_token",
+  ]],
+  // Гардиш профилро аз нав НАМЕхонад: ду майдон, на шакли пурраи `me`.
+  ["PlatformRefreshResponseSerializer", "PlatformRefreshResult", ["access", "csrf_token"]],
+];
+
 describe("platform serializer contract", () => {
   it.each(CASES)("%s == %s", (serializer, tsName, fields) => {
     expect(serializerFields(SERIALIZERS, serializer).sort()).toEqual([...fields].sort());
     expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it.each(AUTH_CASES)("%s == %s", (serializer, tsName, fields) => {
+    expect(serializerFields(AUTH_SERIALIZERS, serializer).sort()).toEqual([...fields].sort());
+    expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it("never leaks `refresh` into the login response body", () => {
+    // Refresh ТАНҲО дар cookie-и HttpOnly мезияд. Як майдони «қулай» дар
+    // бадан тамоми модели ҳимоя аз XSS-ро бекор мекард.
+    expect(serializerFields(AUTH_SERIALIZERS, "PlatformSessionSerializer")).not.toContain(
+      "refresh"
+    );
+    expect(interfaceKeys(ALL_TYPES, "PlatformSession")).not.toContain("refresh");
   });
 
   it("keeps mrr/arr as strings — no numeric type ever reaches the page", () => {
@@ -593,16 +652,51 @@ describe("platform session boundary", () => {
     expect(COOKIES).toMatch(/SUPPORT_CSRF_COOKIE = "bh_support_csrf"/);
   });
 
-  it("has NO platform-specific auth endpoint yet (declared debt)", () => {
-    // *** ҚАРЗИ ОШКОР ***
-    // Консол ҳанӯз `/platform/auth/refresh/`-и ХУДРО надорад ва аз ин рӯ
-    // `apps/super-admin` маҷбур аст сессияи КОРМАНДИИ `/auth/refresh/`-ро
-    // истифода барад — яъне як cookie (`bh_refresh`) байни dashboard ва
-    // консол муштарак аст. Ин тест ҳолати ҳозираро САБТ мекунад: вақте ки
-    // backend роҳро илова мекунад, тест сурх мешавад ва мо маҷбур мешавем
-    // `refreshPath`-ро дар `app/auth.tsx` иваз кунем.
-    expect(declaredPaths(URLS)).not.toContain("auth/refresh/");
-    expect(declaredPaths(URLS)).not.toContain("me/");
+  it("gives the console login its OWN cookie, separate from support", () => {
+    // *** ҚАРЗИ ПӮШИДАШУДА (11.W4-A) ***
+    // Пештар ин ҷо тести «қарзи ошкор» меистод: `apps/platform_admin/urls.py`
+    // ҳеҷ `auth/` надошт ва консол cookie-и КОРМАНДИИ `bh_refresh`-ро
+    // истифода мебурд — як сессия байни dashboard ва консол. Ҳоло сарҳад
+    // ҷудост ва тест ҳамон ҷудоиро НИГОҲ медорад.
+    expect(COOKIES).toMatch(/PLATFORM_REFRESH_COOKIE = "bh_platform_refresh"/);
+    expect(COOKIES).toMatch(
+      /PLATFORM_REFRESH_COOKIE_PATH = "\/api\/v1\/platform\/auth\/"/
+    );
+    expect(COOKIES).toMatch(/PLATFORM_CSRF_COOKIE = "bh_platform_csrf"/);
+    expect(COOKIES).toMatch(/PLATFORM_CSRF_COOKIE_PATH = "\/api\/v1\/platform\/"/);
+
+    // Ду маҷмӯъ ҲАРГИЗ як ном намегиранд — вагарна кушодани сессияи дастгирӣ
+    // cookie-и вуруди операторро пахш мекард.
+    expect(COOKIES).not.toMatch(/PLATFORM_REFRESH_COOKIE = "bh_support_refresh"/);
+  });
+
+  it("declares the console auth boundary in urls.py and in the client", () => {
+    const declared = declaredPaths(URLPATTERNS_BLOCK);
+    expect(declared).toContain("auth/login/");
+    expect(declared).toContain("auth/refresh/");
+    expect(declared).toContain("auth/logout/");
+    expect(declared).toContain("me/");
+
+    // Роҳи мизоҷ бояд АЙНАН ҳамон сатр бошад: cookie-и refresh маҳз ба
+    // `/api/v1/platform/auth/` баста аст ва як ҳарфи фарқ сессияро мекушт.
+    expect(clientFile("http.ts")).toMatch(/PLATFORM_AUTH_ROOT = `\$\{PLATFORM_ROOT\}auth\/`/);
+    expect(clientFile("http.ts")).toMatch(/PLATFORM_ME_ROOT = `\$\{PLATFORM_ROOT\}me\/`/);
+    expect(clientFile("auth.ts")).toContain("`${PLATFORM_AUTH_ROOT}login/`");
+    expect(clientFile("auth.ts")).toContain("`${PLATFORM_AUTH_ROOT}logout/`");
+    expect(clientFile("auth.ts")).toContain("http.get<PlatformMe>(PLATFORM_ME_ROOT)");
+  });
+
+  it("routes the console session away from the staff refresh endpoint", () => {
+    // Доми асосии ин мавҷ: `refreshPath`-и кӯҳна `/auth/refresh/` буд ва
+    // ҳамон як сатр ду сессияро ба ҳам мебаст.
+    const provider = readSource(
+      join(REPO_ROOT, "frontend", "apps", "super-admin", "app", "auth.tsx")
+    );
+    expect(provider).toContain('PLATFORM_REFRESH_PATH = "/platform/auth/refresh/"');
+    expect(provider).toContain('const CSRF_COOKIE = "bh_platform_csrf"');
+    // `probeRole` (се дархости озмоишӣ) бартараф шуд — нақш аз `me/` меояд.
+    expect(provider).not.toContain("function probeRole");
+    expect(provider).toContain("client.platform.auth.me()");
   });
 
   it("blocks impersonated tokens from the console itself", () => {

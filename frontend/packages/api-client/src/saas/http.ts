@@ -100,6 +100,16 @@ export const SAAS_BILLING_ROOT = `${SAAS_ROOT}/billing/`;
  */
 export const SAAS_USAGE_ROOT = `${SAAS_ROOT}/usage/`;
 
+/**
+ * `GET /api/v1/usage/history/` — таърихи метрика (Phase 11.32).
+ *
+ * Дар `urls.py` он ҲАТМАН ПЕШ аз `usage/` эълон мешавад, вагарна роҳи
+ * кӯтоҳтар онро мепӯшонд (Django аввалин мутобиқатро мегирад). Дар мизоҷ ин
+ * аҳамият надорад, вале реша ошкоро сабт мешавад, то тести қарордод ҳарду
+ * тарафро бо ҳам муқоиса кунад.
+ */
+export const SAAS_USAGE_HISTORY_ROOT = `${SAAS_USAGE_ROOT}history/`;
+
 /** `apps.companies.urls_signup` — сарҳади ОММАВИИ бақайдгирӣ. */
 export const SAAS_SIGNUP_ROOT = `${SAAS_ROOT}/signup/`;
 

@@ -36485,6 +36485,83 @@ paths:
                 items:
                   $ref: '#/components/schemas/PlatformAuditEvent'
           description: ''
+  /api/v1/platform/auth/login/:
+    post:
+      operationId: platform_auth_login_create
+      description: '``POST /api/v1/platform/auth/login/`` — вуруди оператори платформа.'
+      summary: Вуруд ба консоли платформа
+      tags:
+      - platform-auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformLoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformLoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSession'
+          description: ''
+  /api/v1/platform/auth/logout/:
+    post:
+      operationId: platform_auth_logout_create
+      description: |-
+        ``POST /api/v1/platform/auth/logout/`` — хуруҷ АЗ КОНСОЛ, на аз система.
+
+        *** ЧАРО ``IsAuthenticated``, НА ``IsPlatformStaff`` ***
+
+        Дарвозаи пурра ду ҳолати воқеиро ба дом табдил медод: узвият ҳангоми
+        кор бекор шуд, ё дастгоҳи 2FA гум шуд — ва оператор дигар НАМЕТАВОНИСТ
+        хориҷ шавад, яъне cookie-и ӯ дар браузер то анҷоми мӯҳлат мемонд. Хуруҷ
+        амали КАМТАРИН имтиёз аст: он танҳо сессияи ХУДИ даъваткунандаро
+        мекушад ва ҳеҷ маълумоти платформаро намебарорад.
+      summary: Хуруҷ аз консоли платформа
+      tags:
+      - platform-auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/auth/refresh/:
+    post:
+      operationId: platform_auth_refresh_create
+      description: |-
+        ``POST /api/v1/platform/auth/refresh/`` — гардиши токен аз cookie-и консол.
+
+        *** ЧАРО ТОКЕНИ IMPERSONATION ИН ҶО ХАТАР НЕСТ ***
+
+        Касе метавонад cookie-и ``bh_platform_refresh``-ро дастӣ бо refresh-и
+        сессияи дастгирӣ пур кунад. Ротатсия claim-ҳои ``impersonated``/``act_sub``
+        /``support_session_id``-ро НИГОҲ МЕДОРАД (ниг.
+        ``IMPERSONATION_CARRIED_CLAIMS``), бинобар ин токени ҳосилшуда ҳамоно
+        impersonated мемонад ва ``IMPERSONATION_FORBIDDEN_PATH_MARKERS`` онро аз
+        тамоми ``/platform/**`` мебарорад. Яъне ин роҳ ҳеҷ имтиёзи навро намедиҳад
+        — маҳз барои ҳамин ин ҷо санҷиши иловагии claim НЕСТ: он қулфи сеюм ба як
+        дари аллакай дуқулфа мебуд.
+      summary: Навсозии сессияи консоли платформа
+      tags:
+      - platform-auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformRefreshResponse'
+          description: ''
   /api/v1/platform/billing/summary/:
     get:
       operationId: platform_billing_summary_retrieve
@@ -36655,6 +36732,36 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PlatformInvoiceRow'
+          description: ''
+  /api/v1/platform/me/:
+    get:
+      operationId: platform_me_retrieve
+      description: |-
+        ``GET /api/v1/platform/me/`` — корбар, нақш ва иҷозатҳо дар ЯК ҷавоб.
+
+        *** ИН ENDPOINT ЧИРО ИВАЗ МЕКУНАД ***
+
+        То ҳол консол нақшро бо СЕ дархости озмоишӣ хулоса мекард
+        (``members`` | ``audit`` | ``support-sessions`` — ҳар кадом 403/404 медод
+        ё не) ва иҷозатҳоро аз ҷадвали собити мизоҷ мегирифт. Он ҳам гарон буд
+        (се дархост дар ҳар логин), ҳам НОДУРУСТ: шакли дастрасӣ хулоса аст, на
+        ҳақиқат, ва ҳар нақши нави backend хулосаро хомӯшона мешикаст. Ҳоло
+        ҳақиқат аз ҳамон ҷое меояд, ки дарвоза онро мехонад.
+
+        ``IsPlatformStaff``, на ``HasPlatformPermission``: ин ҷо ҳеҷ коди
+        мушаххас лозим нест — савол маҳз «ман кӣ ҳастам?» аст, ва
+        ``HasPlatformPermission`` бе коди эълоншуда fail-closed рад мекунад.
+      summary: Профили оператори платформа
+      tags:
+      - platform-auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMe'
           description: ''
   /api/v1/platform/members/:
     get:
@@ -96271,6 +96378,56 @@ components:
       - subtotal
       - tax
       - total
+    PlatformLoginRequest:
+      type: object
+      description: |-
+        Бадани ``POST /api/v1/platform/auth/login/``.
+
+        ``totp_code`` дар шакли serializer ИХТИЁРӢ аст, вале дарвозаи view онро
+        амалан ҲАТМӢ мекунад: ҳар узви платформа бояд дастгоҳи 2FA-и тасдиқшуда
+        дошта бошад (``IsPlatformStaff``), ва барои чунин корбар вуруди бе рамз
+        ``mfa_required`` мегирад. Ҳатмӣ кардани он дар serializer коди хатои
+        ``validation_error``-и умумиро медод ва мизоҷ фарқи «рамзро нанавиштӣ»-ро
+        аз «рамз нодуруст» намедид.
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+        totp_code:
+          type: string
+      required:
+      - identifier
+      - password
+    PlatformMe:
+      type: object
+      description: |-
+        ``GET /api/v1/platform/me/`` — корбар + нақш + иҷозатҳо.
+
+        ``permissions`` кодҳои ``platform.*``-и ҲАМИН нақшанд
+        (``PLATFORM_PERMISSIONS``), на кодҳои tenant-ии ``/auth/me/``. Ду реестр
+        ҳеҷ гоҳ омехта намешаванд — namespace-и ``platform.`` маҳз барои ҳамин
+        ҷудо аст (ниг. ``constants.py``).
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          readOnly: true
+        platform_membership:
+          allOf:
+          - $ref: '#/components/schemas/PlatformMembershipInfo'
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - permissions
+      - platform_membership
+      - user
     PlatformMembership:
       type: object
       properties:
@@ -96337,6 +96494,26 @@ components:
         * `billing` - billing
         * `super_admin` - super_admin
         * `support` - support
+    PlatformMembershipInfo:
+      type: object
+      description: |-
+        Узвияти платформа дар шакли КӮТОҲ — танҳо он чи консол лозим дорад.
+
+        ``PlatformMembershipSerializer``-и домен (``serializers_platform.py``)
+        сатри ИДОРАШАВАНДА-ро тавсиф мекунад (кӣ дод, кай бекор кард, чаро) ва ба
+        саҳифаи «Дастаи платформа» тааллуқ дорад. Ин ҷо савол дигар аст: «ман кӣ
+        ҳастам?» — ва ҷавоб ду майдон аст.
+      properties:
+        role:
+          type: string
+          readOnly: true
+        granted_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - granted_at
+      - role
     PlatformMoneyBucket:
       type: object
       description: '``{count, amount}`` — шакли ЯГОНАИ ҳар «сатили пулӣ»-и ҷамъбаст.'
@@ -96662,6 +96839,62 @@ components:
         metadata:
           type: object
           additionalProperties: {}
+    PlatformRefreshResponse:
+      type: object
+      description: |-
+        Ҷавоби ``POST /api/v1/platform/auth/refresh/`` — ду майдон, на зиёда.
+
+        *** ЧАРО ИН ``PlatformSessionSerializer`` НЕСТ ***
+
+        Гардиш профилро аз нав НАМЕхонад: он як дархости то ҷои имкон арзон аст
+        ва дар ҳар 401-и худкор такрор мешавад. Эълони шакли пурраи ``me`` дар
+        схема дурӯғи қарордод мебуд — мизоҷ майдонҳоеро интизор мешуд, ки ҳеҷ
+        гоҳ намеоянд. Профил роҳи ХУДРО дорад: ``GET /platform/me/``.
+      properties:
+        access:
+          type: string
+          readOnly: true
+        csrf_token:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - csrf_token
+    PlatformSession:
+      type: object
+      description: |-
+        Ҷавоби вуруд: ҳамон ``me`` + ҷуфти токен.
+
+        ``refresh`` дар бадан ҲЕҶ ГОҲ намеравад — он танҳо дар cookie-и HttpOnly
+        ``bh_platform_refresh`` мезияд (ниг. ``cookies_platform``). ``csrf_token``
+        бошад бояд хонда шавад: JS онро дар сарлавҳаи ``X-CSRF-Token``
+        бармегардонад (double-submit).
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          readOnly: true
+        platform_membership:
+          allOf:
+          - $ref: '#/components/schemas/PlatformMembershipInfo'
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        access:
+          type: string
+          readOnly: true
+        csrf_token:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - csrf_token
+      - permissions
+      - platform_membership
+      - user
     PlatformSubscriptionRow:
       type: object
       description: Сатри рӯйхати обунаҳо. ``mrr`` ҳиссаи ҲАМИН обуна аст, на ҷамъи

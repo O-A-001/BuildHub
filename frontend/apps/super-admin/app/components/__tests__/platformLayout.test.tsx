@@ -19,10 +19,10 @@ describe("platform protected layout", () => {
   });
 
   it("always keeps the platform-mode banner in the DOM", async () => {
-    // Консол ва мизи кории корманд дар як браузер (то пайдо шудани
-    // `/platform/auth/refresh/` — ҳатто дар як сессия) кор мекунанд. Ин
-    // banner ягона чизест, ки оператороро аз омехта кардани маълумоти
-    // cross-tenant бо як ширкат нигоҳ медорад.
+    // Консол ва мизи кории корманд дар як браузер кор мекунанд — аз 11.W4-A
+    // ҳатто ҳамзамон, зеро сессияҳо ҷудо шуданд. Ин banner ягона чизест, ки
+    // оператороро аз омехта кардани маълумоти cross-tenant бо як ширкат
+    // нигоҳ медорад.
     installFetch(platformSession({ dashboard: DASHBOARD }));
     renderPlatform(
       <PlatformLayout>
@@ -93,7 +93,9 @@ describe("platform protected layout", () => {
 
   it("redirects to /login when the platform gate answers 404", async () => {
     installFetch({
-      "/auth/refresh/": { status: 200, body: { access: "a" } },
+      "/platform/auth/refresh/": { status: 200, body: { access: "a" } },
+      // Cookie эътибор дорад, вале узвият нест — `me/` ҳамон 404-и дарвоза.
+      "/platform/me/": apiError(404, "not_found"),
       "/platform/dashboard/": apiError(404, "not_found"),
     });
     renderPlatform(

@@ -12,6 +12,8 @@
 
 import { vi, type Mock } from "vitest";
 
+import { PLATFORM_ROLE_PERMISSIONS, type PlatformRole } from "@buildhub/types";
+
 export interface FakeReply {
   status: number;
   /** Бадани JSON. Барои 204 `undefined` диҳед. */
@@ -93,30 +95,41 @@ export function page<T>(results: T[], count = results.length): FakeReply {
 /**
  * Маҷмӯи роҳҳое, ки ҲАР render-и қабати ҳимояшуда талаб мекунад.
  *
- * `PlatformAuthProvider` ҳангоми боркунӣ панҷ дархост мефиристад:
- * `refresh` -> `dashboard` -> `me` -> се санҷиши нақш. Бе ҳамаи онҳо
- * провайдер `me = null` мегузошт ва ҳар тести саҳифа ба «сессия нест»
- * меафтод.
+ * `PlatformAuthProvider` ҳангоми боркунӣ СЕ дархост мефиристад:
+ * `platform/auth/refresh/` -> сипас `platform/me/` ва `platform/dashboard/`
+ * (параллел). Бе ҳамаи онҳо провайдер `me = null` мегузошт ва ҳар тести
+ * саҳифа ба «сессия нест» меафтод.
  *
- * `role` шакли дастрасиро муайян мекунад — ҳамон ҷадвале, ки
- * `probeRole` мехонад.
+ * *** ЧАРО ИН ҚОЛИБ АЗ ШАШ ДАРХОСТ БА СЕ ФАРОМАД (11.W4-A) ***
+ * Пештар провайдер `/auth/refresh/`-и КОРМАНДӢ, `/auth/me/`-и кормандӣ ва
+ * СЕ дархости озмоишии нақш (`members` | `audit` | `support-sessions`)
+ * мезад. Ҳоло сессия сарҳади ХУДРО дорад ва нақш аз ҷавоби `platform/me/`
+ * меояд, на аз хулосаи шакли дастрасӣ.
+ *
+ * Се роҳи домен (`members`/`audit`/`support-sessions`) ҳамоно эълон мешаванд:
+ * саҳифаҳои мувофиқ онҳоро мехонанд ва `role` дарвозаи воқеии серверро
+ * тақлид мекунад.
  */
 export function platformSession(options: {
   dashboard: FakeReply;
-  role?: "super_admin" | "support" | "billing";
+  role?: PlatformRole;
 }): FakeRoutes {
   const role = options.role ?? "super_admin";
   const denied = apiError(403, "platform_access_denied");
   const allowedList = page([]);
   return {
-    "/auth/refresh/": { status: 200, body: { access: "test-access", csrf_token: "csrf" } },
-    "/auth/me/": {
+    "/platform/auth/refresh/": {
+      status: 200,
+      body: { access: "test-access", csrf_token: "csrf" },
+    },
+    "/platform/me/": {
       status: 200,
       body: {
         user: { id: "u-1", email: "ops@buildhub.tj", full_name: "Ops" },
-        current_company_id: null,
-        permissions: [],
-        companies: [],
+        platform_membership: { role, granted_at: "2026-01-01T00:00:00Z" },
+        // Ҳамон ҷадвали `PLATFORM_PERMISSIONS`-и Python — дубл дар тест
+        // сохта намешавад, вагарна ду манбаи ҳақиқат пайдо мешуд.
+        permissions: PLATFORM_ROLE_PERMISSIONS[role],
       },
     },
     "/platform/dashboard/": options.dashboard,

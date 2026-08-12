@@ -129,13 +129,15 @@ describe("architectural isolation of the platform console", () => {
   });
 
   it("routes every API call through `client.platform.*`", () => {
-    // Ягона истиснои иҷозатдодашуда `client.me()`/`client.login()`/
-    // `client.logout()`-и `app/auth.tsx` мебошанд: backend барои консол
-    // ҳеҷ endpoint-и auth надорад (ниг. эзоҳи «ҚАРЗИ ОШКОР» дар он файл).
+    // *** ИСТИСНО БАРТАРАФ ШУД (11.W4-A) ***
+    // Пештар `app/auth.tsx` аз ин қоида берун буд: backend барои консол ҳеҷ
+    // endpoint-и auth надошт ва провайдер маҷбур буд `client.login()`,
+    // `client.me()` ва `client.logout()`-и КОРМАНДӢ-ро даъват кунад — маҳз
+    // ҳамон се сатр ду сессияро ба ҳам мебастанд. Ҳоло ҳама чиз тавассути
+    // `client.platform.auth.*` меравад ва истисно лозим НЕСТ.
     const offenders: string[] = [];
     for (const file of sourceFiles()) {
       const relativePath = relative(APP_ROOT, file);
-      if (relativePath === "auth.tsx") continue;
       const content = codeOf(file);
       for (const match of content.matchAll(/client\.([a-zA-Z]+)/g)) {
         if (match[1] !== "platform") offenders.push(`${relativePath}: client.${match[1]}`);

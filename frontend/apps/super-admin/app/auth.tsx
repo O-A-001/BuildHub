@@ -21,45 +21,57 @@
 //   талаб мекунад ва бе он ҳар дархости `/platform/**` 403
 //   `platform_mfa_required` мегирад.
 //
-// *** ⚠ ҚАРЗИ ОШКОР: COOKIE-И СЕССИЯ БО DASHBOARD МУШТАРАК АСТ ⚠ ***
-// Backend барои консол ҳеҷ роҳи `/platform/auth/refresh/` НАДОРАД —
-// `apps/platform_admin/urls.py` танҳо ҳашт роҳи домениро эълон мекунад ва
-// ҳеҷ `auth/` дар байни онҳо нест (тести
-// `api-client/src/platform/__tests__/contract.test.ts` ин ҳолатро САБТ
-// мекунад). Cookie-и `bh_support_refresh` бо роҳи `/api/v1/platform/` ҳаст,
-// вале он ба сессияи ДАСТГИРӢ (impersonation) тааллуқ дорад, на ба худи
-// оператор.
+// *** ⚠ ҚАРЗИ БАРТАРАФШУДА: СЕССИЯ ДИГАР БО DASHBOARD МУШТАРАК НЕСТ ⚠ ***
+// То мавҷи 11.W4-A backend барои консол ҳеҷ роҳи `auth/` надошт ва ин файл
+// маҷбур буд `POST /api/v1/auth/refresh/`-и КОРМАНДӢ бо cookie-и муштараки
+// `bh_refresh`-ро истифода барад. Дар як браузер сессияи dashboard ва сессияи
+// консол ЯК СЕССИЯ буданд:
+//   * баромад аз консол сессияи dashboard-ро низ мекушт;
+//   * 401 дар консол сессияи dashboard-ро барқарор мекард.
 //
-// Оқибат: консол маҷбур аст ҳамон `/auth/refresh/`-и КОРМАНДӢ ва ҳамон
-// cookie-и `bh_refresh`-ро истифода барад. Яъне дар як браузер сессияи
-// dashboard ва сессияи консол ЯК СЕССИЯанд:
-//   * баромад аз консол сессияи dashboard-ро низ мекушад;
-//   * 401 дар консол метавонад сессияи dashboard-ро барқарор кунад.
-// Ин хатари воқеии бархӯрди сессия аст. Ҳалли дуруст — роҳи
-// `/platform/auth/refresh/` бо cookie-и ҷудо дар backend; то он вақт banner-и
-// «Реҷаи платформа» ягона чизест, ки корбарро огоҳ мекунад.
+// Ҳоло ҳар ду тараф сарҳади ХУДРО доранд:
+//   `/api/v1/platform/auth/login|refresh|logout/` + cookie-и
+//   `bh_platform_refresh` (роҳ `/api/v1/platform/auth/`) ва
+//   `bh_platform_csrf` (роҳ `/api/v1/platform/`).
+// Браузер cookie-и кормандиро ба ин роҳҳо УМУМАН намефиристад ва баръакс.
+//
+// *** ⚠ ҚАРЗИ ДУЮМИ БАРТАРАФШУДА: `probeRole` ⚠ ***
+// Нақш пештар аз ШАКЛИ дастрасии endpoint-ҳо хулоса мешуд: се дархости
+// озмоишӣ (`members` | `audit` | `support-sessions`) дар ҳар логин. Он ҳам
+// гарон буд, ҳам ХУЛОСА буд, на ҳақиқат — ҳар нақши нави backend шакли
+// ҷадвалро мешикаст ва консол хомӯшона `role: null` мегирифт. Ҳоло
+// `GET /api/v1/platform/me/` нақш ва иҷозатҳоро аз ҳамон ҷое медиҳад, ки
+// дарвоза онҳоро мехонад.
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiClient, ApiClientError, type Tokens } from "@buildhub/api-client";
 import {
-  PLATFORM_ROLE_PERMISSIONS,
+  PLATFORM_ROLES,
   type PlatformDashboard,
+  type PlatformMe as PlatformMeResponse,
   type PlatformPermissionCode,
   type PlatformRole,
   type User,
 } from "@buildhub/types";
 
 /**
- * Роҳи барқарорсозии сессия.
+ * Роҳи барқарорсозии сессия — САРҲАДИ ХУДИ КОНСОЛ.
  *
- * ҲОЗИР ин роҳи КОРМАНДӢ аст — ниг. блоки «ҚАРЗИ ОШКОР» дар боло. Он ҳамчун
- * константаи номдор нигоҳ дошта мешавад, то рӯзи пайдо шудани
- * `/platform/auth/refresh/` як сатр иваз шавад.
+ * Ҳамон сатр дар backend роҳи cookie-и `bh_platform_refresh` низ ҳаст
+ * (`PLATFORM_REFRESH_COOKIE_PATH`). Ҳар кӯчонидани он дар як тараф сессияро
+ * хомӯшона мешиканад — тести қарордоди `api-client/src/platform` ҳарду
+ * тарафро мебандад.
  */
-export const PLATFORM_REFRESH_PATH = "/auth/refresh/";
+export const PLATFORM_REFRESH_PATH = "/platform/auth/refresh/";
 
-/** Cookie-и хондашавандаи CSRF-и сессияи кормандӣ (double-submit). */
-const CSRF_COOKIE = "bh_csrf";
+/**
+ * Cookie-и хондашавандаи CSRF-и КОНСОЛ (double-submit).
+ *
+ * `bh_csrf`-и кормандӣ НЕ: он ба сессияи dashboard тааллуқ дорад ва
+ * фиристодани он ба `/platform/auth/refresh/` танҳо 403-и гумроҳкунанда
+ * медод — сервер cookie-и `bh_platform_csrf`-ро месанҷад.
+ */
+const CSRF_COOKIE = "bh_platform_csrf";
 
 /** Токени дастрасӣ — танҳо дар хотира, берун аз React-state. */
 let accessTokenInMemory: string | null = null;
@@ -73,20 +85,33 @@ function readCsrfCookie(): string | null {
 }
 
 /**
- * Профили оператори платформа.
+ * Нақши сервер ба нақши ШИНОХТАИ мизоҷ.
  *
- * *** ЧАРО ИН ТИП ДАР `packages/types` НЕСТ ***
- * Он ба ҳеҷ serializer-и backend мувофиқ нест: сервер ҳеҷ endpoint-и
- * `platform/me/` надорад ва ин объект дар МИЗОҶ аз се манбаъ ҷамъ мешавад —
- * `/auth/me/` (корбар), санҷиши дастрасии endpoint-ҳо (нақш) ва ҷадвали
- * собити `PLATFORM_ROLE_PERMISSIONS` (иҷозатҳо). Гузоштани он дар пакети
- * қарордод маънои эълони қарордоди НАМАВҶУД мебуд.
+ * *** ЧАРО ИН ФИЛТР МОНД, ГАРЧАНДЕ НАҚШ ҲОЛО АЗ СЕРВЕР МЕОЯД ***
+ * `PlatformRole` иттиҳоди се сатри собит аст. Агар backend рӯзе нақши чорум
+ * илова кунад, `me.role` сатре мешавад, ки ҳеҷ тарҷума ва ҳеҷ шарти UI онро
+ * намешиносад. `null` ҳамон ҳолатро ОШКОР мекунад («нақши номаълум») ба ҷои
+ * он ки саҳифа сатри хомро ҳамчун калиди тарҷума нишон диҳад. Иҷозатҳо
+ * ҳамоно аз СЕРВЕР мегиранд — онҳо ба ин филтр вобаста НЕСТАНД.
+ */
+function knownRole(role: string): PlatformRole | null {
+  return (PLATFORM_ROLES as readonly string[]).includes(role) ? (role as PlatformRole) : null;
+}
+
+/**
+ * Профили оператори платформа дар ҳолати КОНСОЛ.
+ *
+ * Ин `PlatformMe`-и `@buildhub/types` (ҷавоби хоми `GET /platform/me/`) НЕСТ:
+ * ба он снапшоти аввалини dashboard ҳамроҳ мешавад, зеро ҳамон як дархост
+ * ҳам дарвозаро месанҷад ва ҳам саҳифаи асосиро пур мекунад. Типи қарордод
+ * бояд МАҲЗ ҷавоби серверро тасвир кунад, бинобар ин омехтани онҳо дар
+ * `packages/types` нодуруст мебуд.
  */
 export interface PlatformMe {
   user: User;
-  /** Нақши хулосашуда, ё `null` агар шакли дастрасӣ ба ҳеҷ нақш рост наояд. */
+  /** Нақши шинохта, ё `null` агар backend нақши нав илова карда бошад. */
   role: PlatformRole | null;
-  /** Иҷозатҳои амалӣ — аз нақш, ё аз санҷиши мустақим ҳангоми номаълумӣ. */
+  /** Иҷозатҳои амалӣ — рӯирост аз `GET /platform/me/`. */
   permissions: readonly PlatformPermissionCode[];
   /** Снапшоти аввалини dashboard — ҳамон дархосте, ки дарвозаро санҷид. */
   dashboard: PlatformDashboard;
@@ -130,67 +155,14 @@ function isNoAccess(error: unknown): boolean {
   );
 }
 
-/**
- * Нақшро аз шакли дастрасии endpoint-ҳо хулоса мекунад.
- *
- * *** ЧАРО САНҶИШИ ҚОБИЛИЯТ, НА ДАРХОСТИ `me` ***
- * Backend ҳеҷ ҷавобе надорад, ки нақш ё иҷозати платформаро бигӯяд: на
- * `/platform/dashboard/`, на ягон endpoint-и дигар онро намебарорад. Ягона
- * маълумоти дастрас ҷавоби ҲАР endpoint аст, ва азбаски ҷадвали
- * `PLATFORM_PERMISSIONS` собит аст, се санҷиш нақшро ЯГОНА муайян мекунад:
- *
- *   members (company_manage) | audit (audit_view) | sessions (impersonate)
- *   ------------------------ | ------------------ | ---------------------
- *   super_admin        ҳа    |        ҳа          |         ҳа
- *   support            не    |        ҳа          |         ҳа
- *   billing            не    |        не          |         не
- *
- * Ҳар се дархост `page_size=1` мегиранд — гарони онҳо як сатр аст. Ҳар се
- * scope-и `platform_read`-и муштарак доранд, бинобар ин throttle-и
- * `platform_impersonate` (сахттарин) даст намерасад: он танҳо ба `POST`-и
- * кушодани сессия дахл дорад... `GET /support-sessions/` низ дар ҳамон scope
- * аст, вале як хониш дар як логин хатари воқеӣ надорад.
- *
- * ҚАРЗ: ин се дархост дар ҳар логин иловагианд. Endpoint-и `platform/me/`
- * ҳамаашонро бо ЯК ҷавоб иваз мекунад ва хулосаро аз тахмин ба ҳақиқат
- * мебарорад.
- */
-async function probeRole(client: ApiClient): Promise<{
-  role: PlatformRole | null;
-  probed: PlatformPermissionCode[];
-}> {
-  const allowed = async (call: () => Promise<unknown>): Promise<boolean> => {
-    try {
-      await call();
-      return true;
-    } catch (error) {
-      // 403/404 маънои «ҳақ нест». Ҳар хатои ДИГАР (шабака, 500) набояд
-      // ҳамчун «ҳақ нест» хонда шавад — вагарна як носозии лаҳзаӣ менюи
-      // super admin-ро холӣ мекард.
-      if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
-        return false;
-      }
-      throw error;
-    }
+/** Ҷавоби сервер + снапшоти dashboard -> ҳолати консол. */
+function toConsoleMe(profile: PlatformMeResponse, dashboard: PlatformDashboard): PlatformMe {
+  return {
+    user: profile.user,
+    role: knownRole(profile.platform_membership.role),
+    permissions: profile.permissions,
+    dashboard,
   };
-
-  const [canManage, canAudit, canImpersonate] = await Promise.all([
-    allowed(() => client.platform.members.list({ page_size: 1 })),
-    allowed(() => client.platform.audit.list({ page_size: 1 })),
-    allowed(() => client.platform.supportSessions.list({ page_size: 1 })),
-  ]);
-
-  const probed: PlatformPermissionCode[] = ["platform.access", "platform.company_view"];
-  if (canManage) probed.push("platform.company_manage");
-  if (canAudit) probed.push("platform.audit_view");
-  if (canImpersonate) probed.push("platform.impersonate");
-
-  if (canManage && canAudit && canImpersonate) return { role: "super_admin", probed };
-  if (!canManage && canAudit && canImpersonate) return { role: "support", probed };
-  if (!canManage && !canAudit && !canImpersonate) return { role: "billing", probed };
-  // Шакли ношинос: ҷадвали backend тағйир ёфтааст. Мо ҳеҷ нақшро тахмин
-  // намекунем ва танҳо ҳамон чизеро, ки ВОҚЕАН санҷидем, мегузорем.
-  return { role: null, probed };
 }
 
 export function PlatformAuthProvider({ children }: { children: React.ReactNode }) {
@@ -216,22 +188,15 @@ export function PlatformAuthProvider({ children }: { children: React.ReactNode }
 
   const refreshMe = useCallback(async () => {
     try {
-      // Қадами 1 — дарвозаи умумӣ. `platform.access` ягона иҷозатест, ки ҳар
-      // се нақш доранд, бинобар ин маҳз ин дархост ҷавоб медиҳад «оё ин
-      // корбар умуман ба консол ҳақ дорад».
-      const dashboard = await client.platform.dashboard.get();
-      // Қадами 2 — корбар. `/auth/me/`-и умумӣ; консол аз он танҳо
-      // `user`-ро мегирад ва `permissions`-и КОРМАНДИИ онро НАДИДА мегирад:
-      // онҳо кодҳои tenant-ӣ мебошанд ва ба `platform.*` ҳеҷ рабте надоранд.
-      const account = await client.me();
-      // Қадами 3 — нақш.
-      const { role, probed } = await probeRole(client);
-      setMe({
-        user: account.user,
-        role,
-        permissions: role === null ? probed : PLATFORM_ROLE_PERMISSIONS[role],
-        dashboard,
-      });
+      // ДУ дархост, на шаш. `me/` корбар + нақш + иҷозатҳоро дар як ҷавоб
+      // медиҳад ва ҳамзамон дарвозаро месанҷад (404 = ҳақ нест); `dashboard/`
+      // снапшоти саҳифаи асосиро меорад. Онҳо ба ҳам вобаста нестанд,
+      // бинобар ин параллел мераванд.
+      const [profile, dashboard] = await Promise.all([
+        client.platform.auth.me(),
+        client.platform.dashboard.get(),
+      ]);
+      setMe(toConsoleMe(profile, dashboard));
     } catch {
       setMe(null);
     } finally {
@@ -247,7 +212,7 @@ export function PlatformAuthProvider({ children }: { children: React.ReactNode }
     let cancelled = false;
     const restore = async (): Promise<void> => {
       try {
-        const session = await client.refreshSession();
+        const session = await client.platform.auth.refresh();
         accessTokenInMemory = session.access;
         if (session.csrf_token) csrfTokenInMemory = session.csrf_token;
       } catch {
@@ -270,27 +235,19 @@ export function PlatformAuthProvider({ children }: { children: React.ReactNode }
 
   const login = useCallback(
     async (identifier: string, password: string, totp: string) => {
-      // `totp_code` ҳамеша фиристода мешавад: login-и умумӣ онро талаб
-      // намекунад, вале консол бе 2FA дар қадами ДУЮМ 403 мегирифт ва
-      // корбар сабабро намедонист. Сатри холӣ ба `undefined` табдил меёбад,
-      // то serializer майдони холиро рад накунад.
-      const trimmed = totp.trim();
-      const session = await client.login(identifier, password, trimmed === "" ? undefined : trimmed);
+      // Вуруд ба сарҳади ХУДИ консол меравад: дарвоза (узвият + 2FA) ҳамон
+      // ҷо кор мекунад, бинобар ин хатои «ин ҳисоб ба консол ҳақ надорад»
+      // (404) ва «2FA-ро фаъол кун» (403) фавран ба даъваткунанда мерасанд —
+      // саҳифаи вуруд бояд онҳоро аз «парол нодуруст» фарқ гузорад.
+      const session = await client.platform.auth.login(identifier, password, totp);
       accessTokenInMemory = session.access;
-      csrfTokenInMemory = session.csrf_token ?? readCsrfCookie();
+      csrfTokenInMemory = session.csrf_token || readCsrfCookie();
 
-      // Дарвозаи консолро ФАВРАН месанҷем ва хаторо ба даъваткунанда
-      // мепартоем: саҳифаи вуруд бояд байни «парол нодуруст» ва «ин ҳисоб
-      // ба консол ҳақ надорад» фарқ гузорад.
+      // Нақш ва иҷозатҳо АЛЛАКАЙ дар ҷавоби вуруд ҳастанд — ҳеҷ дархости
+      // иловагӣ барои «ман кӣ ҳастам?» лозим нест. Танҳо снапшоти dashboard
+      // мемонад.
       const dashboard = await client.platform.dashboard.get();
-      const account = await client.me();
-      const { role, probed } = await probeRole(client);
-      setMe({
-        user: account.user,
-        role,
-        permissions: role === null ? probed : PLATFORM_ROLE_PERMISSIONS[role],
-        dashboard,
-      });
+      setMe(toConsoleMe(session, dashboard));
       setLoading(false);
     },
     [client]
@@ -298,7 +255,9 @@ export function PlatformAuthProvider({ children }: { children: React.ReactNode }
 
   const logout = useCallback(async () => {
     try {
-      await client.logout();
+      // `POST /platform/auth/logout/` — ТАНҲО сессия ва cookie-ҳои КОНСОЛ.
+      // Сессияи кормандии ҳамон браузер даст нахӯрда мемонад.
+      await client.platform.auth.logout();
     } catch {
       // Сессия дар сервер аллакай мурда бошад ҳам, ҳолати маҳаллӣ бояд тоза
       // шавад — вагарна оператор дар консоли «зомбӣ» мемонд.

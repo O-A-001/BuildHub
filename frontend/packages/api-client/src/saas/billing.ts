@@ -21,6 +21,7 @@ import type {
   BillingProfile,
   BillingProfileWriteBody,
   BillingProviderInfo,
+  SaasBillingSummary,
   UUID,
 } from "@buildhub/types";
 import type { QueryParams } from "../index";
@@ -28,6 +29,18 @@ import { SAAS_BILLING_ROOT, type SaasHttp } from "./http";
 
 export function createSaasBillingApi(http: SaasHttp) {
   return {
+    /**
+     * `GET /api/v1/billing/summary/` — иҷозати `billing.view` (Phase 11.32).
+     *
+     * *** ЧАРО ИН ЯК ДАРХОСТ АСТ, НА СЕ ***
+     * Ҷамъбаст обуна + ҷамъҳо + чанд ҳисобномаи охиринро дар ЯК ҷавоб медиҳад
+     * ва ҳар рақами он дар `services_analytics.billing_summary` як маротиба
+     * таъриф шудааст. Ҷамъи `outstanding` дар мизоҷ аз рӯи саҳифаи ҷории
+     * `invoices/` ҳисоб мешуд — ва он ҳамеша НОДУРУСТ мебуд, зеро саҳифа
+     * танҳо як порчаи таърих аст.
+     */
+    summary: () => http.get<SaasBillingSummary>(`${SAAS_BILLING_ROOT}summary/`),
+
     /** `GET /api/v1/billing/profile/` — иҷозати `billing.view`. */
     profile: () => http.get<BillingProfile>(`${SAAS_BILLING_ROOT}profile/`),
 

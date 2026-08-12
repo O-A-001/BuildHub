@@ -62,6 +62,14 @@ export type {
 export type { PlatformAuditEvent, PlatformAuditFilters } from "./audit";
 
 export type {
+  PlatformLoginBody,
+  PlatformMe,
+  PlatformMembershipInfo,
+  PlatformRefreshResult,
+  PlatformSession,
+} from "./session";
+
+export type {
   SupportSession,
   SupportSessionCreateBody,
   SupportSessionEndBody,

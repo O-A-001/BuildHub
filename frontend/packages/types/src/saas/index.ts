@@ -89,18 +89,27 @@ export type {
   BillingProviderCode,
   BillingProviderInfo,
   PlanChangeDirection,
+  SaasBillingBucket,
+  SaasBillingSubscriptionInfo,
+  SaasBillingSummary,
+  SaasBillingSummaryInvoice,
+  SaasBillingTotals,
   SaasCancelBody,
   SaasOverLimit,
   SaasPlanChangeBody,
   SaasPlanChangePreview,
   SaasUsage,
+  SaasUsageHistory,
   SaasUsageMetric,
+  SaasUsagePoint,
+  SaasUsageWindow,
 } from "./billing";
 export {
   BILLING_INVOICE_STATUSES,
   BILLING_PAYMENT_STATUSES,
   BILLING_PROVIDERS,
   PLAN_CHANGE_DIRECTIONS,
+  SAAS_USAGE_WINDOWS,
 } from "./billing";
 
 export type {

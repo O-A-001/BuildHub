@@ -1,4 +1,12 @@
-// Истифодаи ҳудудҳо (Phase 11.10) — `GET /api/v1/usage/`.
+// Истифодаи ҳудудҳо — `GET /api/v1/usage/` (11.10) ва `GET /api/v1/usage/history/`
+// (11.32).
+//
+// *** ДУ ҶАВОБ, ДУ МАЪНО — ва ҳеҷ гоҳ омехта намешаванд ***
+// `overview` рақами ЛАҲЗАВист (resolver аз ҷадвалҳои зинда мехонад);
+// `history` рақами ТАЪРИХист (`UsageSnapshot`-и шабона). Онҳо метавонанд як
+// рӯз фарқ кунанд ва маҳз барои ҳамин ҷавоби `history` майдони ОШКОРИ
+// `source` дорад. Ҳисоби «нуқтаи охирини таърих = ҳозира» дар мизоҷ ду
+// рақами гуногунро ҳамчун хатои система менамуд.
 //
 // *** ЧАРО РОҲ `usage/` АСТ, НА `subscriptions/usage/` ***
 // `apps/subscriptions/urls.py` онро маҳз ҳамчун `path("usage/", UsageView…)`
@@ -17,8 +25,8 @@
 // вуҷуд надошт. Он функсияи таркибӣ (`composeUsage`) НЕСТ карда шуд —
 // нигоҳ доштани ҳарду роҳ ду манбаи ҳақиқат месохт.
 
-import type { SaasUsage } from "@buildhub/types";
-import { SAAS_USAGE_ROOT, type SaasHttp } from "./http";
+import type { LimitCodeLike, SaasUsage, SaasUsageHistory, SaasUsageWindow } from "@buildhub/types";
+import { SAAS_USAGE_HISTORY_ROOT, SAAS_USAGE_ROOT, type SaasHttp } from "./http";
 
 export function createSaasUsageApi(http: SaasHttp) {
   return {
@@ -30,6 +38,25 @@ export function createSaasUsageApi(http: SaasHttp) {
      * ҳолат `percent` низ `null` мешавад.
      */
     overview: () => http.get<SaasUsage>(SAAS_USAGE_ROOT),
+
+    /**
+     * `GET /api/v1/usage/history/?metric=&window=` — иҷозати `usage.view`.
+     *
+     * *** ЧАРО ҲАРДУ ПАРАМЕТР ИХТИЁРӢ МЕМОНАНД ***
+     * Backend пешфарзи худро дорад (`metric=users`, `window=30d`) ва график
+     * бе параметр бояд чизи маънодор нишон диҳад. Такрори пешфарз дар мизоҷ
+     * ду манбаи ҳақиқат месохт: тағйири пешфарзи сервер он гоҳ хомӯшона
+     * бемаъно мешуд.
+     *
+     * Калиди ношинос ХОМӮШ намемонад: сервер `usage_metric_unknown` /
+     * `usage_window_invalid` (ҳарду 422) бо рӯйхати пурраи қиматҳо дар
+     * `details` бармегардонад.
+     */
+    history: (params: { metric?: LimitCodeLike; window?: SaasUsageWindow } = {}) =>
+      http.get<SaasUsageHistory>(SAAS_USAGE_HISTORY_ROOT, {
+        metric: params.metric,
+        window: params.window,
+      }),
   };
 }
 

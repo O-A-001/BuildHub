@@ -36,10 +36,13 @@ export function createSaasApi(http: SaasHttp) {
     /** `/subscriptions/current/` ва `/subscriptions/entitlements/`. */
     subscription: createSaasSubscriptionApi(http),
 
-    /** `GET /usage/` — метрикаҳо бо ҳудуд ва фоизи СЕРВЕР (Phase 11.10). */
+    /**
+     * `GET /usage/` — метрикаҳои ЛАҲЗАВӢ бо ҳудуд ва фоизи СЕРВЕР (11.10);
+     * `GET /usage/history/` — қатори ТАЪРИХӢ аз `UsageSnapshot` (11.32).
+     */
     usage: createSaasUsageApi(http),
 
-    /** `/billing/…` — профил, ҳисобнома, пардохт, provider-ҳо. */
+    /** `/billing/…` — ҷамъбаст, профил, ҳисобнома, пардохт, provider-ҳо. */
     billing: createSaasBillingApi(http),
 
     /** `/companies/current/` — профили ширкат (захираи кӯҳна, ниг. `./company.ts`). */
@@ -65,6 +68,7 @@ export {
   SAAS_ROOT,
   SAAS_SIGNUP_ROOT,
   SAAS_SUBSCRIPTIONS_ROOT,
+  SAAS_USAGE_HISTORY_ROOT,
   SAAS_USAGE_ROOT,
 } from "./http";
 export {

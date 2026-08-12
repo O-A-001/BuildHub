@@ -4,7 +4,7 @@
 // мебинад. `ApiClient` дар constructor adapter-и сабук месозад (arrow-ҳо
 // `this`-ро нигоҳ медоранд) ва онро ба `createPlatformApi` медиҳад.
 
-import type { Paginated } from "@buildhub/types";
+import type { Paginated, PlatformRefreshResult } from "@buildhub/types";
 import type { QueryParams } from "../index";
 
 /**
@@ -14,7 +14,7 @@ import type { QueryParams } from "../index";
  * Дар ин домен `patch`, `put` ва `withVersion` УМУМАН нестанд:
  *
  * * ҳеҷ view-и `apps/platform_admin/urls.py` метод-и `PATCH`/`PUT` надорад —
- *   ҳашт роҳ ҳамагӣ `GET`, `POST` ва як `DELETE` доранд;
+ *   ҳамаи роҳҳо ҳамагӣ `GET`, `POST` ва як `DELETE` доранд;
  * * ҳеҷ модели домен `row_version` надорад (`PlatformMembership`,
  *   `SupportSession` ва `CompanySuspension` аз `UUIDModel + TimeStampedModel`
  *   мерос мегиранд), бинобар ин `expected_version` дар ҳеҷ бадан лозим нест.
@@ -33,6 +33,27 @@ export interface PlatformHttp {
   post<T>(path: string, body?: unknown): Promise<T>;
   /** `DELETE` бо бадани ихтиёрӣ (сабаби бекоркунӣ). */
   del(path: string, body?: unknown): Promise<void>;
+  /**
+   * `POST`-и сарҳади ОММАВӢ — БЕ `Authorization` ва БЕ refresh-и худкор.
+   *
+   * ЯГОНА истеъмолкунанда `auth/login/` аст
+   * (`authentication_classes = []`). Бе роҳи ҷудо дархости вуруд аз `raw()`-и
+   * умумӣ мегузашт ва он дар 401 занҷири refresh-ро оғоз мекард: вуруди
+   * НОКОМ ба консол сессияи КОРМАНДИИ ҳамон браузерро вайрон мекард — маҳз
+   * ҳамон бархӯрде, ки ин мавҷ мебандад.
+   */
+  postPublic<T>(path: string, body: unknown): Promise<T>;
+  /**
+   * Гардиши сессия аз cookie-и `bh_platform_refresh`.
+   *
+   * *** ЧАРО ИН МЕТОДИ ҶУДО, НА `postPublic("auth/refresh/")` ***
+   * Refresh-и платформа ду чизи иловагӣ мехоҳад, ки `postPublic` онҳоро
+   * НАМЕдиҳад: сарлавҳаи `X-CSRF-Token` (double-submit; сервер бе он 403
+   * медиҳад) ва ҳамон роҳи `refreshPath`-и `ApiClient`, ки 401-и ХУДКОР низ
+   * онро истифода мебарад. Ду имплементатсия ду роҳро месохт — ва як рӯз
+   * яктояш ба `/auth/refresh/`-и кормандӣ бармегашт.
+   */
+  refreshSession(): Promise<PlatformRefreshResult>;
 }
 
 /**
@@ -43,8 +64,9 @@ export interface PlatformHttp {
  *
  *     path("platform/", include("apps.platform_admin.urls"))
  *
- * ва ҳамаи ҳашт роҳ дар дохили он мезиянд. Ин фарқи муҳим аз домени `saas`
- * аст, ки чор префикси пароканда дорад ва решаи ХОЛӢ гирифт.
+ * ва ҳамаи роҳҳо — ҳам домен, ҳам сарҳади `auth/` — дар дохили он мезиянд.
+ * Ин фарқи муҳим аз домени `saas` аст, ки чор префикси пароканда дорад ва
+ * решаи ХОЛӢ гирифт.
  *
  * *** ДИҚҚАТ: `/platform/` -и BACKEND ≠ `/platform/` -и FRONTEND ***
  * `basePath`-и апп-и `super-admin` низ `/platform` аст, вале он ба саҳифаҳои
@@ -54,6 +76,21 @@ export interface PlatformHttp {
  * `location /api/` префикси комилан дигар дорад.
  */
 export const PLATFORM_ROOT = "/platform/";
+
+/**
+ * `/api/v1/platform/auth/…` — сарҳади сессияи ХУДИ консол (11.W4-A).
+ *
+ * *** ЧАРО МАҲЗ ИН САТР ***
+ * Ҳамин роҳ дар backend роҳи cookie-и `bh_platform_refresh` низ ҳаст
+ * (`PLATFORM_REFRESH_COOKIE_PATH = "/api/v1/platform/auth/"`). Браузер
+ * cookie-ро ТАНҲО ба ин зерроҳ мефиристад, бинобар ин ҳар кӯчонидани роҳ
+ * дар мизоҷ ё дар сервер сессияро хомӯшона мешиканад — тести қарордод ҳарду
+ * тарафро мебандад.
+ */
+export const PLATFORM_AUTH_ROOT = `${PLATFORM_ROOT}auth/`;
+
+/** `GET /api/v1/platform/me/` — корбар, нақш ва иҷозатҳо дар ЯК ҷавоб. */
+export const PLATFORM_ME_ROOT = `${PLATFORM_ROOT}me/`;
 
 /** `GET /api/v1/platform/dashboard/` — `platform.access`. */
 export const PLATFORM_DASHBOARD_ROOT = `${PLATFORM_ROOT}dashboard/`;

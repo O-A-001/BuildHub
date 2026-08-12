@@ -9,8 +9,15 @@
 ``companies/<uuid:company_id>/`` навъи ``uuid`` дорад: ин ҳимояи дуюм аст, то
 ``companies/summary/``-и эҳтимолии оянда ҳамчун ID хонда нашавад.
 
-Ин файл ба ``apps/common/api/urls_v1.py`` ВАСЛ НАШУДААСТ — он файл соҳиби
-агенти дигар аст. Сатри лозимӣ::
+*** ``auth/`` — на танҳо роҳ, балки САРҲАДИ COOKIE (11.W4-A) ***
+
+Префикси ``auth/`` ҳамзамон роҳи cookie-и ``bh_platform_refresh`` мебошад
+(``cookies_platform.PLATFORM_REFRESH_COOKIE_PATH``). Браузер онро ТАНҲО ба
+ҳамин зерроҳ мефиристад, яъне кӯчонидани ин се роҳ ба ҷои дигар сессияи
+консолро хомӯшона мекушад. Ҳар тағйир бояд дар ҳарду файл якҷоя шавад — ва
+тести қарордоди ``api-client/src/platform`` ҳамонро талаб мекунад.
+
+Файл дар ``apps/common/api/urls_v1.py`` бо як сатр васл мешавад::
 
     path("platform/", include("apps.platform_admin.urls")),
 """
@@ -36,6 +43,12 @@ from .views_platform import (
     PlatformMemberDetailView,
     PlatformMemberListView,
 )
+from .views_platform_auth import (
+    PlatformLoginView,
+    PlatformLogoutView,
+    PlatformMeView,
+    PlatformRefreshView,
+)
 from .views_platform_billing import (
     PlatformBillingSummaryView,
     PlatformInvoiceListView,
@@ -47,6 +60,15 @@ from .views_support import SupportSessionEndView, SupportSessionListCreateView
 app_name = "platform_admin"
 
 urlpatterns = [
+    # --- сарҳади АУТЕНТИФИКАТСИЯ (11.W4-A) ---
+    # ҲАТМАН дар аввал: ``auth/`` ва ``me/`` роҳҳои собитанд ва ҳеҷ роҳи
+    # параметрдор набояд онҳоро бипӯшонад. Роҳи ``auth/`` ҳамзамон роҳи
+    # cookie-и ``bh_platform_refresh`` мебошад (ниг. ``cookies_platform``) —
+    # ҳар кӯчонидани он сарҳади сессияро мешиканад.
+    path("auth/login/", PlatformLoginView.as_view(), name="platform-auth-login"),
+    path("auth/refresh/", PlatformRefreshView.as_view(), name="platform-auth-refresh"),
+    path("auth/logout/", PlatformLogoutView.as_view(), name="platform-auth-logout"),
+    path("me/", PlatformMeView.as_view(), name="platform-me"),
     # --- роҳҳои собит ---
     path("dashboard/", PlatformDashboardView.as_view(), name="platform-dashboard"),
     path("analytics/", PlatformAnalyticsView.as_view(), name="platform-analytics"),

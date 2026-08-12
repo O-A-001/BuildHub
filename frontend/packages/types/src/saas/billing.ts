@@ -263,3 +263,108 @@ export interface SaasUsage {
   over_limit_resources: LimitCodeLike[];
   metrics: SaasUsageMetric[];
 }
+
+// =============================================================================
+// 6. Аналитикаи ширкат (Phase 11.32) — `usage/history/` ва `billing/summary/`
+// =============================================================================
+
+/**
+ * Тирезаҳои эътирофшудаи график — калидҳои `services_analytics.USAGE_WINDOWS`.
+ *
+ * Реестр дар КОД аст (ҳам дар Python, ҳам ин ҷо): тирезаи нав тағйири код ва
+ * review мехоҳад. Сатри озод дар дархост `usage_window_invalid` (422)
+ * мегирад, бинобар ин тип бояд ҳамон се қиматро эълон кунад — вагарна мизоҷ
+ * дархости 422-и кафолатнок месохт.
+ */
+export const SAAS_USAGE_WINDOWS = ["30d", "90d", "12m"] as const;
+
+export type SaasUsageWindow = (typeof SAAS_USAGE_WINDOWS)[number];
+
+/** Як нуқтаи қатор — `SaasUsagePointSerializer`. `date` сана аст, на вақт. */
+export interface SaasUsagePoint {
+  date: ISODate;
+  value: number;
+}
+
+/**
+ * `GET /api/v1/usage/history/` — `SaasUsageHistorySerializer`.
+ *
+ * *** ЧАРО `source` ДАР ТИП ҲАСТ, НА ДАР ШАРҲ ***
+ * Рақамҳо аз `UsageSnapshot`-и ШАБОНА меоянд ва бо рақами ЛАҲЗАВИИ
+ * `GET /usage/` метавонанд як рӯз фарқ кунанд. UI бояд ин фарқро нишон
+ * диҳад, вагарна корбар ду рақами гуногунро ҳамчун хатои система мехонад.
+ *
+ * `limit === null` = БЕМАҲДУДИЯТ (ҳамон қоидаи `SaasUsageMetric`), на сифр.
+ *
+ * Нуқтаи набуда ИХТИРОЪ намешавад: агар задачаи шабона як рӯз надавида
+ * бошад, он рӯз дар `points` НЕСТ — график набояд холигиро пур кунад.
+ */
+export interface SaasUsageHistory {
+  metric: LimitCodeLike;
+  unit: LimitUnit;
+  window: SaasUsageWindow;
+  points: SaasUsagePoint[];
+  limit: number | null;
+  /** Ҳоло ҳамеша `"usage_snapshot"` — вале сатр, на literal: манбаи нав
+   *  набояд типро бишканад. */
+  source: string;
+}
+
+/** Ҳолати обуна дар ҷамъбаст — `SaasBillingSubscriptionSerializer`. */
+export interface SaasBillingSubscriptionInfo {
+  plan_code: PlanCodeLike;
+  plan_name: string;
+  status: string;
+  is_active: boolean;
+  current_period_end: ISODateTime | null;
+  cancel_at_period_end: boolean;
+  trial_ends_at: ISODateTime | null;
+}
+
+/** Се ҷамъи ҶУДО — `SaasBillingTotalsSerializer`. */
+export interface SaasBillingTotals {
+  invoiced: DecimalString;
+  paid: DecimalString;
+  outstanding: DecimalString;
+}
+
+/** Сатил (шумора + маблағ) — `SaasBillingBucketSerializer`. */
+export interface SaasBillingBucket {
+  count: number;
+  amount: DecimalString;
+}
+
+/**
+ * Сатри КӮТОҲи ҳисобнома дар ҷамъбаст — `SaasBillingInvoiceRowSerializer`.
+ *
+ * Ин `BillingInvoice` НЕСТ: ҷамъбаст танҳо чанд ҳисобномаи охиринро медиҳад
+ * (`RECENT_INVOICE_LIMIT`) ва майдонҳои камтар дорад. Истифодаи як типи
+ * муштарак маънои `undefined`-и хомӯшона дар нисфи майдонҳо мебуд.
+ */
+export interface SaasBillingSummaryInvoice {
+  id: UUID;
+  number: string;
+  plan_code: PlanCodeLike;
+  period_start: ISODateTime;
+  period_end: ISODateTime;
+  total: DecimalString;
+  amount_paid: DecimalString;
+  amount_due: DecimalString;
+  currency: string;
+  status: BillingInvoiceStatus;
+  issued_at: ISODateTime | null;
+  due_date: ISODate | null;
+  paid_at: ISODateTime | null;
+}
+
+/** `GET /api/v1/billing/summary/` — `SaasBillingSummarySerializer`. */
+export interface SaasBillingSummary {
+  currency: string;
+  subscription: SaasBillingSubscriptionInfo;
+  totals: SaasBillingTotals;
+  open_invoices: SaasBillingBucket;
+  overdue_invoices: SaasBillingBucket;
+  last_payment_at: ISODateTime | null;
+  invoices: SaasBillingSummaryInvoice[];
+  generated_at: ISODateTime;
+}
