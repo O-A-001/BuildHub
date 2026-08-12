@@ -27,6 +27,8 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_equipment
 from .models_equipment import (
@@ -78,7 +80,8 @@ _CRUD_PERMISSIONS: dict[str, str] = {
 class _EquipmentCrudViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """CRUD-и умумӣ: tenant-scope, version-lock, audit, soft-delete."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EQUIPMENT
     required_permissions = _CRUD_PERMISSIONS
     # PUT нест — қарордоди лоиҳа PATCH-и қисмист.
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -103,7 +106,8 @@ class _ReadOnlyViewSet(
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EQUIPMENT
     # «default» ин ҷо ҚАСДАН view аст, на deny-all: viewset сирф хониш аст
     # (http_method_names танҳо GET) ва deny-all методи нораворо ба 403
     # мебурд, дар ҳоле ки ҷавоби дуруст 405 аст — «чунин амал вуҷуд надорад»
@@ -276,7 +280,8 @@ class EquipmentUsageLogViewSet(
 
     queryset = EquipmentUsageLog.objects.select_related("equipment", "project", "task").all()
     serializer_class = EquipmentUsageLogSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EQUIPMENT
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
@@ -339,7 +344,8 @@ class EquipmentMaintenanceRecordViewSet(
 ):
     queryset = EquipmentMaintenanceRecord.objects.select_related("equipment", "plan").all()
     serializer_class = EquipmentMaintenanceRecordSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EQUIPMENT
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
@@ -446,7 +452,8 @@ class EquipmentDowntimeViewSet(
 ):
     queryset = EquipmentDowntime.objects.select_related("equipment", "maintenance").all()
     serializer_class = EquipmentDowntimeSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EQUIPMENT
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,

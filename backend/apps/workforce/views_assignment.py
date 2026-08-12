@@ -39,6 +39,8 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_assignment
 from .models_assignment import AssignmentStatus, TeamAssignment, WorkerAssignment
@@ -63,7 +65,8 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
     serializer_class = WorkerAssignmentSerializer
     detail_serializer_class = WorkerAssignmentSerializer
     audit_entity = services_assignment.WORKER_ASSIGNMENT_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "worker", "project", "building", "task", "trade", "supervisor"]
     search_fields: list[str] = []
@@ -212,7 +215,8 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
     serializer_class = TeamAssignmentSerializer
     detail_serializer_class = TeamAssignmentSerializer
     audit_entity = services_assignment.TEAM_ASSIGNMENT_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "team", "project", "building", "task"]
     search_fields: list[str] = []
@@ -347,7 +351,8 @@ class ProjectRosterView(APIView):
     гумроҳкунанда.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = VIEW_PERMISSION
 
     @extend_schema(tags=["workforce-assignments"], responses={200: WorkerAssignmentSerializer})

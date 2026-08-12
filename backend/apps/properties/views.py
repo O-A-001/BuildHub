@@ -21,6 +21,8 @@ from apps.permissions.services import authz
 from apps.projects import public_services as project_public_services
 from apps.projects.models import Project
 from apps.public_site import services as public_site_services
+from apps.subscriptions import services_entitlements as entitlements
+from apps.subscriptions.limit_registry import Limit
 
 from . import (
     analytics,
@@ -664,7 +666,16 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
         )
 
     def perform_create(self, serializer):
-        super().perform_create(serializer)
+        """Ҳадди ``units`` — банди ҷой дар ҳамон транзаксияи сохтан.
+
+        Ҳамон далели ``ProjectViewSet.perform_create``: қулфи обуна ва
+        ``INSERT`` бояд як транзаксия бошанд, вагарна ду дархости ҳамзамон
+        ҳарду мегузаранд. Broadcast БЕРУН аз транзаксия мемонад — ҳодисаи
+        WS набояд ба навиштан таъсир кунад.
+        """
+        with transaction.atomic():
+            entitlements.consume_slot(self.request.company, Limit.UNITS)
+            super().perform_create(serializer)
         self._broadcast("unit.created", serializer.instance)
 
     @extend_schema(tags=["units"], request=ArchiveSerializer, responses=UnitSerializer)

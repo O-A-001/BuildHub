@@ -26,6 +26,8 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_daily as services
 from .models_daily import DailyReportAttachment, DailySiteReport
@@ -60,7 +62,8 @@ class DailySiteReportViewSet(
 
     queryset = DailySiteReport.objects.select_related("project", "author", "supervisor").all()
     serializer_class = DailySiteReportSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,

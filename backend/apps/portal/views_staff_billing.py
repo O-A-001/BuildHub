@@ -38,6 +38,8 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_contract, services_installment, services_payment
 from .models_contract import (
@@ -130,7 +132,8 @@ class CustomerContractViewSet(
     serializer_class = CustomerContractSerializer
     detail_serializer_class = CustomerContractSerializer
     audit_entity = services_contract.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "contract_type", "customer", "property"]
     search_fields = ["contract_number", "external_number"]
@@ -293,7 +296,8 @@ class CustomerDocumentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
     serializer_class = CustomerDocumentSerializer
     detail_serializer_class = CustomerDocumentSerializer
     audit_entity = services_contract.DOCUMENT_ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["document_type", "visibility", "customer", "contract"]
     search_fields = ["title"]
@@ -376,7 +380,8 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = InstallmentPlanSerializer
     detail_serializer_class = InstallmentPlanSerializer
     audit_entity = services_installment.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["status", "customer", "property", "frequency"]
     search_fields = ["plan_number"]
@@ -606,7 +611,8 @@ class CustomerPaymentViewSet(
     serializer_class = CustomerPaymentSerializer
     detail_serializer_class = CustomerPaymentSerializer
     audit_entity = services_payment.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["status", "method", "customer", "plan", "property"]
     #: ``reference`` дар ҷустуҷӯ ҚАСДАН НЕСТ: вагарна ҳар корманд метавонист
@@ -782,7 +788,8 @@ class PaymentProofViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
     serializer_class = PaymentProofSerializer
     detail_serializer_class = PaymentProofSerializer
     audit_entity = services_payment.PROOF_ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "head", "options"]
     filterset_fields = ["status", "customer"]
     ordering_fields = ["created_at", "paid_at_claimed"]

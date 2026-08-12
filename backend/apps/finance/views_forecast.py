@@ -49,6 +49,8 @@ from rest_framework.views import APIView
 
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_forecast
 from .models_forecast import ProjectForecastSnapshot
@@ -75,7 +77,8 @@ _PERMISSION_DENY_ALL = "finance.__unmapped_action__"
 class _ProjectScopedView(APIView):
     """Асоси се endpoint: ҳалли лоиҳа дар доираи tenant + иҷозат аз рӯи метод."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     #: ``method -> permission code``; ҳар методи эълоннашуда баста мемонад.
     method_permissions: ClassVar[dict[str, str]] = {"GET": VIEW_PERMISSION}
 

@@ -34,6 +34,21 @@ race-safe будан аст: ду дархости ҳамзамон навбат
 маъмул вуҷуд надорад (``provision_company`` онро ҳамеша месозад), вале
 маълумоти мерос ва тестҳо чунин ҳолат месозанд ва он набояд ба дастрасии
 КУШОДА табдил ёбад.
+
+*** МАНБАИ ENTITLEMENT МУАЙЯН НАШУДА (``has_entitlement_source``) ***
+
+Аз ин ҷудо як ҳолати СЕВВУМ ҳаст, ки на «ҳа» аст, на «не»: обуна ҲАСТ, вале
+ҳеҷ манбаи entitlement надорад — ``plan`` холӣ ва override ҳам холӣ.
+``provision_company`` маҳз чунин обуна месозад (``plan_code="trial"``,
+``plan=None``), зеро каталоги план seed-и ҶУДОГОНА аст ва метавонад тамоман
+иҷро нашуда бошад. Барои чунин ширкат ``merged_entitlements()`` луғати холӣ
+аст ва fail-closed маънои «ҳеҷ модул кор намекунад»-ро медод.
+
+``has_entitlement_source`` маҳз ҳамин ҳолатро НОМ мегузорад. Онро ТАНҲО
+дарвозаи DRF (``permissions_saas.RequiresFeature``) истифода мебарад ва маҳз
+он ҷо fail-OPEN мешавад — ниг. шарҳи он модул. ``has_feature`` ва
+``require_feature`` бетағйир fail-closed мемонанд, то снапшоти UI ва ҳисоби
+платформа ҳеҷ гоҳ имконияти нахаридаро «ҳаст» нагӯянд.
 """
 
 from __future__ import annotations
@@ -52,9 +67,11 @@ __all__ = [
     "can_consume",
     "consume_slot",
     "entitlement_snapshot",
+    "gate_feature",
     "get_limit",
     "get_subscription",
     "get_usage",
+    "has_entitlement_source",
     "has_feature",
     "require_capacity",
     "require_feature",
@@ -75,6 +92,22 @@ def get_subscription(company) -> Subscription | None:
     if company is None:
         return None
     return Subscription.objects.select_related("plan").filter(company=company).first()
+
+
+def has_entitlement_source(company) -> bool:
+    """Оё барои ин ширкат МАНБАИ entitlement умуман муайян шудааст.
+
+    ``True`` — обуна ҳаст ва ё ба план баста аст, ё override-и худро дорад,
+    яъне саволи «оё ин имконият харида шудааст?» ҷавоби МАЪНОДОР дорад.
+
+    ``False`` — ё обуна нест, ё обуна ҳаст, вале ``plan`` холӣ ва override
+    холӣ (ниг. docstring-и модул). Ин ҳолати «нархнома ҳанӯз ба ин ширкат
+    расонида нашудааст» аст, на ҳолати «ин имконият фурӯхта нашудааст».
+    """
+    subscription = get_subscription(company)
+    if subscription is None:
+        return False
+    return bool(subscription.plan_id) or bool(subscription.entitlements)
 
 
 def require_subscription(company) -> Subscription:
@@ -109,6 +142,35 @@ def has_feature(company, feature: str) -> bool:
     if subscription is None or not subscription.is_active:
         return False
     return subscription.has_feature(feature)
+
+
+def gate_feature(company, feature: str) -> None:
+    """Дарвозаи қабати DRF — ҳамон қоида, вале дар ЯК дархости база.
+
+    *** ЧАРО ФУНКСИЯИ ҶУДО, НА ``has_entitlement_source`` + ``require_feature`` ***
+
+    Ин дарвоза дар ҲАР дархости ҳар модул иҷро мешавад. Ду даъвати алоҳида ду
+    маротиба ``get_subscription``-ро мезаданд, яъне ҳар endpoint-и системаро
+    ду дархости иловагӣ гаронтар мекарданд ва буҷети дархости рӯйхатҳо
+    (``django_assert_max_num_queries``) вайрон мешуд. Ин ҷо обуна ЯК бор
+    гирифта мешавад ва ҳар се савол аз ҳамон объект ҷавоб мегиранд.
+
+    Рафтор бо ``has_entitlement_source`` + ``require_feature`` МАЙДА ба МАЙДА
+    як хел аст — тест ҳамин баробариро талаб мекунад.
+    """
+    subscription = get_subscription(company)
+    if subscription is None or not (subscription.plan_id or subscription.entitlements):
+        # Манбаи entitlement муайян нашудааст → fail-OPEN (ниг. `permissions_saas`).
+        return
+    if subscription.is_active and subscription.has_feature(feature):
+        return
+    raise err.FeatureNotAvailable(
+        details={
+            "feature": feature,
+            "plan_code": subscription.plan_code,
+            "upgrade_required": True,
+        }
+    )
 
 
 def require_feature(company, feature: str) -> None:

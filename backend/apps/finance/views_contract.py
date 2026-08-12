@@ -40,6 +40,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_commitment, services_contract
 from .models_contract import (
@@ -98,7 +100,8 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = ProjectContractSerializer
     detail_serializer_class = ProjectContractSerializer
     audit_entity = services_contract.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "project", "contract_type", "counterparty_supplier", "currency"]
     search_fields = ["number", "contract_number", "title", "counterparty_name"]
@@ -315,7 +318,8 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
     serializer_class = ProjectContractLineSerializer
     detail_serializer_class = ProjectContractLineSerializer
     audit_entity = services_contract.LINE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CONTRACT_CRUD_PERMISSIONS
     filterset_fields = ["contract", "cost_code", "wbs_node"]
@@ -404,7 +408,8 @@ class ContractRevisionViewSet(
     serializer_class = ContractRevisionSerializer
     detail_serializer_class = ContractRevisionSerializer
     audit_entity = services_contract.REVISION_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "head", "options"]
     required_permissions = {
         "list": VIEW_PERMISSION,
@@ -453,7 +458,8 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
     serializer_class = ContractMilestoneSerializer
     detail_serializer_class = ContractMilestoneSerializer
     audit_entity = services_contract.MILESTONE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CONTRACT_CRUD_PERMISSIONS
     filterset_fields = ["contract", "status"]
@@ -534,7 +540,8 @@ class CommitmentViewSet(
     serializer_class = CommitmentSerializer
     detail_serializer_class = CommitmentSerializer
     audit_entity = services_commitment.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "head", "options"]
     required_permissions = {
         "list": VIEW_PERMISSION,

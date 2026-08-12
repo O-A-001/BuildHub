@@ -31,12 +31,42 @@ DRF ҳамаи синфҳои рӯйхатро бо `AND` месанҷад, би
 касе ки онро менависад ва feature-ро эълон намекунад, хатои имло кардааст,
 на дарвозаро фаромӯш. Барои ҳамин ҳолат тест ҳаст.
 
-*** ДАР ИН МАВҶ ВАСЛ КАРДА НАМЕШАВАД ***
+*** ВАСЛ ШУД (W5) ***
 
-Ба view-ҳои модулҳои мавҷуда (finance, executive, …) ин синф ҲОЛО илова
-намешавад: гузоштани дарвоза дар ҳамон мавҷе, ки план ҳанӯз seed нашудааст,
-тамоми API-и муштариёни мавҷударо мебаст. Васл кардан — мавҷи оянда, пас аз
-seed-и планҳо ва миграцияи муштариён.
+Дарвоза акнун ба view-ҳои РЕШАГИИ ҳамаи модулҳои домен васл шудааст:
+``crm``/``reservations``, ``construction``, ``procurement``, ``warehouse``,
+``equipment``, ``finance``, ``workforce``, ``executive``, сарҳади КОРМАНДи
+портал (``/api/v1/customers/**`` → ``customer_portal``) ва сарҳади ИДОРАИ
+вебсайт (``/api/v1/public-site/**`` → ``public_website``).
+
+Се сарҳад ҚАСДАН берун монданд:
+
+* ``/api/public/v1/**`` — муштарии ниҳоӣ ҳеҷ план надорад ва набояд дошта
+  бошад; вебсайти оммавӣ бо ``public_website`` дар сатҳи ИДОРА идора мешавад,
+  на дар сатҳи хонандаи анонимӣ;
+* ``/api/v1/portal/**`` — худи МУШТАРӢ. Ӯ ҳеҷ гоҳ обунаро нахаридааст ва
+  паст кардани плани ширкат набояд ӯро аз ҳисоб, шартнома ва графики
+  пардохти ХУДАШ ҷудо кунад. Ин қарори маҳсулот аст, на камбудӣ;
+* ҳастаи маҳсул (auth, accounts, memberships, companies, permissions, audit,
+  files, notifications, subscriptions, platform_admin, projects, properties)
+  — дар ҲАМАИ планҳо кушода.
+
+*** FAIL-OPEN ВАҚТЕ ПЛАН ТАМОМАН МУАЙЯН НАШУДААСТ ***
+
+``provision_company`` обунаи ``plan_code="trial"`` бо ``plan=None`` месозад:
+каталоги план seed-и ҶУДОГОНА аст (``seed_plans``) ва метавонад иҷро нашуда
+бошад. Барои чунин ширкат ``merged_entitlements()`` луғати ХОЛӢ аст.
+
+Агар дарвоза ин ҳолатро fail-closed мехонд, ҳар ширкати мавҷуда (ва ҳар
+тести домен) фардо 403 мегирифт — яъне васл кардани дарвоза худаш ба
+хомӯшкунии маҳсул табдил меёфт. Аз ин рӯ ин ҷо ва ТАНҲО ин ҷо fail-OPEN аст:
+
+    манбаи entitlement нест (``plan`` холӣ + override холӣ) → дарвоза мегузарад
+
+Ин истисно ба «плани starter finance надорад» ДАХЛ НАДОРАД: он ҷо план ҲАСТ
+ва ``has_feature`` ошкоро ``False`` медиҳад → 403. Истисно танҳо ҳолати
+«нархнома ба ин ширкат ҳанӯз расонида нашудааст»-ро мепӯшонад ва дар
+``services_entitlements.has_entitlement_source`` ном гирифтааст.
 """
 
 from __future__ import annotations
@@ -87,7 +117,11 @@ class RequiresFeature(BasePermission):
             # ``company_required``-ро медиҳад. Ин ҷо fail-closed мемонем, то
             # рӯйхати нодурусти permission ба дарвозаи КУШОДА табдил наёбад.
             raise err.CompanyRequired()
-        entitlements.require_feature(company, feature)
+        # ЯК даъват = ЯК дархости база. Дарвоза дар ҳар дархости ҳар модул
+        # кор мекунад, бинобар ин нархи он қасдан ба як ``SELECT`` маҳдуд аст
+        # (ниг. ``services_entitlements.gate_feature``). Ҳамон ҷо ҳам қарори
+        # fail-open-и «план муайян нашудааст» ҷойгир аст.
+        entitlements.gate_feature(company, feature)
         return True
 
 
@@ -112,7 +146,10 @@ def require_feature_gate(feature: str) -> Callable:
             company = getattr(request, "company", None) if request is not None else None
             if company is None:
                 raise err.CompanyRequired()
-            entitlements.require_feature(company, feature)
+            # Ҳамон дарвоза, ки ``RequiresFeature`` дорад: ду дарвозаи як
+            # қабат бояд як хел рафтор кунанд, вагарна ҳамон endpoint вобаста
+            # ба тарзи навиштанаш ду ҷавоби гуногун медод.
+            entitlements.gate_feature(company, feature)
             return func(*args, **kwargs)
 
         return wrapper

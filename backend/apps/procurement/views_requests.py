@@ -29,6 +29,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_requests
 from .models_requests import (
@@ -89,7 +91,8 @@ _MANAGE_CRUD_PERMISSIONS: dict[str, str] = {
 class _ProcurementChildViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """CRUD-и умумӣ: tenant-scope, version, audit, soft-delete (услуби W2)."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def check_destroy_allowed(self, instance) -> None:
@@ -127,7 +130,8 @@ class PurchaseRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = PurchaseRequestSerializer
     detail_serializer_class = PurchaseRequestSerializer
     audit_entity = services_requests.PR_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "project", "priority"]
     search_fields = ["number"]
@@ -346,7 +350,8 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
     serializer_class = RFQSerializer
     detail_serializer_class = RFQSerializer
     audit_entity = services_requests.RFQ_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["status"]
     search_fields = ["number"]
@@ -488,7 +493,8 @@ class SupplierQuotationViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
     serializer_class = SupplierQuotationSerializer
     detail_serializer_class = SupplierQuotationSerializer
     audit_entity = services_requests.QUOTATION_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["rfq", "supplier", "status"]
     search_fields = ["quotation_number"]

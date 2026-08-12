@@ -41,6 +41,8 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 from apps.permissions.services import authz
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_kpi
 from .kpi_registry import KPI_REGISTRY
@@ -115,7 +117,8 @@ class ExecutiveKPIViewSet(viewsets.ViewSet):
     ``ExecutiveKPISerializer``).
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     lookup_field = "code"
     #: Коди KPI нуқта дорад (``sales.win_rate``) — ``[^/.]+``-и пешфарзи DRF
     #: онро дар нимаи роҳ мебурид.
@@ -204,7 +207,8 @@ class ExecutiveTargetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = KPITargetSerializer
     detail_serializer_class = KPITargetSerializer
     audit_entity = "executive_kpi_target"
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
     filterset_fields = ["kpi_code", "project"]
     ordering_fields = ["kpi_code", "effective_from", "created_at"]
@@ -267,7 +271,8 @@ class ExecutivePreferenceView(APIView):
     рад кун»).
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
 
     #: Метод -> коди иҷозат. ``HEAD`` ба ``GET`` баробар аст (доми Phase 2).
     _METHOD_PERMISSIONS: ClassVar[dict[str, str]] = {
@@ -341,7 +346,8 @@ class ExecutiveSavedViewViewSet(AuditContextMixin, InventoryViewSetMixin, viewse
     serializer_class = ExecutiveSavedViewSerializer
     detail_serializer_class = ExecutiveSavedViewSerializer
     audit_entity = "executive_saved_view"
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
     filterset_fields = ["scope"]
     search_fields = ["name", "slug"]

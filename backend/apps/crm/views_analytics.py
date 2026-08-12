@@ -28,6 +28,8 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import analytics_crm as analytics
 from .models import DealStage, LeadSource, SalesTeam
@@ -48,7 +50,8 @@ from .services_dictionaries import dictionary_queryset
 class _BaseCRMAnalyticsView(APIView):
     """Асоси ҳамаи endpoint-ҳои analytics: иҷозат, throttle, филтрҳо."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope = ThrottleScope.CRM_READ
     #: Функсияи ҳисоб аз ``analytics_crm`` — зерсинф ҳатман эълон мекунад.

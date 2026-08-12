@@ -1206,7 +1206,9 @@ def test_api_list_query_count_is_bounded(make_company, auth_client, django_asser
     for index in range(8):
         _source(company, f"src-{index}", sort_order=index)
     client = auth_client(owner, company)
-    with django_assert_max_num_queries(12):
+    # +1 нисбат ба буҷети пешин: дарвозаи entitlement (W5) як ``SELECT``-и
+    # СОБИТи обуна илова мекунад — аз шумораи сатрҳо вобаста нест.
+    with django_assert_max_num_queries(13):
         resp = client.get(SOURCES_URL)
     assert resp.status_code == 200, resp.json()
     assert resp.json()["count"] == 8

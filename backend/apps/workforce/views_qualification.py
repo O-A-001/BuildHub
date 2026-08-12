@@ -29,6 +29,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_qualification
 from .models_qualification import (
@@ -73,7 +75,8 @@ _CRUD_PERMISSIONS: dict[str, str] = {
 class _QualificationCrudViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """CRUD-и умумии 8.2: tenant-scope, version-lock, audit, soft-delete."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permissions = _CRUD_PERMISSIONS
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 

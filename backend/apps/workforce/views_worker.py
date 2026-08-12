@@ -32,6 +32,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_worker
 from .models_worker import WorkerAddress, WorkerEmergencyContact, WorkerProfile
@@ -76,7 +78,8 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
     serializer_class = WorkerSerializer
     detail_serializer_class = WorkerSerializer
     audit_entity = "worker"
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "employment_type", "primary_branch"]
     # ДИҚҚАТ: personal_phone/personal_email ҚАСДАН дар search нестанд — ҷустуҷӯ
@@ -250,7 +253,8 @@ class _WorkerPiiChildViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     ``__str__``-и моделҳо).
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = {
         "list": SENSITIVE_PERMISSION,

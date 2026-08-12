@@ -31,6 +31,8 @@ from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
 from apps.common.versioning import parse_expected_version
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_activities, services_notes
 from .filters_activities import ActivityFilter, NoteFilter
@@ -135,7 +137,8 @@ class CRMActivityViewSet(
     queryset = CRMActivity.objects.select_related(
         "activity_type", "contact", "assigned_to", "lead", "opportunity"
     ).all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = ACTIVITY_THROTTLE_SCOPES
     required_permissions = {
@@ -368,7 +371,8 @@ class CRMNoteViewSet(
 
     audit_entity = services_notes.NOTE_ENTITY
     queryset = CRMNote.objects.select_related("contact", "created_by").all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = NOTE_THROTTLE_SCOPES
     required_permissions = {

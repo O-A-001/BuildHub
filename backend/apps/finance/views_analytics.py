@@ -28,6 +28,8 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_analytics as analytics
 from .models_foundation import CostCode
@@ -213,7 +215,8 @@ class FinanceAlertsSerializer(_EnvelopeSerializer):
 class _BaseFinanceAnalyticsView(APIView):
     """Асоси ҳамаи endpoint-ҳо: иҷозати ягона + ҳалли филтрҳо + даъвати ҳисоб."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permission = analytics.VIEW_PERMISSION
     #: Функсияи ҳисоб аз ``services_analytics`` — зерсинф ҳатман эълон мекунад.
     compute: ClassVar[Any] = None

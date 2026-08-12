@@ -22,6 +22,8 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_receiving
 from .models_receiving import GoodsReceipt, ReceivingInspection, SupplierReturn
@@ -60,7 +62,8 @@ class GoodsReceiptViewSet(
         .all()
     )
     serializer_class = GoodsReceiptSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
@@ -199,7 +202,8 @@ class ReceivingInspectionViewSet(
 
     queryset = ReceivingInspection.objects.select_related("receipt").prefetch_related("lines").all()
     serializer_class = ReceivingInspectionSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
@@ -225,7 +229,8 @@ class SupplierReturnViewSet(
         .all()
     )
     serializer_class = SupplierReturnSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,

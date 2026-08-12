@@ -28,6 +28,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_handover, services_warranty
 from .models_handover import (
@@ -82,7 +84,8 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
     serializer_class = PropertyHandoverSerializer
     detail_serializer_class = PropertyHandoverSerializer
     audit_entity = services_handover.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "customer", "property"]
     search_fields = ["handover_number"]
@@ -418,7 +421,8 @@ class WarrantyPeriodViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
     serializer_class = WarrantyPeriodSerializer
     detail_serializer_class = WarrantyPeriodSerializer
     audit_entity = services_warranty.PERIOD_ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["warranty_type", "property", "unit", "project"]
     ordering_fields = ["ends_at", "starts_at", "created_at"]
@@ -504,7 +508,8 @@ class CustomerWarrantyRequestViewSet(
     serializer_class = WarrantyRequestSerializer
     detail_serializer_class = WarrantyRequestSerializer
     audit_entity = services_warranty.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "category", "customer", "property"]
     search_fields = ["request_number"]

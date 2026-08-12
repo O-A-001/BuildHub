@@ -40,6 +40,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_invoice, services_payment
 from .models_invoice import (
@@ -97,7 +99,8 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
     serializer_class = VendorInvoiceSerializer
     detail_serializer_class = VendorInvoiceSerializer
     audit_entity = services_invoice.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = [
         "status",
@@ -347,7 +350,8 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
     serializer_class = VendorInvoiceLineSerializer
     detail_serializer_class = VendorInvoiceLineSerializer
     audit_entity = services_invoice.LINE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _INVOICE_CRUD_PERMISSIONS
     filterset_fields = ["invoice", "cost_code", "po_line", "wbs_node"]
@@ -437,7 +441,8 @@ class PaymentRecordViewSet(
     serializer_class = PaymentRecordSerializer
     detail_serializer_class = PaymentRecordSerializer
     audit_entity = services_payment.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "head", "options"]
     required_permissions = {
         "list": VIEW_PERMISSION,
@@ -598,7 +603,8 @@ class PaymentAllocationViewSet(
     serializer_class = PaymentAllocationSerializer
     detail_serializer_class = PaymentAllocationSerializer
     audit_entity = services_payment.ALLOCATION_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "head", "options"]
     required_permissions = {
         "list": VIEW_PERMISSION,

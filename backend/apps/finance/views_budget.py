@@ -32,6 +32,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_budget
 from .models_budget import BudgetLine, BudgetSnapshot, ProjectBudget
@@ -77,7 +79,8 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
     serializer_class = ProjectBudgetSerializer
     detail_serializer_class = ProjectBudgetSerializer
     audit_entity = services_budget.BUDGET_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "project", "currency", "version"]
     search_fields = ["number", "name"]
@@ -309,7 +312,8 @@ class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
     serializer_class = BudgetLineSerializer
     detail_serializer_class = BudgetLineSerializer
     audit_entity = services_budget.LINE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["budget", "cost_code", "category", "building", "wbs_node", "source"]
     search_fields = ["description"]

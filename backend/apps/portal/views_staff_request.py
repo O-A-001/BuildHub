@@ -26,6 +26,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_request
 from .models_request import CustomerRequestMessage, RequestAuthorKind
@@ -57,7 +59,8 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = CustomerRequestSerializer
     detail_serializer_class = CustomerRequestSerializer
     audit_entity = services_request.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "request_type", "priority", "customer", "assigned_to"]
     search_fields = ["request_number", "subject"]

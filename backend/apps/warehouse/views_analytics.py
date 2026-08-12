@@ -20,6 +20,8 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_analytics as analytics
 from .models_catalog import Material
@@ -119,7 +121,8 @@ class WarehouseMovementAnalyticsSerializer(serializers.Serializer):
 class _BaseWarehouseAnalyticsView(APIView):
     """Асоси се endpoint: иҷозати ягона + ҳалли филтрҳо + даъвати ҳисоб."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permission = analytics.VIEW_PERMISSION
     compute: ClassVar[Any] = None
 

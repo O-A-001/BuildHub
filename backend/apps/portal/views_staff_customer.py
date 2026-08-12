@@ -42,6 +42,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_customer, services_dashboard, services_property
 from .models_customer import CustomerProfile
@@ -94,7 +96,8 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
     serializer_class = CustomerSerializer
     detail_serializer_class = CustomerSerializer
     audit_entity = services_customer.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["portal_status", "preferred_language"]
     #: ДИҚҚАТ: телефон/email ҚАСДАН дар ҷустуҷӯ нестанд (ниг. шарҳи модул).
@@ -343,7 +346,8 @@ class CustomerPropertyViewSet(
     serializer_class = CustomerPropertySerializer
     detail_serializer_class = CustomerPropertySerializer
     audit_entity = services_property.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "head", "options"]
     filterset_fields = ["status", "role", "project", "unit", "customer"]
     ordering_fields = ["created_at", "status"]

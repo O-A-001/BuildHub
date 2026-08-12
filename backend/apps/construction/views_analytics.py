@@ -46,6 +46,8 @@ from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
 from apps.properties.models import Building
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_analytics as analytics
 from .models import ConstructionStatusHistory, WorkBreakdownNode
@@ -137,7 +139,8 @@ class _AnalyticsQueryMixin:
 class _BaseAnalyticsView(_AnalyticsQueryMixin, APIView):
     """Асоси ҳашт endpoint: иҷозати ягона + даъвати функсияи ҳисоб."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permission = analytics.VIEW_PERMISSION
     #: Функсияи ҳисоб аз ``services_analytics`` — зерсинф ҳатман эълон мекунад.
     compute: ClassVar[Any] = None
@@ -285,7 +288,8 @@ class ConstructionTimelineView(
     браузерро мекушт.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permission = analytics.VIEW_PERMISSION
     query_serializer = ConstructionTimelineQuerySerializer
     serializer_class = ConstructionTimelineEventSerializer

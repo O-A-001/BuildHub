@@ -38,6 +38,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import meta as crm_meta
 from . import services_dictionaries as services
@@ -109,7 +111,8 @@ class _BaseDictionaryViewSet(
     create_serializer_class: ClassVar[Any] = None
     update_serializer_class: ClassVar[Any] = None
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = DICTIONARY_THROTTLE_SCOPES
     # ``delete`` ва ``put`` умуман нестанд — ниг. docstring-и модул.
@@ -285,7 +288,8 @@ class SalesTeamViewSet(
 
     audit_entity = services.SALES_TEAM_ENTITY
     queryset = SalesTeam.objects.select_related("manager").all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = DICTIONARY_THROTTLE_SCOPES
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -357,7 +361,8 @@ class _MetaView(APIView):
     домен аст, на маълумоти оммавӣ.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope = ThrottleScope.CRM_READ
     required_permission = services.VIEW_PERMISSION

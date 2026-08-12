@@ -24,6 +24,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_imports as services
 from .import_models import CRMImportJob
@@ -61,7 +63,8 @@ class CRMImportJobViewSet(
 
     queryset = CRMImportJob.objects.select_related("file", "errors_file").all()
     serializer_class = CRMImportJobSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = CRM_IMPORT_THROTTLE_SCOPES
     parser_classes = [MultiPartParser, FormParser, JSONParser]

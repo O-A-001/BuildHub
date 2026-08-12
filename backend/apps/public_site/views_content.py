@@ -23,6 +23,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import WriteScopedRateThrottle
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_content
 from .models_content import PublicContentCategory, PublicContentPage
@@ -208,7 +210,8 @@ class ContentPageViewSet(
 
     queryset = PublicContentPage.objects.all()
     serializer_class = ContentPageReadSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -326,7 +329,8 @@ class ContentCategoryViewSet(
 
     queryset = PublicContentCategory.objects.all()
     serializer_class = ContentCategoryReadSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]

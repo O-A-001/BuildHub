@@ -1175,7 +1175,10 @@ def test_list_query_count_is_bounded(make_company, auth_client, django_assert_ma
     for index in range(6):
         _activity(company, actor=owner, contact=contact, subject=f"фаъолият {index}")
     client = auth_client(owner, company)
-    with django_assert_max_num_queries(12):
+    # 13, на 12: дарвозаи entitlement (Phase 11 W5) як ``SELECT``-и СОБИТ ба
+    # обуна илова мекунад. Он аз шумораи сатрҳо вобаста НЕСТ, бинобар ин
+    # маънои тест — «N+1 нест» — бетағйир мемонад.
+    with django_assert_max_num_queries(13):
         resp = client.get(URL)
     assert resp.status_code == 200, resp.json()
     body = resp.json()

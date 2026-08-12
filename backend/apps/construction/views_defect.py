@@ -33,6 +33,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import parse_expected_version
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_defect as services
 from .models import ConstructionStatusHistory
@@ -138,7 +140,8 @@ class ConstructionDefectViewSet(
     # ``project.name`` ва номи масъулро мехонад — бе он ҳар сатри саҳифа се
     # дархости иловагӣ медод.
     queryset = ConstructionDefect.objects.select_related("project", "location", "assigned_to").all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,

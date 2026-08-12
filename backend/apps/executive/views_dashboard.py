@@ -26,6 +26,8 @@ from rest_framework.views import APIView
 
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_dashboard as dashboards
 from . import services_engine as engine
@@ -195,7 +197,8 @@ class _BaseExecutiveView(APIView):
     «пешфарз рад кун»-и ``views_foundation``.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     _METHOD_PERMISSIONS: ClassVar[dict[str, str]] = {
         "GET": VIEW_PERMISSION,
         "HEAD": VIEW_PERMISSION,

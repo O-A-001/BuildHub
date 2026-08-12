@@ -28,6 +28,8 @@ from rest_framework.views import APIView
 
 from apps.audit import services as audit
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_reports as reports
 from .views_analytics import _BaseWorkforceAnalyticsView
@@ -76,7 +78,8 @@ class WorkforceReportCatalogSerializer(serializers.Serializer):
 class WorkforceReportCatalogView(APIView):
     """``GET /workforce/reports/`` — кадом ҳисоботҳо ва кадом сутунҳо."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = reports.EXPORT_PERMISSION
 
     @extend_schema(

@@ -29,6 +29,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_org
 from .models_org import ContractorWorkerLink, WorkforceContractor, WorkTeam, WorkTeamMember
@@ -78,7 +80,8 @@ class WorkforceContractorViewSet(_PiiContextMixin, InventoryViewSetMixin, viewse
     serializer_class = WorkforceContractorSerializer
     detail_serializer_class = WorkforceContractorSerializer
     audit_entity = services_org.CONTRACTOR_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "supplier"]
     # ДИҚҚАТ: contact_phone ҚАСДАН дар search нест — ҷустуҷӯ набояд PII-ро
@@ -231,7 +234,8 @@ class ContractorWorkerLinkViewSet(AuditContextMixin, InventoryViewSetMixin, view
     serializer_class = ContractorWorkerLinkSerializer
     detail_serializer_class = ContractorWorkerLinkSerializer
     audit_entity = services_org.LINK_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["contractor", "worker"]
     search_fields: list[str] = []
@@ -314,7 +318,8 @@ class WorkTeamViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
     serializer_class = WorkTeamSerializer
     detail_serializer_class = WorkTeamSerializer
     audit_entity = services_org.TEAM_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "team_type", "project"]
     search_fields = ["name", "code"]
@@ -464,7 +469,8 @@ class WorkTeamMemberViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
     serializer_class = WorkTeamMemberSerializer
     detail_serializer_class = WorkTeamMemberSerializer
     audit_entity = services_org.TEAM_MEMBER_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "patch", "head", "options"]
     filterset_fields = ["team", "worker", "role", "is_primary"]
     search_fields: list[str] = []

@@ -32,6 +32,8 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import WriteScopedRateThrottle
 from apps.common.versioning import LockedVersionMixin
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services, services_office
 from .models_office import PublicOffice
@@ -103,7 +105,8 @@ class PublicOfficeViewSet(
 
     queryset = PublicOffice.objects.all()
     serializer_class = OfficeManageSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     lookup_field = "public_id"

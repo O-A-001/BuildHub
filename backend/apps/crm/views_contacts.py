@@ -25,6 +25,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_contacts as services
 from .filters_contacts import ContactFilter
@@ -45,7 +47,8 @@ class CRMContactViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
     audit_entity = "crm_contact"
     detail_serializer_class = ContactDetailSerializer
     queryset = CRMContact.objects.select_related("assigned_to").all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     required_permissions = {
         "list": "crm_contact.view",
         "retrieve": "crm_contact.view",

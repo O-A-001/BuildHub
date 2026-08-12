@@ -32,6 +32,8 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_stock
 from .models_stock import (
@@ -148,7 +150,8 @@ class StockItemViewSet(
         "warehouse", "location", "material", "batch", "serial"
     ).all()
     serializer_class = StockItemSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     # «default» ин ҷо ҚАСДАН view аст, на deny-all: viewset сирф хониш аст
     # (http_method_names танҳо GET) ва деny-all методи нораворо ба 403
     # мебурд, дар ҳоле ки ҷавоби дуруст 405 аст — «чунин амал вуҷуд надорад».
@@ -182,7 +185,8 @@ class StockMovementViewSet(
         .all()
     )
     serializer_class = StockMovementSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     http_method_names = ["get", "post", "head", "options"]
     filterset_fields = ["warehouse", "movement_type", "status"]
     ordering_fields = ["created_at", "number", "posted_at"]
@@ -303,7 +307,8 @@ class StockMovementViewSet(
 class TransferViewSet(AuditContextMixin, viewsets.ViewSet):
     """POST /warehouse/transfers/ — transfer_out + transfer_in дар як transaction."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = {
         "create": TRANSFER_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
@@ -351,7 +356,8 @@ class StockReservationViewSet(
 ):
     queryset = StockReservation.objects.select_related("warehouse", "material", "batch").all()
     serializer_class = StockReservationSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
@@ -423,7 +429,8 @@ class StockCountViewSet(
 ):
     queryset = StockCount.objects.select_related("warehouse").prefetch_related("lines").all()
     serializer_class = StockCountSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,

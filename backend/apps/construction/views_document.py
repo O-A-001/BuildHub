@@ -33,6 +33,8 @@ from rest_framework.response import Response
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import parse_expected_version
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_document as services
 from .models_document import (
@@ -92,7 +94,8 @@ class ConstructionDocumentViewSet(
 
     queryset = ConstructionDocument.objects.all()
     serializer_class = ConstructionDocumentSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
@@ -492,7 +495,8 @@ class DocumentTransmittalViewSet(
 
     queryset = DocumentTransmittal.objects.all()
     serializer_class = DocumentTransmittalSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,

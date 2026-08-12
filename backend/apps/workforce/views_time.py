@@ -44,6 +44,8 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 from apps.common.versioning import lock_and_check
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_time
 from .models_time import (
@@ -88,7 +90,8 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
     serializer_class = TimesheetSerializer
     detail_serializer_class = TimesheetSerializer
     audit_entity = services_time.TIMESHEET_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "worker"]
     search_fields: list[str] = []
@@ -257,7 +260,8 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
     serializer_class = TimesheetEntrySerializer
     detail_serializer_class = TimesheetEntrySerializer
     audit_entity = services_time.TIMESHEET_ENTRY_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["timesheet", "project", "task", "date", "source"]
     search_fields: list[str] = []
@@ -385,7 +389,8 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = OvertimeRequestSerializer
     detail_serializer_class = OvertimeRequestSerializer
     audit_entity = services_time.OVERTIME_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "worker", "date"]
     search_fields: list[str] = []
@@ -508,7 +513,8 @@ class LeaveTypeViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
     serializer_class = LeaveTypeSerializer
     detail_serializer_class = LeaveTypeSerializer
     audit_entity = services_time.LEAVE_TYPE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["kind"]
     search_fields = ["code", "name"]
@@ -541,7 +547,8 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
     serializer_class = LeaveRequestSerializer
     detail_serializer_class = LeaveRequestSerializer
     audit_entity = services_time.LEAVE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "worker", "leave_type"]
     search_fields: list[str] = []
@@ -693,7 +700,8 @@ class WorkerAvailabilityView(APIView):
     worker-и бегона 404 мегирад (tenant isolation), на сатри холӣ.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = VIEW_PERMISSION
 
     @extend_schema(tags=["workforce-time"], responses={200: dict})

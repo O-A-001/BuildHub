@@ -38,6 +38,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_change_order
 from .models_change_order import ChangeOrder, ChangeOrderImpact, ChangeOrderLine
@@ -82,7 +84,8 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
     serializer_class = ChangeOrderSerializer
     detail_serializer_class = ChangeOrderSerializer
     audit_entity = services_change_order.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "project", "contract", "change_type", "currency"]
     search_fields = ["number", "title", "reason"]
@@ -278,7 +281,8 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = ChangeOrderLineSerializer
     detail_serializer_class = ChangeOrderLineSerializer
     audit_entity = services_change_order.LINE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CHANGE_ORDER_CRUD_PERMISSIONS
     filterset_fields = ["change_order", "cost_code", "wbs_node"]
@@ -360,7 +364,8 @@ class ChangeOrderImpactViewSet(
     serializer_class = ChangeOrderImpactSerializer
     detail_serializer_class = ChangeOrderImpactSerializer
     audit_entity = services_change_order.IMPACT_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "head", "options"]
     required_permissions = {
         "list": VIEW_PERMISSION,

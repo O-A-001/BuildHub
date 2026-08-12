@@ -16,6 +16,8 @@ from apps.common.utils import (
     normalize_phone,
 )
 from apps.permissions.services import assign_role, authz, create_default_scope
+from apps.subscriptions import services_entitlements as entitlements
+from apps.subscriptions.limit_registry import Limit
 
 from .models import Invitation, Membership
 
@@ -44,6 +46,12 @@ def create_invitation(
             "Даъватнома ба email ё телефон лозим аст.",
             details=[{"field": "email", "code": "required", "message": "email ё phone лозим."}],
         )
+
+    # Санҷиши ПЕШАКӢ (мулоим): ҷои корбар ҳанӯз банд НАМЕШАВАД — даъватнома
+    # метавонад ҳеҷ гоҳ қабул нашавад. Он ин ҷо танҳо барои он аст, ки корбар
+    # даҳ даъватномаро нафиристад ва баъд бифаҳмад, ки ҳеҷ кадоме қабул шуда
+    # наметавонад. Ҳудуди ҲАҚИҚӢ дар ``accept_invitation`` банд мешавад.
+    entitlements.require_capacity(company, Limit.USERS)
 
     raw_token = generate_token(32)
     try:
@@ -143,6 +151,22 @@ def accept_invitation(
             last_name=last_name,
             phone=invitation.phone or "",
         )
+
+    # 【ЧАРО ҶОЙ МАҲЗ ИН ҶО БАНД МЕШАВАД】Ҳудуди ``users`` шумораи узвиятҳои
+    # ФАЪОЛИ КОРМАНД аст (``limit_registry._resolve_users``), на шумораи
+    # корбарон ва на шумораи даъватномаҳо. Бинобар ин ягона лаҳзаи дуруст —
+    # маҳз пеш аз сохтани ``Membership``. Аз ин ҳам муҳимтар: даъват КАРДАН
+    # ҳеҷ ҷойро банд намекунад (даъватнома метавонад беҷавоб монад), вале
+    # ҚАБУЛ мекунад — аз ин рӯ санҷиш дар ин тараф ҳатмист.
+    #
+    # Санҷиш ПЕШ аз ``get_or_create`` меравад: пас аз он сатр аллакай вуҷуд
+    # дорад ва resolver онро мешумурд, яъне ``current + 1 > limit`` як ҷойро
+    # дучанд ҳисоб мекард (хатои off-by-one, ки ҳадди 10-ро ба 9 табдил медод).
+    # Тамоми функсия ``@transaction.atomic`` аст, бинобар ин қулфи обунаи
+    # ``consume_slot`` то охири ҳамин транзаксия нигоҳ дошта мешавад — ду
+    # қабули ҳамзамон дар ҷои охирин навбат мегиранд.
+    if not Membership.objects.filter(company=invitation.company, user=user).exists():
+        entitlements.consume_slot(invitation.company, Limit.USERS)
 
     membership, created = Membership.objects.get_or_create(
         company=invitation.company,

@@ -28,6 +28,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_estimate
 from .models_estimate import Estimate, EstimateItem, EstimateSection
@@ -75,7 +77,8 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
     serializer_class = EstimateSerializer
     detail_serializer_class = EstimateSerializer
     audit_entity = services_estimate.ESTIMATE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "project", "kind", "currency", "version"]
     search_fields = ["number", "name"]
@@ -280,7 +283,8 @@ class EstimateSectionViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     serializer_class = EstimateSectionSerializer
     detail_serializer_class = EstimateSectionSerializer
     audit_entity = services_estimate.SECTION_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["estimate"]
     search_fields = ["code", "name"]
@@ -339,7 +343,8 @@ class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
     serializer_class = EstimateItemSerializer
     detail_serializer_class = EstimateItemSerializer
     audit_entity = services_estimate.ITEM_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["estimate", "section", "cost_code", "building", "wbs_node"]
     search_fields = ["description"]

@@ -25,6 +25,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import LEAD_THROTTLE_SCOPES, CompanyScopedRateThrottle
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import matching, services_leads, services_opportunities
 from .filters_leads import LeadFilter, OpportunityFilter
@@ -84,7 +86,8 @@ class LeadViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
     queryset = Lead.objects.select_related(
         "contact", "source", "team", "assigned_to", "preferred_project"
     ).all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     #: Танҳо ``match_units`` маҳдуд мешавад — ниг. ``LEAD_THROTTLE_SCOPES``.
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = LEAD_THROTTLE_SCOPES
@@ -303,7 +306,8 @@ class OpportunityViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
     queryset = Opportunity.objects.select_related(
         "contact", "lead", "stage", "assigned_to", "sales_team", "primary_project", "primary_unit"
     ).all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     required_permissions = {
         "list": "crm_opportunity.view",
         "retrieve": "crm_opportunity.view",

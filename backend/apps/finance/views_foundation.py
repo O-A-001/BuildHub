@@ -27,6 +27,8 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_costcenters, services_costcodes, services_periods
 from .models_foundation import CostCategory, CostCenter, CostCode, FinanceSettings, FinancialPeriod
@@ -90,7 +92,8 @@ class FinanceSettingsViewSet(
 
     queryset = FinanceSettings.objects.all()
     serializer_class = FinanceSettingsSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
@@ -116,7 +119,8 @@ class CostCategoryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
 
     queryset = CostCategory.objects.all()
     serializer_class = CostCategorySerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permissions = _CRUD_PERMISSIONS
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["kind", "is_active"]
@@ -150,7 +154,8 @@ class CostCodeViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
     queryset = CostCode.objects.select_related("parent", "category").all()
     serializer_class = CostCodeSerializer
     detail_serializer_class = CostCodeSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permissions = {
         **_CRUD_PERMISSIONS,
         "tree": VIEW_PERMISSION,
@@ -306,7 +311,8 @@ class CostCenterViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
     ).all()
     serializer_class = CostCenterSerializer
     detail_serializer_class = CostCenterSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permissions = _CRUD_PERMISSIONS
     http_method_names = ["get", "post", "patch", "head", "options"]
     filterset_fields = ["kind", "project", "is_active"]
@@ -380,7 +386,8 @@ class FinancialPeriodViewSet(
     queryset = FinancialPeriod.objects.all()
     serializer_class = FinancialPeriodSerializer
     detail_serializer_class = FinancialPeriodSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permissions = {
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,

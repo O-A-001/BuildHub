@@ -25,6 +25,8 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import timeline
 from .serializers_timeline import TimelineEventSerializer, TimelineQuerySerializer
@@ -34,7 +36,8 @@ class CRMTimelineView(generics.GenericAPIView):
     """Лентаи ягонаи рӯйдодҳои CRM бо филтр ва саҳифабандӣ."""
 
     serializer_class = TimelineEventSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope = ThrottleScope.CRM_READ
     # Филтрҳо дастӣ хонда мешаванд: backend-ҳои DRF ба ``QuerySet`` эҳтиёҷ

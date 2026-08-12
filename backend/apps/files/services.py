@@ -7,6 +7,8 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.subscriptions import services_entitlements as entitlements
+from apps.subscriptions.limit_registry import Limit
 
 from .models import FileObject
 from .storage import build_object_key, get_storage
@@ -37,6 +39,17 @@ def initiate_upload(
             http_status=415,
             details={"allowed": settings.FILE_ALLOWED_CONTENT_TYPES},
         )
+    # 【ЧАРО ҲАД ПЕШ АЗ PRESIGN САНҶИДА МЕШАВАД】Пас аз presign мизоҷ URL-и
+    # мустақими анбор дорад ва байтро БЕ иштироки backend менависад — дар он
+    # лаҳза ҳеҷ дарвозаи мо намемонад. Ягона ҷои воқеии манъ ҳамин ҷост.
+    #
+    # ``require_capacity``, на ``consume_slot``: ҳақиқати ``storage_bytes``
+    # ҷамъи ҳаҷми файлҳои READY/UPLOADED аст (``limit_registry``), сатри
+    # ``pending`` ҳанӯз ягон байт нест. Қулф гирифтан ин ҷо ҳеҷ чизро кафолат
+    # намедод — байт метавонад пас аз соатҳо (ё ҳеҷ гоҳ) навишта шавад,
+    # бинобар ин ҳамон санҷиши мулоим бо ``amount=size`` дуруст аст.
+    entitlements.require_capacity(company, Limit.STORAGE_BYTES, amount=int(size or 0))
+
     key = build_object_key(company.pk, category)
     file_object = FileObject.objects.create(
         company=company,

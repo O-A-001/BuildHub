@@ -27,6 +27,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import LockedVersionMixin
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_inspection as services
 from .models_inspection import (
@@ -81,7 +83,8 @@ class InspectionTemplateViewSet(
     audit_entity = services.ENTITY_TEMPLATE
     queryset = InspectionTemplate.objects.prefetch_related("items").all()
     serializer_class = InspectionTemplateSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
@@ -187,7 +190,8 @@ class InspectionViewSet(
     audit_entity = services.ENTITY_INSPECTION
     queryset = Inspection.objects.select_related("project", "location", "template").all()
     serializer_class = InspectionSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
@@ -578,7 +582,8 @@ class QualityCertificateViewSet(
     audit_entity = services.ENTITY_CERTIFICATE
     queryset = QualityCertificate.objects.select_related("project", "inspection", "file").all()
     serializer_class = QualityCertificateSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
