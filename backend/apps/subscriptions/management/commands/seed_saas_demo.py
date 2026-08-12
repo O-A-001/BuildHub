@@ -684,9 +684,16 @@ class Command(BaseCommand):
         self._invoice(company, subscription, owner, price, months_ago=2, pay=True)
 
         if spec.scenario == "active":
-            self._invoice(company, subscription, owner, price, months_ago=1)
+            # *** ЧАРО ``months_ago=0``, НА ``1`` ***
+            # ``_invoice`` барои моҳи гузашта мӯҳлатро ``period_end`` мегузорад,
+            # яъне ҳисобномаи «кушода» дарҳол мӯҳлатгузашта мешуд. Вазифаи
+            # даврии ``process_past_due`` онро (дуруст) мегирифт ва обунаи
+            # ширкати «солим»-ро ба ``past_due`` мебурд — сенарияи A худашро
+            # мешикаст ва ҳамаи имкониятҳо баста мешуданд. Ҳисобномаи кушода
+            # бояд давраи ҶОРӢ бо мӯҳлати ОЯНДА бошад.
+            self._invoice(company, subscription, owner, price, months_ago=0)
             void_invoice = self._invoice(
-                company, subscription, owner, price, months_ago=0, issue=False
+                company, subscription, owner, price, months_ago=-1, issue=False
             )
             billing.void_invoice(
                 void_invoice,
