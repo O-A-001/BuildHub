@@ -1,0 +1,488 @@
+// Феҳристи хавфҳо (Phase 10.5): категория, ҳолат, сатҳ, манбаъ, намоён будан,
+// чораи коҳиш, эҳтимол ва таъсир.
+//
+// *** ҲАМАИ КОДҲО АЗ `models_risk.py` МЕОЯНД ***
+// `riskCategory`, `riskStatus`, `riskLevel`, `riskSource`, `riskVisibility` ва
+// `mitigationStatus` — рӯйхатҳои ВОҚЕИИ backend, на тахмини UI. Коди
+// фаромӯшшуда дар экран матни хом медод (§127) ва тести parity маҳз ҳаминро
+// мебандад.
+//
+// *** ЧАРО `riskLikelihood`/`riskImpact` МОНДАНД ***
+// Backend `probability`/`impact`-ро ҳамчун РАҚАМИ 1..5 нигоҳ медорад. Рақами
+// урён дар матритса маъно надорад («3» чист?), бинобар ин UI ҳар зинаро бо
+// НОМ мехонад ва ҳамин ду гурӯҳ маҳз ҳамон номҳоянд. Онҳо enum-и backend
+// НЕСТАНД ва қасдан ҷудо мемонанд.
+//
+// *** МАТРИТСАИ ХАВФ (5×5) ***
+// `RiskMatrix` дар UI grid-и CSS аст, на SVG: ҳар ҳуҷайра тугмаи воқеӣ бо
+// рақами МАТНӢ ва `aria-label`-и пурра мебошад. Матни он аз ҳамин ҷо сохта
+// мешавад: `executive.risks.likelihood` + нишонаи эҳтимол,
+// `executive.risks.impact` + нишонаи таъсир ва `executive.risks.matrixUnit`
+// баъди шумора. Ҳеҷ ҷумлаи тайёр бо placeholder нест — тартиби калимаҳо дар
+// ҳар се забон табиӣ мемонад.
+
+import type { ExecutiveNamespace } from "./types";
+
+export const risk: ExecutiveNamespace = {
+  tg: {
+    // --- бахш ---
+    "executive.risks.title": "Феҳристи хавфҳо",
+    "executive.risks.subtitle": "Хавфҳои ошкоршуда, чораҳо ва масъулон",
+    "executive.risks.matrixTitle": "Матритсаи хавф",
+    "executive.risks.matrixHint": "Ҳуҷайраро пахш кунед, то хавфҳои он гурӯҳ намоён шаванд.",
+    "executive.risks.matrixUnit": "хавф",
+    "executive.risks.matrixListTitle": "Рӯйхати ҳуҷайраҳо",
+    "executive.risks.matrixTotal": "Ҳамагӣ дар матритса",
+    "executive.risks.matrixFiltered": "Матритса аз рӯи ҳуҷайра филтр шуд",
+    "executive.risks.matrixClear": "Интихоби ҳуҷайраро бекор кардан",
+    "executive.risks.likelihood": "Эҳтимол",
+    "executive.risks.impact": "Таъсир",
+    "executive.risks.level": "Сатҳи хавф",
+    "executive.risks.exposure": "Вазни хавф",
+    "executive.risks.exposureHint": "Эҳтимол × Таъсир",
+    "executive.risks.exposurePreview": "Ҳисоби пешакӣ",
+    "executive.risks.exposureServerHint": "Қиматро сервер ҳисоб ва тасдиқ мекунад.",
+    "executive.risks.category": "Категория",
+    "executive.risks.owner": "Масъул",
+    "executive.risks.mitigation": "Чораи коҳиш",
+    "executive.risks.dueDate": "Мӯҳлат",
+    "executive.risks.identifiedAt": "Санаи ошкор",
+    "executive.risks.reviewedAt": "Санаи баррасӣ",
+    "executive.risks.reviewDate": "Санаи бознигарии навбатӣ",
+    "executive.risks.project": "Лоиҳа",
+    "executive.risks.portfolio": "Портфел",
+    "executive.risks.empty": "Хавфи сабтшуда нест",
+    "executive.risks.name": "Сарлавҳа",
+    "executive.risks.description": "Тавсиф",
+    "executive.risks.status": "Ҳолат",
+    "executive.risks.source": "Манбаъ",
+    "executive.risks.visibility": "Намоён будан",
+    "executive.risks.openMitigations": "Чораҳои кушода",
+    "executive.risks.closeReason": "Сабаби бастан",
+    "executive.risks.ruleCode": "Коди қоида",
+
+    // --- амалҳо ---
+    "executive.risks.create": "Хавфи нав",
+    "executive.risks.createTitle": "Сабти хавфи нав",
+    "executive.risks.suggest": "Пешниҳоди системавӣ",
+    "executive.risks.suggestHint":
+      "Муҳаррик хавфҳоро аз қоидаҳои детерминистӣ месозад; такрор нусхаи дуюм намедиҳад.",
+    "executive.risks.suggestEmpty": "Хавфи нави системавӣ ёфт нашуд",
+    "executive.risks.suggestCreated": "Хавфҳои системавӣ сохта шуданд",
+    "executive.risks.openMatrix": "Кушодани матритса",
+    "executive.risks.backToList": "Бозгашт ба феҳрист",
+
+    // --- тафсилот ---
+    "executive.risks.detail": "Тафсилоти хавф",
+    "executive.risks.assessTitle": "Баҳогузории нав",
+    "executive.risks.assessAction": "Баҳо гузоштан",
+    "executive.risks.assessComment": "Шарҳи баҳогузорӣ",
+    "executive.risks.assessmentsTitle": "Таърихи баҳогузорӣ",
+    "executive.risks.assessmentsEmpty": "Баҳогузорӣ сабт нашудааст",
+    "executive.risks.reviewsTitle": "Бознигариҳо",
+    "executive.risks.reviewsEmpty": "Бознигарӣ сабт нашудааст",
+    "executive.risks.historyTitle": "Таърихи ҳолат",
+    "executive.risks.historyEmpty": "Гузариши ҳолат сабт нашудааст",
+    "executive.risks.fromStatus": "Аз ҳолат",
+    "executive.risks.toStatus": "Ба ҳолат",
+    "executive.risks.actor": "Иҷрокунанда",
+    "executive.risks.comment": "Шарҳ",
+    "executive.risks.oldScore": "Баҳои кӯҳна",
+    "executive.risks.newScore": "Баҳои нав",
+
+    // --- чораҳо ---
+    "executive.risks.mitigationsTitle": "Чораҳои коҳиш",
+    "executive.risks.mitigationsEmpty": "Чора сабт нашудааст",
+    "executive.risks.mitigationAdd": "Илова кардани чора",
+    "executive.risks.mitigationAction": "Мазмуни чора",
+    "executive.risks.mitigationProgress": "Иҷро, %",
+    "executive.risks.mitigationNote": "Ёддошт",
+    "executive.risks.mitigationDelete": "Ҳазфи чора",
+    "executive.risks.mitigationCompletedAt": "Санаи иҷро",
+
+    // --- гузариш ---
+    "executive.risks.transitionTitle": "Тағйири ҳолат",
+    "executive.risks.transitionAction": "Гузариш",
+    "executive.risks.transitionReason": "Сабаб",
+    "executive.risks.transitionReasonRequired":
+      "Барои ҳолатҳои «Қабулшуда», «Баста» ва «Бекоршуда» сабаб ҳатмист.",
+    "executive.risks.transitionConfirm": "Тасдиқи гузариш",
+    "executive.risks.transitionEmpty": "Аз ин ҳолат гузариш вуҷуд надорад",
+    "executive.risks.conflictTitle": "Нусхаи шумо кӯҳна аст",
+    "executive.risks.conflictHint":
+      "Хавфро корбари дигар тағйир дод. Саҳифаро нав кунед ва амалро такрор кунед.",
+    "executive.risks.conflictReload": "Навсозии хавф",
+
+    // --- филтрҳо ---
+    "executive.risks.allStatuses": "Ҳамаи ҳолатҳо",
+    "executive.risks.allLevels": "Ҳамаи сатҳҳо",
+    "executive.risks.allCategories": "Ҳамаи категорияҳо",
+    "executive.risks.allSources": "Ҳамаи манбаъҳо",
+    "executive.risks.allProjects": "Ҳамаи лоиҳаҳо",
+
+    // --- банди Inbox ---
+    "executive.risk.item": "Хавфи феҳрист",
+
+    // --- enum: категория (13 коди системавии `SYSTEM_RISK_CATEGORY_CODES`) ---
+    "executive.riskCategory.schedule": "Ҷадвал",
+    "executive.riskCategory.cost": "Арзиш",
+    "executive.riskCategory.sales": "Фурӯш",
+    "executive.riskCategory.finance": "Молия",
+    "executive.riskCategory.procurement": "Таъминот",
+    "executive.riskCategory.quality": "Сифат",
+    "executive.riskCategory.safety": "Бехатарӣ",
+    "executive.riskCategory.workforce": "Қувваи корӣ",
+    "executive.riskCategory.customer": "Муштариён",
+    "executive.riskCategory.legal": "Ҳуқуқӣ",
+    "executive.riskCategory.technical": "Техникӣ",
+    "executive.riskCategory.external": "Берунӣ",
+    "executive.riskCategory.other": "Дигар",
+
+    // --- enum: ҳолат (`RiskStatus`) ---
+    "executive.riskStatus.identified": "Ошкоршуда",
+    "executive.riskStatus.assessing": "Дар ҳоли баҳогузорӣ",
+    "executive.riskStatus.mitigating": "Дар ҳоли коҳиш",
+    "executive.riskStatus.monitoring": "Дар назорат",
+    "executive.riskStatus.accepted": "Қабулшуда",
+    "executive.riskStatus.closed": "Баста",
+    "executive.riskStatus.cancelled": "Бекоршуда",
+
+    // --- enum: сатҳ (`RiskLevel`) ---
+    "executive.riskLevel.low": "Паст",
+    "executive.riskLevel.medium": "Миёна",
+    "executive.riskLevel.high": "Баланд",
+    "executive.riskLevel.critical": "Бӯҳронӣ",
+
+    // --- enum: манбаъ (`RiskSource`) ---
+    "executive.riskSource.manual": "Дастӣ",
+    "executive.riskSource.schedule": "Ҷадвал",
+    "executive.riskSource.finance": "Молия",
+    "executive.riskSource.quality": "Сифат",
+    "executive.riskSource.procurement": "Таъминот",
+    "executive.riskSource.workforce": "Қувваи корӣ",
+    "executive.riskSource.customer": "Муштариён",
+    "executive.riskSource.system_rule": "Қоидаи системавӣ",
+
+    // --- enum: намоён будан (`RiskVisibility`, §108) ---
+    "executive.riskVisibility.normal": "Оддӣ",
+    "executive.riskVisibility.restricted": "Маҳдуд",
+
+    // --- enum: ҳолати чора (`MitigationStatus`) ---
+    "executive.mitigationStatus.planned": "Нақшашуда",
+    "executive.mitigationStatus.in_progress": "Дар иҷро",
+    "executive.mitigationStatus.completed": "Иҷрошуда",
+    "executive.mitigationStatus.cancelled": "Бекоршуда",
+
+    // --- enum: эҳтимол (5 зина) ---
+    "executive.riskLikelihood.rare": "Хеле кам",
+    "executive.riskLikelihood.unlikely": "Эҳтимоли кам",
+    "executive.riskLikelihood.possible": "Мумкин",
+    "executive.riskLikelihood.likely": "Эҳтимоли зиёд",
+    "executive.riskLikelihood.almost_certain": "Тақрибан ҳатмӣ",
+
+    // --- enum: таъсир (5 зина) ---
+    "executive.riskImpact.negligible": "Ночиз",
+    "executive.riskImpact.minor": "Хурд",
+    "executive.riskImpact.moderate": "Миёна",
+    "executive.riskImpact.major": "Ҷиддӣ",
+    "executive.riskImpact.severe": "Вазнин",
+  },
+
+  ru: {
+    "executive.risks.title": "Реестр рисков",
+    "executive.risks.subtitle": "Выявленные риски, меры и ответственные",
+    "executive.risks.matrixTitle": "Матрица рисков",
+    "executive.risks.matrixHint": "Нажмите ячейку, чтобы увидеть риски этой группы.",
+    "executive.risks.matrixUnit": "рисков",
+    "executive.risks.matrixListTitle": "Список ячеек",
+    "executive.risks.matrixTotal": "Всего в матрице",
+    "executive.risks.matrixFiltered": "Матрица отфильтрована по ячейке",
+    "executive.risks.matrixClear": "Снять выбор ячейки",
+    "executive.risks.likelihood": "Вероятность",
+    "executive.risks.impact": "Влияние",
+    "executive.risks.level": "Уровень риска",
+    "executive.risks.exposure": "Вес риска",
+    "executive.risks.exposureHint": "Вероятность × Влияние",
+    "executive.risks.exposurePreview": "Предварительный расчёт",
+    "executive.risks.exposureServerHint": "Значение рассчитывает и подтверждает сервер.",
+    "executive.risks.category": "Категория",
+    "executive.risks.owner": "Ответственный",
+    "executive.risks.mitigation": "Меры снижения",
+    "executive.risks.dueDate": "Срок",
+    "executive.risks.identifiedAt": "Дата выявления",
+    "executive.risks.reviewedAt": "Дата пересмотра",
+    "executive.risks.reviewDate": "Дата следующего пересмотра",
+    "executive.risks.project": "Проект",
+    "executive.risks.portfolio": "Портфель",
+    "executive.risks.empty": "Зарегистрированных рисков нет",
+    "executive.risks.name": "Заголовок",
+    "executive.risks.description": "Описание",
+    "executive.risks.status": "Статус",
+    "executive.risks.source": "Источник",
+    "executive.risks.visibility": "Видимость",
+    "executive.risks.openMitigations": "Открытые меры",
+    "executive.risks.closeReason": "Причина закрытия",
+    "executive.risks.ruleCode": "Код правила",
+
+    "executive.risks.create": "Новый риск",
+    "executive.risks.createTitle": "Регистрация нового риска",
+    "executive.risks.suggest": "Системные предложения",
+    "executive.risks.suggestHint":
+      "Движок создаёт риски по детерминированным правилам; повтор не создаёт дубликат.",
+    "executive.risks.suggestEmpty": "Новых системных рисков не найдено",
+    "executive.risks.suggestCreated": "Системные риски созданы",
+    "executive.risks.openMatrix": "Открыть матрицу",
+    "executive.risks.backToList": "Назад к реестру",
+
+    "executive.risks.detail": "Карточка риска",
+    "executive.risks.assessTitle": "Новая оценка",
+    "executive.risks.assessAction": "Оценить",
+    "executive.risks.assessComment": "Комментарий к оценке",
+    "executive.risks.assessmentsTitle": "История оценок",
+    "executive.risks.assessmentsEmpty": "Оценок пока нет",
+    "executive.risks.reviewsTitle": "Пересмотры",
+    "executive.risks.reviewsEmpty": "Пересмотров пока нет",
+    "executive.risks.historyTitle": "История статусов",
+    "executive.risks.historyEmpty": "Переходов пока нет",
+    "executive.risks.fromStatus": "Из статуса",
+    "executive.risks.toStatus": "В статус",
+    "executive.risks.actor": "Исполнитель",
+    "executive.risks.comment": "Комментарий",
+    "executive.risks.oldScore": "Прежняя оценка",
+    "executive.risks.newScore": "Новая оценка",
+
+    "executive.risks.mitigationsTitle": "Меры снижения",
+    "executive.risks.mitigationsEmpty": "Мер пока нет",
+    "executive.risks.mitigationAdd": "Добавить меру",
+    "executive.risks.mitigationAction": "Содержание меры",
+    "executive.risks.mitigationProgress": "Выполнение, %",
+    "executive.risks.mitigationNote": "Заметка",
+    "executive.risks.mitigationDelete": "Удалить меру",
+    "executive.risks.mitigationCompletedAt": "Дата выполнения",
+
+    "executive.risks.transitionTitle": "Смена статуса",
+    "executive.risks.transitionAction": "Переход",
+    "executive.risks.transitionReason": "Причина",
+    "executive.risks.transitionReasonRequired":
+      "Для статусов «Принят», «Закрыт» и «Отменён» причина обязательна.",
+    "executive.risks.transitionConfirm": "Подтвердить переход",
+    "executive.risks.transitionEmpty": "Из этого статуса переходов нет",
+    "executive.risks.conflictTitle": "Ваша копия устарела",
+    "executive.risks.conflictHint":
+      "Риск изменил другой пользователь. Обновите страницу и повторите действие.",
+    "executive.risks.conflictReload": "Обновить риск",
+
+    "executive.risks.allStatuses": "Все статусы",
+    "executive.risks.allLevels": "Все уровни",
+    "executive.risks.allCategories": "Все категории",
+    "executive.risks.allSources": "Все источники",
+    "executive.risks.allProjects": "Все проекты",
+
+    "executive.risk.item": "Риск реестра",
+
+    "executive.riskCategory.schedule": "Сроки",
+    "executive.riskCategory.cost": "Стоимость",
+    "executive.riskCategory.sales": "Продажи",
+    "executive.riskCategory.finance": "Финансы",
+    "executive.riskCategory.procurement": "Снабжение",
+    "executive.riskCategory.quality": "Качество",
+    "executive.riskCategory.safety": "Безопасность",
+    "executive.riskCategory.workforce": "Персонал",
+    "executive.riskCategory.customer": "Клиенты",
+    "executive.riskCategory.legal": "Юридический",
+    "executive.riskCategory.technical": "Технический",
+    "executive.riskCategory.external": "Внешний",
+    "executive.riskCategory.other": "Другое",
+
+    "executive.riskStatus.identified": "Выявлен",
+    "executive.riskStatus.assessing": "Оценивается",
+    "executive.riskStatus.mitigating": "Снижается",
+    "executive.riskStatus.monitoring": "На контроле",
+    "executive.riskStatus.accepted": "Принят",
+    "executive.riskStatus.closed": "Закрыт",
+    "executive.riskStatus.cancelled": "Отменён",
+
+    "executive.riskLevel.low": "Низкий",
+    "executive.riskLevel.medium": "Средний",
+    "executive.riskLevel.high": "Высокий",
+    "executive.riskLevel.critical": "Критический",
+
+    "executive.riskSource.manual": "Вручную",
+    "executive.riskSource.schedule": "Сроки",
+    "executive.riskSource.finance": "Финансы",
+    "executive.riskSource.quality": "Качество",
+    "executive.riskSource.procurement": "Снабжение",
+    "executive.riskSource.workforce": "Персонал",
+    "executive.riskSource.customer": "Клиенты",
+    "executive.riskSource.system_rule": "Системное правило",
+
+    "executive.riskVisibility.normal": "Обычная",
+    "executive.riskVisibility.restricted": "Ограниченная",
+
+    "executive.mitigationStatus.planned": "Запланирована",
+    "executive.mitigationStatus.in_progress": "В работе",
+    "executive.mitigationStatus.completed": "Выполнена",
+    "executive.mitigationStatus.cancelled": "Отменена",
+
+    "executive.riskLikelihood.rare": "Крайне редко",
+    "executive.riskLikelihood.unlikely": "Маловероятно",
+    "executive.riskLikelihood.possible": "Возможно",
+    "executive.riskLikelihood.likely": "Вероятно",
+    "executive.riskLikelihood.almost_certain": "Почти наверняка",
+
+    "executive.riskImpact.negligible": "Незначительное",
+    "executive.riskImpact.minor": "Малое",
+    "executive.riskImpact.moderate": "Умеренное",
+    "executive.riskImpact.major": "Серьёзное",
+    "executive.riskImpact.severe": "Тяжёлое",
+  },
+
+  en: {
+    "executive.risks.title": "Risk register",
+    "executive.risks.subtitle": "Identified risks, mitigations and owners",
+    "executive.risks.matrixTitle": "Risk matrix",
+    "executive.risks.matrixHint": "Select a cell to see the risks in that group.",
+    "executive.risks.matrixUnit": "risks",
+    "executive.risks.matrixListTitle": "Cell list",
+    "executive.risks.matrixTotal": "Total in matrix",
+    "executive.risks.matrixFiltered": "Matrix filtered by cell",
+    "executive.risks.matrixClear": "Clear cell selection",
+    "executive.risks.likelihood": "Likelihood",
+    "executive.risks.impact": "Impact",
+    "executive.risks.level": "Risk level",
+    "executive.risks.exposure": "Risk exposure",
+    "executive.risks.exposureHint": "Likelihood × Impact",
+    "executive.risks.exposurePreview": "Preview",
+    "executive.risks.exposureServerHint": "The server calculates and confirms this value.",
+    "executive.risks.category": "Category",
+    "executive.risks.owner": "Owner",
+    "executive.risks.mitigation": "Mitigation",
+    "executive.risks.dueDate": "Due date",
+    "executive.risks.identifiedAt": "Identified at",
+    "executive.risks.reviewedAt": "Reviewed at",
+    "executive.risks.reviewDate": "Next review date",
+    "executive.risks.project": "Project",
+    "executive.risks.portfolio": "Portfolio",
+    "executive.risks.empty": "No risks registered",
+    "executive.risks.name": "Title",
+    "executive.risks.description": "Description",
+    "executive.risks.status": "Status",
+    "executive.risks.source": "Source",
+    "executive.risks.visibility": "Visibility",
+    "executive.risks.openMitigations": "Open mitigations",
+    "executive.risks.closeReason": "Close reason",
+    "executive.risks.ruleCode": "Rule code",
+
+    "executive.risks.create": "New risk",
+    "executive.risks.createTitle": "Register a new risk",
+    "executive.risks.suggest": "System suggestions",
+    "executive.risks.suggestHint":
+      "The engine creates risks from deterministic rules; repeating it never duplicates.",
+    "executive.risks.suggestEmpty": "No new system risks found",
+    "executive.risks.suggestCreated": "System risks created",
+    "executive.risks.openMatrix": "Open the matrix",
+    "executive.risks.backToList": "Back to the register",
+
+    "executive.risks.detail": "Risk details",
+    "executive.risks.assessTitle": "New assessment",
+    "executive.risks.assessAction": "Assess",
+    "executive.risks.assessComment": "Assessment comment",
+    "executive.risks.assessmentsTitle": "Assessment history",
+    "executive.risks.assessmentsEmpty": "No assessments yet",
+    "executive.risks.reviewsTitle": "Reviews",
+    "executive.risks.reviewsEmpty": "No reviews yet",
+    "executive.risks.historyTitle": "Status history",
+    "executive.risks.historyEmpty": "No transitions yet",
+    "executive.risks.fromStatus": "From status",
+    "executive.risks.toStatus": "To status",
+    "executive.risks.actor": "Actor",
+    "executive.risks.comment": "Comment",
+    "executive.risks.oldScore": "Previous score",
+    "executive.risks.newScore": "New score",
+
+    "executive.risks.mitigationsTitle": "Mitigation actions",
+    "executive.risks.mitigationsEmpty": "No mitigation actions yet",
+    "executive.risks.mitigationAdd": "Add a mitigation",
+    "executive.risks.mitigationAction": "Mitigation text",
+    "executive.risks.mitigationProgress": "Progress, %",
+    "executive.risks.mitigationNote": "Note",
+    "executive.risks.mitigationDelete": "Delete mitigation",
+    "executive.risks.mitigationCompletedAt": "Completed at",
+
+    "executive.risks.transitionTitle": "Change status",
+    "executive.risks.transitionAction": "Transition",
+    "executive.risks.transitionReason": "Reason",
+    "executive.risks.transitionReasonRequired":
+      "A reason is required for Accepted, Closed and Cancelled.",
+    "executive.risks.transitionConfirm": "Confirm the transition",
+    "executive.risks.transitionEmpty": "No transition is available from this status",
+    "executive.risks.conflictTitle": "Your copy is out of date",
+    "executive.risks.conflictHint":
+      "Someone else changed this risk. Reload the page and repeat the action.",
+    "executive.risks.conflictReload": "Reload the risk",
+
+    "executive.risks.allStatuses": "All statuses",
+    "executive.risks.allLevels": "All levels",
+    "executive.risks.allCategories": "All categories",
+    "executive.risks.allSources": "All sources",
+    "executive.risks.allProjects": "All projects",
+
+    "executive.risk.item": "Register risk",
+
+    "executive.riskCategory.schedule": "Schedule",
+    "executive.riskCategory.cost": "Cost",
+    "executive.riskCategory.sales": "Sales",
+    "executive.riskCategory.finance": "Finance",
+    "executive.riskCategory.procurement": "Procurement",
+    "executive.riskCategory.quality": "Quality",
+    "executive.riskCategory.safety": "Safety",
+    "executive.riskCategory.workforce": "Workforce",
+    "executive.riskCategory.customer": "Customers",
+    "executive.riskCategory.legal": "Legal",
+    "executive.riskCategory.technical": "Technical",
+    "executive.riskCategory.external": "External",
+    "executive.riskCategory.other": "Other",
+
+    "executive.riskStatus.identified": "Identified",
+    "executive.riskStatus.assessing": "Assessing",
+    "executive.riskStatus.mitigating": "Mitigating",
+    "executive.riskStatus.monitoring": "Monitoring",
+    "executive.riskStatus.accepted": "Accepted",
+    "executive.riskStatus.closed": "Closed",
+    "executive.riskStatus.cancelled": "Cancelled",
+
+    "executive.riskLevel.low": "Low",
+    "executive.riskLevel.medium": "Medium",
+    "executive.riskLevel.high": "High",
+    "executive.riskLevel.critical": "Critical",
+
+    "executive.riskSource.manual": "Manual",
+    "executive.riskSource.schedule": "Schedule",
+    "executive.riskSource.finance": "Finance",
+    "executive.riskSource.quality": "Quality",
+    "executive.riskSource.procurement": "Procurement",
+    "executive.riskSource.workforce": "Workforce",
+    "executive.riskSource.customer": "Customers",
+    "executive.riskSource.system_rule": "System rule",
+
+    "executive.riskVisibility.normal": "Normal",
+    "executive.riskVisibility.restricted": "Restricted",
+
+    "executive.mitigationStatus.planned": "Planned",
+    "executive.mitigationStatus.in_progress": "In progress",
+    "executive.mitigationStatus.completed": "Completed",
+    "executive.mitigationStatus.cancelled": "Cancelled",
+
+    "executive.riskLikelihood.rare": "Rare",
+    "executive.riskLikelihood.unlikely": "Unlikely",
+    "executive.riskLikelihood.possible": "Possible",
+    "executive.riskLikelihood.likely": "Likely",
+    "executive.riskLikelihood.almost_certain": "Almost certain",
+
+    "executive.riskImpact.negligible": "Negligible",
+    "executive.riskImpact.minor": "Minor",
+    "executive.riskImpact.moderate": "Moderate",
+    "executive.riskImpact.major": "Major",
+    "executive.riskImpact.severe": "Severe",
+  },
+};

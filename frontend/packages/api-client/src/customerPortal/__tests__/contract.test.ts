@@ -1839,13 +1839,16 @@ describe("customer portal contract: майдонҳои сарҳади КОРМА
 // =============================================================================
 describe("customer portal contract: кодҳои хато", () => {
   const errorsPy = commonApiFile("errors.py");
-  // Марзи ПОЁН ошкоро аст: агар баъдтар блоки Phase 10 илова шавад, ҳамин
-  // ҷо ҳам марз гузошта шавад — вагарна кодҳои домени бегона ба натиҷа
-  // медароянд (маҳз ҳамин ҳолат бо Phase 8 рух дод).
+  // Марзи ПОЁН ошкоро аст: блоки Phase 10 (Маркази назорати роҳбарият) дар
+  // `errors.py` маҳз пас аз блоки Phase 9 меистад, бинобар ин марз ба анкери
+  // ХУДИ он гузошта шудааст — вагарна кодҳои домени бегона ба натиҷа
+  // медароянд (маҳз ҳамин ҳолат бо Phase 8 рух дод ва бо Phase 10 такрор
+  // мешуд, зеро анкери пештараи `# Default HTTP status per code` ПАС аз
+  // блоки нав меистад).
   const python = pythonEnumValues(
     errorsPy,
     "# --- Phase 9: customer portal",
-    "# Default HTTP status per code"
+    "# --- Phase 10: executive control center"
   );
 
   it("рӯйхати TypeScript айнан ба блоки Python баробар аст", () => {

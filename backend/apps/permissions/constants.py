@@ -888,6 +888,94 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Идоракунии кафолат ва дархостҳои кафолатӣ",
     ),
     ("customers.export", "customers", "export", "medium", "Содироти ҳисоботҳои муштариён"),
+    # --- Phase 10: Маркази назорати роҳбарият (executive) ----------------------
+    # ЗИНАИ ЯКУМ — ДАРВОЗА. `executive.view` танҳо мегӯяд «ба Марказ роҳ дорад»
+    # ва ҲЕҶ маълумотро кушода намедиҳад: доираи лоиҳаҳо дар
+    # ``authz.accessible_project_ids`` ҳисоб мешавад ва бе таъиноти
+    # ``ConstructionRoleAssignment`` натиҷа СИФР сатр аст.
+    #
+    # `executive.view_company` иҷозати аз ҳама хатарноки ин модул аст: он
+    # маҳдудияти лоиҳаро ПУРРА мебардорад ва ҳамаи лоиҳаҳои ширкатро мекушояд.
+    # Барои ҳамин он `high` аст ва ба `project_manager` ДОДА НАМЕШАВАД — мудири
+    # лоиҳа бояд лоиҳаҳои ХУДРО бинад, на портфели тамоми ширкатро.
+    #
+    # ЗИНАИ ДУЮМ — ДОМЕН. Ҳар бахши мизи корӣ иҷозати худро дорад, то роҳбари
+    # сохтмон рақамҳои молиявиро набинад ва муҳосиб ба маълумоти шахсии
+    # кормандон роҳ наёбад. `view_financial` ва `view_sensitive` `high`-анд.
+    ("executive.view", "executive", "view", "low", "Дастрасӣ ба Маркази назорати роҳбарият"),
+    (
+        "executive.view_company",
+        "executive",
+        "view_company",
+        "high",
+        "Дидани ҲАМАИ лоиҳаҳои ширкат (бардоштани маҳдудияти лоиҳа)",
+    ),
+    (
+        "executive.view_portfolio",
+        "executive",
+        "view_portfolio",
+        "low",
+        "Дидани портфели лоиҳаҳо",
+    ),
+    ("executive.view_sales", "executive", "view_sales", "low", "Дидани нишондиҳандаҳои фурӯш"),
+    (
+        "executive.view_financial",
+        "executive",
+        "view_financial",
+        "high",
+        "Дидани нишондиҳандаҳои молиявӣ ва гардиши пул",
+    ),
+    (
+        "executive.view_operations",
+        "executive",
+        "view_operations",
+        "low",
+        "Дидани нишондиҳандаҳои амалиётӣ (сохтмон, ҷадвал, таъминот)",
+    ),
+    (
+        "executive.view_workforce",
+        "executive",
+        "view_workforce",
+        "low",
+        "Дидани нишондиҳандаҳои қувваи корӣ",
+    ),
+    (
+        "executive.view_customers",
+        "executive",
+        "view_customers",
+        "low",
+        "Дидани нишондиҳандаҳои муштариён ва супоридан",
+    ),
+    (
+        "executive.view_sensitive",
+        "executive",
+        "view_sensitive",
+        "high",
+        "Дидани ҷузъиёти ҳассос дар ҳисоботи роҳбарият",
+    ),
+    (
+        "executive.manage_targets",
+        "executive",
+        "manage_targets",
+        "medium",
+        "Танзими ҳадафҳои KPI",
+    ),
+    (
+        "executive.manage_portfolio",
+        "executive",
+        "manage_portfolio",
+        "medium",
+        "Идоракунии портфели лоиҳаҳо",
+    ),
+    ("executive.manage_risks", "executive", "manage_risks", "medium", "Идоракунии феҳристи хатар"),
+    (
+        "executive.manage_alerts",
+        "executive",
+        "manage_alerts",
+        "medium",
+        "Идоракунии огоҳиҳои роҳбарият",
+    ),
+    ("executive.export", "executive", "export", "medium", "Содироти ҳисоботи роҳбарият"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1435,6 +1523,48 @@ _MANAGER = _merge(_MANAGER, _CUSTOMERS_FULL)
 _SALES_MANAGER = _merge(_SALES_MANAGER, _CUSTOMERS_OPERATE)
 _BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _CUSTOMERS_OPERATE)
 _ACCOUNTING = _merge(_ACCOUNTING, _merge(_CUSTOMERS_FINANCE, ["customers.export"]))
+
+# --- Phase 10: Маркази назорати роҳбарият -------------------------------------
+# Зинанизом: VIEW -> SALES -> FINANCE -> FULL. Ҳар зина зинаи поинро пурра дар
+# бар мегирад, бинобар ин иҷозати «фаромӯшшуда» пайдо намешавад.
+#
+# `_EXECUTIVE_VIEW` ЯДРОи камтарин аст: дарвоза + портфел + амалиёт. Он
+# `view_company` НАДОРАД, яъне соҳиби он танҳо лоиҳаҳои таъиноти худро
+# мебинад (ниг. ``authz.accessible_project_ids``).
+_EXECUTIVE_VIEW = [
+    "executive.view",
+    "executive.view_portfolio",
+    "executive.view_operations",
+]
+_EXECUTIVE_SALES = [*_EXECUTIVE_VIEW, "executive.view_sales", "executive.view_customers"]
+# Тарафи ПУЛ. `view_financial` маҳз ин ҷо (ва на поинтар) илова мешавад —
+# ҳамон қарори `_CUSTOMERS_FINANCE`-и Phase 9.
+_EXECUTIVE_FINANCE = [*_EXECUTIVE_SALES, "executive.view_financial", "executive.export"]
+_EXECUTIVE_FULL = [
+    *_EXECUTIVE_FINANCE,
+    "executive.view_company",
+    "executive.view_workforce",
+    "executive.view_sensitive",
+    "executive.manage_targets",
+    "executive.manage_portfolio",
+    "executive.manage_risks",
+    "executive.manage_alerts",
+]
+
+# Роҳбарият пурра (аз ҷумла `view_company`). Мудири лоиҳа мизи кориро мебинад,
+# вале ТАНҲО лоиҳаҳои худро ва БЕ рақамҳои молиявӣ. Муҳосибот пулро мебинад ва
+# содирот мегирад, вале портфел ва хатарро идора намекунад.
+#
+# ДИҚҚАТ: `_MANAGER` ба ду нақш меравад (`director`, `sales_director`),
+# `_BRANCH_MANAGER` ба `project_manager` ва `_ACCOUNTING` ба
+# `accountant`/`cashier` — ин тақсими МАВҶУДАИ ROLE_TEMPLATES аст, на қарори
+# нави Phase 10.
+_MANAGER = _merge(_MANAGER, _EXECUTIVE_FULL)
+_BRANCH_MANAGER = _merge(
+    _BRANCH_MANAGER,
+    [*_EXECUTIVE_VIEW, "executive.view_sales", "executive.view_workforce"],
+)
+_ACCOUNTING = _merge(_ACCOUNTING, ["executive.view", "executive.view_financial", "executive.export"])
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

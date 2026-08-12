@@ -23,12 +23,18 @@ from typing import Any
 
 from django.conf import settings as django_settings
 from django.core.cache import cache
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, DecimalField, Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
 from .models_issues import MaterialConsumption, MaterialConsumptionLine
-from .models_stock import StockBatch, StockCount, StockItem, StockMovement
+from .models_stock import (
+    StockBatch,
+    StockCount,
+    StockItem,
+    StockMovement,
+    StockMovementLine,
+)
 
 #: Ҳамон кодҳои мавҷудаи иҷозат (қарори W3 — кодҳои нав сохта намешаванд).
 VIEW_PERMISSION = "warehouse.view"
@@ -54,6 +60,7 @@ PENDING_COUNT_STATUSES: tuple[str, ...] = (
 
 _ZERO = Decimal("0")
 _QTY_Q = Decimal("0.001")
+_MONEY_Q = Decimal("0.01")
 _RATE_Q = Decimal("0.0001")
 
 
@@ -62,6 +69,13 @@ def _qty(value: Any) -> str:
     if value is None:
         return str(_ZERO.quantize(_QTY_Q))
     return str(Decimal(str(value)).quantize(_QTY_Q))
+
+
+def _money(value: Any) -> str:
+    """Маблағ ҳамчун сатри Decimal-и 2-рақама (ҳамон қолиби procurement)."""
+    if value is None:
+        return str(_ZERO.quantize(_MONEY_Q))
+    return str(Decimal(str(value)).quantize(_MONEY_Q))
 
 
 # =============================================================================
@@ -243,6 +257,99 @@ def _stock_fresh(query: AnalyticsQuery) -> dict[str, Any]:
 
 
 # =============================================================================
+# 1б. АРЗИШИ захира (Phase 10 — талаби Маркази назорати роҳбарият)
+# =============================================================================
+#: Партияи «суст ҳаракаткунанда»: аз рӯзи охирини ҲАРАКАТИ мавод ин қадар рӯз
+#: гузашт. Рақам аз ``MOVEMENT_WINDOW_DAYS``-и графика ҶУДО аст ва қасдан
+#: калонтар: график тирезаи намоиш аст, «сустҳаракат» бошад қарори тиҷоратӣ.
+SLOW_MOVING_DAYS = 90
+
+
+def stock_value(query: AnalyticsQuery) -> dict[str, Any]:
+    """Арзиши ПУЛИИ захираи анбор.
+
+    *** ЧАРО ИН ФУНКСИЯ ДАР ``warehouse`` АСТ, НА ДАР ``executive`` ***
+
+    Талабгори якуми он мизи кории роҳбарият аст (``warehouse.stock_value``),
+    вале худи ҳисоб ба домени анбор тааллуқ дорад: он ба маънои
+    ``StockItem.average_cost`` ва ба он такя мекунад, ки «арзиш» =
+    ``quantity_on_hand × average_cost``. Агар ин формула дар ``executive``
+    менишаст, домени анбор наметавонист онро иваз кунад ва ду ҷои ҳисоб
+    пайдо мешуд.
+
+    *** ``average_cost`` ``NULL`` МЕШАВАД — ВА ИН ПИНҲОН НАМЕШАВАД ***
+
+    Мавод метавонад ҳанӯз ягон қабули дорои нарх надошта бошад. Чунин slot
+    ба ҷамъ ҲАМЧУН СИФР дохил намешавад (он «сифр сомонӣ» нест, балки
+    «номаълум» аст) ва алоҳида дар ``unvalued_items``/``unvalued_quantity``
+    шумурда мешавад. Бе ин ду майдон ҷамъи 0 ва ҷамъи «ҳанӯз баҳо нашуда»
+    дар экран як хел менамуданд.
+
+    *** ЛОИҲА ***
+
+    ``StockItem`` майдони ``project`` НАДОРАД — банди он ба лоиҳа тавассути
+    ``warehouse.project`` меравад. Бинобар ин филтри ``project`` анбори
+    МАРКАЗӢ-ро (бе лоиҳа) берун мемонад; ин рафтори дуруст аст: захираи
+    анбори марказӣ ба ҳеҷ лоиҳаи мушаххас тааллуқ надорад.
+
+    БУҶЕТИ ПУРСИШ: 2 (ҷамъи арзиш, слоти сустҳаракат).
+    """
+    company_id = query.company_id
+    scope = _warehouse_q(query) & _material_q(query)
+    if query.project_id is not None:
+        scope &= Q(warehouse__project_id=query.project_id)
+    items = StockItem.objects.for_company(company_id).filter(scope)
+
+    valued = Q(average_cost__isnull=False)
+    totals = items.aggregate(  # пурсиши №1
+        total_value=Sum(
+            F("quantity_on_hand") * F("average_cost"),
+            filter=valued,
+            output_field=DecimalField(max_digits=24, decimal_places=4),
+        ),
+        reserved_value=Sum(
+            F("quantity_reserved") * F("average_cost"),
+            filter=valued,
+            output_field=DecimalField(max_digits=24, decimal_places=4),
+        ),
+        valued_items=Count("pk", filter=valued),
+        unvalued_items=Count("pk", filter=~valued),
+        unvalued_quantity=Sum("quantity_on_hand", filter=~valued),
+    )
+
+    # пурсиши №2: слоте, ки мавод[-и он] дар ``SLOW_MOVING_DAYS`` рӯзи охир
+    # ҳеҷ ҳаракати ПОСТШУДА надошт. Санҷиш бо ``Exists`` меравад, на бо
+    # ``Max`` + муқоиса дар Python: дуюмаш ҳамаи ҳаракатҳои таърихро мехонд.
+    # Танҳо ``posted``: ҳаракати draft ҳеҷ захираро ҳаракат надодааст.
+    cutoff = query.today - dt.timedelta(days=SLOW_MOVING_DAYS)
+    recent_movement = StockMovementLine.objects.for_company(company_id).filter(
+        material_id=OuterRef("material_id"),
+        movement__status=StockMovement.Status.POSTED,
+        movement__posted_at__date__gte=cutoff,
+    )
+    slow = (
+        items.filter(valued).annotate(has_recent=Exists(recent_movement)).filter(has_recent=False)
+    )
+    slow_value = slow.aggregate(
+        value=Sum(
+            F("quantity_on_hand") * F("average_cost"),
+            output_field=DecimalField(max_digits=24, decimal_places=4),
+        )
+    )["value"]
+
+    return {
+        **_envelope(query),
+        "total_value": _money(totals["total_value"]),
+        "reserved_value": _money(totals["reserved_value"]),
+        "slow_moving_value": _money(slow_value),
+        "slow_moving_days": SLOW_MOVING_DAYS,
+        "valued_items": totals["valued_items"],
+        "unvalued_items": totals["unvalued_items"],
+        "unvalued_quantity": _qty(totals["unvalued_quantity"]),
+    }
+
+
+# =============================================================================
 # 2. Истеъмол
 # =============================================================================
 def consumption(query: AnalyticsQuery) -> dict[str, Any]:
@@ -357,6 +464,7 @@ __all__ = [
     "EXPIRY_SOON_DAYS",
     "MOVEMENT_WINDOW_DAYS",
     "PENDING_COUNT_STATUSES",
+    "SLOW_MOVING_DAYS",
     "VIEW_PERMISSION",
     "AnalyticsQuery",
     "build_query",
@@ -365,4 +473,5 @@ __all__ = [
     "movements",
     "stock",
     "stock_cache_key",
+    "stock_value",
 ]

@@ -1254,3 +1254,8 @@ export * from "./workforce";
 // файлро (`UUID`) `import type` мекунад.
 export * from "./customerPortal";
 
+// Phase 10 — Маркази назорати роҳбарият (`./executive/`). ОХИРИН меистад ва
+// ҳамон қоидаро мерос мегирад: `executive/common.ts` типҳои базавии ҳамин
+// файлро (`UUID`, `ISODate`, `ISODateTime`, `DecimalString`) `import type`
+// мекунад ва тартиби дигар `TS2303: Circular definition of import alias` медод.
+export * from "./executive";

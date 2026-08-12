@@ -75,6 +75,7 @@ LOCAL_APPS = [
     "apps.finance",
     "apps.workforce",
     "apps.portal",
+    "apps.executive",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -414,6 +415,34 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.portal.tasks.notify_installments_due_soon",
         "schedule": crontab(minute="5", hour="8"),
         "options": {"queue": "notifications"},
+    },
+    # --- Phase 10: Маркази назорати роҳбарият (§99) ------------------------
+    # Ҳарду вазифа ИДЕМПОТЕНТанд: муҳаррики огоҳӣ бо ``fingerprint``
+    # дедупликатсия мекунад (§64), гарм кардани кэш бошад upsert-и
+    # детерминистист. Такрори иҷро (retry, ду worker) сатри дуюм намесозад.
+    #
+    # Дақиқаҳо қасдан аз вазифаҳои Phase 5–9 ҷудо гирифта шудаанд: муҳаррик
+    # ``project_kpi_rows``-и вазнинро (25 пурсиш ба ҳар ширкат) меронад ва
+    # ҳамзамонии он бо job-ҳои таҳлилии дигар базаро бесабаб бор мекард.
+    "executive-evaluate-alert-rules": {
+        "task": "apps.executive.tasks.evaluate_executive_alert_rules",
+        "schedule": crontab(minute="25", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "executive-refresh-project-health": {
+        "task": "apps.executive.tasks.refresh_project_health",
+        "schedule": crontab(minute="45", hour="*/4"),
+        "options": {"queue": "maintenance"},
+    },
+    # Суратгирии ҳаррӯза (§81, §82). Соати 01:15 ҚАСДАН пас аз
+    # ``portal-mark-overdue-installments`` (00:35) аст: пеш аз он қистҳои
+    # ҳанӯз тамғанашуда ҳамчун «дар вақт» ях мешуданд ва графики қарзи
+    # мӯҳлатгузашта абадан паст мемонд. Вазифа upsert аст ва сурати рӯзи
+    # ГУЗАШТАро бознависӣ намекунад — такрори иҷро бехатар аст.
+    "executive-refresh-snapshots": {
+        "task": "apps.executive.tasks.refresh_executive_snapshots",
+        "schedule": crontab(minute="15", hour="1"),
+        "options": {"queue": "maintenance"},
     },
 }
 
@@ -774,6 +803,49 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 10.5–10.6: хатар ва огоҳӣ ---------------------------------
+        # Нӯҳ set-и нав дар майдонҳое меоянд, ки дар система аллакай даҳҳо
+        # маротиба вомехӯранд: ``status``, ``to_status``, ``severity``,
+        # ``category``, ``source``, ``operator``, ``level``, ``visibility``.
+        # Бе override spectacular ба ҳар кадом номи hash-дор медиҳад
+        # (``Status778Enum``) ва ҳар мавҷи нав онро ҷойиваз мекунад — маҳз
+        # ҳамон дарси ``RoleEnum``.
+        #
+        # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — literal танҳо
+        # вақте кор мекунад, ки label == value, вале ин enum-ҳо label-и
+        # хонданӣ доранд (``"In progress"`` ва ғ.).
+        "ExecutiveRiskStatusEnum": "apps.executive.models_risk.RiskStatus",
+        # ``RiskLevel`` (low/medium/high/critical) АЙНАН ҳамон set-и
+        # ``SeverityLevelEnum``-и Phase 5 аст ва ҚАСДАН override НАМЕГИРАД:
+        # ду ном барои ЯК set хатои «duplication issues»-и худи spectacular
+        # медиҳад (ҳамон қарори ``ContractApprovalDecision``-и Phase 9).
+        # Ҳарду домен як компонентро мубодила мекунанд.
+        "ExecutiveRiskSourceEnum": "apps.executive.models_risk.RiskSource",
+        "ExecutiveRiskVisibilityEnum": "apps.executive.models_risk.RiskVisibility",
+        "ExecutiveRiskMitigationStatusEnum": "apps.executive.models_risk.MitigationStatus",
+        "ExecutiveAlertCategoryEnum": "apps.executive.models_alert.AlertCategory",
+        "ExecutiveAlertOperatorEnum": "apps.executive.models_alert.AlertOperator",
+        "ExecutiveAlertSeverityEnum": "apps.executive.models_alert.AlertSeverity",
+        "ExecutiveAlertStatusEnum": "apps.executive.models_alert.AlertStatus",
+        # --- Phase 10: Маркази назорати роҳбарият ----------------------------
+        # ``scope`` дар система аллакай СЕ set дошт (``CRMAnalyticsScopeEnum``,
+        # ``ConstructionWbsTemplateScopeEnum``, ``QualificationRequirementScopeEnum``)
+        # ва ҳар се ошкоро пин шудаанд. Set-и ЧОРУМ (намуди нигоҳдошташуда)
+        # бе ин сатр номи hash-дори ``Scope2d2Enum`` мегирифт — яъне
+        # компоненти оммавӣ ба хэши маҷмӯи choice баста мешуд ва ҳар мавҷи нав
+        # онро ҷойиваз мекард (дарси ``RoleEnum``).
+        # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — literal танҳо
+        # вақте кор мекунад, ки label == value.
+        "ExecutiveSavedViewScopeEnum": "apps.executive.models_foundation.SavedViewScope",
+        # ``status``-и портфел set-и ЧАНДУМИН «status»-и система аст. Бе ин
+        # сатр он номи hash-дори ``Status778Enum`` мегирифт — яъне номи
+        # компоненти оммавӣ ба тартиби бор шудани модулҳо баста мешуд ва ҳар
+        # домени нав онро ҷойиваз мекард (ҳамон дарси ``RoleEnum``).
+        "ExecutivePortfolioStatusEnum": "apps.executive.models_portfolio.PortfolioStatus",
+        # ``date_range_code`` ҳозир бархӯрд надорад, вале ошкоро пин мешавад:
+        # ҳамин ки домени оянда set-и дуюми давра орад, номи компоненти
+        # оммавии мо ба hash иваз мешуд (ҳамон қарори Phase 9.6–9.7).
+        "ExecutiveDateRangeEnum": "apps.executive.models_foundation.ExecutiveDateRange",
         # --- Phase 9: портали муштарӣ ---------------------------------------
         # Панҷ бархӯрди нав: ``status``/``to_status``/``role``/``channel`` дар
         # портал set-ҳои худро доранд ва бо доменҳои пешин ҳамном мешаванд.

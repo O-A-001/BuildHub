@@ -37,7 +37,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import ExpressionWrapper, Sum
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -66,7 +66,7 @@ from .models_payment import (
     PaymentProof,
     PaymentProofStatus,
 )
-from .models_property import CustomerProperty
+from .models_property import ACTIVE_PROPERTY_STATUSES, CustomerProperty
 from .services_contract import check_tenant
 from .services_installment import derive_item_status, recalc_plan_status
 
@@ -836,6 +836,177 @@ def customer_balance(
 
 
 # =============================================================================
+# Ҷамъбасти қарзи ШИРКАТ (Phase 10 — талаби Маркази назорати роҳбарият)
+# =============================================================================
+def company_receivables_summary(company, *, project_ids=None) -> dict[str, Any]:
+    """Қарзи муштариён дар сатҳи ШИРКАТ — як сатр ва тақсим аз рӯи лоиҳа.
+
+    *** ЧАРО ИН ФУНКСИЯ ДАР ``portal`` АСТ, НА ДАР ``executive`` ***
+
+    ``customer_balance`` тавозуни ЯК муштариро медиҳад; ҷамъбасти сатҳи
+    ширкат дар система вуҷуд надошт. Он метавонист дар Маркази назорат
+    навишта шавад, вале он гоҳ ду таърифи «қарз» пайдо мешуд ва рӯзе
+    кабинети муштарӣ ва мизи кории роҳбар ду рақами гуногун нишон медоданд.
+    Таъриф ЯК ҷо мемонад — ҳамин ҷо, дар паҳлӯи ``customer_balance``.
+
+    *** ҲАМОН ТАЪРИФҲО ***
+
+    * ба «пардохт» ТАНҲО ``confirmed`` дохил мешавад
+      (``CustomerPaymentStatus.CONFIRMED`` — ҳамон қоидаи №1-и модул);
+    * ба «ҷадвал» танҳо қистҳои ``ACTIVE_SCHEDULE_STATUSES`` (бекоршуда не);
+    * «мӯҳлатгузашта» аз ``due_date < today`` меояд ва бо
+      ``amount − paid_amount`` ҳисоб мешавад — ҳамон ``outstanding_amount``,
+      вале дар SQL (``customer_balance`` онро дар Python мекунад, зеро он ҷо
+      сухан аз даҳҳо сатр меравад, ин ҷо аз даҳҳо ҳазор).
+
+    *** ЧАРО ``outstanding`` ИН ҶО АЗ ``customer_balance`` ФАРҚ МЕКУНАД ***
+
+    ``customer_balance`` ``max(ҷадвал − ҳамаи пардохтҳо, 0)``-ро БАРОИ ЯК
+    МУШТАРӢ мегирад — маҳз ҳамон ҷо буриш дуруст аст. Дар сатҳи ширкат
+    ҳамон формула зиёдпардохти як муштариро аз қарзи дигаре тарҳ мекард ва
+    қарзи умумиро СУСТ нишон медод. Бинобар ин ин ҷо ``outstanding`` ҷамъи
+    ``amount − paid_amount``-и қистҳои КУШОДА аст: он ҳеҷ гоҳ манфӣ
+    намешавад ва зиёдпардохт алоҳида дар ``unallocated_payments`` дида
+    мешавад.
+
+    ``project_ids``: ``None`` = тамоми ширкат; ``()`` = ҳеҷ лоиҳа (ва
+    ҳамаи рақамҳо сифр). Ин ҳамон қарордоди ``accessible_project_ids`` аст
+    ва ``if not project_ids`` ин ҷо ҚАСДАН навишта нашудааст.
+
+    Роҳи лоиҳа: ``InstallmentScheduleItem → plan → property → project``.
+    ``CustomerProperty.project`` майдони ҳатмист (денормализатсия аз
+    ``unit.project``), бинобар ин ҳар қист ҳамеша ба як лоиҳа мерасад.
+
+    БУҶЕТИ ПУРСИШ: 3 (қистҳо аз рӯи лоиҳа, пардохтҳо аз рӯи лоиҳа,
+    муштариёни фаъол) — аз шумораи лоиҳа ва муштарӣ вобаста НЕСТ.
+    """
+    from django.db.models import Case, Count, DecimalField, F, Q, Value, When
+    from django.db.models.functions import Coalesce
+
+    company_id = getattr(company, "pk", company)
+    today = timezone.localdate()
+
+    item_scope = Q(status__in=sorted(ACTIVE_SCHEDULE_STATUSES))
+    payment_scope = Q(status=CustomerPaymentStatus.CONFIRMED)
+    if project_ids is not None:
+        ids = list(project_ids)
+        item_scope &= Q(plan__property__project_id__in=ids)
+        # Пардохт метавонад на ``property`` ва на ``plan`` надошта бошад
+        # (пешпардохти умумӣ) — чунин сатр ба ҳеҷ лоиҳа тааллуқ надорад ва
+        # ҳангоми буриши scope БЕРУН мемонад. Ин қасдан аст: нисбат додани
+        # он ба лоиҳаи тасодуфӣ рақами бардурӯғ месохт.
+        payment_scope &= Q(property__project_id__in=ids) | Q(
+            plan__property__project_id__in=ids, property__isnull=True
+        )
+
+    outstanding_expr = ExpressionWrapper(
+        F("amount") - F("paid_amount"), output_field=DecimalField(max_digits=18, decimal_places=2)
+    )
+    overdue_expr = Case(
+        When(due_date__lt=today, then=outstanding_expr),
+        default=Value(_ZERO),
+        output_field=DecimalField(max_digits=18, decimal_places=2),
+    )
+
+    item_rows = list(  # пурсиши №1
+        InstallmentScheduleItem.objects.for_company_id(company_id)
+        .filter(item_scope)
+        .values(project=F("plan__property__project_id"))
+        .annotate(
+            scheduled=Coalesce(Sum("amount"), Value(_ZERO)),
+            allocated=Coalesce(Sum("paid_amount"), Value(_ZERO)),
+            outstanding=Coalesce(Sum(outstanding_expr), Value(_ZERO)),
+            overdue=Coalesce(Sum(overdue_expr), Value(_ZERO)),
+            overdue_items=Count(
+                "pk", filter=Q(due_date__lt=today) & Q(status__in=OPEN_ITEM_STATUSES)
+            ),
+            open_items=Count("pk", filter=Q(status__in=OPEN_ITEM_STATUSES)),
+        )
+        .order_by()
+    )
+
+    payment_rows = list(  # пурсиши №2
+        CustomerPayment.objects.for_company_id(company_id)
+        .filter(payment_scope)
+        .values(project=Coalesce(F("property__project_id"), F("plan__property__project_id")))
+        .annotate(paid=Coalesce(Sum("amount"), Value(_ZERO)), payments=Count("pk"))
+        .order_by()
+    )
+
+    by_project: dict[str, dict[str, Any]] = {}
+
+    def _bucket(project_id) -> dict[str, Any]:
+        key = str(project_id) if project_id is not None else ""
+        return by_project.setdefault(
+            key,
+            {
+                "scheduled": _ZERO,
+                "allocated": _ZERO,
+                "outstanding": _ZERO,
+                "overdue": _ZERO,
+                "overdue_items": 0,
+                "open_items": 0,
+                "paid": _ZERO,
+                "payments": 0,
+            },
+        )
+
+    for row in item_rows:
+        bucket = _bucket(row["project"])
+        bucket["scheduled"] = to_money(row["scheduled"] or _ZERO)
+        bucket["allocated"] = to_money(row["allocated"] or _ZERO)
+        bucket["outstanding"] = to_money(row["outstanding"] or _ZERO)
+        bucket["overdue"] = to_money(row["overdue"] or _ZERO)
+        bucket["overdue_items"] = row["overdue_items"]
+        bucket["open_items"] = row["open_items"]
+    for row in payment_rows:
+        bucket = _bucket(row["project"])
+        bucket["paid"] = to_money(row["paid"] or _ZERO)
+        bucket["payments"] = row["payments"]
+
+    def _sum(key: str):
+        return to_money(sum((bucket[key] for bucket in by_project.values()), _ZERO))
+
+    def _count(key: str) -> int:
+        return sum(bucket[key] for bucket in by_project.values())
+
+    scheduled = _sum("scheduled")
+    paid = _sum("paid")
+    allocated = _sum("allocated")
+
+    customer_scope = Q(status__in=sorted(ACTIVE_PROPERTY_STATUSES))
+    if project_ids is not None:
+        customer_scope &= Q(project_id__in=list(project_ids))
+    customers = (  # пурсиши №3
+        CustomerProperty.objects.for_company_id(company_id)
+        .filter(customer_scope)
+        .values("customer_id")
+        .distinct()
+        .count()
+    )
+
+    return {
+        "scheduled": scheduled,
+        "paid": paid,
+        "allocated": allocated,
+        # Пешпардохти ҳанӯз ба ягон қист тақсимнашуда. Он ҳеҷ гоҳ манфӣ
+        # намешавад: ``paid < allocated`` танҳо дар ҳолати маълумоти вайрон
+        # мумкин аст ва он ҷо ҳам сифр беҳтар аз рақами манфист.
+        "unallocated_payments": to_money(max(paid - allocated, _ZERO)),
+        "outstanding": _sum("outstanding"),
+        "overdue": _sum("overdue"),
+        "overdue_items": _count("overdue_items"),
+        "open_items": _count("open_items"),
+        "payments": _count("payments"),
+        "customers": customers,
+        "collection_rate": (
+            to_money(allocated / scheduled * Decimal("100")) if scheduled > _ZERO else _ZERO
+        ),
+        "by_project": by_project,
+    }
+
+
+# =============================================================================
 # Далели пардохт
 # =============================================================================
 def submit_proof(
@@ -1011,6 +1182,7 @@ __all__ = [
     "PROOF_ENTITY_TYPE",
     "RECEIPT_ENTITY_TYPE",
     "allocation_total",
+    "company_receivables_summary",
     "confirm_payment",
     "customer_balance",
     "ensure_allocations_balanced",
