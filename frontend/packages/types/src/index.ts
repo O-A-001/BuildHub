@@ -1275,3 +1275,11 @@ export * from "./executive";
 // мерос мегирад: `saas/common.ts` типҳои базавии ҳамин файлро (`DecimalString`,
 // `ISODateTime`) ва `saas/signup.ts` типи `User`-ро `import type` мекунанд.
 export * from "./saas";
+
+// Phase 11 — КОНСОЛИ ПЛАТФОРМА (`./platform/`, `/api/v1/platform/**`).
+//
+// Домени ҶУДО аз `./saas`: `saas` он чизест, ки муштарӣ дар бораи обунаи
+// ХУДАШ мебинад, ин ҷо бошад — он чизест, ки соҳиби платформа дар бораи ҲАМАИ
+// муштариён мебинад (cross-tenant, бе `X-Company-ID`). Ҳамон қоидаи тартиб:
+// `platform/common.ts` типҳои базавии ҳамин файлро `import type` мекунад.
+export * from "./platform";

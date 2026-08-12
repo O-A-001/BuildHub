@@ -48,6 +48,12 @@ import { executiveMessages } from "./executive";
 // Луғати платформаи SaaS (Phase 11) — ҳамон нақшаи васл. Калидҳояш префикси
 // `saas.` доранд ва parity-и худӣ доранд (`saas/__tests__/parity.test.ts`).
 import { saasMessages } from "./saas";
+// Луғати КОНСОЛИ ПЛАТФОРМА (Phase 11, `apps/super-admin`) — ҳамон нақшаи васл.
+// Калидҳояш префикси `platform.` доранд ва parity-и худӣ доранд
+// (`platform/__tests__/parity.test.ts`). Аз `saas.` ҶУДОСТ: он сарҳади
+// муштарӣ дар доираи як ширкат аст, ин — сарҳади соҳиби платформа аз болои
+// ҳамаи ширкатҳо.
+import { platformMessages } from "./platform";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -57,6 +63,15 @@ export { crmErrorMessage, crmMessages, crmTimelineEventLabel } from "./crm";
 export { websiteSettingsMessages } from "./websiteSettings";
 export { landingPageMessages } from "./landingPage";
 export { unitPublicMessages } from "./unitPublic";
+// Ёварони КОНСОЛИ ПЛАТФОРМА — ҳамон нақшаи `crmErrorMessage`: онҳо аз реша
+// содир мешаванд, зеро `@buildhub/i18n` `exports`-и зерроҳ надорад ва
+// `apps/super-admin` наметавонад `@buildhub/i18n/platform`-ро ворид кунад.
+export {
+  platformErrorMessage,
+  platformMessages,
+  platformRoleLabel,
+  platformStatusLabel,
+} from "./platform";
 
 type Dict = Record<string, string>;
 
@@ -1496,6 +1511,7 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["customerPortal", customerPortalMessages],
   ["executive", executiveMessages],
   ["saas", saasMessages],
+  ["platform", platformMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

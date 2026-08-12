@@ -19,6 +19,13 @@ from __future__ import annotations
 
 from django.urls import path
 
+from .views_analytics import PlatformAnalyticsView
+from .views_plans import (
+    PlatformPlanArchiveView,
+    PlatformPlanDetailView,
+    PlatformPlanListView,
+    PlatformPlanReorderView,
+)
 from .views_platform import (
     PlatformAuditView,
     PlatformCompanyDetailView,
@@ -29,6 +36,12 @@ from .views_platform import (
     PlatformMemberDetailView,
     PlatformMemberListView,
 )
+from .views_platform_billing import (
+    PlatformBillingSummaryView,
+    PlatformInvoiceListView,
+    PlatformPaymentListView,
+    PlatformSubscriptionListView,
+)
 from .views_support import SupportSessionEndView, SupportSessionListCreateView
 
 app_name = "platform_admin"
@@ -36,6 +49,7 @@ app_name = "platform_admin"
 urlpatterns = [
     # --- роҳҳои собит ---
     path("dashboard/", PlatformDashboardView.as_view(), name="platform-dashboard"),
+    path("analytics/", PlatformAnalyticsView.as_view(), name="platform-analytics"),
     path("members/", PlatformMemberListView.as_view(), name="platform-members"),
     path(
         "members/<uuid:membership_id>/",
@@ -53,6 +67,29 @@ urlpatterns = [
         SupportSessionEndView.as_view(),
         name="platform-support-session-end",
     ),
+    # --- биллинги платформа (11.19) — ҳама ТАНҲО ХОНИШ ---
+    # ``billing/summary/`` пеш аз ҳар роҳи эҳтимолии ``billing/<...>`` меистад:
+    # ҳозир рақиб нест, вале ҳамон қоидаи тартиби файл (доми `DefaultRouter`-и
+    # Phase 4/5/10, ки бо «ҳозир бехатар» сар мешуд).
+    path("billing/summary/", PlatformBillingSummaryView.as_view(), name="platform-billing-summary"),
+    path(
+        "subscriptions/",
+        PlatformSubscriptionListView.as_view(),
+        name="platform-subscriptions",
+    ),
+    path("invoices/", PlatformInvoiceListView.as_view(), name="platform-invoices"),
+    path("payments/", PlatformPaymentListView.as_view(), name="platform-payments"),
+    # --- каталоги планҳо (11.18) ---
+    # ``plans/reorder/`` ҲАТМАН пеш аз ``plans/<uuid:plan_id>/`` меистад,
+    # вагарна ``reorder`` ҳамчун ID хонда мешуд. Навъи ``uuid`` ҳимояи дуюм аст.
+    path("plans/reorder/", PlatformPlanReorderView.as_view(), name="platform-plan-reorder"),
+    path("plans/", PlatformPlanListView.as_view(), name="platform-plans"),
+    path(
+        "plans/<uuid:plan_id>/archive/",
+        PlatformPlanArchiveView.as_view(),
+        name="platform-plan-archive",
+    ),
+    path("plans/<uuid:plan_id>/", PlatformPlanDetailView.as_view(), name="platform-plan-detail"),
     # --- ширкатҳо ---
     path("companies/", PlatformCompanyListView.as_view(), name="platform-companies"),
     path(

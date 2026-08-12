@@ -95,6 +95,14 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Tenant resolution runs after authentication so it can read request.user.
     "apps.common.middleware.TenantMiddleware",
+    # Phase 11.23 — ҳисобкунаки `api_requests_month`.
+    #
+    # 【ЧАРО МАҲЗ ПОЁНИ РӮЙХАТ】Он дар фазаи ҶАВОБ кор мекунад ва контексти
+    # tenant-ро мехонад. `TenantMiddleware` ҳамон контекстро дар `finally`-и
+    # ХУДАШ пок мекунад; `finally`-и middleware-и БЕРУНӢ пас аз `__call__`-и
+    # ҳамаи дохилиҳо иҷро мешавад — яъне дар ин ҷо контекст ҳанӯз зинда аст.
+    # Ҷойивазкунии ин ду сатр ҳисобкунакро хомӯшона ба сифр мебарад.
+    "apps.subscriptions.middleware_usage.ApiUsageMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

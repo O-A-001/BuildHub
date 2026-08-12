@@ -633,6 +633,18 @@ class ErrorCode:
     #: Мӯҳлати (TTL) сессияи дастгирӣ нодуруст ё аз ҳад берун аст.
     SUPPORT_SESSION_TTL_INVALID = "support_session_ttl_invalid"
 
+    # --- Phase 11.18/11.32: идораи планҳо ва аналитикаи истифода ---
+    # 【ЧАРО ДУ КОДИ НАВ, НА `validation_error`-и УМУМӢ】
+    # Ҳарду ҳолат аз хатои ШАКЛ фарқ мекунанд: JSON комилан дуруст аст, вале
+    # МАЗМУНи он ба реестри КОД рост намеояд. `validation_error` (400) ба
+    # мизоҷ мегӯяд «бадани дархостро дуруст кун», дар ҳоле ки ин ҷо ҷавоби
+    # дуруст «калиди дигарро аз реестр интихоб кун» аст — ва маҳз рӯйхати
+    # калидҳои эътирофшуда дар `details` меояд. 422 ҳамин фарқро сабт мекунад.
+    #: Калиди `entitlements`/`limits`-и план дар реестри КОД нест.
+    PLAN_FEATURE_UNKNOWN = "plan_feature_unknown"
+    #: Тирезаи (`window`) таърихи истифода эътироф намешавад.
+    USAGE_WINDOW_INVALID = "usage_window_invalid"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1045,4 +1057,9 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID: 400,
     ErrorCode.SUPPORT_SESSION_REASON_REQUIRED: 422,
     ErrorCode.SUPPORT_SESSION_TTL_INVALID: 422,
+    # --- Phase 11.18/11.32: идораи планҳо ва аналитикаи истифода ---
+    # Ҳарду 422-анд ва на 400: шакли дархост дуруст аст, вале мазмуни он ба
+    # реестри КОД рост намеояд — ниг. шарҳи ҳамин ду код дар ``ErrorCode``.
+    ErrorCode.PLAN_FEATURE_UNKNOWN: 422,
+    ErrorCode.USAGE_WINDOW_INVALID: 422,
 }

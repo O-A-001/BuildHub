@@ -78,6 +78,7 @@ import { createWorkforceApi, type WorkforceApi } from "./workforce";
 import { createCustomerPortalApi, type CustomerPortalApi } from "./customerPortal";
 import { createExecutiveApi, type ExecutiveApi } from "./executive";
 import { createSaasApi, type SaasApi } from "./saas";
+import { createPlatformApi, type PlatformApi } from "./platform";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -264,6 +265,22 @@ export class ApiClient {
    */
   readonly saas: SaasApi;
 
+  /**
+   * Phase 11 — КОНСОЛИ ПЛАТФОРМА (`./platform/`, `/api/v1/platform/**`).
+   *
+   * Домени ҶУДО аз `saas`: `saas` сарҳади МУШТАРӢ дар доираи як tenant аст,
+   * ин ҷо бошад сарҳади СОҲИБИ ПЛАТФОРМА аз болои ҳамаи tenant-ҳо. Он ҳеҷ
+   * гоҳ `X-Company-ID` намефиристад ва мафҳуми ширкати ҷорӣ надорад.
+   *
+   * *** ЧАРО СЕАМИ ОН КӮТОҲТАРИН АСТ ***
+   * Дар ин домен `patch`, `put` ва `withVersion` умуман нестанд: ҳашт роҳи
+   * `apps/platform_admin/urls.py` танҳо `GET`/`POST`/`DELETE` доранд ва ҳеҷ
+   * модели домен `row_version` надорад. Набудани ин калид маънои онро дорад,
+   * ки constructor wiring-и `createPlatformApi`-ро гум кардааст ва ҳар
+   * саҳифаи `apps/super-admin` хомӯшона `undefined.dashboard.get()` мехонд.
+   */
+  readonly platform: PlatformApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -366,6 +383,15 @@ export class ApiClient {
       // Сарҳади ОММАВӢ: бе `Authorization`, бе refresh-и худкор.
       getPublic: (p, q) => this.getPublicJson(p, q),
       postPublic: (p, b, h) => this.postPublicJson(p, b, h),
+    });
+    this.platform = createPlatformApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      // `DELETE /platform/members/{id}/` сабабро аз БАДАН мехонад
+      // (`request.data.get("reason", …)`) — бе аргументи дуюм ҳар бекоркунӣ
+      // сатри таърихи «revoked»-и бемаъно мегирифт.
+      del: (p, b) => this.remove(p, b),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
@@ -1123,3 +1149,4 @@ export * from "./workforce";
 export * from "./customerPortal";
 export * from "./executive";
 export * from "./saas";
+export * from "./platform";

@@ -1785,3 +1785,35 @@ class BillingWebhookSignatureInvalid(AppError):
     code = ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID
     http_status = 400
     default_message = "Имзои webhook тасдиқ нашуд."
+
+
+# =============================================================================
+# Phase 11.18 / 11.32: идораи планҳо ва аналитикаи истифода
+# =============================================================================
+# Ҳамон қоидаи блокҳои боло: ҳар код синфи ХУДРО дорад ва статуси он аз
+# ``DEFAULT_HTTP_STATUS`` меояд, на аз рақами дастнависи ин ҷо.
+
+
+class PlanFeatureUnknown(AppError):
+    """Калиди ``entitlements``/``limits``-и план дар реестри КОД нест.
+
+    ``details`` ҳамеша сохти ягона дорад, то панели платформа битавонад
+    маҳз калиди айбдорро нишон диҳад ва рӯйхати иҷозатшударо пешниҳод кунад::
+
+        {"field": "entitlements", "unknown": ["crm_pro"], "known": [...]}
+
+    Ин 422 аст, на 400: JSON шаклан дуруст аст ва мушкил дар МАЗМУН аст —
+    ниг. шарҳи код дар ``apps/common/api/errors.py``.
+    """
+
+    code = ErrorCode.PLAN_FEATURE_UNKNOWN
+    http_status = 422
+    default_message = "Калиди ношиноси план — он дар реестри код нест."
+
+
+class UsageWindowInvalid(AppError):
+    """``?window=`` берун аз рӯйхати эътирофшуда (``30d``/``90d``/``12m``)."""
+
+    code = ErrorCode.USAGE_WINDOW_INVALID
+    http_status = 422
+    default_message = "Тирезаи дархостшудаи таърихи истифода эътироф намешавад."

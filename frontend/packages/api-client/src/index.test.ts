@@ -88,6 +88,12 @@ describe("ApiClient domain registry", () => {
     // `/signup` хомӯшона `undefined.plans.list()` мехонд — яъне ҳар
     // бақайдгирии нав дар қадами аввал мешикаст.
     "saas",
+    // Phase 11 — КОНСОЛИ ПЛАТФОРМА (`/api/v1/platform/**`). Набудани ин
+    // калид маънои онро дорад, ки constructor wiring-и `createPlatformApi`-ро
+    // гум кардааст ва ҳар саҳифаи `apps/super-admin` хомӯшона
+    // `undefined.dashboard.get()` мехонд — яъне консоли платформа дар
+    // қадами аввал мешикаст.
+    "platform",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

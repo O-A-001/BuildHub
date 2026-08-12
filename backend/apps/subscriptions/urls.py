@@ -21,6 +21,7 @@ from .views import (
     FeatureCatalogView,
     PlanCatalogView,
 )
+from .views_analytics import BillingSummaryView, UsageHistoryView
 from .views_billing import (
     BillingInvoiceViewSet,
     BillingPaymentViewSet,
@@ -51,6 +52,10 @@ urlpatterns = [
         name="billing-webhook",
     ),
     # --- сарҳади ДОХИЛӢ ---
+    # ``billing/summary/`` ва ``billing/profile/`` ПЕШ аз router меистанд:
+    # router префикси ``billing/`` -ро (invoices/payments) банд мекунад ва
+    # ҳамон қоидаи тартиби файл дар ин ҷо низ ошкоро нигоҳ дошта мешавад.
+    path("billing/summary/", BillingSummaryView.as_view(), name="billing-summary"),
     path("billing/profile/", BillingProfileView.as_view(), name="billing-profile"),
     path("subscriptions/current/", CurrentSubscriptionView.as_view(), name="subscription-current"),
     path(
@@ -74,6 +79,9 @@ urlpatterns = [
         SubscriptionReactivateView.as_view(),
         name="subscription-reactivate",
     ),
+    # ``usage/history/`` ҲАТМАН пеш аз ``usage/`` меистад — вагарна роҳи
+    # кӯтоҳтар онро мепӯшонд (Django аввалин мутобиқатро мегирад).
+    path("usage/history/", UsageHistoryView.as_view(), name="saas-usage-history"),
     path("usage/", UsageView.as_view(), name="saas-usage"),
     path("", include(router.urls)),
 ]

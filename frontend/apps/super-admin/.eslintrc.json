@@ -1,0 +1,27 @@
+{
+  // Конфиги ESLint-и консоли платформа.
+  //
+  // "root": true — конфиги dashboard/решаи monorepo ба ин ҷо намерасад ва
+  // баръакс; ҳар app гейти мустақили худро дорад (ҳамон қарори
+  // `apps/customer-portal/.eslintrc.json`).
+  "root": true,
+
+  // `next/typescript` (= plugin:@typescript-eslint/recommended) дидаю дониста
+  // илова шудааст: бе он `@typescript-eslint` умуман бор намешавад ва ҳар
+  // `// eslint-disable-next-line @typescript-eslint/...` ба хатои
+  // «Definition for rule ... was not found» табдил меёфт.
+  "extends": ["next/core-web-vitals", "next/typescript"],
+
+  "overrides": [
+    {
+      // `next.config.js` модули CommonJS аст: Node онро ПЕШ аз ҳар bundler
+      // мехонад, бинобар ин `require()` дар он ягона роҳ аст, на бетаваҷҷуҳӣ.
+      // Файл дидаю дониста дар доираи lint мемонад — маҳз дар он `basePath`
+      // ва `outputFileTracingRoot` ҳастанд.
+      "files": ["next.config.js"],
+      "rules": { "@typescript-eslint/no-require-imports": "off" }
+    }
+  ],
+
+  "ignorePatterns": [".next/", "node_modules/", "next-env.d.ts", "*.tsbuildinfo"]
+}

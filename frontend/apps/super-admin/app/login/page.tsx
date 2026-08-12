@@ -1,0 +1,131 @@
+"use client";
+
+// Саҳифаи вуруд ба консоли платформа.
+//
+// *** СЕ МАЙДОН, НА ДУ ***
+// `IsPlatformStaff` барои ҲАР дархости `/platform/**` дастгоҳи TOTP-и
+// ТАСДИҚШУДАРО талаб мекунад. Login-и умумӣ (`/auth/login/`) 2FA-ро ҳатмӣ
+// намекунад, яъне корбар метавонад бе рамз бомуваффақият ворид шавад ва
+// фавран дар қадами дуюм 403 `platform_mfa_required` гирад. Майдони пинҳон
+// ин ҳолатро ба «система вайрон аст» табдил медод.
+//
+// *** 404 ХАТОИ ТЕХНИКӢ НЕСТ ***
+// Дарвоза барои корбари бе узвияти платформа ҚАСДАН 404 медиҳад, то худи
+// мавҷудияти консол пинҳон монад. Барои корбаре, ки то ин ҷо расид, ин
+// маънои «шумо ҳақ надоред»-ро дорад — ва матн маҳз ҳаминро мегӯяд, на
+// «сервер ҷавоб надод».
+//
+// ҲЕҶ export-и иловагӣ дар ин файл набошад (дарси Phase 8).
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { isNoAccess, usePlatformAuth } from "../auth";
+import { platformErrorKey } from "../errors";
+import { useLocale } from "../locale";
+
+export default function LoginPage() {
+  const { locale, t } = useLocale();
+  const { login, loading, me } = usePlatformAuth();
+  const router = useRouter();
+
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+
+  // Сессия аллакай ҳаст (масалан корбар «Бозгашт»-ро зад) — ба консол.
+  useEffect(() => {
+    if (!loading && me !== null) router.replace("/dashboard");
+  }, [loading, me, router]);
+
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    if (identifier.trim() === "" || password === "") {
+      setErrorKey("platform.auth.login.error.required");
+      return;
+    }
+    setErrorKey(null);
+    setSubmitting(true);
+    try {
+      await login(identifier.trim(), password, totp);
+      router.replace("/dashboard");
+    } catch (error) {
+      // 404/`platform_access_denied` ҷумлаи ХУДРО мегиранд: коди хом
+      // `not_found` дар ин контекст «саҳифа нест»-ро мефаҳмонд, дар ҳоле ки
+      // маънои ҳақиқӣ «ин ҳисоб ба консол ҳақ надорад» мебошад.
+      setErrorKey(
+        isNoAccess(error)
+          ? "platform.errors.accessDenied404"
+          : platformErrorKey(locale, error, "platform.auth.login.error.failed")
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="center">
+      <form
+        className="form"
+        onSubmit={(event) => {
+          void onSubmit(event);
+        }}
+      >
+        <div>
+          <h1>{t("platform.auth.login.title")}</h1>
+          <p className="muted">{t("platform.auth.login.subtitle")}</p>
+        </div>
+
+        <div className="field">
+          <label htmlFor="platform-identifier">{t("platform.auth.login.identifier")}</label>
+          <input
+            id="platform-identifier"
+            name="identifier"
+            type="text"
+            autoComplete="username"
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+          />
+          <span className="muted">{t("platform.auth.login.identifierHint")}</span>
+        </div>
+
+        <div className="field">
+          <label htmlFor="platform-password">{t("platform.auth.login.password")}</label>
+          <input
+            id="platform-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor="platform-totp">{t("platform.auth.login.totp")}</label>
+          <input
+            id="platform-totp"
+            name="totp"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            value={totp}
+            onChange={(event) => setTotp(event.target.value)}
+          />
+          <span className="muted">{t("platform.auth.login.totpHint")}</span>
+        </div>
+
+        {errorKey !== null ? (
+          <p className="error" role="alert">
+            {t(errorKey)}
+          </p>
+        ) : null}
+
+        <button type="submit" className="primary" disabled={submitting}>
+          {submitting ? t("platform.auth.login.submitting") : t("platform.auth.login.submit")}
+        </button>
+      </form>
+    </div>
+  );
+}
