@@ -35913,6 +35913,49 @@ paths:
                 items:
                   $ref: '#/components/schemas/Permission'
           description: ''
+  /api/v1/plans/:
+    get:
+      operationId: plans_list
+      description: |-
+        ``GET /api/v1/plans/`` — каталоги оммавии планҳо.
+
+        Танҳо ``is_public=True`` ва ``archived_at IS NULL``. Плани архившуда аз
+        каталог мебарояд, вале обунаҳои мавҷуда бо он кор мекунанд (ниг.
+        ``Plan``-и модел) — маҳз барои ҳамин ду филтри ҶУДО, на як `is_active`.
+      tags:
+      - subscriptions
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/v1/plans/features/:
+    get:
+      operationId: plans_features_list
+      description: |-
+        ``GET /api/v1/plans/features/`` — реестри имконият ва ҳудуд.
+
+        Ҳам оммавист: саҳифаи нархнома барои ҳар план ҷадвали муқоиса мекашад ва
+        ба калидҳои тарҷумаи ҳамин реестр ниёз дорад.
+      tags:
+      - subscriptions
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeatureDefinition'
+          description: ''
   /api/v1/portal/auth/activate/:
     post:
       operationId: portal_auth_activate_create
@@ -44640,6 +44683,7 @@ paths:
   /api/v1/subscriptions/current/:
     get:
       operationId: subscriptions_current_retrieve
+      description: '``GET /api/v1/subscriptions/current/`` — обунаи ширкати ҶОРӢ.'
       tags:
       - subscriptions
       security:
@@ -44650,6 +44694,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/v1/subscriptions/entitlements/:
+    get:
+      operationId: subscriptions_entitlements_retrieve
+      description: |-
+        ``GET /api/v1/subscriptions/entitlements/`` — снапшоти дарвозаҳо.
+
+        Иҷозати ``subscription.view`` (на ``usage.view``) талаб мешавад: ин ҷавоб
+        пеш аз ҳама дар бораи ПЛАН аст ва ҳар корбари мизи корӣ бояд донад, ки
+        кадом модул барои ӯ кушода аст. Рақами истифода ҳамроҳ меояд, вале маҳз
+        он `usage.view`-и ҷудогонаро дар endpoint-и таърих талаб мекунад
+        (мавҷи оянда).
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntitlementSnapshot'
           description: ''
   /api/v1/unit-documents/:
     get:
@@ -60116,6 +60182,14 @@ components:
         * `accrual` - Accrual
         * `actual` - Actual
         * `cash` - Cash
+    BillingPeriodEnum:
+      enum:
+      - monthly
+      - annual
+      type: string
+      description: |-
+        * `monthly` - Моҳона
+        * `annual` - Солона
     BlankEnum:
       enum:
       - ''
@@ -72131,6 +72205,47 @@ components:
         * `consultant` - Consultant
         * `intern` - Intern
         * `other` - Other
+    EntitlementSnapshot:
+      type: object
+      description: |-
+        Сохти ҷавоби ``entitlement_snapshot`` — ҳамеша ПУРРА.
+
+        Калидҳои ``features``/``limits``/``usage`` динамикӣ мебошанд (аз реестр),
+        бинобар ин ``DictField`` истифода мешавад. ``limits`` ``allow_null`` аст:
+        ``None`` = бемаҳдудият (ниг. ``services_entitlements.get_limit``).
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        features:
+          type: object
+          additionalProperties:
+            type: boolean
+          readOnly: true
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+          readOnly: true
+        usage:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+      required:
+      - features
+      - is_active
+      - limits
+      - plan_code
+      - status
+      - usage
     Entrance:
       type: object
       properties:
@@ -74582,6 +74697,27 @@ components:
       required:
       - expected_version
       - hours
+    FeatureDefinition:
+      type: object
+      description: Таърифи имконият аз реестри КОД (``feature_registry``).
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name_key:
+          type: string
+          readOnly: true
+        module:
+          type: string
+          readOnly: true
+        description_key:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - description_key
+      - module
+      - name_key
     FieldEnum:
       enum:
       - break_minutes
@@ -93568,6 +93704,68 @@ components:
       - code
       - id
       - name
+    Plan:
+      type: object
+      description: |-
+        Плани каталоги ОММАВӢ — бе auth дида мешавад.
+
+        Ҳеҷ майдони дохилӣ (``is_active``, ``archived_at``) намебарояд: каталог
+        сарҳади оммавист ва набояд ҳолати амалиётии платформаро ошкор кунад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        billing_period:
+          allOf:
+          - $ref: '#/components/schemas/BillingPeriodEnum'
+          readOnly: true
+        monthly_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        annual_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        trial_days:
+          type: integer
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        entitlements:
+          readOnly: true
+        limits:
+          readOnly: true
+      required:
+      - annual_price
+      - billing_period
+      - code
+      - currency
+      - description
+      - entitlements
+      - id
+      - limits
+      - monthly_price
+      - name
+      - sort_order
+      - trial_days
     PlanVersionActionRequest:
       type: object
       properties:
@@ -107785,12 +107983,25 @@ components:
       - expected_version
     Subscription:
       type: object
+      description: |-
+        Обунаи ҷорӣ бо ҳамаи маълумоти лозимаи UI дар ЯК дархост.
+
+        ``plan``/``entitlements``/``limits``/``usage`` дохил карда шудаанд, то
+        саҳифаи «Обуна» се дархост нафиристад ва ҳолати ним-боршуда нишон надиҳад.
       properties:
         id:
           type: string
           format: uuid
           readOnly: true
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/Plan'
+          readOnly: true
         plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        previous_plan_code:
           type: string
           readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
@@ -107812,42 +108023,106 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        current_period_start:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        current_period_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancel_at_period_end:
+          type: boolean
+          readOnly: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        grace_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         entitlements:
           readOnly: true
         limits:
           readOnly: true
+        effective_entitlements:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        effective_limits:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        usage:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         is_active:
           type: boolean
           readOnly: true
+        is_trial:
+          type: boolean
+          readOnly: true
+        trial_days_left:
+          type: integer
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
           readOnly: true
       required:
+      - cancel_at_period_end
+      - cancelled_at
+      - changed_at
       - created_at
+      - current_period_end
+      - current_period_start
+      - effective_entitlements
+      - effective_limits
       - ends_at
       - entitlements
+      - grace_until
       - id
       - is_active
+      - is_trial
       - limits
+      - plan
       - plan_code
+      - previous_plan_code
       - starts_at
       - status
+      - trial_days_left
       - trial_ends_at
+      - usage
     SubscriptionStatusEnum:
       enum:
       - trial
       - active
       - past_due
+      - grace_period
       - suspended
       - cancelled
+      - expired
       type: string
       description: |-
         * `trial` - Trial
         * `active` - Active
         * `past_due` - Past due
+        * `grace_period` - Grace period
         * `suspended` - Suspended
         * `cancelled` - Cancelled
+        * `expired` - Expired
     SummaryDailyReports:
       type: object
       properties:

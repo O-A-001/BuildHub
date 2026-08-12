@@ -123,6 +123,13 @@ class ThrottleScope:
     #: ҷудост, зеро ба ҳар дархост чанд замима рост меояд.
     PORTAL_UPLOAD = "portal_upload"
 
+    # --- Платформаи SaaS (Phase 11) ---
+    #: Каталоги планҳо — сарҳади БЕ auth (саҳифаи `/signup` онро мехонад).
+    #: Калиди сатил ҳамон tenant+IP-и ``PublicScopedRateThrottle`` аст, вале
+    #: ин ҷо tenant вуҷуд НАДОРАД (каталог глобалист) ва калид амалан ба IP
+    #: меафтад — маҳз ҳамон рафтори дурусти саҳифаи бақайдгирӣ.
+    SAAS_PLANS = "saas_plans"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -162,6 +169,13 @@ PORTAL_SCOPES: tuple[str, ...] = (
     ThrottleScope.PORTAL_REQUEST,
     ThrottleScope.PORTAL_UPLOAD,
 )
+
+#: Scope-ҳои платформаи SaaS (Phase 11) — ҲАТМАН дар танзимот бошанд.
+#:
+#: Ба ``check_throttle_scopes`` ошкоро илова мешавад (ҳамон қарори
+#: ``PUBLIC_SCOPES``/``PORTAL_SCOPES``): каталоги планҳо сарҳади бе auth аст ва
+#: набудани rate дар settings онро ба сатили эҳтиётӣ мепартофт.
+SAAS_SCOPES: tuple[str, ...] = (ThrottleScope.SAAS_PLANS,)
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
 #:
@@ -281,7 +295,9 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
     ҳимояи runtime-и fail-closed мемонад.
     """
     rates: dict[str, Any] = api_settings.DEFAULT_THROTTLE_RATES or {}
-    declared = routed_throttle_scopes() | set(PUBLIC_SCOPES) | set(PORTAL_SCOPES)
+    declared = (
+        routed_throttle_scopes() | set(PUBLIC_SCOPES) | set(PORTAL_SCOPES) | set(SAAS_SCOPES)
+    )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:
         return []

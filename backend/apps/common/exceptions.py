@@ -1491,3 +1491,89 @@ class ExecutiveSavedViewNotFound(AppError):
     code = ErrorCode.EXECUTIVE_SAVED_VIEW_NOT_FOUND
     http_status = 404
     default_message = "Намуди нигоҳдошташуда ёфт нашуд."
+
+
+# =============================================================================
+# Phase 11: платформаи SaaS (план, обуна, ҳудуд, истифода)
+# =============================================================================
+# Ҳар коди Phase 11 синфи худро дорад, то ҳеҷ сервис ``AppError``-и хом
+# насозад — коди хом на статуси дуруст мегирад ва на дар реестр намоён мешавад.
+
+
+class PlanNotFound(AppError):
+    code = ErrorCode.PLAN_NOT_FOUND
+    http_status = 404
+    default_message = "План ёфт нашуд."
+
+
+class PlanLimitReached(AppError):
+    """Ҳадди план пур шуд.
+
+    ``details`` ҲАМЕША сохти ягона дорад, то UI як компоненти upgrade дошта
+    бошад: ``{"resource": ..., "current": ..., "limit": ..., "upgrade_required": true}``.
+    Онро ``services_entitlements.require_capacity`` пур мекунад.
+    """
+
+    code = ErrorCode.PLAN_LIMIT_REACHED
+    http_status = 409
+    default_message = "Ҳадди плани ҷорӣ пур шудааст."
+
+
+class FeatureNotAvailable(AppError):
+    code = ErrorCode.FEATURE_NOT_AVAILABLE
+    http_status = 403
+    default_message = "Ин имконият дар плани ҷории шумо фаъол нест."
+
+
+class SubscriptionRequired(AppError):
+    code = ErrorCode.SUBSCRIPTION_REQUIRED
+    http_status = 403
+    default_message = "Барои ин амал обунаи фаъол лозим аст."
+
+
+class SubscriptionExpired(AppError):
+    code = ErrorCode.SUBSCRIPTION_EXPIRED
+    http_status = 403
+    default_message = "Мӯҳлати обунаи шумо гузаштааст."
+
+
+class SubscriptionNotFound(AppError):
+    code = ErrorCode.SUBSCRIPTION_NOT_FOUND
+    http_status = 404
+    default_message = "Обуна ёфт нашуд."
+
+
+class TrialExpired(AppError):
+    code = ErrorCode.TRIAL_EXPIRED
+    http_status = 403
+    default_message = "Мӯҳлати санҷишӣ ба охир расид — планро интихоб кунед."
+
+
+class InvalidPlanChange(AppError):
+    code = ErrorCode.INVALID_PLAN_CHANGE
+    http_status = 422
+    default_message = "Гузариши план иҷозат дода намешавад."
+
+
+class DowngradeUsageExceeded(AppError):
+    code = ErrorCode.DOWNGRADE_USAGE_EXCEEDED
+    http_status = 409
+    default_message = "Истифодаи ҷорӣ аз ҳадди плани нав зиёд аст."
+
+
+class UsageMetricUnknown(AppError):
+    code = ErrorCode.USAGE_METRIC_UNKNOWN
+    http_status = 422
+    default_message = "Чунин метрикаи истифода вуҷуд надорад."
+
+
+class SaasWrongTenant(AppError):
+    code = ErrorCode.SAAS_WRONG_TENANT
+    http_status = 403
+    default_message = "Объект ба ширкати дигар тааллуқ дорад."
+
+
+class SaasStaleVersion(AppError):
+    code = ErrorCode.SAAS_STALE_VERSION
+    http_status = 409
+    default_message = "Версияи сатр кӯҳна аст — маълумотро аз нав хонед."

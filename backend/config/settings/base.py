@@ -595,6 +595,12 @@ REST_FRAMEWORK = {
         # маҳдуд: ҳар `presign` сатри `FileObject(pending)` ва калиди S3
         # месозад, бинобар ин цикли бемаҳдудият анбори партовро мезояд.
         "portal_upload": env("THROTTLE_PORTAL_UPLOAD", default="60/min"),
+        # --- Каталоги планҳо (Phase 11) ---
+        # Сарҳади БЕ auth: саҳифаи `/signup` ва саҳифаи нархҳо онро мехонанд.
+        # Ҷавоб комилан статикӣ ва хурд аст (5 сатр), бинобар ин ҳад фарох аст;
+        # вазифаи он scraping-и цикливиро мулоим кардан аст, на маҳдуд кардани
+        # меҳмони воқеӣ. Дар SSR ҳамаи дархостҳо аз ЯК IP-и frontend меоянд.
+        "saas_plans": env("THROTTLE_SAAS_PLANS", default="120/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -803,6 +809,18 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 11: платформаи SaaS ---------------------------------------
+        # Ҳарду set ҲОЗИР бархӯрд НАДОРАНД ва spectacular номи тозаро худаш
+        # мебарорад. Бо вуҷуди ин онҳо ОШКОРО пин мешаванд — ҳамон қарори
+        # `ExecutiveDateRangeEnum`: `status` дар система аллакай даҳҳо set
+        # дорад ва ҳамин ки домени оянда set-и ҳамномро орад, номи компоненти
+        # ОММАВИИ мо ба `Status778Enum`-и хэшдор иваз мешуд — яъне клиентҳои
+        # генератсияшуда бе ҳеҷ тағйири код мешикастанд (дарси `RoleEnum`).
+        # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — literal танҳо
+        # вақте кор мекунад, ки label == value, вале ин enum-ҳо label-и
+        # хонданӣ доранд (`"Grace period"`, `"Моҳона"`).
+        "SubscriptionStatusEnum": "apps.subscriptions.models.Subscription.Status",
+        "BillingPeriodEnum": "apps.subscriptions.models.BillingPeriod",
         # --- Phase 10.5–10.6: хатар ва огоҳӣ ---------------------------------
         # Нӯҳ set-и нав дар майдонҳое меоянд, ки дар система аллакай даҳҳо
         # маротиба вомехӯранд: ``status``, ``to_status``, ``severity``,

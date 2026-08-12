@@ -520,6 +520,39 @@ class ErrorCode:
     #: Намуди нигоҳдошташуда ёфт нашуд (ё ба корбари дигар тааллуқ дорад).
     EXECUTIVE_SAVED_VIEW_NOT_FOUND = "executive_saved_view_not_found"
 
+    # --- Phase 11: saas platform ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9/10: блоки нав
+    # ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад — ҳам дар
+    # ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``. Тестҳои contract-и мизоҷ
+    # (``frontend/packages/api-client``) маҳз аз ҳамин ду анкер марзи блокро
+    # мебуранд; блоки Phase 10 акнун маҳз ҳамин сатрро ҳамчун марзи ПОЁНИ худ
+    # мегирад (пештар `# Default HTTP status per code` буд).
+    #: План бо чунин код вуҷуд надорад (ё архив шудааст).
+    PLAN_NOT_FOUND = "plan_not_found"
+    #: Ҳадди плани ҷорӣ пур шуд — ``details`` сохти
+    #: ``{resource, current, limit, upgrade_required}`` дорад.
+    PLAN_LIMIT_REACHED = "plan_limit_reached"
+    #: Ин имконият дар плани ҷории ширкат фаъол нест.
+    FEATURE_NOT_AVAILABLE = "feature_not_available"
+    #: Амал обунаи фаъолро талаб мекунад, вале ширкат обуна надорад.
+    SUBSCRIPTION_REQUIRED = "subscription_required"
+    #: Мӯҳлати обуна гузаштааст (ё давраи имтиёзӣ ба охир расид).
+    SUBSCRIPTION_EXPIRED = "subscription_expired"
+    #: Обунаи ширкат ёфт нашуд.
+    SUBSCRIPTION_NOT_FOUND = "subscription_not_found"
+    #: Мӯҳлати санҷишӣ (trial) ба охир расид — интихоби план лозим аст.
+    TRIAL_EXPIRED = "trial_expired"
+    #: Гузариши план иҷозат дода намешавад (плани ҳамон, архившуда ё ноаён).
+    INVALID_PLAN_CHANGE = "invalid_plan_change"
+    #: Пасткунии план номумкин: истифодаи ҷорӣ аз ҳадди плани нав зиёд аст.
+    DOWNGRADE_USAGE_EXCEEDED = "downgrade_usage_exceeded"
+    #: Чунин метрикаи истифода дар реестр вуҷуд надорад.
+    USAGE_METRIC_UNKNOWN = "usage_metric_unknown"
+    #: Объекти SaaS ба ширкати дигар тааллуқ дорад.
+    SAAS_WRONG_TENANT = "saas_wrong_tenant"
+    #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
+    SAAS_STALE_VERSION = "saas_stale_version"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -843,4 +876,30 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.EXECUTIVE_STALE_VERSION: 409,
     ErrorCode.EXECUTIVE_SNAPSHOT_NOT_FOUND: 404,
     ErrorCode.EXECUTIVE_SAVED_VIEW_NOT_FOUND: 404,
+    # --- Phase 11: saas platform ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 403 — «дархост дуруст, ҳуҷҷат ҳаст, вале ҲУҚУҚ нест». Ҳамаи дарвозаҳои
+    #     обуна маҳз ин ҷоянд: набудани имконият дар план, обунаи гузашта,
+    #     trial-и хотимаёфта. Ин ҳолатҳо ба клиент бояд ОШКОР бошанд — вай
+    #     саҳифаи upgrade-ро нишон медиҳад, на «ёфт нашуд».
+    #   * 404 — «объект нест ё нодиданӣ»: плани ношинос/архившуда ва обунаи
+    #     ширкати дигар. Обунаи tenant-и бегона ҲАМЕША 404 мегирад — 403 худ
+    #     мавҷудияти ширкатро тасдиқ мекард.
+    #   * 409 — дархост дуруст, вале ҳолати ҷории ҳисоб онро қабул намекунад:
+    #     ҳадди план пур шуд, пасткунӣ бо истифодаи ҷорӣ мувофиқ нест, версияи
+    #     кӯҳна. Ҳамаи ин се ҳолат бо амали КОРБАР ислоҳшавандаанд.
+    #   * 422 — дархост дуруст ва ҳолат мувофиқ, вале қоидаи бизнес монеъ аст
+    #     (гузариши нораво, метрикаи ношинос).
+    ErrorCode.PLAN_NOT_FOUND: 404,
+    ErrorCode.PLAN_LIMIT_REACHED: 409,
+    ErrorCode.FEATURE_NOT_AVAILABLE: 403,
+    ErrorCode.SUBSCRIPTION_REQUIRED: 403,
+    ErrorCode.SUBSCRIPTION_EXPIRED: 403,
+    ErrorCode.SUBSCRIPTION_NOT_FOUND: 404,
+    ErrorCode.TRIAL_EXPIRED: 403,
+    ErrorCode.INVALID_PLAN_CHANGE: 422,
+    ErrorCode.DOWNGRADE_USAGE_EXCEEDED: 409,
+    ErrorCode.USAGE_METRIC_UNKNOWN: 422,
+    ErrorCode.SAAS_WRONG_TENANT: 403,
+    ErrorCode.SAAS_STALE_VERSION: 409,
 }

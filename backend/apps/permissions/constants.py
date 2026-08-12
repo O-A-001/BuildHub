@@ -976,6 +976,22 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "Идоракунии огоҳиҳои роҳбарият",
     ),
     ("executive.export", "executive", "export", "medium", "Содироти ҳисоботи роҳбарият"),
+    # --- Phase 11: платформаи SaaS (план, обуна, ҳисоб, истифода) --------------
+    # ЧАРО `billing.*` аз `subscription.*` ҶУДОСТ. Ду вазифаи гуногун бо ду
+    # соҳиби гуногун: `subscription.*` ба СОҲИБ/директор тааллуқ дорад (кадом
+    # план, кай тағйир) ва `billing.*` ба МУҲОСИБОТ (ҳисобнома, таърихи
+    # пардохт, ҳуҷҷати молиявӣ). Дар як код муттаҳид кардани онҳо маънои
+    # доданӣ ҳуқуқи ИВАЗИ ПЛАН ба муҳосиб мебуд — яъне тағйири ӯҳдадории
+    # пулии ширкат бе қарори роҳбарият.
+    #
+    # `subscription.change` аз `subscription.manage`-и мавҷуда ҶУДО аст ва
+    # ҚАСДАН ба ҳеҷ шаблони нақш дода намешавад: онро танҳо `owner` (бо `*`)
+    # мегирад. Гузариши план ҳисобро тағйир медиҳад ва метавонад маълумотро
+    # берун аз ҳадди плани нав монад — ин қарори соҳиби ширкат аст.
+    ("billing.view", "billing", "view", "low", "Дидани ҳисобу пардохтҳо"),
+    ("billing.manage", "billing", "manage", "high", "Идораи ҳисобу пардохтҳо"),
+    ("subscription.change", "subscription", "change", "high", "Тағйири плани обуна"),
+    ("usage.view", "usage", "view", "low", "Дидани истифодаи ҳудудҳо"),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1565,6 +1581,23 @@ _BRANCH_MANAGER = _merge(
     [*_EXECUTIVE_VIEW, "executive.view_sales", "executive.view_workforce"],
 )
 _ACCOUNTING = _merge(_ACCOUNTING, ["executive.view", "executive.view_financial", "executive.export"])
+
+# --- Phase 11: платформаи SaaS ------------------------------------------------
+# Ду бандли ХУРД, на зинанизоми чорзина: ин домен ҳамагӣ чор код дорад ва
+# сохтани зинаҳои сунъӣ танҳо ҷои хатои «фаромӯшшуда» месохт.
+#
+# ДИҚҚАТ: `subscription.change` дар ҳеҷ як бандл НЕСТ — ниг. эзоҳи PERMISSIONS.
+_BILLING_VIEW = ["billing.view", "usage.view"]
+_BILLING_MANAGE = [*_BILLING_VIEW, "billing.manage"]
+
+# Роҳбарият ҳисобро МЕБИНАД (ва истифодаи ҳудудҳоро), вале онро идора
+# намекунад: пардохт ва ҳуҷҷат кори муҳосибот аст. `subscription.view`
+# аллакай дар `_MANAGER` ва `_ACCOUNTING` буд — `_merge` онро такрор
+# намекунад.
+_MANAGER = _merge(_MANAGER, [*_BILLING_VIEW, "subscription.view"])
+# Муҳосибот тарафи ПУЛ: ҳам дидан, ҳам идора кардан. Ивази ПЛАН ба он дохил
+# намешавад.
+_ACCOUNTING = _merge(_ACCOUNTING, _BILLING_MANAGE)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

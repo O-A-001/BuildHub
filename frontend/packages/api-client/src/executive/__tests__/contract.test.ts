@@ -1125,12 +1125,15 @@ describe("executive contract: маскаи иҷозат (§107)", () => {
 });
 
 describe("executive contract: кодҳои хато", () => {
-  // Блоки Phase 10 ОХИРИН аст, бинобар ин лангари анҷом сарлавҳаи луғати
-  // статусҳост.
+  // Блоки Phase 10 дигар ОХИРИН НЕСТ: пас аз он блоки Phase 11 (платформаи
+  // SaaS) меистад. Лангари анҷом ҳамон дарси `customerPortal`-ро такрор
+  // мекунад — он ба анкери БЛОКИ ОЯНДА гузошта мешавад, на ба сарлавҳаи
+  // луғати статусҳо (`# Default HTTP status per code`), ки ПАС аз ҳамаи
+  // блокҳо меистад ва кодҳои домени бегонаро ба натиҷа медаровард.
   const python = pythonEnumValues(
     commonApiFile("errors.py"),
     "# --- Phase 10: executive control center",
-    "# Default HTTP status per code"
+    "# --- Phase 11: saas platform"
   );
 
   it("блоки Phase 10-и `errors.py` маҳз ҳамин 17 кодро дорад", () => {

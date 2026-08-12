@@ -45,6 +45,9 @@ import { customerPortalMessages } from "./customerPortal";
 // префикси `executive.` доранд ва parity-и худӣ доранд
 // (`executive/__tests__/parity.test.ts`).
 import { executiveMessages } from "./executive";
+// Луғати платформаи SaaS (Phase 11) — ҳамон нақшаи васл. Калидҳояш префикси
+// `saas.` доранд ва parity-и худӣ доранд (`saas/__tests__/parity.test.ts`).
+import { saasMessages } from "./saas";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -1492,6 +1495,7 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["workforce", workforceMessages],
   ["customerPortal", customerPortalMessages],
   ["executive", executiveMessages],
+  ["saas", saasMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {
