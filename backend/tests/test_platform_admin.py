@@ -126,8 +126,11 @@ def test_platform_error_codes_have_expected_status():
         perr.ImpersonationSessionExpired: 401,
         perr.ImpersonationReadOnly: 403,
         perr.SupportSessionRestricted: 403,
+        # Phase 11.9: ду ҳолати то ин дам `business_rule_violation`-и умумӣ.
+        perr.SupportSessionReasonRequired: 422,
+        perr.SupportSessionTtlInvalid: 422,
     }
-    assert len(perr.PLATFORM_ERROR_STATUS) == 10
+    assert len(perr.PLATFORM_ERROR_STATUS) == 12
     for cls, status in expected.items():
         assert cls().http_status == status, cls.__name__
         assert perr.PLATFORM_ERROR_STATUS[cls.code] == status

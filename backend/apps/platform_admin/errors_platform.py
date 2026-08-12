@@ -37,7 +37,9 @@ from apps.common.exceptions import (
     PlatformAccessDenied,
     PlatformMFARequired,
     PlatformRoleInvalid,
+    SupportSessionReasonRequired,
     SupportSessionRestricted,
+    SupportSessionTtlInvalid,
 )
 
 #: Alias-и сабки ин апп (``Mfa``, на ``MFA``).
@@ -57,10 +59,12 @@ __all__ = [
     "PlatformMFARequired",
     "PlatformMfaRequired",
     "PlatformRoleInvalid",
+    "SupportSessionReasonRequired",
     "SupportSessionRestricted",
+    "SupportSessionTtlInvalid",
 ]
 
-#: Даҳ коди мавҷи 11.14/11.16/11.17 бо статуси интизорӣ.
+#: Кодҳои мавҷи 11.14/11.16/11.17 (+ 11.9) бо статуси интизорӣ.
 #:
 #: Статус аз реестри МАРКАЗӢ гирифта мешавад, на дастӣ навишта — вагарна ин
 #: ҷадвал ба нусхаи сеюми ҳақиқат табдил меёфт. Тест месанҷад, ки ҳар код дар
@@ -76,6 +80,13 @@ PLATFORM_ERROR_CLASSES: tuple[type[AppError], ...] = (
     ImpersonationSessionExpired,
     ImpersonationReadOnly,
     SupportSessionRestricted,
+    # 【ЧАРО ИН ДУ ДЕРТАР ОМАДАНД】То Phase 11.9 сабаби ҳатмӣ ва TTL-и нораво
+    # ``business_rule_violation``-и УМУМӢ мепартофтанд: статус (422) дуруст
+    # буд, вале коди устувор набуд ва мизоҷ ду ҳолати комилан гуногунро аз
+    # ҳам ҷудо карда наметавонист. Ҳоло ҳар кадом коди худро дорад ва ҳамин
+    # ҷадвал онҳоро низ мепӯшонад.
+    SupportSessionReasonRequired,
+    SupportSessionTtlInvalid,
 )
 
 PLATFORM_ERROR_STATUS: dict[str, int] = {

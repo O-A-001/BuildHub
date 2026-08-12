@@ -1390,6 +1390,389 @@ paths:
               schema:
                 $ref: '#/components/schemas/SelectCompanyResponse'
           description: ''
+  /api/v1/billing/invoices/:
+    get:
+      operationId: billing_invoices_list
+      description: |-
+        ``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+
+        Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
+        Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
+        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
+        ҳеҷ action-и навиштан умуман вуҷуд надорад.
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: plan_code
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - draft
+          - open
+          - paid
+          - past_due
+          - refunded
+          - void
+        description: |-
+          * `draft` - Лоиҳа
+          * `open` - Кушода
+          * `paid` - Пардохтшуда
+          * `past_due` - Мӯҳлатгузашта
+          * `void` - Бекоршуда
+          * `refunded` - Баргардонидашуда
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillingInvoiceList'
+          description: ''
+  /api/v1/billing/invoices/{id}/:
+    get:
+      operationId: billing_invoices_retrieve
+      description: |-
+        ``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+
+        Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
+        Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
+        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
+        ҳеҷ action-и навиштан умуман вуҷуд надорад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing invoice.
+        required: true
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingInvoiceDetail'
+          description: ''
+  /api/v1/billing/invoices/{id}/download/:
+    get:
+      operationId: billing_invoices_download_retrieve
+      description: HTML-и ҳисобнома барои ЧОП — ниг. docstring-и модул (PDF насохта
+        шуд).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing invoice.
+        required: true
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: HTML-и барои чоп омода.
+  /api/v1/billing/payments/:
+    get:
+      operationId: billing_payments_list
+      description: |-
+        ``/api/v1/billing/payments/`` — таърихи пардохтҳо (танҳо хониш).
+
+        ``providers`` як action-и иловагӣ дорад, ки каталоги provider-ҳоро бо
+        парчами ``is_demo`` бармегардонад. Он ҷои ХУДРО дорад, зеро UI бояд
+        ошкоро бигӯяд: «эквайринги худкор ҳанӯз нест, пардохт дастӣ тасдиқ
+        мешавад» (§11.9).
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: provider
+        schema:
+          type: string
+          enum:
+          - demo
+          - manual
+        description: |-
+          * `manual` - Дастӣ
+          * `demo` - Намоишӣ
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - refunded
+          - succeeded
+        description: |-
+          * `pending` - Дар интизор
+          * `succeeded` - Муваффақ
+          * `failed` - Ноком
+          * `refunded` - Баргардонидашуда
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillingPaymentList'
+          description: ''
+  /api/v1/billing/payments/{id}/:
+    get:
+      operationId: billing_payments_retrieve
+      description: |-
+        ``/api/v1/billing/payments/`` — таърихи пардохтҳо (танҳо хониш).
+
+        ``providers`` як action-и иловагӣ дорад, ки каталоги provider-ҳоро бо
+        парчами ``is_demo`` бармегардонад. Он ҷои ХУДРО дорад, зеро UI бояд
+        ошкоро бигӯяд: «эквайринги худкор ҳанӯз нест, пардохт дастӣ тасдиқ
+        мешавад» (§11.9).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing payment.
+        required: true
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPayment'
+          description: ''
+  /api/v1/billing/payments/providers/:
+    get:
+      operationId: billing_payments_providers_list
+      description: |-
+        ``/api/v1/billing/payments/`` — таърихи пардохтҳо (танҳо хониш).
+
+        ``providers`` як action-и иловагӣ дорад, ки каталоги provider-ҳоро бо
+        парчами ``is_demo`` бармегардонад. Он ҷои ХУДРО дорад, зеро UI бояд
+        ошкоро бигӯяд: «эквайринги худкор ҳанӯз нест, пардохт дастӣ тасдиқ
+        мешавад» (§11.9).
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: provider
+        schema:
+          type: string
+          enum:
+          - demo
+          - manual
+        description: |-
+          * `manual` - Дастӣ
+          * `demo` - Намоишӣ
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - refunded
+          - succeeded
+        description: |-
+          * `pending` - Дар интизор
+          * `succeeded` - Муваффақ
+          * `failed` - Ноком
+          * `refunded` - Баргардонидашуда
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillingProviderList'
+          description: ''
+  /api/v1/billing/profile/:
+    get:
+      operationId: billing_profile_retrieve
+      description: |-
+        ``GET/PUT /api/v1/billing/profile/`` — реквизитҳои ҳисобу китоб.
+
+        ХОНИШ ``billing.view``, НАВИШТАН ``billing.manage``. Ин ҷудоӣ маънои
+        амалӣ дорад: муҳосиб ҳисобномаҳоро мебинад, вале суроғаи ҳисобномаро
+        иваз карда наметавонад — ивази ``billing_email`` роҳи хомӯшонаи гардонидани
+        ҳамаи ҳуҷҷатҳои молиявӣ ба почтаи бегона мебуд.
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingProfile'
+          description: ''
+    put:
+      operationId: billing_profile_update
+      description: |-
+        ``GET/PUT /api/v1/billing/profile/`` — реквизитҳои ҳисобу китоб.
+
+        ХОНИШ ``billing.view``, НАВИШТАН ``billing.manage``. Ин ҷудоӣ маънои
+        амалӣ дорад: муҳосиб ҳисобномаҳоро мебинад, вале суроғаи ҳисобномаро
+        иваз карда наметавонад — ивази ``billing_email`` роҳи хомӯшонаи гардонидани
+        ҳамаи ҳуҷҷатҳои молиявӣ ба почтаи бегона мебуд.
+      tags:
+      - billing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingProfileWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillingProfileWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillingProfileWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingProfile'
+          description: ''
+  /api/v1/billing/webhooks/{provider}/:
+    post:
+      operationId: billing_webhooks_create
+      description: |-
+        ``POST /api/v1/billing/webhooks/{provider}/`` — сарҳади ОММАВӢ.
+
+        Се дарвоза, ҳар кадом бо сабаби ХУДАШ:
+
+        1. **provider** — коди ношинос → 422. Ҷавоб танҳо рӯйхати кодҳои маълумро
+           дорад (маълумоти оммавӣ), ҳеҷ секрет;
+        2. **имзо** — ``verify_signature`` нодуруст → 400 БЕ ҳеҷ тафсилот. Ҳар
+           тафсилот («имзо кӯтоҳ аст», «сарлавҳа нест») ба ҳамлагар усули дурустро
+           меомӯхт;
+        3. **replay** — ``BillingWebhookEvent.external_id`` бо ``provider`` ЯГОНА
+           аст. Такрор → 200-и ИДЕМПОТЕНТӢ бе ҳеҷ таъсири дуюм. Маҳз 200, на 409:
+           provider ҳар 4xx-ро ҳамчун «нарасид» мехонад ва абадӣ retry мекунад.
+
+        ``request.body`` ХОМ гирифта мешавад: имзо ба маҳз ҳамон байтҳо ҳисоб
+        мешавад ва ``request.data``-и аз нав сериализатсияшуда (тартиби калид,
+        фосила) ҳамеша имзои дигар медод.
+      parameters:
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - billing
+      security:
+      - {}
+      responses:
+        '200':
+          description: Қабул шуд (ё такрори идемпотентӣ).
   /api/v1/blocks/:
     get:
       operationId: blocks_list
@@ -45169,6 +45552,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/Detail'
           description: ''
+  /api/v1/subscriptions/cancel/:
+    post:
+      operationId: subscriptions_cancel_create
+      description: '``POST /api/v1/subscriptions/cancel/`` — ``subscription.change``.'
+      tags:
+      - subscriptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaasCancelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaasCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaasCancelRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/v1/subscriptions/change-plan/:
+    post:
+      operationId: subscriptions_change_plan_create
+      description: '``POST /api/v1/subscriptions/change-plan/`` — ``subscription.change``.'
+      tags:
+      - subscriptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaasPlanChangeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaasPlanChangeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaasPlanChangeRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
   /api/v1/subscriptions/current/:
     get:
       operationId: subscriptions_current_retrieve
@@ -45205,6 +45641,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EntitlementSnapshot'
+          description: ''
+  /api/v1/subscriptions/plan-change-preview/:
+    get:
+      operationId: subscriptions_plan_change_preview_retrieve
+      description: |-
+        ``GET /api/v1/subscriptions/plan-change-preview/?plan_code=`` — БЕ тағйир.
+
+        Иҷозат ``subscription.view`` (на ``change``): ин ҷавоб танҳо маълумот аст
+        ва маҳз он ба корбар нишон медиҳад, ки чаро тугма хомӯш аст. Талаби
+        иҷозати навиштан барои НИШОН ДОДАНИ сабаб корбарро ба дархости кӯр мебурд.
+      parameters:
+      - in: query
+        name: plan_code
+        schema:
+          type: string
+        description: Коди плани нав.
+        required: true
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaasPlanChangePreview'
+          description: ''
+  /api/v1/subscriptions/reactivate/:
+    post:
+      operationId: subscriptions_reactivate_create
+      description: '``POST /api/v1/subscriptions/reactivate/`` — ``subscription.change``.'
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
           description: ''
   /api/v1/unit-documents/:
     get:
@@ -48020,6 +48498,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnitPublicBulkResult'
+          description: ''
+  /api/v1/usage/:
+    get:
+      operationId: usage_retrieve
+      description: |-
+        ``GET /api/v1/usage/`` — метрикаҳо бо ҳудуд ва фоиз (``usage.view``).
+
+        Ҷавоб ҳамеша ПУРРА аст: ҳар коди реестр ҳозир аст, ҳатто агар план онро
+        надошта бошад. Ҷавоби «камбудӣ»-дор frontend-ро маҷбур мекард набудани
+        калидро худаш тафсир кунад — ва ҳар тафсир хатари «ҳамчун бемаҳдудият
+        хондан»-ро дошт.
+
+        ``percent`` ``None`` мешавад, вақте ҳад ``None`` (бемаҳдудият) аст: фоизи
+        бемаҳдудият маъно надорад ва ``0`` дар UI «ҳанӯз холӣ»-ро менамуд.
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaasUsage'
           description: ''
   /api/v1/warehouse/analytics/consumption/:
     get:
@@ -60671,6 +61173,362 @@ components:
         * `accrual` - Accrual
         * `actual` - Actual
         * `cash` - Cash
+    BillingInvoice:
+      type: object
+      description: Сатри рӯйхати ҳисобномаҳо — БЕ сатрҳои дохилӣ.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BillingInvoiceStatusEnum'
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        void_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount_due
+      - amount_paid
+      - created_at
+      - currency
+      - discount
+      - due_date
+      - id
+      - issued_at
+      - number
+      - paid_at
+      - period_end
+      - period_start
+      - plan_code
+      - status
+      - subtotal
+      - tax
+      - total
+      - void_reason
+    BillingInvoiceDetail:
+      type: object
+      description: |-
+        Ҳисобномаи пурра — бо сатрҳо ва пардохтҳо дар ЯК дархост.
+
+        Экрани ҳисобнома ҳарду-ро якбора нишон медиҳад; се дархост ҳолати
+        ним-боршударо месохт (ҳамон қарори ``SubscriptionSerializer``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BillingInvoiceStatusEnum'
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        void_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingInvoiceLine'
+          readOnly: true
+        payments:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - amount_due
+      - amount_paid
+      - created_at
+      - currency
+      - discount
+      - due_date
+      - id
+      - issued_at
+      - lines
+      - number
+      - paid_at
+      - payments
+      - period_end
+      - period_start
+      - plan_code
+      - status
+      - subtotal
+      - tax
+      - total
+      - void_reason
+    BillingInvoiceLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+      required:
+      - amount
+      - description
+      - id
+      - quantity
+      - sort_order
+      - unit_price
+    BillingInvoiceStatusEnum:
+      enum:
+      - draft
+      - open
+      - paid
+      - past_due
+      - void
+      - refunded
+      type: string
+      description: |-
+        * `draft` - Лоиҳа
+        * `open` - Кушода
+        * `paid` - Пардохтшуда
+        * `past_due` - Мӯҳлатгузашта
+        * `void` - Бекоршуда
+        * `refunded` - Баргардонидашуда
+    BillingPayment:
+      type: object
+      description: Пардохт. ``invoice_number`` ҳамроҳ меояд, то рӯйхат JOIN-и клиент
+        нахоҳад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        invoice:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        invoice_number:
+          type: string
+          readOnly: true
+          default: ''
+        provider:
+          allOf:
+          - $ref: '#/components/schemas/BillingPaymentProviderEnum'
+          readOnly: true
+          default: manual
+        external_id:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BillingPaymentStatusEnum'
+          readOnly: true
+        received_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reference:
+          type: string
+          readOnly: true
+        failure_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - currency
+      - external_id
+      - failure_reason
+      - id
+      - invoice
+      - invoice_number
+      - provider
+      - received_at
+      - reference
+      - status
+    BillingPaymentProviderEnum:
+      enum:
+      - manual
+      - demo
+      type: string
+      description: |-
+        * `manual` - Дастӣ
+        * `demo` - Намоишӣ
+    BillingPaymentStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      - refunded
+      type: string
+      description: |-
+        * `pending` - Дар интизор
+        * `succeeded` - Муваффақ
+        * `failed` - Ноком
+        * `refunded` - Баргардонидашуда
     BillingPeriodEnum:
       enum:
       - monthly
@@ -60679,6 +61537,109 @@ components:
       description: |-
         * `monthly` - Моҳона
         * `annual` - Солона
+    BillingProfile:
+      type: object
+      description: Реквизитҳои ҳисобу китоб — хониш (``billing.view``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        legal_name:
+          type: string
+          readOnly: true
+        billing_email:
+          type: string
+          format: email
+          readOnly: true
+        address:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        country:
+          type: string
+          readOnly: true
+        tax_id:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - address
+      - billing_email
+      - city
+      - country
+      - created_at
+      - currency
+      - id
+      - legal_name
+      - notes
+      - tax_id
+      - updated_at
+    BillingProfileWriteRequest:
+      type: object
+      description: |-
+        Навиштани профил (``billing.manage``).
+
+        ``ModelSerializer`` истифода НАМЕШАВАД: сохтан/навсозӣ аз ``services_billing.
+        upsert_profile`` мегузарад (аудит + санҷиши валюта дар ЯК ҷо), ва
+        ``ModelSerializer.save()`` роҳи дуюми навиштанро мекушод.
+      properties:
+        legal_name:
+          type: string
+          maxLength: 255
+        billing_email:
+          type: string
+          format: email
+        address:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          maxLength: 100
+        tax_id:
+          type: string
+          maxLength: 64
+        currency:
+          type: string
+          maxLength: 3
+        notes:
+          type: string
+          maxLength: 500
+    BillingProvider:
+      type: object
+      description: Каталоги provider-ҳо. ``is_demo`` ҲАМЕША дар ҷавоб аст — §11.9.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        is_demo:
+          type: boolean
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - display_name
+      - is_demo
     BlankEnum:
       enum:
       - ''
@@ -84278,6 +85239,75 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditEvent'
+    PaginatedBillingInvoiceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingInvoice'
+    PaginatedBillingPaymentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingPayment'
+    PaginatedBillingProviderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingProvider'
     PaginatedBlockList:
       type: object
       required:
@@ -106537,6 +107567,167 @@ components:
         * `member` - Member
         * `leader` - Leader
         * `deputy` - Deputy
+    SaasCancelRequestRequest:
+      type: object
+      description: Бекоркунӣ. Пешфарз — дар ОХИРИ давра (ниг. ``services_subscription.cancel``).
+      properties:
+        at_period_end:
+          type: boolean
+          default: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    SaasOverLimit:
+      type: object
+      properties:
+        resource:
+          type: string
+          readOnly: true
+        current:
+          type: integer
+          readOnly: true
+        limit:
+          type: integer
+          readOnly: true
+      required:
+      - current
+      - limit
+      - resource
+    SaasPlanChangePreview:
+      type: object
+      description: Ҷавоби ``plan-change-preview`` — қарордоди тугмаи «Гузариш»-и UI.
+      properties:
+        current_plan_code:
+          type: string
+          readOnly: true
+        new_plan_code:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          readOnly: true
+        blocked:
+          type: boolean
+          readOnly: true
+        over_limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaasOverLimit'
+          readOnly: true
+        proration:
+          type: string
+          readOnly: true
+        effective:
+          type: string
+          readOnly: true
+      required:
+      - blocked
+      - current_plan_code
+      - direction
+      - effective
+      - new_plan_code
+      - over_limits
+      - proration
+    SaasPlanChangeRequestRequest:
+      type: object
+      description: |-
+        Дархости ивази план.
+
+        ``expected_version`` ҳатмист (§32): бе он ду дархости ҳамзамон ҳарду
+        мегузаштанд. ``force`` дарвозаи ошкори §12 аст ва иҷозати
+        ``subscription.change`` дар қабати view санҷида мешавад.
+      properties:
+        plan_code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        expected_version:
+          type: integer
+          minimum: 0
+        force:
+          type: boolean
+          default: false
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - expected_version
+      - plan_code
+    SaasUsage:
+      type: object
+      description: '``GET /api/v1/usage/`` — метрикаҳо + ҳолати «аз ҳад болотар».'
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        over_limit_since:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        over_limit_resources:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaasUsageMetric'
+          readOnly: true
+      required:
+      - is_active
+      - metrics
+      - over_limit_resources
+      - over_limit_since
+      - plan_code
+      - status
+    SaasUsageMetric:
+      type: object
+      description: |-
+        Як метрика бо ҳудуд ва фоиз.
+
+        ``limit`` ``allow_null`` аст: ``None`` = бемаҳдудият (ниг.
+        ``services_entitlements.get_limit``). ``percent`` дар ин ҳолат низ
+        ``None`` мешавад — фоизи бемаҳдудият маъно надорад ва ``0`` дар UI
+        «ҳанӯз ҳеҷ чиз истифода нашуд»-ро менамуд.
+      properties:
+        resource:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        current:
+          type: integer
+          readOnly: true
+        limit:
+          type: integer
+          readOnly: true
+          nullable: true
+        percent:
+          type: integer
+          readOnly: true
+          nullable: true
+        over_limit:
+          type: boolean
+          readOnly: true
+      required:
+      - current
+      - limit
+      - over_limit
+      - percent
+      - resource
+      - unit
     SafetyInduction:
       type: object
       properties:
@@ -109129,6 +110320,19 @@ components:
           type: string
           format: date-time
           readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        over_limit_since:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        over_limit_resources:
+          type: array
+          items:
+            type: string
+          readOnly: true
       required:
       - cancel_at_period_end
       - cancelled_at
@@ -109145,9 +110349,12 @@ components:
       - is_active
       - is_trial
       - limits
+      - over_limit_resources
+      - over_limit_since
       - plan
       - plan_code
       - previous_plan_code
+      - row_version
       - starts_at
       - status
       - trial_days_left

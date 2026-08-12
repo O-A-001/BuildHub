@@ -83,6 +83,11 @@ describe("ApiClient domain registry", () => {
     // дорад, ки constructor wiring-и `createExecutiveApi`-ро гум кардааст ва
     // ҳар саҳифаи `/executive/*` хомӯшона `undefined.dashboard` мехонд.
     "executive",
+    // Phase 11 — платформаи SaaS. Набудани ин калид маънои онро дорад, ки
+    // constructor wiring-и `createSaasApi`-ро гум кардааст ва саҳифаи
+    // `/signup` хомӯшона `undefined.plans.list()` мехонд — яъне ҳар
+    // бақайдгирии нав дар қадами аввал мешикаст.
+    "saas",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

@@ -187,6 +187,17 @@ def suspend_company(
         request=request,
         metadata={"suspension_id": str(row.pk), "previous_status": previous_status},
     )
+    # Phase 11.20: огоҳиномаи ширкат. Import-и дохилӣ — ``platform_admin`` ба
+    # ``subscriptions`` вобастагии сатҳи модул надорад ва набояд дошта бошад.
+    # Огоҳинома пас аз commit меравад ва нокомии он амали боздоштро намепартояд.
+    from apps.subscriptions import notifications as saas_notify
+
+    saas_notify.notify_company(
+        company=locked,
+        event=saas_notify.COMPANY_SUSPENDED,
+        data={"suspension_id": str(row.pk)},
+        dedupe_key=f"{saas_notify.COMPANY_SUSPENDED}:{row.pk}",
+    )
     # Объекти даъваткунанда низ ҳолати навро бинад (view онро serialize мекунад).
     company.status = locked.status
     return row
@@ -240,6 +251,15 @@ def reactivate_company(
         source=AUDIT_SOURCE_PLATFORM,
         request=request,
         metadata={"suspension_id": str(row.pk)},
+    )
+    # Phase 11.20 — ниг. эзоҳи ҳамон ҷой дар ``suspend_company``.
+    from apps.subscriptions import notifications as saas_notify
+
+    saas_notify.notify_company(
+        company=locked,
+        event=saas_notify.COMPANY_REACTIVATED,
+        data={"suspension_id": str(row.pk)},
+        dedupe_key=f"{saas_notify.COMPANY_REACTIVATED}:{row.pk}",
     )
     company.status = locked.status
     return row

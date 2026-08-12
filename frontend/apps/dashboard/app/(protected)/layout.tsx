@@ -22,6 +22,7 @@ import { useAuth } from "@buildhub/auth";
 import { LOCALES } from "@buildhub/i18n";
 import { useLocale } from "../locale";
 import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
+import { SAAS_SETTINGS_HOME, hasAnySaasPermission } from "../features/saas/navigation";
 // Луғати модули муштариён ҳанӯз дар `@buildhub/i18n` НЕСТ (дар ҳамин мавҷ
 // агенти дигар ба `packages/i18n/src/customerPortal/*` менависад ва ду
 // агент дар як файл бархӯрд мекарданд). То кӯчонидан номи банди меню аз
@@ -106,15 +107,24 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
     { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },
     { href: "/audit", label: t("nav.audit"), visible: hasPermission("audit.view") },
+    // *** ЯК БАНД БА ҶОИ ДУ (Phase 11) ***
+    // Пештар ин ҷо ду банди ҷудо буданд — `/settings/website` ва
+    // `/settings/website/homepage`. Ҳарду зерсаҳифаи ҳамон бахши танзимот
+    // мебошанд ва менюи болоӣ аллакай понздаҳ банд дошт. Акнун ЯК банди
+    // `/settings` ҳаст ва ҳарду саҳифаи сайт аз он ҷо дастрасанд.
+    //
+    // Гейт ба ЯК рамз ҷавоб надорад: модул ҳафт иҷозати ҷудо дорад
+    // (`subscription.*`, `billing.*`, `usage.view`, `company.manage`), ва
+    // `hasAnySaasPermission` ҳамон саволро медиҳад, ки худи саҳифаи
+    // `/settings` медиҳад — ду ҷавоби гуногун наметавонанд бошанд.
+    //
+    // `/onboarding` дар меню ҚАСДАН НЕСТ: он роҳи ЯКДАФЪАИНАИ ширкати нав
+    // аст (пас аз signup) ва банди доимии меню онро ба «саҳифаи ҳамеша
+    // тайёр» табдил медод. Ба он аз `/settings` ва аз худи signup мераванд.
     {
-      href: "/settings/website",
-      label: t("websiteSettings.title"),
-      visible: hasPermission("public_site.view"),
-    },
-    {
-      href: "/settings/website/homepage",
-      label: t("landingCms.title"),
-      visible: hasPermission("public_site.view"),
+      href: SAAS_SETTINGS_HOME,
+      label: t("saas.company.settingsTitle"),
+      visible: hasAnySaasPermission(hasPermission) || hasPermission("public_site.view"),
     },
   ];
 

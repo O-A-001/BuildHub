@@ -34,7 +34,6 @@ from django.utils import timezone
 from rest_framework.permissions import SAFE_METHODS
 
 from apps.audit import services as audit
-from apps.common import exceptions as err
 from apps.companies.models import Company
 
 from . import errors_platform as perr
@@ -64,12 +63,12 @@ def _validate_ttl(ttl_minutes: int | None) -> int:
     try:
         value = int(ttl_minutes)
     except (TypeError, ValueError) as exc:
-        raise err.BusinessRuleViolation(
+        raise perr.SupportSessionTtlInvalid(
             "Мӯҳлати сессия нодуруст аст.",
             details={"field": "ttl_minutes", "reason": "not_an_integer"},
         ) from exc
     if value <= 0 or value > SUPPORT_SESSION_MAX_TTL_MINUTES:
-        raise err.BusinessRuleViolation(
+        raise perr.SupportSessionTtlInvalid(
             "Мӯҳлати сессияи дастгирӣ аз ҳадди иҷозатдодашуда берун аст.",
             details={
                 "field": "ttl_minutes",
@@ -83,7 +82,7 @@ def _validate_ttl(ttl_minutes: int | None) -> int:
 def _validate_reason(reason: str | None) -> str:
     cleaned = (reason or "").strip()
     if not cleaned:
-        raise err.BusinessRuleViolation(
+        raise perr.SupportSessionReasonRequired(
             "Барои сессияи дастгирӣ сабаб ҳатмист.",
             details={"field": "reason", "reason": "support_session_reason_required"},
         )

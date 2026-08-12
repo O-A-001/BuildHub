@@ -1715,3 +1715,73 @@ class SupportSessionRestricted(AppError):
     code = ErrorCode.SUPPORT_SESSION_RESTRICTED
     http_status = 403
     default_message = "Сессияи дастгирӣ ин бахшро намепӯшонад."
+
+
+class SupportSessionReasonRequired(AppError):
+    code = ErrorCode.SUPPORT_SESSION_REASON_REQUIRED
+    http_status = 422
+    default_message = "Барои сессияи дастгирӣ сабаб ҳатмист."
+
+
+class SupportSessionTtlInvalid(AppError):
+    code = ErrorCode.SUPPORT_SESSION_TTL_INVALID
+    http_status = 422
+    default_message = "Мӯҳлати сессияи дастгирӣ нодуруст аст."
+
+
+# =============================================================================
+# Phase 11.7–11.10: биллинги ПЛАТФОРМА (BuildHub → ширкат)
+# =============================================================================
+# 【ЧАРО НОМИ СИНФ `Billing…` АСТ】``InvoiceNotFound``/``InvoiceAlreadyPaid``
+# аллакай банданд ва ба ҳисобномаи ТАЪМИНОТЧӢ (Phase 6) тааллуқ доранд. §10
+# ҷудоии пурраи биллинги платформа аз ``apps/finance``/``apps/procurement``-ро
+# талаб мекунад — ҳамин ҷудоӣ дар номи синф ва дар коди устувор низ ошкор аст,
+# то ҳеҷ ҷои код тасодуфан хатои домени дигарро напартояд.
+
+
+class BillingProfileRequired(AppError):
+    code = ErrorCode.BILLING_PROFILE_REQUIRED
+    http_status = 422
+    default_message = "Аввал профили ҳисобу китобро пур кунед."
+
+
+class BillingInvoiceNotFound(AppError):
+    code = ErrorCode.BILLING_INVOICE_NOT_FOUND
+    http_status = 404
+    default_message = "Ҳисобнома ёфт нашуд."
+
+
+class BillingInvoiceAlreadyPaid(AppError):
+    """Ҳисобномаи ``paid`` ТАҒЙИРНОПАЗИР аст — ҳуҷҷати молиявии баста."""
+
+    code = ErrorCode.BILLING_INVOICE_ALREADY_PAID
+    http_status = 409
+    default_message = "Ҳисобнома аллакай пардохт шудааст ва тағйир намеёбад."
+
+
+class BillingInvoiceNotPayable(AppError):
+    code = ErrorCode.BILLING_INVOICE_NOT_PAYABLE
+    http_status = 422
+    default_message = "Ҳолати ҷории ҳисобнома пардохтро қабул намекунад."
+
+
+class BillingPaymentAlreadyProcessed(AppError):
+    """Replay protection: ҳамон ``external_id`` дуюмбора омад."""
+
+    code = ErrorCode.BILLING_PAYMENT_ALREADY_PROCESSED
+    http_status = 409
+    default_message = "Ин пардохт аллакай коркард шудааст."
+
+
+class BillingPaymentProviderUnknown(AppError):
+    code = ErrorCode.BILLING_PAYMENT_PROVIDER_UNKNOWN
+    http_status = 422
+    default_message = "Чунин provider-и пардохт вуҷуд надорад."
+
+
+class BillingWebhookSignatureInvalid(AppError):
+    """400 бе ҳеҷ тафсилот — ҷавоб набояд ба фиристанда чизе омӯзонад."""
+
+    code = ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID
+    http_status = 400
+    default_message = "Имзои webhook тасдиқ нашуд."

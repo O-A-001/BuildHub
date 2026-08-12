@@ -446,6 +446,56 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="15", hour="1"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 11: платформаи SaaS (обуна, биллинг, истифода) ---------------
+    # *** ЧАРО ҲАМАИ ИНҲО СОАТИ БА СОАТ КОР МЕКУНАНД, НА ЯК БОР ДАР ШАБ ***
+    # Ин ягона гурӯҳи вазифаҳоест, ки ба минтақаи вақти ХУДИ ШИРКАТ вобаста
+    # аст (§33). «Нимишаб» дар система як лаҳзаи ягона надорад: ширкатҳои мо
+    # метавонанд то 26 соат фарқ дошта бошанд. Иҷрои шабонаи ЯК-каратаи бо
+    # вақти сервер барои нисфи муштариён дар нимаи рӯзи корӣ меафтод.
+    # Вазифаҳо худашон рӯзи МАҲАЛЛИИ ҳар ширкатро ҳисоб мекунанд
+    # (``company_time.company_localdate``) ва ҳамаашон ИДЕМПОТЕНТанд, бинобар
+    # ин иҷрои соат ба соат бехатар аст: сатре, ки ҳанӯз номзад нест, коркард
+    # намешавад, ва сатри аллакай коркардшуда такрор намегирад.
+    "saas-expire-trials": {
+        "task": "apps.subscriptions.tasks.expire_trials",
+        "schedule": crontab(minute="5", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-notify-trials-ending": {
+        "task": "apps.subscriptions.tasks.notify_trials_ending",
+        "schedule": crontab(minute="20", hour="*/3"),
+        "options": {"queue": "notifications"},
+    },
+    # Ҳисобномаи даврӣ ПЕШ аз занҷири қарз меравад (35 → 50 дақиқа): вагарна
+    # ``process_past_due`` метавонист ширкатеро ҷазо диҳад, ки ҳисобномаи
+    # давраи наваш ҳанӯз бароварда нашуда буд.
+    "saas-generate-recurring-invoices": {
+        "task": "apps.subscriptions.tasks.generate_recurring_invoices",
+        "schedule": crontab(minute="35", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-process-past-due": {
+        "task": "apps.subscriptions.tasks.process_past_due",
+        "schedule": crontab(minute="50", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-notify-invoices-due": {
+        "task": "apps.subscriptions.tasks.notify_invoices_due",
+        "schedule": crontab(minute="40", hour="*/6"),
+        "options": {"queue": "notifications"},
+    },
+    # Сурати истифода ва созишдиҳии анбор — вазифаҳои вазнинтар, бинобар ин
+    # камтар-камтар ва дар соатҳои камбор.
+    "saas-capture-usage-snapshots": {
+        "task": "apps.subscriptions.tasks.capture_usage_snapshots",
+        "schedule": crontab(minute="10", hour="*/6"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-reconcile-storage-usage": {
+        "task": "apps.subscriptions.tasks.reconcile_storage_usage",
+        "schedule": crontab(minute="55", hour="2"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -456,6 +506,18 @@ EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@buildhub.local")
+
+# --- Биллинги платформа (Phase 11.9) ----------------------------------------
+# Секрети HMAC-и webhook-и provider-и пардохт.
+#
+# *** ЧАРО ПЕШФАРЗ ХОЛИСТ ВА ЧАРО ИН ДУРУСТ АСТ ***
+# Ҳар пешфарзи «кории» дар код (``"dev-secret"``) рӯзе ба production мерафт ва
+# ҳар кас метавонист webhook-и қалбакӣ фиристад — яъне ҳисобномаро бе пул
+# «пардохтшуда» кунад. Сатри холӣ маънои fail-CLOSED дорад:
+# ``ManualProvider.verify_signature`` ``False`` бармегардонад ва ҲАР дархост
+# 400 мегирад. Барои муҳити воқеӣ он аз env гузошта мешавад ва ҳеҷ гоҳ ба лог
+# ё ба ҷавоби API намеравад.
+BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
 
 # --- Object storage (S3 / MinIO) -------------------------------------------
 FILE_STORAGE_BACKEND = env("FILE_STORAGE_BACKEND", default="local")  # local|s3
@@ -619,6 +681,12 @@ REST_FRAMEWORK = {
         # ҳамин ҳалқа bruteforce-и рамзи 6-рақама низ ҳаст. Қабати ДУЮМ дар
         # худи `OTPChallenge.max_attempts` мемонад.
         "saas_verify_email": env("THROTTLE_SAAS_VERIFY_EMAIL", default="20/hour"),
+        # --- Webhook-и provider-и пардохт (Phase 11.9) ---
+        # Фиристанда МОШИН аст: provider метавонад пас аз нокомии шабака
+        # даҳҳо ҳодисаро якбора такрор кунад ва ҳадди «одамӣ» маҳз ҳамон
+        # retry-и қонуниро мебаст — пардохт гум мешуд. Ҳамзамон ҳад ҳатмист:
+        # дархости бе имзо низ ба ин ҷо мерасад.
+        "saas_webhook": env("THROTTLE_SAAS_WEBHOOK", default="300/min"),
         # --- Панели платформа (Phase 11.4) ---
         # Аз `login`-и кормандӣ САХТТАР: як ҳисоби платформавии рабудашуда ба
         # ҲАМАИ tenant-ҳо дастрасӣ медиҳад, на ба яктояш.
@@ -839,6 +907,20 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 11.8–11.9: биллинги ПЛАТФОРМА ------------------------------
+        # ``status`` дар система аллакай даҳҳо set дорад. Ду set-и нави ин мавҷ
+        # (ҳолати ҳисобномаи ПЛАТФОРМА ва ҳолати пардохти ПЛАТФОРМА) бе ин ду
+        # сатр номи hash-дори ``Status20dEnum`` мегирифтанд — яъне номи
+        # компоненти оммавӣ ба тартиби бор шудани модулҳо баста мешуд ва ҳар
+        # мавҷи нав онро ҷойиваз мекард (ҳамон дарси ``RoleEnum``).
+        #
+        # Префикси ``Billing`` §10-ро дар худи СХЕМА такрор мекунад: мизоҷ бояд
+        # ҳисобномаи платформаро (BuildHub → ширкат) аз ҳисобномаи таъминотчӣ
+        # (``apps/procurement``) ва аз пардохти муштарӣ (``apps/portal``) дар
+        # як нигоҳ фарқ кунад.
+        "BillingInvoiceStatusEnum": "apps.subscriptions.models_billing.InvoiceStatus",
+        "BillingPaymentStatusEnum": "apps.subscriptions.models_billing.PaymentStatus",
+        "BillingPaymentProviderEnum": ("apps.subscriptions.models_billing.BillingPayment.Provider"),
         # --- Phase 11.2: забони формаи бақайдгирӣ -----------------------------
         # `preferred_language` дар система ДУ маҷмӯи choice дорад: забони
         # КОРМАНД (`accounts.User.Language` — tg/ru бо label-и тоҷикӣ) ва забони

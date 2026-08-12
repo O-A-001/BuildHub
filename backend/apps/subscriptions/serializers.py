@@ -89,6 +89,10 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     effective_entitlements = serializers.SerializerMethodField()
     effective_limits = serializers.SerializerMethodField()
     usage = serializers.SerializerMethodField()
+    #: ``JSONField``-и хом дар схема БЕ навъ меомад (``over_limit_resources: {}``)
+    #: ва client-и тавлидшуда онро ``unknown`` мегирифт. Эълони ошкор ба он
+    #: ``string[]``-и дурустро медиҳад.
+    over_limit_resources = serializers.ListField(child=serializers.CharField(), read_only=True)
 
     class Meta:
         model = Subscription
@@ -116,6 +120,22 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "is_trial",
             "trial_days_left",
             "created_at",
+            # --- Phase 11.10 ------------------------------------------------
+            # 【ЧАРО ИН СЕ МАЙДОН ИЛОВА ШУДАНД ВА ЧАРО ДАР ОХИР】
+            # ``row_version`` бе ин ҷавоб умуман дастрас НАБУД — ва
+            # ``POST /subscriptions/change-plan/`` маҳз ``expected_version``-ро
+            # ҲАТМӢ талаб мекунад (§32). Яъне бе он мизоҷ ягона mutation-и
+            # молиявии фазаро иҷро карда наметавонист.
+            # ``over_limit_*`` ҳолати пасткунии МАҶБУРиро (``?force=true``)
+            # нишон медиҳанд, то UI баннери «шумо аз ҳадди план болотаред»-ро
+            # ҳамон ҷо бе дархости дуюм кашад.
+            # Тартиб: ҳамеша ба ПОЁН илова мешавад — тести қарордоди мизоҷ
+            # (`frontend/packages/api-client/.../contract.test.ts`) рӯйхатро
+            # АЙНАН муқоиса мекунад ва илова дар мобайн ҳамаи майдонҳои
+            # баъдиро «ҷойивазшуда» нишон медод.
+            "row_version",
+            "over_limit_since",
+            "over_limit_resources",
         ]
         read_only_fields = fields
 

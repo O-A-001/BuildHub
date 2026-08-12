@@ -72,6 +72,14 @@ EXPECTED_TASKS = [
     "apps.executive.tasks.evaluate_executive_alert_rules",
     "apps.executive.tasks.refresh_project_health",
     "apps.executive.tasks.refresh_executive_snapshots",
+    # phase 11 — платформаи SaaS (tasks.py barrel рӯи tasks_billing)
+    "apps.subscriptions.tasks.expire_trials",
+    "apps.subscriptions.tasks.notify_trials_ending",
+    "apps.subscriptions.tasks.generate_recurring_invoices",
+    "apps.subscriptions.tasks.notify_invoices_due",
+    "apps.subscriptions.tasks.process_past_due",
+    "apps.subscriptions.tasks.capture_usage_snapshots",
+    "apps.subscriptions.tasks.reconcile_storage_usage",
 ]
 
 

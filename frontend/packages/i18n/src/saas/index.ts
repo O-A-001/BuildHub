@@ -10,15 +10,17 @@ import type { SaasNamespace, SaasNamespaceEntry } from "./types";
 
 import { billing } from "./billing";
 import { common } from "./common";
+import { company } from "./company";
 import { errors } from "./errors";
 import { onboarding } from "./onboarding";
 import { plans } from "./plans";
+import { signup } from "./signup";
 import { subscription } from "./subscription";
 import { usage } from "./usage";
 
 export type { SaasNamespace, SaasNamespaceEntry } from "./types";
 
-export { billing, common, errors, onboarding, plans, subscription, usage };
+export { billing, common, company, errors, onboarding, plans, signup, subscription, usage };
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном. Тартиб муайян аст: аввал муштарак
@@ -37,7 +39,11 @@ export const saasNamespaces: readonly SaasNamespaceEntry[] = [
   ["subscription", subscription],
   ["usage", usage],
   ["billing", billing],
+  // Оғози кор ва бақайдгирӣ дар охир: онҳо ба луғати боло истинод намекунанд.
   ["onboarding", onboarding],
+  ["signup", signup],
+  // Танзимоти ширкат/аъзоён/амният — сарҳади охирини модул.
+  ["company", company],
 ];
 
 /**

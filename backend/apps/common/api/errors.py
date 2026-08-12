@@ -602,6 +602,37 @@ class ErrorCode:
     #: Сессияи дастгирӣ доираи маҳдуд дорад ва ин ресурсро намепӯшонад.
     SUPPORT_SESSION_RESTRICTED = "support_session_restricted"
 
+    # --- Phase 11.7–11.10: биллинги ПЛАТФОРМА ва давраи ҳаёти обуна ---
+    # 【ЧАРО ҲАМАИ КОДҲО ПРЕФИКСИ `BILLING_` ДОРАНД】
+    # Ин ягона тағйири ошкор нисбат ба номҳои дар нақша навишташуда
+    # (`INVOICE_NOT_FOUND`, `INVOICE_ALREADY_PAID`, `PAYMENT_ALREADY_PROCESSED`,
+    # `PAYMENT_PROVIDER_UNKNOWN`, `WEBHOOK_SIGNATURE_INVALID`) аст ва он
+    # МАҶБУРӢ буд: `INVOICE_NOT_FOUND` (404) ва `INVOICE_ALREADY_PAID` (422)
+    # аз Phase 6 дар ҳамин реестр МАВҶУДАНД ва ба ҳисобномаи ТАЪМИНОТЧӢ
+    # (`apps/procurement`) тааллуқ доранд. Ду узви ҳамном дар як `Enum`
+    # умуман имконнопазир аст, ва ҳатто агар мебуд — мизоҷ бо дидани
+    # `invoice_already_paid` намедонист, ки ин ҳисобномаи таъминотчӣ (422) аст
+    # ё ҳисобномаи ПЛАТФОРМА (409). §10 ҷудоии ПУРРАИ ин ду доменро талаб
+    # мекунад, бинобар ин ҷудоӣ маҳз дар НОМ низ ошкор карда мешавад.
+    #: Амали биллинг профили ҳисобро талаб мекунад, вале он пур нашудааст.
+    BILLING_PROFILE_REQUIRED = "billing_profile_required"
+    #: Ҳисобномаи ПЛАТФОРМА ёфт нашуд (ё ба ширкати дигар тааллуқ дорад).
+    BILLING_INVOICE_NOT_FOUND = "billing_invoice_not_found"
+    #: Ҳисобномаи пардохтшуда тағйирнопазир аст.
+    BILLING_INVOICE_ALREADY_PAID = "billing_invoice_already_paid"
+    #: Ҳолати ҷории ҳисобнома пардохтро қабул намекунад (`draft`/`void`).
+    BILLING_INVOICE_NOT_PAYABLE = "billing_invoice_not_payable"
+    #: Ҳамон `external_id`-и provider аллакай коркард шудааст (replay).
+    BILLING_PAYMENT_ALREADY_PROCESSED = "billing_payment_already_processed"
+    #: Provider-и пардохт бо чунин код сабт нашудааст.
+    BILLING_PAYMENT_PROVIDER_UNKNOWN = "billing_payment_provider_unknown"
+    #: Имзои webhook тасдиқ нашуд — payload қабул карда намешавад.
+    BILLING_WEBHOOK_SIGNATURE_INVALID = "billing_webhook_signature_invalid"
+    #: Кушодани сессияи дастгирӣ бе сабаби ошкор манъ аст.
+    SUPPORT_SESSION_REASON_REQUIRED = "support_session_reason_required"
+    #: Мӯҳлати (TTL) сессияи дастгирӣ нодуруст ё аз ҳад берун аст.
+    SUPPORT_SESSION_TTL_INVALID = "support_session_ttl_invalid"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -992,4 +1023,26 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.IMPERSONATION_SESSION_EXPIRED: 401,
     ErrorCode.IMPERSONATION_READ_ONLY: 403,
     ErrorCode.SUPPORT_SESSION_RESTRICTED: 403,
+    # --- Phase 11.7–11.10: биллинги ПЛАТФОРМА ва давраи ҳаёти обуна ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 404 — ҳисобномаи ширкати БЕГОНА. Маҳз 404, на 403: 403 худ мавҷудияти
+    #     ҳисобномаро тасдиқ мекард ва рақами он пайдарпайи ГЛОБАЛӢ аст, яъне
+    #     ҳаҷми муомилоти платформаро ошкор мекард.
+    #   * 409 — ҳолати ҷории ҳисоб амалро қабул намекунад: ҳисобномаи
+    #     пардохтшуда тағйирнопазир аст, пардохти такрории webhook аллакай
+    #     коркард шудааст. Ҳарду бо дархости ДУРУСТ рух медиҳанд.
+    #   * 422 — қоидаи бизнес: профил нест, ҳисобнома дар ҳолати нопардохтшаванда,
+    #     provider-и ношинос, TTL-и нораво.
+    #   * 400 — ТАНҲО имзои webhook. Он на қоидаи бизнес, балки ХУДИ дархост
+    #     нодуруст аст: фиристанда исбот карда натавонист, ки ӯ provider аст.
+    #     Ҳеҷ тафсилот ба ҷавоб намеравад (ниг. `billing_providers`).
+    ErrorCode.BILLING_PROFILE_REQUIRED: 422,
+    ErrorCode.BILLING_INVOICE_NOT_FOUND: 404,
+    ErrorCode.BILLING_INVOICE_ALREADY_PAID: 409,
+    ErrorCode.BILLING_INVOICE_NOT_PAYABLE: 422,
+    ErrorCode.BILLING_PAYMENT_ALREADY_PROCESSED: 409,
+    ErrorCode.BILLING_PAYMENT_PROVIDER_UNKNOWN: 422,
+    ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID: 400,
+    ErrorCode.SUPPORT_SESSION_REASON_REQUIRED: 422,
+    ErrorCode.SUPPORT_SESSION_TTL_INVALID: 422,
 }

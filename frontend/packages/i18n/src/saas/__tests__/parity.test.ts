@@ -26,6 +26,10 @@ const NAMESPACE_NAMES = [
   "usage",
   "billing",
   "onboarding",
+  // Phase 11.2 — саҳифаи бақайдгирӣ (берун аз ҳимоя).
+  "signup",
+  // Phase 11 — танзимоти ширкат, аъзоён ва амният.
+  "company",
 ];
 
 /**
@@ -47,6 +51,8 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
     "saas.paymentMethod.",
   ],
   onboarding: ["saas.onboarding.", "saas.onboardingStep.", "saas.onboardingStatus."],
+  signup: ["saas.signup."],
+  company: ["saas.company.", "saas.members.", "saas.memberStatus.", "saas.security."],
 };
 
 /**
@@ -108,17 +114,36 @@ const ENUM_GROUPS: Record<string, string[]> = {
   invoiceStatus: ["draft", "open", "paid", "past_due", "void", "refunded"],
   paymentStatus: ["pending", "succeeded", "failed", "refunded"],
   paymentMethod: ["card", "bank_transfer", "cash", "invoice"],
+  /**
+   * ҲАШТ қадами `apps/companies/onboarding_steps.py` (`ONBOARDING_STEPS`).
+   *
+   * *** ЧАРО ИН РӮЙХАТ ИВАЗ ШУД ***
+   * Нусхаи аввал аз НАҚША гирифта шуда буд
+   * (`branches`/`members`/`roles`/`projects`/`plan`/`billing`) ва бо ҳеҷ
+   * рамзи реестри воқеӣ рост намеомад. Дар натиҷа саҳифаи онбординг барои
+   * ҲАР ҲАШТ қадам коди хоми backend-ро нишон медод (§127). Ҳоло рӯйхат аз
+   * КОД гирифта шудааст ва тести қарордоди
+   * `api-client/src/saas/__tests__/contract.test.ts` онро бо худи Python
+   * муқоиса мекунад.
+   */
   onboardingStep: [
     "company_profile",
-    "branches",
-    "members",
-    "roles",
-    "projects",
-    "plan",
-    "billing",
+    "branding",
+    "regional",
+    "invite_team",
+    "first_project",
+    "modules",
+    "website",
     "finish",
   ],
-  onboardingStatus: ["pending", "in_progress", "completed", "skipped"],
+  /**
+   * ДУ enum дар як префикс: ҳолати як ҚАДАМ
+   * (`pending`/`completed`/`skipped` — `OnboardingStepSerializer`) ва ҳолати
+   * ТАМОМИ роҳбалад (`not_started`/`in_progress`/`completed`/`skipped` —
+   * `CompanyOnboarding.Status`). Маҷмӯи онҳо панҷ рамз медиҳад.
+   */
+  onboardingStatus: ["pending", "not_started", "in_progress", "completed", "skipped"],
+  memberStatus: ["invited", "active", "suspended", "left", "revoked"],
 };
 
 /** Панҷ плани СТАНДАРТӢ — `saas.plan.<code>` барои ҳар яке ҳатмист. */

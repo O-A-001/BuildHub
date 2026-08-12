@@ -30,7 +30,12 @@ from __future__ import annotations
 from django.db import models
 from django.utils import timezone
 
-from apps.common.models import TenantOwnedModel, TimeStampedModel, UUIDModel
+from apps.common.models import (
+    TenantOwnedModel,
+    TimeStampedModel,
+    UUIDModel,
+    VersionedModel,
+)
 
 
 class BillingPeriod(models.TextChoices):
@@ -102,12 +107,21 @@ class Plan(UUIDModel, TimeStampedModel):
         raise DjangoValidationError("План ҳазф намешавад — ба ҷои он `archive()` истифода баред.")
 
 
-class Subscription(TenantOwnedModel):
+class Subscription(TenantOwnedModel, VersionedModel):
     """Обунаи ЯГОНАИ фаъоли ширкат.
 
     ``entitlements``/``limits`` ин ҷо override-и сатҳи ШИРКАТанд: онҳо ба
     болои қиматҳои план мераванд (``{**plan, **override}``). Ин роҳи ягонаи
     «ба ин муштарӣ як имконияти иловагӣ бидиҳем» бе сохтани плани нусхавӣ аст.
+
+    *** ЧАРО ``VersionedModel`` ДАР МАВҶИ 11.7–11.10 ИЛОВА ШУД ***
+
+    То ин мавҷ обуна танҳо ХОНДА мешуд ва қулфи оптимистӣ маъно надошт. Акнун
+    ``change_plan`` mutation-и молиявист: ду дархости ҳамзамон (дукарата
+    зеркунии тугма, retry-и мизоҷ) метавонистанд ҳарду гузаранд ва ду сатри
+    ``SubscriptionEvent``-и «план иваз шуд» созанд, дар ҳоле ки план як бор
+    иваз шуда буд. Коди ``saas_stale_version`` аз W0 маҳз барои ҳамин ҷо
+    эълон шуда буд ва то ҳол истифодабаранда надошт.
     """
 
     class Status(models.TextChoices):
@@ -153,6 +167,19 @@ class Subscription(TenantOwnedModel):
     #: Плани ПЕШИНА — барои rollback ва ҳисоботи upgrade/downgrade.
     previous_plan_code = models.SlugField(max_length=50, blank=True, default="")
     changed_at = models.DateTimeField(null=True, blank=True)
+
+    # --- Phase 11.10: пасткунии МАҶБУРӢ (``?force=true``) --------------------
+    #: 【ЧАРО ИН ДУ МАЙДОН ЛОЗИМАНД ВА ЧАРО ОНҲО ЧИЗЕРО МАНЪ НАМЕКУНАНД】
+    #: Пасткунии бо ``force`` ҳолати «истифода аз ҳадди план зиёд аст»-ро
+    #: месозад. Маълумот ҲЕҶ ГОҶ нест намешавад (§12) — ҳамаи лоиҳа, объект ва
+    #: корбари мавҷуда мемонанд. Худи манъи сохтани объекти НАВ ҳеҷ коди нав
+    #: намехоҳад: ``services_entitlements.require_capacity``/``consume_slot``
+    #: аллакай ``current + 1 > limit``-ро мебинанд ва 409 медиҳанд. Ин ду
+    #: майдон танҳо ҲОЛАТРО сабт мекунанд, то UI баннери «шумо аз ҳад
+    #: болотаред» нишон диҳад ва ҳисоботи платформа чунин ширкатҳоро ёбад.
+    #: Гузоштани мантиқи манъ ба ин ҷо ду ҳақиқати рақиб месохт.
+    over_limit_since = models.DateTimeField(null=True, blank=True, db_index=True)
+    over_limit_resources = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "subscriptions_subscription"
