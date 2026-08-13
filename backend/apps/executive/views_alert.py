@@ -34,6 +34,8 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_alert, services_inbox, services_risk
 from .alert_metrics import ALERT_METRICS
@@ -98,7 +100,8 @@ class AlertMetricListView(APIView):
     кунад — ва он нусха ногузир аз реестри backend ҷудо мешуд.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     _METHOD_PERMISSIONS: ClassVar[dict[str, str]] = {
         "GET": VIEW_PERMISSION,
         "HEAD": VIEW_PERMISSION,
@@ -137,7 +140,8 @@ class ExecutiveAlertRuleViewSet(viewsets.ModelViewSet):
 
     queryset = ExecutiveAlertRule.objects.all()
     serializer_class = AlertRuleSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
     filterset_fields = ["category", "severity", "is_active"]
     search_fields = ["code", "name"]
@@ -233,7 +237,8 @@ class ExecutiveAlertViewSet(viewsets.ModelViewSet):
 
     queryset = ExecutiveAlert.objects.all()
     serializer_class = ExecutiveAlertSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["status", "severity", "category", "project", "ready_for_review"]
     search_fields = ["title_key", "rule_code"]
@@ -423,7 +428,8 @@ class ExecutiveAlertViewSet(viewsets.ModelViewSet):
 class ExecutiveInboxView(APIView):
     """``GET /executive/inbox/`` — шаш бахши кории роҳбар."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     _METHOD_PERMISSIONS: ClassVar[dict[str, str]] = {
         "GET": VIEW_PERMISSION,
         "HEAD": VIEW_PERMISSION,

@@ -65,15 +65,33 @@ function SectionState<TData>({
   children: (data: TData) => ReactNode;
 }) {
   const errors = useFinanceError();
+  const { t } = useLocale();
 
   if (query.error !== null && query.error !== undefined) {
+    // *** ЧАРО ДАРВОЗАИ ПЛАН АЛОҲИДА ***
+    // `feature_not_available` низ 403 аст, вале он «иҷозат надоред» НЕСТ:
+    // корбар ҳамаи ҳуқуқҳоро дорад, танҳо плани ширкат ин модулро надорад.
+    // Матни умумии 403 ба соҳиби ширкат мегуфт «ба маъмур муроҷиат кунед» ва
+    // тугмаи «Такрор кӯшиш кунед»-ро медод — такрор бошад ҲЕҶ ГОҲ кор
+    // намекунад. Ин ҷо ба ҷои он роҳи ВОҚЕИИ ҳалли масъала нишон дода мешавад.
+    const featureLocked = errors.isFeatureLocked(query.error);
     return (
       <FinanceErrorState
         compact
-        message={errors.message(query.error)}
+        variant={featureLocked ? "forbidden" : "error"}
+        title={featureLocked ? t("saas.errors.feature_not_available") : undefined}
+        message={featureLocked ? undefined : errors.message(query.error)}
+        hint={featureLocked ? t("saas.subscription.noneHint") : undefined}
         requestId={errors.requestId(query.error)}
-        requiredPermission={errors.requiredPermission(query.error)}
-        onRetry={query.reload}
+        requiredPermission={featureLocked ? null : errors.requiredPermission(query.error)}
+        onRetry={featureLocked ? undefined : query.reload}
+        action={
+          featureLocked ? (
+            <Link className="bhfi-focusable" href="/settings/billing/plans">
+              {t("saas.common.action.upgrade")}
+            </Link>
+          ) : undefined
+        }
       />
     );
   }

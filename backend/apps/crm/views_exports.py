@@ -29,6 +29,8 @@ from rest_framework.response import Response
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_exports as services
 from .export_models import CRMExportJob
@@ -60,7 +62,8 @@ class CRMExportJobViewSet(
 
     queryset = CRMExportJob.objects.select_related("result_file").all()
     serializer_class = CRMExportJobSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = CRM_EXPORT_THROTTLE_SCOPES
     # Таҳрир/ҳазф умуман нест — танҳо GET ва POST.

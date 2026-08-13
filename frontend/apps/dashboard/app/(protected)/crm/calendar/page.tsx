@@ -45,6 +45,7 @@ import {
   dayKeyOf,
   groupEventsByDay,
   isCalendarViewMode,
+  resolveSelectedDay,
   safeDayKey,
   shiftAnchor,
   toDateTimeInputValue,
@@ -189,8 +190,29 @@ function CalendarPage() {
     [events, range.days, timeZone]
   );
 
-  const [selected, setSelected] = useState(todayKey);
+  // Рӯзи интихобшуда СОХТА мешавад, на нигоҳ дошта: он ҳамеша бояд ЯКЕ аз
+  // рӯзҳои шабакаи ҷорӣ бошад. Дар `state` танҳо интихоби ОШКОРОи корбар
+  // мемонад (клик ё тирча) — ва ҳамин ки шабака иваз шуд (намуд/лангар), он
+  // худ аз худ ба рӯзи дурусти шабака бармегардад. Пештар ин ҷо
+  // `useState(todayKey)` буд ва тақвими лангараш дур аз имрӯз бе ҳеҷ катаки
+  // фокусшаванда мемонд — навигатсияи клавиатура тамоман кор намекард.
+  const [chosen, setChosen] = useState<string | null>(null);
   const [createDay, setCreateDay] = useState<string | null>(null);
+
+  const selected = useMemo(
+    () => resolveSelectedDay(range.days, chosen, query.day, todayKey),
+    [range.days, chosen, query.day, todayKey]
+  );
+
+  // Интихоби берун аз шабака РАД мешавад: тирча дар марзи шабака набояд
+  // фокусро ба ҳеҷ ҷо барад.
+  const selectDay = useCallback(
+    (day: string) => {
+      if (!range.days.includes(day)) return;
+      setChosen(day);
+    },
+    [range.days]
+  );
 
   const loading = (showActivities && activities.loading) || (showShowings && showings.loading);
   const error = activities.error ?? showings.error ?? null;
@@ -223,7 +245,12 @@ function CalendarPage() {
             <button
               type="button"
               className="crm-focusable"
-              onClick={() => setQuery({ day: shiftAnchor(mode, anchor, -1) })}
+              onClick={() => {
+                // Интихоби кӯҳна пок мешавад: пас аз қадам рӯзи интихобшуда
+                // бояд ЛАНГАРи нав бошад, на рӯзи тасодуфии шабакаи гузашта.
+                setChosen(null);
+                setQuery({ day: shiftAnchor(mode, anchor, -1) });
+              }}
             >
               {t("crm.activities.calendar.previous")}
             </button>
@@ -231,8 +258,8 @@ function CalendarPage() {
               type="button"
               className="crm-focusable"
               onClick={() => {
+                setChosen(null);
                 setQuery({ day: todayKey });
-                setSelected(todayKey);
               }}
             >
               {t("crm.activities.calendar.today")}
@@ -240,7 +267,10 @@ function CalendarPage() {
             <button
               type="button"
               className="crm-focusable"
-              onClick={() => setQuery({ day: shiftAnchor(mode, anchor, 1) })}
+              onClick={() => {
+                setChosen(null);
+                setQuery({ day: shiftAnchor(mode, anchor, 1) });
+              }}
             >
               {t("crm.activities.calendar.next")}
             </button>
@@ -333,9 +363,9 @@ function CalendarPage() {
           timeZone={timeZone}
           todayKey={todayKey}
           selected={selected}
-          onSelect={setSelected}
+          onSelect={selectDay}
           onOpenDay={(day) => {
-            setSelected(day);
+            setChosen(day);
             setQuery({ mode: "day", day });
           }}
           onCreateAt={hasPermission("crm_activity.create") ? (day) => setCreateDay(day) : null}

@@ -31,6 +31,8 @@ from rest_framework.views import APIView
 
 from apps.audit import services as audit
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_reports as reports
 from .views_analytics import _BaseFinanceAnalyticsView
@@ -88,7 +90,8 @@ class FinanceReportCatalogSerializer(serializers.Serializer):
 class FinanceReportCatalogView(APIView):
     """``GET /finance/reports/`` — кадом ҳисоботҳо ҳастанд ва кадом сутунҳо."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     required_permission = reports.EXPORT_PERMISSION
 
     @extend_schema(tags=[TAG], responses=FinanceReportCatalogSerializer)

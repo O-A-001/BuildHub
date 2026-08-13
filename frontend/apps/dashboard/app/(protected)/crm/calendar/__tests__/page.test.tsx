@@ -206,6 +206,63 @@ describe("тақвим: қабатҳо ва иҷозатҳо", () => {
   });
 });
 
+describe("тақвим: рӯзи интихобшуда ҳамеша дар шабака аст", () => {
+  // *** БОГИ BASELINE ***
+  // Саҳифа рӯзи интихобшударо `useState(todayKey)` мегирифт, вале шабака аз
+  // ЛАНГАРи URL сохта мешавад. Вақте имрӯз берун аз шабака мемонд
+  // (`?day=2026-07-29`, ва имрӯз аллакай моҳи август), ҳеҷ катак
+  // `tabIndex=0`/`aria-pressed="true"` намегирифт ва тамоми навигатсияи
+  // клавиатура мешикаст. Ин тестҳо вақтро САХТ мебанданд — вагарна натиҷа аз
+  // рӯзи иҷрои CI вобаста мешуд.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Танҳо `Date` сохта мешавад: `setTimeout`-и воқеӣ ба `waitFor` лозим аст. */
+  function freezeToday(iso: string): void {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(iso));
+  }
+
+  it("имрӯзи БЕРУН аз шабака интихобро вайрон намекунад", async () => {
+    // Шабакаи июли 2026: 2026-06-29 … 2026-08-09. Имрӯз берун аз он аст.
+    freezeToday("2026-08-20T06:00:00Z");
+    setup();
+    resetNavigation("/crm/calendar?day=2026-07-29&mode=month");
+    renderWithLocale(<CalendarRoute />);
+
+    const grid = await screen.findByRole("grid", {
+      name: t("crm.activities.calendar.grid"),
+    });
+    const cells = within(grid).getAllByRole("button");
+    const pressed = cells.filter((node) => node.getAttribute("aria-pressed") === "true");
+    const focusable = cells.filter((node) => node.getAttribute("tabindex") === "0");
+
+    expect(pressed).toHaveLength(1);
+    expect(focusable).toHaveLength(1);
+    expect(pressed[0]).toBe(focusable[0]);
+    // Катаки 31-ум = 2026-07-29 (шабака аз 2026-06-29 сар мешавад).
+    expect(cells.indexOf(pressed[0] as HTMLElement)).toBe(30);
+  });
+
+  it("бе рӯзи URL имрӯзро интихоб мекунад", async () => {
+    freezeToday("2026-07-20T06:00:00Z");
+    setup();
+    resetNavigation("/crm/calendar?mode=month");
+    renderWithLocale(<CalendarRoute />);
+
+    const grid = await screen.findByRole("grid", {
+      name: t("crm.activities.calendar.grid"),
+    });
+    const pressed = within(grid)
+      .getAllByRole("button")
+      .filter((node) => node.getAttribute("aria-pressed") === "true");
+    expect(pressed).toHaveLength(1);
+    // Ҳамон катак «имрӯз» ҳам ҳисоб мешавад.
+    expect(pressed[0]?.getAttribute("data-today")).toBe("true");
+  });
+});
+
 describe("тақвим: ҳамдигарпӯшӣ ва клавиатура", () => {
   it("ду рӯйдоди ҳамдигарпӯшро ОШКОРО қайд мекунад", async () => {
     setup({

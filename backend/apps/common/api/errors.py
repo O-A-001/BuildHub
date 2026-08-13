@@ -520,6 +520,131 @@ class ErrorCode:
     #: Намуди нигоҳдошташуда ёфт нашуд (ё ба корбари дигар тааллуқ дорад).
     EXECUTIVE_SAVED_VIEW_NOT_FOUND = "executive_saved_view_not_found"
 
+    # --- Phase 11: saas platform ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9/10: блоки нав
+    # ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад — ҳам дар
+    # ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``. Тестҳои contract-и мизоҷ
+    # (``frontend/packages/api-client``) маҳз аз ҳамин ду анкер марзи блокро
+    # мебуранд; блоки Phase 10 акнун маҳз ҳамин сатрро ҳамчун марзи ПОЁНИ худ
+    # мегирад (пештар `# Default HTTP status per code` буд).
+    #: План бо чунин код вуҷуд надорад (ё архив шудааст).
+    PLAN_NOT_FOUND = "plan_not_found"
+    #: Ҳадди плани ҷорӣ пур шуд — ``details`` сохти
+    #: ``{resource, current, limit, upgrade_required}`` дорад.
+    PLAN_LIMIT_REACHED = "plan_limit_reached"
+    #: Ин имконият дар плани ҷории ширкат фаъол нест.
+    FEATURE_NOT_AVAILABLE = "feature_not_available"
+    #: Амал обунаи фаъолро талаб мекунад, вале ширкат обуна надорад.
+    SUBSCRIPTION_REQUIRED = "subscription_required"
+    #: Мӯҳлати обуна гузаштааст (ё давраи имтиёзӣ ба охир расид).
+    SUBSCRIPTION_EXPIRED = "subscription_expired"
+    #: Обунаи ширкат ёфт нашуд.
+    SUBSCRIPTION_NOT_FOUND = "subscription_not_found"
+    #: Мӯҳлати санҷишӣ (trial) ба охир расид — интихоби план лозим аст.
+    TRIAL_EXPIRED = "trial_expired"
+    #: Гузариши план иҷозат дода намешавад (плани ҳамон, архившуда ё ноаён).
+    INVALID_PLAN_CHANGE = "invalid_plan_change"
+    #: Пасткунии план номумкин: истифодаи ҷорӣ аз ҳадди плани нав зиёд аст.
+    DOWNGRADE_USAGE_EXCEEDED = "downgrade_usage_exceeded"
+    #: Чунин метрикаи истифода дар реестр вуҷуд надорад.
+    USAGE_METRIC_UNKNOWN = "usage_metric_unknown"
+    #: Объекти SaaS ба ширкати дигар тааллуқ дорад.
+    SAAS_WRONG_TENANT = "saas_wrong_tenant"
+    #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
+    SAAS_STALE_VERSION = "saas_stale_version"
+
+    # --- Phase 11.2–11.3: бақайдгирӣ ва онбординг ---
+    # 【ЧАРО ҲАМИН БЛОК, НА БЛОКИ НАВ】Анкери `# --- Phase 11: saas platform ---`
+    # марзи қарордоди мизоҷро мебандад; кодҳои зерин ҳамон домени SaaS-анд
+    # (роҳи «меҳмон → ширкати кории тайёр»), бинобар ин ба ҲАМИН блок мераванд
+    # ва анкери нав насохта мешавад.
+    #: Email дар система аллакай ҳаст — бақайдгирии такрорӣ.
+    SIGNUP_EMAIL_TAKEN = "signup_email_taken"
+    #: Slug-и корфазо банд аст.
+    SIGNUP_SLUG_TAKEN = "signup_slug_taken"
+    #: `plan_code` вуҷуд надорад ё плани оммавӣ нест.
+    SIGNUP_PLAN_INVALID = "signup_plan_invalid"
+    #: Амал тасдиқи email-ро талаб мекунад (дарвозаи мулоими §11.2).
+    EMAIL_VERIFICATION_REQUIRED = "email_verification_required"
+    #: Токен/рамзи тасдиқи email нодуруст аст.
+    EMAIL_VERIFICATION_INVALID = "email_verification_invalid"
+    #: Токен/рамзи тасдиқи email мӯҳлаташ гузашт.
+    EMAIL_VERIFICATION_EXPIRED = "email_verification_expired"
+    #: Қадами онбординг шарти ВОҚЕИИ худро қонеъ намекунад.
+    ONBOARDING_STEP_INVALID = "onboarding_step_invalid"
+    #: Онбординг аллакай хотима ёфтааст — амали такрорӣ манъ.
+    ONBOARDING_ALREADY_COMPLETED = "onboarding_already_completed"
+
+    # --- Phase 11.4–11.6: панели платформа (админи SaaS) ---
+    # 【ЧАРО ИН ҶО, НА ДАР `apps.platform_admin`】Реестри кодҳо ЯГОНА аст: ҳар
+    # коди нав бояд дар ``ErrorCode`` + ``DEFAULT_HTTP_STATUS`` + синфи
+    # ``AppError`` бошад, вагарна handler статуси пешфарзи 500-ро мегирад ва
+    # мизоҷ коди устувор намебинад. Аз ин рӯ онҳо дар ҳамин файли муштарак
+    # эълон мешаванд, ҳатто агар танҳо `apps.platform_admin` онҳоро партояд.
+    #: Корбар ба панели платформа дастрасӣ надорад.
+    PLATFORM_ACCESS_DENIED = "platform_access_denied"
+    #: Нақши платформавии дархостшуда вуҷуд надорад ё ба ин амал рост намеояд.
+    PLATFORM_ROLE_INVALID = "platform_role_invalid"
+    #: Панели платформа MFA-и тасдиқшударо талаб мекунад.
+    PLATFORM_MFA_REQUIRED = "platform_mfa_required"
+    #: Боздоштани ширкат бе сабаби ошкор манъ аст.
+    COMPANY_SUSPENSION_REASON_REQUIRED = "company_suspension_reason_required"
+    #: Ширкат аллакай боздошта шудааст.
+    COMPANY_ALREADY_SUSPENDED = "company_already_suspended"
+    #: Ширкат боздошта нашудааст — барқарорсозӣ маъно надорад.
+    COMPANY_NOT_SUSPENDED = "company_not_suspended"
+    #: Воридшавӣ ба номи муштарӣ (impersonation) иҷозат дода намешавад.
+    IMPERSONATION_NOT_ALLOWED = "impersonation_not_allowed"
+    #: Сессияи impersonation мӯҳлаташ гузашт.
+    IMPERSONATION_SESSION_EXPIRED = "impersonation_session_expired"
+    #: Сессияи impersonation танҳо-хониш аст — навиштан манъ.
+    IMPERSONATION_READ_ONLY = "impersonation_read_only"
+    #: Сессияи дастгирӣ доираи маҳдуд дорад ва ин ресурсро намепӯшонад.
+    SUPPORT_SESSION_RESTRICTED = "support_session_restricted"
+
+    # --- Phase 11.7–11.10: биллинги ПЛАТФОРМА ва давраи ҳаёти обуна ---
+    # 【ЧАРО ҲАМАИ КОДҲО ПРЕФИКСИ `BILLING_` ДОРАНД】
+    # Ин ягона тағйири ошкор нисбат ба номҳои дар нақша навишташуда
+    # (`INVOICE_NOT_FOUND`, `INVOICE_ALREADY_PAID`, `PAYMENT_ALREADY_PROCESSED`,
+    # `PAYMENT_PROVIDER_UNKNOWN`, `WEBHOOK_SIGNATURE_INVALID`) аст ва он
+    # МАҶБУРӢ буд: `INVOICE_NOT_FOUND` (404) ва `INVOICE_ALREADY_PAID` (422)
+    # аз Phase 6 дар ҳамин реестр МАВҶУДАНД ва ба ҳисобномаи ТАЪМИНОТЧӢ
+    # (`apps/procurement`) тааллуқ доранд. Ду узви ҳамном дар як `Enum`
+    # умуман имконнопазир аст, ва ҳатто агар мебуд — мизоҷ бо дидани
+    # `invoice_already_paid` намедонист, ки ин ҳисобномаи таъминотчӣ (422) аст
+    # ё ҳисобномаи ПЛАТФОРМА (409). §10 ҷудоии ПУРРАИ ин ду доменро талаб
+    # мекунад, бинобар ин ҷудоӣ маҳз дар НОМ низ ошкор карда мешавад.
+    #: Амали биллинг профили ҳисобро талаб мекунад, вале он пур нашудааст.
+    BILLING_PROFILE_REQUIRED = "billing_profile_required"
+    #: Ҳисобномаи ПЛАТФОРМА ёфт нашуд (ё ба ширкати дигар тааллуқ дорад).
+    BILLING_INVOICE_NOT_FOUND = "billing_invoice_not_found"
+    #: Ҳисобномаи пардохтшуда тағйирнопазир аст.
+    BILLING_INVOICE_ALREADY_PAID = "billing_invoice_already_paid"
+    #: Ҳолати ҷории ҳисобнома пардохтро қабул намекунад (`draft`/`void`).
+    BILLING_INVOICE_NOT_PAYABLE = "billing_invoice_not_payable"
+    #: Ҳамон `external_id`-и provider аллакай коркард шудааст (replay).
+    BILLING_PAYMENT_ALREADY_PROCESSED = "billing_payment_already_processed"
+    #: Provider-и пардохт бо чунин код сабт нашудааст.
+    BILLING_PAYMENT_PROVIDER_UNKNOWN = "billing_payment_provider_unknown"
+    #: Имзои webhook тасдиқ нашуд — payload қабул карда намешавад.
+    BILLING_WEBHOOK_SIGNATURE_INVALID = "billing_webhook_signature_invalid"
+    #: Кушодани сессияи дастгирӣ бе сабаби ошкор манъ аст.
+    SUPPORT_SESSION_REASON_REQUIRED = "support_session_reason_required"
+    #: Мӯҳлати (TTL) сессияи дастгирӣ нодуруст ё аз ҳад берун аст.
+    SUPPORT_SESSION_TTL_INVALID = "support_session_ttl_invalid"
+
+    # --- Phase 11.18/11.32: идораи планҳо ва аналитикаи истифода ---
+    # 【ЧАРО ДУ КОДИ НАВ, НА `validation_error`-и УМУМӢ】
+    # Ҳарду ҳолат аз хатои ШАКЛ фарқ мекунанд: JSON комилан дуруст аст, вале
+    # МАЗМУНи он ба реестри КОД рост намеояд. `validation_error` (400) ба
+    # мизоҷ мегӯяд «бадани дархостро дуруст кун», дар ҳоле ки ин ҷо ҷавоби
+    # дуруст «калиди дигарро аз реестр интихоб кун» аст — ва маҳз рӯйхати
+    # калидҳои эътирофшуда дар `details` меояд. 422 ҳамин фарқро сабт мекунад.
+    #: Калиди `entitlements`/`limits`-и план дар реестри КОД нест.
+    PLAN_FEATURE_UNKNOWN = "plan_feature_unknown"
+    #: Тирезаи (`window`) таърихи истифода эътироф намешавад.
+    USAGE_WINDOW_INVALID = "usage_window_invalid"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -843,4 +968,98 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.EXECUTIVE_STALE_VERSION: 409,
     ErrorCode.EXECUTIVE_SNAPSHOT_NOT_FOUND: 404,
     ErrorCode.EXECUTIVE_SAVED_VIEW_NOT_FOUND: 404,
+    # --- Phase 11: saas platform ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 403 — «дархост дуруст, ҳуҷҷат ҳаст, вале ҲУҚУҚ нест». Ҳамаи дарвозаҳои
+    #     обуна маҳз ин ҷоянд: набудани имконият дар план, обунаи гузашта,
+    #     trial-и хотимаёфта. Ин ҳолатҳо ба клиент бояд ОШКОР бошанд — вай
+    #     саҳифаи upgrade-ро нишон медиҳад, на «ёфт нашуд».
+    #   * 404 — «объект нест ё нодиданӣ»: плани ношинос/архившуда ва обунаи
+    #     ширкати дигар. Обунаи tenant-и бегона ҲАМЕША 404 мегирад — 403 худ
+    #     мавҷудияти ширкатро тасдиқ мекард.
+    #   * 409 — дархост дуруст, вале ҳолати ҷории ҳисоб онро қабул намекунад:
+    #     ҳадди план пур шуд, пасткунӣ бо истифодаи ҷорӣ мувофиқ нест, версияи
+    #     кӯҳна. Ҳамаи ин се ҳолат бо амали КОРБАР ислоҳшавандаанд.
+    #   * 422 — дархост дуруст ва ҳолат мувофиқ, вале қоидаи бизнес монеъ аст
+    #     (гузариши нораво, метрикаи ношинос).
+    ErrorCode.PLAN_NOT_FOUND: 404,
+    ErrorCode.PLAN_LIMIT_REACHED: 409,
+    ErrorCode.FEATURE_NOT_AVAILABLE: 403,
+    ErrorCode.SUBSCRIPTION_REQUIRED: 403,
+    ErrorCode.SUBSCRIPTION_EXPIRED: 403,
+    ErrorCode.SUBSCRIPTION_NOT_FOUND: 404,
+    ErrorCode.TRIAL_EXPIRED: 403,
+    ErrorCode.INVALID_PLAN_CHANGE: 422,
+    ErrorCode.DOWNGRADE_USAGE_EXCEEDED: 409,
+    ErrorCode.USAGE_METRIC_UNKNOWN: 422,
+    ErrorCode.SAAS_WRONG_TENANT: 403,
+    ErrorCode.SAAS_STALE_VERSION: 409,
+    # --- Phase 11.2–11.3: бақайдгирӣ ва онбординг ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 409 — ресурси НОМДОР банд аст (email, slug). Ин ҳолати ҳақиқии
+    #     ихтилофи манбаъ аст, на хатои формат: клиент ҳамон форма бо қимати
+    #     дигар мефиристад.
+    #   * 422 — сохт дуруст, вале қоидаи бизнес монеъ аст: плани ғайриоммавӣ,
+    #     қадами онбординг бе шарти воқеӣ.
+    #   * 403 — «ҳуҷҷат ҳаст, вале ҳуқуқ ҳанӯз нест»: то тасдиқи email як
+    #     ҳалқаи танг (даъвати дигарон) баста мемонад.
+    #   * 400 vs 410 барои тасдиқи email ҚАСДАН ҶУДОянд: 400 «рамз нодуруст»
+    #     (боз кӯшиш кунед), 410 «рамз буд, вале мурд» — UI бояд тугмаи
+    #     «фиристодани такрорӣ»-ро нишон диҳад, на майдони вуруд.
+    ErrorCode.SIGNUP_EMAIL_TAKEN: 409,
+    ErrorCode.SIGNUP_SLUG_TAKEN: 409,
+    ErrorCode.SIGNUP_PLAN_INVALID: 422,
+    ErrorCode.EMAIL_VERIFICATION_REQUIRED: 403,
+    ErrorCode.EMAIL_VERIFICATION_INVALID: 400,
+    ErrorCode.EMAIL_VERIFICATION_EXPIRED: 410,
+    ErrorCode.ONBOARDING_STEP_INVALID: 422,
+    ErrorCode.ONBOARDING_ALREADY_COMPLETED: 409,
+    # --- Phase 11.4–11.6: панели платформа (админи SaaS) ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 403 — дарвозаҳои дастрасии платформа ва маҳдудиятҳои сессияи
+    #     дастгирӣ/impersonation. Онҳо бояд ОШКОР бошанд: панел ба оператор
+    #     сабабро нишон медиҳад.
+    #   * 401 — ТАНҲО барои сессияи impersonation-и мӯҳлаташ гузашта: он
+    #     эътимодномаи алоҳида аст ва аз нав гирифта мешавад, бинобар ин
+    #     семантикаи «аз нав аутентификатсия кун»-ро мегирад.
+    #   * 409 — ҳолати ҷории ширкат амалро қабул намекунад (аллакай боздошта /
+    #     боздошта нашуда).
+    #   * 422 — қоидаи бизнес: нақши нодуруст, сабаби ҳатмии набуда.
+    ErrorCode.PLATFORM_ACCESS_DENIED: 403,
+    ErrorCode.PLATFORM_ROLE_INVALID: 422,
+    ErrorCode.PLATFORM_MFA_REQUIRED: 403,
+    ErrorCode.COMPANY_SUSPENSION_REASON_REQUIRED: 422,
+    ErrorCode.COMPANY_ALREADY_SUSPENDED: 409,
+    ErrorCode.COMPANY_NOT_SUSPENDED: 409,
+    ErrorCode.IMPERSONATION_NOT_ALLOWED: 403,
+    ErrorCode.IMPERSONATION_SESSION_EXPIRED: 401,
+    ErrorCode.IMPERSONATION_READ_ONLY: 403,
+    ErrorCode.SUPPORT_SESSION_RESTRICTED: 403,
+    # --- Phase 11.7–11.10: биллинги ПЛАТФОРМА ва давраи ҳаёти обуна ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 404 — ҳисобномаи ширкати БЕГОНА. Маҳз 404, на 403: 403 худ мавҷудияти
+    #     ҳисобномаро тасдиқ мекард ва рақами он пайдарпайи ГЛОБАЛӢ аст, яъне
+    #     ҳаҷми муомилоти платформаро ошкор мекард.
+    #   * 409 — ҳолати ҷории ҳисоб амалро қабул намекунад: ҳисобномаи
+    #     пардохтшуда тағйирнопазир аст, пардохти такрории webhook аллакай
+    #     коркард шудааст. Ҳарду бо дархости ДУРУСТ рух медиҳанд.
+    #   * 422 — қоидаи бизнес: профил нест, ҳисобнома дар ҳолати нопардохтшаванда,
+    #     provider-и ношинос, TTL-и нораво.
+    #   * 400 — ТАНҲО имзои webhook. Он на қоидаи бизнес, балки ХУДИ дархост
+    #     нодуруст аст: фиристанда исбот карда натавонист, ки ӯ provider аст.
+    #     Ҳеҷ тафсилот ба ҷавоб намеравад (ниг. `billing_providers`).
+    ErrorCode.BILLING_PROFILE_REQUIRED: 422,
+    ErrorCode.BILLING_INVOICE_NOT_FOUND: 404,
+    ErrorCode.BILLING_INVOICE_ALREADY_PAID: 409,
+    ErrorCode.BILLING_INVOICE_NOT_PAYABLE: 422,
+    ErrorCode.BILLING_PAYMENT_ALREADY_PROCESSED: 409,
+    ErrorCode.BILLING_PAYMENT_PROVIDER_UNKNOWN: 422,
+    ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID: 400,
+    ErrorCode.SUPPORT_SESSION_REASON_REQUIRED: 422,
+    ErrorCode.SUPPORT_SESSION_TTL_INVALID: 422,
+    # --- Phase 11.18/11.32: идораи планҳо ва аналитикаи истифода ---
+    # Ҳарду 422-анд ва на 400: шакли дархост дуруст аст, вале мазмуни он ба
+    # реестри КОД рост намеояд — ниг. шарҳи ҳамин ду код дар ``ErrorCode``.
+    ErrorCode.PLAN_FEATURE_UNKNOWN: 422,
+    ErrorCode.USAGE_WINDOW_INVALID: 422,
 }

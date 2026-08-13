@@ -22,6 +22,8 @@ from rest_framework.response import Response
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from .models_foundation import ApprovalPolicy, ProcurementSettings
 from .serializers_foundation import (
@@ -48,7 +50,8 @@ class ProcurementSettingsViewSet(
 
     queryset = ProcurementSettings.objects.all()
     serializer_class = ProcurementSettingsSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     required_permissions = {
         "list": "procurement.view",
         "retrieve": "procurement.view",
@@ -80,7 +83,8 @@ class ApprovalPolicyViewSet(
 
     queryset = ApprovalPolicy.objects.prefetch_related("steps").all()
     serializer_class = ApprovalPolicySerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     required_permissions = {
         "list": "procurement.view",
         "retrieve": "procurement.view",

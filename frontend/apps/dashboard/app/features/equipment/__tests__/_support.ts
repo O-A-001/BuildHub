@@ -317,10 +317,15 @@ export function makeMembership(overrides: Partial<Membership> = {}): Membership 
   return {
     id: "mem-1",
     user: { id: "u-1", email: "foreman@example.com", full_name: "Карим Шариф" },
+    // `branch`/`suspended_at` дар `MembershipSerializer` ҳамеша буданд ва дар
+    // Phase 11 ба типи `Membership` илова шуданд (ниг. тести қарордоди
+    // `api-client/src/saas`). `null` = сатҳи тамоми ширкат / боздошта нашуда.
+    branch: null,
     status: "active",
     job_title: "Прораб",
     roles: ["foreman"],
     joined_at: "2026-01-01T00:00:00Z",
+    suspended_at: null,
     created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };

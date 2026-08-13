@@ -22,16 +22,39 @@ export const CONSTRUCTION_APP = join(REPO_ROOT, "backend", "apps", "construction
 export const TYPES_SRC = join(REPO_ROOT, "frontend", "packages", "types", "src", "construction");
 export const CLIENT_SRC = join(HERE, "..");
 
+/**
+ * Хатти навро ба шакли ЯГОНА (`\n`) меорад — ёвари МУШТАРАКи ҳамаи доменҳо.
+ *
+ * *** ЧАРО ИН ҲАТМИСТ ***
+ * Git дар Windows файлҳоро бо `core.autocrlf` ба CRLF мебарорад. Тестҳои
+ * қарордод манбаъро ҳамчун МАТН мехонанд ва лангарҳои чандсатра доранд
+ * (масалан `toContain("export interface X {\n  reason: string;")`). Ҳамон як
+ * тест дар Linux сабз ва дар Windows ҳамеша СУРХ мешуд — на аз сабаби боги
+ * код, балки аз сабаби `\r`. Хондан ҳоло ҲАМЕША аз ин ҷо мегузарад, бинобар
+ * ин ҳар лангар дар ҳар мошин ҳамон маъноро дорад.
+ *
+ * Танҳо `\r\n` иваз мешавад: `\r`-и танҳо дар манбаи воқеӣ вонамехӯрад ва
+ * иваз кардани он метавонист сатри воқеиро вайрон кунад.
+ */
+export function normalizeNewlines(text: string): string {
+  return text.replace(/\r\n/g, "\n");
+}
+
+/** Хондани файли манбаъ бо хатти нави ЯГОНА. */
+export function readSource(path: string): string {
+  return normalizeNewlines(readFileSync(path, "utf8"));
+}
+
 export function backendFile(name: string): string {
-  return readFileSync(join(CONSTRUCTION_APP, name), "utf8");
+  return readSource(join(CONSTRUCTION_APP, name));
 }
 
 export function typesFile(name: string): string {
-  return readFileSync(join(TYPES_SRC, name), "utf8");
+  return readSource(join(TYPES_SRC, name));
 }
 
 export function clientFile(name: string): string {
-  return readFileSync(join(CLIENT_SRC, name), "utf8");
+  return readSource(join(CLIENT_SRC, name));
 }
 
 // --- Python: synchronizer -----------------------------------------------------

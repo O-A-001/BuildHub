@@ -23,6 +23,8 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import RESERVATION_THROTTLE_SCOPES, CompanyScopedRateThrottle
 from apps.common.versioning import parse_expected_version
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services
 from .filters import ReservationFilter
@@ -59,7 +61,8 @@ class ReservationViewSet(
         "opportunity",
         "assigned_to",
     ).all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = RESERVATION_THROTTLE_SCOPES
     required_permissions = {

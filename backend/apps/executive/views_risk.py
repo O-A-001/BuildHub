@@ -36,6 +36,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_risk
 from .models_risk import (
@@ -149,7 +151,8 @@ class RiskCategoryViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     queryset = RiskCategory.objects.all()
     serializer_class = RiskCategorySerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
     filterset_fields = ["is_active", "is_system"]
     search_fields = ["code", "name"]
@@ -251,7 +254,8 @@ class ExecutiveRiskViewSet(viewsets.ModelViewSet):
 
     queryset = ProjectRisk.objects.all()
     serializer_class = RiskSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
     filterset_fields = ["status", "level", "category", "project", "source", "visibility"]
     search_fields = ["title"]
@@ -558,7 +562,8 @@ class RiskMatrixView(APIView):
     «пешфарз рад кун»-и ``views_foundation``).
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     _METHOD_PERMISSIONS: ClassVar[dict[str, str]] = {
         "GET": VIEW_PERMISSION,
         "HEAD": VIEW_PERMISSION,

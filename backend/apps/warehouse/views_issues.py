@@ -26,6 +26,8 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_issues
 from .models_issues import MaterialConsumption, MaterialIssue, MaterialReturn, MaterialWaste
@@ -60,7 +62,8 @@ class _IssueDocViewSet(
 ):
     """Асоси умумӣ: GET + амалҳои POST, бе PATCH/DELETE — флоу танҳо амалҳост."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     http_method_names = ["get", "post", "head", "options"]
 
     def _versioned(self, request, service_func, action_name: str):

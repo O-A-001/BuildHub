@@ -77,6 +77,8 @@ import { createFinanceApi, type FinanceApi } from "./finance";
 import { createWorkforceApi, type WorkforceApi } from "./workforce";
 import { createCustomerPortalApi, type CustomerPortalApi } from "./customerPortal";
 import { createExecutiveApi, type ExecutiveApi } from "./executive";
+import { createSaasApi, type SaasApi } from "./saas";
+import { createPlatformApi, type PlatformApi } from "./platform";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -244,6 +246,40 @@ export class ApiClient {
    */
   readonly executive: ExecutiveApi;
 
+  /**
+   * Phase 11 — платформаи SaaS (`./saas/`).
+   *
+   * План, бақайдгирӣ, онбординг, обуна ва истифодаи ҳудудҳо.
+   *
+   * *** ЧАРО СЕАМИ ОН ДУ МЕТОДИ «PUBLIC» ДОРАД ***
+   * Ин ЯГОНА домен аст, ки як қисми сарҳади он БЕ auth кор мекунад:
+   * `PlanCatalogView`, `FeatureCatalogView` ва ҳар се view-и `signup/`
+   * `authentication_classes = []` доранд. Бе `getPublic`/`postPublic` ҳар
+   * дархости меҳмон аз `raw()`-и умумӣ мегузашт ва он дар 401 занҷири
+   * `refresh`-и худкорро оғоз мекард — браузери меҳмон cookie надорад, аз ин
+   * рӯ refresh ноком мешавад ва `setTokens({access: null})` сессияи ҷории
+   * корбари ДИГАРРО (масалан дар ҳамон компютер) нест мекард.
+   *
+   * Инчунин `postPublic` ягона роҳест, ки сарлавҳаи иловагӣ
+   * (`Idempotency-Key`) мебарад — `POST /signup/` онро САХТ талаб мекунад.
+   */
+  readonly saas: SaasApi;
+
+  /**
+   * Phase 11 — КОНСОЛИ ПЛАТФОРМА (`./platform/`, `/api/v1/platform/**`).
+   *
+   * Домени ҶУДО аз `saas`: `saas` сарҳади МУШТАРӢ дар доираи як tenant аст,
+   * ин ҷо бошад сарҳади СОҲИБИ ПЛАТФОРМА аз болои ҳамаи tenant-ҳо. Он ҳеҷ
+   * гоҳ `X-Company-ID` намефиристад ва мафҳуми ширкати ҷорӣ надорад.
+   *
+   * *** ЧАРО СЕАМИ ОН ҲАНӮЗ ҲАМ КӮТОҲТАРИН АСТ ***
+   * Дар ин домен `put` ва `withVersion` умуман нестанд: ҳеҷ view-и
+   * `apps/platform_admin/urls.py` метод-и `PUT` надорад ва ҳеҷ модели домен
+   * `row_version` надорад. `patch` бошад ЯК истеъмолкунанда дорад —
+   * `PATCH /platform/plans/{id}/` аз мавҷи каталоги планҳо.
+   */
+  readonly platform: PlatformApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -334,6 +370,37 @@ export class ApiClient {
       put: (p, b) => this.put(p, b),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
+    });
+    this.saas = createSaasApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      // Калиди идемпотентӣ ихтиёрист: танҳо `change-plan/` онро мебарад.
+      post: (p, b, k) => this.postWithKey(p, b, k),
+      patch: (p, b) => this.patch(p, b),
+      // `billing/profile/` ягона захираи домен аст, ки ТАНҲО `PUT` дорад.
+      put: (p, b) => this.put(p, b),
+      // Сарҳади ОММАВӢ: бе `Authorization`, бе refresh-и худкор.
+      getPublic: (p, q) => this.getPublicJson(p, q),
+      postPublic: (p, b, h) => this.postPublicJson(p, b, h),
+    });
+    this.platform = createPlatformApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      post: (p, b) => this.post(p, b),
+      // ЯГОНА истеъмолкунанда `PATCH /platform/plans/{id}/` мебошад —
+      // дигар ҳеҷ view-и `apps/platform_admin` навсозии қисман надорад.
+      patch: (p, b) => this.patch(p, b),
+      // `DELETE /platform/members/{id}/` сабабро аз БАДАН мехонад
+      // (`request.data.get("reason", …)`) — бе аргументи дуюм ҳар бекоркунӣ
+      // сатри таърихи «revoked»-и бемаъно мегирифт.
+      del: (p, b) => this.remove(p, b),
+      // `platform/auth/login/` сарҳади БЕ auth аст: токени кӯҳна фиристода
+      // намешавад ва 401-и он занҷири refresh-ро оғоз НАМЕКУНАД — вагарна
+      // вуруди нокоми консол сессияи кормандии ҳамон браузерро мекушт.
+      postPublic: (p, b) => this.postPublicJson(p, b),
+      // Гардиш аз ҳамон `refreshPath`-е, ки 401-и худкор истифода мебарад —
+      // ду имплементатсия рӯзе ду роҳи гуногун месохт.
+      refreshSession: () => this.refreshSession(),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
@@ -482,6 +549,59 @@ export class ApiClient {
     return this.parse<T>(res);
   }
 
+  /**
+   * Дархости сарҳади ОММАВӢ — БЕ `Authorization` ва БЕ refresh-и худкор.
+   *
+   * *** ЧАРО НУСХАИ ҶУДО, НА БАЙРАҚ ДАР `raw()` ***
+   * `raw()` се коре мекунад, ки барои сарҳади оммавӣ на танҳо зиёдатӣ, балки
+   * ЗАРАРНОКанд:
+   *
+   * 1. `Authorization`-и токени ҷорӣ. View-и оммавӣ
+   *    (`authentication_classes = []`) онро умуман намехонад, вале
+   *    фиристодани токен ба сарҳади бе auth маънои паҳн кардани сирри
+   *    бефоида дорад.
+   * 2. Refresh-и худкори 401. Барои МЕҲМОН cookie-и refresh вуҷуд надорад —
+   *    `doRefresh()` ноком мешавад ва `setTokens({access: null})`-и он
+   *    сессияи КОРБАРИ ВОРИДШУДАРО дар ҳамон браузер нест мекунад. Яъне
+   *    кушодани саҳифаи `/signup` дар табчаи дуюм корбарро аз мизи корӣ
+   *    мебаровард.
+   * 3. `X-Company-ID`. Дар лаҳзаи бақайдгирӣ ҳанӯз ҳеҷ ширкат нест;
+   *    сарлавҳаи ширкати ПЕШИНА tenant-и бегонаро ба дархости меҳмон
+   *    мебаст.
+   *
+   * `credentials: "include"` ҳамоно мемонад: `SignupView` дар ҷавоб cookie-и
+   * HttpOnly-и refresh мегузорад ва бе он сессияи нав дар ҳамон дархост
+   * барқарор намешуд.
+   */
+  private async rawPublic(
+    path: string,
+    init: RequestInit,
+    extraHeaders?: Record<string, string>
+  ): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("Content-Type", "application/json");
+    for (const [name, value] of Object.entries(extraHeaders ?? {})) headers.set(name, value);
+    return fetch(`${BASE}${path}`, { ...init, headers, credentials: "include" });
+  }
+
+  private async getPublicJson<T>(path: string, params?: QueryParams): Promise<T> {
+    return this.parse<T>(await this.rawPublic(`${path}${buildQuery(params)}`, {}));
+  }
+
+  private async postPublicJson<T>(
+    path: string,
+    body: unknown,
+    extraHeaders?: Record<string, string>
+  ): Promise<T> {
+    return this.parse<T>(
+      await this.rawPublic(
+        path,
+        { method: "POST", body: JSON.stringify(body ?? {}) },
+        extraHeaders
+      )
+    );
+  }
+
   // --- helper-ҳои дохилӣ (CRUD-и якхела) ------------------------------------
   private getList<T>(path: string, params?: QueryParams): Promise<Paginated<T>> {
     return this.json<Paginated<T>>(`${path}${buildQuery(params)}`);
@@ -495,6 +615,24 @@ export class ApiClient {
     return this.json<T>(path, {
       method: "POST",
       body: JSON.stringify(body ?? {}),
+    });
+  }
+
+  /**
+   * `POST` бо сарлавҳаи ИХТИЁРИИ `Idempotency-Key`.
+   *
+   * `post()`-и оддӣ сарлавҳаи иловагӣ намебарад, вале ду view-и Phase 11
+   * (`signup/`, `subscriptions/change-plan/`) бо `@idempotent` пӯшида
+   * шудаанд. Барои дархости ПУЛ ин на ороиш аст: такрори шабакавии
+   * `change-plan/` бе калид ду амали молиявии ҷудо месохт.
+   */
+  private postWithKey<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+    const headers: Record<string, string> =
+      idempotencyKey === undefined ? {} : { "Idempotency-Key": idempotencyKey };
+    return this.json<T>(path, {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+      headers,
     });
   }
 
@@ -1019,3 +1157,5 @@ export * from "./finance";
 export * from "./workforce";
 export * from "./customerPortal";
 export * from "./executive";
+export * from "./saas";
+export * from "./platform";

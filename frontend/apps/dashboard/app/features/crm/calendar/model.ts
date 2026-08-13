@@ -365,6 +365,39 @@ function rangeDays(
   }
 }
 
+/**
+ * Рӯзи ИНТИХОБШУДА — ҳамеша ЯКЕ аз рӯзҳои шабакаи ҷорӣ.
+ *
+ * *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ АСТ ***
+ * Саҳифа пештар рӯзи интихобшударо `useState(todayKey)` мегирифт, вале шабака
+ * аз ЛАНГАРи URL сохта мешавад. Ҳамин ки лангар аз имрӯз дур мешуд
+ * (`?day=2026-07-29`, ва имрӯз 2026-08-12), калиди интихобшуда ба ҳеҷ катаки
+ * шабака рост намеомад: ҳеҷ тугма `tabIndex=0` ва `aria-pressed="true"`
+ * намегирифт — яъне намунаи `grid` (roving tabindex) МЕШИКАСТ ва бо клавиатура
+ * ба тақвим даромадан умуман имконнопазир мешуд. Инак қоида ОШКОР ва СОФ аст:
+ *
+ *   1. интихоби ХУДИ корбар (клик/тирча), агар ҳанӯз дар шабака бошад;
+ *   2. рӯзи ошкорои URL (`?day=…`) — пайванди фиристодашуда ҳамон рӯзро
+ *      мекушояд, на имрӯзи хонанда;
+ *   3. имрӯз, агар ба шабака афтад;
+ *   4. рӯзи АВВАЛИ шабака — марзи охирин, то ҳамеша маҳз як катак фокус гирад.
+ *
+ * Ҳеҷ гоҳ калиди БЕРУН аз шабака барнамегардад.
+ */
+export function resolveSelectedDay(
+  days: readonly CalendarDayKey[],
+  chosen: CalendarDayKey | null,
+  requested: string | null | undefined,
+  today: CalendarDayKey
+): CalendarDayKey {
+  const has = (key: string | null | undefined): boolean =>
+    key !== null && key !== undefined && key !== "" && days.includes(key);
+  if (has(chosen)) return chosen as CalendarDayKey;
+  if (has(requested)) return requested as CalendarDayKey;
+  if (has(today)) return today;
+  return days[0] ?? today;
+}
+
 /** Калиди нав пас аз «қадами пеш/қафо» дар намуди додашуда. */
 export function shiftAnchor(
   mode: CalendarViewMode,

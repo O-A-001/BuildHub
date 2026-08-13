@@ -32,6 +32,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_suppliers
 from .models_suppliers import (
@@ -79,7 +81,8 @@ _CRUD_PERMISSIONS: dict[str, str] = {
 class _SupplierChildViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """CRUD-и умумии сатрҳои тобеи Supplier: tenant-scope, version, audit."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     required_permissions = _CRUD_PERMISSIONS
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
@@ -118,7 +121,8 @@ class SupplierViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
     serializer_class = SupplierSerializer
     detail_serializer_class = SupplierSerializer
     audit_entity = "supplier"
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "categories", "risk_status"]
     search_fields = ["supplier_code", "legal_name", "display_name", "tax_id"]

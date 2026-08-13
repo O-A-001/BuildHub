@@ -76,6 +76,8 @@ LOCAL_APPS = [
     "apps.workforce",
     "apps.portal",
     "apps.executive",
+    # Phase 11.4–11.6 — панели админи платформа (сарҳади БЕРУН аз tenant).
+    "apps.platform_admin",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -93,6 +95,14 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Tenant resolution runs after authentication so it can read request.user.
     "apps.common.middleware.TenantMiddleware",
+    # Phase 11.23 — ҳисобкунаки `api_requests_month`.
+    #
+    # 【ЧАРО МАҲЗ ПОЁНИ РӮЙХАТ】Он дар фазаи ҶАВОБ кор мекунад ва контексти
+    # tenant-ро мехонад. `TenantMiddleware` ҳамон контекстро дар `finally`-и
+    # ХУДАШ пок мекунад; `finally`-и middleware-и БЕРУНӢ пас аз `__call__`-и
+    # ҳамаи дохилиҳо иҷро мешавад — яъне дар ин ҷо контекст ҳанӯз зинда аст.
+    # Ҷойивазкунии ин ду сатр ҳисобкунакро хомӯшона ба сифр мебарад.
+    "apps.subscriptions.middleware_usage.ApiUsageMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -444,6 +454,56 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="15", hour="1"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 11: платформаи SaaS (обуна, биллинг, истифода) ---------------
+    # *** ЧАРО ҲАМАИ ИНҲО СОАТИ БА СОАТ КОР МЕКУНАНД, НА ЯК БОР ДАР ШАБ ***
+    # Ин ягона гурӯҳи вазифаҳоест, ки ба минтақаи вақти ХУДИ ШИРКАТ вобаста
+    # аст (§33). «Нимишаб» дар система як лаҳзаи ягона надорад: ширкатҳои мо
+    # метавонанд то 26 соат фарқ дошта бошанд. Иҷрои шабонаи ЯК-каратаи бо
+    # вақти сервер барои нисфи муштариён дар нимаи рӯзи корӣ меафтод.
+    # Вазифаҳо худашон рӯзи МАҲАЛЛИИ ҳар ширкатро ҳисоб мекунанд
+    # (``company_time.company_localdate``) ва ҳамаашон ИДЕМПОТЕНТанд, бинобар
+    # ин иҷрои соат ба соат бехатар аст: сатре, ки ҳанӯз номзад нест, коркард
+    # намешавад, ва сатри аллакай коркардшуда такрор намегирад.
+    "saas-expire-trials": {
+        "task": "apps.subscriptions.tasks.expire_trials",
+        "schedule": crontab(minute="5", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-notify-trials-ending": {
+        "task": "apps.subscriptions.tasks.notify_trials_ending",
+        "schedule": crontab(minute="20", hour="*/3"),
+        "options": {"queue": "notifications"},
+    },
+    # Ҳисобномаи даврӣ ПЕШ аз занҷири қарз меравад (35 → 50 дақиқа): вагарна
+    # ``process_past_due`` метавонист ширкатеро ҷазо диҳад, ки ҳисобномаи
+    # давраи наваш ҳанӯз бароварда нашуда буд.
+    "saas-generate-recurring-invoices": {
+        "task": "apps.subscriptions.tasks.generate_recurring_invoices",
+        "schedule": crontab(minute="35", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-process-past-due": {
+        "task": "apps.subscriptions.tasks.process_past_due",
+        "schedule": crontab(minute="50", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-notify-invoices-due": {
+        "task": "apps.subscriptions.tasks.notify_invoices_due",
+        "schedule": crontab(minute="40", hour="*/6"),
+        "options": {"queue": "notifications"},
+    },
+    # Сурати истифода ва созишдиҳии анбор — вазифаҳои вазнинтар, бинобар ин
+    # камтар-камтар ва дар соатҳои камбор.
+    "saas-capture-usage-snapshots": {
+        "task": "apps.subscriptions.tasks.capture_usage_snapshots",
+        "schedule": crontab(minute="10", hour="*/6"),
+        "options": {"queue": "maintenance"},
+    },
+    "saas-reconcile-storage-usage": {
+        "task": "apps.subscriptions.tasks.reconcile_storage_usage",
+        "schedule": crontab(minute="55", hour="2"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -454,6 +514,18 @@ EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@buildhub.local")
+
+# --- Биллинги платформа (Phase 11.9) ----------------------------------------
+# Секрети HMAC-и webhook-и provider-и пардохт.
+#
+# *** ЧАРО ПЕШФАРЗ ХОЛИСТ ВА ЧАРО ИН ДУРУСТ АСТ ***
+# Ҳар пешфарзи «кории» дар код (``"dev-secret"``) рӯзе ба production мерафт ва
+# ҳар кас метавонист webhook-и қалбакӣ фиристад — яъне ҳисобномаро бе пул
+# «пардохтшуда» кунад. Сатри холӣ маънои fail-CLOSED дорад:
+# ``ManualProvider.verify_signature`` ``False`` бармегардонад ва ҲАР дархост
+# 400 мегирад. Барои муҳити воқеӣ он аз env гузошта мешавад ва ҳеҷ гоҳ ба лог
+# ё ба ҷавоби API намеравад.
+BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
 
 # --- Object storage (S3 / MinIO) -------------------------------------------
 FILE_STORAGE_BACKEND = env("FILE_STORAGE_BACKEND", default="local")  # local|s3
@@ -595,6 +667,46 @@ REST_FRAMEWORK = {
         # маҳдуд: ҳар `presign` сатри `FileObject(pending)` ва калиди S3
         # месозад, бинобар ин цикли бемаҳдудият анбори партовро мезояд.
         "portal_upload": env("THROTTLE_PORTAL_UPLOAD", default="60/min"),
+        # --- Каталоги планҳо (Phase 11) ---
+        # Сарҳади БЕ auth: саҳифаи `/signup` ва саҳифаи нархҳо онро мехонанд.
+        # Ҷавоб комилан статикӣ ва хурд аст (5 сатр), бинобар ин ҳад фарох аст;
+        # вазифаи он scraping-и цикливиро мулоим кардан аст, на маҳдуд кардани
+        # меҳмони воқеӣ. Дар SSR ҳамаи дархостҳо аз ЯК IP-и frontend меоянд.
+        "saas_plans": env("THROTTLE_SAAS_PLANS", default="120/min"),
+        # --- Бақайдгирӣ ва тасдиқи email (Phase 11.2) ---
+        # *** ЧАРО ҲАД БО СОАТ ЧЕН МЕШАВАД, НА БО ДАҚИҚА ***
+        # `POST /api/v1/signup/` ягона нуқтаи системаест, ки як дархост як
+        # tenant-и ПУРРА месозад: корбар + ширкат + филиал + узвият + нақш +
+        # обуна + онбординг. Ҳадди «дар як дақиқа» ин ҷо бемаъно аст — одами
+        # ҳақиқӣ дар як дақиқа як ширкат месозад, вале бот дар ҳамон дақиқа
+        # даҳҳо ширкати партовро месохт ва ҷадвалҳои асосиро ифлос мекард.
+        # Калиди сатил tenant+IP аст (`PublicScopedRateThrottle`), вале дар
+        # signup tenant ҳанӯз НЕСТ, бинобар ин ҳад амалан ба IP меафтад —
+        # маҳз рафтори дурусти саҳифаи бақайдгирӣ.
+        "saas_signup": env("THROTTLE_SAAS_SIGNUP", default="5/hour"),
+        # Тасдиқ ва фиристодани такрории рамз. Аз signup фарохтар (корбари
+        # ҳақиқӣ рамзро гум мекунад ва такрор мепурсад), вале ҳамоно маҳдуд:
+        # ҳамин ҳалқа bruteforce-и рамзи 6-рақама низ ҳаст. Қабати ДУЮМ дар
+        # худи `OTPChallenge.max_attempts` мемонад.
+        "saas_verify_email": env("THROTTLE_SAAS_VERIFY_EMAIL", default="20/hour"),
+        # --- Webhook-и provider-и пардохт (Phase 11.9) ---
+        # Фиристанда МОШИН аст: provider метавонад пас аз нокомии шабака
+        # даҳҳо ҳодисаро якбора такрор кунад ва ҳадди «одамӣ» маҳз ҳамон
+        # retry-и қонуниро мебаст — пардохт гум мешуд. Ҳамзамон ҳад ҳатмист:
+        # дархости бе имзо низ ба ин ҷо мерасад.
+        "saas_webhook": env("THROTTLE_SAAS_WEBHOOK", default="300/min"),
+        # --- Панели платформа (Phase 11.4) ---
+        # Аз `login`-и кормандӣ САХТТАР: як ҳисоби платформавии рабудашуда ба
+        # ҲАМАИ tenant-ҳо дастрасӣ медиҳад, на ба яктояш.
+        "platform_login": env("THROTTLE_PLATFORM_LOGIN", default="5/min"),
+        # Чор scope-и панел аз `apps/platform_admin/constants.py` меоянд.
+        # Ҳамон зинабандӣ: хондан фарох, навиштан тангтар, амали бебозгашт
+        # (боздоштани ширкат) боз ҳам тангтар, ва кушодани сессияи дастгирӣ —
+        # ҳадди САХТТАРИН дар тамоми система, зеро он калиди ҳисоби БЕГОНА аст.
+        "platform_read": env("THROTTLE_PLATFORM_READ", default="120/min"),
+        "platform_write": env("THROTTLE_PLATFORM_WRITE", default="30/min"),
+        "platform_suspend": env("THROTTLE_PLATFORM_SUSPEND", default="10/min"),
+        "platform_impersonate": env("THROTTLE_PLATFORM_IMPERSONATE", default="5/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -803,6 +915,47 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 11.8–11.9: биллинги ПЛАТФОРМА ------------------------------
+        # ``status`` дар система аллакай даҳҳо set дорад. Ду set-и нави ин мавҷ
+        # (ҳолати ҳисобномаи ПЛАТФОРМА ва ҳолати пардохти ПЛАТФОРМА) бе ин ду
+        # сатр номи hash-дори ``Status20dEnum`` мегирифтанд — яъне номи
+        # компоненти оммавӣ ба тартиби бор шудани модулҳо баста мешуд ва ҳар
+        # мавҷи нав онро ҷойиваз мекард (ҳамон дарси ``RoleEnum``).
+        #
+        # Префикси ``Billing`` §10-ро дар худи СХЕМА такрор мекунад: мизоҷ бояд
+        # ҳисобномаи платформаро (BuildHub → ширкат) аз ҳисобномаи таъминотчӣ
+        # (``apps/procurement``) ва аз пардохти муштарӣ (``apps/portal``) дар
+        # як нигоҳ фарқ кунад.
+        "BillingInvoiceStatusEnum": "apps.subscriptions.models_billing.InvoiceStatus",
+        "BillingPaymentStatusEnum": "apps.subscriptions.models_billing.PaymentStatus",
+        "BillingPaymentProviderEnum": ("apps.subscriptions.models_billing.BillingPayment.Provider"),
+        # --- Phase 11.2: забони формаи бақайдгирӣ -----------------------------
+        # `preferred_language` дар система ДУ маҷмӯи choice дорад: забони
+        # КОРМАНД (`accounts.User.Language` — tg/ru бо label-и тоҷикӣ) ва забони
+        # МУШТАРӢ (`crm.CRMContact.Language` — аллакай ҳамчун
+        # `ContactLanguageEnum` пин шудааст). То Phase 11 маҷмӯи корманд
+        # рақиб надошт ва номи тозаро худ мегирифт; формаи signup ҳамон
+        # маҷмӯъро дар компоненти ДАРХОСТ такрор мекунад ва spectacular
+        # бархӯрдро бо номи hash-дор (`PreferredLanguage508Enum`) ҳал мекард —
+        # яъне ҳар мавҷи нав метавонист номи компоненти оммавиро ҷойиваз кунад
+        # (дарси `RoleEnum`). Пин кардан ҳарду истифодаро ба ЯК компонент меорад.
+        "PreferredLanguageEnum": "apps.accounts.models.User.Language",
+        # Ҳолати қадами онбординг маҷмӯи МОДЕЛӢ надорад (он дар сервис ҳисоб
+        # мешавад), бинобар ин рӯйхати literal дода мешавад — ин ҷо label ба
+        # value баробар аст ва чунин шакл иҷозат дода мешавад.
+        "OnboardingStepStatusEnum": ["pending", "completed", "skipped"],
+        # --- Phase 11: платформаи SaaS ---------------------------------------
+        # Ҳарду set ҲОЗИР бархӯрд НАДОРАНД ва spectacular номи тозаро худаш
+        # мебарорад. Бо вуҷуди ин онҳо ОШКОРО пин мешаванд — ҳамон қарори
+        # `ExecutiveDateRangeEnum`: `status` дар система аллакай даҳҳо set
+        # дорад ва ҳамин ки домени оянда set-и ҳамномро орад, номи компоненти
+        # ОММАВИИ мо ба `Status778Enum`-и хэшдор иваз мешуд — яъне клиентҳои
+        # генератсияшуда бе ҳеҷ тағйири код мешикастанд (дарси `RoleEnum`).
+        # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — literal танҳо
+        # вақте кор мекунад, ки label == value, вале ин enum-ҳо label-и
+        # хонданӣ доранд (`"Grace period"`, `"Моҳона"`).
+        "SubscriptionStatusEnum": "apps.subscriptions.models.Subscription.Status",
+        "BillingPeriodEnum": "apps.subscriptions.models.BillingPeriod",
         # --- Phase 10.5–10.6: хатар ва огоҳӣ ---------------------------------
         # Нӯҳ set-и нав дар майдонҳое меоянд, ки дар система аллакай даҳҳо
         # маротиба вомехӯранд: ``status``, ``to_status``, ``severity``,

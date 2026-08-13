@@ -10,10 +10,9 @@
 //
 // Ин ҷо ТАНҲО роҳҳои app-и `executive` ва ду ёвари ХУДИ ин домен мемонанд.
 
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { REPO_ROOT } from "../../construction/__tests__/backendSource";
+import { REPO_ROOT, readSource } from "../../construction/__tests__/backendSource";
 
 export {
   actionSegments,
@@ -46,19 +45,19 @@ export const CLIENT_SRC = join(
 );
 
 export function backendFile(name: string): string {
-  return readFileSync(join(EXECUTIVE_APP, name), "utf8");
+  return readSource(join(EXECUTIVE_APP, name));
 }
 
 export function commonApiFile(name: string): string {
-  return readFileSync(join(COMMON_API, name), "utf8");
+  return readSource(join(COMMON_API, name));
 }
 
 export function typesFile(name: string): string {
-  return readFileSync(join(TYPES_SRC, name), "utf8");
+  return readSource(join(TYPES_SRC, name));
 }
 
 export function clientFile(name: string): string {
-  return readFileSync(join(CLIENT_SRC, name), "utf8");
+  return readSource(join(CLIENT_SRC, name));
 }
 
 /**

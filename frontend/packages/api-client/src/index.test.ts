@@ -83,6 +83,17 @@ describe("ApiClient domain registry", () => {
     // дорад, ки constructor wiring-и `createExecutiveApi`-ро гум кардааст ва
     // ҳар саҳифаи `/executive/*` хомӯшона `undefined.dashboard` мехонд.
     "executive",
+    // Phase 11 — платформаи SaaS. Набудани ин калид маънои онро дорад, ки
+    // constructor wiring-и `createSaasApi`-ро гум кардааст ва саҳифаи
+    // `/signup` хомӯшона `undefined.plans.list()` мехонд — яъне ҳар
+    // бақайдгирии нав дар қадами аввал мешикаст.
+    "saas",
+    // Phase 11 — КОНСОЛИ ПЛАТФОРМА (`/api/v1/platform/**`). Набудани ин
+    // калид маънои онро дорад, ки constructor wiring-и `createPlatformApi`-ро
+    // гум кардааст ва ҳар саҳифаи `apps/super-admin` хомӯшона
+    // `undefined.dashboard.get()` мехонд — яъне консоли платформа дар
+    // қадами аввал мешикаст.
+    "platform",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

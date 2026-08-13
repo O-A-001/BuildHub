@@ -41,6 +41,8 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_attendance
 from .models_attendance import AttendanceRecord, ShiftTemplate, WorkShift
@@ -69,7 +71,8 @@ class ShiftTemplateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
     serializer_class = ShiftTemplateSerializer
     detail_serializer_class = ShiftTemplateSerializer
     audit_entity = services_attendance.SHIFT_TEMPLATE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["crosses_midnight"]
     search_fields = ["name"]
@@ -102,7 +105,8 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
     serializer_class = WorkShiftSerializer
     detail_serializer_class = WorkShiftSerializer
     audit_entity = services_attendance.WORK_SHIFT_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "worker", "team", "project", "template", "date"]
     search_fields: list[str] = []
@@ -205,7 +209,8 @@ class AttendanceRecordViewSet(
     serializer_class = AttendanceRecordSerializer
     detail_serializer_class = AttendanceRecordSerializer
     audit_entity = services_attendance.ATTENDANCE_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     filterset_fields = ["status", "source", "worker", "project", "shift", "date"]
     search_fields: list[str] = []
     ordering_fields = ["date", "check_in", "status", "created_at"]
@@ -268,7 +273,8 @@ def _resolve_project(request) -> Project:
 class AttendanceCheckInView(APIView):
     """POST /workforce/attendance/check-in/ — оғози ҳозирӣ."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = MANAGE_ATTENDANCE
 
     @extend_schema(
@@ -295,7 +301,8 @@ class AttendanceCheckInView(APIView):
 class AttendanceCheckOutView(APIView):
     """POST /workforce/attendance/check-out/ — анҷоми ҳозирӣ (idempotent)."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = MANAGE_ATTENDANCE
 
     @extend_schema(
@@ -324,7 +331,8 @@ class AttendanceTodayView(APIView):
     Филтрҳои ихтиёрӣ: ``?project=`` ва ``?worker=``.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = VIEW_ATTENDANCE
 
     @extend_schema(tags=["workforce-attendance"], responses=AttendanceRecordSerializer(many=True))
@@ -355,7 +363,8 @@ class AttendanceTodayView(APIView):
 class SitePresenceView(APIView):
     """GET /workforce/attendance/presence/?project= — ҳозир дар объект."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = VIEW_ATTENDANCE
 
     @extend_schema(tags=["workforce-attendance"], responses={200: None})
@@ -368,7 +377,8 @@ class SitePresenceView(APIView):
 class DailyReportComparisonView(APIView):
     """GET .../daily-report-comparison/?project=&date= — ТАНҲО огоҳӣ."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = VIEW_ATTENDANCE
 
     @extend_schema(tags=["workforce-attendance"], responses={200: None})

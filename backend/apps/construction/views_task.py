@@ -33,6 +33,8 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
 from apps.common.versioning import parse_expected_version
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_task
 from .models_task import (
@@ -117,7 +119,8 @@ class ConstructionTaskViewSet(
     queryset = ConstructionTask.objects.select_related(
         "project", "wbs_node", "location", "responsible_user"
     ).all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services_task.VIEW_PERMISSION,
         "retrieve": services_task.VIEW_PERMISSION,

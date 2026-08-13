@@ -36,6 +36,8 @@ from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import lock_and_check, parse_expected_version
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_calendar as cal
 from . import services_schedule as svc
@@ -132,7 +134,8 @@ class ProjectScheduleViewSet(ProjectScopedMixin, viewsets.ViewSet):
     # («could not derive type of path parameter»). Бо ин атрибут вай навъи UUID-ро
     # аз калиди аслии модел мегирад. Роҳҳои ҲАҚИҚӢ дар `SCHEDULE_URLPATTERNS`-анд.
     queryset = ConstructionSchedule.objects.all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "retrieve": "construction.view",
         "create": "construction.plan",
@@ -245,7 +248,8 @@ class ScheduleEntryViewSet(ProjectScopedMixin, TenantScopedViewSetMixin, viewset
 
     queryset = ScheduleEntry.objects.all()
     serializer_class = ScheduleEntrySerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     audit_entity = "construction_schedule_entry"
     required_permissions = {
         "list": "construction.view",
@@ -337,7 +341,8 @@ class ConstructionMilestoneViewSet(
     queryset = ConstructionMilestone.objects.all()
     serializer_class = ConstructionMilestoneWriteSerializer
     detail_serializer_class = ConstructionMilestoneSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     audit_entity = "construction_milestone"
     required_permissions = {
         "list": "construction.view",
@@ -456,7 +461,8 @@ class TaskDependencyViewSet(ProjectScopedMixin, TenantScopedViewSetMixin, viewse
 
     queryset = TaskDependency.objects.all()
     serializer_class = TaskDependencySerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     audit_entity = "construction_dependency"
     required_permissions = {
         "list": "construction.view",
@@ -534,7 +540,8 @@ class ScheduleBaselineViewSet(
 
     queryset = ScheduleBaseline.objects.all()
     serializer_class = ScheduleBaselineSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     audit_entity = "construction_baseline"
     required_permissions = {
         "list": "construction.view",
@@ -614,7 +621,8 @@ class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
     queryset = WorkingCalendar.objects.all()
     serializer_class = WorkingCalendarWriteSerializer
     detail_serializer_class = WorkingCalendarSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     audit_entity = "construction_calendar"
     required_permissions = {
         "list": "construction.view",

@@ -34,6 +34,8 @@ from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 from apps.files import services as file_services
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_safety
 from .models_safety import (
@@ -81,7 +83,8 @@ def _crud_permissions(write_permission: str) -> dict[str, str]:
 class _SafetyCrudViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """CRUD-и умумии 8.8: tenant-scope, version-lock, audit, soft-delete."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def destroy(self, request, *args, **kwargs):
@@ -344,7 +347,8 @@ class SiteAccessRuleViewSet(_SafetyCrudViewSet):
 class SiteAccessEvaluateView(APIView):
     """GET /workforce/access/evaluate/?worker=&project= — роҳи СОБИТ пеш аз router."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WORKFORCE
     required_permission = VIEW_PERMISSION
 
     @extend_schema(tags=["workforce-safety"], responses={200: None})

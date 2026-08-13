@@ -22,6 +22,7 @@ import {
   isCalendarViewMode,
   isSameMonth,
   monthGrid,
+  resolveSelectedDay,
   safeDayKey,
   shiftAnchor,
   splitDayKey,
@@ -261,5 +262,47 @@ describe("groupEventsByDay", () => {
     const other = event("other", "2026-07-29T05:00:00Z", "2026-07-29T06:00:00Z");
     const grouped = groupEventsByDay([point, other], days, DUSHANBE);
     expect(grouped[0]?.events.every((item) => !item.overlapping)).toBe(true);
+  });
+});
+
+describe("resolveSelectedDay", () => {
+  // Шабакаи моҳи июли 2026: аз душанбеи 2026-06-29 то 2026-08-09.
+  const grid = monthGrid("2026-07-29");
+
+  it("интихоби ХУДИ корбарро нигоҳ медорад, агар дар шабака бошад", () => {
+    expect(resolveSelectedDay(grid, "2026-07-15", "2026-07-29", "2026-08-12")).toBe("2026-07-15");
+  });
+
+  it("интихоби БЕРУН аз шабакаро партофта, ба лангари URL бармегардад", () => {
+    // Пас аз иваз шудани намуд ё моҳ интихоби кӯҳна беэътибор мешавад.
+    expect(resolveSelectedDay(grid, "2026-09-01", "2026-07-29", "2026-08-12")).toBe("2026-07-29");
+  });
+
+  it("рӯзи ошкорои URL аз имрӯз БОЛОТАР меистад", () => {
+    // Пайванди фиристодашуда бояд ҳамон рӯзро кушояд, на имрӯзи хонанда.
+    expect(resolveSelectedDay(grid, null, "2026-07-02", "2026-07-20")).toBe("2026-07-02");
+  });
+
+  it("бе рӯзи URL имрӯзро мегирад, агар ба шабака афтад", () => {
+    expect(resolveSelectedDay(grid, null, "", "2026-07-20")).toBe("2026-07-20");
+  });
+
+  it("*** БОГИ АСОСӢ ***: имрӯзи БЕРУН аз шабака ҳеҷ гоҳ интихоб намешавад", () => {
+    // 2026-08-12 берун аз шабакаи июл аст. Пештар маҳз ин ҳолат тамоми
+    // навигатсияи клавиатураро мешикаст: ҳеҷ катак `tabIndex=0` намегирифт.
+    const selected = resolveSelectedDay(grid, null, "", "2026-08-12");
+    expect(grid).toContain(selected);
+    expect(selected).toBe(grid[0]);
+  });
+
+  it("натиҷа ҲАМЕША яке аз рӯзҳои шабака аст", () => {
+    const cases: [string | null, string, string][] = [
+      ["2026-12-31", "2026-07-29", "2026-08-12"],
+      [null, "2030-01-01", "2030-01-01"],
+      [null, "", "2026-08-12"],
+    ];
+    for (const [chosen, requested, today] of cases) {
+      expect(grid).toContain(resolveSelectedDay(grid, chosen, requested, today));
+    }
   });
 });

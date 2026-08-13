@@ -86,3 +86,11 @@ class Branch(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.name} [{self.code}]"
+
+
+# Phase 11.3 — ҳолати онбординг дар модули ҷудо мемонад (файл калон нашавад),
+# вале ин ҷо ошкоро re-export мешавад: Django моделҳоро танҳо аз ``models``-и
+# апп бор мекунад ва бе ин сатр ``CompanyOnboarding`` ба реестр намеафтод.
+from .models_onboarding import CompanyOnboarding  # noqa: E402
+
+__all__ = ["Branch", "Company", "CompanyOnboarding"]

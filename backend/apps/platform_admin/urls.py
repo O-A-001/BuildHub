@@ -1,0 +1,132 @@
+"""Роҳҳои панели платформа — ``/api/v1/platform/…``.
+
+ТАРТИБ: роҳҳои СОБИТ (``dashboard/``, ``members/``, ``audit/``,
+``support-sessions/``) ПЕШ аз роҳҳои дорои параметр меистанд. Ҳозир ҳама
+префикси гуногун доранд ва бархӯрд нест, вале тартиб ошкоро нигоҳ дошта
+мешавад — ҳамон доми ``DefaultRouter``-и Phase 4/5/10, ки бо «ҳозир бехатар»
+сар мешуд.
+
+``companies/<uuid:company_id>/`` навъи ``uuid`` дорад: ин ҳимояи дуюм аст, то
+``companies/summary/``-и эҳтимолии оянда ҳамчун ID хонда нашавад.
+
+*** ``auth/`` — на танҳо роҳ, балки САРҲАДИ COOKIE (11.W4-A) ***
+
+Префикси ``auth/`` ҳамзамон роҳи cookie-и ``bh_platform_refresh`` мебошад
+(``cookies_platform.PLATFORM_REFRESH_COOKIE_PATH``). Браузер онро ТАНҲО ба
+ҳамин зерроҳ мефиристад, яъне кӯчонидани ин се роҳ ба ҷои дигар сессияи
+консолро хомӯшона мекушад. Ҳар тағйир бояд дар ҳарду файл якҷоя шавад — ва
+тести қарордоди ``api-client/src/platform`` ҳамонро талаб мекунад.
+
+Файл дар ``apps/common/api/urls_v1.py`` бо як сатр васл мешавад::
+
+    path("platform/", include("apps.platform_admin.urls")),
+"""
+
+from __future__ import annotations
+
+from django.urls import path
+
+from .views_analytics import PlatformAnalyticsView
+from .views_plans import (
+    PlatformPlanArchiveView,
+    PlatformPlanDetailView,
+    PlatformPlanListView,
+    PlatformPlanReorderView,
+)
+from .views_platform import (
+    PlatformAuditView,
+    PlatformCompanyDetailView,
+    PlatformCompanyListView,
+    PlatformCompanyReactivateView,
+    PlatformCompanySuspendView,
+    PlatformDashboardView,
+    PlatformMemberDetailView,
+    PlatformMemberListView,
+)
+from .views_platform_auth import (
+    PlatformLoginView,
+    PlatformLogoutView,
+    PlatformMeView,
+    PlatformRefreshView,
+)
+from .views_platform_billing import (
+    PlatformBillingSummaryView,
+    PlatformInvoiceListView,
+    PlatformPaymentListView,
+    PlatformSubscriptionListView,
+)
+from .views_support import SupportSessionEndView, SupportSessionListCreateView
+
+app_name = "platform_admin"
+
+urlpatterns = [
+    # --- сарҳади АУТЕНТИФИКАТСИЯ (11.W4-A) ---
+    # ҲАТМАН дар аввал: ``auth/`` ва ``me/`` роҳҳои собитанд ва ҳеҷ роҳи
+    # параметрдор набояд онҳоро бипӯшонад. Роҳи ``auth/`` ҳамзамон роҳи
+    # cookie-и ``bh_platform_refresh`` мебошад (ниг. ``cookies_platform``) —
+    # ҳар кӯчонидани он сарҳади сессияро мешиканад.
+    path("auth/login/", PlatformLoginView.as_view(), name="platform-auth-login"),
+    path("auth/refresh/", PlatformRefreshView.as_view(), name="platform-auth-refresh"),
+    path("auth/logout/", PlatformLogoutView.as_view(), name="platform-auth-logout"),
+    path("me/", PlatformMeView.as_view(), name="platform-me"),
+    # --- роҳҳои собит ---
+    path("dashboard/", PlatformDashboardView.as_view(), name="platform-dashboard"),
+    path("analytics/", PlatformAnalyticsView.as_view(), name="platform-analytics"),
+    path("members/", PlatformMemberListView.as_view(), name="platform-members"),
+    path(
+        "members/<uuid:membership_id>/",
+        PlatformMemberDetailView.as_view(),
+        name="platform-member-detail",
+    ),
+    path("audit/", PlatformAuditView.as_view(), name="platform-audit"),
+    path(
+        "support-sessions/",
+        SupportSessionListCreateView.as_view(),
+        name="platform-support-sessions",
+    ),
+    path(
+        "support-sessions/<uuid:session_id>/end/",
+        SupportSessionEndView.as_view(),
+        name="platform-support-session-end",
+    ),
+    # --- биллинги платформа (11.19) — ҳама ТАНҲО ХОНИШ ---
+    # ``billing/summary/`` пеш аз ҳар роҳи эҳтимолии ``billing/<...>`` меистад:
+    # ҳозир рақиб нест, вале ҳамон қоидаи тартиби файл (доми `DefaultRouter`-и
+    # Phase 4/5/10, ки бо «ҳозир бехатар» сар мешуд).
+    path("billing/summary/", PlatformBillingSummaryView.as_view(), name="platform-billing-summary"),
+    path(
+        "subscriptions/",
+        PlatformSubscriptionListView.as_view(),
+        name="platform-subscriptions",
+    ),
+    path("invoices/", PlatformInvoiceListView.as_view(), name="platform-invoices"),
+    path("payments/", PlatformPaymentListView.as_view(), name="platform-payments"),
+    # --- каталоги планҳо (11.18) ---
+    # ``plans/reorder/`` ҲАТМАН пеш аз ``plans/<uuid:plan_id>/`` меистад,
+    # вагарна ``reorder`` ҳамчун ID хонда мешуд. Навъи ``uuid`` ҳимояи дуюм аст.
+    path("plans/reorder/", PlatformPlanReorderView.as_view(), name="platform-plan-reorder"),
+    path("plans/", PlatformPlanListView.as_view(), name="platform-plans"),
+    path(
+        "plans/<uuid:plan_id>/archive/",
+        PlatformPlanArchiveView.as_view(),
+        name="platform-plan-archive",
+    ),
+    path("plans/<uuid:plan_id>/", PlatformPlanDetailView.as_view(), name="platform-plan-detail"),
+    # --- ширкатҳо ---
+    path("companies/", PlatformCompanyListView.as_view(), name="platform-companies"),
+    path(
+        "companies/<uuid:company_id>/",
+        PlatformCompanyDetailView.as_view(),
+        name="platform-company-detail",
+    ),
+    path(
+        "companies/<uuid:company_id>/suspend/",
+        PlatformCompanySuspendView.as_view(),
+        name="platform-company-suspend",
+    ),
+    path(
+        "companies/<uuid:company_id>/reactivate/",
+        PlatformCompanyReactivateView.as_view(),
+        name="platform-company-reactivate",
+    ),
+]

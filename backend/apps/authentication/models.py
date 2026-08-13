@@ -53,6 +53,14 @@ class OTPChallenge(UUIDModel, TimeStampedModel):
     class Purpose(models.TextChoices):
         LOGIN = "login", "Login"
         PHONE_VERIFICATION = "phone_verification", "Phone verification"
+        #: Тасдиқи EMAIL пас аз бақайдгирии ширкат (Phase 11.2).
+        #:
+        #: 【ЧАРО ҲАМИН МОДЕЛ, НА ҶАДВАЛИ НАВ】``OTPChallenge`` аллакай ҳамаи
+        #: чизи лозимро дорад: hash-и рамз (матни хом ҳеҷ гоҳ нигоҳ дошта
+        #: намешавад), мӯҳлат, ҳисоби кӯшишҳо, cooldown-и такрорфиристӣ ва
+        #: канали email. Ҷадвали алоҳидаи «токени тасдиқ» ҳамон мантиқро
+        #: такрор мекард ва bruteforce-и он аз нав навишта мешуд.
+        EMAIL_VERIFICATION = "email_verification", "Email verification"
         PASSWORD_RESET = "password_reset", "Password reset"
         INVITATION = "invitation", "Invitation"
 

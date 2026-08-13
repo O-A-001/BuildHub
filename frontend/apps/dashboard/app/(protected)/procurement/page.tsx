@@ -22,6 +22,36 @@ import {
   useProcurementError,
   useProcurementQuery,
 } from "../../features/procurement";
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../../features/saas/shared/feature-locked";
+
+/**
+ * Хатои як бахш — ЯК ҷои қарор барои ҳарду рӯйхати саҳифа.
+ *
+ * *** ЧАРО ДАРВОЗАИ ПЛАН ҶУДО АСТ ***
+ * `feature_not_available` низ 403 медиҳад, вале то ин ҷо саҳифа онро ҳамчун
+ * хатои оддӣ нишон медод: паёми умумӣ + тугмаи «Такрор кӯшиш кунед». Такрор
+ * ҲЕҶ ГОҲ кор намекунад — то ивази план ҳамон 403 бармегардад. Ин ҷо ба ҷои
+ * он роҳи ВОҚЕИИ ҳал (каталоги планҳо) нишон дода мешавад.
+ */
+function SectionError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const errors = useProcurementError();
+
+  if (isFeatureLockedError(error)) {
+    return <SaasFeatureLockedState compact requestId={errors.requestId(error)} />;
+  }
+
+  return (
+    <ProcurementErrorState
+      compact
+      message={errors.message(error)}
+      requestId={errors.requestId(error)}
+      onRetry={onRetry}
+    />
+  );
+}
 
 function SectionLinks() {
   const { t } = useLocale();
@@ -69,7 +99,6 @@ function SectionLinks() {
 function RecentRequests() {
   const { t } = useLocale();
   const { client } = useAuth();
-  const errors = useProcurementError();
   const recent = useProcurementQuery<Paginated<PurchaseRequest>>(
     () => client.procurement.purchaseRequests.list({ page_size: 5 }),
     { deps: [] }
@@ -85,12 +114,7 @@ function RecentRequests() {
       </div>
       {recent.loading ? <ProcurementLoadingState rows={3} /> : null}
       {recent.error !== null && recent.error !== undefined ? (
-        <ProcurementErrorState
-          compact
-          message={errors.message(recent.error)}
-          requestId={errors.requestId(recent.error)}
-          onRetry={recent.reload}
-        />
+        <SectionError error={recent.error} onRetry={recent.reload} />
       ) : null}
       {!recent.loading && recent.error === null ? (
         (recent.data?.results ?? []).length === 0 ? (
@@ -125,7 +149,6 @@ function RecentRequests() {
 function RecentOrders() {
   const { t } = useLocale();
   const { client } = useAuth();
-  const errors = useProcurementError();
   const recent = useProcurementQuery<Paginated<PurchaseOrder>>(
     () => client.procurement.purchaseOrders.list({ page_size: 5 }),
     { deps: [] }
@@ -141,12 +164,7 @@ function RecentOrders() {
       </div>
       {recent.loading ? <ProcurementLoadingState rows={3} /> : null}
       {recent.error !== null && recent.error !== undefined ? (
-        <ProcurementErrorState
-          compact
-          message={errors.message(recent.error)}
-          requestId={errors.requestId(recent.error)}
-          onRetry={recent.reload}
-        />
+        <SectionError error={recent.error} onRetry={recent.reload} />
       ) : null}
       {!recent.loading && recent.error === null ? (
         (recent.data?.results ?? []).length === 0 ? (

@@ -40,6 +40,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_location, services_wbs
 from .models import ConstructionLocation, WorkBreakdownNode
@@ -107,7 +109,8 @@ class ConstructionProjectWbsViewSet(TenantScopedViewSetMixin, viewsets.GenericVi
 
     queryset = Project.objects.all()
     serializer_class = WbsNodeSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     # Backend-ҳои филтр барои `Project` танзим шудаанд, вале ин ҷо `queryset`-и
     # гиреҳҳо бармегардад — истифодаи онҳо тартиби дарахтро вайрон мекард.
     filter_backends: list = []
@@ -224,7 +227,8 @@ class WbsNodeViewSet(
         "project", "parent", "stage", "responsible_user"
     ).all()
     serializer_class = WbsNodeSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": "construction.view",
         "retrieve": "construction.view",
@@ -345,7 +349,8 @@ class ConstructionLocationViewSet(
         "project", "building", "block", "entrance", "floor", "unit"
     ).all()
     serializer_class = ConstructionLocationSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": "construction.view",
         "retrieve": "construction.view",
@@ -397,7 +402,8 @@ class WbsTemplateViewSet(
 
     queryset = WbsTemplate.objects.all()
     serializer_class = WbsTemplateSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": "construction.view",
         "retrieve": "construction.view",

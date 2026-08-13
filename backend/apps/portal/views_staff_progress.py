@@ -34,6 +34,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_progress
 from .models_progress import CustomerProgressMedia, CustomerProgressPublication
@@ -68,7 +70,8 @@ class CustomerProgressPublicationViewSet(
     serializer_class = ProgressPublicationSerializer
     detail_serializer_class = ProgressPublicationSerializer
     audit_entity = services_progress.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["publication_status", "project", "building"]
     search_fields = ["title", "period_label"]

@@ -29,6 +29,8 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
 from apps.common.versioning import parse_expected_version
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_attachments as services
 from .attachment_models import CRMAttachment
@@ -71,7 +73,8 @@ class CRMAttachmentViewSet(
         "file", "contact", "lead", "opportunity", "activity", "showing"
     ).all()
     serializer_class = CRMAttachmentSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope_map = CRM_ATTACHMENT_THROTTLE_SCOPES
     required_permissions = {

@@ -5,6 +5,13 @@ from django.urls import include, path
 urlpatterns = [
     path("health/", include("apps.health.urls")),
     path("auth/", include("apps.authentication.urls")),
+    # Phase 11.2–11.3 — платформаи SaaS: роҳи «меҳмон → ширкати кории тайёр».
+    # Ҳарду роҳи СОБИТанд ва router надоранд, вале ҳамон қарордоди фазаҳои
+    # пешин нигоҳ дошта мешавад: роҳҳои собит ПЕШ аз ҳар `DefaultRouter`
+    # (`apps.companies.urls` бо префикси ХОЛӢ сабт мешавад — маҳз ҳамин
+    # ҷойгиршавӣ доми Phase 4/5-ро такрор намекунад).
+    path("signup/", include("apps.companies.urls_signup")),
+    path("onboarding/", include("apps.companies.urls_onboarding")),
     path("", include("apps.companies.urls")),
     path("", include("apps.subscriptions.urls")),
     path("", include("apps.memberships.urls")),
@@ -44,4 +51,7 @@ urlpatterns = [
     # префикс ин ҷо, реестри router дар `apps/executive/urls.py`-и оркестратор
     # (роҳҳои СОБИТ дар он ПЕШ аз router меистанд).
     path("executive/", include("apps.executive.urls")),
+    # Phase 11.4–11.6 — панели админи платформа. Сарҳади он БЕРУН аз tenant
+    # аст (ҳеҷ `request.company`), бинобар ин префикси худро дорад.
+    path("platform/", include("apps.platform_admin.urls")),
 ]

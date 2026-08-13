@@ -532,7 +532,8 @@ def test_list_query_count_is_bounded(make_company, auth_client, django_assert_ma
     for index in range(6):
         _note(company, actor=owner, contact=contact, body=f"ёддошти {index}")
     client = auth_client(owner, company)
-    with django_assert_max_num_queries(12):
+    # +1: дарвозаи entitlement (W5) як ``SELECT``-и СОБИТи обуна илова мекунад.
+    with django_assert_max_num_queries(13):
         resp = client.get(URL)
     assert resp.status_code == 200, resp.json()
     assert resp.json()["count"] == 6

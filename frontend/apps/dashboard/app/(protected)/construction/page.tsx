@@ -29,6 +29,12 @@ import {
   constructionRoutes,
   useProjectOptions,
 } from "../../features/construction/plan";
+// Дарвозаи ПЛАН (`feature_not_available`) ҳолати муштараки ҳамаи модулҳост —
+// ниг. эзоҳи `features/saas/shared/feature-locked.tsx`.
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../../features/saas/shared/feature-locked";
 
 function ProjectCard({ project }: { project: Project }) {
   const { t } = useLocale();
@@ -101,7 +107,15 @@ function ConstructionHomeBody() {
 
       {projects.loading ? <ConstructionLoadingState rows={4} /> : null}
 
-      {!projects.loading && projects.error !== null ? (
+      {/* Дарвозаи план ПЕШ аз хатои умумӣ: ҳарду 403-анд, вале роҳи баромад
+          фарқ мекунад — ин ҷо «такмили план», на «муроҷиат ба маъмур». */}
+      {!projects.loading && isFeatureLockedError(projects.error) ? (
+        <SaasFeatureLockedState requestId={errors.requestId(projects.error)} />
+      ) : null}
+
+      {!projects.loading &&
+      projects.error !== null &&
+      !isFeatureLockedError(projects.error) ? (
         <ConstructionErrorState
           variant={errors.isBusinessRule(projects.error) ? "businessRule" : "error"}
           message={errors.message(projects.error)}

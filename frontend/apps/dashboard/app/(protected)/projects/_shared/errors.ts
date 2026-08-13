@@ -42,6 +42,34 @@ export function fieldErrors(error: unknown): ApiErrorDetailField[] {
 }
 
 /**
+ * Тафсилоти 409 `plan_limit_reached`, ё `null`.
+ *
+ * *** ЧАРО ИН ҶУДО АЗ `fieldErrors` АСТ ***
+ * `details`-и ин хато ОБЪЕКТ аст (`{resource, current, limit, upgrade_required}`),
+ * на массиви хатоҳои майдонӣ. `fieldErrors` танҳо массивро мефаҳмад, бинобар ин
+ * рақамҳо ба корбар ҲЕҶ ГОҲ намерасиданд ва ӯ танҳо «ҳад пур шуд»-и умумиро
+ * медид — бе он ки бидонад КАДОМ захира ва ЧАНД аз ЧАНД.
+ */
+export interface PlanLimitDetail {
+  resource: string;
+  current: number;
+  limit: number;
+}
+
+export function planLimitDetail(error: unknown): PlanLimitDetail | null {
+  if (!(error instanceof ApiClientError)) return null;
+  if (error.status !== 409 || error.code !== "plan_limit_reached") return null;
+  const { details } = error;
+  if (!details || Array.isArray(details)) return null;
+  const record = details as Record<string, unknown>;
+  const { resource, current, limit } = record;
+  // Бе `resource` рақамҳо маъно надоранд — ҳеҷ чиз СОХТА намешавад.
+  if (typeof resource !== "string" || resource === "") return null;
+  if (typeof current !== "number" || typeof limit !== "number") return null;
+  return { resource, current, limit };
+}
+
+/**
  * Номи майдоне, ки такрор шудааст, ё `null`.
  *
  * Иерархия такрорро ҳамчун 409 `conflict` бо

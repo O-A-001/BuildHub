@@ -88,10 +88,21 @@ export interface Branch {
 export interface Membership {
   id: UUID;
   user: { id: UUID; email: string; full_name: string };
+  /**
+   * Филиали узвият; `null` = сатҳи тамоми ширкат.
+   *
+   * Ин майдон ва `suspended_at` дар `MembershipSerializer.Meta.fields`-и
+   * backend ҲАМЕША буданд, вале дар ин тип НЕСТ буданд — саҳифаи аъзоён
+   * «санаи боздошт»-ро нишон дода наметавонист, зеро TypeScript майдонро
+   * умуман намедид. Тести қарордоди `api-client/src/saas` акнун ҳар ду
+   * рӯйхатро муқоиса мекунад.
+   */
+  branch: UUID | null;
   status: string;
   job_title: string;
   roles: string[];
   joined_at: ISODateTime | null;
+  suspended_at: ISODateTime | null;
   created_at: ISODateTime;
 }
 
@@ -1259,3 +1270,16 @@ export * from "./customerPortal";
 // файлро (`UUID`, `ISODate`, `ISODateTime`, `DecimalString`) `import type`
 // мекунад ва тартиби дигар `TS2303: Circular definition of import alias` медод.
 export * from "./executive";
+
+// Phase 11 — платформаи SaaS (`./saas/`). ОХИРИН меистад ва ҳамон қоидаро
+// мерос мегирад: `saas/common.ts` типҳои базавии ҳамин файлро (`DecimalString`,
+// `ISODateTime`) ва `saas/signup.ts` типи `User`-ро `import type` мекунанд.
+export * from "./saas";
+
+// Phase 11 — КОНСОЛИ ПЛАТФОРМА (`./platform/`, `/api/v1/platform/**`).
+//
+// Домени ҶУДО аз `./saas`: `saas` он чизест, ки муштарӣ дар бораи обунаи
+// ХУДАШ мебинад, ин ҷо бошад — он чизест, ки соҳиби платформа дар бораи ҲАМАИ
+// муштариён мебинад (cross-tenant, бе `X-Company-ID`). Ҳамон қоидаи тартиб:
+// `platform/common.ts` типҳои базавии ҳамин файлро `import type` мекунад.
+export * from "./platform";

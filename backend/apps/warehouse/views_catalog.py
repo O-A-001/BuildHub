@@ -29,6 +29,8 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from .models_catalog import (
     MAX_CATEGORY_DEPTH,
@@ -67,7 +69,8 @@ _CRUD_PERMISSIONS: dict[str, str] = {
 class _CatalogViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """CRUD-и умумии феҳрист: tenant-scope, version-lock, audit, soft-delete."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.WAREHOUSE
     required_permissions = _CRUD_PERMISSIONS
     # PUT нест — қарордоди лоиҳа PATCH-и қисмист.
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]

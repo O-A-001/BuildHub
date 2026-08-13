@@ -251,7 +251,21 @@ class IdempotencyRecord(UUIDModel, TimeStampedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["company", "scope", "key"], name="uq_idempotency_company_scope_key"
-            )
+            ),
+            # *** ЧАРО МАҲДУДИЯТИ ДУЮМ ***
+            # Дар SQL ``NULL != NULL``, бинобар ин маҳдудияти болоӣ барои
+            # сатрҳои БЕ ширкат умуман кор НАМЕКУНАД: ду дархост бо ҳамон
+            # ``Idempotency-Key`` ду сатри ҷудо месохтанд ва ``idempotent``
+            # ҳеҷ гоҳ ба шохаи «такрор» намеафтод. Ин маҳз ҳолати сарҳадҳои
+            # БЕ auth аст — ``signup``, ``invitation_accept``, ``otp_request``:
+            # яъне ҳамон ҷойҳое, ки такрори дархост қиматтарин аст (дубора
+            # сохтани tenant). Индекси ҷузъӣ ҳамон калидро барои ``company IS
+            # NULL`` ягона мекунад.
+            models.UniqueConstraint(
+                fields=["scope", "key"],
+                condition=models.Q(company__isnull=True),
+                name="uq_idempotency_global_scope_key",
+            ),
         ]
         indexes = [models.Index(fields=["expires_at"])]
 

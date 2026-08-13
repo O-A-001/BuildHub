@@ -25,6 +25,8 @@ from apps.common import exceptions as err
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_portfolio
 from .models_portfolio import ProjectHealthOverride, ProjectPortfolio
@@ -74,7 +76,8 @@ class ExecutivePortfolioViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
 
     queryset = ProjectPortfolio.objects.all()
     serializer_class = PortfolioSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
     filterset_fields = ["status"]
     search_fields = ["name", "code"]
@@ -236,7 +239,8 @@ class ProjectHealthOverrideView(viewsets.ViewSet):
     мешавад.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.EXECUTIVE
     required_permissions: ClassVar[dict[str, str]] = {
         "retrieve": "executive.view",
         "update": "executive.manage_risks",

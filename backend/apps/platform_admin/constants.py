@@ -1,0 +1,179 @@
+"""Реестри иҷозатҳои ПЛАТФОРМА — комилан мустақил аз ``apps.permissions``.
+
+*** ЧАРО РЕЕСТРИ ДУЮМ, НА ``ROLE_TEMPLATES``-и мавҷуда ***
+
+Реестри ``apps/permissions`` дар атрофи ``Membership`` сохта шудааст: ҳар
+иҷозат тавассути нақши дохили ЯК ширкат ҳал мешавад. Super admin-и платформа
+бошад узвияти ҳеҷ ширкате надорад ва ҳеҷ гоҳ надошта бошад ҳам — ҳақи
+дидани ҳамаи ширкатҳоро дорад. Агар нақшҳои платформа ба ҳамон ҷадвал
+меомаданд, ду чизи хатарнок рӯй медод:
+
+1. Ҳар «нақши дохилӣ» метавонист иҷозати платформавӣ гирад — эскалатсияи
+   имтиёз бо як сатри `assign_role`;
+2. Дарвозаи `HasPermission` (ки ``HasActiveCompany``-ро талаб мекунад) барои
+   корбари бе ширкат ҳамеша `company_required` медод, яъне super admin ба
+   API-и худаш роҳ намеёфт.
+
+Бинобар ин реестр СОБИТ дар код аст: нақшҳо се дона, кодҳо даҳ дона ва ҳеҷ
+роҳи «илова кардани иҷозат аз UI» вуҷуд надорад. Тағйири ин ҷадвал = commit +
+review.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+
+class PlatformRole:
+    """Се нақши платформа. Қиматҳо бо ``PlatformMembership.Role`` як хеланд."""
+
+    SUPER_ADMIN: Final = "super_admin"
+    SUPPORT: Final = "support"
+    BILLING: Final = "billing"
+
+
+class PlatformPermission:
+    """Кодҳои иҷозати платформа (namespace-и ``platform.*``).
+
+    Namespace қасдан аз кодҳои дохилӣ (``projects.view`` ва ғ.) ҷудост: ҳатто
+    агар рӯзе ду реестр омехта шаванд, коди платформавӣ дар лог ва дар
+    ``details.required_permission`` фавран фарқ мекунад.
+    """
+
+    ACCESS: Final = "platform.access"
+    COMPANY_VIEW: Final = "platform.company_view"
+    COMPANY_MANAGE: Final = "platform.company_manage"
+    COMPANY_SUSPEND: Final = "platform.company_suspend"
+    IMPERSONATE: Final = "platform.impersonate"
+    IMPERSONATE_WRITE: Final = "platform.impersonate_write"
+    BILLING_MANAGE: Final = "platform.billing_manage"
+    PLAN_MANAGE: Final = "platform.plan_manage"
+    AUDIT_VIEW: Final = "platform.audit_view"
+    USAGE_VIEW: Final = "platform.usage_view"
+
+
+#: Ҳамаи кодҳои эътирофшуда — ҳар коди берун аз ин рӯйхат хатои эълон аст.
+PLATFORM_PERMISSION_CODES: Final[tuple[str, ...]] = (
+    PlatformPermission.ACCESS,
+    PlatformPermission.COMPANY_VIEW,
+    PlatformPermission.COMPANY_MANAGE,
+    PlatformPermission.COMPANY_SUSPEND,
+    PlatformPermission.IMPERSONATE,
+    PlatformPermission.IMPERSONATE_WRITE,
+    PlatformPermission.BILLING_MANAGE,
+    PlatformPermission.PLAN_MANAGE,
+    PlatformPermission.AUDIT_VIEW,
+    PlatformPermission.USAGE_VIEW,
+)
+
+#: нақш → кодҳо. Ин ЯГОНА манбаи ҳақиқати иҷозати платформа аст.
+#:
+#: 【ЧАРО ``support`` ҳақи ``company_suspend`` НАДОРАД】Боздоштани ширкат
+#: амали ТИҶОРАТӢ аст (шартнома, пардохт), на техникӣ. Оператори дастгирӣ
+#: бояд битавонад муштариро ТАМОШО кунад ва ба ӯ бо сессияи дастгирӣ кӯмак
+#: расонад, вале хомӯш кардани тамоми ширкат аз доираи ӯ берун аст.
+#:
+#: 【ЧАРО ``billing`` ҳақи ``impersonate`` НАДОРАД】Вуруд ба ҳисоби корбар
+#: барои кори молиявӣ лозим нест: ҳисоб ва план аз панели худи платформа
+#: идора мешаванд. Ҳар ҳақи иловагӣ дар ин ҷадвал бояд бо ЭҲТИЁҶ асоснок
+#: шавад, на бо «шояд лозим шавад».
+PLATFORM_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
+    PlatformRole.SUPER_ADMIN: PLATFORM_PERMISSION_CODES,
+    PlatformRole.SUPPORT: (
+        PlatformPermission.ACCESS,
+        PlatformPermission.COMPANY_VIEW,
+        PlatformPermission.IMPERSONATE,
+        PlatformPermission.AUDIT_VIEW,
+        PlatformPermission.USAGE_VIEW,
+    ),
+    PlatformRole.BILLING: (
+        PlatformPermission.ACCESS,
+        PlatformPermission.COMPANY_VIEW,
+        PlatformPermission.BILLING_MANAGE,
+        PlatformPermission.PLAN_MANAGE,
+        PlatformPermission.USAGE_VIEW,
+    ),
+}
+
+
+class PlatformThrottleScope:
+    """Scope-ҳои throttle-и платформа.
+
+    Онҳо ҳанӯз дар ``REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`` НЕСТАНД —
+    ``config/settings/base.py`` соҳиби агенти дигар аст. То он вақт
+    ``BaseScopedRateThrottle.get_rate()`` rate-и эҳтиётиро истифода мебарад
+    (fail-closed, ниг. ``apps/common/throttling.py`` §4) ва
+    ``check_throttle_scopes`` пас аз васл шудани URL-ҳо онҳоро талаб мекунад.
+    """
+
+    #: Ҳар хониши панели платформа (dashboard, рӯйхат, тафсилот, audit).
+    READ: Final = "platform_read"
+    #: Навиштани оддии платформа (идораи ``PlatformMembership``).
+    WRITE: Final = "platform_write"
+    #: Боздоштан/барқарор кардани ширкат — амали баландхатари бебозгашт.
+    SUSPEND: Final = "platform_suspend"
+    #: Кушодани сессияи дастгирӣ — ҳадди САХТТАРИН дар тамоми система.
+    IMPERSONATE: Final = "platform_impersonate"
+
+
+#: Барои ҳисобот ва тестҳо: ҳар чор scope бояд ба settings илова шавад.
+PLATFORM_THROTTLE_SCOPES: Final[tuple[str, ...]] = (
+    PlatformThrottleScope.READ,
+    PlatformThrottleScope.WRITE,
+    PlatformThrottleScope.SUSPEND,
+    PlatformThrottleScope.IMPERSONATE,
+)
+
+#: Ҳадди боло барои мӯҳлати сессияи дастгирӣ (дақиқа).
+#:
+#: Сессияи дастгирӣ калиди ҳисоби бегона аст; ҳар дақиқаи иловагӣ хатари
+#: соф аст. Як соат барои ҳалли масъалаи муштарӣ кофист ва такрор кушодан
+#: сабаби НАВ ва сатри НАВи audit талаб мекунад.
+SUPPORT_SESSION_MAX_TTL_MINUTES: Final[int] = 60
+
+#: Мӯҳлати пешфарз, агар клиент онро надиҳад.
+SUPPORT_SESSION_DEFAULT_TTL_MINUTES: Final[int] = 30
+
+#: Claim-и токен, ки сессияи дастгириро нишон медиҳад.
+CLAIM_IMPERSONATED: Final = "impersonated"
+#: Claim бо ID-и super admin-и ВОҚЕӢ (``actor``). Номи `act_sub` аз RFC 8693
+#: («actor») гирифта шудааст, то дар лог фарқи он аз `sub` намоён бошад.
+CLAIM_ACT_SUB: Final = "act_sub"
+#: Claim бо ID-и сатри ``SupportSession``.
+CLAIM_SUPPORT_SESSION_ID: Final = "support_session_id"
+
+#: Роҳҳое, ки барои токени сессияи дастгирӣ бо ҲАР метод пӯшидаанд.
+#:
+#: Танҳо як унсур дорад ва ҳамин кофист: панели худи платформа. Токени
+#: impersonation корбари ҲАДАФро ифода мекунад, вале дар он `act_sub`-и super
+#: admin нишастааст — агар он ба `/platform/**` роҳ меёфт, занҷири «ман худам
+#: ба худам ҳуқуқ додам» пайдо мешуд. Дарвозаи `IsPlatformStaff` ҳам инро
+#: мебандад (корбари ҳадаф узвияти платформа надорад), вале ду қулф барои
+#: чунин роҳ кам нест.
+IMPERSONATION_FORBIDDEN_PATH_MARKERS: Final[tuple[str, ...]] = ("/platform/",)
+
+#: Амалҳои НАВИШТАН, ки дар сессияи дастгирӣ ҲАТТО бо ``read_only=False`` манъанд.
+#:
+#: 【ЧАРО РӮЙХАТИ РОҲ, НА РӮЙХАТИ VIEW】Дарвоза дар қабати аутентификатсия
+#: кор мекунад (ниг. ``authn_hooks``) — он ҷо ҳанӯз ҳеҷ view ҳал нашудааст ва
+#: ягона чизи боэътимод роҳи дархост аст. Ҳар сатр бо ``in request.path``
+#: санҷида мешавад, бинобар ин префикси зерроҳҳо низ пӯшонида мешавад.
+#:
+#: Мантиқи интихоб: ҳар чизе, ки метавонад дастрасии ДОИМӢ диҳад (парол, 2FA,
+#: сессия, соҳибӣ) ё ПУЛ ҳаракат кунонад. Онҳо аз доираи «кӯмак ба муштарӣ»
+#: берунанд ва ҳеҷ гоҳ аз номи муштарӣ иҷро намешаванд. Хондан манъ НЕСТ:
+#: оператори дастгирӣ бояд ҳисоби муштариро БУБИНАД, то бифаҳмад чӣ шуд.
+IMPERSONATION_RESTRICTED_WRITE_MARKERS: Final[tuple[str, ...]] = (
+    "/auth/password",
+    "/auth/change-password",
+    "/auth/2fa",
+    "/auth/totp",
+    "/auth/sessions",
+    "/auth/logout-all",
+    "/memberships/transfer-owner",
+    "/transfer-ownership",
+    "/subscriptions/",
+    "/billing/",
+    "/payments/",
+    "/security/",
+)

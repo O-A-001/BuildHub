@@ -1390,6 +1390,408 @@ paths:
               schema:
                 $ref: '#/components/schemas/SelectCompanyResponse'
           description: ''
+  /api/v1/billing/invoices/:
+    get:
+      operationId: billing_invoices_list
+      description: |-
+        ``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+
+        Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
+        Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
+        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
+        ҳеҷ action-и навиштан умуман вуҷуд надорад.
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: plan_code
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - draft
+          - open
+          - paid
+          - past_due
+          - refunded
+          - void
+        description: |-
+          * `draft` - Лоиҳа
+          * `open` - Кушода
+          * `paid` - Пардохтшуда
+          * `past_due` - Мӯҳлатгузашта
+          * `void` - Бекоршуда
+          * `refunded` - Баргардонидашуда
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillingInvoiceList'
+          description: ''
+  /api/v1/billing/invoices/{id}/:
+    get:
+      operationId: billing_invoices_retrieve
+      description: |-
+        ``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+
+        Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
+        Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
+        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
+        ҳеҷ action-и навиштан умуман вуҷуд надорад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing invoice.
+        required: true
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingInvoiceDetail'
+          description: ''
+  /api/v1/billing/invoices/{id}/download/:
+    get:
+      operationId: billing_invoices_download_retrieve
+      description: HTML-и ҳисобнома барои ЧОП — ниг. docstring-и модул (PDF насохта
+        шуд).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing invoice.
+        required: true
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: HTML-и барои чоп омода.
+  /api/v1/billing/payments/:
+    get:
+      operationId: billing_payments_list
+      description: |-
+        ``/api/v1/billing/payments/`` — таърихи пардохтҳо (танҳо хониш).
+
+        ``providers`` як action-и иловагӣ дорад, ки каталоги provider-ҳоро бо
+        парчами ``is_demo`` бармегардонад. Он ҷои ХУДРО дорад, зеро UI бояд
+        ошкоро бигӯяд: «эквайринги худкор ҳанӯз нест, пардохт дастӣ тасдиқ
+        мешавад» (§11.9).
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: provider
+        schema:
+          type: string
+          enum:
+          - demo
+          - manual
+        description: |-
+          * `manual` - Дастӣ
+          * `demo` - Намоишӣ
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - refunded
+          - succeeded
+        description: |-
+          * `pending` - Дар интизор
+          * `succeeded` - Муваффақ
+          * `failed` - Ноком
+          * `refunded` - Баргардонидашуда
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillingPaymentList'
+          description: ''
+  /api/v1/billing/payments/{id}/:
+    get:
+      operationId: billing_payments_retrieve
+      description: |-
+        ``/api/v1/billing/payments/`` — таърихи пардохтҳо (танҳо хониш).
+
+        ``providers`` як action-и иловагӣ дорад, ки каталоги provider-ҳоро бо
+        парчами ``is_demo`` бармегардонад. Он ҷои ХУДРО дорад, зеро UI бояд
+        ошкоро бигӯяд: «эквайринги худкор ҳанӯз нест, пардохт дастӣ тасдиқ
+        мешавад» (§11.9).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing payment.
+        required: true
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPayment'
+          description: ''
+  /api/v1/billing/payments/providers/:
+    get:
+      operationId: billing_payments_providers_list
+      description: |-
+        ``/api/v1/billing/payments/`` — таърихи пардохтҳо (танҳо хониш).
+
+        ``providers`` як action-и иловагӣ дорад, ки каталоги provider-ҳоро бо
+        парчами ``is_demo`` бармегардонад. Он ҷои ХУДРО дорад, зеро UI бояд
+        ошкоро бигӯяд: «эквайринги худкор ҳанӯз нест, пардохт дастӣ тасдиқ
+        мешавад» (§11.9).
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: provider
+        schema:
+          type: string
+          enum:
+          - demo
+          - manual
+        description: |-
+          * `manual` - Дастӣ
+          * `demo` - Намоишӣ
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - refunded
+          - succeeded
+        description: |-
+          * `pending` - Дар интизор
+          * `succeeded` - Муваффақ
+          * `failed` - Ноком
+          * `refunded` - Баргардонидашуда
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillingProviderList'
+          description: ''
+  /api/v1/billing/profile/:
+    get:
+      operationId: billing_profile_retrieve
+      description: |-
+        ``GET/PUT /api/v1/billing/profile/`` — реквизитҳои ҳисобу китоб.
+
+        ХОНИШ ``billing.view``, НАВИШТАН ``billing.manage``. Ин ҷудоӣ маънои
+        амалӣ дорад: муҳосиб ҳисобномаҳоро мебинад, вале суроғаи ҳисобномаро
+        иваз карда наметавонад — ивази ``billing_email`` роҳи хомӯшонаи гардонидани
+        ҳамаи ҳуҷҷатҳои молиявӣ ба почтаи бегона мебуд.
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingProfile'
+          description: ''
+    put:
+      operationId: billing_profile_update
+      description: |-
+        ``GET/PUT /api/v1/billing/profile/`` — реквизитҳои ҳисобу китоб.
+
+        ХОНИШ ``billing.view``, НАВИШТАН ``billing.manage``. Ин ҷудоӣ маънои
+        амалӣ дорад: муҳосиб ҳисобномаҳоро мебинад, вале суроғаи ҳисобномаро
+        иваз карда наметавонад — ивази ``billing_email`` роҳи хомӯшонаи гардонидани
+        ҳамаи ҳуҷҷатҳои молиявӣ ба почтаи бегона мебуд.
+      tags:
+      - billing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingProfileWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillingProfileWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillingProfileWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingProfile'
+          description: ''
+  /api/v1/billing/summary/:
+    get:
+      operationId: billing_summary_retrieve
+      description: |-
+        ``GET /api/v1/billing/summary/`` — ``billing.view``.
+
+        Таърифи ҳар рақам дар ``services_analytics.billing_summary`` аст ва
+        ҳамон ҷо як маротиба навишта шудааст — ин view ҳеҷ ҳисоби худро надорад.
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaasBillingSummary'
+          description: ''
+  /api/v1/billing/webhooks/{provider}/:
+    post:
+      operationId: billing_webhooks_create
+      description: |-
+        ``POST /api/v1/billing/webhooks/{provider}/`` — сарҳади ОММАВӢ.
+
+        Се дарвоза, ҳар кадом бо сабаби ХУДАШ:
+
+        1. **provider** — коди ношинос → 422. Ҷавоб танҳо рӯйхати кодҳои маълумро
+           дорад (маълумоти оммавӣ), ҳеҷ секрет;
+        2. **имзо** — ``verify_signature`` нодуруст → 400 БЕ ҳеҷ тафсилот. Ҳар
+           тафсилот («имзо кӯтоҳ аст», «сарлавҳа нест») ба ҳамлагар усули дурустро
+           меомӯхт;
+        3. **replay** — ``BillingWebhookEvent.external_id`` бо ``provider`` ЯГОНА
+           аст. Такрор → 200-и ИДЕМПОТЕНТӢ бе ҳеҷ таъсири дуюм. Маҳз 200, на 409:
+           provider ҳар 4xx-ро ҳамчун «нарасид» мехонад ва абадӣ retry мекунад.
+
+        ``request.body`` ХОМ гирифта мешавад: имзо ба маҳз ҳамон байтҳо ҳисоб
+        мешавад ва ``request.data``-и аз нав сериализатсияшуда (тартиби калид,
+        фосила) ҳамеша имзои дигар медод.
+      parameters:
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - billing
+      security:
+      - {}
+      responses:
+        '200':
+          description: Қабул шуд (ё такрори идемпотентӣ).
   /api/v1/blocks/:
     get:
       operationId: blocks_list
@@ -35884,6 +36286,89 @@ paths:
               schema:
                 $ref: '#/components/schemas/WsTicket'
           description: ''
+  /api/v1/onboarding/:
+    get:
+      operationId: onboarding_retrieve
+      description: '``GET /api/v1/onboarding/`` — ҳолати пурраи роҳбалад.'
+      summary: Ҳолати онбординги ширкат
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
+  /api/v1/onboarding/finish/:
+    post:
+      operationId: onboarding_finish_create
+      description: '``POST /api/v1/onboarding/finish/`` — ҷамъбаст.'
+      summary: Хотимаи онбординг
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
+  /api/v1/onboarding/steps/{code}/complete/:
+    post:
+      operationId: onboarding_steps_complete_create
+      description: |-
+        ``POST /api/v1/onboarding/steps/{code}/complete/``.
+
+        Шарти ВОҚЕИИ қадам иҷро мешавад; нокомӣ 422 ``onboarding_step_invalid``
+        бо сабаби мошинӣ медиҳад (§5: ҳеҷ completion-и қалбакӣ).
+      summary: Тасдиқи қадами онбординг
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        description: Коди қадами онбординг (реестри `apps/companies/onboarding_steps.py`).
+        required: true
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
+  /api/v1/onboarding/steps/{code}/skip/:
+    post:
+      operationId: onboarding_steps_skip_create
+      description: '``POST /api/v1/onboarding/steps/{code}/skip/`` — танҳо қадами
+        ғайриҳатмӣ.'
+      summary: Партофтани қадами ғайриҳатмӣ
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        description: Коди қадами онбординг (реестри `apps/companies/onboarding_steps.py`).
+        required: true
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingState'
+          description: ''
   /api/v1/permissions/:
     get:
       operationId: permissions_list
@@ -35912,6 +36397,737 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Permission'
+          description: ''
+  /api/v1/plans/:
+    get:
+      operationId: plans_list
+      description: |-
+        ``GET /api/v1/plans/`` — каталоги оммавии планҳо.
+
+        Танҳо ``is_public=True`` ва ``archived_at IS NULL``. Плани архившуда аз
+        каталог мебарояд, вале обунаҳои мавҷуда бо он кор мекунанд (ниг.
+        ``Plan``-и модел) — маҳз барои ҳамин ду филтри ҶУДО, на як `is_active`.
+      tags:
+      - subscriptions
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/v1/plans/features/:
+    get:
+      operationId: plans_features_list
+      description: |-
+        ``GET /api/v1/plans/features/`` — реестри имконият ва ҳудуд.
+
+        Ҳам оммавист: саҳифаи нархнома барои ҳар план ҷадвали муқоиса мекашад ва
+        ба калидҳои тарҷумаи ҳамин реестр ниёз дорад.
+      tags:
+      - subscriptions
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeatureDefinition'
+          description: ''
+  /api/v1/platform/analytics/:
+    get:
+      operationId: platform_analytics_retrieve
+      description: Ҳамаи қаторҳо ва коэффисиентҳои саҳифаи «Аналитика».
+      parameters:
+      - in: query
+        name: months
+        schema:
+          type: integer
+        description: Тирезаи қаторҳои моҳона (1–36, пешфарз 12).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAnalytics'
+          description: ''
+  /api/v1/platform/audit/:
+    get:
+      operationId: platform_audit_list
+      description: |-
+        ``GET /api/v1/platform/audit/`` — рӯйдодҳои сатҳи ПЛАТФОРМА.
+
+        Ду манбаъ: рӯйдодҳои бе ширкат (``company IS NULL``) ва рӯйдодҳое, ки
+        худи панели платформа ё сессияи дастгирӣ сохтааст (``source``). Журнали
+        дохилии ширкат ин ҷо намеояд — барои он endpoint-и худи ``apps.audit``
+        ҳаст ва он дарвозаи tenant-ро талаб мекунад.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformAuditEvent'
+          description: ''
+  /api/v1/platform/auth/login/:
+    post:
+      operationId: platform_auth_login_create
+      description: '``POST /api/v1/platform/auth/login/`` — вуруди оператори платформа.'
+      summary: Вуруд ба консоли платформа
+      tags:
+      - platform-auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformLoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformLoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformLoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSession'
+          description: ''
+  /api/v1/platform/auth/logout/:
+    post:
+      operationId: platform_auth_logout_create
+      description: |-
+        ``POST /api/v1/platform/auth/logout/`` — хуруҷ АЗ КОНСОЛ, на аз система.
+
+        *** ЧАРО ``IsAuthenticated``, НА ``IsPlatformStaff`` ***
+
+        Дарвозаи пурра ду ҳолати воқеиро ба дом табдил медод: узвият ҳангоми
+        кор бекор шуд, ё дастгоҳи 2FA гум шуд — ва оператор дигар НАМЕТАВОНИСТ
+        хориҷ шавад, яъне cookie-и ӯ дар браузер то анҷоми мӯҳлат мемонд. Хуруҷ
+        амали КАМТАРИН имтиёз аст: он танҳо сессияи ХУДИ даъваткунандаро
+        мекушад ва ҳеҷ маълумоти платформаро намебарорад.
+      summary: Хуруҷ аз консоли платформа
+      tags:
+      - platform-auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/auth/refresh/:
+    post:
+      operationId: platform_auth_refresh_create
+      description: |-
+        ``POST /api/v1/platform/auth/refresh/`` — гардиши токен аз cookie-и консол.
+
+        *** ЧАРО ТОКЕНИ IMPERSONATION ИН ҶО ХАТАР НЕСТ ***
+
+        Касе метавонад cookie-и ``bh_platform_refresh``-ро дастӣ бо refresh-и
+        сессияи дастгирӣ пур кунад. Ротатсия claim-ҳои ``impersonated``/``act_sub``
+        /``support_session_id``-ро НИГОҲ МЕДОРАД (ниг.
+        ``IMPERSONATION_CARRIED_CLAIMS``), бинобар ин токени ҳосилшуда ҳамоно
+        impersonated мемонад ва ``IMPERSONATION_FORBIDDEN_PATH_MARKERS`` онро аз
+        тамоми ``/platform/**`` мебарорад. Яъне ин роҳ ҳеҷ имтиёзи навро намедиҳад
+        — маҳз барои ҳамин ин ҷо санҷиши иловагии claim НЕСТ: он қулфи сеюм ба як
+        дари аллакай дуқулфа мебуд.
+      summary: Навсозии сессияи консоли платформа
+      tags:
+      - platform-auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformRefreshResponse'
+          description: ''
+  /api/v1/platform/billing/summary/:
+    get:
+      operationId: platform_billing_summary_retrieve
+      description: |-
+        ``GET /api/v1/platform/billing/summary/`` — §21.
+
+        Ҳамаи таърифҳо (MRR, ARR, overdue, trials_ending, paid_this_month, churn,
+        plan_distribution) дар docstring-и
+        ``services_platform_billing.billing_summary`` ҳастанд ва тестҳо маҳз ҳамон
+        таърифҳоро бо рақами дақиқ месанҷанд.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformBillingSummary'
+          description: ''
+  /api/v1/platform/companies/:
+    get:
+      operationId: platform_companies_list
+      description: '``GET /api/v1/platform/companies/`` — рӯйхати ҳамаи ширкатҳо.'
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformCompanyRow'
+          description: ''
+  /api/v1/platform/companies/{company_id}/:
+    get:
+      operationId: platform_companies_retrieve
+      description: '``GET /api/v1/platform/companies/{id}/`` — тафсилот бо шаш бахш.'
+      parameters:
+      - in: path
+        name: company_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformCompanyDetail'
+          description: ''
+  /api/v1/platform/companies/{company_id}/reactivate/:
+    post:
+      operationId: platform_companies_reactivate_create
+      description: '``POST …/companies/{id}/reactivate/`` — барқарор кардани ширкат.'
+      parameters:
+      - in: path
+        name: company_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySuspension'
+          description: ''
+  /api/v1/platform/companies/{company_id}/suspend/:
+    post:
+      operationId: platform_companies_suspend_create
+      description: |-
+        ``POST …/companies/{id}/suspend/`` — боздоштани ширкат (§18).
+
+        Ҳеҷ маълумот ҳазф намешавад: танҳо ``Company.status`` иваз мешавад ва
+        дарвозаи марказии ``apps/common/tenancy.py`` тамоми API-и ин ширкатро
+        мебандад.
+      parameters:
+      - in: path
+        name: company_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySuspension'
+          description: ''
+  /api/v1/platform/dashboard/:
+    get:
+      operationId: platform_dashboard_retrieve
+      description: |-
+        ``GET /api/v1/platform/dashboard/`` — метрикаҳои умумии платформа.
+
+        MRR/ARR аз ``services_dashboard`` меоянд; формулаи ҳисоб (плани солона ба
+        12 тақсим мешавад) он ҷо ҳуҷҷат шудааст ва тести ошкор дорад.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformDashboard'
+          description: ''
+  /api/v1/platform/invoices/:
+    get:
+      operationId: platform_invoices_list
+      description: |-
+        ``GET /api/v1/platform/invoices/``.
+
+        Филтрҳо: ``status``, ``currency``, ``company``, ``issued_from``,
+        ``issued_to``, ``overdue``, ``q``.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformInvoiceRow'
+          description: ''
+  /api/v1/platform/me/:
+    get:
+      operationId: platform_me_retrieve
+      description: |-
+        ``GET /api/v1/platform/me/`` — корбар, нақш ва иҷозатҳо дар ЯК ҷавоб.
+
+        *** ИН ENDPOINT ЧИРО ИВАЗ МЕКУНАД ***
+
+        То ҳол консол нақшро бо СЕ дархости озмоишӣ хулоса мекард
+        (``members`` | ``audit`` | ``support-sessions`` — ҳар кадом 403/404 медод
+        ё не) ва иҷозатҳоро аз ҷадвали собити мизоҷ мегирифт. Он ҳам гарон буд
+        (се дархост дар ҳар логин), ҳам НОДУРУСТ: шакли дастрасӣ хулоса аст, на
+        ҳақиқат, ва ҳар нақши нави backend хулосаро хомӯшона мешикаст. Ҳоло
+        ҳақиқат аз ҳамон ҷое меояд, ки дарвоза онро мехонад.
+
+        ``IsPlatformStaff``, на ``HasPlatformPermission``: ин ҷо ҳеҷ коди
+        мушаххас лозим нест — савол маҳз «ман кӣ ҳастам?» аст, ва
+        ``HasPlatformPermission`` бе коди эълоншуда fail-closed рад мекунад.
+      summary: Профили оператори платформа
+      tags:
+      - platform-auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMe'
+          description: ''
+  /api/v1/platform/members/:
+    get:
+      operationId: platform_members_list
+      description: |-
+        ``GET|POST /api/v1/platform/members/`` — идораи узвияти платформа.
+
+        Ин ягона роҳи додани ҳақи платформа аст ва он ``platform.company_manage``
+        талаб мекунад, ки танҳо ``super_admin`` дорад. Яъне ``support`` ва
+        ``billing`` наметавонанд ҳақи худро баланд бардоранд — сарҳади асосии
+        зидди эскалатсияи имтиёз.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformMembership'
+          description: ''
+    post:
+      operationId: platform_members_create
+      description: |-
+        ``GET|POST /api/v1/platform/members/`` — идораи узвияти платформа.
+
+        Ин ягона роҳи додани ҳақи платформа аст ва он ``platform.company_manage``
+        талаб мекунад, ки танҳо ``super_admin`` дорад. Яъне ``support`` ва
+        ``billing`` наметавонанд ҳақи худро баланд бардоранд — сарҳади асосии
+        зидди эскалатсияи имтиёз.
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformMembershipCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformMembershipCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformMembershipCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMembership'
+          description: ''
+  /api/v1/platform/members/{membership_id}/:
+    delete:
+      operationId: platform_members_destroy
+      description: '``DELETE /api/v1/platform/members/{id}/`` — бекор кардани узвият.'
+      parameters:
+      - in: path
+        name: membership_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/payments/:
+    get:
+      operationId: platform_payments_list
+      description: |-
+        ``GET /api/v1/platform/payments/``.
+
+        Филтрҳо: ``status``, ``provider``, ``company``, ``currency``,
+        ``received_from``, ``received_to``.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformPaymentRow'
+          description: ''
+  /api/v1/platform/plans/:
+    get:
+      operationId: platform_plans_list
+      description: '``GET|POST /api/v1/platform/plans/``.'
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformPlan'
+          description: ''
+    post:
+      operationId: platform_plans_create
+      description: '``GET|POST /api/v1/platform/plans/``.'
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPlan'
+          description: ''
+  /api/v1/platform/plans/{plan_id}/:
+    get:
+      operationId: platform_plans_retrieve
+      description: '``GET|PATCH /api/v1/platform/plans/{id}/``.'
+      parameters:
+      - in: path
+        name: plan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPlan'
+          description: ''
+    patch:
+      operationId: platform_plans_partial_update
+      description: '``GET|PATCH /api/v1/platform/plans/{id}/``.'
+      parameters:
+      - in: path
+        name: plan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformPlanUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformPlanUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlatformPlanUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPlan'
+          description: ''
+  /api/v1/platform/plans/{plan_id}/archive/:
+    post:
+      operationId: platform_plans_archive_create
+      description: '``POST /api/v1/platform/plans/{id}/archive/`` — ягона роҳи хориҷкунӣ.'
+      parameters:
+      - in: path
+        name: plan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanArchiveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanArchiveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanArchiveRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPlan'
+          description: ''
+  /api/v1/platform/plans/reorder/:
+    post:
+      operationId: platform_plans_reorder_create
+      description: '``POST /api/v1/platform/plans/reorder/`` — тартиби каталог.'
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanReorderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanReorderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformPlanReorderRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformPlan'
+          description: ''
+  /api/v1/platform/subscriptions/:
+    get:
+      operationId: platform_subscriptions_list
+      description: |-
+        ``GET /api/v1/platform/subscriptions/``.
+
+        Филтрҳо: ``status``, ``plan_code``, ``trial``, ``past_due``, ``company``,
+        ``q``. ``past_due=true`` ``grace_period``-ро ҲАМ мегирад — ниг.
+        ``subscription_queryset``.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformSubscriptionRow'
+          description: ''
+  /api/v1/platform/support-sessions/:
+    get:
+      operationId: platform_support_sessions_list
+      description: |-
+        ``GET|POST /api/v1/platform/support-sessions/``.
+
+        ``POST`` сессияро мекушояд ва ҷуфти токенро бармегардонад; ``refresh``
+        илова бар бадан ба cookie-и ``bh_support_refresh`` бо роҳи
+        ``/api/v1/platform/`` меравад (ниг. ``cookies_platform``).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportSession'
+          description: ''
+    post:
+      operationId: platform_support_sessions_create
+      description: |-
+        ``GET|POST /api/v1/platform/support-sessions/``.
+
+        ``POST`` сессияро мекушояд ва ҷуфти токенро бармегардонад; ``refresh``
+        илова бар бадан ба cookie-и ``bh_support_refresh`` бо роҳи
+        ``/api/v1/platform/`` меравад (ниг. ``cookies_platform``).
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportSessionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupportSessionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupportSessionCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportSessionToken'
+          description: ''
+  /api/v1/platform/support-sessions/{session_id}/end/:
+    post:
+      operationId: platform_support_sessions_end_create
+      description: |-
+        ``POST /api/v1/platform/support-sessions/{id}/end/`` — бастани сессия.
+
+        Ҳам сатри ``SupportSession`` ва ҳам ``UserSession``-и он баста мешаванд,
+        бинобар ин токени бароварда фавран кор намекунад — ду қулф барои як дар.
+        Такрори дархост бехатар аст (идемпотент).
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReasonRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportSession'
           description: ''
   /api/v1/portal/auth/activate/:
     post:
@@ -44637,9 +45853,217 @@ paths:
               schema:
                 $ref: '#/components/schemas/Role'
           description: ''
+  /api/v1/signup/:
+    post:
+      operationId: signup_create
+      description: |-
+        ``POST /api/v1/signup/`` — аз меҳмон то ширкати кории тайёр.
+
+        ``@idempotent`` ин ҷо ҲАТМӢ аст (бе ``required=False``): дукарата пахш
+        кардани тугмаи «Сохтан» ё такрори шабакавӣ метавонист ДУ tenant-и пурра
+        созад — гаронтарин такрори системаи мо. Frontend бо ҳар кӯшиши форма як
+        ``Idempotency-Key`` месозад ва такрори он ҳамон ҷавоби аввалро мегирад.
+      summary: Бақайдгирии ширкати нав (як дархост)
+      tags:
+      - saas-signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupResponse'
+          description: ''
+  /api/v1/signup/resend-verification/:
+    post:
+      operationId: signup_resend_verification_create
+      description: '``POST /api/v1/signup/resend-verification/`` — рамзи нав.'
+      summary: Фиристодани такрории рамзи тасдиқи email
+      tags:
+      - saas-signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/v1/signup/verify-email/:
+    post:
+      operationId: signup_verify_email_create
+      description: '``POST /api/v1/signup/verify-email/`` — ``{token}`` ё ``{code}``.'
+      summary: Тасдиқи email пас аз бақайдгирӣ
+      tags:
+      - saas-signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detail'
+          description: ''
+  /api/v1/subscriptions/cancel/:
+    post:
+      operationId: subscriptions_cancel_create
+      description: '``POST /api/v1/subscriptions/cancel/`` — ``subscription.change``.'
+      tags:
+      - subscriptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaasCancelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaasCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaasCancelRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/v1/subscriptions/change-plan/:
+    post:
+      operationId: subscriptions_change_plan_create
+      description: '``POST /api/v1/subscriptions/change-plan/`` — ``subscription.change``.'
+      tags:
+      - subscriptions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaasPlanChangeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaasPlanChangeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaasPlanChangeRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
   /api/v1/subscriptions/current/:
     get:
       operationId: subscriptions_current_retrieve
+      description: '``GET /api/v1/subscriptions/current/`` — обунаи ширкати ҶОРӢ.'
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/v1/subscriptions/entitlements/:
+    get:
+      operationId: subscriptions_entitlements_retrieve
+      description: |-
+        ``GET /api/v1/subscriptions/entitlements/`` — снапшоти дарвозаҳо.
+
+        Иҷозати ``subscription.view`` (на ``usage.view``) талаб мешавад: ин ҷавоб
+        пеш аз ҳама дар бораи ПЛАН аст ва ҳар корбари мизи корӣ бояд донад, ки
+        кадом модул барои ӯ кушода аст. Рақами истифода ҳамроҳ меояд, вале маҳз
+        он `usage.view`-и ҷудогонаро дар endpoint-и таърих талаб мекунад
+        (мавҷи оянда).
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntitlementSnapshot'
+          description: ''
+  /api/v1/subscriptions/plan-change-preview/:
+    get:
+      operationId: subscriptions_plan_change_preview_retrieve
+      description: |-
+        ``GET /api/v1/subscriptions/plan-change-preview/?plan_code=`` — БЕ тағйир.
+
+        Иҷозат ``subscription.view`` (на ``change``): ин ҷавоб танҳо маълумот аст
+        ва маҳз он ба корбар нишон медиҳад, ки чаро тугма хомӯш аст. Талаби
+        иҷозати навиштан барои НИШОН ДОДАНИ сабаб корбарро ба дархости кӯр мебурд.
+      parameters:
+      - in: query
+        name: plan_code
+        schema:
+          type: string
+        description: Коди плани нав.
+        required: true
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaasPlanChangePreview'
+          description: ''
+  /api/v1/subscriptions/reactivate/:
+    post:
+      operationId: subscriptions_reactivate_create
+      description: '``POST /api/v1/subscriptions/reactivate/`` — ``subscription.change``.'
       tags:
       - subscriptions
       security:
@@ -47465,6 +48889,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnitPublicBulkResult'
+          description: ''
+  /api/v1/usage/:
+    get:
+      operationId: usage_retrieve
+      description: |-
+        ``GET /api/v1/usage/`` — метрикаҳо бо ҳудуд ва фоиз (``usage.view``).
+
+        Ҷавоб ҳамеша ПУРРА аст: ҳар коди реестр ҳозир аст, ҳатто агар план онро
+        надошта бошад. Ҷавоби «камбудӣ»-дор frontend-ро маҷбур мекард набудани
+        калидро худаш тафсир кунад — ва ҳар тафсир хатари «ҳамчун бемаҳдудият
+        хондан»-ро дошт.
+
+        ``percent`` ``None`` мешавад, вақте ҳад ``None`` (бемаҳдудият) аст: фоизи
+        бемаҳдудият маъно надорад ва ``0`` дар UI «ҳанӯз холӣ»-ро менамуд.
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaasUsage'
+          description: ''
+  /api/v1/usage/history/:
+    get:
+      operationId: usage_history_retrieve
+      description: |-
+        ``GET /api/v1/usage/history/?metric=&window=`` — ``usage.view``.
+
+        Пешфарзҳо: ``metric=users``, ``window=30d``. Ҳарду параметр ихтиёрӣ
+        мебошанд, зеро графики бе параметр бояд чизи маънодор нишон диҳад, на
+        хатои «параметр ҳатмист». Калиди ношинос бошад ХОМӮШ намемонад:
+        ``usage_metric_unknown``/``usage_window_invalid`` (ҳарду 422) бо рӯйхати
+        пурраи қиматҳои эътирофшуда дар ``details``.
+      parameters:
+      - in: query
+        name: metric
+        schema:
+          type: string
+          enum:
+          - api_requests_month
+          - custom_domains
+          - projects
+          - storage_bytes
+          - units
+          - users
+        description: Калиди метрика аз `limit_registry` (пешфарз `users`).
+      - in: query
+        name: window
+        schema:
+          type: string
+          enum:
+          - 12m
+          - 30d
+          - 90d
+        description: 'Тиреза: `30d`, `90d` ё `12m` (пешфарз `30d`).'
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaasUsageHistory'
           description: ''
   /api/v1/warehouse/analytics/consumption/:
     get:
@@ -60116,6 +61608,473 @@ components:
         * `accrual` - Accrual
         * `actual` - Actual
         * `cash` - Cash
+    BillingInvoice:
+      type: object
+      description: Сатри рӯйхати ҳисобномаҳо — БЕ сатрҳои дохилӣ.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BillingInvoiceStatusEnum'
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        void_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount_due
+      - amount_paid
+      - created_at
+      - currency
+      - discount
+      - due_date
+      - id
+      - issued_at
+      - number
+      - paid_at
+      - period_end
+      - period_start
+      - plan_code
+      - status
+      - subtotal
+      - tax
+      - total
+      - void_reason
+    BillingInvoiceDetail:
+      type: object
+      description: |-
+        Ҳисобномаи пурра — бо сатрҳо ва пардохтҳо дар ЯК дархост.
+
+        Экрани ҳисобнома ҳарду-ро якбора нишон медиҳад; се дархост ҳолати
+        ним-боршударо месохт (ҳамон қарори ``SubscriptionSerializer``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BillingInvoiceStatusEnum'
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        void_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingInvoiceLine'
+          readOnly: true
+        payments:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - amount_due
+      - amount_paid
+      - created_at
+      - currency
+      - discount
+      - due_date
+      - id
+      - issued_at
+      - lines
+      - number
+      - paid_at
+      - payments
+      - period_end
+      - period_start
+      - plan_code
+      - status
+      - subtotal
+      - tax
+      - total
+      - void_reason
+    BillingInvoiceLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+      required:
+      - amount
+      - description
+      - id
+      - quantity
+      - sort_order
+      - unit_price
+    BillingInvoiceStatusEnum:
+      enum:
+      - draft
+      - open
+      - paid
+      - past_due
+      - void
+      - refunded
+      type: string
+      description: |-
+        * `draft` - Лоиҳа
+        * `open` - Кушода
+        * `paid` - Пардохтшуда
+        * `past_due` - Мӯҳлатгузашта
+        * `void` - Бекоршуда
+        * `refunded` - Баргардонидашуда
+    BillingPayment:
+      type: object
+      description: Пардохт. ``invoice_number`` ҳамроҳ меояд, то рӯйхат JOIN-и клиент
+        нахоҳад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        invoice:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        invoice_number:
+          type: string
+          readOnly: true
+          default: ''
+        provider:
+          allOf:
+          - $ref: '#/components/schemas/BillingPaymentProviderEnum'
+          readOnly: true
+          default: manual
+        external_id:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BillingPaymentStatusEnum'
+          readOnly: true
+        received_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reference:
+          type: string
+          readOnly: true
+        failure_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - currency
+      - external_id
+      - failure_reason
+      - id
+      - invoice
+      - invoice_number
+      - provider
+      - received_at
+      - reference
+      - status
+    BillingPaymentProviderEnum:
+      enum:
+      - manual
+      - demo
+      type: string
+      description: |-
+        * `manual` - Дастӣ
+        * `demo` - Намоишӣ
+    BillingPaymentStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      - refunded
+      type: string
+      description: |-
+        * `pending` - Дар интизор
+        * `succeeded` - Муваффақ
+        * `failed` - Ноком
+        * `refunded` - Баргардонидашуда
+    BillingPeriodEnum:
+      enum:
+      - monthly
+      - annual
+      type: string
+      description: |-
+        * `monthly` - Моҳона
+        * `annual` - Солона
+    BillingProfile:
+      type: object
+      description: Реквизитҳои ҳисобу китоб — хониш (``billing.view``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        legal_name:
+          type: string
+          readOnly: true
+        billing_email:
+          type: string
+          format: email
+          readOnly: true
+        address:
+          type: string
+          readOnly: true
+        city:
+          type: string
+          readOnly: true
+        country:
+          type: string
+          readOnly: true
+        tax_id:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - address
+      - billing_email
+      - city
+      - country
+      - created_at
+      - currency
+      - id
+      - legal_name
+      - notes
+      - tax_id
+      - updated_at
+    BillingProfileWriteRequest:
+      type: object
+      description: |-
+        Навиштани профил (``billing.manage``).
+
+        ``ModelSerializer`` истифода НАМЕШАВАД: сохтан/навсозӣ аз ``services_billing.
+        upsert_profile`` мегузарад (аудит + санҷиши валюта дар ЯК ҷо), ва
+        ``ModelSerializer.save()`` роҳи дуюми навиштанро мекушод.
+      properties:
+        legal_name:
+          type: string
+          maxLength: 255
+        billing_email:
+          type: string
+          format: email
+        address:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          maxLength: 100
+        tax_id:
+          type: string
+          maxLength: 64
+        currency:
+          type: string
+          maxLength: 3
+        notes:
+          type: string
+          maxLength: 500
+    BillingProvider:
+      type: object
+      description: Каталоги provider-ҳо. ``is_demo`` ҲАМЕША дар ҷавоб аст — §11.9.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        is_demo:
+          type: boolean
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - display_name
+      - is_demo
     BlankEnum:
       enum:
       - ''
@@ -63339,6 +65298,25 @@ components:
       - name
       - slug
       - status
+    CompanyCounters:
+      type: object
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        suspended:
+          type: integer
+        pending:
+          type: integer
+        archived:
+          type: integer
+      required:
+      - active
+      - archived
+      - pending
+      - suspended
+      - total
     CompanyDomain:
       type: object
       description: Намоиши домейн. ``verification_token`` ҚАСДАН нест.
@@ -63419,6 +65397,37 @@ components:
         * `active` - Active
         * `suspended` - Suspended
         * `archived` - Archived
+    CompanySuspension:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        reason:
+          type: string
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: {}
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - company_id
+      - created_at
+      - id
+      - metadata
+      - reason
     CompleteActivityRequest:
       type: object
       description: |-
@@ -71736,6 +73745,15 @@ components:
       description: |-
         * `route` - Route
         * `external` - External
+    Detail:
+      type: object
+      properties:
+        detail:
+          type: string
+        debug_code:
+          type: string
+      required:
+      - detail
     DetailResponse:
       type: object
       description: Ҷавоби оддии матнӣ (паём барои корбар).
@@ -72131,6 +74149,47 @@ components:
         * `consultant` - Consultant
         * `intern` - Intern
         * `other` - Other
+    EntitlementSnapshot:
+      type: object
+      description: |-
+        Сохти ҷавоби ``entitlement_snapshot`` — ҳамеша ПУРРА.
+
+        Калидҳои ``features``/``limits``/``usage`` динамикӣ мебошанд (аз реестр),
+        бинобар ин ``DictField`` истифода мешавад. ``limits`` ``allow_null`` аст:
+        ``None`` = бемаҳдудият (ниг. ``services_entitlements.get_limit``).
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        features:
+          type: object
+          additionalProperties:
+            type: boolean
+          readOnly: true
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+          readOnly: true
+        usage:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+      required:
+      - features
+      - is_active
+      - limits
+      - plan_code
+      - status
+      - usage
     Entrance:
       type: object
       properties:
@@ -74582,6 +76641,27 @@ components:
       required:
       - expected_version
       - hours
+    FeatureDefinition:
+      type: object
+      description: Таърифи имконият аз реестри КОД (``feature_registry``).
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name_key:
+          type: string
+          readOnly: true
+        module:
+          type: string
+          readOnly: true
+        description_key:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - description_key
+      - module
+      - name_key
     FieldEnum:
       enum:
       - break_minutes
@@ -82602,6 +84682,75 @@ components:
           maxLength: 500
       required:
       - title
+    OnboardingState:
+      type: object
+      properties:
+        status:
+          type: string
+        current_step:
+          type: string
+        completed_count:
+          type: integer
+        total:
+          type: integer
+        progress_percent:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingStep'
+      required:
+      - completed_at
+      - completed_count
+      - current_step
+      - progress_percent
+      - started_at
+      - status
+      - steps
+      - total
+    OnboardingStep:
+      type: object
+      properties:
+        code:
+          type: string
+        title_key:
+          type: string
+        description_key:
+          type: string
+        order:
+          type: integer
+        required:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/OnboardingStepStatusEnum'
+        satisfied:
+          type: boolean
+      required:
+      - code
+      - description_key
+      - order
+      - required
+      - satisfied
+      - status
+      - title_key
+    OnboardingStepStatusEnum:
+      enum:
+      - pending
+      - completed
+      - skipped
+      type: string
+      description: |-
+        * `pending` - pending
+        * `completed` - completed
+        * `skipped` - skipped
     Opportunity:
       type: object
       properties:
@@ -83525,6 +85674,75 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditEvent'
+    PaginatedBillingInvoiceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingInvoice'
+    PaginatedBillingPaymentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingPayment'
+    PaginatedBillingProviderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingProvider'
     PaginatedBlockList:
       type: object
       required:
@@ -91059,6 +93277,58 @@ components:
           $ref: '#/components/schemas/ItemEnum'
         is_mandatory:
           type: boolean
+    PatchedPlatformPlanUpdateRequest:
+      type: object
+      description: |-
+        ``PATCH`` — ҳамон майдонҳо, вале ҳеҷ кадомашон ҳатмӣ нест.
+
+        ``code`` ҳамчун майдон боқӣ мемонад (мизоҷ метавонад тамоми объектро
+        баргардонад), вале сервис онро ТАҒЙИРНОПАЗИР мешуморад ва фарқи воқеӣ
+        422/400 мегирад — ниг. ``services_plans.update_plan``.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 255
+        billing_period:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        monthly_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        annual_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        trial_days:
+          type: integer
+          minimum: 0
+        is_public:
+          type: boolean
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        entitlements:
+          type: object
+          additionalProperties: {}
+        limits:
+          type: object
+          additionalProperties: {}
+          nullable: true
     PatchedPortalMeUpdateRequest:
       type: object
       description: |-
@@ -93568,6 +95838,68 @@ components:
       - code
       - id
       - name
+    Plan:
+      type: object
+      description: |-
+        Плани каталоги ОММАВӢ — бе auth дида мешавад.
+
+        Ҳеҷ майдони дохилӣ (``is_active``, ``archived_at``) намебарояд: каталог
+        сарҳади оммавист ва набояд ҳолати амалиётии платформаро ошкор кунад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        billing_period:
+          allOf:
+          - $ref: '#/components/schemas/BillingPeriodEnum'
+          readOnly: true
+        monthly_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        annual_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        trial_days:
+          type: integer
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        entitlements:
+          readOnly: true
+        limits:
+          readOnly: true
+      required:
+      - annual_price
+      - billing_period
+      - code
+      - currency
+      - description
+      - entitlements
+      - id
+      - limits
+      - monthly_price
+      - name
+      - sort_order
+      - trial_days
     PlanVersionActionRequest:
       type: object
       properties:
@@ -93576,6 +95908,1091 @@ components:
           minimum: 0
       required:
       - expected_version
+    PlatformAnalytics:
+      type: object
+      description: '``GET /api/v1/platform/analytics/`` — таърифҳо дар ``platform_analytics``.'
+      properties:
+        window_months:
+          type: integer
+          readOnly: true
+        companies_by_month:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformMonthPoint'
+          readOnly: true
+        subscriptions_by_month:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformMonthPoint'
+          readOnly: true
+        trial_conversion:
+          allOf:
+          - $ref: '#/components/schemas/PlatformConversion'
+          readOnly: true
+        active_subscriptions:
+          type: integer
+          readOnly: true
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        arr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        churn_by_month:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformMonthPoint'
+          readOnly: true
+        plan_distribution:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformAnalyticsPlan'
+          readOnly: true
+        overdue_invoices:
+          type: integer
+          readOnly: true
+        usage_distribution:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformUsageDistribution'
+          readOnly: true
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - active_subscriptions
+      - arr
+      - churn_by_month
+      - companies_by_month
+      - currency
+      - generated_at
+      - mrr
+      - overdue_invoices
+      - plan_distribution
+      - subscriptions_by_month
+      - trial_conversion
+      - usage_distribution
+      - window_months
+    PlatformAnalyticsPlan:
+      type: object
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        plan_name:
+          type: string
+          readOnly: true
+        count:
+          type: integer
+          readOnly: true
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - count
+      - mrr
+      - plan_code
+      - plan_name
+    PlatformAuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        category:
+          type: string
+        severity:
+          type: string
+        source:
+          type: string
+        company_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        entity_label:
+          type: string
+        reason:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: {}
+        occurred_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - category
+      - company_id
+      - entity_id
+      - entity_label
+      - entity_type
+      - id
+      - metadata
+      - occurred_at
+      - reason
+      - severity
+      - source
+    PlatformBillingSummary:
+      type: object
+      description: Ҷамъбасти §21. Таърифи ҲАР майдон дар ``billing_summary``-и сервис
+        аст.
+      properties:
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        arr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        active_subscriptions:
+          type: integer
+          readOnly: true
+        trials_ending:
+          type: integer
+          readOnly: true
+        trials_ending_window_days:
+          type: integer
+          readOnly: true
+        overdue_invoices:
+          allOf:
+          - $ref: '#/components/schemas/PlatformMoneyBucket'
+          readOnly: true
+        paid_this_month:
+          allOf:
+          - $ref: '#/components/schemas/PlatformMoneyBucket'
+          readOnly: true
+        churn_count:
+          type: integer
+          readOnly: true
+        plan_distribution:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformPlanDistribution'
+          readOnly: true
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - active_subscriptions
+      - arr
+      - churn_count
+      - currency
+      - generated_at
+      - mrr
+      - overdue_invoices
+      - paid_this_month
+      - period_end
+      - period_start
+      - plan_distribution
+      - trials_ending
+      - trials_ending_window_days
+    PlatformCompanyDetail:
+      type: object
+      description: Шаш бахши §17 — сохти онҳо дар ``services_companies.company_detail``.
+      properties:
+        overview:
+          type: object
+          additionalProperties: {}
+        subscription:
+          type: object
+          additionalProperties: {}
+        usage:
+          type: object
+          additionalProperties: {}
+        users:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        security:
+          type: object
+          additionalProperties: {}
+        audit:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - audit
+      - overview
+      - security
+      - subscription
+      - usage
+      - users
+    PlatformCompanyRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        status:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        owner_email:
+          type: string
+        plan_code:
+          type: string
+        subscription_status:
+          type: string
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        user_count:
+          type: integer
+        project_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        last_activity_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+      - last_activity_at
+      - name
+      - owner_email
+      - owner_id
+      - plan_code
+      - project_count
+      - slug
+      - status
+      - subscription_status
+      - trial_ends_at
+      - user_count
+    PlatformConversion:
+      type: object
+      description: |-
+        Conversion-и КОГОРТА — таъриф дар ``services_analytics.trial_conversion``.
+
+        ``rate`` ``allow_null`` аст: когортаи ХОЛӢ ``None`` медиҳад, на ``0`` —
+        «ҳанӯз ҳеҷ trial набуд» ва «ҳеҷ trial табдил наёфт» ду ҳолати гуногунанд.
+      properties:
+        cohort:
+          type: integer
+          readOnly: true
+        converted:
+          type: integer
+          readOnly: true
+        rate:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        window_months:
+          type: integer
+          readOnly: true
+        window_start:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cohort
+      - converted
+      - rate
+      - window_months
+      - window_start
+    PlatformDashboard:
+      type: object
+      properties:
+        companies:
+          $ref: '#/components/schemas/CompanyCounters'
+        subscriptions:
+          $ref: '#/components/schemas/SubscriptionCounters'
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        arr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        new_companies_30d:
+          type: integer
+        active_users:
+          type: integer
+        storage_bytes:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+      required:
+      - active_users
+      - arr
+      - companies
+      - currency
+      - generated_at
+      - mrr
+      - new_companies_30d
+      - storage_bytes
+      - subscriptions
+    PlatformInvoiceRow:
+      type: object
+      description: Сатри рӯйхати ҳисобномаҳои ПЛАТФОРМА (BuildHub → ширкат).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        company_id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount_due
+      - amount_paid
+      - company_id
+      - company_name
+      - created_at
+      - currency
+      - discount
+      - due_date
+      - id
+      - issued_at
+      - number
+      - paid_at
+      - period_end
+      - period_start
+      - plan_code
+      - status
+      - subtotal
+      - tax
+      - total
+    PlatformLoginRequest:
+      type: object
+      description: |-
+        Бадани ``POST /api/v1/platform/auth/login/``.
+
+        ``totp_code`` дар шакли serializer ИХТИЁРӢ аст, вале дарвозаи view онро
+        амалан ҲАТМӢ мекунад: ҳар узви платформа бояд дастгоҳи 2FA-и тасдиқшуда
+        дошта бошад (``IsPlatformStaff``), ва барои чунин корбар вуруди бе рамз
+        ``mfa_required`` мегирад. Ҳатмӣ кардани он дар serializer коди хатои
+        ``validation_error``-и умумиро медод ва мизоҷ фарқи «рамзро нанавиштӣ»-ро
+        аз «рамз нодуруст» намедид.
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+        totp_code:
+          type: string
+      required:
+      - identifier
+      - password
+    PlatformMe:
+      type: object
+      description: |-
+        ``GET /api/v1/platform/me/`` — корбар + нақш + иҷозатҳо.
+
+        ``permissions`` кодҳои ``platform.*``-и ҲАМИН нақшанд
+        (``PLATFORM_PERMISSIONS``), на кодҳои tenant-ии ``/auth/me/``. Ду реестр
+        ҳеҷ гоҳ омехта намешаванд — namespace-и ``platform.`` маҳз барои ҳамин
+        ҷудо аст (ниг. ``constants.py``).
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          readOnly: true
+        platform_membership:
+          allOf:
+          - $ref: '#/components/schemas/PlatformMembershipInfo'
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - permissions
+      - platform_membership
+      - user
+    PlatformMembership:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user_email:
+          type: string
+        role:
+          type: string
+        is_active:
+          type: boolean
+        granted_by_id:
+          type: string
+          format: uuid
+          nullable: true
+        granted_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        revoke_reason:
+          type: string
+        note:
+          type: string
+      required:
+      - granted_at
+      - granted_by_id
+      - id
+      - is_active
+      - note
+      - revoke_reason
+      - revoked_at
+      - role
+      - user_email
+      - user_id
+    PlatformMembershipCreateRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/PlatformMembershipCreateRoleEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - role
+      - user_id
+    PlatformMembershipCreateRoleEnum:
+      enum:
+      - billing
+      - super_admin
+      - support
+      type: string
+      description: |-
+        * `billing` - billing
+        * `super_admin` - super_admin
+        * `support` - support
+    PlatformMembershipInfo:
+      type: object
+      description: |-
+        Узвияти платформа дар шакли КӮТОҲ — танҳо он чи консол лозим дорад.
+
+        ``PlatformMembershipSerializer``-и домен (``serializers_platform.py``)
+        сатри ИДОРАШАВАНДА-ро тавсиф мекунад (кӣ дод, кай бекор кард, чаро) ва ба
+        саҳифаи «Дастаи платформа» тааллуқ дорад. Ин ҷо савол дигар аст: «ман кӣ
+        ҳастам?» — ва ҷавоб ду майдон аст.
+      properties:
+        role:
+          type: string
+          readOnly: true
+        granted_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - granted_at
+      - role
+    PlatformMoneyBucket:
+      type: object
+      description: '``{count, amount}`` — шакли ЯГОНАИ ҳар «сатили пулӣ»-и ҷамъбаст.'
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - amount
+      - count
+    PlatformMonthPoint:
+      type: object
+      description: |-
+        Як нуқтаи қатори моҳона. ``month`` шакли ``YYYY-MM`` дорад.
+
+        Сатр, на сана: ин калиди ГУРӮҲбандист ва рӯзи дохили моҳ маъно надорад.
+        ``DateField`` мизоҷро маҷбур мекард рӯзи сунъии ``01``-ро нодида гирад.
+      properties:
+        month:
+          type: string
+          readOnly: true
+        count:
+          type: integer
+          readOnly: true
+      required:
+      - count
+      - month
+    PlatformPaymentRow:
+      type: object
+      description: |-
+        Сатри рӯйхати пардохтҳо.
+
+        ``external_id`` ин ҷо ҲАСТ (дар ҷавоби муштарӣ низ ҳаст) — он барои
+        муқоиса бо дафтари provider ва барои таҳқиқи replay лозим аст.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+        invoice_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        invoice_number:
+          type: string
+          readOnly: true
+        provider:
+          type: string
+          readOnly: true
+        external_id:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        received_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reference:
+          type: string
+          readOnly: true
+        failure_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - company_id
+      - company_name
+      - created_at
+      - currency
+      - external_id
+      - failure_reason
+      - id
+      - invoice_id
+      - invoice_number
+      - provider
+      - received_at
+      - reference
+      - status
+    PlatformPlan:
+      type: object
+      description: Плани панели платформа — бо майдонҳои ДОХИЛӢ, ки каталоги оммавӣ
+        надорад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        billing_period:
+          type: string
+          readOnly: true
+        monthly_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        annual_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        trial_days:
+          type: integer
+          readOnly: true
+        is_public:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        entitlements:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        limits:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_archived:
+          type: boolean
+          readOnly: true
+        active_subscriptions:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - active_subscriptions
+      - annual_price
+      - archived_at
+      - billing_period
+      - code
+      - created_at
+      - currency
+      - description
+      - entitlements
+      - id
+      - is_active
+      - is_archived
+      - is_public
+      - limits
+      - monthly_price
+      - name
+      - sort_order
+      - trial_days
+      - updated_at
+    PlatformPlanArchiveRequest:
+      type: object
+      description: Сабаби архив — ихтиёрӣ, вале ба аудит меафтад.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+    PlatformPlanCreateRequest:
+      type: object
+      description: |-
+        Бадани ``POST /platform/plans/``.
+
+        ``code`` ва ``name`` ягона майдонҳои ҲАТМӢ мебошанд: ҳамаи боқимонда
+        дар модел пешфарзи маънодор доранд (``trial_days=14``, ``currency="TJS"``,
+        ``billing_period="monthly"``) ва такрори онҳо дар serializer маънои
+        нусхаи дуюми пешфарз дошт.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 255
+        billing_period:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        monthly_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        annual_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        trial_days:
+          type: integer
+          minimum: 0
+        is_public:
+          type: boolean
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          minimum: 0
+        entitlements:
+          type: object
+          additionalProperties: {}
+        limits:
+          type: object
+          additionalProperties: {}
+          nullable: true
+      required:
+      - code
+      - name
+    PlatformPlanDistribution:
+      type: object
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        plan_name:
+          type: string
+          readOnly: true
+        count:
+          type: integer
+          readOnly: true
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - count
+      - mrr
+      - plan_code
+      - plan_name
+    PlatformPlanReorderItemRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sort_order:
+          type: integer
+          minimum: 0
+      required:
+      - id
+      - sort_order
+    PlatformPlanReorderRequest:
+      type: object
+      description: '``{"items": [{"id": …, "sort_order": …}]}`` — тартиби нави каталог.'
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformPlanReorderItemRequest'
+      required:
+      - items
+    PlatformReasonRequest:
+      type: object
+      description: |-
+        Бадани ягонаи ``suspend``/``reactivate``.
+
+        ``allow_blank=False`` ин ҷо ошкоро гузошта шудааст, вале қабати сервис
+        ҳамон санҷишро ТАКРОР мекунад ва коди дурусти
+        ``company_suspension_reason_required`` (422)-ро медиҳад. Ду қабат қасдан:
+        сервис метавонад аз ҷои дигар (management command, task) низ даъват шавад
+        ва он ҷо ҳеҷ serializer нест.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        metadata:
+          type: object
+          additionalProperties: {}
+    PlatformRefreshResponse:
+      type: object
+      description: |-
+        Ҷавоби ``POST /api/v1/platform/auth/refresh/`` — ду майдон, на зиёда.
+
+        *** ЧАРО ИН ``PlatformSessionSerializer`` НЕСТ ***
+
+        Гардиш профилро аз нав НАМЕхонад: он як дархости то ҷои имкон арзон аст
+        ва дар ҳар 401-и худкор такрор мешавад. Эълони шакли пурраи ``me`` дар
+        схема дурӯғи қарордод мебуд — мизоҷ майдонҳоеро интизор мешуд, ки ҳеҷ
+        гоҳ намеоянд. Профил роҳи ХУДРО дорад: ``GET /platform/me/``.
+      properties:
+        access:
+          type: string
+          readOnly: true
+        csrf_token:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - csrf_token
+    PlatformSession:
+      type: object
+      description: |-
+        Ҷавоби вуруд: ҳамон ``me`` + ҷуфти токен.
+
+        ``refresh`` дар бадан ҲЕҶ ГОҲ намеравад — он танҳо дар cookie-и HttpOnly
+        ``bh_platform_refresh`` мезияд (ниг. ``cookies_platform``). ``csrf_token``
+        бошад бояд хонда шавад: JS онро дар сарлавҳаи ``X-CSRF-Token``
+        бармегардонад (double-submit).
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          readOnly: true
+        platform_membership:
+          allOf:
+          - $ref: '#/components/schemas/PlatformMembershipInfo'
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        access:
+          type: string
+          readOnly: true
+        csrf_token:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - csrf_token
+      - permissions
+      - platform_membership
+      - user
+    PlatformSubscriptionRow:
+      type: object
+      description: Сатри рӯйхати обунаҳо. ``mrr`` ҳиссаи ҲАМИН обуна аст, на ҷамъи
+        умумӣ.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+        company_slug:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+        plan_name:
+          type: string
+          readOnly: true
+        billing_period:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        is_trial:
+          type: boolean
+          readOnly: true
+        trial_ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        current_period_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancel_at_period_end:
+          type: boolean
+          readOnly: true
+        grace_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        mrr:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - billing_period
+      - cancel_at_period_end
+      - company_id
+      - company_name
+      - company_slug
+      - created_at
+      - current_period_end
+      - grace_until
+      - id
+      - is_trial
+      - mrr
+      - plan_code
+      - plan_name
+      - status
+      - trial_ends_at
+    PlatformUsageDistribution:
+      type: object
+      properties:
+        metric:
+          type: string
+          readOnly: true
+        companies:
+          type: integer
+          readOnly: true
+        total:
+          type: integer
+          readOnly: true
+        average:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - average
+      - companies
+      - metric
+      - total
     PortalActivateRequest:
       type: object
       description: Фаъолсозӣ бо токени даъватнома.
@@ -95521,6 +98938,14 @@ components:
         * `morning` - Morning
         * `afternoon` - Afternoon
         * `evening` - Evening
+    PreferredLanguageEnum:
+      enum:
+      - tg
+      - ru
+      type: string
+      description: |-
+        * `tg` - Тоҷикӣ
+        * `ru` - Русский
     PresignUploadRequest:
       type: object
       properties:
@@ -104136,6 +107561,13 @@ components:
       - expected_version
       - scheduled_end
       - scheduled_start
+    ResendVerificationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
     Reservation:
       type: object
       description: Намоиши пурраи банд.
@@ -105453,6 +108885,415 @@ components:
         * `member` - Member
         * `leader` - Leader
         * `deputy` - Deputy
+    SaasBillingBucket:
+      type: object
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - amount
+      - count
+    SaasBillingInvoiceRow:
+      type: object
+      description: Сатри кӯтоҳи ҳисобнома барои ҷамъбаст (рӯйхати пурра — viewset-и
+        худ).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+        period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - amount_due
+      - amount_paid
+      - currency
+      - due_date
+      - id
+      - issued_at
+      - number
+      - paid_at
+      - period_end
+      - period_start
+      - plan_code
+      - status
+      - total
+    SaasBillingSubscription:
+      type: object
+      description: Танҳо он майдонҳои обуна, ки ба ПУЛ дахл доранд.
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        plan_name:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        current_period_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancel_at_period_end:
+          type: boolean
+          readOnly: true
+        trial_ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - cancel_at_period_end
+      - current_period_end
+      - is_active
+      - plan_code
+      - plan_name
+      - status
+      - trial_ends_at
+    SaasBillingSummary:
+      type: object
+      description: '``GET /api/v1/billing/summary/`` — ҳолати ҷорӣ + таърих + ҷамъҳо.'
+      properties:
+        currency:
+          type: string
+          readOnly: true
+        subscription:
+          allOf:
+          - $ref: '#/components/schemas/SaasBillingSubscription'
+          readOnly: true
+        totals:
+          allOf:
+          - $ref: '#/components/schemas/SaasBillingTotals'
+          readOnly: true
+        open_invoices:
+          allOf:
+          - $ref: '#/components/schemas/SaasBillingBucket'
+          readOnly: true
+        overdue_invoices:
+          allOf:
+          - $ref: '#/components/schemas/SaasBillingBucket'
+          readOnly: true
+        last_payment_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaasBillingInvoiceRow'
+          readOnly: true
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - currency
+      - generated_at
+      - invoices
+      - last_payment_at
+      - open_invoices
+      - overdue_invoices
+      - subscription
+      - totals
+    SaasBillingTotals:
+      type: object
+      description: Се ҷамъи ҶУДО — таърифи ҳар кадом дар ``billing_summary``.
+      properties:
+        invoiced:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        outstanding:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - invoiced
+      - outstanding
+      - paid
+    SaasCancelRequestRequest:
+      type: object
+      description: Бекоркунӣ. Пешфарз — дар ОХИРИ давра (ниг. ``services_subscription.cancel``).
+      properties:
+        at_period_end:
+          type: boolean
+          default: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    SaasOverLimit:
+      type: object
+      properties:
+        resource:
+          type: string
+          readOnly: true
+        current:
+          type: integer
+          readOnly: true
+        limit:
+          type: integer
+          readOnly: true
+      required:
+      - current
+      - limit
+      - resource
+    SaasPlanChangePreview:
+      type: object
+      description: Ҷавоби ``plan-change-preview`` — қарордоди тугмаи «Гузариш»-и UI.
+      properties:
+        current_plan_code:
+          type: string
+          readOnly: true
+        new_plan_code:
+          type: string
+          readOnly: true
+        direction:
+          type: string
+          readOnly: true
+        blocked:
+          type: boolean
+          readOnly: true
+        over_limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaasOverLimit'
+          readOnly: true
+        proration:
+          type: string
+          readOnly: true
+        effective:
+          type: string
+          readOnly: true
+      required:
+      - blocked
+      - current_plan_code
+      - direction
+      - effective
+      - new_plan_code
+      - over_limits
+      - proration
+    SaasPlanChangeRequestRequest:
+      type: object
+      description: |-
+        Дархости ивази план.
+
+        ``expected_version`` ҳатмист (§32): бе он ду дархости ҳамзамон ҳарду
+        мегузаштанд. ``force`` дарвозаи ошкори §12 аст ва иҷозати
+        ``subscription.change`` дар қабати view санҷида мешавад.
+      properties:
+        plan_code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        expected_version:
+          type: integer
+          minimum: 0
+        force:
+          type: boolean
+          default: false
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - expected_version
+      - plan_code
+    SaasUsage:
+      type: object
+      description: '``GET /api/v1/usage/`` — метрикаҳо + ҳолати «аз ҳад болотар».'
+      properties:
+        plan_code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        over_limit_since:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        over_limit_resources:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaasUsageMetric'
+          readOnly: true
+      required:
+      - is_active
+      - metrics
+      - over_limit_resources
+      - over_limit_since
+      - plan_code
+      - status
+    SaasUsageHistory:
+      type: object
+      description: |-
+        ``GET /api/v1/usage/history/`` — таъриф дар ``services_analytics``.
+
+        ``limit`` ``allow_null`` аст: ``None`` = БЕМАҲДУДИЯТ (ниг.
+        ``services_entitlements.get_limit``); ``0`` маънои «тамоман манъ»-ро
+        дорад ва ин ду ҳеҷ гоҳ омехта намешаванд.
+
+        ``source`` ҲАМЕША дар ҷавоб аст: мизоҷ бояд донад, ки рақам таърихӣ
+        (``usage_snapshot``) аст ва бо рақами лаҳзавии ``GET /usage/`` метавонад
+        як рӯз фарқ кунад.
+      properties:
+        metric:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        window:
+          type: string
+          readOnly: true
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaasUsagePoint'
+          readOnly: true
+        limit:
+          type: integer
+          readOnly: true
+          nullable: true
+        source:
+          type: string
+          readOnly: true
+      required:
+      - limit
+      - metric
+      - points
+      - source
+      - unit
+      - window
+    SaasUsageMetric:
+      type: object
+      description: |-
+        Як метрика бо ҳудуд ва фоиз.
+
+        ``limit`` ``allow_null`` аст: ``None`` = бемаҳдудият (ниг.
+        ``services_entitlements.get_limit``). ``percent`` дар ин ҳолат низ
+        ``None`` мешавад — фоизи бемаҳдудият маъно надорад ва ``0`` дар UI
+        «ҳанӯз ҳеҷ чиз истифода нашуд»-ро менамуд.
+      properties:
+        resource:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        current:
+          type: integer
+          readOnly: true
+        limit:
+          type: integer
+          readOnly: true
+          nullable: true
+        percent:
+          type: integer
+          readOnly: true
+          nullable: true
+        over_limit:
+          type: boolean
+          readOnly: true
+      required:
+      - current
+      - limit
+      - over_limit
+      - percent
+      - resource
+      - unit
+    SaasUsagePoint:
+      type: object
+      description: Як нуқтаи қатор. ``date`` сана аст, на вақт — snapshot рӯзона аст.
+      properties:
+        date:
+          type: string
+          format: date
+          readOnly: true
+        value:
+          type: integer
+          readOnly: true
+      required:
+      - date
+      - value
     SafetyInduction:
       type: object
       properties:
@@ -106975,6 +110816,168 @@ components:
       - unit
       - updated_at
       - warnings
+    SignupAccountRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          default: ''
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+      required:
+      - email
+      - first_name
+      - password
+    SignupCompanyOut:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+      required:
+      - id
+      - name
+      - slug
+    SignupCompanyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        legal_name:
+          type: string
+          default: ''
+          maxLength: 255
+        country:
+          type: string
+          default: ''
+          maxLength: 64
+        city:
+          type: string
+          default: ''
+          maxLength: 128
+        timezone:
+          type: string
+          minLength: 1
+          default: Asia/Dushanbe
+          maxLength: 64
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/PreferredLanguageEnum'
+          default: tg
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+      required:
+      - name
+    SignupOnboardingOut:
+      type: object
+      properties:
+        status:
+          type: string
+        current_step:
+          type: string
+        total:
+          type: integer
+      required:
+      - current_step
+      - status
+      - total
+    SignupRequest:
+      type: object
+      properties:
+        account:
+          $ref: '#/components/schemas/SignupAccountRequest'
+        company:
+          $ref: '#/components/schemas/SignupCompanyRequest'
+        workspace:
+          $ref: '#/components/schemas/SignupWorkspaceRequest'
+        plan_code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - account
+      - company
+      - plan_code
+      - workspace
+    SignupResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        csrf_token:
+          type: string
+        user:
+          type: object
+          additionalProperties: {}
+        company:
+          $ref: '#/components/schemas/SignupCompanyOut'
+        subscription:
+          $ref: '#/components/schemas/SignupSubscriptionOut'
+        onboarding:
+          $ref: '#/components/schemas/SignupOnboardingOut'
+        email_verification_sent:
+          type: boolean
+        debug_code:
+          type: string
+      required:
+      - access
+      - company
+      - csrf_token
+      - email_verification_sent
+      - onboarding
+      - subscription
+      - user
+    SignupSubscriptionOut:
+      type: object
+      properties:
+        plan_code:
+          type: string
+        status:
+          type: string
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - plan_code
+      - status
+      - trial_ends_at
+    SignupWorkspaceRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: ^[-a-zA-Z0-9_]+$
+        logo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - slug
     SiteAccessRule:
       type: object
       properties:
@@ -107785,12 +111788,25 @@ components:
       - expected_version
     Subscription:
       type: object
+      description: |-
+        Обунаи ҷорӣ бо ҳамаи маълумоти лозимаи UI дар ЯК дархост.
+
+        ``plan``/``entitlements``/``limits``/``usage`` дохил карда шудаанд, то
+        саҳифаи «Обуна» се дархост нафиристад ва ҳолати ним-боршуда нишон надиҳад.
       properties:
         id:
           type: string
           format: uuid
           readOnly: true
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/Plan'
+          readOnly: true
         plan_code:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        previous_plan_code:
           type: string
           readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
@@ -107812,42 +111828,147 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        current_period_start:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        current_period_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancel_at_period_end:
+          type: boolean
+          readOnly: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        grace_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        changed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         entitlements:
           readOnly: true
         limits:
           readOnly: true
+        effective_entitlements:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        effective_limits:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        usage:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         is_active:
           type: boolean
           readOnly: true
+        is_trial:
+          type: boolean
+          readOnly: true
+        trial_days_left:
+          type: integer
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
           readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        over_limit_since:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        over_limit_resources:
+          type: array
+          items:
+            type: string
+          readOnly: true
       required:
+      - cancel_at_period_end
+      - cancelled_at
+      - changed_at
       - created_at
+      - current_period_end
+      - current_period_start
+      - effective_entitlements
+      - effective_limits
       - ends_at
       - entitlements
+      - grace_until
       - id
       - is_active
+      - is_trial
       - limits
+      - over_limit_resources
+      - over_limit_since
+      - plan
       - plan_code
+      - previous_plan_code
+      - row_version
       - starts_at
       - status
+      - trial_days_left
       - trial_ends_at
+      - usage
+    SubscriptionCounters:
+      type: object
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        trial:
+          type: integer
+        past_due:
+          type: integer
+        grace_period:
+          type: integer
+        cancelled:
+          type: integer
+        expired:
+          type: integer
+      required:
+      - active
+      - cancelled
+      - expired
+      - grace_period
+      - past_due
+      - total
+      - trial
     SubscriptionStatusEnum:
       enum:
       - trial
       - active
       - past_due
+      - grace_period
       - suspended
       - cancelled
+      - expired
       type: string
       description: |-
         * `trial` - Trial
         * `active` - Active
         * `past_due` - Past due
+        * `grace_period` - Grace period
         * `suspended` - Suspended
         * `cancelled` - Cancelled
+        * `expired` - Expired
     SummaryDailyReports:
       type: object
       properties:
@@ -109498,6 +113619,115 @@ components:
           type: string
       required:
       - legal_name
+    SupportSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        target_user_id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        consent_ref:
+          type: string
+        read_only:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_reason:
+          type: string
+        is_live:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actor_id
+      - company_id
+      - consent_ref
+      - created_at
+      - ended_reason
+      - expires_at
+      - id
+      - is_live
+      - read_only
+      - reason
+      - revoked_at
+      - target_user_id
+    SupportSessionCreateRequest:
+      type: object
+      description: |-
+        Бадани кушодани сессия.
+
+        ``read_only`` пешфарз ``True`` аст ва ``ttl_minutes`` пешфарз надорад —
+        қабати сервис онро аз ``SUPPORT_SESSION_DEFAULT_TTL_MINUTES`` мегирад.
+        Ҳадди боло ин ҷо ҳам, ҳам дар сервис санҷида мешавад: serializer
+        ``validation_error`` (400) медиҳад танҳо барои шакли нодуруст, вале
+        қарори БИЗНЕСӢ («60 дақиқа ҳадди ниҳоист») дар сервис аст ва 422 медиҳад.
+      properties:
+        company:
+          type: string
+          format: uuid
+        target_user:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+        consent_ref:
+          type: string
+          default: ''
+          maxLength: 255
+        read_only:
+          type: boolean
+          default: true
+        ttl_minutes:
+          type: integer
+          nullable: true
+      required:
+      - company
+      - target_user
+    SupportSessionToken:
+      type: object
+      description: |-
+        Ҷавоби кушодани сессия — сатр + ҷуфти токен.
+
+        ``refresh`` дар бадан ҳам бармегардад ва ҳам ба cookie-и
+        ``bh_support_refresh`` меравад. Ҳамон қарордоди ``/auth/login/``-и лоиҳа:
+        клиенти браузерӣ cookie-ро истифода мебарад, воситаи CLI-и дастгирӣ —
+        баданро.
+      properties:
+        session:
+          $ref: '#/components/schemas/SupportSession'
+        access:
+          type: string
+        refresh:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        max_ttl_minutes:
+          type: integer
+          default: 60
+      required:
+      - access
+      - expires_at
+      - refresh
+      - session
     TOTPConfirmRequest:
       type: object
       properties:
@@ -113544,7 +117774,7 @@ components:
           readOnly: true
         preferred_language:
           allOf:
-          - $ref: '#/components/schemas/UserPreferredLanguageEnum'
+          - $ref: '#/components/schemas/PreferredLanguageEnum'
           readOnly: true
         timezone:
           type: string
@@ -113586,14 +117816,6 @@ components:
       - phone_verified_at
       - preferred_language
       - timezone
-    UserPreferredLanguageEnum:
-      enum:
-      - tg
-      - ru
-      type: string
-      description: |-
-        * `tg` - Тоҷикӣ
-        * `ru` - Русский
     ValueTypeEnum:
       enum:
       - boolean
@@ -114115,6 +118337,23 @@ components:
           format: decimal
           pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
           nullable: true
+    VerifyEmailRequest:
+      type: object
+      description: |-
+        ``{token}`` ё ``{code}`` — ҳарду бо ҳамон hash муқоиса мешаванд.
+
+        Ду ном қасдан қабул мешавад: линки мактуб ``token``-ро мебарад, формаи
+        дастӣ ``code``-ро. Дар база ҳарду ҳамон ``OTPChallenge.code_hash``-анд,
+        бинобар ин ду роҳи ҷудои санҷиш лозим нест.
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        token:
+          type: string
+        code:
+          type: string
     ViewTypeEnum:
       enum:
       - street

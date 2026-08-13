@@ -27,6 +27,8 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import WriteScopedRateThrottle
 from apps.common.versioning import VERSION_KEYS, LockedVersionMixin
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import landing_services, services
 from .models import (
@@ -77,7 +79,8 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
     чизро publish намекунад.
     """
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     audit_entity = services.SETTINGS_ENTITY
@@ -161,7 +164,8 @@ class CompanyDomainViewSet(
 
     queryset = CompanyDomain.objects.all()
     serializer_class = CompanyDomainSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -227,7 +231,8 @@ class PublicNavigationItemViewSet(
 
     queryset = PublicNavigationItem.objects.all()
     serializer_class = PublicNavigationItemSerializer
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -275,7 +280,8 @@ class PublicNavigationItemViewSet(
 class LandingPageViewSet(AuditContextMixin, viewsets.GenericViewSet):
     """Tenant homepage singleton: retrieve/update/reorder/preview/publish."""
 
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     queryset = LandingPageSection.objects.none()
@@ -396,7 +402,8 @@ class LandingSectionViewSet(
     """Tenant-scoped section CRUD. The homepage is implicit from request.company."""
 
     queryset = LandingPageSection.objects.all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     throttle_classes = [WriteScopedRateThrottle]
     throttle_scope = "default_write"
     serializer_class = LandingSectionSerializer
@@ -493,7 +500,8 @@ class LandingFeaturedOptionsViewSet(viewsets.GenericViewSet):
     """Small tenant-scoped selector source for CMS featured-content pickers."""
 
     queryset = Testimonial.objects.none()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PUBLIC_WEBSITE
     required_permission = landing_services.VIEW_PERMISSION
     serializer_class = LandingFeaturedOptionsSerializer
 

@@ -430,9 +430,14 @@ def test_decimal_precision_is_exact(world):
 #: Ҳадди гузошташуда каме баландтар аст, то тағйири хурди қабати auth тестро
 #: сурх накунад — вале на он қадар, ки як даъвати сервиси домен дар давр
 #: (N+1) аз назар афтад: 8 лоиҳа × ҳатто 3 пурсиш аллакай аз ҳадд мебарояд.
-DASHBOARD_QUERY_BUDGET = 36
-PROJECTS_QUERY_BUDGET = 36
-KPI_VALUES_QUERY_BUDGET = 110
+#:
+#: +1 дар Phase 11 W5: дарвозаи entitlement (``RequiresFeature``) як
+#: ``SELECT``-и СОБИТи обуна илова мекунад. Он аз шумораи лоиҳа вобаста НЕСТ,
+#: бинобар ин маънои ин буҷетҳо — «нарх аз миқдори маълумот вобаста нест» —
+#: бетағйир мемонад.
+DASHBOARD_QUERY_BUDGET = 37
+PROJECTS_QUERY_BUDGET = 37
+KPI_VALUES_QUERY_BUDGET = 111
 
 
 def test_dashboard_query_count_is_independent_of_project_count(

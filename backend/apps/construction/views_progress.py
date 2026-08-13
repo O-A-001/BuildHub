@@ -31,6 +31,8 @@ from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
 from apps.permissions.services import authz
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_progress as services
 from . import services_rollup as rollup
@@ -104,7 +106,8 @@ class ProgressUpdateViewSet(
 
     audit_entity = services.ENTITY_UPDATE
     queryset = ProgressUpdate.objects.all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
@@ -276,7 +279,8 @@ class ProgressMeasurementViewSet(
 
     audit_entity = services.ENTITY_MEASUREMENT
     queryset = ProgressMeasurement.objects.all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
@@ -417,7 +421,8 @@ class ProgressEvidenceViewSet(
 
     audit_entity = services.ENTITY_EVIDENCE
     queryset = ProgressEvidence.objects.all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     required_permissions = {
         "list": services.VIEW_PERMISSION,
         "retrieve": services.VIEW_PERMISSION,
@@ -525,7 +530,8 @@ class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     """
 
     queryset = Project.objects.all()
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CONSTRUCTION
     lookup_url_kwarg = "project_id"
     required_permissions = {
         "progress": services.VIEW_PERMISSION,

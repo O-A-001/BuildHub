@@ -1491,3 +1491,329 @@ class ExecutiveSavedViewNotFound(AppError):
     code = ErrorCode.EXECUTIVE_SAVED_VIEW_NOT_FOUND
     http_status = 404
     default_message = "Намуди нигоҳдошташуда ёфт нашуд."
+
+
+# =============================================================================
+# Phase 11: платформаи SaaS (план, обуна, ҳудуд, истифода)
+# =============================================================================
+# Ҳар коди Phase 11 синфи худро дорад, то ҳеҷ сервис ``AppError``-и хом
+# насозад — коди хом на статуси дуруст мегирад ва на дар реестр намоён мешавад.
+
+
+class PlanNotFound(AppError):
+    code = ErrorCode.PLAN_NOT_FOUND
+    http_status = 404
+    default_message = "План ёфт нашуд."
+
+
+class PlanLimitReached(AppError):
+    """Ҳадди план пур шуд.
+
+    ``details`` ҲАМЕША сохти ягона дорад, то UI як компоненти upgrade дошта
+    бошад: ``{"resource": ..., "current": ..., "limit": ..., "upgrade_required": true}``.
+    Онро ``services_entitlements.require_capacity`` пур мекунад.
+    """
+
+    code = ErrorCode.PLAN_LIMIT_REACHED
+    http_status = 409
+    default_message = "Ҳадди плани ҷорӣ пур шудааст."
+
+
+class FeatureNotAvailable(AppError):
+    code = ErrorCode.FEATURE_NOT_AVAILABLE
+    http_status = 403
+    default_message = "Ин имконият дар плани ҷории шумо фаъол нест."
+
+
+class SubscriptionRequired(AppError):
+    code = ErrorCode.SUBSCRIPTION_REQUIRED
+    http_status = 403
+    default_message = "Барои ин амал обунаи фаъол лозим аст."
+
+
+class SubscriptionExpired(AppError):
+    code = ErrorCode.SUBSCRIPTION_EXPIRED
+    http_status = 403
+    default_message = "Мӯҳлати обунаи шумо гузаштааст."
+
+
+class SubscriptionNotFound(AppError):
+    code = ErrorCode.SUBSCRIPTION_NOT_FOUND
+    http_status = 404
+    default_message = "Обуна ёфт нашуд."
+
+
+class TrialExpired(AppError):
+    code = ErrorCode.TRIAL_EXPIRED
+    http_status = 403
+    default_message = "Мӯҳлати санҷишӣ ба охир расид — планро интихоб кунед."
+
+
+class InvalidPlanChange(AppError):
+    code = ErrorCode.INVALID_PLAN_CHANGE
+    http_status = 422
+    default_message = "Гузариши план иҷозат дода намешавад."
+
+
+class DowngradeUsageExceeded(AppError):
+    code = ErrorCode.DOWNGRADE_USAGE_EXCEEDED
+    http_status = 409
+    default_message = "Истифодаи ҷорӣ аз ҳадди плани нав зиёд аст."
+
+
+class UsageMetricUnknown(AppError):
+    code = ErrorCode.USAGE_METRIC_UNKNOWN
+    http_status = 422
+    default_message = "Чунин метрикаи истифода вуҷуд надорад."
+
+
+class SaasWrongTenant(AppError):
+    code = ErrorCode.SAAS_WRONG_TENANT
+    http_status = 403
+    default_message = "Объект ба ширкати дигар тааллуқ дорад."
+
+
+class SaasStaleVersion(AppError):
+    code = ErrorCode.SAAS_STALE_VERSION
+    http_status = 409
+    default_message = "Версияи сатр кӯҳна аст — маълумотро аз нав хонед."
+
+
+# =============================================================================
+# Phase 11.2–11.3: бақайдгирии ширкат ва онбординг
+# =============================================================================
+# Ҳамон қоида: ҳар код синфи ХУДРО дорад. ``AppError``-и хом бо ``code=...``
+# коди устувор мегирад, вале дар review намоён нест ва статусро осон гум
+# мекунад — тестҳои реестр маҳз як синф ба як кодро талаб мекунанд.
+
+
+class SignupEmailTaken(AppError):
+    code = ErrorCode.SIGNUP_EMAIL_TAKEN
+    http_status = 409
+    default_message = "Ин email аллакай сабт шудааст."
+
+
+class SignupSlugTaken(AppError):
+    code = ErrorCode.SIGNUP_SLUG_TAKEN
+    http_status = 409
+    default_message = "Ин суроғаи корфазо банд аст."
+
+
+class SignupPlanInvalid(AppError):
+    code = ErrorCode.SIGNUP_PLAN_INVALID
+    http_status = 422
+    default_message = "Плани интихобшуда дастрас нест."
+
+
+class EmailVerificationRequired(AppError):
+    """Дарвозаи МУЛОИМ: то тасдиқи email танҳо як ҳалқа баста мемонад.
+
+    Маҳз 403 (на 401): корбар аутентификатсия шудааст ва тамоми мизи кориаш
+    кушода аст — танҳо даъвати одамони нав интизори тасдиқ аст.
+    """
+
+    code = ErrorCode.EMAIL_VERIFICATION_REQUIRED
+    http_status = 403
+    default_message = "Аввал email-и худро тасдиқ кунед."
+
+
+class EmailVerificationInvalid(AppError):
+    code = ErrorCode.EMAIL_VERIFICATION_INVALID
+    http_status = 400
+    default_message = "Рамзи тасдиқ нодуруст аст."
+
+
+class EmailVerificationExpired(AppError):
+    """410, на 400: рамз ВУҶУД ДОШТ, вале мурд — UI бояд «такрор фиристед» диҳад."""
+
+    code = ErrorCode.EMAIL_VERIFICATION_EXPIRED
+    http_status = 410
+    default_message = "Мӯҳлати рамзи тасдиқ гузашт — рамзи навро дархост кунед."
+
+
+class OnboardingStepInvalid(AppError):
+    """Қадам шарти ВОҚЕИИ худро қонеъ намекунад (§5: бе completion-и қалбакӣ).
+
+    ``details`` ҳамеша ``{"step": ..., "reason": ...}`` дорад, то UI сабаби
+    МОШИНӢ дошта бошад ва матни тарҷумаро худаш интихоб кунад.
+    """
+
+    code = ErrorCode.ONBOARDING_STEP_INVALID
+    http_status = 422
+    default_message = "Шарти ин қадам ҳанӯз иҷро нашудааст."
+
+
+class OnboardingAlreadyCompleted(AppError):
+    code = ErrorCode.ONBOARDING_ALREADY_COMPLETED
+    http_status = 409
+    default_message = "Онбординг аллакай хотима ёфтааст."
+
+
+# =============================================================================
+# Phase 11.4–11.6: панели платформа (админи SaaS)
+# =============================================================================
+# Синфҳо дар ҳамин файли МУШТАРАК эълон мешаванд (на дар `apps.platform_admin`),
+# зеро реестри кодҳо ягона аст ва `exception_handler` маҳз аз ҳамин ҷо
+# статусро мегирад.
+
+
+class PlatformAccessDenied(AppError):
+    code = ErrorCode.PLATFORM_ACCESS_DENIED
+    http_status = 403
+    default_message = "Дастрасӣ ба панели платформа нест."
+
+
+class PlatformRoleInvalid(AppError):
+    code = ErrorCode.PLATFORM_ROLE_INVALID
+    http_status = 422
+    default_message = "Нақши платформавӣ нодуруст аст."
+
+
+class PlatformMFARequired(AppError):
+    code = ErrorCode.PLATFORM_MFA_REQUIRED
+    http_status = 403
+    default_message = "Барои панели платформа 2FA ҳатмист."
+
+
+class CompanySuspensionReasonRequired(AppError):
+    code = ErrorCode.COMPANY_SUSPENSION_REASON_REQUIRED
+    http_status = 422
+    default_message = "Сабаби боздоштани ширкат ҳатмист."
+
+
+class CompanyAlreadySuspended(AppError):
+    code = ErrorCode.COMPANY_ALREADY_SUSPENDED
+    http_status = 409
+    default_message = "Ширкат аллакай боздошта шудааст."
+
+
+class CompanyNotSuspended(AppError):
+    code = ErrorCode.COMPANY_NOT_SUSPENDED
+    http_status = 409
+    default_message = "Ширкат боздошта нашудааст."
+
+
+class ImpersonationNotAllowed(AppError):
+    code = ErrorCode.IMPERSONATION_NOT_ALLOWED
+    http_status = 403
+    default_message = "Воридшавӣ ба номи муштарӣ иҷозат дода намешавад."
+
+
+class ImpersonationSessionExpired(AppError):
+    code = ErrorCode.IMPERSONATION_SESSION_EXPIRED
+    http_status = 401
+    default_message = "Мӯҳлати сессияи impersonation гузашт."
+
+
+class ImpersonationReadOnly(AppError):
+    code = ErrorCode.IMPERSONATION_READ_ONLY
+    http_status = 403
+    default_message = "Сессияи impersonation танҳо-хониш аст."
+
+
+class SupportSessionRestricted(AppError):
+    code = ErrorCode.SUPPORT_SESSION_RESTRICTED
+    http_status = 403
+    default_message = "Сессияи дастгирӣ ин бахшро намепӯшонад."
+
+
+class SupportSessionReasonRequired(AppError):
+    code = ErrorCode.SUPPORT_SESSION_REASON_REQUIRED
+    http_status = 422
+    default_message = "Барои сессияи дастгирӣ сабаб ҳатмист."
+
+
+class SupportSessionTtlInvalid(AppError):
+    code = ErrorCode.SUPPORT_SESSION_TTL_INVALID
+    http_status = 422
+    default_message = "Мӯҳлати сессияи дастгирӣ нодуруст аст."
+
+
+# =============================================================================
+# Phase 11.7–11.10: биллинги ПЛАТФОРМА (BuildHub → ширкат)
+# =============================================================================
+# 【ЧАРО НОМИ СИНФ `Billing…` АСТ】``InvoiceNotFound``/``InvoiceAlreadyPaid``
+# аллакай банданд ва ба ҳисобномаи ТАЪМИНОТЧӢ (Phase 6) тааллуқ доранд. §10
+# ҷудоии пурраи биллинги платформа аз ``apps/finance``/``apps/procurement``-ро
+# талаб мекунад — ҳамин ҷудоӣ дар номи синф ва дар коди устувор низ ошкор аст,
+# то ҳеҷ ҷои код тасодуфан хатои домени дигарро напартояд.
+
+
+class BillingProfileRequired(AppError):
+    code = ErrorCode.BILLING_PROFILE_REQUIRED
+    http_status = 422
+    default_message = "Аввал профили ҳисобу китобро пур кунед."
+
+
+class BillingInvoiceNotFound(AppError):
+    code = ErrorCode.BILLING_INVOICE_NOT_FOUND
+    http_status = 404
+    default_message = "Ҳисобнома ёфт нашуд."
+
+
+class BillingInvoiceAlreadyPaid(AppError):
+    """Ҳисобномаи ``paid`` ТАҒЙИРНОПАЗИР аст — ҳуҷҷати молиявии баста."""
+
+    code = ErrorCode.BILLING_INVOICE_ALREADY_PAID
+    http_status = 409
+    default_message = "Ҳисобнома аллакай пардохт шудааст ва тағйир намеёбад."
+
+
+class BillingInvoiceNotPayable(AppError):
+    code = ErrorCode.BILLING_INVOICE_NOT_PAYABLE
+    http_status = 422
+    default_message = "Ҳолати ҷории ҳисобнома пардохтро қабул намекунад."
+
+
+class BillingPaymentAlreadyProcessed(AppError):
+    """Replay protection: ҳамон ``external_id`` дуюмбора омад."""
+
+    code = ErrorCode.BILLING_PAYMENT_ALREADY_PROCESSED
+    http_status = 409
+    default_message = "Ин пардохт аллакай коркард шудааст."
+
+
+class BillingPaymentProviderUnknown(AppError):
+    code = ErrorCode.BILLING_PAYMENT_PROVIDER_UNKNOWN
+    http_status = 422
+    default_message = "Чунин provider-и пардохт вуҷуд надорад."
+
+
+class BillingWebhookSignatureInvalid(AppError):
+    """400 бе ҳеҷ тафсилот — ҷавоб набояд ба фиристанда чизе омӯзонад."""
+
+    code = ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID
+    http_status = 400
+    default_message = "Имзои webhook тасдиқ нашуд."
+
+
+# =============================================================================
+# Phase 11.18 / 11.32: идораи планҳо ва аналитикаи истифода
+# =============================================================================
+# Ҳамон қоидаи блокҳои боло: ҳар код синфи ХУДРО дорад ва статуси он аз
+# ``DEFAULT_HTTP_STATUS`` меояд, на аз рақами дастнависи ин ҷо.
+
+
+class PlanFeatureUnknown(AppError):
+    """Калиди ``entitlements``/``limits``-и план дар реестри КОД нест.
+
+    ``details`` ҳамеша сохти ягона дорад, то панели платформа битавонад
+    маҳз калиди айбдорро нишон диҳад ва рӯйхати иҷозатшударо пешниҳод кунад::
+
+        {"field": "entitlements", "unknown": ["crm_pro"], "known": [...]}
+
+    Ин 422 аст, на 400: JSON шаклан дуруст аст ва мушкил дар МАЗМУН аст —
+    ниг. шарҳи код дар ``apps/common/api/errors.py``.
+    """
+
+    code = ErrorCode.PLAN_FEATURE_UNKNOWN
+    http_status = 422
+    default_message = "Калиди ношиноси план — он дар реестри код нест."
+
+
+class UsageWindowInvalid(AppError):
+    """``?window=`` берун аз рӯйхати эътирофшуда (``30d``/``90d``/``12m``)."""
+
+    code = ErrorCode.USAGE_WINDOW_INVALID
+    http_status = 422
+    default_message = "Тирезаи дархостшудаи таърихи истифода эътироф намешавад."

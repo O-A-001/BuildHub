@@ -12,6 +12,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
 from apps.public_site import services as public_site_services
+from apps.subscriptions import services_entitlements as entitlements
+from apps.subscriptions.limit_registry import Limit
 
 from . import public_services
 from .models import Project
@@ -77,6 +79,19 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         if self.action in ("create", "update", "partial_update"):
             return ProjectWriteSerializer
         return ProjectSerializer
+
+    def perform_create(self, serializer):
+        """Ҳадди ``projects``-и план — банди ҷой дар ҳамон транзаксия.
+
+        ``consume_slot`` ва худи ``INSERT`` бояд дар ЯК транзаксия бошанд:
+        қулфи обуна то охири ҳамон транзаксия нигоҳ дошта мешавад, бинобар ин
+        ду дархости ҳамзамон дар ҳадди 1 навбат мегиранд ва дуюмаш лоиҳаи
+        аввалро аллакай мебинад → 409. Санҷиш дар ``create()`` (берун аз
+        транзаксия) ҳарду-ро мегузаронд.
+        """
+        with transaction.atomic():
+            entitlements.consume_slot(self.request.company, Limit.PROJECTS)
+            super().perform_create(serializer)
 
     @extend_schema(tags=["projects"], request=None, responses=ProjectSerializer)
     @action(detail=True, methods=["post"])

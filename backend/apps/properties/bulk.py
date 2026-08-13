@@ -15,6 +15,8 @@ from django.conf import settings
 from django.db import transaction
 
 from apps.common import exceptions as err
+from apps.subscriptions import services_entitlements as entitlements
+from apps.subscriptions.limit_registry import Limit
 
 from . import services
 
@@ -98,6 +100,11 @@ def bulk_create_units(company, *, building_id, defaults, items, context, actor, 
     created_ids: list[str] = []
     if commit and all_valid:
         with transaction.atomic():
+            # Ҳадди ``units`` барои ТАМОМИ даста ЯКБОРА банд мешавад. Даъвати
+            # ҷудогона барои ҳар сатр дастаро нимкора мегузошт: 300 сатр аз
+            # 500-и иҷозатдодашуда навишта мешуданд ва 200-и боқӣ 409 мегирифт,
+            # дар ҳоле ки қарордоди ин сервис «ҳама ё ҳеҷ» аст.
+            entitlements.consume_slot(company, Limit.UNITS, amount=len(valid_serializers))
             for ser in valid_serializers:
                 instance = ser.save(company=company, created_by=actor, updated_by=actor)
                 created_ids.append(str(instance.id))

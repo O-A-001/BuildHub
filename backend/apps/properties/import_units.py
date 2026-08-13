@@ -241,13 +241,24 @@ def create_from_job(job, *, actor) -> int:
     """
     from django.db import transaction
 
+    from apps.subscriptions import services_entitlements as entitlements
+    from apps.subscriptions.limit_registry import Limit
+
     from .models import ImportJob
     from .serializers import UnitWriteSerializer
 
     context = _company_context(job.company)
     created = 0
     results = list(job.row_results)
+    candidates = sum(1 for r in results if r.get("valid") and "data" in r)
     with transaction.atomic():
+        # Импорт ҳам роҳи ВОҚЕИИ сохтани объект аст — бе ин сатр ҳадди план
+        # тавассути «CSV бор кун» пурра давр зада мешуд. Ҷой барои ҳамаи
+        # сатрҳои НОМЗАД якбора банд мешавад; сатре, ки байни валидатсия ва
+        # тасдиқ беэътибор шуд, counter-ро каме баланд мемонад, вале ҳақиқат
+        # ҳамеша resolver аст (ниг. `limit_registry`) ва он худаш рост мешавад.
+        if candidates:
+            entitlements.consume_slot(job.company, Limit.UNITS, amount=candidates)
         for result in results:
             if not result.get("valid") or "data" not in result:
                 continue

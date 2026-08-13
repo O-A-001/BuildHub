@@ -24,6 +24,8 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_orders
 from .models_orders import (
@@ -65,7 +67,8 @@ class PurchaseOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
     serializer_class = PurchaseOrderSerializer
     detail_serializer_class = PurchaseOrderSerializer
     audit_entity = services_orders.PO_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = ["status", "supplier", "project", "warehouse"]
     search_fields = ["number"]
@@ -307,7 +310,8 @@ class SupplierDeliveryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
     serializer_class = SupplierDeliverySerializer
     detail_serializer_class = SupplierDeliverySerializer
     audit_entity = "supplier_delivery"
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.PROCUREMENT
     http_method_names = ["get", "post", "delete", "head", "options"]
     filterset_fields = ["order"]
     search_fields = ["delivery_reference"]

@@ -41,6 +41,8 @@ from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import safe_json
 from apps.projects.models import Project
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_cost
 from .models_cost import CostAllocation, CostTransfer, ProjectCostTransaction
@@ -92,7 +94,8 @@ class ProjectCostTransactionViewSet(
     serializer_class = ProjectCostTransactionSerializer
     detail_serializer_class = ProjectCostTransactionSerializer
     audit_entity = services_cost.ENTITY_TYPE
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     filterset_fields = [
         "project",
@@ -307,7 +310,8 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
     serializer_class = CostAllocationSerializer
     detail_serializer_class = CostAllocationSerializer
     audit_entity = services_cost.ALLOCATION_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _COST_CRUD_PERMISSIONS
     filterset_fields = ["transaction", "cost_code", "wbs_node", "building", "task"]
@@ -404,7 +408,8 @@ class CostTransferViewSet(
     serializer_class = CostTransferSerializer
     detail_serializer_class = CostTransferSerializer
     audit_entity = services_cost.TRANSFER_ENTITY
-    permission_classes = [HasPermission]
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "head", "options"]
     required_permissions = {
         "list": VIEW_PERMISSION,
