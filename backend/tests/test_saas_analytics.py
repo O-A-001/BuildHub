@@ -360,20 +360,33 @@ def _api_counter(company) -> int:
 
 
 @pytest.mark.django_db
-def test_api_requests_are_counted_for_the_right_company(make_company, auth_client, api):
-    """Ҳисобкунак зиёд мешавад ва маҳз ба ширкати ДУРУСТ тааллуқ дорад."""
+def test_dashboard_traffic_is_not_counted_against_the_api_quota(
+    make_company, auth_client, api
+):
+    """Мизи корӣ ҳудуди ФУРӮХТАШУДАи интегратсияро НАМЕХӮРАД (тасҳеҳи Phase 12).
+
+    Дар Phase 11 ин ҳисобкунак ба ``/api/v1/`` васл буд, зеро сарҳади дигаре
+    вуҷуд надошт. Ду зарар дошт: плане, ки «дархости API» мефурӯшад, воқеан
+    кушодани саҳифаро мешумурд (ширкати серкор танҳо аз кори кормандонаш ба
+    ҳад мерасид), ва ҳар дархости ҳар корманд як навиштани базаро ба роҳи
+    ГАРМ меовард — ҳамаашон ба ЯК сатр, яъне нуқтаи рақобати қулф.
+
+    Аз Phase 12 сарҳади воқеӣ ``/api/ext/v1/`` бо калиди API вуҷуд дорад ва
+    ҳисоб маҳз ба он маҳдуд шуд. Ҳисоби сарҳади берунӣ дар
+    ``tests/test_integrations_api_keys.py`` санҷида мешавад.
+    """
     company_a, owner_a, membership_a = make_company(name="Alpha LLC", slug="alpha-llc")
     company_b, _owner_b, _m_b = make_company(name="Beta LLC", slug="beta-llc")
     grant(membership_a, "usage.view")
     client = auth_client(owner_a, company_a)
 
+    assert client.get(USAGE_URL).status_code == 200
+    assert client.get(USAGE_URL).status_code == 200
+
     assert _api_counter(company_a) == 0
-    assert client.get(USAGE_URL).status_code == 200
-    assert _api_counter(company_a) == 1
-    assert client.get(USAGE_URL).status_code == 200
-    assert _api_counter(company_a) == 2
-    # Ширкати дуюм ҳеҷ дархост накард — counter-и ӯ даст нахӯрд.
     assert _api_counter(company_b) == 0
+    # Ҳеҷ сатри counter умуман сохта нашуд — на танҳо қимат сифр аст.
+    assert CompanyUsage.all_objects.filter(metric=API_METRIC).count() == 0
 
 
 @pytest.mark.django_db
