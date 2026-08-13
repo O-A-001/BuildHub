@@ -117,10 +117,18 @@ describe("муқоисаи ду версия", () => {
     renderWithLocale(<EstimatePage />);
 
     await screen.findByRole("heading", { level: 1, name: "EST-0001" });
-    await userEvent.selectOptions(
-      screen.getByLabelText(t("finance.estimates.compareSelect")),
-      "est-2"
-    );
+
+    // Рӯйхати версияҳо дархости ҶУДО дорад ва пас аз сарлавҳа меояд. Бе ин
+    // интизорӣ тест ба ТАРТИБИ microtask вобаста мешуд: `selectOptions` ба
+    // `<select>`-и ҳанӯз холӣ мерасид ва «Value "est-2" not found in options»
+    // медод. Интизории ошкори худи ОПЦИЯ ин вобастагиро мебандад.
+    const compare = screen.getByLabelText(t("finance.estimates.compareSelect"));
+    await waitFor(() => {
+      // Интизорӣ ба ҚИМАТИ опция мебандад, на ба матни он: матн аз луғат меояд
+      // ва тағйири ибора набояд ин тестро бишканад.
+      expect(compare.querySelector('option[value="est-2"]')).not.toBeNull();
+    });
+    await userEvent.selectOptions(compare, "est-2");
 
     await waitFor(() => {
       expect(http.last(COMPARE)).toBeDefined();
