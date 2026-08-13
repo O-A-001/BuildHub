@@ -16,3 +16,8 @@ pyotp==2.9.0
 django-environ==0.11.2
 argon2-cffi==23.1.0
 openpyxl==3.1.5
+# Phase 12 — таҳвили webhook. `httpx` интихоб шуд, на `requests`: он timeout-и
+# ҳатмӣ дар сатҳи API дорад (`requests` ҳангоми фаромӯш кардани он ҶОВИДОНА
+# мунтазир мемонад — маҳз он чи як endpoint-и сустҷавоби мизоҷро ба банд
+# кардани worker табдил медод) ва интерфейси sync/async-и ягона дорад.
+httpx==0.28.1

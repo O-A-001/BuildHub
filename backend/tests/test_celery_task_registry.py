@@ -80,6 +80,14 @@ EXPECTED_TASKS = [
     "apps.subscriptions.tasks.process_past_due",
     "apps.subscriptions.tasks.capture_usage_snapshots",
     "apps.subscriptions.tasks.reconcile_storage_usage",
+    # phase 12 — муҳаррики webhook (tasks.py barrel рӯи tasks_webhook).
+    # Ҳамон доми `process_crm_import`: task-ҳо дар `tasks_webhook.py` эълон
+    # шудаанд ва бе re-export дар `tasks.py` worker онҳоро НАМЕБИНАД — beat ба
+    # `sweep_webhook_retries` ишора мекард ва ҳар таҳвили гумшуда абадӣ дар
+    # `pending` мемонд.
+    "apps.integrations.tasks_webhook.deliver_webhook",
+    "apps.integrations.tasks_webhook.sweep_webhook_retries",
+    "apps.integrations.tasks_webhook.purge_webhook_deliveries",
 ]
 
 
@@ -107,6 +115,39 @@ def test_task_is_registered_for_the_worker(discovered_registry, task_name):
         "Агар task дар модули ғайри tasks.py бошад, онро дар tasks.py-и ҳамон "
         "app ошкоро import кунед."
     )
+
+
+#: Task-ҳое, ки навбати онҳо қисми ҚАРОРДОД аст, на танзимоти дилхоҳ.
+#:
+#: `webhooks` навбати ҶУДОСТ, зеро ин ягона кори фонии мост, ки ба шабакаи
+#: БЕГОНА мебарояд ва то `WEBHOOK_DELIVERY_TIMEOUT` сония меистад. Агар он ба
+#: `default` афтад, як endpoint-и сустҷавоби мизоҷ worker-ро банд мекунад ва
+#: огоҳиномаву файлҳо дар навбат мемонанд — маҳз ҳамон сабабе, ки дар
+#: `CELERY_TASK_QUEUES_NAMES` шарҳ дода шудааст.
+EXPECTED_QUEUES = {
+    "apps.integrations.tasks_webhook.deliver_webhook": "webhooks",
+    "apps.integrations.tasks_webhook.sweep_webhook_retries": "webhooks",
+    "apps.integrations.tasks_webhook.purge_webhook_deliveries": "maintenance",
+}
+
+
+@pytest.mark.parametrize(("task_name", "queue"), sorted(EXPECTED_QUEUES.items()))
+def test_task_declares_the_expected_queue(discovered_registry, task_name, queue):
+    """Навбат дар худи task эълон шавад, вагарна он ба `default` меафтад."""
+    task = discovered_registry[task_name]
+    assert task.queue == queue, f"{task_name} бояд дар навбати «{queue}» бошад"
+
+
+def test_beat_routes_webhook_tasks_to_their_queue():
+    """Сабти beat низ навбатро ошкоро гӯяд — `options.queue`."""
+    from config.celery import app
+
+    routed = {
+        entry["task"]: (entry.get("options") or {}).get("queue")
+        for entry in app.conf.beat_schedule.values()
+    }
+    assert routed.get("apps.integrations.tasks_webhook.sweep_webhook_retries") == "webhooks"
+    assert routed.get("apps.integrations.tasks_webhook.purge_webhook_deliveries") == "maintenance"
 
 
 def test_every_beat_entry_points_to_a_registered_task(discovered_registry):

@@ -992,6 +992,47 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ("billing.manage", "billing", "manage", "high", "Идораи ҳисобу пардохтҳо"),
     ("subscription.change", "subscription", "change", "high", "Тағйири плани обуна"),
     ("usage.view", "usage", "view", "low", "Дидани истифодаи ҳудудҳо"),
+    # --- Phase 12: интегратсияҳо ва API ---
+    # ЧАРО ПАНҶ КОД ВА НА ЯК `integration.manage`. Ҷудокунӣ аз рӯи ХАТАРИ
+    # ВОҚЕӢ аст, на аз рӯи домен:
+    #
+    #   * `integration.view` — «саҳифаро дидан метавонам». Ҳеҷ сирр, ҳеҷ
+    #     эътимоднома: каталоги доираҳо ва ҳолати умумӣ.
+    #   * `integration.manage` — танзимоти БЕХАТАРи интегратсия (номҳо,
+    #     параметрҳо), ки ҳеҷ дари наверо намекушоянд.
+    #   * `integration.manage_api_keys` — сохтани ЭЪТИМОДНОМАИ ДОИМӢ. Ин
+    #     амали аз ҳама хатарноки тамоми модул аст: як калид ҳуқуқи узвияти
+    #     созандаро мебарад ва берун аз браузер, берун аз MFA ва берун аз
+    #     ҳар сессия кор мекунад.
+    #   * `integration.manage_webhooks` — маълумоти ширкат ба суроғаи БЕГОНА
+    #     мефиристад. Аз рӯи хатар ҳамон сатҳи калид: канали доимии
+    #     содироти маълумот.
+    #   * `integration.view_deliveries` — журнали таҳвил (кай, ба куҷо, чӣ
+    #     ҷавоб). Хатари паст: он барои ислоҳи хато лозим аст ва payload-и
+    #     ҳассос дар он маскировка мешавад.
+    ("integration.view", "integration", "view", "low", "Дидани интегратсияҳо"),
+    ("integration.manage", "integration", "manage", "high", "Идораи интегратсияҳо"),
+    (
+        "integration.manage_api_keys",
+        "integration",
+        "manage_api_keys",
+        "high",
+        "Идораи калидҳои API",
+    ),
+    (
+        "integration.manage_webhooks",
+        "integration",
+        "manage_webhooks",
+        "high",
+        "Идораи webhook-ҳо",
+    ),
+    (
+        "integration.view_deliveries",
+        "integration",
+        "view_deliveries",
+        "low",
+        "Дидани журнали таҳвили webhook",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1580,7 +1621,9 @@ _BRANCH_MANAGER = _merge(
     _BRANCH_MANAGER,
     [*_EXECUTIVE_VIEW, "executive.view_sales", "executive.view_workforce"],
 )
-_ACCOUNTING = _merge(_ACCOUNTING, ["executive.view", "executive.view_financial", "executive.export"])
+_ACCOUNTING = _merge(
+    _ACCOUNTING, ["executive.view", "executive.view_financial", "executive.export"]
+)
 
 # --- Phase 11: платформаи SaaS ------------------------------------------------
 # Ду бандли ХУРД, на зинанизоми чорзина: ин домен ҳамагӣ чор код дорад ва
@@ -1598,6 +1641,23 @@ _MANAGER = _merge(_MANAGER, [*_BILLING_VIEW, "subscription.view"])
 # Муҳосибот тарафи ПУЛ: ҳам дидан, ҳам идора кардан. Ивази ПЛАН ба он дохил
 # намешавад.
 _ACCOUNTING = _merge(_ACCOUNTING, _BILLING_MANAGE)
+
+# --- Phase 12: интегратсияҳо ва API -------------------------------------------
+# Ду бандли ХУРД, ҳамон қарори Phase 11: домен ҳамагӣ панҷ код дорад ва зинаҳои
+# сунъӣ танҳо ҷои иҷозати «фаромӯшшуда» месохтанд.
+#
+# 【ЧАРО `manage_api_keys` ВА `manage_webhooks` ДАР ҲЕҶ БАНДЛ НЕСТАНД】
+# Ҳамон қарори `subscription.change`: онҳо ба ҳеҷ шаблони нақш дода намешаванд
+# ва танҳо `owner` (бо `*`) онҳоро мегирад. Сабаб — калиди API ва webhook ду
+# роҳи ЯГОНАИ системаанд, ки маълумот метавонад БЕРУН аз браузер, берун аз MFA
+# ва берун аз ҳар сессия ҳаракат кунад. Додани онҳо ба нақши дигар қарори
+# ошкори соҳиби ширкат бошад (нақши фармоишӣ), на пешфарзи мо. Директор
+# метавонад БУБИНАД, ки чанд интегратсия ҳаст ва журнали таҳвилро хонад — ин
+# барои назорат кофист ва ҳеҷ дари нав намекушояд.
+_INTEGRATIONS_VIEW = ["integration.view", "integration.view_deliveries"]
+_INTEGRATIONS_MANAGE = [*_INTEGRATIONS_VIEW, "integration.manage"]
+
+_MANAGER = _merge(_MANAGER, _INTEGRATIONS_VIEW)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

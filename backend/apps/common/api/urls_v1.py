@@ -54,4 +54,10 @@ urlpatterns = [
     # Phase 11.4–11.6 — панели админи платформа. Сарҳади он БЕРУН аз tenant
     # аст (ҳеҷ `request.company`), бинобар ин префикси худро дорад.
     path("platform/", include("apps.platform_admin.urls")),
+    # Phase 12 — идораи интегратсияҳо (калидҳои API, webhook-ҳо). Ин сарҳади
+    # ДОХИЛИСТ: он аз мизи корӣ бо токени муқаррарӣ кушода мешавад. Сарҳади
+    # БЕРУНИИ худи интегратсияҳо префикси тамоман ҷудо дорад
+    # (``/api/ext/v1/`` дар ``config/urls.py``) — ниг. эзоҳи
+    # ``apps/integrations/views_ext.py``.
+    path("integrations/", include("apps.integrations.urls")),
 ]

@@ -157,6 +157,27 @@ class ThrottleScope:
     #: ба ҲАМАИ tenant-ҳо дастрасӣ медиҳад, на ба яктояш.
     PLATFORM_LOGIN = "platform_login"
 
+    # --- Интегратсияҳо ва API-и берунӣ (Phase 12) ---
+    #: Хондан аз ``/api/ext/v1/**`` — сарҳади МОШИНӢ.
+    #:
+    #: 【ЧАРО ҲАД АЗ ``crm_read``-и ДОХИЛӢ ФАРОХТАР АСТ】Фиристанда одам нест:
+    #: интегратсияи муқаррарӣ маълумотро бо саҳифа-саҳифа мекашад ва ҳадди
+    #: «одамӣ» маҳз ҳамон синхронизатсияи қонуниро мебаст. Ҳимояи АСОСИИ ин
+    #: сарҳад ҳадди ФУРӮХТАШУДАи ``api_requests_month`` аст (429 бо
+    #: ``api_rate_limit_exceeded``); ин scope сатили ЛАҲЗАВӢ аст ва танҳо
+    #: таркиши якбораро мулоим мекунад.
+    API_EXT_READ = "api_ext_read"
+    #: Навиштан аз ``/api/ext/v1/**`` — панҷ баробар тангтар аз хондан.
+    API_EXT_WRITE = "api_ext_write"
+    #: Идораи худи калидҳо (``/api/v1/integrations/api-keys/**``).
+    #:
+    #: 【ЧАРО ИН ҶО САХТТАРИН АСТ】Ҳар дархости муваффақ як эътимодномаи НАВи
+    #: доимӣ месозад. Ин ҳамон сатҳи хатари ``platform_impersonate`` аст, бо
+    #: як фарқ: калид пас аз сохтан абадӣ зинда мемонад.
+    API_KEY_MANAGE = "api_key_manage"
+    #: Идораи webhook-ҳо (endpoint, сирр, такрори таҳвил).
+    WEBHOOK_MANAGE = "webhook_manage"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -228,6 +249,22 @@ PLATFORM_SCOPES: tuple[str, ...] = (
     "platform_write",
     "platform_suspend",
     "platform_impersonate",
+)
+
+#: Scope-ҳои интегратсия ва API-и берунӣ (Phase 12) — ҲАТМАН дар танзимот бошанд.
+#:
+#: 【ЧАРО TUPLE-и ҶУДО ВА ЧАРО ОШКОРО ДАР `check_throttle_scopes`】Ҳамон дарси
+#: ``PLATFORM_SCOPES``: ``routed_throttle_scopes()`` танҳо view-ҳоеро мебинад,
+#: ки ``throttle_classes``-и ин модулро ЭЪЛОН мекунанд. Сарҳади ``/api/ext/v1/``
+#: сарҳади БЕРУНИСТ ва фаромӯш кардани як rate дар settings онро ба сатили
+#: эҳтиётии фарох мепартофт — маҳз он ҷое, ки ҳад бештар аз ҳама лозим аст.
+#: ``webhook_manage`` ҳатто пеш аз пайдо шудани view-и худ ин ҷо номбар
+#: мешавад (мавҷи ``W0-B``), то он рӯзи васлшавӣ бе rate намонад.
+API_SCOPES_THROTTLE: tuple[str, ...] = (
+    ThrottleScope.API_EXT_READ,
+    ThrottleScope.API_EXT_WRITE,
+    ThrottleScope.API_KEY_MANAGE,
+    ThrottleScope.WEBHOOK_MANAGE,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
@@ -354,6 +391,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
         | set(PORTAL_SCOPES)
         | set(SAAS_SCOPES)
         | set(PLATFORM_SCOPES)
+        | set(API_SCOPES_THROTTLE)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:
@@ -573,3 +611,84 @@ class WriteScopedRateThrottle(CompanyScopedRateThrottle):
     """
 
     exempt_safe_methods = True
+
+
+#: Атрибути дархост бо ҳолати охирини сатили throttle.
+#:
+#: Онро ``ApiKeyScopedRateThrottle`` мегузорад ва
+#: ``apps.integrations.mixins.RateLimitHeadersMixin`` онро ба сарлавҳаҳои
+#: ``RateLimit-*`` табдил медиҳад. Вобастагии баръакс қасдан нест: ``apps.common``
+#: набояд ба ``apps.integrations`` import дошта бошад (ҳамон қарори
+#: ``PUBLIC_TENANT_IDENT_ATTR``).
+RATE_LIMIT_STATE_ATTR = "buildhub_rate_limit_state"
+
+
+class ApiKeyScopedRateThrottle(BaseScopedRateThrottle):
+    """Сатил барои ҲАР КАЛИДИ API — на барои корбар ва на барои ширкат.
+
+    *** ЧАРО КАЛИД, НА ШИРКАТ ***
+
+    Як ширкат метавонад чанд интегратсия дошта бошад: синхронизатсияи шабонаи
+    анбор, bot-и Telegram ва скрипти яквақтаи муҳосиб. Бо сатили умумии
+    ширкат скрипти нодурусти яке аз онҳо ҳамаи боқимондаро хомӯш мекард — ва
+    соҳиби ширкат ҳатто намедонист кадомаш айбдор аст. Калид ягона воҳидест,
+    ки ҳам ҷудокунандаи қатъист, ҳам дар UI ном дорад ва ҳам бо як тугма
+    бекор карда мешавад.
+
+    *** ЧАРО ФОЛБЭК ЛОЗИМ АСТ ***
+
+    Ҳамон endpoint метавонад бо токени муқаррарии мизи корӣ низ кушода шавад
+    (масалан барои пешнамоиш дар UI-и «Интегратсия»). Дар он ҳолат
+    ``request.auth`` ``api_key_id`` надорад ва калид ба рафтори базавии
+    ``BaseScopedRateThrottle`` (корбар/IP) бармегардад — на ба «бе маҳдудият».
+    """
+
+    ident_prefix = "ak"
+
+    def build_ident(self, request) -> str:
+        auth = getattr(request, "auth", None)
+        api_key_id = None
+        if auth is not None:
+            try:
+                api_key_id = auth.get("api_key_id")
+            except (AttributeError, TypeError):
+                api_key_id = None
+        if api_key_id:
+            return f"k{api_key_id}"
+        return super().build_ident(request)
+
+    def allow_request(self, request, view) -> bool:
+        allowed = super().allow_request(request, view)
+        self._record_state(request, allowed)
+        return allowed
+
+    def _record_state(self, request, allowed: bool) -> None:
+        """Ҳолати сатилро барои сарлавҳаҳои ``RateLimit-*`` нигоҳ медорад.
+
+        Худи DRF ин сарлавҳаҳоро НАМЕДИҲАД ва ҳеҷ ҷои дигар ба ҳолати сатил
+        дастрасӣ надорад: ``check_throttles`` объекти throttle-ро дар
+        тағйирёбандаи маҳаллӣ месозад ва пас аз бозгашт мепартояд. Аз ин рӯ
+        ҳолат маҳз ҳамин ҷо ба ``request`` часпонида мешавад — ягона объекте,
+        ки то ``finalize_response`` зинда мемонад.
+        """
+        scope = getattr(self, "scope", None)
+        history = getattr(self, "history", None)
+        if not scope or history is None or not self.num_requests or not self.duration:
+            return
+        used = len(history)
+        if not allowed:
+            # Ҳангоми рад ``history`` сабти ҷориро НАДОРАД — сатил аллакай пур
+            # аст ва боқимонда сифр мешавад.
+            used = self.num_requests
+        reset = self.duration
+        if history:
+            reset = int(self.duration - (self.now - history[-1]))
+        setattr(
+            request,
+            RATE_LIMIT_STATE_ATTR,
+            {
+                "limit": int(self.num_requests),
+                "remaining": max(int(self.num_requests) - int(used), 0),
+                "reset": max(int(reset), 0),
+            },
+        )

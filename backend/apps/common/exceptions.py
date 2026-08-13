@@ -1817,3 +1817,170 @@ class UsageWindowInvalid(AppError):
     code = ErrorCode.USAGE_WINDOW_INVALID
     http_status = 422
     default_message = "Тирезаи дархостшудаи таърихи истифода эътироф намешавад."
+
+
+# =============================================================================
+# Phase 12: интегратсияҳо ва API-и берунӣ
+# =============================================================================
+# Ҳамон қоидаи блокҳои боло: ҳар код синфи ХУДРО дорад ва статуси он аз
+# ``DEFAULT_HTTP_STATUS`` меояд, на аз рақами дастнависи ин ҷо.
+#
+# 【ЧАРО СЕ СИНФИ ҶУДО БАРОИ 401】``ApiKeyInvalid``/``ApiKeyRevoked``/
+# ``ApiKeyExpired`` як статус доранд, вале ду рафтори ГУНОГУНИ мизоҷро
+# ифода мекунанд: «калид умуман нест» хатои ТАНЗИМОТ аст (одам бояд дахолат
+# кунад), «бекор шуд»/«мӯҳлат гузашт» бошад ҳодисаи МУНТАЗИРАИ давраи ҳаёти
+# калид аст, ки интегратсия метавонад худаш бо ротатсия ҳал кунад. Бо як коди
+# умумӣ ҳар ду ба ҳамон ҳалқаи бефоидаи retry мерасиданд.
+
+
+class ApiKeyNotFound(AppError):
+    code = ErrorCode.API_KEY_NOT_FOUND
+    http_status = 404
+    default_message = "Калиди API ёфт нашуд."
+
+
+class ApiKeyInvalid(AppError):
+    """Сарлавҳа ба ҳеҷ калиди зинда рост намеояд.
+
+    Паём ҚАСДАН бемазмун аст ва ``details`` надорад: ҷавоб набояд ба
+    фиристанда бигӯяд, ки префикс мавҷуд буд ё не — вагарна он ба оракули
+    санҷиши мавҷудияти калид табдил меёфт.
+    """
+
+    code = ErrorCode.API_KEY_INVALID
+    http_status = 401
+    default_message = "Калиди API нодуруст аст."
+
+
+class ApiKeyExpired(AppError):
+    code = ErrorCode.API_KEY_EXPIRED
+    http_status = 401
+    default_message = "Мӯҳлати калиди API гузаштааст."
+
+
+class ApiKeyRevoked(AppError):
+    code = ErrorCode.API_KEY_REVOKED
+    http_status = 401
+    default_message = "Калиди API бекор карда шудааст."
+
+
+class ApiScopeDenied(AppError):
+    """``details`` ҳамеша сохти ягона дорад::
+
+        {"required_scopes": [...], "scopes": [...]}
+
+    Рӯйхати ЗАРУРӢ ошкоро дода мешавад (ин сирр нест — он дар ҳуҷҷати оммавӣ
+    ҳам ҳаст), то соҳиби интегратсия фавран бидонад, ки калиди навро бо кадом
+    доира созад.
+    """
+
+    code = ErrorCode.API_SCOPE_DENIED
+    http_status = 403
+    default_message = "Доираи калиди API ин амалро намепӯшонад."
+
+
+class ApiScopeUnknown(AppError):
+    """``details``: ``{"field": "scopes", "unknown": [...], "known": [...]}``."""
+
+    code = ErrorCode.API_SCOPE_UNKNOWN
+    http_status = 422
+    default_message = "Доираи ношиноси API — он дар реестри код нест."
+
+
+class ApiRateLimitExceeded(AppError):
+    """Ҳадди ФУРӮХТАШУДАи ``api_requests_month`` пур шуд.
+
+    Аз ``rate_limited``-и умумӣ ҶУДОСТ — ниг. шарҳи статусҳо дар
+    ``apps/common/api/errors.py``. ``details`` сохти ҳамон
+    ``{resource, current, limit, upgrade_required}``-и ҳудудҳои планро
+    такрор мекунад, то UI ҳамон саҳифаи upgrade-ро нишон диҳад.
+    """
+
+    code = ErrorCode.API_RATE_LIMIT_EXCEEDED
+    http_status = 429
+    default_message = "Ҳадди моҳонаи дархостҳои API пур шуд."
+
+
+class IntegrationNotFound(AppError):
+    code = ErrorCode.INTEGRATION_NOT_FOUND
+    http_status = 404
+    default_message = "Интегратсия ёфт нашуд."
+
+
+class IntegrationDisabled(AppError):
+    code = ErrorCode.INTEGRATION_DISABLED
+    http_status = 422
+    default_message = "Интегратсия хомӯш карда шудааст."
+
+
+class IntegrationWrongTenant(AppError):
+    code = ErrorCode.INTEGRATION_WRONG_TENANT
+    http_status = 403
+    default_message = "Объекти интегратсия ба ширкати дигар тааллуқ дорад."
+
+
+class IntegrationStaleVersion(AppError):
+    code = ErrorCode.INTEGRATION_STALE_VERSION
+    http_status = 409
+    default_message = "Сатр аз ҷониби корбари дигар тағйир ёфтааст."
+
+
+# --- Phase 12 W1-B: муҳаррики webhook-и БЕРУНшаванда -------------------------
+# 【ЧАРО ``WebhookUrlForbidden`` ҲАМЕША ``details.reason`` ДОРАД】
+# Ин ягона хатоест, ки соҳиби интегратсия онро дар лаҳзаи танзим мебинад ва
+# бидуни сабаб он ба «URL-и ман чаро кор намекунад?»-и абадӣ табдил меёфт.
+# ``reason`` луғати МАҲДУД аст (``ssrf.ForbidReason``) — фронт метавонад ба ҳар
+# сабаб матни худро гузорад, ва он ҳеҷ гоҳ IP-и ҳалшударо ошкор намекунад:
+# ҷавоб набояд ба сканери шабакаи дохилӣ табдил ёбад.
+
+
+class WebhookNotFound(AppError):
+    code = ErrorCode.WEBHOOK_NOT_FOUND
+    http_status = 404
+    default_message = "Webhook ёфт нашуд."
+
+
+class WebhookUrlForbidden(AppError):
+    """``details``: ``{"field": "url", "reason": "<ForbidReason>"}``."""
+
+    code = ErrorCode.WEBHOOK_URL_FORBIDDEN
+    http_status = 422
+    default_message = "Ин суроға барои webhook иҷозат дода намешавад."
+
+
+class WebhookEventUnknown(AppError):
+    """``details``: ``{"field": "events", "unknown": [...]}``.
+
+    Рӯйхати ПУРРАИ 136 рӯйдод ба ``details`` НАМЕРАВАД (он ҷавобро чанд
+    килобайт мекард); мизоҷ каталогро аз ``GET /integrations/events/` мегирад.
+    """
+
+    code = ErrorCode.WEBHOOK_EVENT_UNKNOWN
+    http_status = 422
+    default_message = "Коди рӯйдод дар каталог нест."
+
+
+class WebhookDisabled(AppError):
+    code = ErrorCode.WEBHOOK_DISABLED
+    http_status = 422
+    default_message = "Webhook хомӯш карда шудааст."
+
+
+class WebhookDeliveryNotFound(AppError):
+    code = ErrorCode.WEBHOOK_DELIVERY_NOT_FOUND
+    http_status = 404
+    default_message = "Сатри таҳвил ёфт нашуд."
+
+
+class WebhookReplayNotAllowed(AppError):
+    """``details.reason``: ``pending``/``delivering``/``endpoint_disabled``."""
+
+    code = ErrorCode.WEBHOOK_REPLAY_NOT_ALLOWED
+    http_status = 422
+    default_message = "Ин таҳвил такрор карда намешавад."
+
+
+class WebhookSecretRotationFailed(AppError):
+    code = ErrorCode.WEBHOOK_SECRET_ROTATION_FAILED
+    http_status = 500
+    default_message = "Ротатсияи сирри webhook иҷро нашуд."

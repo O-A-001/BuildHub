@@ -645,6 +645,63 @@ class ErrorCode:
     #: Тирезаи (`window`) таърихи истифода эътироф намешавад.
     USAGE_WINDOW_INVALID = "usage_window_invalid"
 
+    # --- Phase 12: интегратсияҳо ва API ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9/10/11: блоки
+    # нав ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад — ҳам
+    # дар ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``. Тестҳои contract-и
+    # мизоҷ (``frontend/packages/api-client``) маҳз аз ҳамин ду анкер марзи
+    # блокро мебуранд; блоки Phase 11.18/11.32 акнун ҳамин сатрро ҳамчун марзи
+    # ПОЁНИИ худ мегирад.
+    #: Калиди API бо чунин ID вуҷуд надорад (ё ба ширкати дигар тааллуқ дорад).
+    API_KEY_NOT_FOUND = "api_key_not_found"
+    #: Сарлавҳаи ``Authorization: ApiKey …`` ба ҳеҷ калиди зинда рост намеояд.
+    API_KEY_INVALID = "api_key_invalid"
+    #: Мӯҳлати калид гузаштааст.
+    API_KEY_EXPIRED = "api_key_expired"
+    #: Калид бекор карда шудааст (revoke/rotate).
+    API_KEY_REVOKED = "api_key_revoked"
+    #: Калид зинда аст, вале scope-и заруриро надорад —
+    #: ``details.required_scopes`` рӯйхати зарурӣ ва ``details.scopes`` доираи
+    #: ҷории калидро нишон медиҳад.
+    API_SCOPE_DENIED = "api_scope_denied"
+    #: Ҳангоми сохтани калид scope-и берун аз реестр дархост шуд.
+    API_SCOPE_UNKNOWN = "api_scope_unknown"
+    #: Ҳадди моҳонаи ``api_requests_month``-и плани ширкат пур шуд.
+    API_RATE_LIMIT_EXCEEDED = "api_rate_limit_exceeded"
+    #: Интегратсия/webhook бо чунин ID ёфт нашуд.
+    INTEGRATION_NOT_FOUND = "integration_not_found"
+    #: Интегратсия хомӯш карда шудааст — амал қабул намешавад.
+    INTEGRATION_DISABLED = "integration_disabled"
+    #: Объекти интегратсия ба ширкати дигар тааллуқ дорад.
+    INTEGRATION_WRONG_TENANT = "integration_wrong_tenant"
+    #: ``expected_version`` кӯҳна аст — сатрро корбари дигар тағйир додааст.
+    INTEGRATION_STALE_VERSION = "integration_stale_version"
+    #: Webhook-endpoint бо чунин ID нест (ё ба ширкати дигар тааллуқ дорад).
+    #:
+    #: 【ЧАРО КОДИ ҶУДО АЗ `INTEGRATION_NOT_FOUND`】Мизоҷ дар як саҳифа ҳам
+    #: калид, ҳам webhook-ро идора мекунад. Бо як коди умумӣ UI намедонист,
+    #: кадом рӯйхатро аз нав бор кунад — ва аз ҳама бадтар, скрипти
+    #: интегратсия «endpoint нест»-ро аз «интегратсия нест» фарқ карда
+    #: наметавонист.
+    WEBHOOK_NOT_FOUND = "webhook_not_found"
+    #: Суроғаи webhook аз дарвозаи SSRF нагузашт — ``details.reason`` сабабро
+    #: мегӯяд (``scheme``/``loopback``/``private_ip``/``dns_failed``/…).
+    #: 422, на 400: сохти URL комилан дуруст аст, вале ҲАДАФи он мамнӯъ аст.
+    WEBHOOK_URL_FORBIDDEN = "webhook_url_forbidden"
+    #: Обуна ба коди рӯйдоде, ки дар ``EVENT_CATALOG`` нест.
+    WEBHOOK_EVENT_UNKNOWN = "webhook_event_unknown"
+    #: Endpoint ``paused``/``disabled_by_failures`` аст — амал қабул намешавад.
+    WEBHOOK_DISABLED = "webhook_disabled"
+    #: Сатри журнали таҳвил ёфт нашуд.
+    WEBHOOK_DELIVERY_NOT_FOUND = "webhook_delivery_not_found"
+    #: Таҳвили мазкур такрор (replay) шуда наметавонад — масалан он ҳанӯз дар
+    #: навбат аст ё endpoint-и он хомӯш шудааст.
+    WEBHOOK_REPLAY_NOT_ALLOWED = "webhook_replay_not_allowed"
+    #: Ротатсияи сирри webhook иҷро нашуд (хатои рамзгузорӣ). 500 аст ва на
+    #: 422: ин камбудии МО аст, на дархости мизоҷ — калиди ``WEBHOOK_ENCRYPTION_KEY``
+    #: нодуруст ё дастнорас аст.
+    WEBHOOK_SECRET_ROTATION_FAILED = "webhook_secret_rotation_failed"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1062,4 +1119,50 @@ DEFAULT_HTTP_STATUS = {
     # реестри КОД рост намеояд — ниг. шарҳи ҳамин ду код дар ``ErrorCode``.
     ErrorCode.PLAN_FEATURE_UNKNOWN: 422,
     ErrorCode.USAGE_WINDOW_INVALID: 422,
+    # --- Phase 12: интегратсияҳо ва API ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 401 — эътимоднома ХУДАШ қабул нашуд: калид нест, бекор шуд ё мӯҳлаташ
+    #     гузашт. Ҳар се ҳолат ба мизоҷ мегӯянд «калиди дигар гир», на «ҳуқуқ
+    #     нест». Се коди ҶУДО лозиманд: интегратсияи мошинӣ бояд битавонад
+    #     ротатсияи худкорро (revoked/expired) аз хатои танзимот (invalid) фарқ
+    #     кунад — бо як коди умумӣ ҳар ду ба «дубора кӯшиш кун»-и бефоида
+    #     мерасиданд.
+    #   * 403 — калид зинда аст, вале доира намерасад (``api_scope_denied``) ё
+    #     объект ба ширкати дигар тааллуқ дорад. ДИҚҚАТ: дар САРҲАДИ БЕРУНӢ
+    #     объекти tenant-и бегона ҳамеша ҳамчун 404 намоён мешавад
+    #     (``TenantScopedViewSetMixin``); ``integration_wrong_tenant`` танҳо
+    #     барои қабати сервис/дохилист, ки мавҷудияти объект аллакай маълум аст.
+    #   * 404 — объект нест ё нодиданӣ.
+    #   * 409 — версияи кӯҳна.
+    #   * 422 — сохт дуруст, вале мазмун ба реестри КОД рост намеояд
+    #     (scope-и ношинос) ё ҳолати интегратсия амалро қабул намекунад.
+    #   * 429 — ҳадди ФУРӮХТАШУДАи плани ширкат пур шуд. Ин аз
+    #     ``rate_limited``-и умумӣ (сатили лаҳзавии throttle) ҶУДОСТ: он ҷо
+    #     «як дақиқа сабр кун» аст, ин ҷо «то моҳи оянда ё то upgrade» —
+    #     ду рафтори тамоман гуногуни мизоҷ.
+    ErrorCode.API_KEY_NOT_FOUND: 404,
+    ErrorCode.API_KEY_INVALID: 401,
+    ErrorCode.API_KEY_EXPIRED: 401,
+    ErrorCode.API_KEY_REVOKED: 401,
+    ErrorCode.API_SCOPE_DENIED: 403,
+    ErrorCode.API_SCOPE_UNKNOWN: 422,
+    ErrorCode.API_RATE_LIMIT_EXCEEDED: 429,
+    ErrorCode.INTEGRATION_NOT_FOUND: 404,
+    ErrorCode.INTEGRATION_DISABLED: 422,
+    ErrorCode.INTEGRATION_WRONG_TENANT: 403,
+    ErrorCode.INTEGRATION_STALE_VERSION: 409,
+    #   * 422 барои ``webhook_url_forbidden`` — дарвозаи SSRF. Ин на хатои
+    #     ШАКЛ аст (URL комилан дуруст парс мешавад), балки рад кардани ҲАДАФ.
+    #   * 500 барои ``webhook_secret_rotation_failed`` — ягона коди 5xx-и ин
+    #     блок ва қасдан: он ҳолати нодурусти МО-ро ифода мекунад
+    #     (``WEBHOOK_ENCRYPTION_KEY``), на дархости нодурусти мизоҷ. Бо 422
+    #     мизоҷ беохир дархостро «ислоҳ» мекард ва ҳеҷ гоҳ ба дастгирӣ
+    #     муроҷиат намекард.
+    ErrorCode.WEBHOOK_NOT_FOUND: 404,
+    ErrorCode.WEBHOOK_URL_FORBIDDEN: 422,
+    ErrorCode.WEBHOOK_EVENT_UNKNOWN: 422,
+    ErrorCode.WEBHOOK_DISABLED: 422,
+    ErrorCode.WEBHOOK_DELIVERY_NOT_FOUND: 404,
+    ErrorCode.WEBHOOK_REPLAY_NOT_ALLOWED: 422,
+    ErrorCode.WEBHOOK_SECRET_ROTATION_FAILED: 500,
 }

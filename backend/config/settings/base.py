@@ -78,6 +78,8 @@ LOCAL_APPS = [
     "apps.executive",
     # Phase 11.4–11.6 — панели админи платформа (сарҳади БЕРУН аз tenant).
     "apps.platform_admin",
+    # Phase 12 — интегратсияҳо: калидҳои API, webhook-ҳо ва сарҳади берунӣ.
+    "apps.integrations",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -194,7 +196,11 @@ CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_TASK_DEFAULT_QUEUE = "default"
-CELERY_TASK_QUEUES_NAMES = ["default", "notifications", "files", "maintenance"]
+# ``webhooks`` навбати ҶУДОСТ (Phase 12) ва на аз рӯи завқ: таҳвили webhook
+# ягона кори фонист, ки ба шабакаи БЕГОНА мебарояд ва бо timeout чен мешавад.
+# Дар навбати умумӣ як endpoint-и сустҷавоби мизоҷ метавонист worker-ро банд
+# кунад ва огоҳиномаву файлҳо дар навбат мемонданд.
+CELERY_TASK_QUEUES_NAMES = ["default", "notifications", "files", "maintenance", "webhooks"]
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 
@@ -504,6 +510,29 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="55", hour="2"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 12: муҳаррики webhook ---------------------------------------
+    # *** ЧАРО SWEEP ҲАР 5 ДАҚИҚА ВА ЧАРО ӮМУМАН ЛОЗИМ АСТ ***
+    # Ҷадвали такрори таҳвил бо ``countdown``-и Celery партофта мешавад ва он
+    # дар БРОКЕР зиндагӣ мекунад. Restart-и Redis (ё куштани worker бо
+    # ``acks_late``) чунин паёмро гум мекунад — ва таҳвил абадӣ дар
+    # ``pending`` мемонд, бе ҳеҷ аломати намоён. Ҳолати ҲАҚИҚӢ дар база аст
+    # (``WebhookDelivery.next_attempt_at``) ва ин вазифа маҳз аз он мехонад.
+    # Фосилаи 5 дақиқа аз кӯтоҳтарин қадами backoff (1 дақиқа) бузургтар аст,
+    # бинобар ин sweep дар роҳи муқаррарӣ амалан ҳеҷ чиз намеёбад ва сарбории
+    # иловагӣ намедиҳад — вай МУДОФИАИ ДУЮМ аст, на ҷадвали асосӣ.
+    "webhooks-sweep-retries": {
+        "task": "apps.integrations.tasks_webhook.sweep_webhook_retries",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "webhooks"},
+    },
+    # Журнали таҳвил зуд мерӯяд (ҳазорҳо сатр дар як рӯз барои як ширкати
+    # фаъол). Тозакунӣ як бор дар шаб кофист ва танҳо сатрҳои НИҲОИИ аз
+    # ``WEBHOOK_DELIVERY_RETENTION_DAYS`` кӯҳнатарро мебарад.
+    "webhooks-purge-deliveries": {
+        "task": "apps.integrations.tasks_webhook.purge_webhook_deliveries",
+        "schedule": crontab(minute="25", hour="3"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -526,6 +555,60 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@buildhub.local"
 # 400 мегирад. Барои муҳити воқеӣ он аз env гузошта мешавад ва ҳеҷ гоҳ ба лог
 # ё ба ҷавоби API намеравад.
 BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
+
+# --- Интегратсияҳо: калидҳои API ва webhook-ҳо (Phase 12) --------------------
+# *** ТАМҒАИ МУҲИТ ***
+# Калиди хом сохти ``<тамға><prefix>.<secret>`` дорад. Тамға дар база нигоҳ
+# дошта НАМЕШАВАД ва танҳо барои ОДАМ аст: калиди санҷишӣ бояд дар screenshot
+# ё дар тикети дастгирӣ дар як нигоҳ аз калиди воқеӣ фарқ кунад. Ҳангоми
+# ХОНДАН ҳарду тамға қабул мешаванд (ниг. ``ApiKeyAuthentication``), вагарна
+# нусхабардории базаи production ба stage ҳамаи калидҳоро якбора мешикаст.
+API_KEY_PREFIX_LIVE = env("API_KEY_PREFIX_LIVE", default="bh_live_")
+API_KEY_PREFIX_TEST = env("API_KEY_PREFIX_TEST", default="bh_test_")
+#: Фосилаи навсозии ``last_used_at`` (сония).
+#:
+#: Бе фосила ҳар ``GET``-и танҳо-хониш ба як навиштани база табдил меёфт ва
+#: интегратсияи серкор ҷадвали калидҳоро қулфбандӣ мекард. Дақиқии «кай охирин
+#: бор истифода шуд» то як дақиқа комилан кофист.
+API_KEY_LAST_USED_INTERVAL_SECONDS = env.int("API_KEY_LAST_USED_INTERVAL_SECONDS", default=60)
+
+# *** САРҲАДЕ, КИ КАЛИД ДАР ОН УМУМАН ҚАБУЛ МЕШАВАД ***
+# ``ApiKeyAuthentication`` дар ``DEFAULT_AUTHENTICATION_CLASSES`` меистад, яъне
+# ба ҲАР endpoint-и система мерасад. Бе ин рӯйхат як калиди ``crm.read``
+# метавонист ба ``/api/v1/finance/…`` фиристода шавад ва он ҷо кор мекард:
+# сарҳади дохилӣ ``HasApiKeyScope`` надорад ва танҳо RBAC-и узвиятро месанҷад —
+# яъне тамоми системаи доираҳо як қадам паҳлӯ карда мешуд. Рӯйхат ҳамон
+# дарвозаро дар ЯК ҷои намоён нигоҳ медорад.
+API_KEY_ALLOWED_PATH_PREFIXES = env.list("API_KEY_ALLOWED_PATH_PREFIXES", default=["/api/ext/v1/"])
+
+# *** ЧАРО ПЕШФАРЗИ DEV ОШКОРО «БАД» АСТ ***
+# Сирри webhook-и МИЗОҶ дар база рамзгузорӣ мешавад (мавҷи W0-B). Пешфарзи
+# «кории» дар код рӯзе ба production мерафт, бинобар ин пешфарз тамғаи
+# ``dev-…``-и намоён дорад ва ``config/settings/production.py`` онро ба
+# рӯйхати сирри ҲАТМӢ дохил мекунад — ҳамон намунаи ``TOTP_ENCRYPTION_KEY``.
+WEBHOOK_ENCRYPTION_KEY = env(
+    "WEBHOOK_ENCRYPTION_KEY", default="dev-not-secret-32bytes-fernet-key-00000000000="
+)
+#: Timeout-и як кӯшиши таҳвил (сония). Кӯтоҳ қасдан: endpoint-и сустҷавоби як
+#: мизоҷ набояд worker-и навбати ``webhooks``-ро дақиқаҳо банд кунад.
+WEBHOOK_DELIVERY_TIMEOUT = env.int("WEBHOOK_DELIVERY_TIMEOUT", default=10)
+#: Шумораи умумии кӯшишҳо (аввалин + такрорҳо).
+WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=5)
+
+# *** ПАРЧАМИ ЯГОНАИ «ҲАДАФИ МАҲАЛЛӢ ИҶОЗАТ АСТ» ***
+# Дар муҳити маҳаллӣ разработчик бояд ба ``http://localhost:8000/hook``
+# фиристода тавонад, вагарна интегратсияро умуман санҷида намешавад. Вале ин
+# иҷозат ба ``DEBUG`` ТАНҲО баста нест: ``DEBUG`` рӯзе метавонад дар
+# staging-и ба интернет кушода ``True`` шавад ва он гоҳ тамоми дарвозаи SSRF
+# хомӯшона меафтод. Парчами ОШКОР ин хатарро намоён мекунад;
+# ``config/settings/production.py`` онро МУСТАҲКАМ ``False`` мекунад ва аз
+# муҳит НАМЕГИРАД. Он якбора се чизро мекушояд: схемаи ``http://``, порти
+# дилхоҳ ва суроғаҳои хусусӣ/loopback — ниг. ``apps/integrations/ssrf.py``.
+WEBHOOK_ALLOW_LOCAL = env.bool("WEBHOOK_ALLOW_LOCAL", default=DEBUG)
+#: Чанд рӯз журнали таҳвил нигоҳ дошта мешавад (``purge_webhook_deliveries``).
+#: Танҳо сатрҳои НИҲОӢ ҳазф мешаванд — ``pending``-и кӯҳна метавонад натиҷаи
+#: қатъии дуру дароз бошад ва ҳазфи он рӯйдоди мизоҷро бесадо гум мекард.
+WEBHOOK_DELIVERY_RETENTION_DAYS = env.int("WEBHOOK_DELIVERY_RETENTION_DAYS", default=30)
 
 # --- Object storage (S3 / MinIO) -------------------------------------------
 FILE_STORAGE_BACKEND = env("FILE_STORAGE_BACKEND", default="local")  # local|s3
@@ -579,8 +662,13 @@ TRUSTED_PROXY = env.bool("TRUSTED_PROXY", default=False)
 
 # --- DRF --------------------------------------------------------------------
 REST_FRAMEWORK = {
+    # Тартиб МАЪНОДОР аст: JWT аввал мемонад, зеро амалан ҳамаи дархостҳо аз
+    # мизи корӣ меоянд ва набояд аз санҷиши иловагӣ гузаранд. Ҳар ду синф
+    # калимаи калидии сарлавҳаи ХУДРО мешиносад ва ҳангоми надидани он ``None``
+    # бармегардонад — бинобар ин бархӯрд вуҷуд надорад (Phase 12).
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "apps.authentication.auth_backends.CompanyJWTAuthentication",
+        "apps.authentication.auth_backends.ApiKeyAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.DefaultPageNumberPagination",
@@ -707,6 +795,27 @@ REST_FRAMEWORK = {
         "platform_write": env("THROTTLE_PLATFORM_WRITE", default="30/min"),
         "platform_suspend": env("THROTTLE_PLATFORM_SUSPEND", default="10/min"),
         "platform_impersonate": env("THROTTLE_PLATFORM_IMPERSONATE", default="5/min"),
+        # --- Интегратсияҳо ва API-и берунӣ (Phase 12) ---
+        # *** ЧАРО ҲАДДИ ХОНИШ АЗ ``crm_read``-и ДОХИЛӢ ФАРОХТАР АСТ ***
+        # Фиристанда ОДАМ нест. Интегратсияи муқаррарӣ маълумотро саҳифа-саҳифа
+        # мекашад ва ҳадди «одамӣ» маҳз ҳамон синхронизатсияи қонуниро мебаст.
+        # Ҳимояи АСОСИИ ин сарҳад ин ҷо НЕСТ: он ҳадди ФУРӮХТАШУДАи
+        # ``api_requests_month``-и план аст (429 бо ``api_rate_limit_exceeded``,
+        # ниг. ``apps/integrations/permissions_api.py``). Ин scope сатили
+        # ЛАҲЗАВӢ аст ва танҳо таркиши якбораро мулоим мекунад. Калиди сатил
+        # худи КАЛИД аст, на ширкат — як интегратсияи нодуруст набояд
+        # боқимондаро хомӯш кунад.
+        "api_ext_read": env("THROTTLE_API_EXT_READ", default="600/min"),
+        # Навиштан панҷ баробар тангтар: ҳар дархост ҳолати доменро иваз мекунад.
+        "api_ext_write": env("THROTTLE_API_EXT_WRITE", default="120/min"),
+        # Идораи худи калидҳо — САХТТАРИН ҳадди сарҳади ДОХИЛӢ. Ҳар дархости
+        # муваффақ як эътимодномаи НАВи доимӣ месозад; 20 дар як дақиқа барои
+        # ҳар кори воқеии одам кофист ва скрипти автоматиро фавран нишон медиҳад.
+        "api_key_manage": env("THROTTLE_API_KEY_MANAGE", default="20/min"),
+        # Идораи webhook-ҳо (мавҷи W0-B). Аз калид фарохтар: озмоиши endpoint ва
+        # такрори таҳвил амалҳои муқаррарии ислоҳи хатоянд, вале ҳар кадом
+        # дархости БЕРУНӢ месозад — бинобар ин ҳад ҳатмист.
+        "webhook_manage": env("THROTTLE_WEBHOOK_MANAGE", default="30/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
@@ -915,6 +1024,40 @@ SPECTACULAR_SETTINGS = {
     # майдон — аз ин рӯ ``to_status``/``statuses`` худ ба худ ҳамон номро
     # мегиранд, ки ``status``-и модели мувофиқ гирифтааст.
     "ENUM_NAME_OVERRIDES": {
+        # --- Phase 12: интегратсияҳо ва API ----------------------------------
+        # ``status`` дар система аллакай даҳҳо set дорад. Set-и нави ҳолати
+        # калиди API бе ин сатр номи hash-дори ``StatusEcbEnum`` мегирифт —
+        # яъне номи компоненти ОММАВӢ ба тартиби бор шудани модулҳо баста
+        # мешуд ва ҳар мавҷи нав онро ҷойиваз мекард (дарси ``RoleEnum``).
+        "ApiKeyStatusEnum": "apps.integrations.models_api_key.ApiKeyStatus",
+        # §W1-B ду set-и НАВИ ``status`` меорад ва ҳарду бо ҳамон ном
+        # (``ApiKeyStatusEnum``-и боло ва даҳҳо ``status``-и дигар) бархӯрд
+        # мекунанд. Префиксҳо ошкоранд, зеро ду ҳолат маънои тамоман гуногун
+        # доранд: ҳолати КАНАЛ (``active``/``paused``/``disabled_by_failures``)
+        # ва ҳолати як ТАҲВИЛ (``pending``…``dropped``).
+        "WebhookEndpointStatusEnum": "apps.integrations.models_webhook.WebhookEndpointStatus",
+        "WebhookDeliveryStatusEnum": "apps.integrations.models_webhook.WebhookDeliveryStatus",
+        # *** ШАШ МАҶМӮИ ДОМЕН, КИ САРҲАДИ БЕРУНӢ ОШКОР КАРД ***
+        #
+        # Ин шаш set аз рӯзи аввал дар система буданд, вале то Phase 12 танҳо
+        # дар ЯК компонент пайдо мешуданд ва spectacular номи тозаро худаш
+        # мебаровард. `/api/ext/v1/` ҳамон майдонро дар компоненти ДУЮМ
+        # (`Ext…`) такрор кард — ва бархӯрди номи `status` ба ҳадде расид, ки
+        # ҳалли худкор ба хэш гузашт (`Status829Enum`, `StatusFadEnum`…).
+        #
+        # Хатар на дар зиштии ном аст, балки дар УСТУВОРИИ он: хэш аз тартиби
+        # бор шудани модулҳо ҳисоб мешавад, яъне ҳар мавҷи нав метавонист номи
+        # компоненти ОММАВИРО хомӯшона иваз кунад ва мизоҷони аз схема
+        # тавлидшуда мешикастанд (ҳамон дарси `RoleEnum`).
+        #
+        # Пин кардани ҲАР ДУ тараф лозим нест: калид ба ХУДИ маҷмӯи choice
+        # мебандад, бинобар ин компоненти дохилӣ ва `Ext…` як номро мегиранд.
+        "PurchaseOrderStatusEnum": "apps.procurement.models_orders.PurchaseOrder.Status",
+        "SupplierStatusEnum": "apps.procurement.models_suppliers.Supplier.Status",
+        "StockMovementTypeEnum": "apps.warehouse.models_stock.StockMovement.MovementType",
+        "VendorInvoiceStatusEnum": "apps.finance.models_invoice.VendorInvoice.Status",
+        "WorkerStatusEnum": "apps.workforce.models_worker.WorkerProfile.Status",
+        "AttendanceStatusEnum": "apps.workforce.models_attendance.AttendanceStatus",
         # --- Phase 11.8–11.9: биллинги ПЛАТФОРМА ------------------------------
         # ``status`` дар система аллакай даҳҳо set дорад. Ду set-и нави ин мавҷ
         # (ҳолати ҳисобномаи ПЛАТФОРМА ва ҳолати пардохти ПЛАТФОРМА) бе ин ду
