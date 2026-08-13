@@ -22,6 +22,7 @@ import { formatDateTime } from "@buildhub/i18n";
 import { usePlatformAuth } from "../../auth";
 import { formatBytes } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
+import { BillingSummarySection } from "../../features/BillingSummarySection";
 import { useLocale } from "../../locale";
 
 export default function DashboardPage() {
@@ -150,6 +151,14 @@ export default function DashboardPage() {
           <span className="muted">{t("platform.dashboard.revenue.arrHint")}</span>
         </div>
       </div>
+
+      {/*
+        Бахши «Биллинг» дархости ХУДРО дорад (`billing/summary/`) ва
+        `platform.billing_manage` мехоҳад — нақши `support` онро надорад.
+        Компонент дар он ҳолат `null` бармегардонад ва саҳифаи асосии
+        оператори дастгирӣ бетағйир мемонад (ниг. docstring-и компонент).
+      */}
+      <BillingSummarySection />
 
       <h2>{t("platform.dashboard.usage.title")}</h2>
       <div className="cards">

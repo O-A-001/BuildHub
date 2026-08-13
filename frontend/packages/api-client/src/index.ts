@@ -272,12 +272,11 @@ export class ApiClient {
    * ин ҷо бошад сарҳади СОҲИБИ ПЛАТФОРМА аз болои ҳамаи tenant-ҳо. Он ҳеҷ
    * гоҳ `X-Company-ID` намефиристад ва мафҳуми ширкати ҷорӣ надорад.
    *
-   * *** ЧАРО СЕАМИ ОН КӮТОҲТАРИН АСТ ***
-   * Дар ин домен `patch`, `put` ва `withVersion` умуман нестанд: ҳашт роҳи
-   * `apps/platform_admin/urls.py` танҳо `GET`/`POST`/`DELETE` доранд ва ҳеҷ
-   * модели домен `row_version` надорад. Набудани ин калид маънои онро дорад,
-   * ки constructor wiring-и `createPlatformApi`-ро гум кардааст ва ҳар
-   * саҳифаи `apps/super-admin` хомӯшона `undefined.dashboard.get()` мехонд.
+   * *** ЧАРО СЕАМИ ОН ҲАНӮЗ ҲАМ КӮТОҲТАРИН АСТ ***
+   * Дар ин домен `put` ва `withVersion` умуман нестанд: ҳеҷ view-и
+   * `apps/platform_admin/urls.py` метод-и `PUT` надорад ва ҳеҷ модели домен
+   * `row_version` надорад. `patch` бошад ЯК истеъмолкунанда дорад —
+   * `PATCH /platform/plans/{id}/` аз мавҷи каталоги планҳо.
    */
   readonly platform: PlatformApi;
 
@@ -388,6 +387,9 @@ export class ApiClient {
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
       post: (p, b) => this.post(p, b),
+      // ЯГОНА истеъмолкунанда `PATCH /platform/plans/{id}/` мебошад —
+      // дигар ҳеҷ view-и `apps/platform_admin` навсозии қисман надорад.
+      patch: (p, b) => this.patch(p, b),
       // `DELETE /platform/members/{id}/` сабабро аз БАДАН мехонад
       // (`request.data.get("reason", …)`) — бе аргументи дуюм ҳар бекоркунӣ
       // сатри таърихи «revoked»-и бемаъно мегирифт.

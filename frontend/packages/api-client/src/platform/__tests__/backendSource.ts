@@ -46,6 +46,18 @@ export {
 export const PLATFORM_APP = join(REPO_ROOT, "backend", "apps", "platform_admin");
 export const COMMON_API = join(REPO_ROOT, "backend", "apps", "common", "api");
 
+/**
+ * `apps/subscriptions` — манбаи МОДЕЛҲОи биллинг.
+ *
+ * Консоли платформа модели худро надорад: `Plan`, `Subscription`,
+ * `BillingInvoice` ва `BillingPayment` дар домени обуна зиндагӣ мекунанд ва
+ * `platform_admin` танҳо ба онҳо нигоҳ мекунад. Аз ин рӯ enum-ҳои
+ * `InvoiceStatus`/`PaymentStatus`/`BillingPeriod` маҳз аз он ҷо хонда
+ * мешаванд — нусхаи дуюми онҳо дар `platform_admin` вуҷуд НАДОРАД ва набояд
+ * пайдо шавад.
+ */
+export const SUBSCRIPTIONS_APP = join(REPO_ROOT, "backend", "apps", "subscriptions");
+
 export const TYPES_SRC = join(REPO_ROOT, "frontend", "packages", "types", "src", "platform");
 export const CLIENT_SRC = join(
   REPO_ROOT,
@@ -62,6 +74,10 @@ export function platformFile(name: string): string {
 
 export function commonApiFile(name: string): string {
   return readSource(join(COMMON_API, name));
+}
+
+export function subscriptionsFile(name: string): string {
+  return readSource(join(SUBSCRIPTIONS_APP, name));
 }
 
 export function typesFile(name: string): string {
@@ -93,6 +109,25 @@ export function withoutPythonComments(source: string): string {
     .split("\n")
     .filter((line) => !line.trimStart().startsWith("#"))
     .join("\n");
+}
+
+/**
+ * `= _money_field(…)` -> `= serializers.DecimalField(…)`.
+ *
+ * *** ЧАРО ИН ТОЗАКУНӢ ЛОЗИМ АСТ ***
+ * `serializers_platform_billing.py` ҳамаи майдонҳои пулиро тавассути ёвари
+ * `_money_field()` эълон мекунад — маҳз барои он ки қарордоди
+ * `apps/common/utils/money.py` (`Decimal(16, 2)`, ҳеҷ ҷо `FloatField`) дар як
+ * ҷо нигоҳ дошта шавад. Вале `serializerFields` танҳо `serializers.…` ё
+ * `КалонҲарф(` -ро мешиносад ва ёвари бо `_` сарнашударо намебинад: бе ин
+ * тозакунӣ ҲАМАИ ШАШ майдони пулии ҳисобнома хомӯшона аз рӯйхат меафтоданд ва
+ * тест «баробарӣ»-и дурӯғ нишон медод.
+ *
+ * Ивазкунӣ МАТНӢ аст ва танҳо ба тест дахл дорад — манбаи Python даст
+ * намехӯрад.
+ */
+export function withMoneyFieldsExpanded(source: string): string {
+  return source.replace(/=\s*_money_field\(/g, "= serializers.DecimalField(");
 }
 
 /**

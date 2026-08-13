@@ -67,3 +67,28 @@ export function shortId(value: string | null | undefined): string {
   if (!value) return "—";
   return value.length <= 8 ? value : `${value.slice(0, 8)}…`;
 }
+
+/**
+ * `external_id`-и provider -> «…a1b2c3».
+ *
+ * *** ЧАРО МАСК, НА ЧОПИ ПУРРА ***
+ * `external_id` идентификатори дафтари provider аст ва барои таҳқиқи replay
+ * лозим мешавад — вале ҷадвали пардохтҳо дар экрани муштараки утоқи дастгирӣ
+ * кушода мемонад ва зуд-зуд ба скриншот меафтад. Аломатҳои охир барои
+ * муқоиса бо дафтар кофианд, вале рақами пурраи амалиёти муштариро паҳн
+ * намекунанд.
+ *
+ * *** ЧАРО МАҲЗ ОХИР, НА АВВАЛ ***
+ * Аввали идентификатори provider одатан префикси СОБИТ аст (`pay_`, `ch_`)
+ * ва ҳеҷ чизро ҷудо намекунад; фарқи воқеӣ дар дум аст.
+ *
+ * `visible` пешфарз 6 — ҳамон қадаре, ки барои ҷустуҷӯ дар дафтар кофист.
+ */
+export function maskTail(value: string | null | undefined, visible = 6): string {
+  if (value === null || value === undefined || value.trim() === "") return "—";
+  const trimmed = value.trim();
+  // Қимати кӯтоҳ маскро бемаъно мекунад: «…abc» аз «abc» ҳеҷ чизро пинҳон
+  // намекунад, вале хонданро душвор мекунад.
+  if (trimmed.length <= visible) return trimmed;
+  return `…${trimmed.slice(-visible)}`;
+}

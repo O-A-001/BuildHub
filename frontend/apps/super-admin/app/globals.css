@@ -342,3 +342,179 @@ dl.kv dd {
   margin: 0;
   word-break: break-word;
 }
+
+/* =============================================================================
+   Мавҷи биллинги платформа: диалог, нишона, навори истифода ва РЕҶАИ МОБИЛӢ
+   ============================================================================= */
+
+/*
+  Диалоги тасдиқ (архиви план).
+
+  Он ҳамчун блоки оддии ҷараён меистад, на `position: fixed`: ҳамон қарори
+  диалогҳои мавҷудаи консол. Overlay-и модалӣ дар jsdom фокусро мебурд ва
+  тестҳои компонентӣ ба ҳилаҳои иловагӣ ниёз пайдо мекарданд, дар ҳоле ки
+  `role="dialog"` + `aria-modal` ба скринридер ҳамон маъноро медиҳанд.
+*/
+.dialog {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+}
+
+/*
+  Огоҳии «ин план обунаи фаъол дорад».
+
+  Аз `.error` ҶУДОСТ: он хато НЕСТ, балки маълумоти қарорсоз аст. Як синф
+  барои ҳарду маънои онро медошт, ки оператор огоҳиро ҳамчун носозӣ мехонад
+  ва амалро бекор мекунад.
+*/
+.warning {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Нишонаи матнӣ (масалан «Сабти дастӣ») — ранг ҳомили ЯГОНАИ маъно нест. */
+.badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--warn-border);
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.reorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.checkbox-grid,
+.limit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+/* --- навори истифода ------------------------------------------------------ */
+
+.usage-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.usage-label {
+  /*
+    Матни метрика дар ҳолати мизи корӣ такрори сарлавҳаи сутун аст, вале дар
+    реҷаи КОРТӢ ягона нишондиҳандаи он мешавад. Он ҳамеша дар DOM мемонад
+    (скринридер онро аз `aria-label`-и навор низ мегирад).
+  */
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.usage-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.usage-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.usage-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/*
+  «Аз ҳад гузашт» ранги ҷудо мегирад — ВАЛЕ он танҳо такрори матнест, ки
+  дар паҳлӯяш меистад (`platform.usage.overLimit`). Ранг ҳеҷ гоҳ ягона
+  ҳомили маъно нест (§9).
+*/
+.usage-bar.over {
+  border-color: var(--danger);
+}
+
+.usage-bar.over .usage-bar-fill {
+  background: var(--danger);
+}
+
+/* =============================================================================
+   Реҷаи МОБИЛӢ — ҷадвал ба кортҳо табдил меёбад
+   =============================================================================
+
+   `overflow-x: auto`-и `.table-wrap` саҳифаро аз лағжиши уфуқӣ ҳимоя мекунад,
+   вале дар экрани 360px ҷадвали 12-сутуна ба «тирезаи хурди лағжанда» табдил
+   меёфт ва оператор ҳар сатрро се маротиба мекашид.
+
+   Ҳар `td`-и ҷадвалҳои ин мавҷ `data-label` дорад ва дар экрани танг он
+   тавассути `::before` чоп мешавад — сарлавҳаи сутун бо худи қимат ҳамроҳ
+   мемонад. Сатрҳои `td`-и БЕ `data-label` (ҷадвалҳои кӯҳнаи консол) ҳамон
+   рафтори лағжишро нигоҳ медоранд.
+*/
+@media (max-width: 720px) {
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .table-wrap table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(110px, 40%) 1fr;
+    gap: 8px;
+    border-bottom: none;
+  }
+
+  .table-wrap table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  /* Сарлавҳаи ҷадвал дар реҷаи кортӣ такрори бефоида мешавад. */
+  .table-wrap table:has(td[data-label]) thead {
+    display: none;
+  }
+
+  .table-wrap table:has(td[data-label]) tr {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    margin-bottom: 10px;
+  }
+}

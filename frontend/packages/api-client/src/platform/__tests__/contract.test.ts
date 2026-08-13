@@ -33,9 +33,11 @@ import {
   pythonTuple,
   readSource,
   serializerFields,
+  subscriptionsFile,
   textChoices,
   tsConstArray,
   typesFile,
+  withMoneyFieldsExpanded,
   withoutPythonComments,
 } from "./backendSource";
 import { join } from "node:path";
@@ -58,6 +60,26 @@ const COOKIES = platformFile("cookies_platform.py");
 const SERVICES_COMPANIES = platformFile("services_companies.py");
 const SERVICES_DASHBOARD = platformFile("services_dashboard.py");
 
+// --- каталоги планҳо (11.18) ва биллинги платформа (11.19) ------------------
+const SERIALIZERS_PLANS = withoutPythonComments(platformFile("serializers_plans.py"));
+/**
+ * Майдонҳои пулӣ ПЕШ аз таҳлил «кушода» мешаванд (`_money_field()` ->
+ * `serializers.DecimalField(`) — ниг. `withMoneyFieldsExpanded`. Бе ин
+ * ҳамаи шаш майдони пулии ҳисобнома хомӯшона гум мешуданд.
+ */
+const SERIALIZERS_BILLING = withMoneyFieldsExpanded(
+  withoutPythonComments(platformFile("serializers_platform_billing.py"))
+);
+const VIEWS_PLANS = platformFile("views_plans.py");
+const VIEWS_BILLING = platformFile("views_platform_billing.py");
+const SERVICES_PLANS = platformFile("services_plans.py");
+const SERVICES_BILLING = platformFile("services_platform_billing.py");
+
+/** Моделҳои домени обуна — enum-ҳои биллинг маҳз он ҷо зиндагӣ мекунанд. */
+const SUBSCRIPTION_MODELS = subscriptionsFile("models.py");
+const BILLING_MODELS = subscriptionsFile("models_billing.py");
+const BILLING_PROVIDERS = subscriptionsFile("billing_providers.py");
+
 const API_ERRORS = commonApiFile("errors.py");
 const EXCEPTIONS = readSource(join(REPO_ROOT, "backend", "apps", "common", "exceptions.py"));
 
@@ -69,6 +91,15 @@ const TYPE_FILES = [
   "audit.ts",
   "support.ts",
   "session.ts",
+  "plan.ts",
+  "subscription.ts",
+  "invoice.ts",
+  "payment.ts",
+  "billingSummary.ts",
+  // `usage.ts` ҚАСДАН НЕСТ: он типи ҲОСИЛШУДА дорад ва ҳеҷ serializer-и
+  // Python надорад — `GET /platform/usage/` дар backend вуҷуд надорад
+  // (ниг. docstring-и худи файл). Дохил кардани он ба ин рӯйхат маънои
+  // ҷустуҷӯи манбаи мавҷуднабударо медошт.
 ] as const;
 /**
  * `User` дар файли МУШТАРАКИ `types/src/index.ts` мезияд (аз Phase 1) ва
@@ -87,6 +118,8 @@ const CLIENT_FILES = [
   "members.ts",
   "audit.ts",
   "supportSessions.ts",
+  "plans.ts",
+  "billing.ts",
   "index.ts",
 ] as const;
 const ALL_CLIENT = CLIENT_FILES.map((name) => clientFile(name)).join("\n");
@@ -98,9 +131,14 @@ const ALL_CLIENT = CLIENT_FILES.map((name) => clientFile(name)).join("\n");
  * ин филтр бемаъно буданд: маҳз ШАРҲҲО тавзеҳ медиҳанд, ки чаро он калима ин
  * ҷо нест — ва бо ҳамин худашон тестро сурх мекарданд.
  */
-const CLIENT_CODE = ALL_CLIENT.split("\n")
-  .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"))
-  .join("\n");
+function codeOnly(source: string): string {
+  return source
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"))
+    .join("\n");
+}
+
+const CLIENT_CODE = codeOnly(ALL_CLIENT);
 
 /**
  * Роҳҳо ТАНҲО аз блоки `urlpatterns`.
@@ -238,8 +276,9 @@ describe("platform roles and permissions", () => {
  * дар backend ЭЪЛОН шуда бошад. Роҳи бегона 404-и хомӯшона мегирифт ва
  * саҳифа «маълумот нест» менамуд.
  *
- * Роҳҳои backend, ки консол ҳанӯз намепӯшонад, дар ҳисоботи мавҷ ҳамчун
- * қарзи ОШКОР сабт шудаанд (планҳо, ҳисобномаҳо, пардохтҳо, analytics).
+ * Роҳи ягонаи backend, ки консол ҳанӯз намепӯшонад, `analytics/` мебошад —
+ * он дар ҳисоботи мавҷ ҳамчун қарзи ОШКОР сабт шудааст. Планҳо, обунаҳо,
+ * ҳисобномаҳо ва пардохтҳо аз ин мавҷ пӯшонида шуданд.
  *
  * Сегментҳои `<uuid:…>` АЙНАН нигоҳ дошта мешаванд: маҳз навъи `uuid` ҳимояи
  * дуюми тартиб аст (`companies/summary/`-и эҳтимолии оянда ҳамчун ID хонда
@@ -261,6 +300,18 @@ const BACKEND_PATHS = [
   "companies/<uuid:company_id>/",
   "companies/<uuid:company_id>/suspend/",
   "companies/<uuid:company_id>/reactivate/",
+  // --- каталоги планҳо (11.18) ---
+  // `plans/reorder/` ҲАТМАН пеш аз `plans/<uuid:plan_id>/` меистад, вагарна
+  // сатри `reorder` ҳамчун ID хонда мешуд.
+  "plans/reorder/",
+  "plans/",
+  "plans/<uuid:plan_id>/archive/",
+  "plans/<uuid:plan_id>/",
+  // --- биллинги платформа (11.19), ҲАМА ТАНҲО ХОНИШ ---
+  "billing/summary/",
+  "subscriptions/",
+  "invoices/",
+  "payments/",
 ];
 
 describe("platform url contract", () => {
@@ -323,19 +374,85 @@ describe("platform url contract", () => {
       .filter((path) => !path.startsWith("auth/") && path !== "me/")
       .map((path) => path.split("/").filter(Boolean).pop() ?? "")
       .filter((segment) => !segment.startsWith("<"))
-      .filter((segment) => !["dashboard", "members", "audit", "support-sessions", "companies"].includes(segment));
+      .filter(
+        (segment) =>
+          ![
+            "dashboard",
+            "members",
+            "audit",
+            "support-sessions",
+            "companies",
+            // Захираҳои мавҷи биллинг: ин сегментҳо РЕША-и захираанд, на
+            // амали `POST` (`plans/` ҳам `GET`, ҳам `POST` дорад; се роҳи
+            // дигар танҳо `GET`). Танҳо `archive` ва `reorder` амали
+            // ҳақиқианд ва маҳз онҳо дар `PLATFORM_ACTIONS` мемонанд.
+            "plans",
+            "subscriptions",
+            "invoices",
+            "payments",
+            "summary",
+          ].includes(segment)
+      );
     expect(new Set(fromPaths)).toEqual(new Set(tsConstArray(ALL_CLIENT, "PLATFORM_ACTIONS")));
   });
 
-  it("uses no PATCH/PUT anywhere — the seam declares none", () => {
-    // Ҳеҷ модели домен `row_version` надорад ва ҳеҷ view метод-и навсозии
-    // қисман надорад; сеам бояд ҳамон қадар танг бошад.
-    expect(CLIENT_CODE).not.toMatch(/\bpatch</);
+  it("uses PATCH for exactly one resource — the plan catalogue", () => {
+    // *** ЧАРО ИН ТЕСТ АЗ «ҲЕҶ PATCH НЕСТ» БА «ЯК PATCH ҲАСТ» ИВАЗ ШУД ***
+    // То мавҷи 11.18 ҳеҷ view-и апп навсозии қисман надошт ва сеам ошкоро
+    // `patch`-ро эълон намекард. `PlatformPlanDetailView.patch` ЯГОНА
+    // истиснои ҳозира аст. Гейт ҳоло ду тарафро мебандад: `patch` бояд
+    // БОШАД (вагарна муҳаррири план кор намекунад) ва он бояд ТАНҲО дар
+    // `plans.ts` истифода шавад — ҳар файли дигари домен бо `patch` маънои
+    // роҳи бе пуштибонии backend дорад.
+    expect(CLIENT_CODE).toMatch(/\bpatch</);
+    expect(VIEWS_PLANS).toMatch(/\n {4}def patch\(/);
+
+    const patchFiles = CLIENT_FILES.filter((name) =>
+      /\bhttp\.patch</.test(codeOnly(clientFile(name)))
+    );
+    expect(patchFiles).toEqual(["plans.ts"]);
+  });
+
+  it("uses no PUT and no optimistic version anywhere", () => {
+    // Ҳеҷ модели домен `row_version` надорад (`Plan` низ аз
+    // `UUIDModel + TimeStampedModel` мерос мегирад, на аз `VersionedModel`),
+    // бинобар ин `expected_version` дар ҳеҷ бадан лозим нест.
     expect(CLIENT_CODE).not.toMatch(/\bput</);
     expect(CLIENT_CODE).not.toContain("expected_version");
     expect(CLIENT_CODE).not.toContain("withVersion");
     expect(VIEWS).not.toMatch(/\n {4}def (patch|put)\(/);
     expect(VIEWS_SUPPORT).not.toMatch(/\n {4}def (patch|put)\(/);
+    expect(VIEWS_PLANS).not.toMatch(/\n {4}def put\(/);
+    expect(VIEWS_BILLING).not.toMatch(/\n {4}def (patch|put|post|delete)\(/);
+  });
+
+  it("declares no DELETE for plans — archive is the only removal path", () => {
+    // Се қулф дар се қабат: (1) `urls.py` барои план ҳеҷ роҳи `DELETE`
+    // надорад; (2) `views_plans.py` метод-и `delete` надорад — 405 меояд,
+    // на 404; (3) `Plan.delete()`-и модел `ValidationError` мепартояд.
+    // Мизоҷ бояд ҳамон қадар қатъӣ бошад: як методи `remove` дар
+    // `plans.ts` ба саҳифа ваъдаи тугмаи ҳатман афтанда медод.
+    expect(VIEWS_PLANS).not.toMatch(/\n {4}def delete\(/);
+    expect(codeOnly(clientFile("plans.ts"))).not.toMatch(/http\.del\(/);
+    expect(SUBSCRIPTION_MODELS).toMatch(/def delete\(self, \*args, \*\*kwargs\)/);
+    expect(declaredPaths(URLPATTERNS_BLOCK)).toContain("plans/<uuid:plan_id>/archive/");
+  });
+
+  it("exposes no billing mutation — the platform boundary is read-only", () => {
+    // *** ҚАРОРИ ГИРОНИ ИН МАВҶ ***
+    // `change-plan`, `cancel`, `reactivate`, `mark-paid` ва `void` дар
+    // сарҳади ПЛАТФОРМА УМУМАН вуҷуд надоранд — онҳо танҳо дар сарҳади
+    // TENANT-ӣ (`apps/subscriptions/urls.py`) ҳастанд, зеро ҳар кадоми онҳо
+    // ба инвариантҳои молиявии `services_billing` такя мекунад ва
+    // `request.company` мехоҳад. Аз ин рӯ `billing.ts` ТАНҲО `getList`/`get`
+    // дорад ва саҳифаҳо ба ҷои тугма истиноди «Кушодани ширкат» медиҳанд.
+    const billing = codeOnly(clientFile("billing.ts"));
+    expect(billing).not.toMatch(/http\.(post|patch|del|put)\(/);
+    for (const forbidden of ["change-plan", "cancel/", "reactivate/", "mark-paid", "void/"]) {
+      expect(billing).not.toContain(forbidden);
+    }
+    // Дарвозаи сервер низ ҳамонро мегӯяд.
+    expect(VIEWS_BILLING).toContain("ReadOnlyPlatformPermission");
   });
 });
 
@@ -499,6 +616,160 @@ const AUTH_CASES: readonly [string, string, string[]][] = [
   ["PlatformRefreshResponseSerializer", "PlatformRefreshResult", ["access", "csrf_token"]],
 ];
 
+/**
+ * Каталоги планҳо — манбаи ҷудо (`serializers_plans.py`).
+ *
+ * ДУ синфи навиштан ҳамон фарқи backend-ро такрор мекунанд:
+ * `PlatformPlanCreateSerializer` майдонҳои БАДАН-ро эълон мекунад, вале
+ * `PlatformPlanSerializer` (хониш) шаш майдони иловагӣ дорад, ки дар бадан
+ * маъно надоранд (`id`, `archived_at`, `is_archived`, `active_subscriptions`,
+ * `created_at`, `updated_at`). Мизоҷ низ ду тип дорад.
+ */
+const PLAN_CASES: readonly [string, string, string[]][] = [
+  [
+    "PlatformPlanSerializer",
+    "PlatformPlan",
+    [
+      "id",
+      "code",
+      "name",
+      "description",
+      "billing_period",
+      "monthly_price",
+      "annual_price",
+      "currency",
+      "trial_days",
+      "is_public",
+      "is_active",
+      "sort_order",
+      "entitlements",
+      "limits",
+      "archived_at",
+      "is_archived",
+      "active_subscriptions",
+      "created_at",
+      "updated_at",
+    ],
+  ],
+  [
+    "PlatformPlanCreateSerializer",
+    "PlatformPlanWriteBody",
+    [
+      "code",
+      "name",
+      "description",
+      "billing_period",
+      "monthly_price",
+      "annual_price",
+      "currency",
+      "trial_days",
+      "is_public",
+      "is_active",
+      "sort_order",
+      "entitlements",
+      "limits",
+    ],
+  ],
+  ["PlatformPlanArchiveSerializer", "PlatformPlanArchiveBody", ["reason"]],
+  ["PlatformPlanReorderItemSerializer", "PlatformPlanReorderItem", ["id", "sort_order"]],
+  ["PlatformPlanReorderSerializer", "PlatformPlanReorderBody", ["items"]],
+];
+
+/** Биллинги платформа — манбаи ҷудо (`serializers_platform_billing.py`). */
+const BILLING_CASES: readonly [string, string, string[]][] = [
+  [
+    "PlatformSubscriptionRowSerializer",
+    "PlatformSubscriptionRow",
+    [
+      "id",
+      "company_id",
+      "company_name",
+      "company_slug",
+      "plan_code",
+      "plan_name",
+      "billing_period",
+      "status",
+      "is_trial",
+      "trial_ends_at",
+      "current_period_end",
+      "cancel_at_period_end",
+      "grace_until",
+      "mrr",
+      "created_at",
+    ],
+  ],
+  [
+    "PlatformInvoiceRowSerializer",
+    "PlatformInvoiceRow",
+    [
+      "id",
+      "number",
+      "company_id",
+      "company_name",
+      "plan_code",
+      "period_start",
+      "period_end",
+      "subtotal",
+      "discount",
+      "tax",
+      "total",
+      "amount_paid",
+      "amount_due",
+      "currency",
+      "status",
+      "issued_at",
+      "due_date",
+      "paid_at",
+      "created_at",
+    ],
+  ],
+  [
+    "PlatformPaymentRowSerializer",
+    "PlatformPaymentRow",
+    [
+      "id",
+      "company_id",
+      "company_name",
+      "invoice_id",
+      "invoice_number",
+      "provider",
+      "external_id",
+      "amount",
+      "currency",
+      "status",
+      "received_at",
+      "reference",
+      "failure_reason",
+      "created_at",
+    ],
+  ],
+  ["PlatformMoneyBucketSerializer", "PlatformMoneyBucket", ["count", "amount"]],
+  [
+    "PlatformPlanDistributionSerializer",
+    "PlatformPlanDistributionRow",
+    ["plan_code", "plan_name", "count", "mrr"],
+  ],
+  [
+    "PlatformBillingSummarySerializer",
+    "PlatformBillingSummary",
+    [
+      "mrr",
+      "arr",
+      "currency",
+      "active_subscriptions",
+      "trials_ending",
+      "trials_ending_window_days",
+      "overdue_invoices",
+      "paid_this_month",
+      "churn_count",
+      "plan_distribution",
+      "period_start",
+      "period_end",
+      "generated_at",
+    ],
+  ],
+];
+
 describe("platform serializer contract", () => {
   it.each(CASES)("%s == %s", (serializer, tsName, fields) => {
     expect(serializerFields(SERIALIZERS, serializer).sort()).toEqual([...fields].sort());
@@ -508,6 +779,48 @@ describe("platform serializer contract", () => {
   it.each(AUTH_CASES)("%s == %s", (serializer, tsName, fields) => {
     expect(serializerFields(AUTH_SERIALIZERS, serializer).sort()).toEqual([...fields].sort());
     expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it.each(PLAN_CASES)("%s == %s", (serializer, tsName, fields) => {
+    expect(serializerFields(SERIALIZERS_PLANS, serializer).sort()).toEqual([...fields].sort());
+    expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it.each(BILLING_CASES)("%s == %s", (serializer, tsName, fields) => {
+    expect(serializerFields(SERIALIZERS_BILLING, serializer).sort()).toEqual([...fields].sort());
+    expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it("keeps `PlatformPlanUpdateSerializer` a loosened copy of the create body", () => {
+    // Бадани `PATCH` ҳамон майдонҳоро дорад, вале ҳеҷ кадомашон ҳатмӣ нест
+    // (мерос + `required=False`). Мизоҷ як типи `PlatformPlanWriteBody` бо
+    // ҳама майдони ихтиёрӣ дорад ва ҳарду ҳолатро мепӯшонад — ду типи қариб
+    // якхела намесозад.
+    expect(serializerFields(SERIALIZERS_PLANS, "PlatformPlanUpdateSerializer").sort()).toEqual(
+      serializerFields(SERIALIZERS_PLANS, "PlatformPlanCreateSerializer").sort()
+    );
+    expect(SERIALIZERS_PLANS).toMatch(
+      /class PlatformPlanUpdateSerializer\(PlatformPlanCreateSerializer\)/
+    );
+  });
+
+  it("keeps `code` immutable after creation — the client strips it on PATCH", () => {
+    // `Subscription.plan_code` ва `BillingInvoice.plan_code` нусхаи МУНҶАМИДи
+    // ҳамин сатранд: ивази код ҳисобномаи кӯҳнаро ба коде мебаст, ки дигар
+    // вуҷуд надорад. Backend 400 (`immutable`) медиҳад ва мизоҷ умуман
+    // намефиристад — ду қулф, на як.
+    expect(SERVICES_PLANS).toContain('"code": "immutable"');
+    expect(codeOnly(clientFile("plans.ts"))).toContain("withoutCode(body)");
+  });
+
+  it("keeps every platform money field a string — no `number` reaches the page", () => {
+    // Ҳамаи майдонҳои пулии биллинг тавассути `_money_field()` эълон
+    // мешаванд ва он ҳамеша `DecimalField(16, 2)` месозад.
+    expect(SERIALIZERS_BILLING).toMatch(/serializers\.DecimalField\(max_digits=16/);
+    expect(typesFile("invoice.ts")).not.toMatch(/(total|subtotal|amount_due): number/);
+    expect(typesFile("subscription.ts")).not.toMatch(/mrr: number/);
+    expect(typesFile("plan.ts")).not.toMatch(/(monthly_price|annual_price): number/);
+    expect(typesFile("billingSummary.ts")).not.toMatch(/(mrr|arr|amount): number/);
   });
 
   it("never leaks `refresh` into the login response body", () => {
@@ -575,6 +888,67 @@ describe("platform enums", () => {
       "units",
       "storage_bytes",
     ]);
+  });
+
+  it("mirrors `BillingPeriod` of apps/subscriptions", () => {
+    // Давра дар МОДЕЛИ обуна зиндагӣ мекунад, на дар `platform_admin`:
+    // консол каталоги ҳамон планҳоро идора мекунад, ки муштарӣ мехарад.
+    expect(textChoices(SUBSCRIPTION_MODELS, "BillingPeriod")).toEqual(["monthly", "annual"]);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_BILLING_PERIODS")).toEqual(["monthly", "annual"]);
+  });
+
+  it("mirrors `InvoiceStatus` in order", () => {
+    // `open` ва `past_due` ҶУДОанд (аввалӣ ҳанӯз дар мӯҳлат аст), `void` ва
+    // `refunded` низ (аввалӣ «ҳуҷҷат хато буд», дуюмӣ «пул баргардонида
+    // шуд»). Омехтани онҳо ҳисоботи қарзро бемаъно мекард.
+    const expected = ["draft", "open", "paid", "past_due", "void", "refunded"];
+    expect(textChoices(BILLING_MODELS, "InvoiceStatus")).toEqual(expected);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_INVOICE_STATUSES")).toEqual(expected);
+  });
+
+  it("mirrors `PaymentStatus` in order", () => {
+    const expected = ["pending", "succeeded", "failed", "refunded"];
+    expect(textChoices(BILLING_MODELS, "PaymentStatus")).toEqual(expected);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_PAYMENT_STATUSES")).toEqual(expected);
+  });
+
+  it("mirrors the registered billing providers", () => {
+    // Ҳозир ЯГОНА `manual` сабт шудааст ва provider-и «истеҳсолии» қалбакӣ
+    // ҚАСДАН сохта нашуд (ниг. docstring-и `billing_providers.py`). UI маҳз
+    // ҳамин рӯйхатро барои нишонаи «дастӣ» истифода мебарад.
+    expect(BILLING_PROVIDERS).toMatch(/\n {4}code = "manual"/);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_PAYMENT_PROVIDERS")).toEqual(["manual"]);
+  });
+
+  it("mirrors the plan feature and limit registries through the saas types", () => {
+    // *** ЧАРО КОНСОЛ РӮЙХАТИ ХУДРО НАМЕСОЗАД ***
+    // `FEATURE_CODES`/`LIMIT_CODES` дар `packages/types/src/saas/common.ts`
+    // аллакай ойинаи `feature_registry.py`/`limit_registry.py` мебошанд ва
+    // тести қарордоди домени `saas` онҳоро сатр ба сатр месанҷад. Нусхаи
+    // дуюм дар домени `platform` маънои ду манбаи ҳақиқат ва рӯзе ду рӯйхати
+    // гуногуни чекбокс дошт. Ин ҷо танҳо тасдиқ мешавад, ки ҳарду реестр
+    // ҳамон шумораи кодро доранд, ки муҳаррири план интизор аст.
+    const registryFeatures = Array.from(
+      subscriptionsFile("feature_registry.py").matchAll(/^\s{4}([A-Z_]+): Final = "([a-z_]+)"/gm)
+    ).map((hit) => hit[2] ?? "");
+    const registryLimits = Array.from(
+      subscriptionsFile("limit_registry.py").matchAll(/^\s{4}([A-Z_]+): Final = "([a-z_]+)"/gm)
+    ).map((hit) => hit[2] ?? "");
+    expect(registryFeatures).toHaveLength(14);
+    expect(registryLimits).toEqual([
+      "users",
+      "projects",
+      "units",
+      "storage_bytes",
+      "api_requests_month",
+      "custom_domains",
+    ]);
+
+    const saasCommon = readSource(
+      join(REPO_ROOT, "frontend", "packages", "types", "src", "saas", "common.ts")
+    );
+    expect(tsConstArray(saasCommon, "FEATURE_CODES")).toEqual(registryFeatures);
+    expect(tsConstArray(saasCommon, "LIMIT_CODES")).toEqual(registryLimits);
   });
 
   it("keeps the support-session TTL bounds identical to Python", () => {
@@ -715,6 +1089,27 @@ describe("platform revenue formula stays on the server", () => {
     // Дар мизоҷ ҳеҷ зарб/тақсими пул нест.
     expect(CLIENT_CODE).not.toMatch(/\/\s*12\b/);
     expect(CLIENT_CODE).not.toMatch(/\*\s*12\b/);
+  });
+
+  it("keeps the billing summary formula in Python only", () => {
+    // `arr = mrr × 12` ва тақсими плани солона ба 12 ҳарду дар сервер
+    // мезиянд. Мизоҷ ҳатто як зарбро такрор намекунад — `CLIENT_CODE`-и
+    // болотар онро месанҷад, ин ҷо мавҷудияти формула дар Python.
+    expect(SERVICES_BILLING).toMatch(/MONTHS_PER_YEAR|\* 12|Decimal\(12\)/);
+    expect(SERVICES_BILLING).toContain("def billing_summary");
+  });
+
+  it("has NO `/platform/usage/` endpoint — the page is derived, not fetched", () => {
+    // *** ҚАРЗИ ОШКОР ***
+    // Саҳифаи `/platform/usage` аз ДУ ҷавоби мавҷуда сохта мешавад
+    // (`companies/` + `plans/`) ва ҳудуд бо пайвасти `plan_code → plan.limits`
+    // гирифта мешавад. Ин ҶУСТУҶӮ аст, на ҳисоби клиентӣ. Агар рӯзе backend
+    // `usage/` илова кунад, ин тест сурх мешавад ва саҳифа бояд ба манбаи
+    // ҳақиқӣ гузарад.
+    expect(declaredPaths(URLPATTERNS_BLOCK)).not.toContain("usage/");
+    // `storage_bytes` дар сатри рӯйхати ширкатҳо НЕСТ — танҳо дар тафсилот.
+    expect(COMPANY_ROW_FIELDS).not.toContain("storage_bytes");
+    expect(pythonTuple(SERVICES_COMPANIES, "USAGE_METRICS")).toContain("storage_bytes");
   });
 
   it("excludes trial and past_due from MRR (server-side decision)", () => {

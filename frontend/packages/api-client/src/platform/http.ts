@@ -10,16 +10,23 @@ import type { QueryParams } from "../index";
 /**
  * Ҳамаи амалиётҳои HTTP, ки консоли платформа лозим дорад.
  *
- * *** ЧАРО ИН СЕАМ АЗ ҲАМАИ СЕАМҲОИ ДИГАР КӮТОҲТАР АСТ ***
- * Дар ин домен `patch`, `put` ва `withVersion` УМУМАН нестанд:
+ * *** ЧАРО ИН СЕАМ ҲАНӮЗ ҲАМ АЗ ҲАМАИ СЕАМҲОИ ДИГАР КӮТОҲТАР АСТ ***
+ * Дар ин домен `put` ва `withVersion` УМУМАН нестанд:
  *
- * * ҳеҷ view-и `apps/platform_admin/urls.py` метод-и `PATCH`/`PUT` надорад —
- *   ҳамаи роҳҳо ҳамагӣ `GET`, `POST` ва як `DELETE` доранд;
+ * * ҳеҷ view-и `apps/platform_admin/urls.py` метод-и `PUT` надорад;
  * * ҳеҷ модели домен `row_version` надорад (`PlatformMembership`,
- *   `SupportSession` ва `CompanySuspension` аз `UUIDModel + TimeStampedModel`
- *   мерос мегиранд), бинобар ин `expected_version` дар ҳеҷ бадан лозим нест.
- *   Гузоштани `withVersion` ба ҳар даъват майдони бегона илова мекард ва
- *   serializer-и DRF онро хомӯшона мепартофт — дурӯғи қарордод.
+ *   `SupportSession`, `CompanySuspension` ва `Plan` аз
+ *   `UUIDModel + TimeStampedModel` мерос мегиранд), бинобар ин
+ *   `expected_version` дар ҳеҷ бадан лозим нест. Гузоштани `withVersion` ба
+ *   ҳар даъват майдони бегона илова мекард ва serializer-и DRF онро
+ *   хомӯшона мепартофт — дурӯғи қарордод.
+ *
+ * *** ЧАРО `patch` ИЛОВА ШУД (мавҷи биллинги платформа) ***
+ * `PlatformPlanDetailView.patch` ЯГОНА методи навсозии қисмани ин апп аст
+ * (`PATCH /platform/plans/{id}/`). То пайдо шудани каталоги планҳо чунин
+ * метод набуд ва сеам онро ошкоро эълон намекард. Ҳоло он ҲАСТ ва маҳз як
+ * роҳро хизмат мекунад — ҳар истеъмолкунандаи дигар бояд ҳамин ҷо тавзеҳ
+ * гирад.
  *
  * `del` бадани ИХТИЁРӢ мегирад: `PlatformMemberDetailView.delete`
  * `request.data.get("reason", …)`-ро мехонад, яъне сабаб дар БАДАН меравад,
@@ -31,6 +38,8 @@ export interface PlatformHttp {
   /** `GET`-и рӯйхати саҳифабандишуда — `DefaultPageNumberPagination`. */
   getList<T>(path: string, params?: QueryParams): Promise<Paginated<T>>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  /** `PATCH` — ТАНҲО `plans/{id}/` (ниг. docstring-и болоӣ). */
+  patch<T>(path: string, body?: unknown): Promise<T>;
   /** `DELETE` бо бадани ихтиёрӣ (сабаби бекоркунӣ). */
   del(path: string, body?: unknown): Promise<void>;
   /**
@@ -108,13 +117,52 @@ export const PLATFORM_AUDIT_ROOT = `${PLATFORM_ROOT}audit/`;
 export const PLATFORM_SUPPORT_SESSIONS_ROOT = `${PLATFORM_ROOT}support-sessions/`;
 
 /**
+ * `GET|POST|PATCH /api/v1/platform/plans/…` — каталоги планҳо (11.18).
+ *
+ * *** ХОНИШ ДУ КОДРО ҚАБУЛ МЕКУНАД ***
+ * `_PlanBaseView.get_required_platform_permission` барои `GET` ё
+ * `platform.plan_manage`, ё `platform.company_view`-ро мепазирад (оператори
+ * дастгирӣ бояд бифаҳмад, ки плани муштарӣ чӣ дар бар мегирад), вале ҳар
+ * навиштан `platform.plan_manage`-и қатъӣ мехоҳад. Ин ягона истиснои апп
+ * аст ва меню маҳз ҳамин фарқро такрор мекунад.
+ */
+export const PLATFORM_PLANS_ROOT = `${PLATFORM_ROOT}plans/`;
+
+/** `GET /api/v1/platform/subscriptions/` — `platform.billing_manage`. */
+export const PLATFORM_SUBSCRIPTIONS_ROOT = `${PLATFORM_ROOT}subscriptions/`;
+
+/** `GET /api/v1/platform/invoices/` — `platform.billing_manage`. */
+export const PLATFORM_INVOICES_ROOT = `${PLATFORM_ROOT}invoices/`;
+
+/** `GET /api/v1/platform/payments/` — `platform.billing_manage`. */
+export const PLATFORM_PAYMENTS_ROOT = `${PLATFORM_ROOT}payments/`;
+
+/**
+ * `GET /api/v1/platform/billing/summary/` — §21, `platform.billing_manage`.
+ *
+ * Роҳи ПУРРА аст, на реша: дар backend `billing/summary/` ягона роҳи зери
+ * префикси `billing/` мебошад ва ҳеҷ `billing/<...>`-и дигар вуҷуд надорад.
+ * Эълони решаи `billing/` ба даъваткунанда ваъдаи зерроҳҳои набуда медод.
+ */
+export const PLATFORM_BILLING_SUMMARY_ROOT = `${PLATFORM_ROOT}billing/summary/`;
+
+/**
  * Сегментҳои амали `POST` дар ин домен.
  *
  * Рӯйхат ОШКОР аст, то тести қарордод онро бо `actionSegments`-и худи
  * `urls.py` муқоиса кунад: сегменти нави backend, ки мизоҷ намедонад, дар
  * гейт намоён мешавад.
+ *
+ * `archive` ягона роҳи ХОРИҶКУНИИ план аст (`DELETE` дар router умуман вуҷуд
+ * надорад — 405 меояд, на 404), `reorder` тартиби намоиши каталогро иваз
+ * мекунад ва дар `urls.py` ҲАТМАН пеш аз `plans/<uuid:plan_id>/` меистад,
+ * вагарна сатри `reorder` ҳамчун ID хонда мешуд.
+ *
+ * ДИҚҚАТ: ҳеҷ шарҳи ДОХИЛӢ дар литерали массив набошад — `tsConstArray`-и
+ * тести қарордод бо `split(",")` кор мекунад ва матни шарҳро ҳамчун унсур
+ * мехонад.
  */
-export const PLATFORM_ACTIONS = ["suspend", "reactivate", "end"] as const;
+export const PLATFORM_ACTIONS = ["suspend", "reactivate", "end", "archive", "reorder"] as const;
 
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

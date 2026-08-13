@@ -19,10 +19,12 @@
 
 import { createPlatformAuditApi } from "./audit";
 import { createPlatformAuthApi } from "./auth";
+import { createPlatformBillingApi } from "./billing";
 import { createPlatformCompaniesApi } from "./companies";
 import { createPlatformDashboardApi } from "./dashboard";
 import { type PlatformHttp } from "./http";
 import { createPlatformMembersApi } from "./members";
+import { createPlatformPlansApi } from "./plans";
 import { createPlatformSupportSessionsApi } from "./supportSessions";
 
 export function createPlatformApi(http: PlatformHttp) {
@@ -39,6 +41,23 @@ export function createPlatformApi(http: PlatformHttp) {
 
     /** `/platform/companies/…` — рӯйхат, тафсилот, suspend/reactivate. */
     companies: createPlatformCompaniesApi(http),
+
+    /**
+     * `/platform/plans/…` — каталоги планҳо (11.18).
+     *
+     * ЯГОНА гурӯҳи ин домен бо навиштани ПУРРА (`POST`, `PATCH`, `archive`,
+     * `reorder`). `DELETE` дар backend вуҷуд надорад ва мизоҷ низ надорад.
+     */
+    plans: createPlatformPlansApi(http),
+
+    /**
+     * `/platform/{subscriptions,invoices,payments,billing/summary}/` — §21.
+     *
+     * ҲАМА ЧОР ТАНҲО ХОНИШ: дар сарҳади платформа ҳеҷ `change-plan`,
+     * `cancel`, `reactivate`, `mark-paid` ё `void` вуҷуд надорад (онҳо
+     * танҳо дар сарҳади tenant-ии `apps/subscriptions` ҳастанд).
+     */
+    billing: createPlatformBillingApi(http),
 
     /** `/platform/members/…` — идораи `PlatformMembership`. */
     members: createPlatformMembersApi(http),
@@ -58,17 +77,24 @@ export {
   PLATFORM_ACTIONS,
   PLATFORM_AUDIT_ROOT,
   PLATFORM_AUTH_ROOT,
+  PLATFORM_BILLING_SUMMARY_ROOT,
   PLATFORM_COMPANIES_ROOT,
   PLATFORM_DASHBOARD_ROOT,
+  PLATFORM_INVOICES_ROOT,
   PLATFORM_ME_ROOT,
   PLATFORM_MEMBERS_ROOT,
+  PLATFORM_PAYMENTS_ROOT,
+  PLATFORM_PLANS_ROOT,
   PLATFORM_ROOT,
+  PLATFORM_SUBSCRIPTIONS_ROOT,
   PLATFORM_SUPPORT_SESSIONS_ROOT,
   type PlatformAction,
 } from "./http";
 export { createPlatformAuthApi, type PlatformAuthApi } from "./auth";
 export { createPlatformDashboardApi, type PlatformDashboardApi } from "./dashboard";
 export { createPlatformCompaniesApi, type PlatformCompaniesApi } from "./companies";
+export { createPlatformPlansApi, type PlatformPlansApi } from "./plans";
+export { createPlatformBillingApi, type PlatformBillingApi } from "./billing";
 export { createPlatformMembersApi, type PlatformMembersApi } from "./members";
 export { createPlatformAuditApi, type PlatformAuditApi } from "./audit";
 export {

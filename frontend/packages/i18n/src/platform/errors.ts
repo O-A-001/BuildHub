@@ -44,6 +44,11 @@ export const errors: PlatformNamespace = {
     "platform.errors.support_session_ttl_invalid":
       "Мӯҳлат бояд аз 1 то 60 дақиқа бошад.",
 
+    // --- каталоги планҳо (11.18) ---
+    "platform.errors.plan_feature_unknown":
+      "Калиди ношиноси имконият ё ҳудуд: он дар реестри код нест. Рӯйхати иҷозатшуда дар поён нишон дода мешавад.",
+    "platform.errors.plan_not_found": "Чунин план ёфт нашуд.",
+
     // --- ҳолатҳои дарвоза ---
     "platform.errors.accessDenied404":
       "Шумо ба консоли платформа дастрасӣ надоред. Ин хатои система нест.",
@@ -89,6 +94,10 @@ export const errors: PlatformNamespace = {
       "Для открытия сессии причина ОБЯЗАТЕЛЬНА.",
     "platform.errors.support_session_ttl_invalid": "Срок должен быть от 1 до 60 минут.",
 
+    "platform.errors.plan_feature_unknown":
+      "Неизвестный ключ возможности или лимита: его нет в реестре кода. Список допустимых ключей показан ниже.",
+    "platform.errors.plan_not_found": "Такой план не найден.",
+
     "platform.errors.accessDenied404":
       "У вас нет доступа к консоли платформы. Это не сбой системы.",
     "platform.errors.sessionExpired": "Сессия завершена. Войдите заново.",
@@ -130,6 +139,10 @@ export const errors: PlatformNamespace = {
     "platform.errors.support_session_reason_required":
       "Opening a session REQUIRES a reason.",
     "platform.errors.support_session_ttl_invalid": "The duration must be between 1 and 60 minutes.",
+
+    "platform.errors.plan_feature_unknown":
+      "Unknown feature or limit key: it is not in the code registry. The allowed keys are listed below.",
+    "platform.errors.plan_not_found": "No such plan.",
 
     "platform.errors.accessDenied404":
       "You do not have access to the platform console. This is not a system failure.",

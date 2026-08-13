@@ -9,16 +9,19 @@ import type { Locale } from "../index";
 import type { PlatformNamespace, PlatformNamespaceEntry } from "./types";
 
 import { auth } from "./auth";
+import { billing } from "./billing";
 import { common } from "./common";
 import { companies } from "./companies";
 import { dashboard } from "./dashboard";
 import { errors } from "./errors";
+import { plans } from "./plans";
 import { support } from "./support";
 import { team } from "./team";
+import { usage } from "./usage";
 
 export type { PlatformNamespace, PlatformNamespaceEntry } from "./types";
 
-export { auth, common, companies, dashboard, errors, support, team };
+export { auth, billing, common, companies, dashboard, errors, plans, support, team, usage };
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном. Тартиб муайян аст: аввал муштарак
@@ -35,6 +38,12 @@ export const platformNamespaces: readonly PlatformNamespaceEntry[] = [
   ["auth", auth],
   ["dashboard", dashboard],
   ["companies", companies],
+  // Мавҷи биллинги платформа: каталоги планҳо, чор рӯйхати биллинг ва
+  // саҳифаи ҳосилшудаи истифода — маҳз бо ҳамон тартибе, ки дар меню
+  // меистанд.
+  ["plans", plans],
+  ["billing", billing],
+  ["usage", usage],
   ["support", support],
   ["team", team],
 ];

@@ -18,7 +18,18 @@ import type { PlatformNamespace } from "../types";
 // ============================================================================
 
 /** Тартиби файлҳо дар `platformNamespaces` — тағйири он бояд ошкор бошад. */
-const NAMESPACE_NAMES = ["common", "errors", "auth", "dashboard", "companies", "support", "team"];
+const NAMESPACE_NAMES = [
+  "common",
+  "errors",
+  "auth",
+  "dashboard",
+  "companies",
+  "plans",
+  "billing",
+  "usage",
+  "support",
+  "team",
+];
 
 /**
  * Кадом namespace кадом префиксро СОҲИБӢ мекунад.
@@ -38,6 +49,20 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
     "platform.subscriptionStatus.",
     "platform.suspensionAction.",
   ],
+  // Каталоги планҳо: рӯйхат (`plans.`), муҳаррири як план (`plan.`) ва
+  // enum-и давраи ҳисоб (`billingPeriod.`).
+  plans: ["platform.plans.", "platform.plan.", "platform.billingPeriod."],
+  // Чор рӯйхати биллинг + ҷамъбаст + се enum-и молиявӣ.
+  billing: [
+    "platform.billing.",
+    "platform.subscriptions.",
+    "platform.invoices.",
+    "platform.payments.",
+    "platform.invoiceStatus.",
+    "platform.paymentStatus.",
+    "platform.paymentProvider.",
+  ],
+  usage: ["platform.usage."],
   support: ["platform.support."],
   team: ["platform.team.", "platform.audit.", "platform.auditSource.", "platform.auditSeverity."],
 };
@@ -63,6 +88,23 @@ const PLATFORM_ERROR_CODES = [
   "support_session_reason_required",
   "support_session_ttl_invalid",
 ];
+
+/**
+ * Кодҳои каталоги ПЛАНҲО.
+ *
+ * *** ЧАРО ОНҲО ДАР `PLATFORM_ERROR_CODES` НЕСТАНД ***
+ * `PLATFORM_ERROR_CLASSES`-и `errors_platform.py` рӯйхати мавҷҳои 11.9/11.14/
+ * 11.16/11.17 аст ва каталоги планҳо (11.18) ба он илова НАШУД: `PlanNotFound`
+ * ва `PlanFeatureUnknown` дар `apps/common/exceptions.py` мезиянд ва домени
+ * ОБУНА онҳоро низ мепартояд. Тести қарордоди `api-client` маҳз ҳамон
+ * рӯйхати даҳтоиро бо Python муқоиса мекунад, бинобар ин илова кардани ин ду
+ * ба он ҷо гейтро сурх мекард.
+ *
+ * Вале консол ҳарду кодро ВОҚЕАН мебинад (муҳаррири план ва саҳифаи
+ * `plans/[planId]`), пас матни онҳо ҲАТМИСТ — вагарна оператор коди хоми
+ * `plan_feature_unknown`-ро мехонд (§127).
+ */
+const PLAN_ERROR_CODES = ["plan_feature_unknown", "plan_not_found"];
 
 /** Кодҳои умумии транспорт, ки консол ҳар рӯз мебинад. */
 const SHARED_ERROR_CODES = [
@@ -112,8 +154,68 @@ const AUDIT_SEVERITIES = ["info", "notice", "warning", "critical"];
 /** `PlatformAuditView.PLATFORM_SOURCES`. */
 const AUDIT_SOURCES = ["platform", "impersonation"];
 
-/** Ҳафт банди навигатсияи консол (ниг. `apps/super-admin/app/(platform)/layout.tsx`). */
-const NAV_KEYS = ["dashboard", "companies", "members", "supportSessions", "audit"];
+/** `InvoiceStatus` — `backend/apps/subscriptions/models_billing.py`. */
+const INVOICE_STATUSES = ["draft", "open", "paid", "past_due", "void", "refunded"];
+
+/** `PaymentStatus` — ҳамон файл. */
+const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded"];
+
+/** Калидҳои `PROVIDERS`-и `billing_providers.py` (ҳозир танҳо як). */
+const PAYMENT_PROVIDERS = ["manual"];
+
+/** `BillingPeriod` — `backend/apps/subscriptions/models.py`. */
+const BILLING_PERIODS = ["monthly", "annual"];
+
+/**
+ * 14 коди `feature_registry.Feature` ва 6 коди `limit_registry.Limit`.
+ *
+ * *** ЧАРО ИН РӮЙХАТҲО ИН ҶО ҲАСТАНД, ВАЛЕ КАЛИДҲОИ `platform.` НЕ ***
+ * Муҳаррири план номи ҳар имконият ва ҳудудро аз namespace-и `saas` мехонад
+ * (`saas.features.<code>.name`, `saas.limits.<code>.name`) — маҳз ҳамон
+ * калидҳое, ки `feature_registry.py`/`limit_registry.py` эълон мекунанд
+ * (`name_key`). Нусхаи дуюм дар `platform.` маънои онро медошт, ки саҳифаи
+ * нархномаи МУШТАРӢ ва муҳаррири ОПЕРАТОР як имкониятро ду хел меноманд.
+ * Тест талаб мекунад, ки ҳар 20 калид аз консол ДАСТРАС бошанд.
+ */
+const FEATURE_CODES = [
+  "crm",
+  "construction",
+  "procurement",
+  "warehouse",
+  "equipment",
+  "finance",
+  "workforce",
+  "executive",
+  "customer_portal",
+  "public_website",
+  "custom_domain",
+  "api_access",
+  "exports",
+  "advanced_analytics",
+];
+
+const LIMIT_CODES = [
+  "users",
+  "projects",
+  "units",
+  "storage_bytes",
+  "api_requests_month",
+  "custom_domains",
+];
+
+/** Даҳ банди навигатсияи консол (ниг. `apps/super-admin/app/(platform)/navigation.ts`). */
+const NAV_KEYS = [
+  "dashboard",
+  "companies",
+  "plans",
+  "subscriptions",
+  "invoices",
+  "payments",
+  "usage",
+  "supportSessions",
+  "members",
+  "audit",
+];
 
 /** Ҳафт табҳои саҳифаи тафсилоти ширкат. */
 const COMPANY_TABS = [
@@ -281,9 +383,23 @@ describe("platform error messages", () => {
     expect(missing).toEqual([]);
   });
 
-  it("defines no `platform.errors.` key outside the two lists", () => {
+  it("translates the plan catalogue error codes", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of PLAN_ERROR_CODES) {
+        if (platformMessages[locale][`platform.errors.${code}`] === undefined) {
+          missing.push(`${locale}: ${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("defines no `platform.errors.` key outside the three lists", () => {
     const allowed = new Set(
-      [...PLATFORM_ERROR_CODES, ...SHARED_ERROR_CODES].map((code) => `platform.errors.${code}`)
+      [...PLATFORM_ERROR_CODES, ...PLAN_ERROR_CODES, ...SHARED_ERROR_CODES].map(
+        (code) => `platform.errors.${code}`
+      )
     );
     // Ду калиди ҳолати ДАРВОЗА (на коди backend) ошкоро иҷозат дода мешаванд.
     allowed.add("platform.errors.accessDenied404");
@@ -332,6 +448,10 @@ describe("platform enum labels", () => {
     ["suspensionAction", SUSPENSION_ACTIONS],
     ["auditSeverity", AUDIT_SEVERITIES],
     ["auditSource", AUDIT_SOURCES],
+    ["invoiceStatus", INVOICE_STATUSES],
+    ["paymentStatus", PAYMENT_STATUSES],
+    ["paymentProvider", PAYMENT_PROVIDERS],
+    ["billingPeriod", BILLING_PERIODS],
   ])("names every `%s` code in every locale", (group, codes) => {
     const missing: string[] = [];
     for (const locale of LOCALES) {
@@ -348,6 +468,9 @@ describe("platform enum labels", () => {
     ["companyStatus", COMPANY_STATUSES],
     ["subscriptionStatus", SUBSCRIPTION_STATUSES],
     ["suspensionAction", SUSPENSION_ACTIONS],
+    ["invoiceStatus", INVOICE_STATUSES],
+    ["paymentStatus", PAYMENT_STATUSES],
+    ["billingPeriod", BILLING_PERIODS],
   ])("defines no `platform.%s.` key beyond the backend enum", (group, codes) => {
     const allowed = new Set(codes.map((code) => `platform.${group}.${code}`));
     const extra = keysWithPrefix("tg", `platform.${group}.`).filter((key) => !allowed.has(key));
@@ -447,6 +570,70 @@ describe("platform screen coverage", () => {
     for (const locale of LOCALES) {
       expect(platformMessages[locale]["platform.common.reasonRequired"]).toBeTruthy();
       expect(platformMessages[locale]["platform.common.reasonPlaceholder"]).toBeTruthy();
+    }
+  });
+
+  it("reuses the saas registry names instead of duplicating them", () => {
+    // Муҳаррири план ва саҳифаи истифода номи имконият/ҳудудро аз калидҳои
+    // `saas.*` мехонанд — маҳз ҳамон `name_key`-и реестрҳои Python. Тест
+    // ДУ чизро талаб мекунад: (1) ҳар 20 калид тавассути `translate()`
+    // дастрас бошад; (2) дар namespace-и `platform` НУСХАИ онҳо набошад.
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of FEATURE_CODES) {
+        const key = `saas.features.${code}.name`;
+        if (translate(locale, key) === key) missing.push(`${locale}: ${key}`);
+      }
+      for (const code of LIMIT_CODES) {
+        const key = `saas.limits.${code}.name`;
+        if (translate(locale, key) === key) missing.push(`${locale}: ${key}`);
+      }
+    }
+    expect(missing).toEqual([]);
+
+    const duplicated = Object.keys(platformMessages.tg).filter(
+      (key) => key.startsWith("platform.features.") || key.startsWith("platform.limits.")
+    );
+    expect(duplicated).toEqual([]);
+  });
+
+  it("separates «unlimited» from «limit unknown» on the usage screen", () => {
+    // Саҳифаи истифода аз ДУ ҷавоб сохта мешавад ва ҳолати «плани ширкат
+    // дар каталог нест» аз «ҳудуд бемаҳдуд аст» ҶУДОСТ. Як матн барои ҳарду
+    // оператори платформаро ба хулосаи нодурусти фурӯш мебурд.
+    for (const locale of LOCALES) {
+      expect(platformMessages[locale]["platform.usage.unlimited"]).toBeTruthy();
+      expect(platformMessages[locale]["platform.usage.unknownLimit"]).toBeTruthy();
+      expect(platformMessages[locale]["platform.usage.unlimited"]).not.toBe(
+        platformMessages[locale]["platform.usage.unknownLimit"]
+      );
+      // «Аз ҳад гузашт» матни ХУДРО дорад: ранг ягона ҳомили маъно нест.
+      expect(platformMessages[locale]["platform.usage.overLimit"]).toBeTruthy();
+      expect(platformMessages[locale]["platform.usage.storageUnavailable"]).toBeTruthy();
+    }
+  });
+
+  it("states that the platform billing screens are read-only", () => {
+    // Дар сарҳади платформа ҳеҷ мутатсияи биллинг вуҷуд надорад ва матн
+    // бояд инро ОШКОРО бигӯяд — вагарна оператор тугмаи набударо мекобид.
+    for (const locale of LOCALES) {
+      expect(platformMessages[locale]["platform.billing.readOnly"].length).toBeGreaterThan(30);
+      expect(platformMessages[locale]["platform.billing.openCompany"]).toBeTruthy();
+    }
+  });
+
+  it("warns that archiving a plan with live subscriptions is not a delete", () => {
+    // `DELETE` барои план вуҷуд НАДОРАД ва матн «Ҳазф»-ро ваъда намедиҳад.
+    for (const locale of LOCALES) {
+      expect(platformMessages[locale]["platform.plans.archive.notice"]).toBeTruthy();
+      expect(
+        platformMessages[locale]["platform.plans.archive.subscriptionsWarning"].length
+      ).toBeGreaterThan(30);
+      // Код пас аз сохтан тағйирнопазир аст — муҳаррир бояд инро бигӯяд.
+      expect(platformMessages[locale]["platform.plan.field.codeLocked"]).toBeTruthy();
+      // Холӣ = бемаҳдудият, сифр = манъ.
+      expect(platformMessages[locale]["platform.plan.section.limitsHint"]).toBeTruthy();
+      expect(platformMessages[locale]["platform.plan.limit.unlimited"]).toBeTruthy();
     }
   });
 

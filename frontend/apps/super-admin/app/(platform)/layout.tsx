@@ -26,50 +26,16 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LOCALES, platformRoleLabel, type Locale } from "@buildhub/i18n";
-import type { PlatformPermissionCode } from "@buildhub/types";
 import { usePlatformAuth } from "../auth";
 import { useLocale } from "../locale";
+import { visiblePlatformNavItems } from "./navigation";
 
-/**
- * Бахшҳои консол бо тартиби меню.
- *
- * Роҳҳо БЕ префикси `/platform` навишта мешаванд: `basePath`-и
- * `next.config.js` онро худаш илова мекунад.
- *
- * *** ЧАРО «ПЛАНҲО», «ОБУНАҲО», «ҲИСОБНОМАҲО», «ПАРДОХТҲО» ВА «ИСТИФОДА»
- * ДАР ИН РӮЙХАТ НЕСТАНД ***
- * `apps/platform_admin/urls.py` барои онҳо ҳеҷ endpoint надорад — ҳашт роҳи
- * мавҷуда танҳо dashboard, ширкатҳо, узвият, аудит ва сессияҳои дастгириро
- * мепӯшонанд. Банди менюе, ки ҳатман ба саҳифаи холӣ мебарад, аз набудани
- * банд бадтар аст: он ба оператор ваъдаи дурӯғ медиҳад. Онҳо дар ҳисобот
- * ҳамчун қарзи ошкор сабт шудаанд (мавҷи оянда).
- *
- * `permission` иҷозати ЗАРУРӢ аст. Он танҳо менюро тоза мекунад — дарвозаи
- * ҳақиқӣ ҳамеша дар сервер аст.
- */
-const NAV_ITEMS: readonly {
-  href: string;
-  labelKey: string;
-  permission: PlatformPermissionCode;
-}[] = [
-  { href: "/dashboard", labelKey: "platform.nav.dashboard", permission: "platform.access" },
-  {
-    href: "/companies",
-    labelKey: "platform.nav.companies",
-    permission: "platform.company_view",
-  },
-  {
-    href: "/support-sessions",
-    labelKey: "platform.nav.supportSessions",
-    permission: "platform.impersonate",
-  },
-  { href: "/audit", labelKey: "platform.nav.audit", permission: "platform.audit_view" },
-  {
-    href: "/members",
-    labelKey: "platform.nav.members",
-    permission: "platform.company_manage",
-  },
-];
+// *** ЧАРО РӮЙХАТИ БАНДҲО ДИГАР ДАР ҲАМИН ФАЙЛ НЕСТ ***
+// То мавҷи биллинги платформа меню панҷ банд дошт ва массив рост дар ин ҷо
+// мезист. Ҳоло он даҳ банд дорад ва як банд («Планҳо») ДУ коди иҷозати
+// эҳтимолиро мепазирад — ҳамон мантиқи `_PlanBaseView.READ_CODES`. Чунин
+// қоида дар байни JSX пинҳон намемонад: он ба `./navigation.ts` кӯчид ва
+// тест онро ҳамчун МАЪЛУМОТ месанҷад.
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   const { me, loading, logout, hasPlatformPermission } = usePlatformAuth();
@@ -134,7 +100,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
       </header>
 
       <nav className="side-nav" aria-label={t("platform.nav.label")}>
-        {NAV_ITEMS.filter((item) => hasPlatformPermission(item.permission)).map((item) => (
+        {visiblePlatformNavItems(hasPlatformPermission).map((item) => (
           <Link
             key={item.href}
             href={item.href}
