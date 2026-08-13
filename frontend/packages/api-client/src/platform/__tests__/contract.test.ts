@@ -1037,7 +1037,15 @@ describe("platform session boundary", () => {
       /PLATFORM_REFRESH_COOKIE_PATH = "\/api\/v1\/platform\/auth\/"/
     );
     expect(COOKIES).toMatch(/PLATFORM_CSRF_COOKIE = "bh_platform_csrf"/);
-    expect(COOKIES).toMatch(/PLATFORM_CSRF_COOKIE_PATH = "\/api\/v1\/platform\/"/);
+    // *** ЧАРО МАҲЗ `"/"` ВА НА `/api/v1/platform/` (ислоҳи QA-и зиндаи 11) ***
+    // Cookie-и CSRF-ро ХУДИ JS мехонад ва дар сарлавҳа бармегардонад.
+    // Саҳифаҳои консол дар `/platform/**` мезияанд, яъне бо роҳи танги
+    // `/api/v1/platform/` браузер онро ба ҳуҷҷат УМУМАН намедод ва консол
+    // ҳангоми ҳар refresh сессияро гум мекард. Ҳимоя аз ин суст намешавад:
+    // калиди ҳақиқӣ `bh_platform_refresh`-и `HttpOnly` аст, ки роҳи танги
+    // худро (`/api/v1/platform/auth/`) нигоҳ медорад — ва тести боло маҳз
+    // ҳамон роҳро қулф мекунад.
+    expect(COOKIES).toMatch(/PLATFORM_CSRF_COOKIE_PATH = "\/"/);
 
     // Ду маҷмӯъ ҲАРГИЗ як ном намегиранд — вагарна кушодани сессияи дастгирӣ
     // cookie-и вуруди операторро пахш мекард.
