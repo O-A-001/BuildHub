@@ -1283,3 +1283,11 @@ export * from "./saas";
 // муштариён мебинад (cross-tenant, бе `X-Company-ID`). Ҳамон қоидаи тартиб:
 // `platform/common.ts` типҳои базавии ҳамин файлро `import type` мекунад.
 export * from "./platform";
+
+// Phase 12 — МАРКАЗИ ИНТЕГРАТСИЯ (`./integrations/`, `/api/v1/integrations/**`).
+//
+// ОХИРИН меистад ва ҳамон қоидаи тартибро мерос мегирад: `integrations/apiKey.ts`
+// ва `integrations/webhook.ts` типҳои базавии ҳамин файлро (`UUID`,
+// `ISODateTime`) `import type` мекунанд ва тартиби дигар
+// `TS2303: Circular definition of import alias` медод.
+export * from "./integrations";

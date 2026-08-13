@@ -79,6 +79,7 @@ import { createCustomerPortalApi, type CustomerPortalApi } from "./customerPorta
 import { createExecutiveApi, type ExecutiveApi } from "./executive";
 import { createSaasApi, type SaasApi } from "./saas";
 import { createPlatformApi, type PlatformApi } from "./platform";
+import { createIntegrationsApi, type IntegrationsApi } from "./integrations";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -280,6 +281,29 @@ export class ApiClient {
    */
   readonly platform: PlatformApi;
 
+  /**
+   * Phase 12 — МАРКАЗИ ИНТЕГРАТСИЯ (`./integrations/`,
+   * `/api/v1/integrations/**`).
+   *
+   * Калидҳои API, webhook-ҳо ва журнали таҳвил — сарҳади ДОХИЛӢ бо JWT-и
+   * муқаррарӣ.
+   *
+   * *** ЧАРО САРҲАДИ БЕРУНИИ `/api/ext/v1/` ИН ҶО НЕСТ ***
+   * Он бо `Authorization: ApiKey …` кушода мешавад ва мизоҷи он системаи
+   * БЕГОНА аст. Гузоштани он ба ҳамин класс маънои онро медод, ки мизи корӣ
+   * метавонад бо калиди API дархост фиристад — яъне ҳамон омехтаи ду сарҳад,
+   * ки backend қасдан пешгирӣ мекунад (калид набояд калиди нав созад).
+   * Саҳифаи `/settings/integrations/docs` сарҳади беруниро ТАВСИФ мекунад ва
+   * ҳеҷ дархост ба он намефиристад.
+   *
+   * *** ЧАРО СЕАМИ ОН `put`/`withVersion` НАДОРАД ***
+   * Ҳеҷ view-и `apps/integrations/urls.py` метод-и `PUT` надорад, ва ягона
+   * модели versioned (`WebhookEndpoint`) `expected_version`-ро дар БАДАНи
+   * ошкори `PATCH` мегирад — `withVersion`-и худкор он ҷо рақами тахминӣ
+   * мегузошт.
+   */
+  readonly integrations: IntegrationsApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -401,6 +425,17 @@ export class ApiClient {
       // Гардиш аз ҳамон `refreshPath`-е, ки 401-и худкор истифода мебарад —
       // ду имплементатсия рӯзе ду роҳи гуногун месохт.
       refreshSession: () => this.refreshSession(),
+    });
+    this.integrations = createIntegrationsApi({
+      getList: (p, q) => this.getList(p, q),
+      get: (p, q) => this.getOne(p, q),
+      // `POST /api-keys/` ва `POST /webhooks/` `Idempotency-Key`-и ҲАТМӢ
+      // мегиранд (`@idempotent(..., required=True)`) — бе он 400.
+      post: (p, b, k) => this.postWithKey(p, b, k),
+      patch: (p, b) => this.patch(p, b),
+      // `DELETE /webhooks/{id}/` `expected_version`-ро НАМЕХОНАД: ҳазф
+      // soft-delete аст. Бадан фиристода намешавад.
+      del: (p) => this.remove(p),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
@@ -1159,3 +1194,4 @@ export * from "./customerPortal";
 export * from "./executive";
 export * from "./saas";
 export * from "./platform";
+export * from "./integrations";
