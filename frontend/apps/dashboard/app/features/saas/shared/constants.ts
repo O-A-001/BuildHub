@@ -208,3 +208,24 @@ export function usagePercent(used: number, limit: number | null | undefined): nu
   if (!Number.isFinite(used)) return null;
   return (used / limit) * 100;
 }
+
+/**
+ * UUID-и версияи 4 барои сарлавҳаи `Idempotency-Key`.
+ *
+ * `crypto.randomUUID` дар ҳамаи браузерҳои ҳадафӣ ҳаст, вале дар муҳити тест
+ * ва дар контексти ғайри-secure он метавонад набошад — ва набудани он набояд
+ * амалро вайрон кунад. Fallback сифати криптографӣ надорад ва ба он ниёз ҳам
+ * нест: калид танҳо бояд ЯГОНА бошад, на пешгӯинашаванда.
+ *
+ * Ин ҷо мезияд, на дар саҳифаи алоҳида: ҳоло ду роҳи домен калид талаб
+ * мекунанд (`signup/` ва `invitations/`) ва нусхаи дуюми ҳамин функсия дар
+ * саҳифаи дуюм маҳз ҳамон ҷоест, ки ду татбиқ бо вақт аз ҳам ҷудо мешаванд.
+ */
+export function newIdempotencyKey(): string {
+  const cryptoRef = globalThis.crypto as Crypto | undefined;
+  if (cryptoRef !== undefined && typeof cryptoRef.randomUUID === "function") {
+    return cryptoRef.randomUUID();
+  }
+  const random = () => Math.floor(Math.random() * 0x100000000).toString(16);
+  return `bh-${Date.now().toString(16)}-${random()}-${random()}`;
+}

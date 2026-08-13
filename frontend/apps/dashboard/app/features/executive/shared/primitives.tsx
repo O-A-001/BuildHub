@@ -24,6 +24,12 @@ import {
   useExecutiveSharedStyles,
   type ExecutiveTone,
 } from "./styles";
+// Ҳолати муштараки «модул дар план нест» — ЯК нусха барои ҳамаи доменҳо
+// (ниг. `features/saas/shared/feature-locked.tsx`).
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../../saas/shared/feature-locked";
 
 // =============================================================================
 // 1. Нишонаи ҳолат
@@ -384,6 +390,14 @@ export function ExecutiveSectionState({
   loadingRows = 3,
   children,
 }: ExecutiveSectionStateProps) {
+  // *** ДАРВОЗАИ ПЛАН ПЕШ АЗ ДАРВОЗАИ ИҶОЗАТ ***
+  // `feature_not_available` низ 403 аст ва `forbidden` онро ҳамчун «дастрасӣ
+  // манъ» нишон медод — соҳиби ширкат аз маъмури худаш иҷозат мепурсид, ҳол
+  // он ки масъала дар ПЛАН буд. Ин ҷо ба ҷои он истиноди каталоги планҳо.
+  if (isFeatureLockedError(error)) {
+    return <SaasFeatureLockedState compact requestId={requestId ?? null} />;
+  }
+
   if (error !== null && error !== undefined) {
     return (
       <ExecutiveErrorState

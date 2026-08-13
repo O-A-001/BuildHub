@@ -526,6 +526,13 @@ const tg: Dict = {
   "error.scope_denied": "Доираи дастрасӣ иҷозат намедиҳад.",
   "error.company_required": "Ширкатро интихоб кунед.",
   "error.company_inactive": "Ширкат фаъол нест.",
+  // Ин ду код аз ҳар модул мебароянд (сохтани лоиҳа, кушодани молия), на танҳо
+  // аз саҳифаҳои SaaS — бинобар ин онҳо дар луғати АСОСӢ низ лозиманд. Бе онҳо
+  // `errorMessage` ба сатри ХОМИ сервер бармегашт ва корбари русзабон матни
+  // тоҷикиро медид.
+  "error.plan_limit_reached":
+    "Ҳадди плани ҷорӣ пур шуд. Барои идома план такмил дода шавад.",
+  "error.feature_not_available": "Ин имконият дар плани ҷории ширкат фаъол нест.",
   "error.membership_required": "Узвият дар ин ширкат лозим аст.",
   "error.membership_inactive": "Узвият фаъол нест.",
   "error.tenant_mismatch": "Ресурс ба ширкати дигар тааллуқ дорад.",
@@ -979,6 +986,9 @@ const ru: Dict = {
   "error.scope_denied": "Область доступа не позволяет.",
   "error.company_required": "Выберите компанию.",
   "error.company_inactive": "Компания неактивна.",
+  "error.plan_limit_reached":
+    "Лимит текущего плана исчерпан. Чтобы продолжить, перейдите на старший план.",
+  "error.feature_not_available": "Эта возможность не включена в текущий план компании.",
   "error.membership_required": "Требуется членство в компании.",
   "error.membership_inactive": "Членство неактивно.",
   "error.tenant_mismatch": "Ресурс принадлежит другой компании.",
@@ -1432,6 +1442,8 @@ const en: Dict = {
   "error.scope_denied": "Your access scope does not allow this.",
   "error.company_required": "Select a company.",
   "error.company_inactive": "The company is inactive.",
+  "error.plan_limit_reached": "The current plan limit is reached. Upgrade the plan to continue.",
+  "error.feature_not_available": "This feature is not enabled on the company plan.",
   "error.membership_required": "Membership in this company is required.",
   "error.membership_inactive": "The membership is inactive.",
   "error.tenant_mismatch": "The resource belongs to another company.",

@@ -73,8 +73,22 @@ PLATFORM_CSRF_HEADER = "X-CSRF-Token"
 #: Роҳи cookie-и refresh: браузер онро ТАНҲО ба auth-и платформа мефиристад,
 #: яъне он ҳатто ба ``/api/v1/platform/dashboard/`` намерасад.
 PLATFORM_REFRESH_COOKIE_PATH = "/api/v1/platform/auth/"
-#: Роҳи cookie-и CSRF — тамоми консол, вале НЕ тамоми сайт.
-PLATFORM_CSRF_COOKIE_PATH = "/api/v1/platform/"
+#: Роҳи cookie-и CSRF — ``/``.
+#:
+#: *** ЧАРО МАҲЗ ``/``, НА ``/api/v1/platform/`` ***
+#: Ин cookie сир НЕСТ: он нимаи ОШКОРАи double-submit аст ва вазифаи ягонаи он
+#: — JS-и консол онро хонда, дар сарлавҳаи ``X-CSRF-Token`` баргардонад. Браузер
+#: бошад ба ``document.cookie`` танҳо он cookie-ҳоеро медиҳад, ки роҳашон
+#: префикси роҳи САҲИФАИ ҶОРӢ бошад. Саҳифаҳои консол дар ``/platform/**``
+#: зиндагӣ мекунанд, бинобар ин роҳи ``/api/v1/platform/`` барои онҳо
+#: НОХОНДАНӢ буд: пас аз ҳар навсозии саҳифа (ё кушодани URL-и мустақим)
+#: ``readCsrfCookie()`` ``null`` бармегардонд, ``POST /platform/auth/refresh/``
+#: бе сарлавҳа мерафт ва 403 ``csrf_token_mismatch`` мегирифт — оператор ба
+#: саҳифаи вуруд партофта мешуд. Сессияи кормандӣ (``bh_csrf``) маҳз бо ҳамин
+#: сабаб аз аввал ``path="/"`` дорад.
+#: Ҳимоя аз ин суст НАМЕШАВАД: калиди ҳақиқӣ ``bh_platform_refresh``-и
+#: ``HttpOnly`` аст ва роҳи танги худро нигоҳ медорад.
+PLATFORM_CSRF_COOKIE_PATH = "/"
 
 
 def _cookie_kwargs() -> dict:

@@ -32,6 +32,35 @@ import {
   shortId,
   warehouseRoutes,
 } from "../../features/warehouse/constants";
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../../features/saas/shared/feature-locked";
+
+/**
+ * Хатои як бахш — ЯК ҷои қарор барои ҳарду блоки саҳифа.
+ *
+ * `feature_not_available` низ 403 аст, вале «дастрасӣ манъ» НЕСТ: корбар ҳамаи
+ * иҷозатҳоро дорад, танҳо плани ширкат анборро надорад. Тугмаи «Такрор» дар
+ * ин ҳолат ҳамеша ҳамон 403-ро бармегардонд — ба ҷои он роҳи ВОҚЕӢ
+ * (каталоги планҳо) нишон дода мешавад.
+ */
+function SectionError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const errors = useWarehouseError();
+
+  if (isFeatureLockedError(error)) {
+    return <SaasFeatureLockedState compact requestId={errors.requestId(error)} />;
+  }
+
+  return (
+    <WarehouseErrorState
+      compact
+      message={errors.message(error)}
+      requestId={errors.requestId(error)}
+      onRetry={onRetry}
+    />
+  );
+}
 
 /** Плиткаи як рақам: нишона ҳамеша матн дорад. */
 function SummaryTile({ label, value, href }: { label: string; value: number; href: string }) {
@@ -59,7 +88,6 @@ function SummaryTile({ label, value, href }: { label: string; value: number; hre
 function OverviewContent() {
   const { t } = useLocale();
   const { client } = useAuth();
-  const errors = useWarehouseError();
 
   const summary = useWarehouseSummary();
 
@@ -120,12 +148,7 @@ function OverviewContent() {
       />
 
       {summary.error !== null && summary.error !== undefined ? (
-        <WarehouseErrorState
-          message={errors.message(summary.error)}
-          requestId={errors.requestId(summary.error)}
-          onRetry={summary.reload}
-          compact
-        />
+        <SectionError error={summary.error} onRetry={summary.reload} />
       ) : summary.loading || summary.data === null ? (
         <WarehouseLoadingState rows={2} />
       ) : (
@@ -182,12 +205,7 @@ function OverviewContent() {
       <section aria-label={t("warehouse.common.recentMovements")}>
         <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.recentMovements")}</h2>
         {recent.error !== null && recent.error !== undefined ? (
-          <WarehouseErrorState
-            message={errors.message(recent.error)}
-            requestId={errors.requestId(recent.error)}
-            onRetry={recent.reload}
-            compact
-          />
+          <SectionError error={recent.error} onRetry={recent.reload} />
         ) : !recent.loading && (recent.data?.results.length ?? 0) === 0 ? (
           <WarehouseEmptyState compact />
         ) : (

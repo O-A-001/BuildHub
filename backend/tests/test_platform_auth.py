@@ -165,7 +165,16 @@ def test_successful_login_returns_session_and_platform_cookies(api, make_user):
     assert refresh_cookie["path"] == "/api/v1/platform/auth/"
     assert refresh_cookie["httponly"] is True
     csrf_cookie = resp.cookies[PLATFORM_CSRF_COOKIE]
-    assert csrf_cookie["path"] == "/api/v1/platform/"
+    # Роҳи cookie-и CSRF ҲАТМАН ``/`` аст, на ``/api/v1/platform/``.
+    #
+    # Ин cookie сир нест — он нимаи ОШКОРАи double-submit аст ва JS-и консол
+    # бояд онро аз `document.cookie` хонда тавонад. Саҳифаҳои консол дар
+    # ``/platform/**`` мезиянд, бинобар ин роҳи ``/api/v1/platform/`` барои
+    # онҳо нохондашаванда буд ва пас аз ҳар навсозии саҳифа ``refresh`` бе
+    # сарлавҳа мерафт → 403 ``csrf_token_mismatch`` → оператор ба саҳифаи
+    # вуруд партофта мешуд. Ҳамин сатр қаблан маҳз ҳамон камбудиро мустаҳкам
+    # мекард.
+    assert csrf_cookie["path"] == "/"
     # CSRF бояд барои JS хондашаванда бошад (double-submit).
     assert csrf_cookie["httponly"] == ""
 

@@ -77,6 +77,30 @@ export function isFinanceDomainErrorCode(code: string): boolean {
   return DOMAIN_CODE_SET.has(code);
 }
 
+/**
+ * Дарвозаи ПЛАН, на дарвозаи иҷозат.
+ *
+ * *** ЧАРО ИН АЗ `isForbiddenError` ҶУДОСТ ***
+ * Ҳарду 403 медиҳанд, вале сабабашон тамоман дигар аст ва ҷавоби корбар низ:
+ * `permission_denied` -> «ба маъмури ширкат муроҷиат кунед»;
+ * `feature_not_available` -> «плани ширкат ин модулро надорад, онро такмил
+ * диҳед». То ин ҷудокунӣ саҳифаи `/finance` ба соҳиби ширкат мегуфт, ки ӯ
+ * «иҷозат надорад» ва тугмаи «Такрор кӯшиш кунед»-ро нишон медод — такрор
+ * бошад ҲЕҶ ГОҲ кор намекард.
+ */
+const PLAN_GATE_CODES: ReadonlySet<string> = new Set([
+  "feature_not_available",
+  "subscription_required",
+]);
+
+// ДИҚҚАТ: ин ҷо `error is ApiClientError` НАВИШТА НАМЕШАВАД. Дар
+// `financeErrorKey` санҷиш дар дохили блоке меистад, ки хато аллакай
+// `ApiClientError` аст — предикати навъӣ шохаи боқимондаро ба `never` табдил
+// медод ва ҳамаи санҷишҳои пасина хато мешикастанд.
+export function isFeatureLockedError(error: unknown): boolean {
+  return error instanceof ApiClientError && PLAN_GATE_CODES.has(error.code);
+}
+
 /** `request_id`-и хато; сатри холӣ агар набошад. */
 export function financeRequestId(error: unknown): string {
   return error instanceof ApiClientError ? error.requestId : "";
@@ -92,6 +116,10 @@ export function financeErrorKey(error: unknown): string {
   if (isNetworkError(error)) return UNKNOWN_KEY;
 
   if (error instanceof ApiClientError) {
+    // Дарвозаи план матни ТАЙЁРи худро дар фазои номҳои `saas` дорад (ҳамон
+    // луғати муштарак) — такрори он дар `finance.errors.*` танҳо як нусхаи
+    // дигари ҳамон ҷумларо медод, ки бо вақт аз ҳам ҷудо мешуданд.
+    if (isFeatureLockedError(error)) return `saas.errors.${error.code}`;
     if (error.code) {
       const key = `finance.errors.${error.code}`;
       if (isFinanceDomainErrorCode(error.code)) return key;
@@ -180,6 +208,8 @@ export interface FinanceErrorHelpers {
   isStale: (error: unknown) => boolean;
   isConflict: (error: unknown) => boolean;
   isBusinessRule: (error: unknown) => boolean;
+  /** 403-и ДАРВОЗАИ ПЛАН (`feature_not_available`), на дарвозаи иҷозат. */
+  isFeatureLocked: (error: unknown) => boolean;
   fieldErrors: (error: unknown) => Record<string, string>;
   requestId: (error: unknown) => string;
   requiredPermission: (error: unknown) => string;
@@ -202,6 +232,7 @@ export function useFinanceError(): FinanceErrorHelpers {
       isStale: isStaleVersionError,
       isConflict: isConflictError,
       isBusinessRule: isBusinessRuleError,
+      isFeatureLocked: isFeatureLockedError,
       fieldErrors,
       requestId: financeRequestId,
       requiredPermission: requiredPermissionFromError,

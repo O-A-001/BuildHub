@@ -8,6 +8,12 @@ import { useLocale } from "../../../../locale";
 import { useWorkforceError } from "./errors";
 import type { WorkforceQueryState } from "./hooks";
 import { panelStyle, useWorkforceSharedStyles, workforceColors } from "./styles";
+// Ҳолати муштараки «модул дар план нест» — ЯК нусха барои ҳамаи доменҳо
+// (ниг. `features/saas/shared/feature-locked.tsx`).
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../../../saas/shared/feature-locked";
 
 // --- ҳолати боркунӣ ----------------------------------------------------------
 
@@ -206,6 +212,11 @@ export interface WorkforceSectionStateProps<TData> {
 /**
  * Печонаи ягонаи «боркунӣ/хато/маълумот» барои ҳар бахш: хатои як бахш
  * бахши дигарро намешиканад ва ҳамеша `request_id` + такрорро нишон медиҳад.
+ *
+ * *** ДАРВОЗАИ ПЛАН ҶУДО КОРКАРД МЕШАВАД ***
+ * `feature_not_available` низ 403 аст, вале роҳи баромади он «такмили план»
+ * мебошад, на «такрор». Ҳамаи саҳифаҳои таҳлилии қувваи корӣ маҳз аз ҳамин
+ * печона мегузаранд — як шарт ҳамаи онҳоро ислоҳ мекунад.
  */
 export function WorkforceSectionState<TData>({
   query,
@@ -213,6 +224,10 @@ export function WorkforceSectionState<TData>({
   children,
 }: WorkforceSectionStateProps<TData>) {
   const errors = useWorkforceError();
+
+  if (isFeatureLockedError(query.error)) {
+    return <SaasFeatureLockedState compact requestId={errors.requestId(query.error)} />;
+  }
 
   if (query.error !== null && query.error !== undefined) {
     return (

@@ -36,6 +36,10 @@ import {
   type CustomersColumn,
   type CustomerFilterValues,
 } from "./shared";
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../saas/shared/feature-locked";
 
 export function CustomerListView() {
   const { ct } = useCustomersText();
@@ -100,6 +104,15 @@ export function CustomerListView() {
       ),
     },
   ];
+
+  // *** ДАРВОЗАИ ПЛАН ҲАТМАН ПЕШ АЗ ДАРВОЗАИ ИҶОЗАТ ***
+  // `feature_not_available` низ 403 медиҳад ва `isForbiddenError` онро
+  // мегирифт — соҳиби ширкат матни «иҷозати `customers.view` лозим аст»-ро
+  // мехонд ва аз маъмури худаш иҷозат мепурсид, ҳол он ки масъала дар ПЛАН
+  // буд (`customer_portal`). Тартиби ин ду `if` маҳз ҳамон камбудист.
+  if (isFeatureLockedError(list.error)) {
+    return <SaasFeatureLockedState requestId={errors.requestId(list.error)} />;
+  }
 
   // 403 аз сервер — гейти UI ва гейти сервер метавонанд фарқ кунанд (нақш дар
   // сессияи дигар иваз шуд), бинобар ин экран ҳолати «дастрасӣ нест»-и худро

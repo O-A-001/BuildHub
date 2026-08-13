@@ -30,6 +30,7 @@ import {
   SaasErrorState,
   SaasPageHeader,
   saasRoutes,
+  useEntitlements,
   useSaasSharedStyles,
 } from "../../features/saas/shared";
 
@@ -68,10 +69,16 @@ const WEBSITE_LINKS: readonly { href: string; labelKey: string }[] = [
 
 export default function SettingsHomePage() {
   const { hasPermission } = useAuth();
+  const { hasFeature } = useEntitlements();
   const { t } = useLocale();
   useSaasSharedStyles();
 
-  const canSeeWebsite = hasPermission("public_site.view");
+  // *** ДУ ШАРТ: ИҶОЗАТ ва ПЛАН ***
+  // Сайти оммавӣ имконияти `public_website`-и реестри планҳост. Бе гейти план
+  // корбар кортро мебинад, ба он мезанад ва 403 `feature_not_available`
+  // мегирад. Худи `/settings` ба план вобаста НЕСТ (вагарна ширкат ба саҳифаи
+  // ивази план расида наметавонист) — танҳо ҳамин ду корт.
+  const canSeeWebsite = hasPermission("public_site.view") && hasFeature("public_website");
 
   // Дари вуруд: ҳамон савол, ки `(protected)/layout.tsx` барои банди меню
   // медиҳад — ду ҷавоби гуногун наметавонанд бошанд.

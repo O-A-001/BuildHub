@@ -28,7 +28,7 @@
 // сервер аст. Ин ҷо танҳо тугмаи бемаъно нест карда мешавад ва хатои воқеӣ
 // хонда мешавад.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../../features/saas/navigation";
@@ -51,6 +51,7 @@ import {
   SaasStatusBadge,
   SaasTable,
   dateText,
+  newIdempotencyKey,
   saasControlStyle,
   useSaasError,
   useSaasMutation,
@@ -116,9 +117,26 @@ function MembersBody() {
     { onSuccess: () => reloadMembers() }
   );
 
+  // *** ЧАРО КАЛИД БА ПАЙКАРАИ ДАРХОСТ БАСТА МЕШАВАД ***
+  // `POST /invitations/` идемпотентӣ аст. Калиди НАВ дар ҳар кӯшиш маънои
+  // онро дошт, ки такрори шабакавӣ ДУ даъватнома мефиристад; калиди ЯККАРАТА
+  // барои тамоми умри саҳифа бошад пас аз ислоҳи почта 409
+  // `idempotency_key_conflict` медод (сервер баданро hash мекунад). Ҳамон
+  // маълумот — ҳамон калид, маълумоти дигар — калиди нав.
+  const inviteKeyRef = useRef<{ payload: string; key: string } | null>(null);
+  const inviteKeyFor = useCallback((payload: string): string => {
+    if (inviteKeyRef.current?.payload !== payload) {
+      inviteKeyRef.current = { payload, key: newIdempotencyKey() };
+    }
+    return inviteKeyRef.current.key;
+  }, []);
+
   const invite = useSaasMutation(
     ({ email, codes }: { email: string; codes: string[] }) =>
-      client.saas.members.invite({ channel: "email", email, roles: codes }),
+      client.saas.members.invite(
+        { channel: "email", email, roles: codes },
+        inviteKeyFor(JSON.stringify({ email, codes }))
+      ),
     {
       onSuccess: () => {
         setInviteSent(true);

@@ -55,6 +55,7 @@ import {
   countText,
   limitNameKey,
   saasRoutes,
+  useEntitlements,
   useSaasError,
   useSaasMutation,
   useSaasQuery,
@@ -72,6 +73,8 @@ function PlansBody() {
   const { client, hasPermission } = useAuth();
   const { t, locale } = useLocale();
   const errors = useSaasError();
+  // Снапшоти имкониятҳо — маҳз ҳамин чиз менюи болоиро месозад.
+  const entitlements = useEntitlements();
 
   const canChange = hasPermission(SAAS_PERMISSIONS.changePlan);
 
@@ -128,6 +131,14 @@ function PlansBody() {
       onSuccess: (result: Subscription) => {
         subscription.setData(result);
         setTarget(null);
+        // *** БЕ ИН САТР МЕНЮ ТО RELOAD-и САҲИФА КӮҲНА МЕМОНАД ***
+        // Плани нав модулҳои навро мекушояд (ё мебандад), вале снапшоти
+        // `entitlements/` дар хотираи провайдер аз плани ПЕШИНА мемонад.
+        // Корбар «Такмил додан»-ро мезад, паёми муваффақият мегирифт ва
+        // ҳамоно банди «Молия»-ро намедид — то он даме ки браузерро F5
+        // мекард. Сервер аллакай ҳақиқати навро дорад; ин ҷо танҳо онро
+        // аз нав мепурсем.
+        entitlements.reload();
       },
     }
   );

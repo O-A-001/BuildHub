@@ -28,3 +28,5 @@ export * from "./chrome";
 export * from "./table";
 export * from "./dialogs";
 export * from "./guard";
+export * from "./entitlements";
+export * from "./feature-locked";

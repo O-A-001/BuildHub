@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import type { ApiErrorDetailField, ProjectWriteBody } from "@buildhub/types";
 import { useT } from "../../../components/i18nExtra";
-import { apiMessage, fieldErrors } from "../_shared/errors";
+import { apiMessage, fieldErrors, planLimitDetail, type PlanLimitDetail } from "../_shared/errors";
 import { ErrorBox, PageHeader } from "../_shared/state";
 import { ProjectForm } from "../_shared/ProjectForm";
 
@@ -20,6 +20,7 @@ export default function NewProjectPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<ApiErrorDetailField[]>([]);
+  const [planLimit, setPlanLimit] = useState<PlanLimitDetail | null>(null);
 
   const canCreate = hasPermission("project.create");
 
@@ -27,12 +28,14 @@ export default function NewProjectPage() {
     setBusy(true);
     setError(null);
     setDetails([]);
+    setPlanLimit(null);
     try {
       const created = await client.createProject(body);
       router.push(`/projects/${created.id}`);
     } catch (err) {
       setError(apiMessage(locale, err));
       setDetails(fieldErrors(err));
+      setPlanLimit(planLimitDetail(err));
       setBusy(false);
     }
   };
@@ -45,7 +48,7 @@ export default function NewProjectPage() {
       />
       {canCreate ? (
         <>
-          <ErrorBox message={error} details={details} />
+          <ErrorBox message={error} details={details} planLimit={planLimit} />
           <ProjectForm
             busy={busy}
             submitLabel={t("common.create")}

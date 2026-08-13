@@ -14,6 +14,19 @@
 // Рӯйхати дастӣ як забонро фаромӯш мекунад ва тарҷумаҳои тайёр барои корбар
 // дастнорас мемонанд. Ин ҷо ҳамон рӯйхатест, ки худи пакети i18n эълон
 // мекунад — забони нав худ ба худ тугма мегирад.
+//
+// *** ДУ ДАРВОЗАИ ҶУДО: ИҶОЗАТ ва ПЛАН ***
+// `hasPermission(code)` ба саволи «оё ин КОРБАР ҳақ дорад?» ҷавоб медиҳад,
+// `hasFeature(code)` — ба саволи «оё ин ШИРКАТ ин модулро харидааст?».
+// Онҳо ҳеҷ гоҳ ҳамдигарро иваз намекунанд: соҳиби ширкат ҳамаи иҷозатҳоро
+// дорад, вале плани `starter` «Молия»-ро надорад. То ин ҷо меню танҳо саволи
+// ЯКУМро медод ва натиҷа банди МУРДА буд — корбар ба `/finance` мезад ва
+// 403 `feature_not_available` мегирифт (сценарияи D-и Manual QA).
+//
+// Бандҳои `/dashboard`, `/projects`, `/inventory`, `/members`, `/branches`,
+// `/audit`, `/settings` ҚАСДАН гейти план НАДОРАНД: онҳо ҳастаи маҳсуланд ва
+// дар ҳар план кор мекунанд. Бастани онҳо ширкати `starter`-ро аз идораи худи
+// обунааш маҳрум мекард — яъне аз роҳи такмили план.
 
 import { useEffect } from "react";
 import Link from "next/link";
@@ -23,6 +36,7 @@ import { LOCALES } from "@buildhub/i18n";
 import { useLocale } from "../locale";
 import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
 import { SAAS_SETTINGS_HOME, hasAnySaasPermission } from "../features/saas/navigation";
+import { useEntitlements } from "../features/saas/shared/entitlements";
 // Луғати модули муштариён ҳанӯз дар `@buildhub/i18n` НЕСТ (дар ҳамин мавҷ
 // агенти дигар ба `packages/i18n/src/customerPortal/*` менависад ва ду
 // агент дар як файл бархӯрд мекарданд). То кӯчонидан номи банди меню аз
@@ -37,6 +51,7 @@ interface NavItem {
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { me, loading, companyId, logout, hasPermission } = useAuth();
+  const { hasFeature } = useEntitlements();
   const { t, locale, setLocale } = useLocale();
   const router = useRouter();
 
@@ -57,52 +72,59 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     {
       href: "/executive",
       label: t("executive.common.moduleName"),
-      visible: hasPermission("executive.view"),
+      visible: hasPermission("executive.view") && hasFeature("executive"),
     },
     { href: "/projects", label: t("nav.projects"), visible: hasPermission("project.view") },
     { href: "/inventory", label: t("nav.inventory"), visible: hasPermission("unit.view") },
     {
       href: CRM_HOME_HREF,
       label: t("crm.navigation.crm"),
-      visible: hasAnyCrmPermission(hasPermission),
+      visible: hasAnyCrmPermission(hasPermission) && hasFeature("crm"),
     },
     {
       href: "/construction",
       label: t("construction.common.moduleTitle"),
-      visible: hasPermission("construction.view"),
+      visible: hasPermission("construction.view") && hasFeature("construction"),
     },
     {
       href: "/procurement",
       label: t("procurement.common.moduleTitle"),
-      visible: hasPermission("procurement.view"),
+      visible: hasPermission("procurement.view") && hasFeature("procurement"),
     },
     {
       href: "/warehouse",
       label: t("warehouse.common.moduleTitle"),
-      visible: hasPermission("warehouse.view"),
+      visible: hasPermission("warehouse.view") && hasFeature("warehouse"),
     },
+    // Иҷозат ҳамон `warehouse.view` аст (техника аз анбор ҷудо нашудааст),
+    // вале имконияти ПЛАН ҷудост: `equipment` як сатри ҷудои реестр аст ва
+    // планҳо онро бе анбор мефурӯшанд.
     {
       href: "/equipment",
       label: t("equipment.common.moduleTitle"),
-      visible: hasPermission("warehouse.view"),
+      visible: hasPermission("warehouse.view") && hasFeature("equipment"),
     },
     {
       href: "/finance",
       label: t("finance.common.moduleName"),
-      visible: hasPermission("finance.view"),
+      visible: hasPermission("finance.view") && hasFeature("finance"),
     },
     // Муштариён — пас аз молия ва пеш аз қувваи корӣ: ҳарду бахши «пул» дар
     // паҳлӯи ҳам меистанд, зеро корманди фурӯш аз `/finance` маҳз ба
     // пардохти муштарӣ мегузарад.
+    //
+    // Коди имконият `customer_portal` аст, на `customers`: реестри backend
+    // маҳз ҳамин номро дорад ва номи дигар ҳамеша `undefined` (яъне
+    // fail-open) медод — гейт бесадо аз кор мемонд.
     {
       href: "/customers",
       label: customersText(locale, "customers.common.moduleName"),
-      visible: hasPermission("customers.view"),
+      visible: hasPermission("customers.view") && hasFeature("customer_portal"),
     },
     {
       href: "/workforce",
       label: t("workforce.common.moduleName"),
-      visible: hasPermission("workforce.view"),
+      visible: hasPermission("workforce.view") && hasFeature("workforce"),
     },
     { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
     { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },

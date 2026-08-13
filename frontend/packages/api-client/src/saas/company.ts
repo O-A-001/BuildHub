@@ -100,9 +100,17 @@ export function createSaasMembersApi(http: SaasHttp) {
      * ДУ дарвоза пеш аз мантиқ: тасдиқи email (403
      * `email_verification_required`) ва `can_invite_with_role` (403 бо
      * `details.reason = "role_assignment_not_permitted"`).
+     *
+     * *** ЧАРО `idempotencyKey` ҲАТМИСТ ***
+     * `InvitationCreateView.post` бо `@idempotent("invitation_create")` пӯшида
+     * шудааст: бе сарлавҳа сервер ФАВРАН 400 `idempotency_key_missing` медиҳад
+     * ва ҳеҷ даъватнома фиристода намешавад. Аргумент қасдан ихтиёрӣ НЕСТ —
+     * маҳз ҳамон «ихтиёрӣ» буд, ки тугмаи «Даъват кардан»-и
+     * `/settings/company/members`-ро дар ҳар кӯшиш мешикаст, дар ҳоле ки
+     * TypeScript ҳеҷ чиз намегуфт.
      */
-    invite: (body: InvitationCreateBody) =>
-      http.post<Invitation>(SAAS_INVITATIONS_ROOT, body),
+    invite: (body: InvitationCreateBody, idempotencyKey: string) =>
+      http.post<Invitation>(SAAS_INVITATIONS_ROOT, body, idempotencyKey),
   };
 }
 

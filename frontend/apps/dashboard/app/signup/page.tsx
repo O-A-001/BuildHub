@@ -57,6 +57,7 @@ import {
   countText,
   limitNameKey,
   moneyText,
+  newIdempotencyKey,
   saasControlStyle,
   useSaasError,
   useSaasSharedStyles,
@@ -97,22 +98,6 @@ const FIELD_STEP: Readonly<Record<string, Step>> = {
   plan_code: "plan",
 };
 
-/**
- * UUID-и версияи 4.
- *
- * `crypto.randomUUID` дар ҳамаи браузерҳои ҳадафӣ ҳаст, вале дар муҳити
- * тест ва дар контексти ғайри-secure он метавонад набошад — ва набудани он
- * набояд бақайдгириро вайрон кунад. Fallback сифати криптографӣ надорад ва
- * ба он ниёз ҳам нест: калид танҳо бояд ЯГОНА бошад, на пешгӯинашаванда.
- */
-function newIdempotencyKey(): string {
-  const cryptoRef = globalThis.crypto as Crypto | undefined;
-  if (cryptoRef !== undefined && typeof cryptoRef.randomUUID === "function") {
-    return cryptoRef.randomUUID();
-  }
-  const random = () => Math.floor(Math.random() * 0x100000000).toString(16);
-  return `bh-${Date.now().toString(16)}-${random()}-${random()}`;
-}
 
 // =============================================================================
 // Ҳолати форма

@@ -617,8 +617,17 @@ def change_plan(
     """
     from apps.audit import services as audit
 
+    # *** ЧАРО ``of=("self",)`` ***
+    # ``Subscription.plan`` FK-и NULL-шаванда аст, бинобар ин
+    # ``select_related("plan")`` ба SQL ``LEFT OUTER JOIN`` меорад. PostgreSQL
+    # бошад ``FOR UPDATE``-ро ба тарафи NULL-шавандаи outer join ИҶОЗАТ
+    # НАМЕДИҲАД ва дархостро бо ``FeatureNotSupported`` мепартояд — яъне ҳар
+    # ``change_plan`` дар база PostgreSQL 500 медод (дар SQLite-и тестҳо
+    # ``FOR UPDATE`` умуман сарфи назар мешавад ва хато пинҳон мемонд).
+    # ``of=("self",)`` танҳо сатри ХУДИ обунаро қулф мекунад — маҳз ҳамон чизе,
+    # ки ин ҷо лозим аст: ``plan`` ва ``company`` ин ҷо навишта намешаванд.
     locked = (
-        Subscription.objects.select_for_update()
+        Subscription.objects.select_for_update(of=("self",))
         .order_by()
         .select_related("plan", "company")
         .filter(pk=subscription.pk)

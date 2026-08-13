@@ -35,6 +35,10 @@ import {
   useEquipmentOverview,
   type EquipmentColumn,
 } from "../../features/equipment";
+import {
+  SaasFeatureLockedState,
+  isFeatureLockedError,
+} from "../../features/saas/shared/feature-locked";
 
 function FleetSummary() {
   const { t } = useLocale();
@@ -306,7 +310,12 @@ function EquipmentListContent() {
         </EquipmentField>
       </EquipmentFilters>
 
-      {list.error !== null && list.error !== undefined ? (
+      {/* Дарвозаи ПЛАН пеш аз хатои оддӣ: `feature_not_available` 403 аст,
+          вале «иҷозат надоред» нест — роҳи ҳал такмили план мебошад ва
+          тугмаи «Такрор» дар ин ҳолат ҳамеша ҳамон 403-ро медод. */}
+      {isFeatureLockedError(list.error) ? (
+        <SaasFeatureLockedState requestId={errors.requestId(list.error)} />
+      ) : list.error !== null && list.error !== undefined ? (
         <EquipmentErrorState
           variant={errors.isBusinessRule(list.error) ? "businessRule" : "error"}
           message={errors.message(list.error)}

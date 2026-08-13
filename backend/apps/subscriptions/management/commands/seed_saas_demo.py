@@ -448,6 +448,17 @@ class Command(BaseCommand):
     # =========================================================================
     def _seed_company(self, spec: CompanySpec, password: str) -> None:
         company, owner, subscription = self._create_tenant(spec, password)
+        # *** ЧАРО ПОЧТАИ СОҲИБ ТАСДИҚ КАРДА МЕШАВАД ***
+        # `signup` почтаро ТАСДИҚНАШУДА мемонад — корбари воқеӣ ба мактуб
+        # мезанад. Соҳиби НАМОИШӢ ҳеҷ гоҳ ба мактуб намезанад, бинобар ин ӯ дар
+        # дарвозаи мулоими `require_verified_email` мемонд ва тугмаи «Даъват
+        # кардан»-и `/settings/company/members` ҳамеша 403
+        # `email_verification_required` медод — яъне қадами онбординги
+        # `invite_team` ва тамоми ҷараёни даъват дар намоиш САНҶИДАНОШАВАНДА
+        # буданд. Ҳисобҳои платформа аллакай бо ҳамин сабаб тасдиқ мешаванд
+        # (ниг. `_seed_platform_accounts`); ин ҷо ҳамон қоида ба tenant низ
+        # татбиқ мешавад.
+        self._verify_email(owner)
         self._billing_profile(company, spec, owner)
         self._invite_teammates(company, spec, owner, password)
         self._branding(company, owner)
@@ -462,6 +473,14 @@ class Command(BaseCommand):
             # сид дар браузер санҷиднашаванда мемонд.
             self._suspend(company, owner)
         self.tenants[spec.key] = (company, owner, subscription)
+
+    def _verify_email(self, user: User) -> None:
+        """Почтаи корбари намоишӣ тасдиқшуда ҳисоб мешавад (идемпотентӣ)."""
+        if user.email_verified_at is not None:
+            return
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=["email_verified_at", "updated_at"])
+        self._bump("emails_verified")
 
     def _create_tenant(
         self, spec: CompanySpec, password: str
@@ -554,12 +573,15 @@ class Command(BaseCommand):
                 roles=[role],
             )
             self._bump("invitations")
-            accept_invitation(
+            membership = accept_invitation(
                 raw_token,
                 first_name=first_name,
                 last_name=last_name,
                 password=password,
             )
+            # Ҳамкор низ ҳисоби намоишист ва ба мактуб намезанад — вагарна
+            # ҳар санҷиши «даъват аз номи ҳамкор» ҳамон 403-ро мегирифт.
+            self._verify_email(membership.user)
             self._bump("teammates")
             self._bump("memberships")
 
