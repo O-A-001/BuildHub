@@ -207,8 +207,9 @@ def _emit(
     marker: Any,
     actor: Any,
 ) -> None:
-    """Пахш + огоҳинома пас аз commit; ҳарду best-effort."""
-    events.broadcast_warehouse(instance.company_id, event, payload_builder(instance))
+    """Пахш + огоҳинома + webhook пас аз commit; ҳамааш best-effort."""
+    payload = payload_builder(instance)
+    events.broadcast_warehouse(instance.company_id, event, payload)
     try:
         notify_warehouse(
             company=instance.company,
@@ -217,11 +218,27 @@ def _emit(
             recipients=resolve_users(instance.company, recipient_ids),
             subject=subject,
             marker=marker,
-            data=payload_builder(instance),
+            data=payload,
             actor=actor,
         )
     except Exception:
         log.debug("warehouse_notify_failed", extra={"warehouse_event": event})
+    publish_webhook(instance.company, event, payload, dedupe=(instance.pk, marker))
+
+
+def publish_webhook(company: Any, event: str, payload: Mapping[str, Any], *, dedupe) -> None:
+    """Ҳамон рӯйдодро ба муҳаррики webhook мефиристад.
+
+    Бе ``on_commit``-и дуюм: ҳам ``emit_*`` ва ҳам ``broadcast_stock_levels``
+    аллакай аз ``transaction.on_commit``-и ``services_stock``/``services_issues``
+    даъват мешаванд.
+    """
+    try:
+        from apps.integrations.hooks import publish_domain_event
+
+        publish_domain_event(company, event, payload, dedupe=dedupe)
+    except Exception:
+        log.warning("warehouse_webhook_failed", extra={"warehouse_event": event})
 
 
 def emit_goods_receipt(receipt: Any, event: str, *, actor: Any = None) -> None:
@@ -310,12 +327,13 @@ def broadcast_stock_levels(company_id: Any, material_ids: Iterable[Any]) -> None
                 event = events.STOCK_LOW
             else:
                 continue
-            events.broadcast_warehouse(
-                company_id,
-                event,
-                events.stock_level_payload(
-                    material_id=row["material_id"], on_hand=on_hand, reorder_level=reorder
-                ),
+            payload = events.stock_level_payload(
+                material_id=row["material_id"], on_hand=on_hand, reorder_level=reorder
             )
+            events.broadcast_warehouse(company_id, event, payload)
+            # ``on_hand`` ба калиди идемпотентӣ меравад: ҳамон мавод дар ҳамон
+            # сатҳ ду таҳвил намедиҳад, вале ҳар камшавии НАВ рӯйдоди худро
+            # мегирад — вагарна анбори холишаванда пас аз як паём хомӯш мешуд.
+            publish_webhook(company_id, event, payload, dedupe=(row["material_id"], str(on_hand)))
     except Exception:
         log.debug("warehouse_stock_level_broadcast_failed")

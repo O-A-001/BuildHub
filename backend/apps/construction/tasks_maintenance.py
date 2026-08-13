@@ -400,9 +400,34 @@ def send_notifications(
     body: str,
     data: dict[str, Any],
 ) -> int:
-    """Огоҳиномаро ба ҳар гиранда мефиристад ва шумораи фиристодаро медиҳад."""
+    """Огоҳиномаро ба ҳар гиранда мефиристад ва шумораи фиристодаро медиҳад.
+
+    *** ЧАРО WEBHOOK МАҲЗ ИН ҶО ***
+
+    Ин функсия ҳастаи МУШТАРАКИ ҳамаи вазифаҳои даврии шаш апп аст
+    (``finance``, ``procurement``, ``warehouse``, ``workforce``, ``equipment``
+    ва худи ``construction``). Рӯйдодҳои «мӯҳлат гузашт», «захира кам шуд»,
+    «сертификат тамом мешавад» ҲАМАГӢ аз ҳамин ҷо мегузаранд ва ба
+    ``notifications.py``-и домен намерасанд. Васл кардани webhook дар 21 ҷои
+    даъват маънои 21 нусхаи қоида дошт; ин ҷо як сатр кофист.
+
+    Ду ҷузъиёти муҳим:
+
+    * ``publish_domain_event_after_commit`` — ``run_batch`` ҳар сатрро дар
+      ``transaction.atomic``-и худ коркард мекунад ва мо ҳанӯз ДАРУНИ он
+      ҳастем; рӯйдод бояд танҳо пас аз commit-и ҳамон сатр равад.
+    * ``is_known_event`` — ин ҳаста барои огоҳиномаи ДОХИЛӢ низ истифода
+      мешавад ва навъҳое дорад, ки рӯйдоди домен НЕСТАНД
+      (``construction.task.overdue`` ва ғ. — онҳо дар ``events.py`` эълон
+      нашудаанд ва дар ``EVENT_CATALOG`` намебошанд). Бе ин дарвоза ҳар
+      иҷрои шабона log-и огоҳиро бо кодҳои дуруст пур мекард.
+    * ``dedup_key`` (калиди ҲАРРӮЗАИ дафтари Phase 5) ҳамчун калиди
+      идемпотентии webhook гирифта мешавад — ду иҷрои ҳамон рӯз таҳвили дуюм
+      намесозад, вале иҷрои фардо мекунад.
+    """
     from apps.notifications import services as notifications
 
+    _publish_maintenance_webhook(company=company, event=event, data=data)
     sent = 0
     for recipient in recipients:
         notifications.notify(
@@ -415,6 +440,21 @@ def send_notifications(
         )
         sent += 1
     return sent
+
+
+def _publish_maintenance_webhook(*, company: Any, event: str, data: dict[str, Any]) -> None:
+    """Рӯйдоди вазифаи даврӣ → муҳаррики webhook (ниг. ``send_notifications``)."""
+    try:
+        from apps.integrations.event_catalog import is_known_event
+        from apps.integrations.hooks import publish_domain_event_after_commit
+
+        if not is_known_event(event):
+            return
+        publish_domain_event_after_commit(
+            company, event, data, dedupe=(data.get("dedup_key") or data.get("object_id") or "",)
+        )
+    except Exception:
+        log.warning("maintenance_webhook_failed", extra={"maintenance_event": event})
 
 
 def _empty_stats() -> dict[str, int]:

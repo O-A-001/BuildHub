@@ -334,6 +334,7 @@ def _after_create(alert: ExecutiveAlert) -> None:
         source="system",
     )
     events.broadcast_executive(alert.company_id, events.ALERT_CREATED, _payload(alert))
+    notifications.publish_webhook(alert.company_id, events.ALERT_CREATED, _payload(alert))
     if alert.severity == AlertSeverity.CRITICAL:
         notifications.emit_critical_alert(alert)
 
@@ -367,6 +368,7 @@ def _auto_resolve(alert: ExecutiveAlert, *, moment: dt.datetime) -> None:
         source="system",
     )
     events.broadcast_executive(alert.company_id, events.ALERT_RESOLVED, _payload(alert))
+    notifications.publish_webhook(alert.company_id, events.ALERT_RESOLVED, _payload(alert))
 
 
 # =============================================================================
@@ -447,6 +449,7 @@ def create_manual_alert(
         new={"severity": alert.severity, "category": alert.category},
     )
     events.broadcast_executive(alert.company_id, events.ALERT_CREATED, _payload(alert))
+    notifications.publish_webhook(alert.company_id, events.ALERT_CREATED, _payload(alert))
     if alert.severity == AlertSeverity.CRITICAL:
         notifications.emit_critical_alert(alert, actor=actor)
     return alert
@@ -591,6 +594,7 @@ def resolve_alert(
         reason=reason,
     )
     events.broadcast_executive(alert.company_id, events.ALERT_RESOLVED, _payload(alert))
+    notifications.publish_webhook(alert.company_id, events.ALERT_RESOLVED, _payload(alert))
     return alert
 
 

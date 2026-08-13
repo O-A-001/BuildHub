@@ -42,7 +42,7 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.permissions.services import authz
 
-from . import events
+from . import events, notifications
 from .models_risk import (
     OPEN_RISK_STATUSES,
     SYSTEM_RISK_CATEGORY_CODES,
@@ -902,14 +902,14 @@ def _broadcast(risk: ProjectRisk, event: str) -> None:
     Ҳатто ``title`` намеравад: хатари ``restricted`` метавонад номи ҳуҷҷати
     судӣ дошта бошад ва гурӯҳи ``company.<id>`` иҷозатро НАМЕСАНҶАД.
     """
-    events.broadcast_executive(
-        risk.company_id,
-        event,
-        {
-            "risk_id": str(risk.pk),
-            "project_id": str(risk.project_id) if risk.project_id else None,
-            "status": risk.status,
-            "level": risk.level,
-            "category_id": str(risk.category_id),
-        },
-    )
+    payload = {
+        "risk_id": str(risk.pk),
+        "project_id": str(risk.project_id) if risk.project_id else None,
+        "status": risk.status,
+        "level": risk.level,
+        "category_id": str(risk.category_id),
+    }
+    events.broadcast_executive(risk.company_id, event, payload)
+    # Ҳамон payload ба webhook-и берунӣ — филтри рӯйхати сафед ва рӯйхати
+    # сиёҳи канали берунӣ дар ``integrations.hooks`` як ҷо мемонанд.
+    notifications.publish_webhook(risk.company_id, event, payload)

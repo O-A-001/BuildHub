@@ -40,6 +40,7 @@ from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 from apps.properties.models import Unit
 
+from . import events
 from .models import CRMHistorySource, UnitInterest, UnitInterestHistory
 
 log = logging.getLogger("buildhub.crm")
@@ -398,22 +399,22 @@ def _broadcast(interest: UnitInterest, event: str, **extra: Any) -> None:
 
     Хатои қабати рӯйдод ҳеҷ гоҳ амали домениро вайрон намекунад — таваҷҷуҳ
     аллакай дар база сабт шудааст.
-    """
-    from apps.properties import events as inventory_events
 
-    inventory_events.broadcast_inventory(
-        interest.company_id,
-        event,
-        {
-            "unit_interest_id": str(interest.pk),
-            "unit_id": str(interest.unit_id),
-            "opportunity_id": str(interest.opportunity_id) if interest.opportunity_id else None,
-            "interest_level": interest.interest_level,
-            "is_primary": interest.is_primary,
-            "is_active": interest.is_active,
-            **extra,
-        },
-    )
+    Webhook-и берунӣ ҳатман пас аз commit — ниг. ``publish_inventory_event``.
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
+    payload = {
+        "unit_interest_id": str(interest.pk),
+        "unit_id": str(interest.unit_id),
+        "opportunity_id": str(interest.opportunity_id) if interest.opportunity_id else None,
+        "interest_level": interest.interest_level,
+        "is_primary": interest.is_primary,
+        "is_active": interest.is_active,
+        **extra,
+    }
+    events.broadcast_crm(interest.company_id, event, payload)
+    publish_inventory_event(interest.company_id, event, payload)
 
 
 def _notify(interest: UnitInterest, *, actor, event: str, title: str, body: str = "") -> None:
@@ -610,7 +611,7 @@ def create_interest(
         title="Объекти нав ба рӯйхати таваҷҷуҳ илова шуд",
         body=locked_unit.number,
     )
-    _broadcast(interest, "crm_unit_interest.created")
+    _broadcast(interest, events.UNIT_INTEREST_CREATED)
     return interest, warnings
 
 
@@ -860,7 +861,7 @@ def make_primary(
         title="Объекти асосии deal иваз шуд",
         body=locked.unit_snapshot.get("number", "") if locked.unit_snapshot else "",
     )
-    _broadcast(locked, "crm_unit_interest.made_primary")
+    _broadcast(locked, events.UNIT_INTEREST_MADE_PRIMARY)
     return locked, histories
 
 
@@ -950,7 +951,7 @@ def reject_interest(
         title="Объект аз рӯйхати таваҷҷуҳ бароварда шуд",
         body=cleaned_reason,
     )
-    _broadcast(locked, "crm_unit_interest.rejected")
+    _broadcast(locked, events.UNIT_INTEREST_REJECTED)
     return locked, history
 
 
@@ -1049,7 +1050,7 @@ def restore_interest(
         title="Объект ба рӯйхати таваҷҷуҳ баргардонида шуд",
         body=reason,
     )
-    _broadcast(locked, "crm_unit_interest.restored")
+    _broadcast(locked, events.UNIT_INTEREST_RESTORED)
     return locked, history
 
 

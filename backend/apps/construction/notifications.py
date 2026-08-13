@@ -624,13 +624,43 @@ def _emit(
     notifier: Callable[..., Any],
     actor: Any,
 ) -> None:
-    """Пахши realtime ва огоҳиномаро якҷоя, best-effort, иҷро мекунад."""
-    events.broadcast_construction(instance.company_id, event, payload_builder(instance))
+    """Пахши realtime, огоҳинома ва webhook-и берунӣ — ҳамааш best-effort.
+
+    Тартиб қасдан ҳамин аст: канали ДОХИЛӢ аввал. Агар қабати webhook сангин
+    шавад, ҳамкори дохилӣ ҳамоно фавран мебинад, ки чӣ шуд.
+    """
+    payload = payload_builder(instance)
+    events.broadcast_construction(instance.company_id, event, payload)
     try:
         notifier(instance, event, actor=actor)
     except Exception:
         # Огоҳинома best-effort аст — ниг. шарҳи боло.
         log.debug("construction_notify_failed", extra={"construction_event": event})
+    _publish_webhook(instance, event, payload)
+
+
+def _publish_webhook(instance: Any, event: str, payload: Mapping[str, Any]) -> None:
+    """Ҳамон рӯйдодро ба муҳаррики webhook мефиристад.
+
+    Даъват МУСТАҚИМ аст (бе ``on_commit``-и дуюм): ҳамаи даъваткунандагони
+    ``emit_*`` аллакай дар ``transaction.on_commit`` мебошанд (ниг. шарҳи
+    боло), бинобар ин печонидани такрорӣ танҳо як қабати иловагӣ мешуд.
+
+    ``publish_domain_event`` худаш ҳеҷ гоҳ истисно намепартояд; ``try`` ин ҷо
+    барои ҳолати ноумедӣ (масалан нокомии import) аст — амали домен ва
+    огоҳиномаи дохилӣ набояд аз қабати интегратсия вобаста бошанд.
+    """
+    try:
+        from apps.integrations.hooks import publish_domain_event
+
+        publish_domain_event(
+            instance.company,
+            event,
+            payload,
+            dedupe=(instance.pk, getattr(instance, "row_version", None)),
+        )
+    except Exception:
+        log.warning("construction_webhook_failed", extra={"construction_event": event})
 
 
 def emit_task(task: Any, event: str, *, actor: Any = None) -> None:

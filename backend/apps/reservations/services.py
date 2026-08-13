@@ -41,10 +41,10 @@ from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 from apps.crm.models import CRMHistorySource
 from apps.notifications import services as notifications
-from apps.properties import events as inventory_events
 from apps.properties import services as property_services
 from apps.properties.models import Unit
 
+from . import events
 from .models import (
     ACTIVE_RESERVATION_STATUSES,
     Reservation,
@@ -333,18 +333,23 @@ def _notify(
 
 
 def _broadcast(reservation: Reservation, event: str, **extra: Any) -> None:
-    """Рӯйдоди realtime барои шоҳмоти инвентар (best-effort)."""
-    inventory_events.broadcast_inventory(
-        reservation.company_id,
-        event,
-        {
-            "reservation_id": str(reservation.pk),
-            "reservation_number": reservation.reservation_number,
-            "unit_id": str(reservation.unit_id),
-            "status": reservation.status,
-            **extra,
-        },
-    )
+    """Рӯйдоди realtime барои шоҳмоти инвентар (best-effort).
+
+    Webhook-и берунӣ ҳамон payload-ро мегирад, вале ҲАТМАН пас аз commit:
+    ин ҷо ҳанӯз дохили транзаксияи банд ҳастем ва мизоҷи берунӣ набояд банди
+    rollback-шударо бигирад (ниг. ``publish_inventory_event``).
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
+    payload = {
+        "reservation_id": str(reservation.pk),
+        "reservation_number": reservation.reservation_number,
+        "unit_id": str(reservation.unit_id),
+        "status": reservation.status,
+        **extra,
+    }
+    events.broadcast_reservation(reservation.company_id, event, payload)
+    publish_inventory_event(reservation.company_id, event, payload)
 
 
 def _sync_unit_expiry(unit_id, expires_at: datetime | None) -> None:
@@ -547,7 +552,7 @@ def create_hold(
         body=f"{number}: объект то {expires_at:%Y-%m-%d %H:%M} банд аст.",
         actor=actor,
     )
-    _broadcast(reservation, "reservation.created", unit_status=Unit.Status.RESERVED)
+    _broadcast(reservation, events.RESERVATION_CREATED, unit_status=Unit.Status.RESERVED)
     return reservation
 
 
@@ -699,7 +704,7 @@ def confirm_reservation(
         body=f"{locked.reservation_number}: банд тасдиқ карда шуд.",
         actor=actor,
     )
-    _broadcast(locked, "reservation.confirmed", unit_status=Unit.Status.BOOKED)
+    _broadcast(locked, events.RESERVATION_CONFIRMED, unit_status=Unit.Status.BOOKED)
     return locked
 
 
@@ -876,7 +881,7 @@ def cancel_reservation(
         allowed_from=CANCELLABLE_STATUSES,
         timestamp_field="cancelled_at",
         action="cancelled",
-        event="reservation.cancelled",
+        event=events.RESERVATION_CANCELLED,
         title="Банд бекор карда шуд",
         membership=membership,
         actor_role=actor_role,
@@ -906,7 +911,7 @@ def release_reservation(
         allowed_from=RELEASABLE_STATUSES,
         timestamp_field="released_at",
         action="released",
-        event="reservation.released",
+        event=events.RESERVATION_RELEASED,
         title="Банд озод карда шуд",
         membership=membership,
         actor_role=actor_role,
@@ -1013,7 +1018,7 @@ def extend_hold(
         body=f"{locked.reservation_number}: то {new_expiry:%Y-%m-%d %H:%M}.",
         actor=actor,
     )
-    _broadcast(locked, "reservation.extended", hold_expires_at=new_expiry.isoformat())
+    _broadcast(locked, events.RESERVATION_EXTENDED, hold_expires_at=new_expiry.isoformat())
     return locked
 
 
@@ -1112,7 +1117,7 @@ def expire_reservations(*, now: datetime | None = None, batch_size: int = 100) -
             body=f"{locked.reservation_number}: объект ба фурӯш баргардонида шуд.",
             actor=None,
         )
-        _broadcast(locked, "reservation.expired", unit_released=released)
+        _broadcast(locked, events.RESERVATION_EXPIRED, unit_released=released)
 
     return {
         "scanned": len(candidate_ids),

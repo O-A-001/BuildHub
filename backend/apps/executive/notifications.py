@@ -170,6 +170,29 @@ def emit_critical_alert(alert: Any, *, actor: Any = None) -> None:
     transaction.on_commit(_emit)
 
 
+def publish_webhook(company_id: Any, event: str, payload: Mapping[str, Any]) -> None:
+    """Рӯйдоди executive-ро ба муҳаррики webhook мефиристад — пас аз commit.
+
+    *** ЧАРО НА ДАР ``emit_critical_alert`` ***
+
+    ``emit_critical_alert`` танҳо барои огоҳии КРИТИКӢ даъват мешавад ва танҳо
+    як коди ``alert.created``-ро мебарад. Рӯйдодҳои ``alert.resolved`` ва
+    ``risk.*`` умуман аз он ҷо намегузаранд — онҳо мустақим ба
+    ``events.broadcast_executive`` мераванд. Аз ин рӯ ин ҷо функсияи ҶУДО аст
+    ва ``services_alert``/``services_risk`` онро дар паҳлӯи ҳар пахш даъват
+    мекунанд: обунаи webhook набояд аз шиддати огоҳӣ вобаста бошад.
+
+    Варианти ``after_commit``: ``services_alert``/``services_risk`` ҳангоми
+    пахш ҳанӯз дар ``@transaction.atomic`` мебошанд.
+    """
+    try:
+        from apps.integrations.hooks import publish_domain_event_after_commit
+
+        publish_domain_event_after_commit(company_id, event, payload)
+    except Exception:
+        log.warning("executive_webhook_failed", extra={"executive_event": event})
+
+
 __all__ = [
     "DEDUPE_FIELD",
     "EVENT_LABELS",
@@ -179,5 +202,6 @@ __all__ = [
     "emit_critical_alert",
     "notify_executive",
     "permission_holder_ids",
+    "publish_webhook",
     "resolve_users",
 ]

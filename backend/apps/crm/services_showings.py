@@ -49,7 +49,7 @@ from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 from apps.properties.models import Unit
 
-from . import services_interests
+from . import events, services_interests
 from .models import CRMHistorySource, PropertyShowing, ShowingStatusHistory, UnitInterest
 
 log = logging.getLogger("buildhub.crm")
@@ -547,10 +547,14 @@ def _broadcast(showing: PropertyShowing, event: str) -> None:
 
     Хатои қабати рӯйдод ҳеҷ гоҳ амали домениро вайрон намекунад: намоиш аллакай
     дар база сабт шудааст.
-    """
-    from apps.properties import events as inventory_events
 
-    inventory_events.broadcast_inventory(showing.company_id, event, event_payload(showing))
+    Webhook-и берунӣ ҳатман пас аз commit — ниг. ``publish_inventory_event``.
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
+    payload = event_payload(showing)
+    events.broadcast_crm(showing.company_id, event, payload)
+    publish_inventory_event(showing.company_id, event, payload)
 
 
 def _notify(
@@ -582,12 +586,12 @@ def _notify(
 #: Ҳолат -> номи рӯйдод. Дар як ҷо нигоҳ дошта мешавад, то муҳаррик ва рӯпӯшҳо
 #: ҳамон як номро истифода баранд ва номи нав фаромӯш нашавад.
 _STATUS_EVENTS: dict[str, str] = {
-    PropertyShowing.Status.SCHEDULED: "crm.showing.scheduled",
-    PropertyShowing.Status.CONFIRMED: "crm.showing.confirmed",
-    PropertyShowing.Status.RESCHEDULED: "crm.showing.rescheduled",
-    PropertyShowing.Status.COMPLETED: "crm.showing.completed",
-    PropertyShowing.Status.CANCELLED: "crm.showing.cancelled",
-    PropertyShowing.Status.NO_SHOW: "crm.showing.no_show",
+    PropertyShowing.Status.SCHEDULED: events.SHOWING_SCHEDULED,
+    PropertyShowing.Status.CONFIRMED: events.SHOWING_CONFIRMED,
+    PropertyShowing.Status.RESCHEDULED: events.SHOWING_RESCHEDULED,
+    PropertyShowing.Status.COMPLETED: events.SHOWING_COMPLETED,
+    PropertyShowing.Status.CANCELLED: events.SHOWING_CANCELLED,
+    PropertyShowing.Status.NO_SHOW: events.SHOWING_NO_SHOW,
 }
 
 
@@ -773,7 +777,7 @@ def create_showing(
         event="crm.showing.scheduled",
         title="Ба шумо намоиши нав таъин шуд",
     )
-    _broadcast(showing, "crm.showing.scheduled")
+    _broadcast(showing, events.SHOWING_SCHEDULED)
     return showing, warnings
 
 
@@ -1233,7 +1237,7 @@ def reschedule_showing(
         # Бозгашт ба ``scheduled`` аз рӯи ҳолат рӯйдоди ``scheduled`` медиҳад,
         # вале барои гиранда ин ҳамоно КӮЧОНИДАНИ вақт аст — бинобар ин
         # ``crm.showing.rescheduled`` низ ошкоро фиристода мешавад.
-        _broadcast(rescheduled, "crm.showing.rescheduled")
+        _broadcast(rescheduled, events.SHOWING_RESCHEDULED)
     _notify(
         rescheduled,
         actor=actor,

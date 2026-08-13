@@ -34,6 +34,7 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 
+from . import events
 from .models import CRMNote
 from .services_activities import private_filter_q
 
@@ -173,10 +174,15 @@ def event_payload(note: CRMNote) -> dict[str, Any]:
 
 
 def _broadcast(note: CRMNote, event: str) -> None:
-    """Рӯйдоди realtime (best-effort) — бадана МИНИМАЛӢ."""
-    from apps.properties import events as inventory_events
+    """Рӯйдоди realtime (best-effort) — бадана МИНИМАЛӢ.
 
-    inventory_events.broadcast_inventory(note.company_id, event, event_payload(note))
+    Webhook-и берунӣ ҳатман пас аз commit — ниг. ``publish_inventory_event``.
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
+    payload = event_payload(note)
+    events.broadcast_crm(note.company_id, event, payload)
+    publish_inventory_event(note.company_id, event, payload)
 
 
 def _notify_owner(note: CRMNote, *, actor, event: str, title: str) -> None:
@@ -247,7 +253,7 @@ def create_note(
             },
         )
     _notify_owner(note, actor=actor, event="crm.note.created", title="Ёддошти нав илова шуд")
-    _broadcast(note, "crm.note.created")
+    _broadcast(note, events.NOTE_CREATED)
     return note
 
 
@@ -349,7 +355,7 @@ def revise_note(
             reason=reason,
             severity="info",
         )
-    _broadcast(revision, "crm.note.revised")
+    _broadcast(revision, events.NOTE_REVISED)
     return revision, locked
 
 
@@ -408,7 +414,7 @@ def archive_note(
             reason=reason,
             severity="warning",
         )
-    _broadcast(locked, "crm.note.archived")
+    _broadcast(locked, events.NOTE_ARCHIVED)
     return locked
 
 

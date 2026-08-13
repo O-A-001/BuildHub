@@ -17,6 +17,11 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.files import services as file_services
+
+# ``hooks`` қасдан ягона чизест, ки аз ``integrations`` гирифта мешавад: он
+# сарҳади устувори «домен -> webhook» аст ва дар сатҳи модул ҳеҷ вобастагии
+# вазнин (``httpx``, моделҳои integrations) намекашад.
+from apps.integrations.hooks import publish_inventory_event
 from apps.permissions.services import authz
 from apps.projects import public_services as project_public_services
 from apps.projects.models import Project
@@ -654,16 +659,20 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
         return UnitSerializer
 
     def _broadcast(self, event, unit, **extra):
-        events.broadcast_inventory(
-            self.request.company.id,
-            event,
-            {
-                "unit_id": str(unit.id),
-                "building_id": str(unit.building_id),
-                "status": unit.status,
-                **extra,
-            },
-        )
+        """Пахши realtime + webhook-и берунӣ бо ЯК payload.
+
+        Webhook ҳатман пас аз commit меравад (``publish_inventory_event``):
+        ин метод дар дохили транзаксияи action даъват мешавад ва мизоҷи берунӣ
+        набояд тағйироти rollback-шударо бигирад.
+        """
+        payload = {
+            "unit_id": str(unit.id),
+            "building_id": str(unit.building_id),
+            "status": unit.status,
+            **extra,
+        }
+        events.broadcast_inventory(self.request.company.id, event, payload)
+        publish_inventory_event(self.request.company.id, event, payload)
 
     def perform_create(self, serializer):
         """Ҳадди ``units`` — банди ҷой дар ҳамон транзаксияи сохтан.
@@ -676,7 +685,7 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
         with transaction.atomic():
             entitlements.consume_slot(self.request.company, Limit.UNITS)
             super().perform_create(serializer)
-        self._broadcast("unit.created", serializer.instance)
+        self._broadcast(events.UNIT_CREATED, serializer.instance)
 
     @extend_schema(tags=["units"], request=ArchiveSerializer, responses=UnitSerializer)
     @action(detail=True, methods=["post"])
@@ -724,7 +733,7 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
                 changed_by=request.user,
             )
         self._record("archived", unit, severity="warning", reason=reason)
-        self._broadcast("unit.archived", unit)
+        self._broadcast(events.UNIT_ARCHIVED, unit)
         return Response(UnitSerializer(unit).data)
 
     @extend_schema(tags=["units"], request=RestoreSerializer, responses=UnitSerializer)
@@ -792,7 +801,7 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
                 changed_by=request.user,
             )
         self._record("restored", unit, severity="notice", reason=reason)
-        self._broadcast("unit.restored", unit)
+        self._broadcast(events.UNIT_RESTORED, unit)
         return Response(UnitSerializer(unit).data)
 
     @extend_schema(tags=["units"], request=ChangeStatusSerializer, responses=UnitSerializer)
@@ -820,7 +829,7 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             severity="notice",
             reason=payload.validated_data.get("reason", ""),
         )
-        self._broadcast("unit.status_changed", unit, from_status=before["status"])
+        self._broadcast(events.UNIT_STATUS_CHANGED, unit, from_status=before["status"])
         return Response(UnitSerializer(unit).data)
 
     @extend_schema(tags=["units"], request=ChangePriceSerializer, responses=UnitSerializer)
@@ -856,7 +865,7 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             reason=data.get("reason", ""),
         )
         self._broadcast(
-            "unit.price_changed",
+            events.UNIT_PRICE_CHANGED,
             unit,
             current_price=None if unit.current_price is None else str(unit.current_price),
         )
@@ -896,7 +905,7 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             severity="warning",
             reason=data["reason"],
         )
-        self._broadcast("unit.sale_reversed", unit, from_status=before["status"])
+        self._broadcast(events.UNIT_SALE_REVERSED, unit, from_status=before["status"])
         return Response(UnitSerializer(unit).data)
 
     @extend_schema(tags=["units"], responses=None)
@@ -1004,11 +1013,9 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
                 new={"created_count": result["created_count"]},
                 severity="notice",
             )
-            events.broadcast_inventory(
-                request.company.id,
-                "unit.bulk_changed",
-                {"op": "create", "count": result["created_count"]},
-            )
+            bulk_payload = {"op": "create", "count": result["created_count"]}
+            events.broadcast_inventory(request.company.id, events.UNIT_BULK_CHANGED, bulk_payload)
+            publish_inventory_event(request.company.id, events.UNIT_BULK_CHANGED, bulk_payload)
             return Response(result, status=201)
         status_code = 422 if commit else 200
         return Response(result, status=status_code)
@@ -1040,11 +1047,9 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
                 new={"updated": result["updated"], "changes": result["changes"]},
                 severity="notice",
             )
-            events.broadcast_inventory(
-                request.company.id,
-                "unit.bulk_changed",
-                {"op": "update", "count": result["updated"]},
-            )
+            bulk_payload = {"op": "update", "count": result["updated"]}
+            events.broadcast_inventory(request.company.id, events.UNIT_BULK_CHANGED, bulk_payload)
+            publish_inventory_event(request.company.id, events.UNIT_BULK_CHANGED, bulk_payload)
             return Response(result, status=200)
         status_code = 422 if commit else 200
         return Response(result, status=status_code)

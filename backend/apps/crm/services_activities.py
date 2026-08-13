@@ -48,6 +48,7 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 
+from . import events
 from .models import ActivityType, CRMActivity, CRMActivityHistory, CRMHistorySource
 
 log = logging.getLogger("buildhub.crm")
@@ -471,10 +472,27 @@ def _broadcast(activity: CRMActivity, event: str) -> None:
 
     Хатои қабати рӯйдод ҳеҷ гоҳ амали домениро вайрон намекунад: фаъолият
     аллакай дар база сабт шудааст.
-    """
-    from apps.properties import events as inventory_events
 
-    inventory_events.broadcast_inventory(activity.company_id, event, event_payload(activity))
+    Ҳамон рӯйдод ба webhook-и берунӣ низ меравад — вале ҲАТМАН пас аз commit
+    (``publish_inventory_event``), зеро ин ҷо ҳанӯз дохили транзаксияи сервис
+    ҳастем ва мизоҷи берунӣ набояд ҳодисаи rollback-шударо бигирад.
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
+    payload = event_payload(activity)
+    events.broadcast_crm(activity.company_id, event, payload)
+    publish_inventory_event(activity.company_id, event, payload)
+
+
+def _publish_webhook_only(activity: CRMActivity, event: str) -> None:
+    """Танҳо webhook-и берунӣ, БЕ пахши realtime (best-effort).
+
+    Барои гузаришҳое, ки шоҳмоти дохилӣ намебинад, вале интегратсияи
+    берунӣ бояд бинад. Пас аз commit — ниг. ``publish_inventory_event``.
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
+    publish_inventory_event(activity.company_id, event, event_payload(activity))
 
 
 def _notify(
@@ -607,9 +625,9 @@ def create_activity(
         event="crm.activity.assigned",
         title="Ба шумо фаъолияти нав таъин шуд",
     )
-    _broadcast(activity, "crm.activity.created")
+    _broadcast(activity, events.ACTIVITY_CREATED)
     if activity.assigned_to_id is not None:
-        _broadcast(activity, "crm.activity.assigned")
+        _broadcast(activity, events.ACTIVITY_ASSIGNED)
     return activity
 
 
@@ -731,7 +749,7 @@ def update_activity(
             event="crm.activity.assigned",
             title="Ба шумо фаъолият таъин шуд",
         )
-        _broadcast(locked, "crm.activity.assigned")
+        _broadcast(locked, events.ACTIVITY_ASSIGNED)
     return locked
 
 
@@ -897,7 +915,7 @@ def complete_activity(
         event="crm.activity.completed",
         title="Фаъолият хотима ёфт",
     )
-    _broadcast(completed, "crm.activity.completed")
+    _broadcast(completed, events.ACTIVITY_COMPLETED)
     return completed, history
 
 
@@ -933,6 +951,11 @@ def cancel_activity(
         event="crm.activity.cancelled",
         title="Фаъолият бекор карда шуд",
     )
+    # Ин се гузариш пахши realtime НАДОРАНД (қарори Phase 10 — шоҳмот танҳо
+    # ҳолати ҷориро мебинад ва бекоркунӣ сатрро аз он мебарорад). Вале барои
+    # системаи БЕРУНӢ маҳз ин гузаришҳо муҳиманд, бинобар ин webhook ошкоро
+    # фиристода мешавад — бе тағйир додани рафтори канали дохилӣ.
+    _publish_webhook_only(cancelled, events.ACTIVITY_CANCELLED)
     return cancelled, history
 
 
@@ -1065,6 +1088,11 @@ def reschedule_activity(
         event="crm.activity.rescheduled",
         title="Вақти фаъолият тағйир ёфт",
     )
+    # Ин се гузариш пахши realtime НАДОРАНД (қарори Phase 10 — шоҳмот танҳо
+    # ҳолати ҷориро мебинад ва бекоркунӣ сатрро аз он мебарорад). Вале барои
+    # системаи БЕРУНӢ маҳз ин гузаришҳо муҳиманд, бинобар ин webhook ошкоро
+    # фиристода мешавад — бе тағйир додани рафтори канали дохилӣ.
+    _publish_webhook_only(locked, events.ACTIVITY_RESCHEDULED)
     return locked, history
 
 
@@ -1170,6 +1198,11 @@ def reopen_activity(
         event="crm.activity.reopened",
         title="Фаъолият аз нав кушода шуд",
     )
+    # Ин се гузариш пахши realtime НАДОРАНД (қарори Phase 10 — шоҳмот танҳо
+    # ҳолати ҷориро мебинад ва бекоркунӣ сатрро аз он мебарорад). Вале барои
+    # системаи БЕРУНӢ маҳз ин гузаришҳо муҳиманд, бинобар ин webhook ошкоро
+    # фиристода мешавад — бе тағйир додани рафтори канали дохилӣ.
+    _publish_webhook_only(locked, events.ACTIVITY_REOPENED)
     return locked, history
 
 
