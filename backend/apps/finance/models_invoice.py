@@ -232,6 +232,11 @@ class VendorInvoice(InventoryModel):
             models.Index(fields=["company", "supplier"]),
             models.Index(fields=["company", "purchase_order"]),
             models.Index(fields=["company", "invoice_date"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/finance/invoices/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            # ``invoice_date`` инро иваз намекунад — 1С пас аз тағйири ҳолат ё
+            # пардохт бояд ҳамон ҳисобномаро дубора гирад, на аз рӯи санаи он.
+            models.Index(fields=["company", "updated_at"], name="idx_vinvoice_company_updated"),
         ]
 
     def __str__(self) -> str:
@@ -464,6 +469,9 @@ class PaymentRecord(InventoryModel):
             models.Index(fields=["company", "supplier"]),
             models.Index(fields=["company", "invoice"]),
             models.Index(fields=["company", "payment_date"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/finance/payments/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_payment_company_updated"),
         ]
 
     def __str__(self) -> str:

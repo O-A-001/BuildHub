@@ -225,6 +225,11 @@ class AttendanceRecord(InventoryModel):
             models.Index(fields=["company", "project", "date"]),
             models.Index(fields=["company", "worker", "date"]),
             models.Index(fields=["company", "project", "check_out"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/workforce/attendance/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            # Индексҳои ``date``-и боло кор намекунанд: ислоҳи ҳозирии ДИРӮЗА
+            # ``date``-ро тағйир намедиҳад, вале системаи муздгирӣ бояд онро бинад.
+            models.Index(fields=["company", "updated_at"], name="idx_attend_company_updated"),
         ]
 
     def __str__(self) -> str:

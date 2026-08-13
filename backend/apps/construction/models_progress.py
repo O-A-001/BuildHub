@@ -191,6 +191,11 @@ class ProgressUpdate(InventoryModel):
             models.Index(fields=["company", "project", "status"]),
             models.Index(fields=["wbs_node", "status", "-reported_at"]),
             models.Index(fields=["project", "-reported_at"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/construction/progress/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            # ``reported_at``-и боло инро иваз намекунад — тасдиқи баъдӣ танҳо
+            # ``updated_at``-ро мехезонад ва мизоҷ бояд ҳамон сатрро дубора гирад.
+            models.Index(fields=["company", "updated_at"], name="idx_progress_company_updated"),
         ]
 
     def __str__(self) -> str:

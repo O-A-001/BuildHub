@@ -312,6 +312,11 @@ class StockItem(InventoryModel):
         indexes = [
             models.Index(fields=["company", "warehouse", "material"]),
             models.Index(fields=["company", "material"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/warehouse/stock/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``. Ин
+            # ҷадвали гармтарини анбор аст — ҳар ҳаракат бақияро мехезонад ва BI
+            # маҳз «чӣ аз кашиши гузашта тағйир ёфт»-ро мепурсад.
+            models.Index(fields=["company", "updated_at"], name="idx_stockitem_company_updated"),
         ]
 
     def __str__(self) -> str:
@@ -402,6 +407,9 @@ class StockMovement(InventoryModel):
             models.Index(fields=["company", "warehouse", "status"]),
             models.Index(fields=["company", "movement_type"]),
             models.Index(fields=["company", "reference_type", "reference_id"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/warehouse/movements/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_stockmove_company_updated"),
         ]
 
     def __str__(self) -> str:

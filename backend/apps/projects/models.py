@@ -84,6 +84,10 @@ class Project(InventoryModel):
             models.Index(fields=["company", "status"]),
             models.Index(fields=["company", "city"]),
             models.Index(fields=["company", "project_type"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/``: ``?updated_since=``
+            # (баробарӣ аз рӯи company, диапазон аз рӯи updated_at) + тартиби
+            # курсорӣ ``(-updated_at, -id)``. Бе он ҳар кашиши мизоҷ seq-scan аст.
+            models.Index(fields=["company", "updated_at"], name="idx_proj_company_updated"),
         ]
 
     def __str__(self) -> str:
