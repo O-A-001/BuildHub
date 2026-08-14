@@ -1303,3 +1303,14 @@ export * from "./integrations";
 // (масалан `ConstructionDocument`) бархӯрд намекунад — номҳо ошкоро ҷудоянд
 // (`DocumentIndexEntry`, `DocumentKind`).
 export * from "./documents";
+
+// Phase 14 — МАРКАЗИ ОГОҲИНОМА (`./notifications/`, `/api/v1/notifications/**`).
+//
+// ОХИРИН меистад — ҳамон сабаби Phase 12–13: `notifications/notification.ts`
+// типҳои базавии ҳамин файлро (`UUID`, `ISODateTime`) `import type` мекунад ва
+// тартиби дигар `TS2303: Circular definition of import alias` медод.
+//
+// Ном бо домени портал бархӯрд НАМЕКУНАД: он ҷо ҳама чиз бо `Portal…` сар
+// мешавад (`PortalNotification`), зеро сарҳадҳо ҷудоянд — `/portal/…` ба
+// муштарии берунӣ ва `/notifications/…` ба корманди дохилӣ.
+export * from "./notifications";

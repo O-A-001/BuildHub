@@ -96,6 +96,30 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         # гурӯҳи ширкат намеравад — рӯйдод сигнали «аз нав хон» аст.
         await self.send_json({"type": "executive", "data": event["payload"]})
 
+    async def documents_event(self, event):
+        # Phase 13: делегатсияи тасдиқ (сохта/бекор/қарори аз номи дигар).
+        #
+        # 【ЧАРО ИН МЕТОД ДЕР ИЛОВА ШУД】Он ҳангоми аудити Phase 14 ГУМ ёфт
+        # шуд. `apps/documents/events.py` лифофаи `documents.event`-ро эълон
+        # мекунад ва `broadcast_documents` аз рӯзи W1-A аз коди ВОҚЕӢ даъват
+        # мешавад, вале consumer методи мувофиқро надошт. Channels номи методро
+        # аз `type` ҳосил мекунад (`type.replace(".", "_")`) ва набудани он
+        # `ValueError` мепартояд — яъне ҳар делегатсия на танҳо намерасид,
+        # балки ПАЙВАСТАГИИ WebSocket-и ҳамаи кушодаро мекушт ва бо он
+        # огоҳиномаҳои ҳамаи доменҳои дигар низ мемурданд.
+        await self.send_json({"type": "documents", "data": event["payload"]})
+
+    async def messaging_event(self, event):
+        # Phase 14: ҳолати паёми БЕРУНшаванда ва автоматизатсия. Ҳамон канали
+        # `company.<id>` бо ҳамон изолятсияи tenant.
+        #
+        # Payload дар `apps/notifications/events.py` бо рӯйхати САФЕДи
+        # ТАНГТАРИНИ лоиҳа филтр мешавад: гурӯҳи ширкат ба ҲАР корманд
+        # мерасад, аз ҷумла ба онҳое, ки `message.view` надоранд — бинобар ин
+        # на матн, на мавзӯъ ва на суроғаи гиранда ҳеҷ гоҳ ба ин ҷо намеояд.
+        # Рӯйдод сигнали «ҳолат иваз шуд» аст, на нусхаи паём.
+        await self.send_json({"type": "messaging", "data": event["payload"]})
+
     @database_sync_to_async
     def _has_active_membership(self, user, company_id) -> bool:
         from apps.memberships.models import Membership

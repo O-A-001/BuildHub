@@ -47,7 +47,18 @@ import {
   CrmLoadingState,
   crmColors,
 } from "../../features/crm/shared/components";
-import { configureCrmRealtime } from "../../features/crm/shared/hooks";
+// *** ЧАРО ИН ҶО ДИГАР `configureCrmRealtime` НЕСТ (Phase 14) ***
+//
+// Танзими канали зинда ба `(protected)/layout.tsx` кӯчонида шуд. Даъват
+// ИДЕМПОТЕНТ НЕСТ: он пайвасти пешинаро пурра мебандад (`shutdown()`), сарфи
+// назар аз шумораи обунашавандагон. Аз Phase 14 зангӯла дар қабати УМУМӢ ба
+// ҳамон канал обуна мешавад, ва даъвати ин ҷо socket-и онро дар ҳар вуруд ба
+// CRM аз нав месохт, ҳангоми баромадан бошад (`configureCrmRealtime(null)`)
+// онро мекушт — зангӯла дар ҳар навигатсия «мурда» мемонд.
+//
+// Қабати CRM ҳамоно ҳамаи рӯйдодҳои худро мегирад: `useCrmRealtimeEvent` ба
+// ҳамон пайвасти ЯГОНАи сатҳи модул обуна мешавад ва ба ҷои танзим танҳо
+// ref-count-ро зиёд мекунад.
 
 const SHELL_STYLE_ELEMENT_ID = "crm-shell-styles";
 
@@ -88,7 +99,7 @@ function useCrmShellStyles(): void {
 }
 
 export default function CrmLayout({ children }: { children: ReactNode }) {
-  const { hasPermission, accessToken, client } = useAuth();
+  const { hasPermission } = useAuth();
   const { t } = useLocale();
   const pathname = usePathname();
   const navId = useId();
@@ -100,27 +111,6 @@ export default function CrmLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => setHydrated(true), []);
-
-  // Realtime танҳо пас аз hydration ва танҳо дар қабати CRM танзим мешавад:
-  // токен маҳз дар браузер дастрас аст, ва берун аз CRM ба он ниёз нест.
-  // Ҳангоми баромадан танзимот бекор мешавад, то socket бо токени кӯҳна
-  // дубора пайваст нашавад.
-  //
-  // Handshake бо ticket-и якдафъаина меравад (`getTicket`), на бо худи access
-  // JWT: query string ба access log-и nginx пурра меафтад ва токени дарозумр
-  // набояд ҳеҷ гоҳ ба он расад. Ticket пеш аз ҳар пайваст нав гирифта мешавад.
-  useEffect(() => {
-    configureCrmRealtime({
-      getToken: () => accessToken(),
-      getTicket: async () => {
-        // Бе сессия дархост ҳам намеравад — realtime хомӯш мемонад.
-        if (accessToken() === null) return null;
-        const { ticket } = await client.createWsTicket();
-        return ticket;
-      },
-    });
-    return () => configureCrmRealtime(null);
-  }, [accessToken, client]);
 
   // Баъди гузариш менюи мобилӣ бояд пӯшида шавад — вагарна мазмуни нав дар
   // зери менюи кушода мемонад ва корбар фикр мекунад, ки чизе нашуд.

@@ -194,6 +194,32 @@ class ThrottleScope:
     #: тамоми феҳристи ҳуҷҷатҳо мешавад.
     DOCUMENT_EXPORT = "document_export"
 
+    # --- Маркази иртибот (Phase 14) ---
+    #
+    # 【ЧАРО ИН СЕ SCOPE АЗ ҲАМАИ ПЕШТАРА ФАРҚ МЕКУНАНД】
+    # Дар ҳамаи scope-ҳои боло ҳад захираи МО-ро муҳофизат мекунад: CPU,
+    # база, анбор. Ин ҷо ҳад ба ҷои он ҷаҳони БЕРУНро муҳофизат мекунад —
+    # почтаи муштарӣ, телефони ӯ ва обрӯи домени фиристандаи мо. Оқибати
+    # аз ҳад гузаштан на «сервер суст шуд», балки «домени мо ба рӯйхати сиёҳи
+    # spam афтод» ё «мизоҷ ҳисоби худро баст» мебошад — ва ҳарду
+    # БЕБОЗГАШТАНД. Аз ин рӯ рақамҳо аз scope-ҳои хониш ба маротиб сахттаранд.
+    #
+    #: Фиристодани ЯК паём. 30/дақиқа — суръати одами воқеӣ дар кор бо мизоҷ
+    #: (як паём дар ду сония аллакай зуд аст).
+    MESSAGE_SEND = "message_send"
+    #: Фиристодани ОММАВӢ. 5/дақиқа ва ин қасдан «хеле кам» менамояд: як
+    #: дархост метавонад ҳазорон гирандаро дар бар гирад, яъне ҳад дар асл
+    #: даҳҳо ҳазор паём/дақиқа иҷозат медиҳад. Ҳимояи ВОҚЕИИ ин ҷо
+    #: ``message_bulk_limit_exceeded`` (шумораи гирандагон) аст; ин сатил
+    #: танҳо аз такрори тасодуфии тугма ва аз скрипти вайроншуда муҳофизат
+    #: мекунад.
+    MESSAGE_SEND_BULK = "message_send_bulk"
+    #: Пешнамоиши қолаб — ``render`` бе фиристодан. Ҳадди фарохтарин (60/дақ),
+    #: зеро ин амали ТАҲРИР аст: муаллиф матнро менависад ва натиҷаро зуд-зуд
+    #: мебинад. Ҳад ҳамоно лозим аст — ``render`` контексти дилхоҳ мегирад ва
+    #: бе сатил ба роҳи арзони бор кардани сервер табдил меёфт.
+    TEMPLATE_PREVIEW = "template_preview"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -294,6 +320,25 @@ API_SCOPES_THROTTLE: tuple[str, ...] = (
 DOCUMENT_SCOPES: tuple[str, ...] = (
     ThrottleScope.DOCUMENT_SEARCH,
     ThrottleScope.DOCUMENT_EXPORT,
+)
+
+#: Scope-ҳои маркази иртибот (Phase 14) — ҲАТМАН дар танзимот бошанд.
+#:
+#: 【ЧАРО TUPLE-и ҶУДО ВА ЧАРО ОШКОРО ДАР `check_throttle_scopes`】Ҳамон дарси
+#: `PLATFORM_SCOPES`/`API_SCOPES_THROTTLE`/`DOCUMENT_SCOPES`:
+#: `routed_throttle_scopes()` танҳо view-ҳоеро мебинад, ки `throttle_classes`-и
+#: ҲАМИН модулро ЭЪЛОН мекунанд. Ҳар се scope ҳанӯз view надоранд (мавҷи W1) ва
+#: маҳз барои ҳамин ин ҷо ошкоро номбар мешаванд: рӯзи васлшавӣ онҳо бе rate
+#: намемонанд.
+#:
+#: Дар ин домен нархи хатогӣ аз ҳамаи блокҳои пештара баландтар аст: scope-и бе
+#: rate ба сатили эҳтиётии `60/min` меафтад ва `message_send_bulk` бо он
+#: 60 партияи оммавӣ дар як дақиқа иҷозат медод — яъне даҳҳо ҳазор мактуб пеш
+#: аз он ки касе камбудиро пай барад.
+MESSAGING_SCOPES: tuple[str, ...] = (
+    ThrottleScope.MESSAGE_SEND,
+    ThrottleScope.MESSAGE_SEND_BULK,
+    ThrottleScope.TEMPLATE_PREVIEW,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
@@ -422,6 +467,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
         | set(PLATFORM_SCOPES)
         | set(API_SCOPES_THROTTLE)
         | set(DOCUMENT_SCOPES)
+        | set(MESSAGING_SCOPES)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:

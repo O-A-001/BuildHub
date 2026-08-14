@@ -163,6 +163,11 @@ export const events: IntegrationsNamespace = {
       "Делегатсияи тасдиқ бекор карда шуд",
     "integrations.events.approval.delegated_decision.name":
       "Қарори тасдиқ аз номи каси дигар қабул шуд",
+    // --- notifications (Phase 14) — маркази иртибот ---
+    "integrations.events.message.sent.name": "Паём фиристода шуд",
+    "integrations.events.message.failed.name": "Фиристодани паём ноком шуд",
+    "integrations.events.message.bulk_completed.name": "Фиристодани оммавӣ анҷом ёфт",
+    "integrations.events.automation.triggered.name": "Автоматизатсия ба кор даромад",
   },
   ru: {
     "integrations.events.construction.daily_report.approved.name": "Ежедневный отчёт утверждён",
@@ -308,6 +313,11 @@ export const events: IntegrationsNamespace = {
       "Делегирование согласования отозвано",
     "integrations.events.approval.delegated_decision.name":
       "Решение принято от имени другого пользователя",
+    // --- notifications (Phase 14) ---
+    "integrations.events.message.sent.name": "Сообщение отправлено",
+    "integrations.events.message.failed.name": "Отправка сообщения не удалась",
+    "integrations.events.message.bulk_completed.name": "Массовая рассылка завершена",
+    "integrations.events.automation.triggered.name": "Автоматизация сработала",
   },
   en: {
     "integrations.events.construction.daily_report.approved.name": "Daily report approved",
@@ -453,5 +463,10 @@ export const events: IntegrationsNamespace = {
       "Approval delegation revoked",
     "integrations.events.approval.delegated_decision.name":
       "Decision taken on behalf of another user",
+    // --- notifications (Phase 14) ---
+    "integrations.events.message.sent.name": "Message sent",
+    "integrations.events.message.failed.name": "Message delivery failed",
+    "integrations.events.message.bulk_completed.name": "Bulk send completed",
+    "integrations.events.automation.triggered.name": "Automation triggered",
   },
 };

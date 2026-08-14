@@ -33,6 +33,12 @@ import {
   useEntitlements,
   useSaasSharedStyles,
 } from "../../features/saas/shared";
+// Танзимоти ШАХСИИ огоҳинома (Phase 14). Он ба реестри `features/saas` дохил
+// НАМЕШАВАД ва набояд шавад: он реестр қарордоди модули SaaS аст (обуна,
+// ҳисоб, аъзоён), огоҳинома бошад ба домени худ тааллуқ дорад. Ин ҷо танҳо
+// ЯК корт бо гейти ХУДИ он гузошта мешавад — ҳамон намунаи `WEBSITE_LINKS`.
+import { showNotificationSettings } from "../../features/notifications/navigation";
+import { notificationRoutes } from "../../features/notifications/shared/constants";
 
 /**
  * Роҳҳое, ки backend ҳанӯз НАДОРАД.
@@ -113,6 +119,44 @@ export default function SettingsHomePage() {
           </section>
         );
       })}
+
+      {/*
+        *** ТАНЗИМОТИ ОГОҲИНОМА (Phase 14) ***
+        Ин ЯГОНА дари саҳифаи `/settings/notifications` дар навигатсия аст:
+        менюи болоӣ банди ҷудо намегирад (он аллакай ҳабдаҳ банд дорад) ва
+        танзимоти ШАХСИИ корбар ба он ҷо тааллуқ надорад. Бе ин корт саҳифа
+        танҳо аз худи `/notifications` дастрас мешуд — яъне корбаре, ки танҳо
+        соатҳои хомӯширо гузоштан мехоҳад, онро ҳеҷ гоҳ намеёфт.
+
+        Гейт ҳамон савол аст, ки худи саҳифа медиҳад (`NotificationGuard`) — ду
+        ҷавоби гуногун наметавонанд бошанд.
+      */}
+      {showNotificationSettings(hasPermission) ? (
+        <section className="stack" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 15 }}>{t("notifications.common.moduleName")}</h2>
+          <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
+            <Link
+              data-nav={notificationRoutes.settings}
+              href={notificationRoutes.settings}
+              style={{
+                display: "block",
+                minWidth: 220,
+                flex: "1 1 220px",
+                border: "1px solid #e5e7eb",
+                borderRadius: 10,
+                padding: 12,
+              }}
+            >
+              <span className="stack" style={{ gap: 4 }}>
+                <strong>{t("notifications.nav.settings")}</strong>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {notificationRoutes.settings}
+                </span>
+              </span>
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       {canSeeWebsite ? (
         <section className="stack" style={{ gap: 8 }}>

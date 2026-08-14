@@ -168,4 +168,7 @@ export const EVENT_SOURCE_APPS = [
   // Он ба `_SOURCES` ОХИРИН илова шудааст ва префикси он `approval.` мебошад,
   // на `documents.` — ниг. эзоҳи `WEBHOOK_EVENT_CODES`.
   "documents",
+  // Phase 14 — `apps/notifications/events.py` (чор рӯйдоди маркази иртибот).
+  // Префиксҳои он `message.` ва `automation.` мебошанд, на `notifications.`.
+  "notifications",
 ] as const;

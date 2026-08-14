@@ -81,6 +81,7 @@ import { createSaasApi, type SaasApi } from "./saas";
 import { createPlatformApi, type PlatformApi } from "./platform";
 import { createIntegrationsApi, type IntegrationsApi } from "./integrations";
 import { createDocumentsApi, type DocumentsApi } from "./documents";
+import { createNotificationsApi, type NotificationsApi } from "./notifications";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -341,6 +342,28 @@ export class ApiClient {
    */
   readonly documents: DocumentsApi;
 
+  /**
+   * Phase 14 — МАРКАЗИ ОГОҲИНОМА (`./notifications/`,
+   * `/api/v1/notifications/**` ва `/api/v1/notification-preferences/`).
+   *
+   * Рӯйхати огоҳиномаҳои ХУДИ корбар, «хондашуда» кардан, танзимоти канал бо
+   * соатҳои хомӯшӣ ва реестри каналҳои таҳвил.
+   *
+   * *** ЧАРО ИН `customerPortal.notifications`-РО ИВАЗ НАМЕКУНАД ***
+   * Он сарҳади МУШТАРИИ берунист (`/api/v1/portal/…`) бо auth-и худи портал ва
+   * бо `unread-count/`/`read-all/`-и ХУДӢ. Ин ҷо сарҳади КОРМАНДи дохилист ва
+   * он ду сарҳадро НАДОРАД. Як домени «умумӣ» маҷбур мешуд ҳар методро бо
+   * шарти «кадом сарҳад?» печонад — ва аввалин фаромӯшӣ огоҳиномаи кормандро
+   * ба муштарӣ мебурд.
+   *
+   * *** ЧАРО СЕАМИ ОН `put`/`withVersion` НАДОРАД ***
+   * Ҳеҷ view-и `apps/notifications/urls.py` метод-и `PUT` надорад, ва ҳеҷ
+   * mutation-и он `expected_version` намехонад: `Notification` модели
+   * versioned нест ва `NotificationPreference` бо `update_or_create` навишта
+   * мешавад.
+   */
+  readonly notifications: NotificationsApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -490,6 +513,21 @@ export class ApiClient {
       // `GET /documents/export/` CSV медиҳад, на JSON, ва сарлавҳаҳои
       // `X-Export-*`-и он ҷузъи ҶАВОБанд — ниг. `downloadFile`.
       download: (p, q) => this.downloadFile(p, q),
+    });
+    this.notifications = createNotificationsApi({
+      getList: (p, q) => this.getList(p, q),
+      // `notification-preferences/` объекти ҳамвор бо `results` медиҳад ва
+      // реестри канал массиви оддӣ — ҳарду `APIView`-и бе пагинатсияанд.
+      get: (p, q) => this.getOne(p, q),
+      // `POST /{id}/read/` ҳоло `@idempotent` надорад ва такрори он безарар
+      // аст, вале «ҳамаро хондан» ҳалқаи дархостҳост — калиди ихтиёрӣ ҳамон
+      // ҷоро арзон мебандад.
+      post: (p, b, k) => this.postWithKey(p, b, k),
+      patch: (p, b) => this.patch(p, b),
+      // Ҳеҷ сарҳади ҲОЗИРА `DELETE` надорад; имзо бо бадан эълон мешавад, то
+      // қарордоди ЯГОНАИ лоиҳа («`expected_version` дар `request.data`») аз
+      // рӯзи аввал ҷой дошта бошад.
+      del: (p, b) => this.remove(p, b),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
@@ -1289,3 +1327,4 @@ export * from "./saas";
 export * from "./platform";
 export * from "./integrations";
 export * from "./documents";
+export * from "./notifications";

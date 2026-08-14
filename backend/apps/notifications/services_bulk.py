@@ -1,0 +1,989 @@
+"""Фиристодани ОММАВӢ: пешнамоиши ҳатмӣ ва ҳимояи бебозгашт (Phase 14, §W1-A).
+
+*** ЧАРО МАҲЗ ИН ҶО ХАТАРНОКТАРИН ҶОИ ТАМОМИ ФАЗА АСТ ***
+
+Ҳар амали дигари система бозгашт дорад: ҳуҷҷатро метавон нест кард, ҳисобномаро
+бекор, ҳолатро баргардонд. Паёми фиристодашуда бозгашт НАДОРАД. Хатои як
+кликӣ — «ба ҳама фирист» ба ҷои «ба ин лоиҳа фирист» — дар як лаҳза ба ҳазорон
+одам мерасад ва натиҷаи он на танҳо шармандагӣ, балки ҷаримаи қонунӣ (паёми
+маркетингӣ бе розигӣ) ва ба «спам» афтодани домени ширкат аст.
+
+Аз ин рӯ ин модул СЕ ҳимояи ҷудо дорад ва ҳеҷ яке аз онҳо дигареро иваз карда
+наметавонад:
+
+1. **Пешнамоиши ҲАТМӢ.** ``plan_bulk`` рақамҳои воқеиро бармегардонад
+   (чанд нафар мегиранд, чанд нафар аз рӯи розигӣ рад шуданд, чанд нафар аз
+   рӯи танзимот, чанд нафар то субҳ мемонанд). Фиристодан бе план имконнопазир
+   аст: ``execute_bulk`` танҳо ``plan_id`` қабул мекунад. Ин на «UX-и хуб»,
+   балки маҳз ҳамон таваққуфест, ки хатои кликро мегирад.
+2. **Ҳадди fan-out.** ``BULK_MAX_RECIPIENTS`` ва ``BULK_HOURLY_CAP``. То ин
+   мавҷ ягон ҳад умуман вуҷуд НАДОШТ: як даъват метавонист сад ҳазор сатр
+   созад ва навбати ``notifications``-ро барои ҳамаи tenant-ҳо банд кунад.
+3. **Розигӣ дар қабати ИҶРО.** Ниг. бахши алоҳидаи поён — ин муҳимтарин
+   қоидаи модул аст.
+
+*** ЧАРО РОЗИГӢ ДУ БОР САНҶИДА МЕШАВАД ***
+
+Байни пешнамоиш ва фиристодан вақт мегузарад — дақиқаҳо, гоҳо соатҳо (маркетолог
+планро месозад, бо роҳбар маслиҳат мекунад, баъд тугмаро мезанад). Маҳз дар
+ҳамин фосила гиранда метавонад аз паёми ПЕШТАРА тугмаи «бекор кардан»-ро занад.
+Агар мо ба рақамҳои план бовар мекардем, паём ба одаме мерафт, ки ҳамагӣ як
+дақиқа пеш ошкоро гуфт «дигар нафирист» — ва ин на камбудии UX, балки
+вайронкунии қонун аст.
+
+Аз ин рӯ ``execute_bulk`` дарвозаро АЗ НАВ мегузаронад ва маҳз натиҷаи он
+ҳақиқат аст. Рақамҳои план ПЕШГӮӢ мебошанд ва ҳеҷ гоҳ ба сифати иҷозат
+истифода намешаванд.
+
+*** ЧӢ АЗ ПЛАН ГИРИФТА МЕШАВАД ВА ЧӢ АЗ НАВ ХОНДА МЕШАВАД ***
+
+Ин тақсим қасдан аст ва сарҳади он ошкор:
+
+* аз БАЗА-и ҷорӣ (ҳар бор аз нав): бекоркунии обуна (``MarketingOptOut``),
+  танзимоти канал ва соатҳои хомӯшӣ (``services_gate``), узвияти фаъол
+  (``Membership``). Ҳамаи инҳо метавонанд байни план ва иҷро иваз шаванд;
+* аз ПЛАН (снапшот): худи рӯйхати гирандагон ва байрақи ``marketing_consent``
+  бо санаи он. Байрақ хосияти сатри МАНБАЪ аст (контакти CRM, профили муштарӣ),
+  ки даъваткунанда додааст — қабати иҷро аз рӯи ``user_id`` онро аз нав сохта
+  наметавонад. Барои ҳамин маҳз он чизе, ки МЕТАВОНАД иваз шавад, аз нав хонда
+  мешавад, ва он чизе, ки сарчашмаи берунӣ дорад, дар план мемонад.
+
+*** ЧАРО ПЛАН ДАР КЭШ АСТ, НА ДАР ҶАДВАЛИ НАВ ***
+
+Ҷадвали «партияи паём» ба мавҷи API тааллуқ дорад ва он ҷо ҳамроҳи модели
+``Message``/``MessageBatch`` меояд. Планро ба ҳамон ҷадвал бастан маънои
+сохтани сутунҳое мебуд, ки пас аз як мавҷ бекор мешаванд. План ҳолати
+КӮТОҲУМР аст: он пешнамоиш аст, на ҳуҷҷат, ва пас аз ``BULK_PLAN_TTL_SECONDS``
+маънои худро гум мекунад (рӯйхат кӯҳна мешавад).
+
+Ва муҳимтарин: гум шудани план ҲЕҶ хатар надорад — маркетолог пешнамоишро аз
+нав месозад. Гум шудани ҳимояи ТАКРОР бошад хатари воқеӣ дорад, ва маҳз он дар
+БАЗА нигоҳ дошта мешавад (``IdempotencyRecord`` + калиди дедупликатсияи ҳар
+сатр) — ниг. ``execute_bulk``.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import logging
+import uuid
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from django.conf import settings
+from django.core.cache import cache
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.common import exceptions as err
+from apps.common.utils import normalize_email, normalize_phone
+
+from . import services as notifications
+from . import services_consent as consent
+from . import services_gate as gate
+from .models import Notification
+from .templates import TemplateCategory, get_template
+
+log = logging.getLogger("buildhub.notifications")
+
+__all__ = [
+    "BULK_TYPE_PREFIX",
+    "IDEMPOTENCY_SCOPE",
+    "BulkPlan",
+    "BulkResult",
+    "Outcome",
+    "RecipientDecision",
+    "execute_bulk",
+    "load_plan",
+    "notification_type_for",
+    "plan_bulk",
+]
+
+#: Пешванди навъи огоҳиномаи партиявӣ.
+#:
+#: 【ЧАРО ПЕШВАНД ЛОЗИМ АСТ】Ҳадди соатӣ бояд танҳо паёмҳои ДАСТӢ-и оммавиро
+#: бишуморад, на ёддиҳонии худкори вазифаро. Пешванди устувор ба пурсиши
+#: ``type__startswith`` имкон медиҳад аз индекси мавҷудаи
+#: ``ix_notif_company_type_created`` истифода барад — ҳамон индексе, ки §W0-B
+#: барои дафтари вазифаҳои даврӣ сохт.
+BULK_TYPE_PREFIX: Final = "message."
+
+#: Доираи ``IdempotencyRecord`` барои иҷрои партия — ниг. ``execute_bulk``.
+IDEMPOTENCY_SCOPE: Final = "message_bulk_execute"
+
+#: Пешфарзҳо. Ҳамаашон дар ``settings`` бо асос эълон шудаанд; ``getattr`` бо
+#: пешфарзи маҳаллӣ қасдан аст — модул бояд ҳам ТО ва ҳам БАЪДИ илова шудани
+#: танзимот якхела кор кунад (ҳамон қарордоди ``tasks_maintenance``).
+DEFAULT_MAX_RECIPIENTS: Final = 5_000
+DEFAULT_HOURLY_CAP: Final = 20_000
+DEFAULT_BATCH_SIZE: Final = 500
+DEFAULT_PLAN_TTL_SECONDS: Final = 3_600
+
+#: Чанд сатр ба пешнамоиш меафтад. Панҷ кофист: намуна барои «ин рӯйхат маҳз
+#: ҳамон касонест, ки ман фикр мекардам» аст, на содироти рӯйхат.
+SAMPLE_SIZE: Final = 5
+
+
+def _setting(name: str, default: int) -> int:
+    return int(getattr(settings, name, default))
+
+
+class Outcome:
+    """Натиҷаи қарор барои ЯК гиранда — кодҳои устувор барои UI ва тест."""
+
+    #: Паём меравад.
+    ALLOWED: Final = "allowed"
+    #: Розигии маркетингӣ нест ё обуна бекор шудааст.
+    BLOCKED_CONSENT: Final = "blocked_consent"
+    #: Худи гиранда ин каналро хомӯш кардааст.
+    BLOCKED_PREFERENCE: Final = "blocked_preference"
+    #: Ҳозир соати хомӯшист — паём меравад, вале ДЕРТАР.
+    DEFERRED: Final = "deferred"
+
+
+@dataclass(frozen=True)
+class RecipientDecision:
+    """Қарор барои як гиранда — БЕ ҳеҷ PII.
+
+    ``recipient_id`` идентификатор аст, на суроға: план ба UI, ба log ва ба
+    кэш меравад ва ҳеҷ яке аз ин се ҷо ҷои e-mail нест (ҳамон қарордоди
+    ``events.py`` ва ``MarketingConsentDenied.details``).
+    """
+
+    recipient_id: str
+    outcome: str
+    reason: str = ""
+
+    def as_payload(self) -> dict[str, str]:
+        return {"recipient_id": self.recipient_id, "outcome": self.outcome, "reason": self.reason}
+
+
+@dataclass(frozen=True)
+class _Target:
+    """Гиранда дар шакли бетараф аз модел — ниг. ``_target_of``."""
+
+    user_id: str
+    email: str = ""
+    phone: str = ""
+    consent: bool = False
+    consent_at: Any = None
+
+    def as_payload(self) -> dict[str, Any]:
+        return {
+            "user_id": self.user_id,
+            "email": self.email,
+            "phone": self.phone,
+            "consent": self.consent,
+            "consent_at": _iso(self.consent_at),
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> _Target:
+        return cls(
+            user_id=str(payload.get("user_id") or ""),
+            email=str(payload.get("email") or ""),
+            phone=str(payload.get("phone") or ""),
+            consent=bool(payload.get("consent")),
+            consent_at=payload.get("consent_at"),
+        )
+
+
+@dataclass(frozen=True)
+class BulkPlan:
+    """Пешнамоиши партия — рақамҳое, ки UI ПЕШ аз фиристодан нишон медиҳад."""
+
+    plan_id: str
+    company_id: str
+    template_code: str
+    notification_type: str
+    total: int
+    allowed: int
+    blocked_by_consent: int
+    blocked_by_preference: int
+    deferred: int
+    sample: tuple[dict[str, str], ...] = ()
+    targets: tuple[_Target, ...] = field(default=(), repr=False)
+    created_at: str = ""
+
+    @property
+    def will_send(self) -> int:
+        """Чанд сатр воқеан сохта мешавад (``allowed`` + ``deferred``).
+
+        ``deferred`` ба ин ҷо дохил аст ва ин ҚАСДАН: паёми ба таъхир афтода
+        РАД нашудааст — сатри огоҳинома фавран сохта мешавад ва танҳо канали
+        берунӣ (почта/SMS) то охири тирезаи хомӯшӣ интизор мешавад.
+        """
+        return self.allowed + self.deferred
+
+    def as_payload(self) -> dict[str, Any]:
+        return {
+            "plan_id": self.plan_id,
+            "company_id": self.company_id,
+            "template_code": self.template_code,
+            "notification_type": self.notification_type,
+            "total": self.total,
+            "allowed": self.allowed,
+            "blocked_by_consent": self.blocked_by_consent,
+            "blocked_by_preference": self.blocked_by_preference,
+            "deferred": self.deferred,
+            "sample": list(self.sample),
+            "targets": [target.as_payload() for target in self.targets],
+            "created_at": self.created_at,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> BulkPlan:
+        return cls(
+            plan_id=str(payload["plan_id"]),
+            company_id=str(payload["company_id"]),
+            template_code=str(payload["template_code"]),
+            notification_type=str(payload["notification_type"]),
+            total=int(payload["total"]),
+            allowed=int(payload["allowed"]),
+            blocked_by_consent=int(payload["blocked_by_consent"]),
+            blocked_by_preference=int(payload["blocked_by_preference"]),
+            deferred=int(payload["deferred"]),
+            sample=tuple(payload.get("sample") or ()),
+            targets=tuple(_Target.from_payload(item) for item in payload.get("targets") or ()),
+            created_at=str(payload.get("created_at") or ""),
+        )
+
+    def fingerprint(self) -> str:
+        """Хулосаи МУНДАРИҶАИ план — барои ``IdempotencyRecord.request_hash``.
+
+        Ду плани гуногун ҳеҷ гоҳ як ``plan_id`` намегиранд (``uuid4``), вале
+        сабти идемпотентӣ майдони ҳатмии ``request_hash`` дорад ва пур кардани
+        он бо сатри холӣ маънои онро дошт, ки санҷиши «ҳамон калид бо мазмуни
+        дигар» абадӣ хомӯш мемонад.
+        """
+        material = "|".join(
+            [self.plan_id, self.company_id, self.template_code, *(t.user_id for t in self.targets)]
+        )
+        return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class BulkResult:
+    """Натиҷаи ВОҚЕИИ иҷро — маҳз ин рақамҳо ба аудит мераванд."""
+
+    plan_id: str
+    created: int = 0
+    blocked_by_consent: int = 0
+    blocked_by_preference: int = 0
+    #: Гиранда дигар узви ФАЪОЛИ ин ширкат нест — ниг. ``_eligible_user_ids``.
+    not_eligible: int = 0
+    duplicates: int = 0
+    already_executed: bool = False
+
+    def as_payload(self) -> dict[str, Any]:
+        return {
+            "plan_id": self.plan_id,
+            "created": self.created,
+            "blocked_by_consent": self.blocked_by_consent,
+            "blocked_by_preference": self.blocked_by_preference,
+            "not_eligible": self.not_eligible,
+            "duplicates": self.duplicates,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any], *, already_executed: bool) -> BulkResult:
+        return cls(
+            plan_id=str(payload.get("plan_id") or ""),
+            created=int(payload.get("created") or 0),
+            blocked_by_consent=int(payload.get("blocked_by_consent") or 0),
+            blocked_by_preference=int(payload.get("blocked_by_preference") or 0),
+            not_eligible=int(payload.get("not_eligible") or 0),
+            duplicates=int(payload.get("duplicates") or 0),
+            already_executed=already_executed,
+        )
+
+
+# =============================================================================
+# Ёридиҳандаҳо
+# =============================================================================
+def _iso(value: Any) -> str:
+    if isinstance(value, dt.datetime | dt.date):
+        return value.isoformat()
+    return str(value) if value else ""
+
+
+def notification_type_for(template_code: str) -> str:
+    """Навъи огоҳиномаи партиявӣ барои як қолаб."""
+    return f"{BULK_TYPE_PREFIX}{template_code}"
+
+
+def _resolve_template(template: Any) -> Any:
+    """Коди қолаб ё худи тавсиф → тавсиф. Коди ношинос — хатои ОШКОР.
+
+    Бар хилофи ``render_email`` (ки қолаби эҳтиётӣ медиҳад, то як мактуб аз
+    сабаби хатои имло гум нашавад) ин ҷо истисно партофта мешавад: фиристодани
+    ҲАЗОР мактуби «эҳтиётӣ» на камбудии хурд, балки садама аст.
+    """
+    code = getattr(template, "code", template)
+    definition = get_template(str(code))
+    if definition is None:
+        from .templates import KNOWN_TEMPLATES
+
+        raise err.TemplateNotFound(
+            details={"template_code": str(code), "known": list(KNOWN_TEMPLATES)}
+        )
+    return definition
+
+
+def _gate_category(template: Any) -> str:
+    """Категорияи қолаб → категорияи дарвоза.
+
+    Ҳарду категорияи қолаб ба категорияи ҒАЙРИҲАТМӢ мераванд — яъне танзимоти
+    корбар ва соатҳои хомӯшӣ ба ҳарду ТАТБИҚ мешаванд. Ин қасдан аст: паёми
+    оммавӣ ҳеҷ гоҳ набояд ба ``MANDATORY_CATEGORIES`` афтад, вагарна як қолаби
+    нодуруст тамғагузошташуда тамоми дарвозаро убур мекард ва соати 03:00 ба
+    ҳазор нафар мерасид.
+    """
+    if getattr(template, "category", "") == TemplateCategory.MARKETING:
+        return gate.NotificationCategory.MARKETING
+    return gate.NotificationCategory.TRANSACTIONAL
+
+
+def _target_of(item: Any) -> _Target:
+    """Ҳар шакли гирандаро ба ``_Target`` табдил медиҳад.
+
+    Се шакл дастгирӣ мешавад ва ҳар се дар код воқеан вомехӯранд:
+
+    * худи ``User`` (ё ``user_id``) — рӯйхати кормандон;
+    * объекте, ки ``user``/``user_id`` дорад ва илова бар он розигии
+      маркетингиро эълон мекунад (контакти CRM-и бо ҳисоб пайвастшуда, профили
+      муштарии портал) — маҳз аз ин ҷо ``consent``/``consent_at`` меояд;
+    * ``UUID``/сатри идентификатор.
+
+    ``consent`` пешфарз ``False`` аст — ҳамон қарори
+    ``MarketingAudience.recipient_of``: «фиристодан ба рӯйхати сатрҳо» набояд
+    роҳи осони убури розигӣ шавад.
+    """
+    owner = getattr(item, "user", None)
+    user_id = getattr(item, "user_id", None)
+    if owner is not None:
+        base = owner
+    elif user_id is not None:
+        base = user_id
+    else:
+        base = item
+    resolved_id = getattr(base, "pk", base)
+    email = normalize_email(str(getattr(item, "email", "") or getattr(base, "email", "") or ""))
+    phone = normalize_phone(
+        str(
+            getattr(item, "primary_phone", "")
+            or getattr(item, "phone", "")
+            or getattr(base, "phone", "")
+            or ""
+        )
+    )
+    return _Target(
+        user_id=str(resolved_id),
+        email=email,
+        phone=phone,
+        consent=bool(getattr(item, "marketing_consent", False)),
+        consent_at=getattr(item, "consent_at", None),
+    )
+
+
+def _consent_denial(*, company, template: Any, target: _Target) -> str:
+    """``""`` агар розигӣ ҳаст; вагарна коди ``ConsentReason``.
+
+    Қолаби ``transactional`` умуман аз ин ҷо намегузарад — ҳамон қоидаи
+    ``require_template_consent``: рамзи тасдиқ ва ҳисобнома набояд аз розигии
+    маркетингӣ вобаста бошанд.
+
+    Барои қолаби ``marketing`` ҳар СЕ шарти ``MarketingAudience`` санҷида
+    мешавад ва шарти сеюм (бекоркунии обуна) ҲАМЕША аз базаи ҷорӣ мехонад —
+    маҳз он метавонад байни план ва иҷро иваз шавад.
+    """
+    if getattr(template, "category", "") != TemplateCategory.MARKETING:
+        return ""
+    recipient = consent.MarketingRecipient(
+        email=target.email,
+        phone=target.phone,
+        consent=target.consent,
+        consent_at=target.consent_at,
+    )
+    return consent.MarketingAudience(company).denial_reason(recipient)
+
+
+def customized_user_ids(
+    *, company_id: Any, notification_type: str, user_ids: Sequence[str]
+) -> set[str]:
+    """Кадом гирандагон УМУМАН сатри танзимот доранд — ЯК пурсиш.
+
+    *** ЧАРО ИН ПУРСИШИ ИЛОВАГӢ АРЗОНТАР АЗ НАБУДАНИ ОН АСТ ***
+
+    ``gate.resolve_channels`` барои ҲАР гиранда як пурсиш мезанад
+    (``load_preference``). Дар партияи 5 000-нафара ин 5 000 пурсиш аст — дар
+    як дархости пешнамоиши интерактивӣ қобили қабул нест.
+
+    Вале сатри ``NotificationPreference`` танҳо он вақт пайдо мешавад, ки
+    корбар ХУДАШ ба чекбокс даст расонад — яъне барои аксарияти мутлақи
+    гирандагон он вуҷуд НАДОРАД. Ин пурсиш маҳз ҳамин рӯйхати кӯтоҳро мегирад
+    ва боқимонда ``gate.default_preference()`` мешавад — қиматест, ки худи
+    модули дарвоза эълон мекунад.
+
+    【ЧАРО ҚОИДАИ БАРТАРИЯТ ИН ҶО ТАКРОР НАМЕШАВАД】``load_preference``
+    қоидаи нозуке дорад (сатри навъи мушаххас бартарӣ дорад, соатҳои хомӯшӣ
+    метавонанд аз сатри ``*`` оянд). Нусхабардории он маҳз ҳамон хатоест, ки
+    ``services_gate`` дар docstring-и худ манъ мекунад. Аз ин рӯ ин ҷо ТАНҲО
+    саволи «оё сатр ҳаст?» ҳал мешавад, ва барои ҳар «ҳа» худи дарвоза даъват
+    мешавад — қарор ҳамеша дар як ҷо мемонад.
+    """
+    from .models import NotificationPreference
+
+    if not user_ids:
+        return set()
+    rows = NotificationPreference.objects.filter(
+        company_id=company_id,
+        user_id__in=list(user_ids),
+        event_type__in=[notification_type, gate.QUIET_HOURS_EVENT_TYPE],
+    ).values_list("user_id", flat=True)
+    return {str(value) for value in rows}
+
+
+def _channel_decision(
+    *, company, template: Any, target: _Target, customized: set[str] | None = None
+) -> tuple[str, str]:
+    """``(outcome, reason)`` аз дарвозаи канал барои як гиранда.
+
+    Каналҳои қолаб (``TemplateDefinition.channels``) санҷида мешаванд:
+    агар ҳадди ақал яке иҷозат дошта бошад — ``allowed``; агар ҳеҷ яке иҷозат
+    надошта бошад, вале ҳадди ақал яке ``defer_until`` дошта бошад —
+    ``deferred``; вагарна ``blocked_preference``.
+
+    ``customized`` натиҷаи ``customized_user_ids`` аст: барои гирандаи бе сатри
+    танзимот дарвоза бе ҳеҷ пурсиш ҳисоб мешавад (``decide_channels`` пурра
+    тоза аст). ``None`` маънои «намедонам» дорад ва ҳамеша роҳи пурраи
+    ``resolve_channels`` меравад — яъне рафтор бетағйир мемонад.
+    """
+    notification_type = notification_type_for(template.code)
+    category = _gate_category(template)
+    if customized is not None and target.user_id not in customized:
+        decisions = gate.decide_channels(
+            company=company,
+            preference=gate.default_preference(),
+            category=category,
+            recipient=target.user_id,
+        )
+    else:
+        decisions = gate.resolve_channels(
+            company=company,
+            recipient=target.user_id,
+            notification_type=notification_type,
+            category=category,
+        )
+    channels = tuple(getattr(template, "channels", ()) or (gate.Channel.IN_APP,))
+    deferred_reason = ""
+    blocked_reason = ""
+    for channel in channels:
+        decision = gate.decision_for(decisions, channel)
+        if decision is None:
+            continue
+        if decision.allowed:
+            return Outcome.ALLOWED, ""
+        if decision.defer_until is not None:
+            deferred_reason = decision.reason
+        else:
+            blocked_reason = decision.reason
+    if deferred_reason:
+        return Outcome.DEFERRED, deferred_reason
+    return Outcome.BLOCKED_PREFERENCE, blocked_reason or gate.DeliveryReason.CHANNEL_DISABLED
+
+
+def _decide(
+    *, company, template: Any, target: _Target, customized: set[str] | None = None
+) -> RecipientDecision:
+    """Қарори пурра барои як гиранда — ҳамон тартиб дар план ва дар иҷро.
+
+    Тартиб МАЪНОДОР аст: аввал розигӣ (манъи ҲУҚУҚӢ, ки ҳеҷ танзимот онро
+    убур карда наметавонад), баъд танзимоти канал. Баръакс кардани онҳо маънои
+    онро дошт, ки гирандаи обунабекоркарда «аз рӯи танзимот» рад мешавад ва
+    ҳисоботи ҳуқуқӣ рақами нодуруст медод.
+
+    【ХАРОҶОТИ ОШКОР】Барои қолаби МАРКЕТИНГӢ ҳар гиранда як пурсиши
+    ``MarketingOptOut`` мегирад (аз дохили ``MarketingAudience``). Ин ҚАСДАН
+    оптимизатсия НАШУДААСТ: қоидаи розигӣ бояд ЯК нусха дошта бошад ва он дар
+    ``services_consent`` аст — нусхаи «зудтари» он маҳз ҳамон камбудӣ мебуд, ки
+    он модул дар docstring-и худ тавсиф мекунад (нисфи қоида дар ҷои дигар).
+    Хароҷот бо ``BULK_MAX_RECIPIENTS`` маҳдуд аст ва барои қолаби
+    ТРАНЗАКСИОНӢ умуман сифр мебошад (``_consent_denial`` фавран бармегардад).
+    """
+    denial = _consent_denial(company=company, template=template, target=target)
+    if denial:
+        return RecipientDecision(target.user_id, Outcome.BLOCKED_CONSENT, denial)
+    outcome, reason = _channel_decision(
+        company=company, template=template, target=target, customized=customized
+    )
+    return RecipientDecision(target.user_id, outcome, reason)
+
+
+# =============================================================================
+# Ҳадди fan-out
+# =============================================================================
+def _sent_last_hour(company_id: Any) -> int:
+    """Чанд паёми оммавӣ дар ин ширкат дар як соати охир рафт."""
+    since = timezone.now() - dt.timedelta(hours=1)
+    return Notification.all_objects.filter(
+        company_id=company_id, type__startswith=BULK_TYPE_PREFIX, created_at__gte=since
+    ).count()
+
+
+def _check_limits(*, company_id: Any, requested: int) -> None:
+    """Ду ҳадди мустақил — ҳарду бо рақами ВОҚЕӢ дар ``details``.
+
+    *** ЧАРО ДУ ҲАД, НА ЯК ***
+
+    ``BULK_MAX_RECIPIENTS`` як ДАЪВАТро маҳдуд мекунад ва аз хатои «филтрро
+    фаромӯш кардам» муҳофизат мекунад. Вале даҳ даъвати иҷозатдодашуда паси
+    ҳам ҳамон зарарро медиҳанд — маҳз барои ҳамин ҳадди СОАТИИ ширкат ҳаст.
+    Бе ҳадди дуюм скрипти автоматӣ (ё интегратсияи берунӣ) метавонист дар
+    даҳ дақиқа сад ҳазор паём созад ва навбати ҳамаи tenant-ҳоро банд кунад.
+
+    ``details`` рақами ВОҚЕИРО мебарад (``limit`` ва ``requested``) — ҳамон
+    қарордоди ``bulk_limit_exceeded``-и Phase 2: мизоҷ бояд бидонад, ки то
+    кадом ҳад кам кунад, вагарна ӯ кӯр-кӯрона такрор мекунад.
+    """
+    limit = _setting("BULK_MAX_RECIPIENTS", DEFAULT_MAX_RECIPIENTS)
+    if requested > limit:
+        raise err.MessageBulkLimitExceeded(
+            details={"limit": limit, "requested": requested, "scope": "per_request"}
+        )
+    hourly = _setting("BULK_HOURLY_CAP", DEFAULT_HOURLY_CAP)
+    already = _sent_last_hour(company_id)
+    if already + requested > hourly:
+        raise err.MessageBulkLimitExceeded(
+            details={
+                "limit": hourly,
+                "requested": requested,
+                "already_sent": already,
+                "scope": "per_hour",
+            }
+        )
+
+
+# =============================================================================
+# План
+# =============================================================================
+def _plan_cache_key(plan_id: str) -> str:
+    return f"notifications:bulk_plan:{plan_id}"
+
+
+def _plan_ttl() -> int:
+    return _setting("BULK_PLAN_TTL_SECONDS", DEFAULT_PLAN_TTL_SECONDS)
+
+
+def load_plan(plan_id: str) -> BulkPlan | None:
+    """Плани захирашуда ё ``None`` (мӯҳлаташ гузашт / вуҷуд надошт)."""
+    payload = cache.get(_plan_cache_key(str(plan_id)))
+    if not payload:
+        return None
+    return BulkPlan.from_payload(payload)
+
+
+def plan_bulk(*, company, recipients: Iterable[Any], template: Any, actor: Any = None) -> BulkPlan:
+    """Пешнамоиши ҲАТМӢ пеш аз фиристодан.
+
+    Ҳеҷ сатр навишта намешавад ва ҳеҷ паём намеравад — танҳо рақамҳо ҳисоб ва
+    план захира мешавад. UI бояд маҳз ҳамин рақамҳоро нишон диҳад: «1 240
+    мегиранд, 83 розигӣ надодаанд, 12 хомӯш кардаанд, 40 то соати 07:00
+    интизор мешаванд».
+
+    ``actor`` танҳо барои журнал аст — ҳуқуқ дар қабати view санҷида мешавад
+    (``message.send``), на ин ҷо: сервис аз HTTP мустақил мемонад ва вазифаи
+    даврӣ низ онро даъват карда метавонад.
+    """
+    definition = _resolve_template(template)
+    targets = tuple(_target_of(item) for item in recipients)
+    company_id = getattr(company, "pk", company)
+    _check_limits(company_id=company_id, requested=len(targets))
+
+    customized = customized_user_ids(
+        company_id=company_id,
+        notification_type=notification_type_for(definition.code),
+        user_ids=[target.user_id for target in targets],
+    )
+    decisions = [
+        _decide(company=company, template=definition, target=target, customized=customized)
+        for target in targets
+    ]
+    counts = {
+        Outcome.ALLOWED: 0,
+        Outcome.BLOCKED_CONSENT: 0,
+        Outcome.BLOCKED_PREFERENCE: 0,
+        Outcome.DEFERRED: 0,
+    }
+    for decision in decisions:
+        counts[decision.outcome] = counts.get(decision.outcome, 0) + 1
+
+    plan = BulkPlan(
+        plan_id=str(uuid.uuid4()),
+        company_id=str(company_id),
+        template_code=definition.code,
+        notification_type=notification_type_for(definition.code),
+        total=len(targets),
+        allowed=counts[Outcome.ALLOWED],
+        blocked_by_consent=counts[Outcome.BLOCKED_CONSENT],
+        blocked_by_preference=counts[Outcome.BLOCKED_PREFERENCE],
+        deferred=counts[Outcome.DEFERRED],
+        sample=tuple(decision.as_payload() for decision in decisions[:SAMPLE_SIZE]),
+        targets=targets,
+        created_at=timezone.now().isoformat(),
+    )
+    cache.set(_plan_cache_key(plan.plan_id), plan.as_payload(), _plan_ttl())
+    log.info(
+        "message_bulk_planned",
+        extra={
+            "event": "message_bulk_planned",
+            "plan_id": plan.plan_id,
+            "company_id": str(company_id),
+            "template_code": definition.code,
+            "total": plan.total,
+            "allowed": plan.allowed,
+        },
+    )
+    return plan
+
+
+# =============================================================================
+# Иҷро
+# =============================================================================
+def _claim(plan: BulkPlan, actor: Any) -> tuple[Any, BulkResult | None]:
+    """Калиди ИДЕМПОТЕНТИИ БАЗА барои иҷрои ин план.
+
+    *** ЧАРО САТҲИ БАЗА, НА ТАНҲО ``@idempotent``-и view ***
+
+    Декоратори view танҳо дархостҳои HTTP-ро бо ``Idempotency-Key``-и мизоҷ
+    мепӯшонад. Вале ``execute_bulk`` метавонад аз вазифаи Celery, аз автоматизатсия
+    ё аз shell даъват шавад — ва маҳз он ҷо такрор аз ҳама эҳтимолтар аст
+    (``acks_late`` + куштани worker = такрори кафолатнок). Калид дар БАЗА ягона
+    чизест, ки ҳамаи ин роҳҳоро дар бар мегирад.
+
+    ``IdempotencyRecord``-и мавҷуда истифода мешавад, на ҷадвали нав: он маҳз
+    барои ҳамин сохта шудааст, ``uq_idempotency_company_scope_key`` дорад ва
+    ``cleanup_idempotency_records`` онро худаш тоза мекунад.
+    """
+    from apps.common.models import IdempotencyRecord
+
+    expires_at = timezone.now() + dt.timedelta(
+        seconds=int(getattr(settings, "IDEMPOTENCY_TTL_SECONDS", 86_400))
+    )
+    try:
+        with transaction.atomic():
+            record = IdempotencyRecord.objects.create(
+                company_id=plan.company_id,
+                user=actor if getattr(actor, "pk", None) else None,
+                key=plan.plan_id,
+                scope=IDEMPOTENCY_SCOPE,
+                method="TASK",
+                request_hash=plan.fingerprint(),
+                expires_at=expires_at,
+            )
+    except IntegrityError:
+        existing = IdempotencyRecord.objects.filter(
+            company_id=plan.company_id, scope=IDEMPOTENCY_SCOPE, key=plan.plan_id
+        ).first()
+        if existing is None:  # pragma: no cover — мусобиқа гумшуд, баъд сатр рафт
+            raise err.Conflict(code="idempotency_in_progress", http_status=409) from None
+        if existing.status == IdempotencyRecord.Status.IN_PROGRESS:
+            # Иҷрои дигар маҳз ҳозир кор мекунад. Ин ҶАВОБИ ДУРУСТ аст, на
+            # камбудӣ: ду worker набояд як партияро дучанд кунанд.
+            raise err.Conflict(
+                "Иҷрои ин партия ҳоло дар ҷараён аст.",
+                code="idempotency_in_progress",
+                http_status=409,
+            ) from None
+        return existing, BulkResult.from_payload(
+            existing.response_body or {}, already_executed=True
+        )
+    return record, None
+
+
+def _eligible_user_ids(*, company_id: Any, user_ids: Sequence[str]) -> set[str]:
+    """Танҳо узвҳои ФАЪОЛИ ҳамон ширкат — ҳимояи изолятсияи tenant.
+
+    Ҳамон далели ``tasks_maintenance.recipients_by_id``: рӯйхати гирандагон
+    метавонад аз содирот, аз воридот ё аз плани як соат пеш омада бошад ва дар
+    он корманде бошад, ки аллакай аз ширкат рафтааст. Фиристодани паёми ширкат
+    ба чунин ҳисоб ихроҷи маълумот аз tenant мебуд.
+    """
+    from apps.memberships.models import Membership
+
+    if not user_ids:
+        return set()
+    rows = Membership.objects.filter(
+        company_id=company_id, user_id__in=list(user_ids), status=Membership.Status.ACTIVE
+    ).values_list("user_id", flat=True)
+    return {str(value) for value in rows}
+
+
+def _dedupe_key(plan_id: str, user_id: str) -> str:
+    """Калиди дедупликатсияи як сатр — ҳимояи ДУЮМИ такрор.
+
+    ``IdempotencyRecord`` иҷрои пурраро мебандад, вале иҷрои НИМКОРА (worker
+    дар мобайни батчи сеюм кушта шуд) сатри худро озод мекунад, то такрор
+    имконпазир бошад. Маҳз он вақт ин калид кор мекунад: сатрҳои аллакай
+    сохташуда дубора сохта намешаванд ва такрор аз ҷои қатъшуда давом мекунад.
+
+    Имлои ``dedupe_key`` КАНОНӢ аст — ниг. ``services.DEDUPE_FIELD``.
+    """
+    return f"bulk:{plan_id}:{user_id}"
+
+
+def _existing_keys(*, company_id: Any, keys: Sequence[str]) -> set[str]:
+    """Кадом калидҳои ин батч аллакай дар база ҳастанд — ЯК пурсиш."""
+    if not keys:
+        return set()
+    rows = Notification.all_objects.filter(
+        company_id=company_id, **{f"data__{notifications.DEDUPE_FIELD}__in": list(keys)}
+    ).values_list(f"data__{notifications.DEDUPE_FIELD}", flat=True)
+    return {str(value) for value in rows}
+
+
+def execute_bulk(*, plan_id: str, actor: Any = None) -> BulkResult:
+    """Планро иҷро мекунад — идемпотент, порча-порча ва бо санҷиши АЗ НАВ.
+
+    Тартиби қадамҳо ва сабаби ҳар яке:
+
+    1. **План хонда мешавад.** Набудани он хато аст, на «ҳама чизро фирист»:
+       план мӯҳлат дорад ва рӯйхати кӯҳна метавонад аллакай нодуруст бошад.
+    2. **Калиди базавии идемпотентӣ гирифта мешавад** — ниг. ``_claim``.
+    3. **Ҳадди соатӣ АЗ НАВ санҷида мешавад.** Байни план ва иҷро партияи
+       дигар метавонист рафта бошад.
+    4. **Узвияти фаъол санҷида мешавад** — ҳимояи изолятсияи tenant.
+    5. **Розигӣ ва дарвоза АЗ НАВ мегузаранд** — муҳимтарин қадам, ниг.
+       docstring-и модул.
+    6. **``bulk_create`` порча-порча** (``BULK_BATCH_SIZE``), бо санҷиши
+       калиди дедупликатсия дар ҳар порча.
+    7. **Каналҳои берунӣ ПАС АЗ commit партофта мешаванд.** ``on_commit``
+       ҳатмист: task метавонад пеш аз commit-и сатр иҷро шавад ва
+       ``Notification`` -ро наёбад — ҳамон далели ``send_email_after_commit``.
+       Ва маҳз ``send_notification`` (на ин ҷо) соатҳои хомӯширо иҷро мекунад,
+       бинобар ин мантиқи таъхир ду нусха надорад.
+    8. **Аудит бо рақами ВОҚЕӢ**, на бо рақами план.
+    """
+    from apps.audit import services as audit
+    from apps.companies.models import Company
+
+    plan = load_plan(plan_id)
+    if plan is None:
+        raise err.MessageNotFound(
+            "Плани фиристодан ёфт нашуд ё мӯҳлаташ гузашт.",
+            details={"plan_id": str(plan_id)},
+        )
+
+    record, replayed = _claim(plan, actor)
+    if replayed is not None:
+        return replayed
+
+    company = Company.objects.filter(pk=plan.company_id).first()
+    if company is None:  # pragma: no cover — ширкат байни план ва иҷро нест шуд
+        _release(record)
+        raise err.MessageNotFound(details={"plan_id": plan.plan_id})
+
+    template = _resolve_template(plan.template_code)
+    try:
+        result = _run(plan=plan, company=company, template=template)
+    except Exception:
+        # Сабти идемпотентӣ озод мешавад, вагарна нокомии нимкора партияро
+        # АБАДӢ мебаст: такрор ``idempotency_in_progress`` мегирифт ва ҳеҷ кас
+        # наметавонист онро ба охир расонад. Калиди дедупликатсияи ҳар сатр
+        # (``_dedupe_key``) такрори сатрҳои аллакай сохташударо мебандад.
+        _release(record)
+        raise
+
+    _complete(record, result)
+    audit.record(
+        "message.bulk_sent",
+        company=company,
+        actor=actor,
+        entity_type="message_bulk",
+        entity_id=plan.plan_id,
+        entity_label=plan.template_code,
+        new_values=result.as_payload(),
+        reason="Фиристодани оммавии паём",
+        source="api" if actor is not None else "system",
+        metadata={"template_code": plan.template_code, "planned_total": plan.total},
+    )
+    log.info(
+        "message_bulk_executed",
+        extra={
+            "event": "message_bulk_executed",
+            "plan_id": plan.plan_id,
+            "company_id": str(plan.company_id),
+            # 【ЧАРО КАЛИДҲО ИН ҶО ДАСТӢ НАВИШТА МЕШАВАНД】
+            # ``as_payload()`` калиди ``created`` дорад, ва ``created``
+            # майдони ЗАХИРАШУДАИ ``logging.LogRecord`` аст (вақти сохта
+            # шудани сабт). Пахши луғат ба ``extra`` дар ин ҳолат
+            # ``KeyError: Attempt to overwrite 'created'`` медиҳад — яъне
+            # худи журнал амалро меафтонд. Номҳо қасдан пешванд гирифтанд.
+            "rows_created": result.created,
+            "rows_blocked_consent": result.blocked_by_consent,
+            "rows_blocked_preference": result.blocked_by_preference,
+            "rows_not_eligible": result.not_eligible,
+            "rows_duplicate": result.duplicates,
+        },
+    )
+    return result
+
+
+def _run(*, plan: BulkPlan, company: Any, template: Any) -> BulkResult:
+    """Ҳастаи иҷро — ниг. ``execute_bulk`` барои тартиби қадамҳо."""
+    targets = list(plan.targets)
+    user_ids = [target.user_id for target in targets]
+    _check_limits(company_id=plan.company_id, requested=len(targets))
+    eligible = _eligible_user_ids(company_id=plan.company_id, user_ids=user_ids)
+    # Ҳамон прифетчи плана — вагарна иҷро ба ҲАР гиранда як пурсиши танзимот
+    # мезад ва мо камбудии ``INSERT``-и сатриро танҳо ба ``SELECT``-и сатрӣ
+    # иваз мекардем.
+    customized = customized_user_ids(
+        company_id=plan.company_id,
+        notification_type=plan.notification_type,
+        user_ids=user_ids,
+    )
+
+    blocked_consent = 0
+    blocked_preference = 0
+    not_eligible = 0
+    approved: list[_Target] = []
+    for target in targets:
+        if target.user_id not in eligible:
+            # На «рад аз рӯи танзимот»: ин одам умуман дигар узви ин ширкат
+            # нест. Ҳисобкунаки ҶУДО лозим аст, вагарна ҳисоботи ҳуқуқӣ
+            # (чанд нафар аз рӯи розигӣ рад шуданд) рақами нодуруст медод.
+            not_eligible += 1
+            continue
+        decision = _decide(company=company, template=template, target=target, customized=customized)
+        if decision.outcome == Outcome.BLOCKED_CONSENT:
+            blocked_consent += 1
+            continue
+        if decision.outcome == Outcome.BLOCKED_PREFERENCE:
+            blocked_preference += 1
+            continue
+        approved.append(target)
+
+    created, duplicates = _create_rows(
+        plan=plan, company=company, template=template, targets=approved
+    )
+    return BulkResult(
+        plan_id=plan.plan_id,
+        created=created,
+        blocked_by_consent=blocked_consent,
+        blocked_by_preference=blocked_preference,
+        not_eligible=not_eligible,
+        duplicates=duplicates,
+    )
+
+
+def _create_rows(
+    *, plan: BulkPlan, company: Any, template: Any, targets: list[_Target]
+) -> tuple[int, int]:
+    """``bulk_create`` порча-порча + партофтани каналҳо пас аз commit."""
+    from apps.accounts.models import User
+
+    if not targets:
+        return 0, 0
+    size = max(1, _setting("BULK_BATCH_SIZE", DEFAULT_BATCH_SIZE))
+    subject, body = _render(template)
+    channels = tuple(getattr(template, "channels", ()) or ())
+    created = 0
+    duplicates = 0
+
+    for start in range(0, len(targets), size):
+        chunk = targets[start : start + size]
+        keys = {target.user_id: _dedupe_key(plan.plan_id, target.user_id) for target in chunk}
+        already = _existing_keys(company_id=plan.company_id, keys=list(keys.values()))
+        fresh = [target for target in chunk if keys[target.user_id] not in already]
+        duplicates += len(chunk) - len(fresh)
+        if not fresh:
+            continue
+        users = {
+            str(user.pk): user
+            for user in User.objects.filter(pk__in=[target.user_id for target in fresh])
+        }
+        rows = []
+        for target in fresh:
+            user = users.get(target.user_id)
+            if user is None:  # pragma: no cover — корбар байни план ва иҷро ҳазф шуд
+                continue
+            rows.append(
+                Notification(
+                    company=company,
+                    recipient=user,
+                    type=plan.notification_type,
+                    title=subject,
+                    body=body,
+                    data={
+                        notifications.DEDUPE_FIELD: keys[target.user_id],
+                        "bulk_plan_id": plan.plan_id,
+                        "template_code": plan.template_code,
+                    },
+                )
+            )
+        if not rows:
+            continue
+        # ЯК ``INSERT`` барои тамоми порча — ниг. docstring-и ``notify_many``.
+        Notification.objects.bulk_create(rows, batch_size=size)
+        notifications.push_realtime_many(rows)
+        created += len(rows)
+        _dispatch_channels(rows, channels)
+    return created, duplicates
+
+
+def _render(template: Any) -> tuple[str, str]:
+    """Матни партия аз реестри ЯГОНАИ қолаб."""
+    from .templates import render_email
+
+    return render_email(template.code, {})
+
+
+def _dispatch_channels(rows: Sequence[Any], channels: Sequence[str]) -> None:
+    """Каналҳои беруниро ПАС АЗ commit ба навбат мегузорад.
+
+    ``in_app`` ин ҷо НЕСТ: сатри огоҳинома аллакай сохта шуд ва пахши зинда
+    рафт — партофтани task барои он танҳо як сатри ``DeliveryAttempt``-и
+    иловагӣ медод ва ҳеҷ кори нав намекард.
+    """
+    external = [channel for channel in channels if channel != gate.Channel.IN_APP]
+    if not external:
+        return
+    ids = [str(row.pk) for row in rows]
+
+    def _enqueue() -> None:
+        from .tasks import send_notification
+
+        for notification_id in ids:
+            for channel in external:
+                try:
+                    send_notification.apply_async(args=[notification_id, channel])
+                except Exception:  # pragma: no cover — брокер дастнорас
+                    log.warning(
+                        "message_bulk_enqueue_failed",
+                        extra={"notification_id": notification_id, "channel": channel},
+                    )
+
+    transaction.on_commit(_enqueue)
+
+
+def _release(record: Any) -> None:
+    """Сабти идемпотентиро мебарорад — ниг. ``execute_bulk``."""
+    try:
+        record.delete()
+    except Exception:  # pragma: no cover — сатр аллакай нест
+        log.warning("message_bulk_claim_release_failed", extra={"key": str(record.key)})
+
+
+def _complete(record: Any, result: BulkResult) -> None:
+    from apps.common.models import IdempotencyRecord
+
+    record.status = IdempotencyRecord.Status.COMPLETED
+    record.response_code = 200
+    record.response_body = result.as_payload()
+    record.completed_at = timezone.now()
+    record.save(
+        update_fields=["status", "response_code", "response_body", "completed_at", "updated_at"]
+    )

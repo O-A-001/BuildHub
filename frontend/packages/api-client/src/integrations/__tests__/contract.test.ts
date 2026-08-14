@@ -180,10 +180,11 @@ describe("Phase 12 · каталоги рӯйдодҳо", () => {
     expect(domains).toEqual([...EVENT_SOURCE_APPS]);
   });
 
-  // 136 + 3-и Phase 13 (`apps/documents/events.py`) = 139.
-  it("139 код — маҳз онҳое, ки `apps/*/events.py` эълон мекунанд", () => {
+  // 136 + 3-и Phase 13 (`apps/documents/events.py`) + 4-и Phase 14
+  // (`apps/notifications/events.py`) = 143.
+  it("143 код — маҳз онҳое, ки `apps/*/events.py` эълон мекунанд", () => {
     const fromBackend = EVENT_SOURCE_APPS.flatMap((app) => eventCodesOf(app)).sort();
-    expect(fromBackend).toHaveLength(139);
+    expect(fromBackend).toHaveLength(143);
     expect([...WEBHOOK_EVENT_CODES].sort()).toEqual(fromBackend);
   });
 
@@ -362,7 +363,17 @@ describe("Phase 12 · реестри provider", () => {
 
   it("ҳеҷ provider-и НАМОИШӢ дар реестр нест", () => {
     // Provider-и бе адаптери воқеӣ ҳамон «имконияти фурӯхташудаи холӣ» аст.
-    expect(PROVIDERS).not.toContain("is_demo=True");
+    //
+    // Санҷиш маҳз БЛОКИ РЕЕСТР-ро мебинад, на тамоми файлро: docstring-и модул
+    // худи ибораи `is_demo=True`-ро ҳамчун ШАРҲ зикр мекунад («чунин сатр
+    // гузошта НАШУД»), ва санҷиши матни хом ҳамон шарҳро далели вайронӣ
+    // мешумурд. Ин дар Phase 14 воқеан рух дод — тест сурх шуд, дар ҳоле ки
+    // реестр тоза буд.
+    const anchor = PROVIDERS.indexOf("PROVIDER_REGISTRY: Final[");
+    expect(anchor).toBeGreaterThan(-1);
+    const registry = PROVIDERS.slice(anchor, PROVIDERS.indexOf("\n}\n", anchor));
+    expect(registry).not.toContain("is_demo=True");
+    expect(registry).toContain("is_demo=False");
   });
 
   it("навъҳо ва қобилиятҳо бо Python як хеланд", () => {

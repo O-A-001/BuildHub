@@ -15,8 +15,27 @@
 1. муштарӣ ҳисоби корбар дорад (``user_id``) — то фаъолсозӣ ҳеҷ гиранда нест;
 2. портали ӯ ФАЪОЛ аст — ба ҳисоби басташуда огоҳинома фиристодан маънои
    ошкор кардани ҳаракати ҳуҷҷат ба шахсест, ки дастрасиаш гирифта шудааст;
-3. ``CustomerPreference``: канали in-app хомӯш нест ва навъи рӯйдод ба
+3. ``CustomerPreference``: канали дархостшуда хомӯш нест ва навъи рӯйдод ба
    рӯйхати ӯ мувофиқ аст (рӯйхати ХОЛӢ = ҲАМА рӯйдодҳо — ниг. модели он).
+
+*** ДАРВОЗА АКНУН ЯГОНА АСТ (Phase 14, W0-A) ***
+
+То Phase 14 ``customer_wants`` ТАНҲО ``channel_in_app``-ро месанҷид.
+``channel_email`` ва ``channel_sms`` дар модел буданд, дар API-и портал
+навишта мешуданд ва дар UI чекбокс доштанд — вале ҳеҷ ҷои код онҳоро
+намехонд. Яъне муштарӣ email-ро хомӯш мекард ва система ҳатто намедонист.
+
+Акнун қарор аз ``apps.notifications.services_gate`` мегузарад — ҳамон модуле,
+ки барои КОРМАНД кор мекунад. Ду мантиқи ҷудо (як барои корманд, як барои
+муштарӣ) маънои онро дошт, ки ҳар қоидаи нав (соатҳои хомӯшӣ, категорияи
+ҳатмӣ) бояд ду бор навишта шавад — ва дар амал ҳамеша яктояш фаромӯш мешуд.
+
+**ВАЪДАИ ҲАНӮЗ ИҶРОНАШУДА.** Ин ислоҳ танҳо ДАРВОЗАро дуруст мекунад. Канали
+email ба муштарӣ ҳанӯз УМУМАН васл нашудааст (``notify_customer`` танҳо сатри
+in-app месозад), бинобар ин чекбокси ``channel_email`` дар UI то васли воқеии
+канал (мавҷи 1) ҳамоно ваъдаи иҷронашуда мемонад. Фарқи муҳим: ҳоло вай
+ваъдаи иҷронашудаи САБТШУДА аст, на дурӯғи хомӯш — рӯзи васл шудани канал
+дарвоза аллакай кор мекунад ва ҳеҷ кас онро аз нав навиштан лозим намеояд.
 
 *** ЧАРО ``body`` ҲАМЕША ХОЛИСТ ***
 
@@ -40,15 +59,29 @@ from typing import Any, Final
 
 from django.db import transaction
 
+from apps.notifications.services import DEDUPE_FIELD, dedupe_exists
+from apps.notifications.services_gate import (
+    Channel,
+    ChannelPreference,
+    NotificationCategory,
+    decide_channels,
+    is_allowed,
+)
+
 from . import events
+from .models_customer import CustomerPreference
 
 log = logging.getLogger("buildhub.portal")
 
 #: ``Notification.title`` дар база ``max_length=255`` аст.
 TITLE_MAX_LENGTH: Final = 255
 
-#: Калиди идемпотентӣ дар ``Notification.data`` — ҳамон қарордоди Phase 5–8.
-DEDUPE_FIELD: Final = "dedupe_key"
+#: Калиди идемпотентӣ дар ``Notification.data``.
+#:
+#: Ин ҷо ҚИМАТ такрор навишта намешавад, балки аз
+#: ``apps.notifications.services`` re-export мешавад: маҳз такрори дастии
+#: ҳамин сатр дар шаш модул ду имлои гуногунро ба вуҷуд овард (``dedupe_key``
+#: ва ``dedup_key``) — ниг. docstring-и ``apps/notifications/services.py``.
 
 #: Сарлавҳаи КӮТОҲ ва СТАТИКИИ ҳар рӯйдод. Ягона матне, ки ба муштарӣ
 #: меравад — ҳеҷ маблағ, ҳеҷ ном, ҳеҷ сабаби дохилӣ.
@@ -76,16 +109,73 @@ EVENT_TITLES: Final[Mapping[str, str]] = {
 }
 
 
-def customer_wants(customer, event: str) -> bool:
-    """Оё муштарӣ ин навъи огоҳиномаро дар канали in-app мехоҳад."""
+def _model_default(name: str) -> bool:
+    """Пешфарзи майдони ``CustomerPreference`` — манбаи ЯГОНАИ ҳақиқат.
+
+    Қиматҳо ин ҷо такрор навишта намешаванд: тағйири пешфарз дар модел бояд
+    рафтори дарвозаро низ иваз кунад, вагарна ду ҷои ба ҳам номувофиқ пайдо
+    мешавад.
+    """
+    field = CustomerPreference._meta.get_field(name)
+    return bool(getattr(field, "default", False))
+
+
+def customer_channel_preference(customer) -> ChannelPreference:
+    """``CustomerPreference`` → сохтори бетарафи дарвоза.
+
+    Ин ягона ҷоест, ки номҳои майдони портал (``channel_*``) ба қарордоди
+    дарвоза тарҷума мешаванд. Соатҳои хомӯшӣ барои муштарӣ ҳанӯз ҷои
+    нигоҳдорӣ надоранд (``CustomerPreference`` майдони мувофиқ надорад),
+    бинобар ин ``None`` мераванд — вале роҳ аллакай кушода аст ва илова
+    кардани ду майдон ба модел кофист.
+    """
     preference = getattr(customer, "preference", None)
     if preference is None:
-        # Сатри танзимот ҳанӯз сохта нашудааст — пешфарзи модел «ҲАМА».
-        return True
-    if not preference.channel_in_app:
-        return False
-    selected = preference.event_types or []
-    return not selected or event in selected
+        # Сатри танзимот ҳанӯз сохта нашудааст — пешфарзи ХУДИ модел.
+        return ChannelPreference(
+            in_app=_model_default("channel_in_app"),
+            email=_model_default("channel_email"),
+            sms=_model_default("channel_sms"),
+        )
+    return ChannelPreference(
+        in_app=bool(preference.channel_in_app),
+        email=bool(preference.channel_email),
+        sms=bool(preference.channel_sms),
+    )
+
+
+def customer_wants(customer, event: str, channel: str = Channel.IN_APP) -> bool:
+    """Оё муштарӣ ин навъи огоҳиномаро дар ҳамин канал мехоҳад.
+
+    ``channel`` аргументи ИХТИЁРӢ бо пешфарзи ``in_app`` аст — ҳамаи
+    даъваткунандагони мавҷуда (``notify_customer``, ``tasks_reminders``) бе
+    тағйир ҳамон рафтори пештараро мегиранд.
+
+    Ду санҷиш ҷудоянд ва тартиби онҳо маъно дорад:
+
+    1. **Навъи рӯйдод** — ``event_types``-и муштарӣ. Ин филтри МАЗМУН аст ва
+       ба ҳеҷ канал вобаста нест: агар муштарӣ «пешрафти сохтмон»-ро нахоҳад,
+       он на бо email меояд, на бо in-app.
+    2. **Канал** — аз ``services_gate``. Ин филтри РОҲ аст.
+
+    Категория ин ҷо ``TRANSACTIONAL`` аст: ҳамаи рӯйдодҳои портал натиҷаи
+    амали воқеӣ дар шартнома/пардохт/ҳуҷҷати ҳамин муштариянд. Онҳо ба
+    ``MANDATORY_CATEGORIES`` дохил НЕСТАНД — муштарӣ ҳақ дорад онҳоро хомӯш
+    кунад.
+    """
+    preference = getattr(customer, "preference", None)
+    if preference is not None:
+        selected = preference.event_types or []
+        if selected and event not in selected:
+            return False
+    decisions = decide_channels(
+        company=getattr(customer, "company", None),
+        preference=customer_channel_preference(customer),
+        category=NotificationCategory.TRANSACTIONAL,
+        recipient=getattr(customer, "user", None),
+        channels=(channel,),
+    )
+    return is_allowed(decisions, channel)
 
 
 def notify_customer(
@@ -117,14 +207,16 @@ def notify_customer(
         from apps.notifications.models import Notification
         from apps.notifications.services import notify
 
-        if (
-            dedupe_key
-            and Notification.all_objects.filter(
+        # ``dedupe_exists`` ҲАР ДУ имлои калидро мебинад (``dedupe_key`` ва
+        # мероси ``dedup_key``) — вагарна ҳамон рӯйдод, ки як бор аз вазифаи
+        # даврӣ ва як бор аз сервис меояд, ду сатр месохт.
+        if dedupe_key and dedupe_exists(
+            Notification.all_objects.filter(
                 company_id=customer.company_id,
                 recipient_id=customer.user_id,
                 type=event,
-                data__dedupe_key=dedupe_key,
-            ).exists()
+            ),
+            dedupe_key,
         ):
             return
         try:
@@ -183,6 +275,7 @@ __all__ = [
     "EVENT_TITLES",
     "TITLE_MAX_LENGTH",
     "broadcast_after_commit",
+    "customer_channel_preference",
     "customer_wants",
     "notify_customer",
     "publish_webhook",

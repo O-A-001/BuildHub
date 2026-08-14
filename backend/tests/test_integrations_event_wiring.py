@@ -140,6 +140,39 @@ NOT_YET_WIRED: dict[str, str] = {
         "рӯйдод сабт мешавад. Ҳамин ки даъват илова шавад, код ХУД АЗ ХУД васл "
         "мегардад (нуқтаи васл дар ``_emit_now`` аст)."
     ),
+    # --- Phase 14 W0-B: чор коди маркази иртибот ------------------------------
+    # Ҳар чор код қабати ТРАНСПОРТ доранд (``apps/notifications/events.py``:
+    # ``broadcast_messaging`` + payload-и филтршуда), вале ҳеҷ фиристанда:
+    # сервиси паём ва муҳаррики автоматизатсия дар мавҷи W1 меоянд. Онҳо
+    # ҚАСДАН пеш аз сервисҳо эълон шуданд — реестрҳои муштарак (каталоги
+    # рӯйдод, ``EXTERNAL_DENY_KEYS``, throttle, кодҳои хато) бояд ЯКҶОЯ ва дар
+    # як ҷо сохта шаванд, вагарна ҳар мавҷ порчаи худро илова мекард ва
+    # филтри PII-и канали берунӣ метавонист аз назар дур монад.
+    "message.sent": (
+        "``services_message`` ҳанӯз вуҷуд надорад: ҳоло ягона роҳи таҳвил "
+        "``tasks.send_notification`` аст ва он огоҳиномаи ДОХИЛИИ Phase 1-ро "
+        "мебарад, на паёми маркази иртиботро. Нуқтаи васл дар "
+        "``apps/notifications/events.py::broadcast_messaging`` тайёр аст ва "
+        "даъваткунанда танҳо як сатр илова мекунад."
+    ),
+    "message.failed": (
+        "Ҳамон сабаб: ``services_message`` нест. ``DeliveryAttempt``-и ноком "
+        "акнун воқеан навишта мешавад (``send_notification``), вале он ҳолати "
+        "ОГОҲИНОМА аст, на ҳолати ПАЁМ — ду объекти гуногун бо ду давраи ҳаёт. "
+        "Васл кардани рӯйдод ба ҷадвали кӯҳна ба мизоҷ рӯйдоди дурӯғ медод."
+    ),
+    "message.bulk_completed": (
+        "Фиристодани оммавӣ ҳанӯз вуҷуд надорад: на модели партия, на "
+        "``message.send_bulk``-и view. Throttle-и он (``message_send_bulk``) ва "
+        "коди хатои ҳад (``message_bulk_limit_exceeded``) аллакай тайёранд, то "
+        "рӯзи васлшавӣ сарҳад бе ҳимоя намонад."
+    ),
+    "automation.triggered": (
+        "Муҳаррики автоматизатсия (қоида → триггер → қолаб) мавҷи W1 аст. "
+        "Иҷозати ``automation.manage`` ва коди ``automation_invalid_trigger`` "
+        "аллакай дар реестрҳои муштаракчоянд, вале ҳеҷ сатри код ҳанӯз қоидаро "
+        "иҷро намекунад."
+    ),
     # --- Phase 13 W1-A: се коди ``approval.*`` ВАСЛ ШУДАНД --------------------
     # Онҳо аз ин рӯйхат бароварда шуданд. Нуқтаҳои васл:
     #   * ``apps/documents/services_delegation.py::create_delegation`` ва
@@ -864,17 +897,38 @@ def test_every_catalog_code_is_wired_or_declared():
 
 
 def test_catalog_size_and_domains_are_unchanged():
-    """139 код, 12 домен — тағйири беэътибор бояд дар diff намоён шавад.
+    """143 код, 13 домен — тағйири беэътибор бояд дар diff намоён шавад.
 
     Phase 13 се коди ``approval.*`` ва домени ``documents``-ро илова кард
-    (136→139, 11→12).
+    (136→139, 11→12). Phase 14 чор коди ``message.*``/``automation.*`` ва
+    домени ``notifications``-ро илова кард (139→143, 12→13).
     """
-    assert len(EVENT_CATALOG) == 139
-    assert len({definition.domain for definition in EVENT_CATALOG.values()}) == 12
+    assert len(EVENT_CATALOG) == 143
+    assert len({definition.domain for definition in EVENT_CATALOG.values()}) == 13
 
 
 def test_every_domain_has_a_wiring_point():
-    """Барои ҳар домени каталог дар ин файл нуқтаи васл санҷида мешавад."""
+    """Барои ҳар домени ВАСЛШУДА дар ин файл нуқтаи васл санҷида мешавад.
+
+    *** ЧАРО ШАРТ АЗ «ҲАР ДОМЕНИ КАТАЛОГ» БА «ҲАР ДОМЕНИ ВАСЛШУДА» ГУЗАШТ ***
+
+    Phase 14 домени ``notifications``-ро илова кард, ки ҲАМАИ чор коди он дар
+    ``NOT_YET_WIRED`` мебошанд: реестрҳои муштарак (каталог, филтри PII-и
+    канали берунӣ, throttle, кодҳои хато) ҚАСДАН пеш аз сервисҳо сохта шуданд,
+    то онҳо дар ЯК ҷо ва бо ЯК қарор пайдо шаванд. Талаби нуқтаи васл барои
+    чунин домен маънои сохтани emit-и СУНЪӢ дошт — функсияе, ки ба ҷои
+    сервиси воқеӣ мустақим ``publish_domain_event`` -ро даъват мекунад. Он
+    тестро «сабз» мекард ва ҳеҷ чизи ҳақиқиро намесанҷид — маҳз ҳамон
+    ҳолати бардурӯғе, ки ``NOT_YET_WIRED`` барои пешгирии он вуҷуд дорад.
+
+    Шарти нав САХТТАР аст, на мулоимтар: ҳамин ки ЯК коди домен васл шавад,
+    он аз ``NOT_YET_WIRED`` мебарояд ва ин тест фавран нуқтаи васлро талаб
+    мекунад.
+    """
     covered = {domain for domain, _code, _emit in WIRING_POINTS}
-    expected = {definition.domain for definition in EVENT_CATALOG.values()}
+    expected = {
+        definition.domain
+        for code, definition in EVENT_CATALOG.items()
+        if code not in NOT_YET_WIRED
+    }
     assert covered == expected
