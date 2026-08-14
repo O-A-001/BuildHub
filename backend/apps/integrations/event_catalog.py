@@ -42,6 +42,7 @@ from typing import Final
 
 from apps.construction import events as construction_events
 from apps.crm import events as crm_events
+from apps.documents import events as documents_events
 from apps.equipment import events as equipment_events
 from apps.executive import events as executive_events
 from apps.finance import events as finance_events
@@ -86,6 +87,13 @@ _SOURCES: Final[tuple[tuple[str, frozenset[str], tuple[str, ...]], ...]] = (
     # ИСТИСНО: ``crm_unit_interest.*`` бо зерхат — ниг. docstring-и модул.
     ("crm", crm_events.EVENTS, ("crm", "crm_unit_interest")),
     ("reservations", reservations_events.EVENTS, ("reservation",)),
+    # ИСТИСНО: домен ``documents`` аст, вале ҳамаи кодҳои он бо ``approval.``
+    # оғоз мешаванд. Ин ҳамон ҳолати ``project.health.changed``-и ``executive``
+    # аст: префикс номи ОБЪЕКТ аст, на номи апп. Мавзӯи ҳар се рӯйдод худи
+    # тасдиқ/делегатсия мебошад, ва номи ``documents.approval.*`` ҳам дароз буд,
+    # ҳам дурӯғ мегуфт — муҳаррики тасдиқ дар ``apps/procurement`` зиндагӣ
+    # мекунад ва ба ҳуҷҷат маҳдуд нест.
+    ("documents", documents_events.EVENTS, ("approval",)),
 )
 
 #: Пешванди калидҳои тарҷума.

@@ -1033,6 +1033,51 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "low",
         "Дидани журнали таҳвили webhook",
     ),
+    # --- Phase 13: маркази ҳуҷҷат ва тасдиқ ---
+    #
+    # 【ЧАРО ИН ШАШ КОД ҲЕҶ ДАРИ НАВ НАМЕКУШОЯНД — ХОНДАН ҲАТМИСТ】
+    # `document.register_view` ва `document.search` ТАНҲО дари ВУРУДи маркази
+    # ҳуҷҷатро мекушоянд. Худи маркази ҳуҷҷат моделӣ надорад: он реестри
+    # ФЕДЕРАТСИЯ аст ва ҳар сатри ҷавоб аз 20 модели МАВҶУДА меояд. Ҳар сатр
+    # аз рӯи иҷозати ВОҚЕИИ навъи худ филтр мешавад
+    # (`DocumentKind.view_permission` — масалан `unit_document.view`,
+    # `construction.view`, `customers.manage_documents`), ва ҳуҷҷати махфӣ
+    # илова бар он `DocumentKind.confidential_permission`-ро талаб мекунад.
+    #
+    # Яъне корбари дорои `document.register_view`, вале бе `unit_document.view`
+    # ЯГОН сатри `unit_document`-ро НАМЕБИНАД — на дар рӯйхат, на дар ҷустуҷӯ,
+    # на дар шумориш. Ин маҳз он камбудиест, ки маркази ҳуҷҷат метавонист
+    # ҳамчун «дари паси» тамоми RBAC-и лоиҳа шавад, ва бинобар ин тести
+    # ошкори `tests/test_documents_registry.py` онро месанҷад.
+    #
+    # `document.export` сатҳи `medium` дорад (на `low`): содирот маълумотро аз
+    # сарҳади система БЕРУН мебарорад ва ҳамон қарори `crm_contact.export`/
+    # `finance.export`-ро такрор мекунад.
+    #
+    # `approval.delegate_manage` ва `approval.delegate_for_others` ҳарду `high`
+    # мебошанд ва ҶУДОянд: якум «ман ҳуқуқи тасдиқи ХУДРО ба каси дигар
+    # медиҳам» аст (қарори шахсӣ, масалан рухсатӣ), дуюм «ман делегатсияро
+    # барои КАСИ ДИГАР месозам» — яъне метавонам ҳуқуқи тасдиқи роҳбарро бе
+    # хабари ӯ ба худам гардонам. Бо ЯК коди умумӣ ҳар кас, ки рухсатии худро
+    # танзим карда метавонист, худ ба худ ҳамин имконро низ мегирифт.
+    ("document.register_view", "document", "register_view", "low", "Дидани реестри ҳуҷҷатҳо"),
+    ("document.search", "document", "search", "low", "Ҷустуҷӯи ҳуҷҷатҳо"),
+    ("document.export", "document", "export", "medium", "Содироти реестри ҳуҷҷатҳо"),
+    ("approval.inbox_view", "approval", "inbox_view", "low", "Дидани навбати тасдиқи худ"),
+    (
+        "approval.delegate_manage",
+        "approval",
+        "delegate_manage",
+        "high",
+        "Идораи делегатсияи тасдиқи худ",
+    ),
+    (
+        "approval.delegate_for_others",
+        "approval",
+        "delegate_for_others",
+        "high",
+        "Сохтани делегатсияи тасдиқ барои корбари дигар",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1658,6 +1703,45 @@ _INTEGRATIONS_VIEW = ["integration.view", "integration.view_deliveries"]
 _INTEGRATIONS_MANAGE = [*_INTEGRATIONS_VIEW, "integration.manage"]
 
 _MANAGER = _merge(_MANAGER, _INTEGRATIONS_VIEW)
+
+# --- Phase 13: маркази ҳуҷҷат ва тасдиқ ---------------------------------------
+# 【ЧАРО ИН БАНДЛ БА ҲАМА ДОДА МЕШАВАД ВА ЧАРО ИН БЕХАТАР АСТ】
+# `document.register_view`/`document.search` дари ВУРУД мебошанд ва ҳеҷ сатрро
+# намебинонанд: ҳар сатр аз рӯи иҷозати ВОҚЕИИ навъи худ филтр мешавад (ниг.
+# эзоҳи муфассал дар рӯйхати `PERMISSIONS`). Бинобар ин додани онҳо ба нақши
+# кории оддӣ ҳеҷ маълумоти наверо кушода наметавонад — корманде, ки танҳо
+# `construction.view` дорад, дар маркази ҳуҷҷат маҳз ҳамон ҳуҷҷатҳои сохтмонро
+# мебинад, ки аллакай дар `/construction/documents/` медид.
+#
+# `approval.inbox_view` низ ҳамон хосият дорад: он навбати ТАСДИҚИ ХУДи корбар
+# аст ва қадаме, ки ба ӯ таъин нашудааст, дар он нест.
+_DOCUMENT_REGISTRY = ["document.register_view", "document.search", "approval.inbox_view"]
+# Содирот ва делегатсия БА ҲАМА дода НАМЕШАВАНД:
+#   * `document.export` маълумотро аз система БЕРУН мебарорад — ҳамон қарори
+#     `crm_contact.export`/`finance.export`;
+#   * `approval.delegate_manage` ҳуқуқи қарори корбарро мекӯчонад;
+#   * `approval.delegate_for_others` умуман дар ҳеҷ шаблон нест — ҳамон қарори
+#     `integration.manage_api_keys`: он имкон медиҳад ҳуқуқи тасдиқи роҳбар БЕ
+#     хабари ӯ ба каси дигар (аз ҷумла ба худ) гузарад. Ин бояд қарори ОШКОРи
+#     соҳиби ширкат бошад (нақши фармоишӣ), на пешфарзи мо; `owner` онро бо
+#     `*` мегирад.
+_DOCUMENT_CONTROL_FULL = [*_DOCUMENT_REGISTRY, "document.export", "approval.delegate_manage"]
+
+_EMPLOYEE = _merge(_EMPLOYEE, _DOCUMENT_REGISTRY)
+_CONTRACTOR = _merge(_CONTRACTOR, _DOCUMENT_REGISTRY)
+_MANAGER = _merge(_MANAGER, _DOCUMENT_CONTROL_FULL)
+_BRANCH_MANAGER = _merge(_BRANCH_MANAGER, _DOCUMENT_CONTROL_FULL)
+_BRANCH_MANAGER_CRM = _merge(_BRANCH_MANAGER_CRM, _DOCUMENT_CONTROL_FULL)
+_ENGINEERING = _merge(_ENGINEERING, _DOCUMENT_REGISTRY)
+_ACCOUNTING = _merge(_ACCOUNTING, _DOCUMENT_REGISTRY)
+_SALES = _merge(_SALES, _DOCUMENT_REGISTRY)
+_SALES_MANAGER = _merge(_SALES_MANAGER, _DOCUMENT_REGISTRY)
+_SALES_AGENT = _merge(_SALES_AGENT, _DOCUMENT_REGISTRY)
+_PROCUREMENT_ROLE = _merge(_PROCUREMENT_ROLE, _DOCUMENT_REGISTRY)
+_WAREHOUSE_ROLE = _merge(_WAREHOUSE_ROLE, _DOCUMENT_REGISTRY)
+_HR_ROLE = _merge(_HR_ROLE, _DOCUMENT_REGISTRY)
+# Назоратчии ҳуҷҷат — ягона нақше, ки маркази ҳуҷҷат КОРИ АСОСИи ӯст.
+_DOCUMENT_CONTROL = _merge(_DOCUMENT_CONTROL, _DOCUMENT_CONTROL_FULL)
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

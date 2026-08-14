@@ -178,6 +178,22 @@ class ThrottleScope:
     #: Идораи webhook-ҳо (endpoint, сирр, такрори таҳвил).
     WEBHOOK_MANAGE = "webhook_manage"
 
+    # --- Маркази ҳуҷҷат (Phase 13) ---
+    #: Ҷустуҷӯи cross-domain рӯи индекси ҳуҷҷат.
+    #:
+    #: 【ЧАРО SCOPE-и ҶУДО АЗ ХОНИШИ ОДДӢ】Як дархости ҷустуҷӯ ба ҷадвали
+    #: денормализатсияшудаи ДАҲҲО ҲАЗОР сатрӣ бо ``tsquery`` мезанад ва
+    #: натиҷаро бо ``SearchRank`` тартиб медиҳад — яъне аз ``GET /documents/``-и
+    #: оддӣ ба маротиб гаронтар аст. Ҳамон мантиқи ``CRM_MATCHING`` ва
+    #: ``PUBLIC_SEARCH``: гаронтар → ҳадди худ.
+    DOCUMENT_SEARCH = "document_search"
+    #: Содироти реестри ҳуҷҷат.
+    #:
+    #: Ҳадди САХТ (даҳ дар дақиқа): содирот тамоми саҳифаро дар як дархост
+    #: месозад ва такрори он ҳам базаро бор мекунад, ҳам роҳи осони кашидани
+    #: тамоми феҳристи ҳуҷҷатҳо мешавад.
+    DOCUMENT_EXPORT = "document_export"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -265,6 +281,19 @@ API_SCOPES_THROTTLE: tuple[str, ...] = (
     ThrottleScope.API_EXT_WRITE,
     ThrottleScope.API_KEY_MANAGE,
     ThrottleScope.WEBHOOK_MANAGE,
+)
+
+#: Scope-ҳои маркази ҳуҷҷат (Phase 13) — ҲАТМАН дар танзимот бошанд.
+#:
+#: 【ЧАРО TUPLE-и ҶУДО ВА ЧАРО ОШКОРО ДАР `check_throttle_scopes`】Ҳамон дарси
+#: `PLATFORM_SCOPES`/`API_SCOPES_THROTTLE`: `routed_throttle_scopes()` танҳо
+#: view-ҳоеро мебинад, ки `throttle_classes`-и ҲАМИН модулро ЭЪЛОН мекунанд.
+#: `document_export` ҳатто пеш аз пайдо шудани view-и худ ин ҷо номбар мешавад
+#: (содирот мавҷи 1 аст), то он рӯзи васлшавӣ бе rate намонад — маҳз он ҷое, ки
+#: ҳад бештар аз ҳама лозим аст.
+DOCUMENT_SCOPES: tuple[str, ...] = (
+    ThrottleScope.DOCUMENT_SEARCH,
+    ThrottleScope.DOCUMENT_EXPORT,
 )
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
@@ -392,6 +421,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
         | set(SAAS_SCOPES)
         | set(PLATFORM_SCOPES)
         | set(API_SCOPES_THROTTLE)
+        | set(DOCUMENT_SCOPES)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:

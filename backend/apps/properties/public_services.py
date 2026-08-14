@@ -668,6 +668,13 @@ def update_profile(
                     BuildingPublicDocument(company=locked.company, profile=locked, **values)
                 )
             BuildingPublicDocument.objects.bulk_create(document_rows)
+            # Ҳамон сабаби ``projects/public_services.py``: ``bulk_create``
+            # ``post_save`` намезанад ва васли худкори индекс ин сатрҳоро
+            # намебинад. Ҳазфи болоӣ (``public_documents.all().delete()``) ба
+            # даъвати ошкор ниёз надорад — ``post_delete`` кор мекунад.
+            from apps.documents.signals import schedule_reindex_many
+
+            schedule_reindex_many("building_public_document", document_rows)
         if "floors" in data:
             for floor_data in data["floors"]:
                 floor = (

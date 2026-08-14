@@ -39,6 +39,15 @@ DJANGO_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # Phase 13 — ҷустуҷӯи матнии PostgreSQL (`SearchVector`/`SearchVectorField`).
+    #
+    # 【ЧАРО ДАР МУҲИТИ SQLITE ҲАМ ЭЪЛОН МЕШАВАД】Тестҳо дар SQLite мераванд, вале
+    # рӯйхати `INSTALLED_APPS` барои ҳарду муҳит ЯКХЕЛА мемонад: рӯйхати ба
+    # vendor вобаста маънои ду графи гуногуни мигратсия дошт ва
+    # `makemigrations --check` дар CI ва дар production натиҷаи гуногун медод.
+    # Худи апп дар SQLite ҳеҷ коре намекунад — он танҳо lookup-ҳоро дар
+    # `connection_created`-и PostgreSQL сабт мекунад.
+    "django.contrib.postgres",
 ]
 
 THIRD_PARTY_APPS = [
@@ -80,6 +89,10 @@ LOCAL_APPS = [
     "apps.platform_admin",
     # Phase 12 — интегратсияҳо: калидҳои API, webhook-ҳо ва сарҳади берунӣ.
     "apps.integrations",
+    # Phase 13 — маркази ҳуҷҷат. Апп модели «ҳуҷҷат» НАМЕСОЗАД: он реестри
+    # ТАВСИФӢ + индекси ҷустуҷӯ рӯи 24 модели МАВҶУДА аст
+    # (ниг. `apps/documents/registry.py`).
+    "apps.documents",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -267,6 +280,25 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.crm.tasks.cleanup_orphan_uploads",
         "schedule": crontab(minute="45", hour="*/1"),
         "options": {"queue": "maintenance"},
+    },
+    # --- W2-A: давраи ҳаёти файл ------------------------------------------
+    # Тозакунии УМУМИИ боркуниҳои нотамом — барои ҲАМАИ домейнҳо, на танҳо
+    # CRM. Ҳар соат кофист (TTL бо соат ҳисоб мешавад). Дақиқаи 50 қасдан
+    # ПАС аз тозакунии CRM (дақиқаи 45) аст: CRM аввал замимаҳои нимкораи
+    # худро бо файлашон мебарад, ва пас аз он ин task танҳо файлҳои воқеан
+    # бесоҳибро мебинад — ду task як сатрро ду бор коркард намекунанд.
+    "files-cleanup-pending-uploads": {
+        "task": "apps.files.tasks.cleanup_pending_uploads",
+        "schedule": crontab(minute="50", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # Retention: байтҳои файли ҳазфшудаи кӯҳна аз анбор бароварда мешаванд.
+    # Шабона ва ҲАР РӮЗ ЯК БОР: мӯҳлат бо РӮЗ ҳисоб мешавад, кор ба анбори
+    # берунӣ мебарояд ва пешфарз умуман хомӯш аст (FILE_RETENTION_ENABLED).
+    "files-purge-deleted": {
+        "task": "apps.files.tasks.purge_deleted_files",
+        "schedule": crontab(minute="20", hour="3"),
+        "options": {"queue": "files"},
     },
     # Job-ҳои воридоти CRM, ки то confirm нарасидаанд (uploaded/validating/
     # ready) ва аз CRM_IMPORT_JOB_TTL_HOURS кӯҳнатаранд -> expired. Ҳар соат
@@ -533,6 +565,21 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="25", hour="3"),
         "options": {"queue": "maintenance"},
     },
+    # --- Phase 13: маркази ҳуҷҷат --------------------------------------------
+    # Индекси ҳуҷҷат ҲОСИЛАВӢ аст: он аз 24 модели домен сохта мешавад ва
+    # ҳеҷ маълумоти худро надорад. То васл шудани сигналҳо (мавҷи 1) ин ҷадвал
+    # ЯГОНА роҳи пур шудани он аст — ниг. қарзи ошкор дар
+    # `apps/documents/services_index.py`.
+    #
+    # 【ЧАРО СОАТИ 4:15 ВА ЯК БОР ДАР ШАБ】Reindex тамоми ҷадвалҳои ҳуҷҷати
+    # ҳар ширкатро мехонад — ин гаронтарин кори даврии лоиҳа аст. Он баъд аз
+    # `webhooks-purge-deliveries` (3:25) гузошта шудааст, то ду кори вазнин
+    # рӯи як база рост наоянд.
+    "documents-rebuild-index": {
+        "task": "apps.documents.tasks.rebuild_document_index",
+        "schedule": crontab(minute="15", hour="4"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -648,6 +695,49 @@ FILE_ALLOWED_CONTENT_TYPES = env.list(
         "audio/ogg",
     ],
 )
+
+# --- Давраи ҳаёти файл (W2-A): ятимҳо ва retention ---------------------------
+#: Пас аз чанд СОАТ боркунии нотамом (сатри ``pending``, ки ҳеҷ гоҳ ``complete``
+#: нашуд) «ятим» ҳисоб мешавад — ``apps.files.tasks.cleanup_pending_uploads``.
+#:
+#: 【ЧАРО 24 СОАТ, НА ЧАНД ДАҚИҚА】TTL бояд аз ``FILE_SIGNED_URL_TTL`` (300
+#: сония) ХЕЛЕ дарозтар бошад: боркунӣ метавонад дароз кашад, мизоҷ метавонад
+#: URL-и нав гирад, ва қадами ``complete`` метавонад ПАС аз навишта шудани
+#: байтҳо ноком шавад. TTL-и кӯтоҳ файли ВОҚЕАН боршударо мебурд. Ин ҳамон
+#: рақами ``CRM_ATTACHMENT_PENDING_TTL_HOURS`` аст ва қасдан ҳамон: ду
+#: тозакунӣ ба ҳамон қубур нигоҳ мекунанд ва мӯҳлатҳои гуногун рафтори
+#: нофаҳморо медоданд.
+FILE_PENDING_TTL_HOURS = env.int("FILE_PENDING_TTL_HOURS", default=24)
+#: Андозаи батчи як иҷрои тозакунӣ (сатрҳои боқимонда иҷрои навбатӣ мегиранд).
+FILE_PENDING_CLEANUP_BATCH_SIZE = env.int("FILE_PENDING_CLEANUP_BATCH_SIZE", default=200)
+
+#: Оё байтҳои файли soft-delete-шудаи кӯҳна аз анбор бароварда шаванд.
+#:
+#: 【ЧАРО ПЕШФАРЗ ХОМӮШ】Ҳамон қоидаи ``AUDIT_RETENTION_ENABLED``: тозакунии
+#: ХУДКОРи ҳуҷҷати мизоҷ бе қарори ОШКОРи ӯ хатарнок аст. Ҳангоми хомӯш будан
+#: task ҳисоб мекунад ва лог менависад, вале ҳеҷ байтро даст намерасонад.
+FILE_RETENTION_ENABLED = env.bool("FILE_RETENTION_ENABLED", default=False)
+#: Пас аз чанд рӯзи soft-delete байтҳо аз анбор бароварда мешаванд. САТРИ
+#: БАЗА ва сабтҳои audit ҲАМЕША мемонанд — вагарна занҷири ``PROTECT`` мешикаст
+#: ва ҷавоби «ин файл кай ва аз ҷониби кӣ гузошта шуда буд» абадӣ гум мешуд.
+FILE_RETENTION_DAYS = env.int("FILE_RETENTION_DAYS", default=90)
+#: Андозаи батчи як иҷрои retention.
+FILE_RETENTION_BATCH_SIZE = env.int("FILE_RETENTION_BATCH_SIZE", default=200)
+
+#: Ҳадди давомнокии як делегатсияи тасдиқ (рӯз).
+#:
+#: 【ЧАРО ҲАД УМУМАН ҲАСТ】Делегатсия ҳуқуқи қарори як корбарро ба дигаре
+#: медиҳад. Делегатсияи БЕОХИР ҳамон эскалатсияи имтиёзест, ки Phase 12 дар
+#: калидҳои API баст: он як маротиба сохта мешавад ва баъд касе онро аз ёд
+#: мебарорад. Мӯҳлати ҳатмӣ маҷбур мекунад, ки супориш даврӣ аз нав тасдиқ
+#: шавад.
+#:
+#: `services_delegation.max_delegation_days()` инро бо `getattr` мехонад ва
+#: ҳангоми набудан ба пешфарзи сахтгиронаи худ меафтад — вале калид ин ҷо
+#: ОШКОРО эълон мешавад, чун ҳар танзимоти монанди лоиҳа
+#: (`IDEMPOTENCY_TTL_SECONDS`, `WEBHOOK_MAX_ATTEMPTS`): танзимоти пинҳон,
+#: ки танҳо дар як файли сервис ном дорад, барои оператор ёфтанашаванда аст.
+APPROVAL_DELEGATION_MAX_DAYS = env.int("APPROVAL_DELEGATION_MAX_DAYS", default=180)
 
 # --- Cookie-ҳои аутентификатсия (refresh дар HttpOnly) ----------------------
 # `refresh` дар cookie-и HttpOnly нигоҳ дошта мешавад, бинобар ин браузер
@@ -816,6 +906,13 @@ REST_FRAMEWORK = {
         # такрори таҳвил амалҳои муқаррарии ислоҳи хатоянд, вале ҳар кадом
         # дархости БЕРУНӢ месозад — бинобар ин ҳад ҳатмист.
         "webhook_manage": env("THROTTLE_WEBHOOK_MANAGE", default="30/min"),
+        # --- Маркази ҳуҷҷат (Phase 13) ---
+        # Ҷустуҷӯ аз хониши оддии реестр гаронтар аст (`tsquery` + `SearchRank`
+        # рӯи ҷадвали денормализатсияшуда) — ҳамон мантиқи `crm_matching`.
+        "document_search": env("THROTTLE_DOCUMENT_SEARCH", default="60/min"),
+        # Содирот тамоми саҳифаро дар як дархост месозад — ҳадди САХТ, то он
+        # ба роҳи осони кашидани тамоми феҳристи ҳуҷҷатҳо табдил наёбад.
+        "document_export": env("THROTTLE_DOCUMENT_EXPORT", default="10/min"),
     },
     "UNAUTHENTICATED_USER": None,
 }
