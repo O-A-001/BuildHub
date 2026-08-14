@@ -33,12 +33,63 @@ class Command(BaseCommand):
         if options["demo"]:
             self._seed_demo(options)
 
+    def _ensure_demo_subscription(self, company) -> str:
+        """Ширкати демо обунаи ФАЪОЛ мегирад, на trial-и 14-рӯза.
+
+        *** МАСЪАЛАИ ВОҚЕӢ ***
+
+        ``provision_company`` ба ҳар ширкати нав trial месозад — барои
+        бақайдгирии ҲАҚИҚӢ ин дуруст аст. Вале ширкати ``demo`` тамоми
+        маҳсулотро намоиш медиҳад ва тамоми маълумоти dev дар он аст: 66
+        лоиҳа, 629 хона, 743 lead. Пас аз 14 рӯз trial бо гузашти ТАҚВИМ
+        тамом мешуд ва ҳамон лаҳза ҳар модули планӣ хомӯш мегардид —
+        ``has_feature`` обунаи ғайрифаъолро бешарт рад мекунад. Ин дар
+        Phase 12 ошкор шуд: сиди интегратсия ба ширкати ягонаи маълумотдор
+        калид сохта наметавонист.
+
+        Ҳолатҳои давраи SaaS (trial, past_due, suspended, grace) аллакай аз
+        ҷониби ширкатҳои ҶУДОГОНАи ``saas-demo-*`` намоиш дода мешаванд —
+        маҳз барои ҳамин сохта шудаанд. Аз ин рӯ ``demo`` ҳеҷ чизро аз даст
+        намедиҳад ва муштарии пардохткунандаро ифода мекунад.
+
+        Агар каталоги план ҳанӯз seed нашуда бошад (``seed_plans`` фармони
+        ҶУДОСТ), обуна бе план фаъол мешавад ва дарвозаи entitlement ба
+        роҳи fail-open-и худ меафтад — ҳамон рафторе, ки то ин ислоҳ буд.
+        """
+        from apps.subscriptions.models import Plan, Subscription
+
+        subscription = Subscription.objects.filter(company=company).first()
+        if subscription is None:
+            return self.style.WARNING(f"'{company.slug}': обуна нест — ҳамоҳанг нашуд.")
+        if subscription.status == Subscription.Status.ACTIVE:
+            return f"'{company.slug}': обуна аллакай фаъол ({subscription.plan_code})."
+
+        plan = Plan.objects.filter(code="professional", is_active=True).first()
+        fields = ["status", "ends_at", "updated_at"]
+        subscription.status = Subscription.Status.ACTIVE
+        # ``ends_at=None`` = бе мӯҳлат. Санаи мушаххас ҳамон доми тақвимро
+        # бармегардонд, танҳо дуртар.
+        subscription.ends_at = None
+        if plan is not None:
+            subscription.plan = plan
+            subscription.plan_code = plan.code
+            fields += ["plan", "plan_code"]
+        subscription.save(update_fields=fields)
+        return self.style.SUCCESS(
+            f"'{company.slug}': обуна ба ACTIVE/{subscription.plan_code} ҳамоҳанг шуд."
+        )
+
     def _seed_demo(self, options) -> None:
         from apps.accounts.models import User
         from apps.companies.models import Company
         from apps.companies.services import provision_company
 
-        if Company.all_objects.filter(slug=options["demo_slug"]).exists():
+        existing = Company.all_objects.filter(slug=options["demo_slug"]).first()
+        if existing is not None:
+            # Обуна ҳатто барои ширкати МАВҶУД аз нав ҳамоҳанг мешавад — ниг.
+            # `_ensure_demo_subscription`. Бе ин, базаи dev-и кӯҳна ҳеҷ гоҳ
+            # худ ба худ сиҳат намешуд.
+            self.stdout.write(self._ensure_demo_subscription(existing))
             self.stdout.write(self.style.WARNING("Demo company already exists — skipping."))
             return
 
@@ -62,6 +113,7 @@ class Command(BaseCommand):
                 f"owner={owner.email} / password={options['demo_password']}"
             )
         )
+        self.stdout.write(self._ensure_demo_subscription(company))
 
         # *** ЧАРО КОРБАРИ ДУЮМ ***
         # Модули сохтмон (Phase 5) ҷудоии вазифаро ТАЛАБ мекунад: муаллиф
