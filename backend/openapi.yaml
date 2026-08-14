@@ -39603,19 +39603,33 @@ paths:
     get:
       operationId: notifications_list
       description: |-
-        Scope the queryset to ``request.company`` for tenant-owned models.
+        ``?status=``/``?type=``/``?ordering=`` — ниг. ``filters.py``.
 
-        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
-        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
-        object therefore never appears in the queryset -> lookups return 404
-        (06-api/errors.md §14), not 403.
+        Параметрҳо ҚАСДАН бо ``OpenApiParameter``-и дастӣ эълон НАМЕШАВАНД:
+        ``DjangoFilterBackend`` онҳоро аз худи ``NotificationFilterSet``
+        мебарорад ва ``status``/``ordering``-ро ҳамчун **enum** менависад.
+        Эълони дастӣ ҳамон сатрҳоро ба ``type: string``-и оддӣ табдил медод —
+        яъне схема қимати иҷозатдодашударо гум мекард ва мизоҷи аз схема
+        сохташуда ҳамон хатои имлоро, ки ин мавҷ мебандад, дар вақти компиляция
+        намедид.
+      summary: Огоҳиномаҳои корбар
       parameters:
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
+      - in: query
+        name: ordering
         schema:
-          type: string
+          type: array
+          items:
+            type: string
+            enum:
+            - -created_at
+            - created_at
+        description: |-
+          Ordering
+
+          * `created_at` - Created at
+          * `-created_at` - Created at (descending)
+        explode: false
+        style: form
       - name: page
         required: false
         in: query
@@ -39628,10 +39642,18 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
-      - name: search
-        required: false
-        in: query
-        description: A search term.
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - read
+          - unread
+        description: |-
+          * `unread` - Unread
+          * `read` - Read
+      - in: query
+        name: type
         schema:
           type: string
       tags:
@@ -39650,12 +39672,18 @@ paths:
     get:
       operationId: notifications_retrieve
       description: |-
-        Scope the queryset to ``request.company`` for tenant-owned models.
+        ``/api/v1/notifications/`` — огоҳиномаҳои ХУДИ корбар.
 
-        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
-        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
-        object therefore never appears in the queryset -> lookups return 404
-        (06-api/errors.md §14), not 403.
+        *** ЧАРО ``unread-count`` ВА ``read-all`` ИН ҶО ПАЙДО ШУДАНД (§W1-C) ***
+
+        То ин мавҷ ҳарду танҳо дар ``apps/portal`` буданд, яъне кабинети МУШТАРӢ
+        зангӯлаи дурустро дошт ва кабинети КОРМАНД — не. Мизоҷ маҷбур буд «ҳамаро
+        хондам» -ро дар ҳалқаи худ бо ``POST …/read/`` иҷро кунад ва он ҳалқа бо
+        ҳадди 100 маҳдуд шуда буд: корбари 400 огоҳиномаи нохонда дошта тугмаро
+        се бор мезад ва ҳар бор 100 дархост мефиристод.
+
+        Қарордод (номи роҳ ва калидҳои ҷавоб) АЙНАН ҳамон портал аст — ду шакли
+        ҷавоб барои як амал ду коди мизоҷ ва ду ҷои хато мебуд.
       parameters:
       - in: path
         name: id
@@ -39680,12 +39708,19 @@ paths:
     post:
       operationId: notifications_read_create
       description: |-
-        Scope the queryset to ``request.company`` for tenant-owned models.
+        ``/api/v1/notifications/`` — огоҳиномаҳои ХУДИ корбар.
 
-        The base ``queryset`` on the view MUST be unscoped (``Model.objects.all()``);
-        this mixin applies ``.for_company(company)`` on every request. A cross-tenant
-        object therefore never appears in the queryset -> lookups return 404
-        (06-api/errors.md §14), not 403.
+        *** ЧАРО ``unread-count`` ВА ``read-all`` ИН ҶО ПАЙДО ШУДАНД (§W1-C) ***
+
+        То ин мавҷ ҳарду танҳо дар ``apps/portal`` буданд, яъне кабинети МУШТАРӢ
+        зангӯлаи дурустро дошт ва кабинети КОРМАНД — не. Мизоҷ маҷбур буд «ҳамаро
+        хондам» -ро дар ҳалқаи худ бо ``POST …/read/`` иҷро кунад ва он ҳалқа бо
+        ҳадди 100 маҳдуд шуда буд: корбари 400 огоҳиномаи нохонда дошта тугмаро
+        се бор мезад ва ҳар бор 100 дархост мефиристод.
+
+        Қарордод (номи роҳ ва калидҳои ҷавоб) АЙНАН ҳамон портал аст — ду шакли
+        ҷавоб барои як амал ду коди мизоҷ ва ду ҷои хато мебуд.
+      summary: Хондашуда кардани як огоҳинома
       parameters:
       - in: path
         name: id
@@ -39705,6 +39740,155 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/notifications/channels/:
+    get:
+      operationId: notifications_channels_list
+      description: |-
+        ``GET /api/v1/notifications/channels/`` — каталоги каналҳои таҳвил.
+
+        *** ЧАРО ИН ENDPOINT ЛОЗИМ АСТ ***
+
+        ``channels.py`` (§W0-B) реестри ЗИНДА сохт, ки ``is_available``/``is_demo``-ро
+        аз танзимоти ҶОРӢ ҳисоб мекунад, вале он ба ҳеҷ view васл нашуда буд.
+        Натиҷа: UI аз куҷо мефаҳмид, ки SMS дар ин насб намоишӣ аст? Аз ҳеҷ ҷо —
+        вай чекбокси ваъдадиҳандаро нишон медод, корбар онро мезад ва муштарӣ ҳеҷ
+        гоҳ SMS намегирифт. Маҳз ҳамон дурӯғи ҳуҷҷатӣ, ки худи реестр манъ мекунад.
+
+        *** ЧАРО ``APIView``-и ҷудо, на ``@action`` дар ``NotificationViewSet`` ***
+
+        Каталог ба НАСБ тааллуқ дорад, на ба корбар ва на ба ширкат: ҳамон се сатр
+        барои ҳама якхелаанд. ``@action`` онро ба viewset-и бо ``for_company`` ва
+        ``recipient=user`` басташуда мебаст ва хонандаро водор мекард фикр кунад,
+        ки каталог ба tenant вобаста аст. Ҳамон қарори
+        ``integrations.ProviderCatalogView``.
+
+        Auth ҳамоно ҳатмист (``notification.view``): рӯйхати имкониятҳои маҳсулот
+        ба меҳмон ҳеҷ фоида надорад.
+
+        Throttle-и ҶУДО надорад ва ин қарзи ОШКОР аст: scope-и нав калиди нав дар
+        ``DEFAULT_THROTTLE_RATES`` (``config/settings/**``) талаб мекунад ва он
+        файл дар ин мавҷ ба агенти дигар тааллуқ дорад — ниг. ҳамон эзоҳ дар
+        ``MarketingUnsubscribeView``. Ҷавоб ҳеҷ пурсиши база надорад, бинобар ин
+        хароҷоти он ба throttle-и умумии дархост баробар аст.
+      summary: Каталоги каналҳои таҳвил
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificationChannel'
+          description: ''
+  /api/v1/notifications/read-all/:
+    post:
+      operationId: notifications_read_all_create
+      description: |-
+        ЯК ``UPDATE`` барои ҳамаи нохондаҳои ҲАМИН корбар.
+
+        *** СЕ ХОСИЯТИ ҲАТМӢ ***
+
+        1. **Як пурсиш, на ҳалқа.** ``.update()`` дар сатҳи SQL кор мекунад:
+           корбари 5 000 огоҳиномаи нохонда дошта ҳамон як пурсишро медиҳад.
+           Ҳалқаи ``mark_read`` дар ин ҷо 5 000 ``UPDATE`` мешуд.
+        2. **Танҳо огоҳиномаи ХУДИ корбар.** ``get_queryset()`` ду филтрро
+           якҷоя дорад — ``for_company(request.company)`` ва
+           ``recipient=request.user``. Ҳеҷ яке аз онҳо ин ҷо такрор навишта
+           намешавад: нусхаи дуюми филтри бехатарӣ маҳз ҳамон ҷоест, ки рӯзе
+           аз аслаш дур мешавад.
+        3. **Идемпотент.** ``filter(status=UNREAD)`` даъвати дуюмро ба ``0``
+           сатр мерасонад — бе хато ва бе ивази ``read_at``-и қаблӣ.
+
+        ``updated_at`` ошкоро гузошта мешавад: ``.update()`` ``save()``-ро
+        даъват намекунад ва бе ин сатр мӯҳри вақти тағйир кӯҳна мемонд.
+      summary: Хондашуда кардани ҳамаи огоҳиномаҳо
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadAll'
+          description: ''
+  /api/v1/notifications/unread-count/:
+    get:
+      operationId: notifications_unread_count_retrieve
+      description: |-
+        ЯК ``COUNT`` — бе пагинатсия ва бе кашидани сатрҳо.
+
+        Қасдан ``get_queryset()``, на ``filter_queryset(...)``: зангӯла ҳамеша
+        ҳамаи нохондаҳоро мешуморад ва набояд аз ``?type=``-и тасодуфан дар
+        URL мондаи саҳифа вобаста бошад.
+      summary: Шумораи огоҳиномаҳои хонданашуда
+      tags:
+      - notifications
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationUnreadCount'
+          description: ''
+  /api/v1/notifications/unsubscribe/:
+    get:
+      operationId: notifications_unsubscribe_retrieve
+      description: Тасдиқи токен — ҳеҷ чизро тағйир намедиҳад.
+      parameters:
+      - in: query
+        name: token
+        schema:
+          type: string
+        description: Токени бекоркунӣ аз истиноди паём.
+        required: true
+      tags:
+      - notifications
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeStatus'
+          description: ''
+    post:
+      operationId: notifications_unsubscribe_create
+      description: Бекоркунии воқеӣ — идемпотент, такрор бехатар аст.
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnsubscribeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UnsubscribeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UnsubscribeRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeStatus'
           description: ''
   /api/v1/notifications/ws-ticket/:
     post:
@@ -91318,6 +91502,43 @@ components:
       - status
       - title
       - type
+    NotificationChannel:
+      type: object
+      description: |-
+        Як сатри ``GET /notifications/channels/`` — ҳолати ВОҚЕИИ канал.
+
+        *** ЧАРО ``provider_hint`` ИН ҶО НЕСТ ***
+
+        ``channels.channel_catalog_payload()`` майдони панҷум низ дорад — номи
+        техникии роҳи таҳвил (``django.core.mail.backends.smtp.EmailBackend``,
+        ``apps.notifications.sms.ConsoleSmsAdapter``). Он сирр нест, вале ин
+        сарҳад бо иҷозати ``notification.view`` кушода мешавад — коди хатари
+        ПАСТ, ки дар ҳар шаблони нақш, аз ҷумла ``contractor``, ҳаст. Яъне
+        пудратчии берунӣ мефаҳмид, ки насби мо кадом backend-и почта ва кадом
+        шлюзи SMS дорад. Барои вазифаи ин endpoint («канали намоиширо ғайрифаъол
+        нишон деҳ») ``is_available``/``is_demo`` пурра кифоя аст, бинобар ин
+        ``provider_hint`` ба UI-и маъмур мемонад.
+
+        Serializer майдонҳои эълоннашударо худ ба худ намебарорад, бинобар ин
+        иловаи майдони нав ба реестр ин ҷавобро ХОМӮШОНА васеъ намекунад.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name_key:
+          type: string
+          readOnly: true
+        is_available:
+          type: boolean
+          readOnly: true
+        is_demo:
+          type: boolean
+          readOnly: true
+      required:
+      - code
+      - is_available
+      - is_demo
+      - name_key
     NotificationPreference:
       type: object
       properties:
@@ -91334,9 +91555,30 @@ components:
           type: boolean
         sms_enabled:
           type: boolean
+        quiet_hours_start:
+          type: string
+          format: time
+          nullable: true
+        quiet_hours_end:
+          type: string
+          format: time
+          nullable: true
       required:
       - event_type
       - id
+    NotificationReadAll:
+      type: object
+      description: |-
+        Ҷавоби ``POST /notifications/read-all/`` — чанд сатр воқеан иваз шуд.
+
+        Рақам барои ИДЕМПОТЕНТӢ муҳим аст: даъвати такрорӣ ``0`` медиҳад ва
+        мизоҷ мефаҳмад, ки коре нашуд — вале ХАТО низ намегирад.
+      properties:
+        updated:
+          type: integer
+          readOnly: true
+      required:
+      - updated
     NotificationStatusEnum:
       enum:
       - unread
@@ -91345,6 +91587,20 @@ components:
       description: |-
         * `unread` - Unread
         * `read` - Read
+    NotificationUnreadCount:
+      type: object
+      description: |-
+        Ҷавоби ``GET /notifications/unread-count/`` — ЯК рақам.
+
+        Қарордод айнан ҳамон ``PortalNotificationViewSet.unread_count`` аст
+        (калиди ``count``): кабинети корманд ва кабинети муштарӣ ҳамон зангӯларо
+        доранд ва ду шакли ҷавоб маънои ду коди мизоҷ мебуд.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+      required:
+      - count
     NullEnum:
       enum:
       - null
@@ -100921,6 +101177,14 @@ components:
         sms_enabled:
           type: boolean
           default: false
+        quiet_hours_start:
+          type: string
+          format: time
+          nullable: true
+        quiet_hours_end:
+          type: string
+          format: time
+          nullable: true
     PatchedProcurementSettingsRequest:
       type: object
       description: Танзимоти ширкат — singleton; ``company`` танҳо хонданист.
@@ -125392,6 +125656,34 @@ components:
       - building
       - number
       - project
+    UnsubscribeRequestRequest:
+      type: object
+      description: Бадани ``POST /notifications/unsubscribe/`` — танҳо токен.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - token
+    UnsubscribeStatus:
+      type: object
+      description: |-
+        Ҷавоби ``GET``/``POST`` — ду байрақ ва ҲЕҶ маълумоти шахсӣ.
+
+        Ниг. ``services_consent.confirm_unsubscribe_token``: endpoint бе auth
+        кушода мешавад ва набояд ба оракули «ин токен ба кӣ тааллуқ дорад»
+        табдил ёбад.
+      properties:
+        valid:
+          type: boolean
+          readOnly: true
+        unsubscribed:
+          type: boolean
+          readOnly: true
+      required:
+      - unsubscribed
+      - valid
     UploadCompleteRequest:
       type: object
       description: Анҷоми боркунӣ — checksum ихтиёрӣ, version ҳатмӣ.
