@@ -164,4 +164,8 @@ export const EVENT_SOURCE_APPS = [
   "properties",
   "crm",
   "reservations",
+  // Phase 13 — `apps/documents/events.py` (се рӯйдоди делегатсияи тасдиқ).
+  // Он ба `_SOURCES` ОХИРИН илова шудааст ва префикси он `approval.` мебошад,
+  // на `documents.` — ниг. эзоҳи `WEBHOOK_EVENT_CODES`.
+  "documents",
 ] as const;

@@ -702,6 +702,36 @@ class ErrorCode:
     #: нодуруст ё дастнорас аст.
     WEBHOOK_SECRET_ROTATION_FAILED = "webhook_secret_rotation_failed"
 
+    # --- Phase 13: маркази ҳуҷҷат ва тасдиқ ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9/10/11/12:
+    # блоки нав ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад —
+    # ҳам дар ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``, ҳам дар синфҳои
+    # ``apps/common/exceptions.py``. Блоки Phase 12 акнун ҳамин сатрро ҳамчун
+    # марзи ПОЁНИИ худ мегирад.
+    #: Коди навъи ҳуҷҷат дар ``apps.documents.registry.DOCUMENT_KINDS`` нест.
+    #: 422, на 400: сохти дархост дуруст аст, вале мазмуни он ба реестри КОД
+    #: рост намеояд — ҳамон мантиқи ``PLAN_FEATURE_UNKNOWN``/``API_SCOPE_UNKNOWN``.
+    DOCUMENT_KIND_UNKNOWN = "document_kind_unknown"
+    #: Сатри реестр (ё объекти аслии он) ёфт нашуд.
+    DOCUMENT_NOT_FOUND = "document_not_found"
+    #: Навъ маълум аст, вале корбар иҷозати ВОҚЕИИ ҳамон навъро надорад
+    #: (``DocumentKind.view_permission`` ё ``confidential_permission``).
+    #: ``details.required_permission`` калиди дақиқро мегӯяд.
+    DOCUMENT_ACCESS_DENIED = "document_access_denied"
+    #: Сатри индекс аз объекти аслӣ ақиб мондааст (объект нест ё дигар шудааст).
+    #: 409, на 404: сатр ҲАСТ, вале ба ҳақиқат рост намеояд ва ҷавоби дуруст
+    #: «аз нав индекс кун», на «нест».
+    DOCUMENT_INDEX_STALE = "document_index_stale"
+    #: Делегатсияи тасдиқ қоидаи худро вайрон мекунад (сана, доира, худдиҳӣ).
+    APPROVAL_DELEGATION_INVALID = "approval_delegation_invalid"
+    #: Занҷири делегатсия ҳалқа месозад (A→B→A).
+    APPROVAL_DELEGATION_CYCLE = "approval_delegation_cycle"
+    #: Қадами тасдиқ дар ҳолати ``pending`` нест — қарор қабул намешавад.
+    APPROVAL_NOT_PENDING = "approval_not_pending"
+    #: Муаллифи ҳуҷҷат наметавонад ҳуҷҷати худро тасдиқ кунад. 403, на 422:
+    #: ин маҳдудияти ҲУҚУҚ аст (ҷудокунии вазифаҳо), на нодурустии дархост.
+    APPROVAL_SELF_DECISION = "approval_self_decision"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1165,4 +1195,30 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.WEBHOOK_DELIVERY_NOT_FOUND: 404,
     ErrorCode.WEBHOOK_REPLAY_NOT_ALLOWED: 422,
     ErrorCode.WEBHOOK_SECRET_ROTATION_FAILED: 500,
+    # --- Phase 13: маркази ҳуҷҷат ва тасдиқ ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 403 — ҳуқуқ намерасад. Ду ҳолат: иҷозати ВОҚЕИИ навъи ҳуҷҷат нест
+    #     (``document_access_denied``) ё ҷудокунии вазифаҳо худтасдиқкуниро
+    #     манъ мекунад (``approval_self_decision``). Ҳарду «ҳуқуқ»-анд, на
+    #     «дархости нодуруст», бинобар ин 422 нестанд.
+    #     ДИҚҚАТ: дар РӮЙХАТи федератсияшуда сатри навъи иҷозатнадошта умуман
+    #     ФИЛТР мешавад (ҳеҷ 403 намеояд) — ниг. ``apps/documents/registry.py``;
+    #     ``document_access_denied`` танҳо дар дархости ЯКТОГӢ маъно дорад, ки
+    #     мизоҷ навъро ошкоро номбар кардааст.
+    #   * 404 — сатр нест ё ба ширкати дигар тааллуқ дорад (сарҳади tenant
+    #     мавҷудиятро ошкор намекунад).
+    #   * 409 — индекс аз ҳақиқат ақиб мондааст. Ин на 404 аст: сатр ҲАСТ ва
+    #     ҷавоби дуруст «reindex», на «нест». Бо 404 мизоҷ сатрро аз рӯйхати
+    #     худ мепартофт ва камбудии индекс хомӯш мемонд.
+    #   * 422 — сохт дуруст, вале мазмун ба реестри КОД ё ба ҳолати занҷир
+    #     рост намеояд (навъи ношинос, делегатсияи нораво, ҳалқа, қадами
+    #     ғайри-``pending``).
+    ErrorCode.DOCUMENT_KIND_UNKNOWN: 422,
+    ErrorCode.DOCUMENT_NOT_FOUND: 404,
+    ErrorCode.DOCUMENT_ACCESS_DENIED: 403,
+    ErrorCode.DOCUMENT_INDEX_STALE: 409,
+    ErrorCode.APPROVAL_DELEGATION_INVALID: 422,
+    ErrorCode.APPROVAL_DELEGATION_CYCLE: 422,
+    ErrorCode.APPROVAL_NOT_PENDING: 422,
+    ErrorCode.APPROVAL_SELF_DECISION: 403,
 }

@@ -33,8 +33,11 @@ from django.db import IntegrityError, connections
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
 from django.urls import reverse
+from rest_framework.test import APIClient
 
+from apps.accounts.models import User
 from apps.audit.models import AuditEvent
+from apps.authentication import services as auth_services
 from apps.common import exceptions as err
 from apps.construction import services_document as services
 from apps.construction.models import ConstructionLocation, ConstructionStatusHistory
@@ -54,6 +57,7 @@ from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.notifications.models import Notification
 from apps.permissions.services import assign_role, create_default_scope
+from apps.procurement.models_foundation import ProcurementSettings
 from apps.projects.models import Project
 
 pytestmark = pytest.mark.django_db
@@ -92,7 +96,7 @@ _DOCUMENT_MODELS = (
     ConstructionDocumentApproval,
 )
 
-_SEQ = {"project": 0, "document": 0, "transmittal": 0}
+_SEQ = {"project": 0, "document": 0, "transmittal": 0, "approver": 0}
 
 
 @receiver(post_migrate)
@@ -205,17 +209,43 @@ def _ready_document(client, project, **extra) -> tuple[str, str]:
     return document_id, revision_id
 
 
-def _approved_document(client, project, approver_user, **extra) -> tuple[str, str]:
-    """Ҳуҷҷати ТАСДИҚШУДА — даъватгар худаш тасдиқкунанда аст."""
+def _approver(company, role: str = "director") -> tuple[User, APIClient]:
+    """Тасдиқкунандаи ҶУДО аз муаллиф — корбар + клиенти аутентификатсияшуда.
+
+    Fixture-и `make_user`/`auth_client` дар дохили ёридиҳандаҳо дастрас нест
+    (онҳо аргументи тест мебошанд), бинобар ин корбар ва токен маҳз ҳамин ҷо
+    сохта мешаванд — айнан ҳамон коре, ки `tests/conftest.py` мекунад.
+    """
+    _SEQ["approver"] += 1
+    user = User.objects.create_user(
+        email=f"doc-approver{_SEQ['approver']}@example.com", password="Str0ng-Passw0rd!"
+    )
+    _member(company, user, role)
+    client = APIClient()
+    access, _refresh, _session = auth_services.issue_tokens(user, company=company)
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+    client.defaults["HTTP_X_COMPANY_ID"] = str(company.id)
+    return user, client
+
+
+def _approved_document(client, project, company, **extra) -> tuple[str, str]:
+    """Ҳуҷҷати ТАСДИҚШУДА — тасдиқкунанда ҲАТМАН корбари ДИГАР аст.
+
+    Пеш аз W0-B ин ёридиҳанда даъватгарро ҳам муаллиф, ҳам тасдиқкунанда
+    мекард. Ҳоло дарвозаи ягонаи худ-тасдиқ (`apps.common.approvals`) онро
+    422 мекунад, бинобар ин ёридиҳанда тасдиқкунандаи алоҳида месозад —
+    ҳамон чизе, ки ҷараёни воқеӣ талаб мекунад.
+    """
     document_id, revision_id = _ready_document(client, project, **extra)
+    approver, approver_client = _approver(company)
     version = _reload(document_id).row_version
     submitted = client.post(
         _doc(document_id, "submit-review"),
-        {"expected_version": version, "approver_ids": [str(approver_user.pk)]},
+        {"expected_version": version, "approver_ids": [str(approver.pk)]},
         format="json",
     )
     assert submitted.status_code == 200, submitted.json()
-    approved = client.post(
+    approved = approver_client.post(
         _doc(document_id, "approve"),
         {"expected_version": submitted.json()["row_version"]},
         format="json",
@@ -609,7 +639,7 @@ def test_new_revision_resets_document_to_draft(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id, _revision_id = _approved_document(client, project, owner)
+    document_id, _revision_id = _approved_document(client, project, company)
     assert _reload(document_id).status == DocumentStatus.APPROVED
 
     resp = _add_revision(client, document_id, _reload(document_id).row_version, revision_code="B")
@@ -734,10 +764,16 @@ def test_approve_by_non_listed_user_is_denied(make_company, auth_client, make_us
 def test_document_is_approved_only_after_every_approver_decides(
     make_company, auth_client, make_user
 ):
-    """Як имзо кофӣ нест — ҳуҷҷат баъди қарори ҲАМА тасдиқ мешавад."""
+    """Як имзо кофӣ нест — ҳуҷҷат баъди қарори ҲАМА тасдиқ мешавад.
+
+    ҲАРДУ тасдиқкунанда аз муаллиф ҷудоянд: пеш аз W0-B муаллиф худаш яке аз
+    имзогузорон буд ва тест ҳамон холигоҳро «дуруст» мешумурд.
+    """
     company, owner, _ = make_company("Alpha", slug="alpha")
+    first_user = make_user()
     second = make_user()
-    _member(company, second, "director")
+    for user in (first_user, second):
+        _member(company, user, "director")
     client = auth_client(owner, company)
     project = _project(company)
     document_id, _revision_id = _ready_document(client, project)
@@ -745,12 +781,12 @@ def test_document_is_approved_only_after_every_approver_decides(
         _doc(document_id, "submit-review"),
         {
             "expected_version": _reload(document_id).row_version,
-            "approver_ids": [str(owner.pk), str(second.pk)],
+            "approver_ids": [str(first_user.pk), str(second.pk)],
         },
         format="json",
     )
 
-    first = client.post(
+    first = auth_client(first_user, company).post(
         _doc(document_id, "approve"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
@@ -774,29 +810,260 @@ def test_reject_requires_reason_and_moves_to_rejected(make_company, auth_client)
     client = auth_client(owner, company)
     project = _project(company)
     document_id, _revision_id = _ready_document(client, project)
+    # Радкунанда аз муаллиф ҷудост — рад ҳамон ҚАРОР аст ва ҳамон дарвозаи
+    # худ-тасдиқро дорад (ниг. `_decide`).
+    reviewer, reviewer_client = _approver(company)
     client.post(
         _doc(document_id, "submit-review"),
         {
             "expected_version": _reload(document_id).row_version,
-            "approver_ids": [str(owner.pk)],
+            "approver_ids": [str(reviewer.pk)],
         },
         format="json",
     )
 
-    blank = client.post(
+    blank = reviewer_client.post(
         _doc(document_id, "reject"),
         {"expected_version": _reload(document_id).row_version, "reason": ""},
         format="json",
     )
     assert blank.status_code == 400
 
-    resp = client.post(
+    resp = reviewer_client.post(
         _doc(document_id, "reject"),
         {"expected_version": _reload(document_id).row_version, "reason": "Андозаҳо нодурустанд"},
         format="json",
     )
 
     assert resp.json()["status"] == DocumentStatus.REJECTED
+
+
+# =============================================================================
+# D2) W0-B — дарвозаи ХУД-ТАСДИҚ ва идемпотентии қарор
+# =============================================================================
+#
+# Дарвоза ҳамон дарвозаи муҳаррики марказист
+# (`procurement.services_approvals.ensure_decision_guards`), бинобар ин тестҳо
+# КОДИ ХАТОРО месанҷанд, на матнро: `business_rule_violation` (422) бо
+# `details.reason == "self_approval_forbidden"`. Агар ин ҷараён рӯзе коди худро
+# гирад, UI барои як ҳодиса ду паёми гуногун медид.
+_SELF_APPROVAL_REASON = "self_approval_forbidden"
+
+
+def _submit_to(client, document_id: str, approver_user) -> None:
+    resp = client.post(
+        _doc(document_id, "submit-review"),
+        {
+            "expected_version": _reload(document_id).row_version,
+            "approver_ids": [str(approver_user.pk)],
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+
+
+def test_author_cannot_approve_own_document_even_when_listed(make_company, auth_client):
+    """Худро ба рӯйхати тасдиқкунандагон даровардан дарвозаро намекушояд."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, revision_id = _ready_document(client, project)
+    _submit_to(client, document_id, owner)
+
+    resp = client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": _reload(document_id).row_version},
+        format="json",
+    )
+
+    assert resp.status_code == 422, resp.json()
+    assert _error(resp)["code"] == "business_rule_violation"
+    assert _error(resp)["details"]["reason"] == _SELF_APPROVAL_REASON
+    # Ҳолат НАҶУНБИД ва сатри қарор интизорӣ монд.
+    assert _reload(document_id).status == DocumentStatus.UNDER_REVIEW
+    row = ConstructionDocumentApproval.objects.get(revision_id=revision_id, approver=owner)
+    assert row.decision == DocumentApprovalDecision.PENDING
+
+
+def test_author_cannot_reject_own_document(make_company, auth_client):
+    """Рад низ ҚАРОР аст — ҳамон дарвоза, ҳамон код."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    _submit_to(client, document_id, owner)
+
+    resp = client.post(
+        _doc(document_id, "reject"),
+        {"expected_version": _reload(document_id).row_version, "reason": "Худам дидам"},
+        format="json",
+    )
+
+    assert resp.status_code == 422, resp.json()
+    assert _error(resp)["details"]["reason"] == _SELF_APPROVAL_REASON
+    assert _reload(document_id).status == DocumentStatus.UNDER_REVIEW
+
+
+def test_self_approval_allowed_by_explicit_company_setting(make_company, auth_client):
+    """Истиснои ОШКОР — ҳамон танзимоти мавҷуда, бе калиди нав."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    ProcurementSettings.objects.create(company=company, self_approval_allowed=True)
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    _submit_to(client, document_id, owner)
+
+    resp = client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": _reload(document_id).row_version},
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["status"] == DocumentStatus.APPROVED
+
+
+def test_other_authorised_approver_still_decides(make_company, auth_client):
+    """Рафтори кӯҳна нашикастааст: тасдиқкунандаи ҷудо ҳамчунон қарор медиҳад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    approver, approver_client = _approver(company)
+    _submit_to(client, document_id, approver)
+
+    resp = approver_client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": _reload(document_id).row_version},
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["status"] == DocumentStatus.APPROVED
+
+
+def test_approver_from_another_company_gets_404(make_company, auth_client, make_user):
+    """Убури сарҳади tenant ҳатто мавҷудияти ҳуҷҷатро ошкор намекунад."""
+    company_a, owner_a, _ = make_company("Alpha", slug="alpha")
+    company_b, _owner_b, _ = make_company("Beta", slug="beta")
+    outsider = make_user()
+    _member(company_b, outsider, "director")
+    client = auth_client(owner_a, company_a)
+    project = _project(company_a)
+    document_id, _revision_id = _ready_document(client, project)
+    approver, _approver_client = _approver(company_a)
+    _submit_to(client, document_id, approver)
+
+    resp = auth_client(outsider, company_b).post(
+        _doc(document_id, "approve"),
+        {"expected_version": _reload(document_id).row_version},
+        format="json",
+    )
+
+    assert resp.status_code == 404, resp.json()
+
+
+def test_repeated_approve_with_same_key_records_one_decision(make_company, auth_client):
+    """Дубора пахш кардан ҷавоби ҳамонро бармегардонад, на қарори дуюм."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    approver, approver_client = _approver(company)
+    _submit_to(client, document_id, approver)
+    body = {"expected_version": _reload(document_id).row_version}
+
+    first = approver_client.post(
+        _doc(document_id, "approve"), body, format="json", HTTP_IDEMPOTENCY_KEY="doc-approve-1"
+    )
+    second = approver_client.post(
+        _doc(document_id, "approve"), body, format="json", HTTP_IDEMPOTENCY_KEY="doc-approve-1"
+    )
+
+    assert first.status_code == 200, first.json()
+    # Бе идемпотентӣ дархости дуюм `stale_version` (409) медод — яъне корбар
+    # барои дубора пахш кардан хатои сунъӣ мегирифт.
+    assert second.status_code == 200, second.json()
+    assert second.json() == first.json()
+    history = ConstructionStatusHistory.objects.filter(
+        entity_type=services.ENTITY, entity_id=document_id, to_status=DocumentStatus.APPROVED
+    )
+    assert history.count() == 1
+
+
+def test_same_key_with_different_body_conflicts(make_company, auth_client):
+    """Ҳамон калид + бадани ДИГАР → 409, на навишти дуюми хомӯшона."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    approver, approver_client = _approver(company)
+    _submit_to(client, document_id, approver)
+    version = _reload(document_id).row_version
+
+    approver_client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": version},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="doc-approve-2",
+    )
+    resp = approver_client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": version, "comment": "матни дигар"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="doc-approve-2",
+    )
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["code"] == "idempotency_key_conflict"
+
+
+def test_reject_shares_the_decide_scope_with_approve(make_company, auth_client):
+    """`approve` ва `reject` як scope доранд — як калид ду қарор намесозад."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    approver, approver_client = _approver(company)
+    _submit_to(client, document_id, approver)
+    version = _reload(document_id).row_version
+
+    approved = approver_client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": version},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="doc-decide-3",
+    )
+    assert approved.status_code == 200, approved.json()
+
+    resp = approver_client.post(
+        _doc(document_id, "reject"),
+        {"expected_version": version, "reason": "фикрам дигар шуд"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="doc-decide-3",
+    )
+
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["code"] == "idempotency_key_conflict"
+    assert _reload(document_id).status == DocumentStatus.APPROVED
+
+
+def test_decide_without_key_still_works(make_company, auth_client):
+    """`required=False`: мизоҷони мавҷуда бе `Idempotency-Key` намешикананд."""
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    approver, approver_client = _approver(company)
+    _submit_to(client, document_id, approver)
+
+    resp = approver_client.post(
+        _doc(document_id, "approve"),
+        {"expected_version": _reload(document_id).row_version},
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.json()
 
 
 def test_issue_requires_approved_document(make_company, auth_client):
@@ -821,7 +1088,7 @@ def test_issue_freezes_current_revision(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id, revision_id = _approved_document(client, project, owner)
+    document_id, revision_id = _approved_document(client, project, company)
 
     resp = client.post(
         _doc(document_id, "issue"),
@@ -844,7 +1111,7 @@ def test_issued_revision_row_cannot_be_saved_again(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id, revision_id = _approved_document(client, project, owner)
+    document_id, revision_id = _approved_document(client, project, company)
     client.post(
         _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
@@ -866,7 +1133,7 @@ def test_issued_document_refuses_new_revision(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id, _revision_id = _approved_document(client, project, owner)
+    document_id, _revision_id = _approved_document(client, project, company)
     client.post(
         _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
@@ -885,7 +1152,7 @@ def test_supersede_links_replacement_and_stamps_date(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    old_id, _rev = _approved_document(client, project, owner)
+    old_id, _rev = _approved_document(client, project, company)
     client.post(
         _doc(old_id, "issue"),
         {"expected_version": _reload(old_id).row_version},
@@ -914,7 +1181,7 @@ def test_supersede_by_itself_is_rejected(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id, _rev = _approved_document(client, project, owner)
+    document_id, _rev = _approved_document(client, project, company)
     client.post(
         _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
@@ -975,7 +1242,7 @@ def test_every_transition_writes_status_history(make_company, auth_client):
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id, _rev = _approved_document(client, project, owner)
+    document_id, _rev = _approved_document(client, project, company)
     client.post(
         _doc(document_id, "issue"),
         {"expected_version": _reload(document_id).row_version},
@@ -1597,8 +1864,14 @@ _ALLOWED_PAIRS = [
 _REFUSAL_CODES = frozenset({"invalid_state_transition", "document_not_approved"})
 
 
-def _drive_to_status(client, project, approver, status: str) -> str:
-    """Ҳуҷҷатро ба ҳолати додашуда мебарад ва `id`-и онро бармегардонад."""
+def _drive_to_status(client, project, approver_pair, status: str) -> str:
+    """Ҳуҷҷатро ба ҳолати додашуда мебарад ва `id`-и онро бармегардонад.
+
+    `approver_pair` — `(корбар, клиент)`-и тасдиқкунандаи ҶУДО аз муаллиф
+    (`_approver`): қарорро маҳз ӯ мегузорад, зеро муаллиф пас аз W0-B ҳуҷҷати
+    худро тасдиқ/рад карда наметавонад.
+    """
+    approver, approver_client = approver_pair
     if status == "archived":
         # Бойгонӣ аз `draft` — кӯтоҳтарин роҳ ва ҳолати ТЕРМИНАЛӢ.
         document_id, _rev = _ready_document(client, project)
@@ -1631,7 +1904,7 @@ def _drive_to_status(client, project, approver, status: str) -> str:
             return document_id
         if status == "rejected":
             assert (
-                client.post(
+                approver_client.post(
                     _doc(document_id, "reject"),
                     {"expected_version": _reload(document_id).row_version, "reason": "Ислоҳ кунед"},
                     format="json",
@@ -1640,7 +1913,7 @@ def _drive_to_status(client, project, approver, status: str) -> str:
             )
             return document_id
         assert (
-            client.post(
+            approver_client.post(
                 _doc(document_id, "approve"),
                 {"expected_version": _reload(document_id).row_version},
                 format="json",
@@ -1671,8 +1944,13 @@ def _drive_to_status(client, project, approver, status: str) -> str:
     raise AssertionError(f"ҳолати номаълум: {status}")
 
 
-def _attempt_transition(client, document_id: str, target: str, approver):
-    """Амали API-и ба ҳолати `target` мувофиқро иҷро мекунад."""
+def _attempt_transition(client, document_id: str, target: str, approver_pair):
+    """Амали API-и ба ҳолати `target` мувофиқро иҷро мекунад.
+
+    Қарорҳо (`approve`/`reject`) аз номи ТАСДИҚКУНАНДА мераванд, боқимонда —
+    аз номи муаллиф: маҳз ҳамин тақсим ҷараёни воқеиро такрор мекунад.
+    """
+    approver, approver_client = approver_pair
     version = _reload(document_id).row_version
     if target == "under_review":
         return client.post(
@@ -1681,13 +1959,13 @@ def _attempt_transition(client, document_id: str, target: str, approver):
             format="json",
         )
     if target == "approved":
-        return client.post(
+        return approver_client.post(
             _doc(document_id, "approve"),
             {"expected_version": version},
             format="json",
         )
     if target == "rejected":
-        return client.post(
+        return approver_client.post(
             _doc(document_id, "reject"),
             {"expected_version": version, "reason": "Андозаҳо нодурустанд"},
             format="json",
@@ -1721,10 +1999,11 @@ def test_forbidden_transition_is_refused(make_company, auth_client, current, tar
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id = _drive_to_status(client, project, owner, current)
+    approver_pair = _approver(company)
+    document_id = _drive_to_status(client, project, approver_pair, current)
     assert _reload(document_id).status == current
 
-    resp = _attempt_transition(client, document_id, target, owner)
+    resp = _attempt_transition(client, document_id, target, approver_pair)
 
     assert resp.status_code in (409, 422), (current, target, resp.status_code, resp.json())
     assert _error(resp)["code"] in _REFUSAL_CODES, (current, target, _error(resp))
@@ -1741,9 +2020,10 @@ def test_allowed_transition_succeeds(make_company, auth_client, current, target)
     company, owner, _ = make_company("Alpha", slug="alpha")
     client = auth_client(owner, company)
     project = _project(company)
-    document_id = _drive_to_status(client, project, owner, current)
+    approver_pair = _approver(company)
+    document_id = _drive_to_status(client, project, approver_pair, current)
 
-    resp = _attempt_transition(client, document_id, target, owner)
+    resp = _attempt_transition(client, document_id, target, approver_pair)
 
     assert resp.status_code in (200, 201), (current, target, resp.status_code, resp.json())
     assert _reload(document_id).status == target
@@ -1774,7 +2054,7 @@ def test_complete_revision_cannot_change_current_of_issued_document(make_company
     project = _project(company)
     document_id, revision_a = _ready_document(client, project)
     revision_b = _pending_revision(client, document_id)
-    _drive_issue(client, document_id, owner)
+    _drive_issue(client, document_id, company)
     assert _reload(document_id).status == DocumentStatus.ISSUED
 
     resp = _complete(client, document_id, revision_b)
@@ -1793,10 +2073,14 @@ def test_complete_revision_cannot_change_current_during_review(make_company, aut
     project = _project(company)
     document_id, revision_a = _ready_document(client, project)
     revision_b = _pending_revision(client, document_id)
+    approver, approver_client = _approver(company)
     assert (
         client.post(
             _doc(document_id, "submit-review"),
-            {"expected_version": _reload(document_id).row_version, "approver_ids": [str(owner.pk)]},
+            {
+                "expected_version": _reload(document_id).row_version,
+                "approver_ids": [str(approver.pk)],
+            },
             format="json",
         ).status_code
         == 200
@@ -1807,7 +2091,7 @@ def test_complete_revision_cannot_change_current_during_review(make_company, aut
     assert resp.status_code == 409, resp.json()
     assert str(_reload(document_id).current_revision_id) == revision_a
     # Ҷараён БАНД намемонад: тасдиқ баъд аз ин ҳам кор мекунад.
-    approved = client.post(
+    approved = approver_client.post(
         _doc(document_id, "approve"),
         {"expected_version": _reload(document_id).row_version},
         format="json",
@@ -1856,8 +2140,13 @@ def test_complete_revision_of_archived_document_is_refused(make_company, auth_cl
     assert str(_reload(document_id).current_revision_id) == revision_a
 
 
-def _drive_issue(client, document_id: str, approver) -> None:
-    """`draft → under_review → approved → issued` бо як даъватгар."""
+def _drive_issue(client, document_id: str, company) -> None:
+    """`draft → under_review → approved → issued`.
+
+    Фиристодан ва барорад аз даъватгар, вале ТАСДИҚ аз тасдиқкунандаи ҷудо:
+    муаллиф ҳуҷҷати худро тасдиқ карда наметавонад (W0-B).
+    """
+    approver, approver_client = _approver(company)
     assert (
         client.post(
             _doc(document_id, "submit-review"),
@@ -1870,7 +2159,7 @@ def _drive_issue(client, document_id: str, approver) -> None:
         == 200
     )
     assert (
-        client.post(
+        approver_client.post(
             _doc(document_id, "approve"),
             {"expected_version": _reload(document_id).row_version},
             format="json",
@@ -2049,7 +2338,7 @@ def test_transmittal_refuses_superseded_document(make_company, auth_client, make
     client = auth_client(owner, company)
     project = _project(company)
     document_id, _rev = _ready_document(client, project)
-    _drive_issue(client, document_id, owner)
+    _drive_issue(client, document_id, company)
     assert (
         client.post(
             _doc(document_id, "supersede"),
@@ -2074,7 +2363,7 @@ def test_transmittal_still_accepts_issued_document(make_company, auth_client, ma
     client = auth_client(owner, company)
     project = _project(company)
     document_id, _rev = _ready_document(client, project)
-    _drive_issue(client, document_id, owner)
+    _drive_issue(client, document_id, company)
 
     resp = _create_transmittal(client, project, [document_id], [recipient])
 
@@ -2091,7 +2380,7 @@ def test_unknown_and_foreign_superseded_by_are_indistinguishable(make_company, a
     client = auth_client(owner_a, company_a)
     project_a, project_b = _project(company_a), _project(company_b)
     document_id, _rev = _ready_document(client, project_a)
-    _drive_issue(client, document_id, owner_a)
+    _drive_issue(client, document_id, company_a)
     foreign_id = _create_document(auth_client(owner_b, company_b), project_b).json()["id"]
 
     foreign = client.post(

@@ -275,6 +275,7 @@ class CustomerContractViewSet(
         responses={201: CustomerContractSerializer},
     )
     @action(detail=True, methods=["post"], url_path="approve")
+    @idempotent("customer_contract_decide", required=False)
     def approve(self, request, pk=None):
         payload = ContractApprovalSerializer(data=request.data)
         payload.is_valid(raise_exception=True)

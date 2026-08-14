@@ -30,8 +30,10 @@ from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.common.idempotency import idempotent
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.common.utils import safe_json
 from apps.common.versioning import parse_expected_version
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -71,6 +73,14 @@ from .serializers_document import (
 
 #: Қиматҳои «ҳа»-и query param (`include_archived=true`).
 _TRUTHY = ("1", "true", "True", "yes")
+
+#: Scope-и якхелаи `approve` ВА `reject` — қасдан ЯК аст. Ҳарду як қарори
+#: ҳамон ревизияанд ва бо як `Idempotency-Key` фиристодани онҳо маънои
+#: «ман тасмимамро иваз кардам»-ро надорад, балки такрори дархости
+#: гумшуда/дубора-пахшшуда аст: scope-и ягона барои ҳамин ҳолат
+#: `idempotency_key_conflict` (409) медиҳад, на сатри дуюми қарор. Бо ду
+#: scope-и ҷудо ҳамон калид дар ду роҳ ду навиштаро мегузаронд.
+_DECIDE_SCOPE = "construction_document_decide"
 
 
 class _PermissionCheckMixin:
@@ -163,8 +173,18 @@ class ConstructionDocumentViewSet(
         return ConstructionDocumentSerializer
 
     def _render(self, document: ConstructionDocument, *, status_code: int = 200) -> Response:
+        """Ҷавоби ҳуҷҷат — ҲАМЕША аз `safe_json` мегузарад.
+
+        `ModelSerializer` барои FK-ҳо объекти хоми `UUID` бармегардонад: барои
+        renderer-и JSON фарқ надорад, вале `@idempotent` ҳамин `response.data`-ро
+        ба `JSONField` менависад ва он ҷо `UUID` `TypeError` медод (500 ба ҷои
+        такрори ҷавоб). `safe_json` ҳамон қарордоди `procurement`/`finance`/
+        `portal` аст ва мазмуни ҷавобро тағйир намедиҳад.
+        """
         return Response(
-            ConstructionDocumentSerializer(document, context=self.get_serializer_context()).data,
+            safe_json(
+                ConstructionDocumentSerializer(document, context=self.get_serializer_context()).data
+            ),
             status=status_code,
         )
 
@@ -343,6 +363,7 @@ class ConstructionDocumentViewSet(
         responses=ConstructionDocumentSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_DECIDE_SCOPE, required=False)
     def approve(self, request, pk=None):
         """Қарори мусбати як тасдиқкунанда."""
         document = self.get_object()
@@ -365,6 +386,7 @@ class ConstructionDocumentViewSet(
         responses=ConstructionDocumentSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_DECIDE_SCOPE, required=False)
     def reject(self, request, pk=None):
         """Рад — сабаб ҳатмист."""
         document = self.get_object()

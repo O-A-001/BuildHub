@@ -428,6 +428,16 @@ def update_profile(
                     ProjectPublicDocument(company=locked.company, profile=locked, **values)
                 )
             ProjectPublicDocument.objects.bulk_create(document_instances)
+            # ``bulk_create`` ``post_save``-ро ЗАДА НАМЕТАВОНАД, бинобар ин
+            # васли худкори индекси маркази ҳуҷҷат ин сатрҳоро НАМЕБИНАД ва
+            # ҳуҷҷатҳои нави оммавӣ то reindex-и шабона дар ҷустуҷӯ намебуданд.
+            # Даъвати ОШКОР ҳамон холигиро мебандад (ниг.
+            # ``apps/documents/signals.py``, бахши «заифии (A)»). Ҳазфи болоии
+            # ``public_documents.all().delete()`` ба ин ниёз НАДОРАД: он
+            # ``post_delete``-ро ба ҳар сатр мезанад.
+            from apps.documents.signals import schedule_reindex_many
+
+            schedule_reindex_many("project_public_document", document_instances)
         locked.bump_version()
         locked.save()
         audit.record(

@@ -156,6 +156,13 @@ export const events: IntegrationsNamespace = {
     "integrations.events.reservation.expired.name": "Мӯҳлати банди объект гузашт",
     "integrations.events.reservation.extended.name": "Мӯҳлати банди объект дароз карда шуд",
     "integrations.events.reservation.released.name": "Банди объект бардошта шуд",
+    // --- documents (Phase 13) — делегатсияи тасдиқ ---
+    "integrations.events.approval.delegation_created.name":
+      "Делегатсияи тасдиқ сохта шуд",
+    "integrations.events.approval.delegation_revoked.name":
+      "Делегатсияи тасдиқ бекор карда шуд",
+    "integrations.events.approval.delegated_decision.name":
+      "Қарори тасдиқ аз номи каси дигар қабул шуд",
   },
   ru: {
     "integrations.events.construction.daily_report.approved.name": "Ежедневный отчёт утверждён",
@@ -294,6 +301,13 @@ export const events: IntegrationsNamespace = {
     "integrations.events.reservation.expired.name": "Срок брони объекта истёк",
     "integrations.events.reservation.extended.name": "Срок брони объекта продлён",
     "integrations.events.reservation.released.name": "Бронь объекта снята",
+    // --- documents (Phase 13) ---
+    "integrations.events.approval.delegation_created.name":
+      "Делегирование согласования создано",
+    "integrations.events.approval.delegation_revoked.name":
+      "Делегирование согласования отозвано",
+    "integrations.events.approval.delegated_decision.name":
+      "Решение принято от имени другого пользователя",
   },
   en: {
     "integrations.events.construction.daily_report.approved.name": "Daily report approved",
@@ -432,5 +446,12 @@ export const events: IntegrationsNamespace = {
     "integrations.events.reservation.expired.name": "Reservation expired",
     "integrations.events.reservation.extended.name": "Reservation extended",
     "integrations.events.reservation.released.name": "Reservation released",
+    // --- documents (Phase 13) ---
+    "integrations.events.approval.delegation_created.name":
+      "Approval delegation created",
+    "integrations.events.approval.delegation_revoked.name":
+      "Approval delegation revoked",
+    "integrations.events.approval.delegated_decision.name":
+      "Decision taken on behalf of another user",
   },
 };

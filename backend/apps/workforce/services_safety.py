@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.approvals import ensure_decision_guards
 
 from .models_assignment import AssignmentStatus, WorkerAssignment
 from .models_org import WorkforceContractor
@@ -129,7 +130,13 @@ def verify_document(document: WorkerDocument, *, membership, request: Any = None
     тасдиқи ҳуҷҷати мӯҳлатгузашта маъно надорад; rejected/revoked аввал бояд
     аз нав пешниҳод шавад; такрорӣ -> 409, то UI-и дубора-пахшкарда амали
     хомӯшонаи «аз нав тасдиқ» насозад. Сатр бояд зери қулф бошад (view).
+
+    【ХУД-ТАСДИҚ】 боркунандаи скан онро худаш тасдиқ карда наметавонад —
+    вагарна «ҳуҷҷати тасдиқшуда» танҳо маънои «ман файлро бор кардам»-ро
+    медошт. Дарвоза ҳамон дарвозаи ягонаи лоиҳа аст (ниг.
+    ``apps.common.approvals``) ва пеш аз ҳар санҷиши ҳолат меистад.
     """
+    ensure_decision_guards(document, membership=membership)
     if document.derived_status == WorkerDocumentStatus.EXPIRED:
         raise err.WorkerDocumentExpired(
             details={
@@ -163,9 +170,17 @@ def verify_document(document: WorkerDocument, *, membership, request: Any = None
 def reject_document(
     document: WorkerDocument, *, membership, reason: str, request: Any = None
 ) -> WorkerDocument:
-    """Рад: танҳо pending -> rejected, сабаб ҳатмист (audit «чаро»-ро дорад)."""
+    """Рад: танҳо pending -> rejected, сабаб ҳатмист (audit «чаро»-ро дорад).
+
+    Рад ҳамон ҚАРОРи ҳуҷҷат аст, на амали алоҳида — бинобар ин ҳамон
+    дарвозаи худ-тасдиқ. Вагарна боркунанда роҳи гурезро мегирифт: сканро
+    худаш рад мекард ва даври қарори мустақилро ба сифр мебурд (ҳамон
+    сабабе, ки муҳаррики марказӣ ``decide``-ро барои approve ВА reject як
+    хел мегузаронад).
+    """
     if not str(reason or "").strip():
         raise err.ValidationError("Барои рад кардан сабаб ҳатмист.", details={"field": "reason"})
+    ensure_decision_guards(document, membership=membership)
     if document.status != WorkerDocumentStatus.PENDING:
         raise err.Conflict(
             "Танҳо ҳуҷҷати pending рад мешавад.",
@@ -187,7 +202,15 @@ def reject_document(
 def revoke_document(
     document: WorkerDocument, *, membership, reason: str, request: Any = None
 ) -> WorkerDocument:
-    """Бекор: ҳуҷҷати тасдиқшуда (ё pending) -> revoked, сабаб ҳатмист."""
+    """Бекор: ҳуҷҷати тасдиқшуда (ё pending) -> revoked, сабаб ҳатмист.
+
+    【ЧАРО ИН ҶО ДАРВОЗАИ ХУД-ТАСДИҚ НЕСТ】 бекоркунӣ қарори тасдиқ нест —
+    он ГИРИФТАНИ статуси аллакай додашуда аст. Агар боркунанда фаҳмад, ки
+    скани ӯ қалбакӣ/бекор шудааст, ӯ бояд онро ФАВРАН бекор карда тавонад:
+    манъи «худ-бекоркунӣ» кормандро бо иҷозати эътибории беэътибор дар
+    объект нигоҳ медошт то пайдо шудани шахси дуюм — регресси бехатарӣ, на
+    ҷудоии вазифа.
+    """
     if not str(reason or "").strip():
         raise err.ValidationError("Барои бекоркунӣ сабаб ҳатмист.", details={"field": "reason"})
     if document.status in (WorkerDocumentStatus.REVOKED, WorkerDocumentStatus.REJECTED):

@@ -100,6 +100,12 @@ describe("ApiClient domain registry", () => {
     // `undefined.apiKeys.list()` мехонд — яъне маркази интегратсия дар қадами
     // аввал мешикаст.
     "integrations",
+    // Phase 13 — МАРКАЗИ ҲУҶҶАТ (`/api/v1/documents/**`). Набудани ин калид
+    // маънои онро дорад, ки constructor wiring-и `createDocumentsApi`-ро гум
+    // кардааст ва ҳар саҳифаи `/documents/*` хомӯшона
+    // `undefined.registry.list()` мехонд — яъне феҳристи федератсияшуда дар
+    // қадами аввал мешикаст ва ҳеҷ гейти дигар инро намедид.
+    "documents",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

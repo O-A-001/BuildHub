@@ -80,6 +80,7 @@ import { createExecutiveApi, type ExecutiveApi } from "./executive";
 import { createSaasApi, type SaasApi } from "./saas";
 import { createPlatformApi, type PlatformApi } from "./platform";
 import { createIntegrationsApi, type IntegrationsApi } from "./integrations";
+import { createDocumentsApi, type DocumentsApi } from "./documents";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -96,6 +97,21 @@ export function buildQuery(params?: QueryParams): string {
 const BASE =
   (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE_URL) ||
   "http://localhost:8000/api/v1";
+
+/**
+ * Номи файл аз `Content-Disposition`.
+ *
+ * Сатри холӣ маънои «сарлавҳа нарасид ё шакли ношинос дорад»-ро дорад — ва
+ * даъваткунанда бояд номи худро созад, на сатри холиро ба корбар нишон диҳад.
+ * Ном дар backend аллакай аз ҳар ҳарфи хатарнок тоза мешавад
+ * (`services_export.export_filename`), бинобар ин ин ҷо танҳо хондан лозим аст.
+ */
+function parseFilename(disposition: string): string {
+  const quoted = /filename="([^"]+)"/.exec(disposition);
+  if (quoted !== null) return quoted[1] ?? "";
+  const bare = /filename=([^;]+)/.exec(disposition);
+  return (bare?.[1] ?? "").trim();
+}
 
 export class ApiClientError extends Error {
   code: string;
@@ -304,6 +320,27 @@ export class ApiClient {
    */
   readonly integrations: IntegrationsApi;
 
+  /**
+   * Phase 13 — МАРКАЗИ ҲУҶҶАТ (`./documents/`, `/api/v1/documents/**`).
+   *
+   * Феҳристи ЯГОНАи 25 навъи ҳуҷҷат, ҷустуҷӯи cross-domain, сабади тасдиқ ва
+   * делегатсия.
+   *
+   * *** ЧАРО ИН `construction.documents`-РО ИВАЗ НАМЕКУНАД ***
+   * `client.construction.documents` реестри ДОМЕН аст: ревизия, transmittal,
+   * занҷири тасдиқ, тағйири ҳолат. Ин ҷо қабати ФЕДЕРАТСИЯ аст ва он ҳеҷ
+   * mutation-и ҳуҷҷат надорад — ҳар сатр ба саҳифаи домени худ мебарад.
+   * Кӯшиши «як API барои ҳарду» ё реестри доменро содда мекард, ё федератсияро
+   * ба ҷамъбасти истисноҳо табдил медод.
+   *
+   * *** ЧАРО СЕАМИ ОН `put`/`withVersion` НАДОРАД ***
+   * Ҳеҷ view-и `apps/documents/urls.py` метод-и `PUT` надорад, ва ягона
+   * mutation-и versioned (`PATCH /delegations/{id}/`) `expected_version`-ро
+   * дар БАДАНи ошкори худ мегирад (`ApprovalDelegationUpdateBody`) —
+   * `withVersion`-и худкор он ҷо рақами тахминӣ мегузошт.
+   */
+  readonly documents: DocumentsApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -436,6 +473,23 @@ export class ApiClient {
       // `DELETE /webhooks/{id}/` `expected_version`-ро НАМЕХОНАД: ҳазф
       // soft-delete аст. Бадан фиристода намешавад.
       del: (p) => this.remove(p),
+    });
+    this.documents = createDocumentsApi({
+      getList: (p, q) => this.getList(p, q),
+      // `kinds/` массиви оддӣ медиҳад ва `approvals/inbox/` объекти ҳамвор —
+      // ҳарду `APIView`-и бе пагинатсияанд.
+      get: (p, q) => this.getOne(p, q),
+      // `delegations/`, `revoke/` ва `decide/` `@idempotent(..., required=False)`
+      // доранд: калид ихтиёрист, вале мизоҷ онро ҳамеша мефиристад.
+      post: (p, b, k) => this.postWithKey(p, b, k),
+      patch: (p, b) => this.patch(p, b),
+      // `DELETE /delegations/{id}/` бекоркунист, на ҳазф. Бадан фиристода
+      // мешавад, то қарордоди ЯГОНАИ лоиҳа («`expected_version` дар
+      // `request.data`») нигоҳ дошта шавад.
+      del: (p, b) => this.remove(p, b),
+      // `GET /documents/export/` CSV медиҳад, на JSON, ва сарлавҳаҳои
+      // `X-Export-*`-и он ҷузъи ҶАВОБанд — ниг. `downloadFile`.
+      download: (p, q) => this.downloadFile(p, q),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
@@ -635,6 +689,45 @@ export class ApiClient {
         extraHeaders
       )
     );
+  }
+
+  /**
+   * `GET`-и ҷавоби ҒАЙРИ-JSON бо СAРЛАВҲАҲОи он (ҳозир — CSV-и содирот).
+   *
+   * *** ЧАРО МЕТОДИ ҶУДО, НА `json<string>` ***
+   * `parse()` ҳар ҷавобро ҳамчун JSON мехонад ва CSV-ро бо `internal_error`
+   * мепартояд. Вале сабаби асосӣ дигар аст: содирот на танҳо БАДАН, балки
+   * сарлавҳаҳои `X-Export-*`-ро низ лозим дорад, ва ҳеҷ helper-и мавҷуда
+   * онҳоро намебинад — `json()` `Response`-ро дур мепартояд.
+   *
+   * *** ЧАРО ХАТО ҲАМОНО АЗ `parse()` МЕГУЗАРАД ***
+   * Ҷавоби МУВАФФАҚ CSV аст, вале ҳар ХАТО (403, 422, 429) ҳамон лифофаи
+   * ягонаи JSON аст — `HasPermission`, `parse_filters` ва throttle ҳамаашон аз
+   * `apps/common/api` мегузаранд. Аз ин рӯ шохаи хато бетағйир мемонад ва
+   * саҳифа ҳамон `ApiClientError`-ро мебинад, ки ҳар дархости дигар медиҳад.
+   *
+   * *** ЧАРО ЛУҒАТИ САРЛАВҲА ХУРДҲАРФ АСТ ***
+   * `Headers.get` регистрро нодида мегирад, вале объекти оддии JS — не. Як ҷои
+   * нормализатсия аз даҳ муқоисаи `"X-Export-Rows"`/`"x-export-rows"` дар код
+   * бехатартар аст. Сарлавҳае, ки cross-origin НАРАСИД, дар луғат умуман
+   * намеояд — ва маҳз ҳамин фарқ ба мизоҷ имкон медиҳад «намедонам»-ро аз
+   * «сифр» ҷудо кунад.
+   */
+  private async downloadFile(
+    path: string,
+    params?: QueryParams
+  ): Promise<{ content: string; filename: string; headers: Record<string, string> }> {
+    const res = await this.raw(`${path}${buildQuery(params)}`, {});
+    if (!res.ok) return this.parse(res);
+    const headers: Record<string, string> = {};
+    res.headers.forEach((value, name) => {
+      headers[name.toLowerCase()] = value;
+    });
+    return {
+      content: await res.text(),
+      filename: parseFilename(headers["content-disposition"] ?? ""),
+      headers,
+    };
   }
 
   // --- helper-ҳои дохилӣ (CRUD-и якхела) ------------------------------------
@@ -1195,3 +1288,4 @@ export * from "./executive";
 export * from "./saas";
 export * from "./platform";
 export * from "./integrations";
+export * from "./documents";

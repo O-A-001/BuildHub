@@ -1984,3 +1984,76 @@ class WebhookSecretRotationFailed(AppError):
     code = ErrorCode.WEBHOOK_SECRET_ROTATION_FAILED
     http_status = 500
     default_message = "Ротатсияи сирри webhook иҷро нашуд."
+
+
+# --- Phase 13: маркази ҳуҷҷат ва тасдиқ --------------------------------------
+# 【ЧАРО ҲАР ХАТО ``details``-и ХУДРО ДОРАД】
+# Ин домен ФЕДЕРАТСИЯ аст: як ҷавоб метавонад аз 20 модели гуногун сатр дошта
+# бошад. Бе ``details.kind``/``details.required_permission`` мизоҷ намедонист,
+# КАДОМ навъ рад шуд ва кадом иҷозатро аз маъмур пурсад — «дастрасӣ нест»-и
+# луч дар маркази ҳуҷҷат маънои амалӣ надорад.
+
+
+class DocumentKindUnknown(AppError):
+    """``details``: ``{"field": "kind", "kind": "...", "known": [...]}``."""
+
+    code = ErrorCode.DOCUMENT_KIND_UNKNOWN
+    http_status = 422
+    default_message = "Навъи ҳуҷҷат дар реестр нест."
+
+
+class DocumentNotFound(AppError):
+    code = ErrorCode.DOCUMENT_NOT_FOUND
+    http_status = 404
+    default_message = "Ҳуҷҷат ёфт нашуд."
+
+
+class DocumentAccessDenied(AppError):
+    """``details``: ``{"kind": "...", "required_permission": "..."}``.
+
+    Иҷозати зарурӣ ошкоро гуфта мешавад — он сирр нест (реестри иҷозатҳо ба ҳар
+    корбар аз ``GET /permissions/`` дастрас аст) ва бе он корбар намедонист аз
+    маъмур чиро пурсад.
+    """
+
+    code = ErrorCode.DOCUMENT_ACCESS_DENIED
+    http_status = 403
+    default_message = "Ба ин навъи ҳуҷҷат дастрасӣ нест."
+
+
+class DocumentIndexStale(AppError):
+    """``details``: ``{"kind": "...", "object_id": "..."}`` — номзади reindex."""
+
+    code = ErrorCode.DOCUMENT_INDEX_STALE
+    http_status = 409
+    default_message = "Сатри индекс аз ҳуҷҷати аслӣ ақиб мондааст."
+
+
+class ApprovalDelegationInvalid(AppError):
+    """``details.reason``: ``self``/``dates``/``scope``/``inactive``."""
+
+    code = ErrorCode.APPROVAL_DELEGATION_INVALID
+    http_status = 422
+    default_message = "Делегатсияи тасдиқ қабул намешавад."
+
+
+class ApprovalDelegationCycle(AppError):
+    """``details.chain``: занҷири ID-ҳо, ки ҳалқаро нишон медиҳад."""
+
+    code = ErrorCode.APPROVAL_DELEGATION_CYCLE
+    http_status = 422
+    default_message = "Занҷири делегатсия ҳалқа месозад."
+
+
+class ApprovalNotPending(AppError):
+    """``details``: ``{"status": "<ҳолати ҷорӣ>"}``."""
+
+    code = ErrorCode.APPROVAL_NOT_PENDING
+    http_status = 422
+    default_message = "Қадами тасдиқ дар ҳолати интизорӣ нест."
+
+
+class ApprovalSelfDecision(AppError):
+    code = ErrorCode.APPROVAL_SELF_DECISION
+    http_status = 403
+    default_message = "Муаллиф ҳуҷҷати худро тасдиқ карда наметавонад."

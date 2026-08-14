@@ -1,0 +1,689 @@
+"""Phase 13 W0-A — реестри ҳуҷҷат, индекс ва сарҳади федератсия.
+
+Ҳар тест ЯК кафолати мушаххасро мустаҳкам мекунад:
+
+1. чор инварианти реестр ҳангоми import ``RuntimeError`` медиҳанд;
+2. ҲАР модели дорои FK ба ``files.FileObject`` ё дар реестр аст, ё дар
+   ``FILE_FK_EXCLUSIONS`` бо сабаб — пӯшиши ОШКОР;
+3. корбари бе иҷозати навъ сатрҳои он навъро НАМЕБИНАД (қоидаи амниятии
+   ягонаи модул);
+4. ҳуҷҷати махфӣ бе ``*_view_confidential`` намоён нест;
+5. ҷустуҷӯ дар ҳарду роҳ (FTS ва fallback) кор мекунад;
+6. throttle пас аз ҳад ``429`` медиҳад;
+7. кодҳои нави хато дар ҳар СЕ ҷой ҳастанд;
+8. ``check_throttle_scopes`` тоза ва ``EVENT_CATALOG`` кодҳои навро дорад.
+
+URL-ҳо аз URLconf-и ВОҚЕИИ лоиҳа гирифта мешаванд (``/api/v1/documents/…``) —
+``pytest.mark.urls``-и хусусӣ истифода НАМЕШАВАД.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import uuid
+
+import pytest
+from django.apps import apps as django_apps
+from django.db import connection
+
+from apps.common import exceptions as err
+from apps.common.api.errors import DEFAULT_HTTP_STATUS, ErrorCode
+from apps.common.throttling import DOCUMENT_SCOPES, ThrottleScope, missing_throttle_scopes
+from apps.documents import registry as registry_module
+from apps.documents import services_index
+from apps.documents.models_index import DocumentIndexEntry
+from apps.documents.registry import (
+    DOCUMENT_KINDS,
+    FILE_FK_EXCLUSIONS,
+    DocumentKind,
+    kinds_for_permissions,
+)
+from apps.memberships.models import Membership
+from apps.permissions.constants import ALL_CODES
+from apps.permissions.models import Permission, Role, RolePermission
+from apps.permissions.services import create_default_scope
+
+pytestmark = pytest.mark.django_db
+
+KINDS_URL = "/api/v1/documents/kinds/"
+REGISTRY_URL = "/api/v1/documents/"
+SEARCH_URL = "/api/v1/documents/search/"
+
+
+# =============================================================================
+# ёридиҳандаҳо
+# =============================================================================
+def _member_with_permissions(company, user, codes, *, role_code="doc-custom"):
+    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо — ҳамон намунаи ``test_crm_notes``."""
+    role = Role.objects.create(
+        company=company, code=role_code, name=role_code, is_system=False, is_custom=True
+    )
+    for code in codes:
+        RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code))
+    membership = Membership.objects.create(
+        company=company, user=user, status=Membership.Status.ACTIVE
+    )
+    from apps.permissions.models import MembershipRole
+
+    MembershipRole.objects.create(membership=membership, role=role)
+    create_default_scope(membership, "company")
+    return membership
+
+
+def _entry(company, kind, **overrides):
+    """Сатри индекс мустақим — бе объекти домен.
+
+    Индекс ҶАДВАЛИ ҲОСИЛАВӢ аст ва сарҳад ТАНҲО аз он мехонад, бинобар ин
+    санҷиши филтр объекти воқеии доменро талаб намекунад. Ин қасдан аст:
+    сохтани 24 фикстураи домен тестро ба такрори ҳар як домен табдил медод.
+    """
+    data = {
+        "company": company,
+        "kind": kind,
+        "object_id": uuid.uuid4(),
+        "module": DOCUMENT_KINDS[kind].module,
+        "title": "Ҳуҷҷати озмоишӣ",
+        "number": "",
+        "filename": "",
+        "owner_label": "",
+        "is_confidential": False,
+    }
+    data.update(overrides)
+    return DocumentIndexEntry.objects.create(**data)
+
+
+def _replace(kind: DocumentKind, **changes) -> DocumentKind:
+    return dataclasses.replace(kind, **changes)
+
+
+# =============================================================================
+# 1. Чор инварианти реестр
+# =============================================================================
+def _build_with(kind: DocumentKind):
+    """``_build``-ро бо ЯК навъи иваз шуда медавонад."""
+    original = registry_module._KINDS
+    registry_module._KINDS = (kind,)
+    try:
+        return registry_module._build()
+    finally:
+        registry_module._KINDS = original
+
+
+@pytest.fixture
+def sample_kind() -> DocumentKind:
+    return DOCUMENT_KINDS["unit_document"]
+
+
+def test_invariant_unknown_model_path_raises(sample_kind):
+    with pytest.raises(RuntimeError, match="import намешавад|модели Django нест"):
+        _build_with(_replace(sample_kind, model_path="apps.properties.models.NoSuchDocument"))
+
+
+def test_invariant_unknown_permission_raises(sample_kind):
+    with pytest.raises(RuntimeError, match="apps/permissions/constants.py"):
+        _build_with(_replace(sample_kind, view_permission="unit_document.view_typo"))
+
+
+def test_invariant_unknown_confidential_permission_raises(sample_kind):
+    with pytest.raises(RuntimeError, match="confidential_permission"):
+        _build_with(_replace(sample_kind, confidential_permission="unit_document.secret"))
+
+
+def test_invariant_unknown_field_raises(sample_kind):
+    with pytest.raises(RuntimeError, match="чунин майдон надорад|title_field"):
+        _build_with(_replace(sample_kind, title_field="no_such_field"))
+
+
+def test_invariant_file_field_must_reach_file_object(sample_kind):
+    """``file_field``-и ба FK-и дигар ишоракунанда қабул НАМЕШАВАД."""
+    with pytest.raises(RuntimeError, match="files.FileObject"):
+        _build_with(_replace(sample_kind, file_field="unit"))
+
+
+def test_invariant_duplicate_code_raises(sample_kind):
+    original = registry_module._KINDS
+    registry_module._KINDS = (sample_kind, sample_kind)
+    try:
+        with pytest.raises(RuntimeError, match="такрор"):
+            registry_module._build()
+    finally:
+        registry_module._KINDS = original
+
+
+def test_dotted_file_path_is_accepted_for_construction_document():
+    """``ConstructionDocument`` файлро тавассути ``current_revision`` дорад."""
+    kind = DOCUMENT_KINDS["construction_document"]
+    assert kind.file_field == "current_revision.file"
+    # Реестр аллакай сохта шудааст — яъне занҷир воқеан ба FileObject мерасад.
+    assert kind.code in DOCUMENT_KINDS
+
+
+# =============================================================================
+# 2. Пӯшиш — ҳеҷ модели файлдор хомӯшона берун намемонад
+# =============================================================================
+def _file_fk_paths() -> set[str]:
+    """Ҳамаи ``app.Model.field``-ҳое, ки FK ба ``files.FileObject`` доранд."""
+    paths: set[str] = set()
+    for model in django_apps.get_models():
+        if model._meta.label == "files.FileObject":
+            continue
+        for field in model._meta.get_fields():
+            related = getattr(field, "related_model", None)
+            if related is None or not getattr(field, "concrete", False):
+                continue
+            if related._meta.label == "files.FileObject":
+                paths.add(f"{model._meta.app_label}.{model.__name__}.{field.name}")
+    return paths
+
+
+def _registered_file_paths() -> set[str]:
+    """``app.Model.field``-и ҳар навъи реестр (қадами ОХИРини ``file_field``)."""
+    from importlib import import_module
+
+    paths: set[str] = set()
+    for kind in DOCUMENT_KINDS.values():
+        module_path, _, class_name = kind.model_path.rpartition(".")
+        model = getattr(import_module(module_path), class_name)
+        current = model
+        for part in kind.file_field.split("."):
+            field = current._meta.get_field(part)
+            related = getattr(field, "related_model", None)
+            if related is not None and related._meta.label == "files.FileObject":
+                paths.add(f"{current._meta.app_label}.{current.__name__}.{part}")
+            if related is not None:
+                current = related
+    return paths
+
+
+def test_every_file_fk_is_registered_or_excluded():
+    """ҲАР FK ба ``files.FileObject`` ё дар реестр аст, ё дар истиснопҳо.
+
+    Ин тести ПӮШИШИ ОШКОР аст. Бе он модели нави дорои файл (масалан
+    ``ContractAddendum`` дар мавҷи оянда) ба маркази ҳуҷҷат намеафтод ва ҳеҷ
+    кас инро пай намебурд — корбар танҳо мебинад, ки ҳуҷҷаташ «дар ҷустуҷӯ
+    нест», бе ҳеҷ хато.
+    """
+    actual = _file_fk_paths()
+    covered = _registered_file_paths() | set(FILE_FK_EXCLUSIONS)
+    missing = sorted(actual - covered)
+    assert missing == [], (
+        "Ин моделҳо FK ба files.FileObject доранд, вале на дар DOCUMENT_KINDS "
+        "ҳастанд, на дар FILE_FK_EXCLUSIONS: " + ", ".join(missing)
+    )
+
+
+def test_exclusions_are_real_and_explained():
+    """Ҳар истисноп бояд ба FK-и ҲАҚИҚӢ ишора кунад ва САБАБ дошта бошад."""
+    actual = _file_fk_paths()
+    stale = sorted(set(FILE_FK_EXCLUSIONS) - actual)
+    assert stale == [], f"истиснопи кӯҳна (чунин FK дигар нест): {stale}"
+    for path, reason in FILE_FK_EXCLUSIONS.items():
+        assert len(reason.strip()) >= 20, f"сабаби «{path}» хеле кӯтоҳ аст"
+
+
+def test_registry_metadata_is_consistent():
+    """Код, калиди i18n, модул ва шаблони URL — қарордоди оммавӣ."""
+    for code, kind in DOCUMENT_KINDS.items():
+        assert kind.code == code
+        assert kind.label_key == f"documents.kinds.{code}.label"
+        assert kind.module, f"«{code}» модул надорад"
+        assert kind.url_template.startswith("/"), f"«{code}» URL-и нисбӣ надорад"
+        assert kind.view_permission in ALL_CODES
+        if kind.confidential_permission:
+            assert kind.confidential_permission in ALL_CODES
+
+
+def test_every_kind_url_template_renders():
+    """Шаблони вайрон набояд то браузери корбар зинда монад."""
+    from apps.documents.serializers import DocumentIndexEntrySerializer
+
+    serializer = DocumentIndexEntrySerializer()
+    for code in DOCUMENT_KINDS:
+        entry = DocumentIndexEntry(
+            kind=code, object_id=uuid.uuid4(), owner_id=uuid.uuid4(), module="x"
+        )
+        assert serializer.get_url(entry), f"«{code}» URL насохт"
+
+
+# =============================================================================
+# 3. Иҷозат — сатри навъи иҷозатнадошта УМУМАН нест
+# =============================================================================
+def test_kinds_for_permissions_drops_kinds_without_view_permission():
+    allowed = kinds_for_permissions(lambda code: code == "unit_document.view")
+    assert set(allowed) == {"unit_document"}
+    # Иҷозати махфият нест — сатрҳои махфӣ намоён намешаванд.
+    assert allowed["unit_document"] is False
+
+
+def test_kinds_for_permissions_reports_confidential_access():
+    allowed = kinds_for_permissions(
+        lambda code: code in {"unit_document.view", "unit_document.view_confidential"}
+    )
+    assert allowed == {"unit_document": True}
+
+
+def test_registry_hides_rows_of_kinds_the_user_cannot_view(make_company, make_user, auth_client):
+    """Бе ``unit_document.view`` сатрҳои он навъ дар ҷавоб НЕСТАНД."""
+    company, _owner, _ = make_company("Acme", slug="acme-doc-perm")
+    user = make_user("engineer@example.com")
+    _member_with_permissions(
+        company, user, ["document.register_view", "construction.view"], role_code="eng"
+    )
+    _entry(company, "unit_document", title="Шартномаи объект")
+    visible = _entry(company, "daily_report_attachment", title="Акси ҳисоботи рӯзона")
+
+    resp = auth_client(user, company).get(REGISTRY_URL)
+
+    assert resp.status_code == 200
+    ids = {row["id"] for row in resp.data["results"]}
+    assert ids == {str(visible.pk)}
+
+
+def test_registry_entry_point_permission_is_required(make_company, make_user, auth_client):
+    """Бе ``document.register_view`` дари вуруд УМУМАН кушода намешавад."""
+    company, _owner, _ = make_company("Acme", slug="acme-doc-gate")
+    user = make_user("nobody@example.com")
+    _member_with_permissions(company, user, ["unit_document.view"], role_code="nogate")
+
+    resp = auth_client(user, company).get(REGISTRY_URL)
+
+    assert resp.status_code == 403
+    assert resp.data["error"]["code"] == ErrorCode.PERMISSION_DENIED
+
+
+def test_kinds_catalog_only_lists_allowed_kinds(make_company, make_user, auth_client):
+    company, _owner, _ = make_company("Acme", slug="acme-doc-kinds")
+    user = make_user("catalog@example.com")
+    _member_with_permissions(
+        company, user, ["document.register_view", "unit_document.view"], role_code="cat"
+    )
+
+    resp = auth_client(user, company).get(KINDS_URL)
+
+    assert resp.status_code == 200
+    assert [row["code"] for row in resp.data] == ["unit_document"]
+    assert resp.data[0]["can_view_confidential"] is False
+    assert resp.data[0]["label_key"] == "documents.kinds.unit_document.label"
+
+
+def test_cross_tenant_rows_are_invisible(make_company, make_user, auth_client):
+    """Сатри ширкати бегона намоён нест — изолятсияи tenant."""
+    company_a, _owner_a, _ = make_company("Acme", slug="acme-doc-a")
+    company_b, _owner_b, _ = make_company("Beta", slug="beta-doc-b")
+    user = make_user("tenant@example.com")
+    _member_with_permissions(
+        company_a, user, ["document.register_view", "unit_document.view"], role_code="ta"
+    )
+    _entry(company_b, "unit_document", title="Ҳуҷҷати ширкати дигар")
+
+    resp = auth_client(user, company_a).get(REGISTRY_URL)
+
+    assert resp.status_code == 200
+    assert resp.data["results"] == []
+
+
+def test_customer_membership_cannot_reach_the_registry(make_company, make_user, auth_client):
+    """Узвияти муштарӣ ба маркази ҳуҷҷат роҳ НАДОРАД."""
+    company, _owner, _ = make_company("Acme", slug="acme-doc-cust")
+    user = make_user("client@example.com")
+    membership = _member_with_permissions(
+        company, user, ["document.register_view"], role_code="cust"
+    )
+    membership.member_type = Membership.MemberType.CUSTOMER
+    membership.save(update_fields=["member_type"])
+
+    resp = auth_client(user, company).get(REGISTRY_URL)
+
+    assert resp.status_code == 403
+
+
+# =============================================================================
+# 4. Махфият
+# =============================================================================
+def test_confidential_rows_need_the_confidential_permission(make_company, make_user, auth_client):
+    company, _owner, _ = make_company("Acme", slug="acme-doc-conf")
+    user = make_user("plain@example.com")
+    _member_with_permissions(
+        company, user, ["document.register_view", "unit_document.view"], role_code="plain"
+    )
+    _entry(company, "unit_document", title="Махфӣ", is_confidential=True)
+    plain = _entry(company, "unit_document", title="Оддӣ", is_confidential=False)
+
+    resp = auth_client(user, company).get(REGISTRY_URL)
+
+    assert [row["id"] for row in resp.data["results"]] == [str(plain.pk)]
+
+
+def test_confidential_rows_are_visible_with_the_extra_permission(
+    make_company, make_user, auth_client
+):
+    company, _owner, _ = make_company("Acme", slug="acme-doc-conf2")
+    user = make_user("trusted@example.com")
+    _member_with_permissions(
+        company,
+        user,
+        ["document.register_view", "unit_document.view", "unit_document.view_confidential"],
+        role_code="trusted",
+    )
+    _entry(company, "unit_document", title="Махфӣ", is_confidential=True)
+
+    resp = auth_client(user, company).get(REGISTRY_URL)
+
+    assert resp.data["count"] == 1
+
+
+def test_kind_is_confidential_uses_the_declared_field():
+    """``confidential_field``/``confidential_values`` мантиқи сатрро месозанд."""
+    unit_kind = DOCUMENT_KINDS["unit_document"]
+    assert unit_kind.is_confidential(type("O", (), {"is_confidential": True})()) is True
+    assert unit_kind.is_confidential(type("O", (), {"is_confidential": False})()) is False
+
+    # Навъи бе махфият — ҳамеша ``False``.
+    assert DOCUMENT_KINDS["daily_report_attachment"].is_confidential(object()) is False
+
+    # ``visibility`` матнист: танҳо қиматҳои эълоншуда махфӣ мешаванд.
+    handover = DOCUMENT_KINDS["handover_document"]
+    assert handover.is_confidential(type("O", (), {"visibility": "internal"})()) is True
+    assert handover.is_confidential(type("O", (), {"visibility": "customer_visible"})()) is False
+
+    # Навъи ПУРРА махфӣ (``confidential_field`` нест).
+    assert DOCUMENT_KINDS["worker_document"].is_confidential(object()) is True
+
+
+# =============================================================================
+# 5. Ҷустуҷӯ — ҳарду роҳ
+# =============================================================================
+def test_search_finds_rows_on_the_current_backend(make_company, make_user, auth_client):
+    company, _owner, _ = make_company("Acme", slug="acme-doc-search")
+    user = make_user("search@example.com")
+    _member_with_permissions(
+        company,
+        user,
+        ["document.register_view", "document.search", "unit_document.view"],
+        role_code="search",
+    )
+    match = _entry(company, "unit_document", title="Шартномаи хариду фурӯш", number="DOC-42")
+    _entry(company, "unit_document", title="Санади қабул", number="ACT-7")
+    if services_index.supports_full_text_search():
+        services_index.reindex_document  # noqa: B018 — vector аз сатрҳо навсозӣ мешавад
+        services_index._apply_search_vector(
+            list(DocumentIndexEntry.objects.filter(company=company).values_list("pk", flat=True))
+        )
+
+    resp = auth_client(user, company).get(SEARCH_URL, {"q": "Шартномаи"})
+
+    assert resp.status_code == 200
+    assert [row["id"] for row in resp.data["results"]] == [str(match.pk)]
+
+
+def test_search_backend_choice_matches_the_database_vendor():
+    """Роҳи ҷустуҷӯ ҲАМЕША аз vendor ҳисоб мешавад, на аз тахмин."""
+    assert services_index.supports_full_text_search() == (connection.vendor == "postgresql")
+
+
+def test_search_fallback_matches_all_four_weighted_fields(make_company):
+    """Роҳи ``icontains`` ҳамон чор майдонро мепӯшонад, ки FTS вазн медиҳад."""
+    if services_index.supports_full_text_search():
+        pytest.skip("Ин тест роҳи fallback-и SQLite-ро месанҷад")
+    company, _owner, _ = make_company("Acme", slug="acme-doc-fb")
+    by_title = _entry(company, "unit_document", title="Нақшаи ошёна")
+    by_number = _entry(company, "unit_document", title="x", number="PLN-99")
+    by_filename = _entry(company, "unit_document", title="y", filename="plan_final.pdf")
+    by_owner = _entry(company, "unit_document", title="z", owner_label="Блоки Plan-A")
+    allowed = {"unit_document": True}
+    base = services_index.index_queryset(company, allowed)
+
+    assert set(services_index.search_index(base, "Нақшаи").values_list("pk", flat=True)) == {
+        by_title.pk
+    }
+    assert set(services_index.search_index(base, "PLN-99").values_list("pk", flat=True)) == {
+        by_number.pk
+    }
+    assert set(services_index.search_index(base, "plan_final").values_list("pk", flat=True)) == {
+        by_filename.pk
+    }
+    assert set(services_index.search_index(base, "Plan-A").values_list("pk", flat=True)) == {
+        by_owner.pk
+    }
+
+
+def test_empty_query_returns_the_unfiltered_queryset(make_company):
+    company, _owner, _ = make_company("Acme", slug="acme-doc-empty")
+    _entry(company, "unit_document")
+    base = services_index.index_queryset(company, {"unit_document": True})
+    assert services_index.search_index(base, "   ").count() == 1
+
+
+def test_index_queryset_with_no_allowed_kinds_returns_nothing(make_company):
+    """Луғати ХОЛӢ ``none()`` медиҳад — на «ҳама» (хатои классикии филтр)."""
+    company, _owner, _ = make_company("Acme", slug="acme-doc-none")
+    _entry(company, "unit_document")
+    assert services_index.index_queryset(company, {}).count() == 0
+
+
+# =============================================================================
+# 6. Throttle
+# =============================================================================
+def test_search_is_throttled(make_company, make_user, auth_client, settings):
+    """Аз ҳад зиёд → 429 бо коди устувори ``rate_limited``."""
+    settings.REST_FRAMEWORK = {
+        **settings.REST_FRAMEWORK,
+        "DEFAULT_THROTTLE_RATES": {
+            **settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+            ThrottleScope.DOCUMENT_SEARCH: "2/min",
+        },
+    }
+    from django.core.cache import cache
+
+    cache.clear()
+    company, _owner, _ = make_company("Acme", slug="acme-doc-throttle")
+    user = make_user("throttle@example.com")
+    _member_with_permissions(
+        company,
+        user,
+        ["document.register_view", "document.search", "unit_document.view"],
+        role_code="thr",
+    )
+    client = auth_client(user, company)
+
+    assert client.get(SEARCH_URL, {"q": "a"}).status_code == 200
+    assert client.get(SEARCH_URL, {"q": "a"}).status_code == 200
+    blocked = client.get(SEARCH_URL, {"q": "a"})
+
+    assert blocked.status_code == 429
+    assert blocked.data["error"]["code"] == ErrorCode.RATE_LIMITED
+
+
+def test_document_throttle_scopes_are_configured():
+    assert missing_throttle_scopes(DOCUMENT_SCOPES) == ()
+
+
+def test_check_throttle_scopes_is_clean():
+    from apps.common.throttling import check_throttle_scopes
+
+    assert check_throttle_scopes() == []
+
+
+# =============================================================================
+# 7. Кодҳои хато — ҳар СЕ ҷой
+# =============================================================================
+_NEW_ERROR_CODES = {
+    "DOCUMENT_KIND_UNKNOWN": (422, err.DocumentKindUnknown),
+    "DOCUMENT_NOT_FOUND": (404, err.DocumentNotFound),
+    "DOCUMENT_ACCESS_DENIED": (403, err.DocumentAccessDenied),
+    "DOCUMENT_INDEX_STALE": (409, err.DocumentIndexStale),
+    "APPROVAL_DELEGATION_INVALID": (422, err.ApprovalDelegationInvalid),
+    "APPROVAL_DELEGATION_CYCLE": (422, err.ApprovalDelegationCycle),
+    "APPROVAL_NOT_PENDING": (422, err.ApprovalNotPending),
+    "APPROVAL_SELF_DECISION": (403, err.ApprovalSelfDecision),
+}
+
+
+@pytest.mark.parametrize(("name", "expected"), sorted(_NEW_ERROR_CODES.items()))
+def test_new_error_codes_exist_in_all_three_places(name, expected):
+    status, exception_class = expected
+    code = getattr(ErrorCode, name)
+    assert DEFAULT_HTTP_STATUS[code] == status
+    assert exception_class.code == code
+    assert exception_class().http_status == status
+    assert exception_class().message
+
+
+def test_unknown_kind_raises_the_stable_code():
+    with pytest.raises(err.DocumentKindUnknown) as excinfo:
+        registry_module.require_kind("no_such_kind")
+    assert excinfo.value.details["kind"] == "no_such_kind"
+    assert "unit_document" in excinfo.value.details["known"]
+
+
+def test_require_kind_returns_the_registered_kind():
+    assert registry_module.require_kind("unit_document") is DOCUMENT_KINDS["unit_document"]
+
+
+# =============================================================================
+# 8. Каталоги рӯйдод ва иҷозатҳо
+# =============================================================================
+def test_event_catalog_contains_the_new_domain_codes():
+    from apps.documents import events as documents_events
+    from apps.integrations.event_catalog import EVENT_CATALOG
+
+    for code in documents_events.EVENTS:
+        assert code in EVENT_CATALOG, f"«{code}» ба каталог наафтод"
+        assert EVENT_CATALOG[code].domain == "documents"
+
+
+def test_new_permission_codes_are_registered():
+    for code in (
+        "document.register_view",
+        "document.search",
+        "document.export",
+        "approval.inbox_view",
+        "approval.delegate_manage",
+        "approval.delegate_for_others",
+    ):
+        assert code in ALL_CODES
+
+
+def test_document_controller_role_gets_the_new_permissions():
+    from apps.permissions.constants import ROLE_TEMPLATES
+
+    _name, codes = ROLE_TEMPLATES["document_controller"]
+    assert "document.register_view" in codes
+    assert "document.search" in codes
+    assert "document.export" in codes
+    assert "approval.delegate_manage" in codes
+
+
+def test_delegate_for_others_is_in_no_role_template():
+    """Ҳамон қарори ``integration.manage_api_keys`` — танҳо ``owner`` (бо ``*``)."""
+    from apps.permissions.constants import ROLE_TEMPLATES
+
+    for role_code, (_name, codes) in ROLE_TEMPLATES.items():
+        if codes == "*":
+            continue
+        assert (
+            "approval.delegate_for_others" not in codes
+        ), f"нақши «{role_code}» ҳуқуқи делегатсия барои каси дигарро гирифт"
+
+
+def test_documents_event_payload_drops_free_text():
+    """``reason``/``comment``/``title`` ба payload-и оммавии ширкат намераванд."""
+    from apps.documents import events as documents_events
+
+    clean = documents_events.scrub_payload(
+        {
+            "delegation_id": uuid.uuid4(),
+            "scope": "all",
+            "reason": "ба рухсатӣ меравам",
+            "comment": "матни озод",
+            "title": "Шартномаи 2.4 млн",
+        }
+    )
+    assert set(clean) == {"delegation_id", "scope"}
+
+
+# =============================================================================
+# 9. Индексатсия — сохти сатр аз объекти домен
+# =============================================================================
+def test_build_entry_fields_reads_the_declared_paths(make_company, make_user):
+    """``build_entry_fields`` функсияи ТОЗА аст ва мустақим санҷида мешавад."""
+    from apps.files.models import FileObject
+    from apps.projects.models import Project
+    from apps.properties.attachment_models import ProjectDocument
+
+    company, owner, _ = make_company("Acme", slug="acme-doc-build")
+    project = Project.objects.create(company=company, name="Лоиҳаи Наврӯз", code="NVR")
+    file_obj = FileObject.objects.create(
+        company=company,
+        original_filename="tender.pdf",
+        object_key=f"companies/{company.pk}/documents/{uuid.uuid4()}",
+        bucket="test",
+        content_type="application/pdf",
+        uploaded_by=owner,
+    )
+    document = ProjectDocument.objects.create(
+        company=company,
+        project=project,
+        file=file_obj,
+        title="Ҳуҷҷати тендер",
+        is_confidential=True,
+    )
+
+    fields = services_index.build_entry_fields(DOCUMENT_KINDS["project_document"], document)
+
+    assert fields["title"] == "Ҳуҷҷати тендер"
+    assert fields["filename"] == "tender.pdf"
+    assert fields["owner_id"] == project.pk
+    assert fields["owner_label"] == str(project)
+    assert fields["module"] == "properties"
+    assert fields["is_confidential"] is True
+    assert fields["file_id"] == file_obj.pk
+    # ``date_field`` эълон нашудааст — ``created_at`` истифода мешавад.
+    assert fields["document_date"] is not None
+
+
+def test_reindex_is_idempotent_and_prunes_orphans(make_company, make_user):
+    from apps.files.models import FileObject
+    from apps.projects.models import Project
+    from apps.properties.attachment_models import ProjectDocument
+
+    company, owner, _ = make_company("Acme", slug="acme-doc-reindex")
+    project = Project.objects.create(company=company, name="P", code="P1")
+    file_obj = FileObject.objects.create(
+        company=company,
+        original_filename="a.pdf",
+        object_key=f"companies/{company.pk}/documents/{uuid.uuid4()}",
+        bucket="test",
+        content_type="application/pdf",
+        uploaded_by=owner,
+    )
+    document = ProjectDocument.objects.create(
+        company=company, project=project, file=file_obj, title="A"
+    )
+
+    assert services_index.reindex_kind(company, "project_document") == 1
+    # Такрор — сатри ДУБОРА намесозад.
+    assert services_index.reindex_kind(company, "project_document") == 1
+    assert DocumentIndexEntry.objects.filter(company=company).count() == 1
+
+    document.delete()
+    assert services_index.reindex_kind(company, "project_document") == 0
+    assert DocumentIndexEntry.objects.filter(company=company).count() == 0
+
+
+def test_remove_from_index_deletes_the_row_completely(make_company):
+    company, _owner, _ = make_company("Acme", slug="acme-doc-remove")
+    entry = _entry(company, "unit_document")
+
+    assert services_index.remove_from_index("unit_document", entry.object_id, company) >= 1
+    assert DocumentIndexEntry.all_objects.filter(pk=entry.pk).count() == 0
+
+
+def test_rebuild_task_is_registered_under_its_stable_name():
+    """Доми ``process_crm_import``: task бояд дар barrel-и ``tasks.py`` бошад."""
+    import importlib
+
+    from celery import current_app
+
+    importlib.import_module("apps.documents.tasks")
+    assert "apps.documents.tasks.rebuild_document_index" in current_app.tasks

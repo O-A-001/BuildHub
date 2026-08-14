@@ -60,4 +60,10 @@ urlpatterns = [
     # (``/api/ext/v1/`` дар ``config/urls.py``) — ниг. эзоҳи
     # ``apps/integrations/views_ext.py``.
     path("integrations/", include("apps.integrations.urls")),
+    # Phase 13 — маркази ҳуҷҷат. Ҳамон қарордоди Phase 5–10: префикс ин ҷо,
+    # реестри роҳҳо дар `apps/documents/urls.py` (роҳҳои СОБИТ дар он ПЕШ аз
+    # ҳар router меистанд). Сарҳад ФЕДЕРАТСИЯ аст: он рӯи 24 модели МАВҶУДА
+    # кор мекунад ва ҳар сатр аз рӯи иҷозати навъи ХУДАШ филтр мешавад —
+    # ниг. `apps/documents/registry.py`.
+    path("documents/", include("apps.documents.urls")),
 ]

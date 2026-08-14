@@ -60,6 +60,14 @@ import { platformMessages } from "./platform";
 // backend месозад (`event_catalog.py`, `scope_registry.py`) — калиди набуда
 // коди хомро ба экран мебаровард.
 import { integrationsMessages } from "./integrations";
+// Луғати МАРКАЗИ ҲУҶҶАТ (Phase 13) — калидҳояш префикси `documents.` доранд
+// ва parity-и худӣ доранд (`documents/__tests__/parity.test.ts`). Дар он номи
+// 25 навъи ҳуҷҷат ҳаст, ки калидҳояшонро худи backend месозад
+// (`apps/documents/registry.py`) — калиди набуда коди хомро ба экран
+// мебаровард. Ҳеҷ калиди `construction.documents.*` ин ҷо такрор намешавад:
+// маркази нав саҳифаи домениро иваз намекунад, балки ҳамаи 25 навъро
+// федератсия мекунад.
+import { documentsMessages } from "./documents";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -87,6 +95,16 @@ export {
   integrationsMessages,
   webhookUrlReasonMessage,
 } from "./integrations";
+// Ёварони МАРКАЗИ ҲУҶҶАТ — ҳамон сабаб: `apps/dashboard` наметавонад
+// `@buildhub/i18n/documents`-ро ворид кунад.
+export {
+  approvalKindName,
+  delegationReasonMessage,
+  documentKindName,
+  documentModuleName,
+  documentsErrorMessage,
+  documentsMessages,
+} from "./documents";
 
 type Dict = Record<string, string>;
 
@@ -1540,6 +1558,9 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["saas", saasMessages],
   ["platform", platformMessages],
   ["integrations", integrationsMessages],
+  // Phase 13 — ОХИРИН: маркази ҳуҷҷат сояи ҳамаи доменҳои болост ва
+  // калидҳои он ҳеҷ гоҳ калиди домени мавҷударо намепӯшонанд.
+  ["documents", documentsMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

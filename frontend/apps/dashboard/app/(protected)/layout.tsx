@@ -37,6 +37,7 @@ import { useLocale } from "../locale";
 import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
 import { SAAS_SETTINGS_HOME, hasAnySaasPermission } from "../features/saas/navigation";
 import { INTEGRATIONS_HOME, showIntegrationsNav } from "../features/integrations/navigation";
+import { DOCUMENTS_HOME, showDocumentsNav } from "../features/documents/navigation";
 import { useEntitlements } from "../features/saas/shared/entitlements";
 // Луғати модули муштариён ҳанӯз дар `@buildhub/i18n` НЕСТ (дар ҳамин мавҷ
 // агенти дигар ба `packages/i18n/src/customerPortal/*` менависад ва ду
@@ -126,6 +127,25 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: "/workforce",
       label: t("workforce.common.moduleName"),
       visible: hasPermission("workforce.view") && hasFeature("workforce"),
+    },
+    // *** МАРКАЗИ ҲУҶҶАТ (Phase 13) — пеш аз «Аъзоён» ***
+    //
+    // Ин банд гейти ПЛАН НАДОРАД ва ин ягона банди «модулӣ»-и чунин аст.
+    // Сабаб меъморист, на фаромӯшӣ: маркази ҳуҷҷат қабати ФЕДЕРАТСИЯ аст ва
+    // рӯи ҲАМАИ модулҳо кор мекунад — `apps/documents/views.py` ошкоро
+    // `RequiresFeature` эълон намекунад. Бастани он ба як имконият маънои «бе
+    // плани сохтмон ҳуҷҷатҳои CRM-ро ҳам намебинӣ»-ро медошт.
+    //
+    // Маҳдудияти план ба таври ТАБИӢ кор мекунад: навъе, ки модули он дар
+    // плани ширкат нест, умуман сатр надорад ва дар феҳрист намеояд.
+    //
+    // `showDocumentsNav` аргументи дуюмро қабул мекунад ва онро НАДИДА
+    // мегирад — имзои ягона бо `showIntegrationsNav` нигоҳ дошта мешавад, то
+    // хонанда фавран бубинад, ки дарвозаи план ин ҷо ҚАСДАН нест.
+    {
+      href: DOCUMENTS_HOME,
+      label: t("documents.common.moduleName"),
+      visible: showDocumentsNav(hasPermission, hasFeature),
     },
     { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
     { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },

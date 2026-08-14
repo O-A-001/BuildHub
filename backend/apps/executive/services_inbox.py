@@ -9,11 +9,25 @@
 
 *** §66 — «ТАСДИҚҲОИ ИНТИЗОРИИ МАН» МУҲАРРИКИ НАВ НЕСТ ***
 
-Ҳеҷ мантиқи тасдиқ ин ҷо ТАКРОР НАМЕШАВАД. Функсияи оммавии
-``apps.procurement.services_approvals.pending_approvals_for(membership)``
-даъват мешавад — маҳз ҳамон файле, ки ``advance_chain`` дар он аст ва
-``_membership_matches_step``-и private дар он зиндагӣ мекунад. Агар қоидаи
-навбат рӯзе иваз шавад, inbox ҳамроҳи он иваз мешавад.
+Ҳеҷ мантиқи тасдиқ ин ҷо ТАКРОР НАМЕШАВАД.
+
+**Phase 13 (W1-A) манбаъро ЯГОНА кард.** То ин мавҷ ин ҷо мустақиман
+``apps.procurement.services_approvals.pending_approvals_for`` даъват мешуд —
+яъне Маркази назорат ТАНҲО супоришҳои муҳаррики марказиро медид, дар ҳоле ки
+ҳуҷҷати сохтмон ва шартномаи муштарӣ навбати худро доштанд. Пас аз пайдо
+шудани сабади ягона ду манбаи ҳақиқат мешуд ва рақамҳо ногузир фарқ мекарданд:
+роҳбар дар як экран «3 имзо», дар дигаре «5» мебинад ва ба ҳеҷ кадоме бовар
+намекунад.
+
+Бинобар ин акнун ``apps.documents.services_inbox.inbox_items(...)`` даъват
+мешавад — ҲАМОН функсияе, ки ``GET /api/v1/documents/approvals/inbox/`` онро
+медиҳад. Тести ``test_executive_inbox_matches_the_unified_inbox`` ин ду рақамро
+ба ҳам мебандад.
+
+【ЧАРО ФИЛТРИ ИҶОЗАТ ИН ҶО НИЗ КОР МЕКУНАД】``inbox_items`` ҳар бандро аз
+``InboxKind.view_permission``-и навъи он мегузаронад. Ин барои Маркази назорат
+низ дуруст аст: ``executive.view`` ҳуқуқи дидани маблағи ҳисобномаи
+таъминотчиро НАМЕДИҲАД ва набояд диҳад.
 
 *** §132 — ҲЕҶ БАНДИ «МУРДА» ***
 
@@ -143,10 +157,16 @@ def _risk_item(risk: ProjectRisk) -> dict[str, Any]:
 
 
 def _approval_item(row: dict[str, Any]) -> dict[str, Any]:
+    """Банди сабади ЯГОНА → банди §66 бо шакли устувори Маркази назорат.
+
+    Шакли банди Маркази назорат қарордоди frontend аст ва иваз намешавад;
+    ин функсия танҳо ТАРҶУМА мекунад. Ду майдони нав илова шуданд:
+    ``on_behalf_of`` (супориши делегатӣ) ва ``overdue``.
+    """
     return {
         "kind": "approval",
-        "id": row["source_id"],
-        "title_key": f"executive.inbox.approval.{row['document_type']}",
+        "id": row["document_id"],
+        "title_key": f"executive.inbox.approval.{row['kind']}",
         "severity": AlertSeverity.WARNING,
         "category": "compliance",
         "status": row["status"],
@@ -156,11 +176,15 @@ def _approval_item(row: dict[str, Any]) -> dict[str, Any]:
         "amount": row["amount"],
         "currency": row["currency"],
         "step_sequence": row["step_sequence"],
+        # Роҳбар БОЯД бубинад, ки ин супориши ӯ нест, балки аз номи каси дигар
+        # ба ӯ омадааст — вагарна ӯ имзои бегонаро имзои худ мешуморад.
+        "on_behalf_of": row["on_behalf_of"],
+        "overdue": row["overdue"],
         "source_link": {
-            "type": row["source_type"],
-            "id": row["source_id"],
-            # URL аз худи ``pending_approvals_for`` меояд — реестри ҳуҷҷат
-            # он ҷост ва ду ҷадвали роҳ ногузир аз ҳам ҷудо мешуданд.
+            "type": row["kind"],
+            "id": row["document_id"],
+            # URL аз худи реестри сабад меояд — ду ҷадвали роҳ ногузир аз ҳам
+            # ҷудо мешуданд.
             "url": row["url"],
         },
     }
@@ -180,10 +204,11 @@ def inbox(
     """``GET /executive/inbox/`` — шаш бахши §66.
 
     ЧОР пурсиш барои тамоми ҷавоб (огоҳиҳои зинда, огоҳиҳои ҳалшуда,
-    хатарҳои кушода, супоришҳои ман) + пурсишҳои ``pending_approvals_for``.
+    хатарҳои кушода, супоришҳои ман) + пурсишҳои сабади ягона.
     Ҳеҷ пурсиш дар дохили давр аз рӯи банд нест.
     """
-    from apps.procurement.services_approvals import pending_approvals_for
+    from apps.documents.services_inbox import inbox_items
+    from apps.permissions.services import authz
 
     moment = now or timezone.now()
     today = timezone.localtime(moment).date()
@@ -228,7 +253,15 @@ def inbox(
         _risk_item(risk) for risk in risks if risk.due_date is not None and risk.due_date < today
     ]
 
-    awaiting = [_approval_item(row) for row in pending_approvals_for(membership)]
+    awaiting = [
+        _approval_item(row)
+        for row in inbox_items(
+            company,
+            membership=membership,
+            has_permission=lambda code: bool(authz.has_permission(membership, code)),
+            now=moment,
+        )
+    ]
     awaiting += [_alert_item(alert) for alert in alerts if alert.pk in assigned_alert_ids]
 
     acknowledged = [

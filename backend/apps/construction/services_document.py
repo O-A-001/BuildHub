@@ -48,6 +48,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.api.errors import ErrorCode
+from apps.common.approvals import ensure_decision_guards
 from apps.common.versioning import lock_and_check
 from apps.files import services as file_services
 from apps.files.models import FileObject
@@ -1110,6 +1111,14 @@ def _decide(
     Ҳуҷҷат танҳо он гоҳ `approved` мешавад, ки ҲАМАИ сатрҳои ревизияи ҷорӣ
     қарор гирифта бошанд. Як рад — ҳуҷҷат фавран `rejected`: интизории қарори
     боқимонда пас аз рад маъно надорад.
+
+    【ХУД-ТАСДИҚ】 «дар рӯйхати тасдиқкунандагон ҳастӣ» худ аз худ кофӣ НЕСТ:
+    муаллиф метавонад худашро ба рӯйхат дарорад ва ҳуҷҷати худро имзо кунад.
+    Бинобар ин дарвозаи ЯГОНАИ лоиҳа (`apps.common.approvals`, ки
+    `procurement.services_approvals.ensure_decision_guards`-ро даъват мекунад)
+    ПЕШ аз ёфтани сатри қарор иҷро мешавад — ҳамон тартибе, ки муҳаррики
+    марказӣ дорад: аввал «оё умуман ҳақ дорӣ қарор диҳӣ», баъд «оё маҳз ту
+    навбат дорӣ».
     """
     with transaction.atomic():
         locked = lock_and_check(
@@ -1125,6 +1134,7 @@ def _decide(
                 code=ErrorCode.INVALID_STATE_TRANSITION,
                 details={"status": locked.status, "expected": DocumentStatus.UNDER_REVIEW},
             )
+        ensure_decision_guards(locked, actor=actor, company=locked.company)
         revision_id = locked.current_revision_id
         row = (
             ConstructionDocumentApproval.objects.for_company(locked.company)

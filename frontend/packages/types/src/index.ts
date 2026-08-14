@@ -1286,8 +1286,20 @@ export * from "./platform";
 
 // Phase 12 — МАРКАЗИ ИНТЕГРАТСИЯ (`./integrations/`, `/api/v1/integrations/**`).
 //
-// ОХИРИН меистад ва ҳамон қоидаи тартибро мерос мегирад: `integrations/apiKey.ts`
+// Ҳамон қоидаи тартибро мерос мегирад: `integrations/apiKey.ts`
 // ва `integrations/webhook.ts` типҳои базавии ҳамин файлро (`UUID`,
 // `ISODateTime`) `import type` мекунанд ва тартиби дигар
 // `TS2303: Circular definition of import alias` медод.
 export * from "./integrations";
+
+// Phase 13 — МАРКАЗИ ҲУҶҶАТ (`./documents/`, `/api/v1/documents/**`).
+//
+// ОХИРИН меистад — ҳамон сабаби Phase 12: `documents/registry.ts` ва
+// `documents/approval.ts` типҳои базавии ҳамин файлро (`UUID`, `ISODate`,
+// `ISODateTime`, `DecimalString`) `import type` мекунанд.
+//
+// Ин домен қабати ФЕДЕРАТСИЯ аст: он ҳеҷ модели наверо тавсиф намекунад, балки
+// сояи ҳамаи 25 навъи мавҷударо. Аз ин рӯ ҳеҷ типи он бо типи домени мавҷуда
+// (масалан `ConstructionDocument`) бархӯрд намекунад — номҳо ошкоро ҷудоянд
+// (`DocumentIndexEntry`, `DocumentKind`).
+export * from "./documents";

@@ -24695,6 +24695,608 @@ paths:
               schema:
                 $ref: '#/components/schemas/WarrantyRequest'
           description: ''
+  /api/v1/documents/:
+    get:
+      operationId: documents_list
+      description: |-
+        ``GET /documents/`` — реестри федератсияшуда аз индекс.
+
+        ``TenantScopedViewSetMixin`` истифода НАМЕШАВАД ва ин қасдан аст: филтри
+        ин сарҳад аз филтри оддии ``company`` сахттар аст (навъ + махфият) ва
+        навиштани он ба ``services_index.index_queryset`` дода шудааст, то ҳарду
+        endpoint айнан ЯК филтрро истифода баранд.
+      summary: Реестри ягонаи ҳуҷҷатҳои ҳамаи модулҳо
+      parameters:
+      - in: query
+        name: document_date__gte
+        schema:
+          type: string
+        description: Санаи ибтидо (YYYY-MM-DD)
+      - in: query
+        name: document_date__lte
+        schema:
+          type: string
+        description: Санаи интиҳо (YYYY-MM-DD)
+      - in: query
+        name: is_confidential
+        schema:
+          type: boolean
+        description: Танҳо махфӣ / танҳо оддӣ
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Коди навъ аз /documents/kinds/
+      - in: query
+        name: kind__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
+      - in: query
+        name: module
+        schema:
+          type: string
+        description: construction|properties|portal|…
+      - in: query
+        name: module__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
+      - in: query
+        name: owner_id
+        schema:
+          type: string
+        description: ID-и объекти соҳиб
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentIndexEntryList'
+          description: ''
+  /api/v1/documents/approval-kinds/:
+    get:
+      operationId: documents_approval_kinds
+      description: |-
+        ``GET /documents/approval-kinds/`` — навъҳое, ки ВОҚЕАН тасдиқ доранд.
+
+        *** КАДОМ ХОЛИГОҲРО ИН САРҲАД МЕБАНДАД ***
+
+        ``ApprovalDelegation.document_types`` майдони «доираи делегатсия» дорад,
+        вале UI онро пур карда НАМЕТАВОНИСТ: реестри навъҳои САБАД
+        (``services_inbox.inbox_kinds()``) сарҳади оммавӣ надошт, ва
+        ``GET /documents/kinds/`` реестри ФЕҲРИСТ аст — 25 навъи файлдор, ки аз
+        онҳо ҳафт навъи муҳаррики марказӣ умуман нестанд. Натиҷа: ``document_types``
+        ҳамеша холӣ мемонд, яъне майдони эълоншуда, вале истифоданашаванда.
+
+        *** ЧАРО ``approval.inbox_view``, ВА ЧАРО ``delegate_manage`` ҲАМ РОҲ ДОРАД ***
+
+        Ин каталог ДУ истеъмолкунанда дорад:
+
+        * экрани САБАД — филтри ``?kind=`` бояд аз ҷое пур шавад;
+        * экрани ДЕЛЕГАТСИЯ — рӯйхати ``document_types``.
+
+        ``approval.delegate_manage`` сатҳи ``high`` дорад ва дар шаблонҳои нақши
+        оддӣ НЕСТ. Агар каталог танҳо ба он баста мешуд, корманди муқаррарӣ
+        филтри сабади ХУДРО пур карда наметавонист — яъне мо як «имконияти холӣ»-ро
+        бо дигараш иваз мекардем. Бинобар ин дари АСОСӢ ``approval.inbox_view``
+        аст (ҳамон коди худи сабад, ``low``).
+
+        Вале ``inbox_view`` ба нақше, ки танҳо делегатсияро идора мекунад, кафолат
+        дода намешавад (нақши фармоишӣ метавонад ``delegate_manage``-ро бе
+        ``inbox_view`` дошта бошад). Барои чунин корбар дари ДУЮМ кушода мешавад.
+        Ҳангоми набудани ҳарду ном дар хатои 403 ҳамеша коди ПАСТТАРин меравад,
+        то корбар нафаҳмад, ки «иҷозати high лозим аст» ва аз маъмур зиёдатӣ
+        напурсад.
+      summary: Навъҳои ҳуҷҷате, ки занҷири тасдиқ доранд (бо supports_delegation)
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApprovalKind'
+          description: ''
+  /api/v1/documents/approvals/{kind}/{document_id}/decide/:
+    post:
+      operationId: documents_approvals_decide_create
+      description: |-
+        ``POST /documents/approvals/{kind}/{document_id}/decide/``.
+
+        Мантиқи тасдиқро ТАКРОР НАМЕКУНАД — сервиси домен даъват мешавад
+        (ниг. ``services_inbox.decide``).
+      summary: Қарори тасдиқ аз сабад (ба сервиси домен фиристода мешавад)
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: kind
+        schema:
+          type: string
+        required: true
+      tags:
+      - Documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecideRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecideRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecideRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/documents/approvals/inbox/:
+    get:
+      operationId: documents_approvals_inbox_retrieve
+      description: '``GET /documents/approvals/inbox/`` — ЯК рӯйхат рӯи се манбаъ.'
+      summary: Сабади ягонаи тасдиқ (муҳаррики марказӣ + сохтмон + портал)
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Коди навъ аз банди ``kind``
+      - in: query
+        name: module
+        schema:
+          type: string
+        description: procurement|finance|construction|portal
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+        description: Танҳо супоришҳои дермонда
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalInbox'
+          description: ''
+  /api/v1/documents/delegations/:
+    get:
+      operationId: documents_delegations_list
+      description: |-
+        ``/documents/delegations/`` — CRUD-и делегатсияи тасдиқ.
+
+        ``TenantScopedViewSetMixin`` истифода НАМЕШАВАД: филтри ин сарҳад аз
+        филтри оддии ``company`` сахттар аст — корбари бе
+        ``approval.delegate_for_others`` ТАНҲО сатрҳои худро мебинад (чӣ ҳамчун
+        делегатор, чӣ ҳамчун делегат). Рӯйхати делегатсияҳои тамоми ширкат маънои
+        «кӣ дар кадом ҳафта ба рухсатӣ меравад»-ро дорад ва ин маълумоти кадрист.
+      summary: Рӯйхати делегатсияҳои тасдиқ
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+        description: Танҳо фаъол / танҳо бекоршуда
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedApprovalDelegationList'
+          description: ''
+    post:
+      operationId: documents_delegations_create
+      description: |-
+        ``/documents/delegations/`` — CRUD-и делегатсияи тасдиқ.
+
+        ``TenantScopedViewSetMixin`` истифода НАМЕШАВАД: филтри ин сарҳад аз
+        филтри оддии ``company`` сахттар аст — корбари бе
+        ``approval.delegate_for_others`` ТАНҲО сатрҳои худро мебинад (чӣ ҳамчун
+        делегатор, чӣ ҳамчун делегат). Рӯйхати делегатсияҳои тамоми ширкат маънои
+        «кӣ дар кадом ҳафта ба рухсатӣ меравад»-ро дорад ва ин маълумоти кадрист.
+      summary: Сохтани делегатсияи тасдиқ
+      tags:
+      - Documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDelegation'
+          description: ''
+  /api/v1/documents/delegations/{id}/:
+    get:
+      operationId: documents_delegations_retrieve
+      description: |-
+        ``/documents/delegations/`` — CRUD-и делегатсияи тасдиқ.
+
+        ``TenantScopedViewSetMixin`` истифода НАМЕШАВАД: филтри ин сарҳад аз
+        филтри оддии ``company`` сахттар аст — корбари бе
+        ``approval.delegate_for_others`` ТАНҲО сатрҳои худро мебинад (чӣ ҳамчун
+        делегатор, чӣ ҳамчун делегат). Рӯйхати делегатсияҳои тамоми ширкат маънои
+        «кӣ дар кадом ҳафта ба рухсатӣ меравад»-ро дорад ва ин маълумоти кадрист.
+      summary: Як делегатсия
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDelegation'
+          description: ''
+    patch:
+      operationId: documents_delegations_partial_update
+      description: |-
+        ``/documents/delegations/`` — CRUD-и делегатсияи тасдиқ.
+
+        ``TenantScopedViewSetMixin`` истифода НАМЕШАВАД: филтри ин сарҳад аз
+        филтри оддии ``company`` сахттар аст — корбари бе
+        ``approval.delegate_for_others`` ТАНҲО сатрҳои худро мебинад (чӣ ҳамчун
+        делегатор, чӣ ҳамчун делегат). Рӯйхати делегатсияҳои тамоми ширкат маънои
+        «кӣ дар кадом ҳафта ба рухсатӣ меравад»-ро дорад ва ин маълумоти кадрист.
+      summary: Таҳрири тиреза ва доираи делегатсия
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedApprovalDelegationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedApprovalDelegationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedApprovalDelegationUpdateRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDelegation'
+          description: ''
+    delete:
+      operationId: documents_delegations_destroy
+      description: |-
+        ``DELETE`` = БЕКОРКУНӢ, на ҳазф.
+
+        Сатр дар база мемонад: маҳз он мефаҳмонад, чаро қарори дирӯза аз номи
+        каси дигар гирифта шудааст. ``204`` бармегардад, то қарордоди HTTP
+        вайрон нашавад, вале ``GET`` пас аз он сатрро бо ``is_active=false``
+        медиҳад — ва ин дар тест сабт шудааст.
+      summary: Бекор кардани делегатсия (сатр нест намешавад)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/documents/delegations/{id}/revoke/:
+    post:
+      operationId: documents_delegations_revoke_create
+      description: |-
+        ``/documents/delegations/`` — CRUD-и делегатсияи тасдиқ.
+
+        ``TenantScopedViewSetMixin`` истифода НАМЕШАВАД: филтри ин сарҳад аз
+        филтри оддии ``company`` сахттар аст — корбари бе
+        ``approval.delegate_for_others`` ТАНҲО сатрҳои худро мебинад (чӣ ҳамчун
+        делегатор, чӣ ҳамчун делегат). Рӯйхати делегатсияҳои тамоми ширкат маънои
+        «кӣ дар кадом ҳафта ба рухсатӣ меравад»-ро дорад ва ин маълумоти кадрист.
+      summary: Бекор кардани делегатсия бо сабаб
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationRevokeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationRevokeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationRevokeRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDelegation'
+          description: ''
+  /api/v1/documents/export/:
+    get:
+      operationId: documents_registry_export
+      description: |-
+        ``GET /documents/export/`` — ҲАМОН феҳрист ҳамчун CSV-и ҷараёнӣ.
+
+        *** СЕ ҚАРОРИ ИН SARҲАД ***
+
+        1. **Ҳамон дарвозаи иҷозат бо феҳрист.** ``_allowed_kinds`` →
+           ``services_export.export_queryset`` → ``services_index.index_queryset``
+           — айнан ҳамон занҷир, ки ``GET /documents/`` дорад. Ҳеҷ филтри
+           такрорнависӣ ин ҷо нест (сабаб дар ``services_export``).
+        2. **Throttle-и ҶУДО (``document_export``, 10/дақ).** Содирот аз ҷустуҷӯ
+           низ гаронтар аст: он тамоми маҷмӯаро мехонад, на як саҳифаро.
+        3. **Аудит ПЕШ аз ҷараён.** Ниг. ``services_export.record_export``.
+      summary: Содироти CSV-и реестри ҳуҷҷатҳо (ҳамон филтрҳои феҳрист)
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+        description: Санаи ибтидо (YYYY-MM-DD)
+      - in: query
+        name: date_to
+        schema:
+          type: string
+        description: Санаи интиҳо (YYYY-MM-DD)
+      - in: query
+        name: is_confidential
+        schema:
+          type: boolean
+        description: Танҳо махфӣ / танҳо оддӣ
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Коди навъ; такрор ё бо вергул
+      - in: query
+        name: module
+        schema:
+          type: string
+        description: construction|properties|portal|…
+      - in: query
+        name: owner_id
+        schema:
+          type: string
+        description: ID-и объекти соҳиб (UUID)
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Матни ҷустуҷӯ (ном, рақам, номи файл)
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/documents/kinds/:
+    get:
+      operationId: documents_kinds_list
+      description: '``GET /documents/kinds/`` — каталоги навъҳои РАВОи корбар.'
+      summary: Каталоги навъҳои ҳуҷҷат (танҳо навъҳои барои корбар раво)
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentKind'
+          description: ''
+  /api/v1/documents/search/:
+    get:
+      operationId: documents_search_list
+      description: |-
+        ``GET /documents/search/?q=`` — ҷустуҷӯи cross-domain.
+
+        Throttle-и ҶУДО дорад (``document_search``): як дархост ба ҷадвали
+        денормализатсияшудаи даҳҳо ҳазор сатрӣ бо ``tsquery`` мезанад — ниг.
+        сабаб дар ``apps/common/throttling.py``.
+      summary: Ҷустуҷӯи матнии ҳуҷҷат дар ҳамаи модулҳо
+      parameters:
+      - in: query
+        name: document_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: document_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: Коди навъ аз /documents/kinds/
+      - in: query
+        name: kind__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
+      - in: query
+        name: module
+        schema:
+          type: string
+        description: construction|properties|portal|…
+      - in: query
+        name: module__in
+        schema:
+          type: array
+          items:
+            type: string
+        description: Multiple values may be separated by commas.
+        explode: false
+        style: form
+      - in: query
+        name: owner_id
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Матни ҷустуҷӯ (ном, рақам, номи файл)
+      tags:
+      - Documents
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentIndexEntryList'
+          description: ''
   /api/v1/entrances/:
     get:
       operationId: entrances_list
@@ -38132,6 +38734,173 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiKeyCreated'
           description: ''
+  /api/v1/integrations/connections/:
+    get:
+      operationId: integrations_connections_list
+      description: '``/api/v1/integrations/connections/``.'
+      parameters:
+      - in: query
+        name: is_demo
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: provider_code
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - connected
+          - disconnected
+          - error
+        description: |-
+          * `connected` - Connected
+          * `disconnected` - Disconnected
+          * `error` - Error
+      tags:
+      - integrations
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCompanyIntegrationList'
+          description: ''
+    post:
+      operationId: integrations_connections_create
+      description: '``/api/v1/integrations/connections/``.'
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyIntegrationCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompanyIntegrationCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompanyIntegrationCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyIntegration'
+          description: ''
+  /api/v1/integrations/connections/{id}/:
+    get:
+      operationId: integrations_connections_retrieve
+      description: '``/api/v1/integrations/connections/``.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company integration.
+        required: true
+      tags:
+      - integrations
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyIntegration'
+          description: ''
+    patch:
+      operationId: integrations_connections_partial_update
+      description: '``PATCH`` бо optimistic locking — ``expected_version`` ҲАТМӢ.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company integration.
+        required: true
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyIntegrationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyIntegrationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyIntegrationUpdateRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyIntegration'
+          description: ''
+    delete:
+      operationId: integrations_connections_destroy
+      description: |-
+        Soft-delete. Калидҳо ва endpoint-ҳо даст намехӯранд —
+        ниг. ``services_overview.delete_connection``.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company integration.
+        required: true
+      tags:
+      - integrations
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/integrations/deliveries/{id}/replay/:
     post:
       operationId: integrations_deliveries_replay_create
@@ -38178,6 +38947,50 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/EventDefinition'
+          description: ''
+  /api/v1/integrations/overview/:
+    get:
+      operationId: integrations_overview_retrieve
+      description: |-
+        ``GET /api/v1/integrations/overview/`` — саҳифаи асосии Маркази интегратсия.
+
+        Ҷавоб дар МАҲЗ 8 пурсиш сохта мешавад ва рақами он аз андозаи маълумот
+        вобаста нест — ниг. ``services_overview.build_overview``.
+      tags:
+      - integrations
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationOverview'
+          description: ''
+  /api/v1/integrations/providers/:
+    get:
+      operationId: integrations_providers_list
+      description: |-
+        ``GET /api/v1/integrations/providers/`` — каталоги provider-ҳо.
+
+        Каталог СОБИТ аст (ҳеҷ пурсиши база) ва сирр надорад, вале ҳамоно auth
+        талаб мекунад — ҳамон қарори ``ApiScopeCatalogView`` ва
+        ``WebhookEventCatalogView``: рӯйхати имкониятҳои маҳсулот ба меҳмон ҳеҷ
+        фоида надорад.
+      tags:
+      - integrations
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProviderDefinition'
           description: ''
   /api/v1/integrations/scopes/:
     get:
@@ -64214,6 +65027,22 @@ components:
         * `active` - Active
         * `revoked` - Revoked
         * `expired` - Expired
+    ApiKeySummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        revoked:
+          type: integer
+        expiring_soon:
+          type: integer
+      required:
+      - active
+      - expiring_soon
+      - revoked
+      - total
     AppLocaleEnum:
       enum:
       - tg
@@ -64221,6 +65050,156 @@ components:
       - en
       type: string
       description: "* `` - \n* `tg` - tg\n* `ru` - ru\n* `en` - en"
+    ApprovalDecideDecisionEnum:
+      enum:
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `approved` - approved
+        * `rejected` - rejected
+    ApprovalDecideRequest:
+      type: object
+      description: |-
+        Қарор аз сабад.
+
+        ``expected_version`` ихтиёрист дар СХЕМА ва ҳатмист барои навъҳое, ки
+        сервиси домени онҳо қулфи оптимистӣ дорад — санҷиш дар қабати service
+        меравад (``services_inbox.decide``). Ҳамон қарори
+        ``executive/serializers_alert.py``: як қоида набояд дар ду ҷо зиндагӣ кунад.
+      properties:
+        decision:
+          $ref: '#/components/schemas/ApprovalDecideDecisionEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+        expected_version:
+          type: integer
+          minimum: 0
+          nullable: true
+      required:
+      - decision
+    ApprovalDelegation:
+      type: object
+      description: Хониши як делегатсия.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        delegator:
+          type: object
+          additionalProperties:
+            type: string
+          readOnly: true
+        delegate:
+          type: object
+          additionalProperties:
+            type: string
+          readOnly: true
+        starts_at:
+          type: string
+          format: date-time
+          readOnly: true
+        ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+        document_types:
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        is_live:
+          type: boolean
+          description: |-
+            Оё делегатсия МАҲЗ ҲОЗИР кор мекунад.
+
+            ``is_active`` кофӣ нест: сатри фаъоли ояндаи моҳи оянда ҳанӯз ҳеҷ
+            ҳуқуқ намедиҳад ва рӯйхат бояд инро ОШКОР нишон диҳад — вагарна корбар
+            боварӣ ҳосил мекунад, ки супоришҳояш аллакай мекӯчанд.
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - delegate
+      - delegator
+      - document_types
+      - ends_at
+      - id
+      - is_active
+      - is_live
+      - reason
+      - revoked_at
+      - row_version
+      - starts_at
+      - updated_at
+    ApprovalDelegationCreateRequest:
+      type: object
+      description: |-
+        Сохтани делегатсия.
+
+        ``delegator`` ихтиёрист: набудани он маънои «барои ХУДАМ»-ро дорад — ҳолати
+        маъмулӣ набояд як майдони иловагӣ талаб кунад. Ҳар қимати ошкоро додашуда
+        аз дарвозаи ``approval.delegate_for_others`` мегузарад.
+      properties:
+        delegator:
+          type: string
+          format: uuid
+          nullable: true
+        delegate:
+          type: string
+          format: uuid
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        document_types:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - delegate
+      - ends_at
+      - starts_at
+    ApprovalDelegationRevokeRequest:
+      type: object
+      description: Бекоркунӣ. ``expected_version`` ихтиёрист — ниг. ``revoke_delegation``.
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
     ApprovalDocumentTypeEnum:
       enum:
       - PR
@@ -64269,6 +65248,151 @@ components:
         * `REQ` - Customer request
         * `HND` - Handover act
         * `WRQ` - Warranty request
+    ApprovalInbox:
+      type: object
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        count:
+          type: integer
+        counts_by_module:
+          type: object
+          additionalProperties:
+            type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalInboxItem'
+      required:
+      - count
+      - counts_by_module
+      - generated_at
+      - items
+    ApprovalInboxItem:
+      type: object
+      description: Як банди сабад — қарордоди ОММАВӢ бо frontend.
+      properties:
+        kind:
+          type: string
+        label_key:
+          type: string
+        module:
+          type: string
+        document_id:
+          type: string
+        title:
+          type: string
+        number:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+        requested_by:
+          type: object
+          additionalProperties:
+            type: string
+        amount:
+          type: string
+          nullable: true
+        currency:
+          type: string
+        project_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+        step_sequence:
+          type: integer
+          nullable: true
+        url:
+          type: string
+        on_behalf_of:
+          allOf:
+          - $ref: '#/components/schemas/_MembershipRef'
+          nullable: true
+        overdue:
+          type: boolean
+        can_decide:
+          type: boolean
+        available_decisions:
+          type: array
+          items:
+            type: string
+        needs_expected_version:
+          type: boolean
+        row_version:
+          type: integer
+          nullable: true
+        decision_endpoint:
+          type: string
+          nullable: true
+      required:
+      - amount
+      - available_decisions
+      - can_decide
+      - currency
+      - decision_endpoint
+      - document_id
+      - kind
+      - label_key
+      - module
+      - needs_expected_version
+      - number
+      - on_behalf_of
+      - overdue
+      - project_id
+      - requested_at
+      - requested_by
+      - row_version
+      - status
+      - step_sequence
+      - title
+      - url
+    ApprovalKind:
+      type: object
+      description: |-
+        Як банди ``GET /documents/approval-kinds/`` — қарордоди ОММАВӢ.
+
+        ``label_key`` калиди ТАРҶУМА аст, на матни тайёр — ҳамон қарори
+        ``DocumentKindSerializer`` ва ``FeatureDefinitionSerializer``.
+      properties:
+        code:
+          type: string
+        label_key:
+          type: string
+        module:
+          type: string
+        source:
+          type: string
+        supports_delegation:
+          type: boolean
+        view_permission:
+          type: string
+        decide_permission:
+          type: string
+        decisions:
+          type: array
+          items:
+            type: string
+        needs_expected_version:
+          type: boolean
+        can_view:
+          type: boolean
+        can_decide:
+          type: boolean
+      required:
+      - can_decide
+      - can_view
+      - code
+      - decide_permission
+      - decisions
+      - label_key
+      - module
+      - needs_expected_version
+      - source
+      - supports_delegation
+      - view_permission
     ApprovalPolicy:
       type: object
       description: Намоиши пурраи сиёсат бо занҷири қадамҳо (танҳо хониш).
@@ -64853,6 +65977,35 @@ components:
         * `excused` - Excused
         * `missing_checkout` - Missing checkout
         * `cancelled` - Cancelled
+    AttentionItem:
+      type: object
+      description: |-
+        Як мушкили АМАЛӢ бо объекти мушаххас.
+
+        ``code`` устувор аст ва матни тарҷумаро frontend интихоб мекунад;
+        ``context`` рақамҳои лозимаро мебарад (``days_left``,
+        ``consecutive_failures``, ``attempt_count``).
+      properties:
+        code:
+          type: string
+        severity:
+          type: string
+        object_type:
+          type: string
+        object_id:
+          type: string
+        object_label:
+          type: string
+        context:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - context
+      - object_id
+      - object_label
+      - object_type
+      - severity
     AuditEvent:
       type: object
       properties:
@@ -68850,6 +70003,110 @@ components:
         * `active` - Active
         * `failed` - Failed
         * `disabled` - Disabled
+    CompanyIntegration:
+      type: object
+      description: |-
+        Ҷавоби хониш.
+
+        ``status`` ҲИСОБШУДА аст ва аз ``resolve_connection_state`` меояд;
+        ``requested_status`` сатри базаро ошкоро нишон медиҳад. Ҳарду лозиманд:
+        бе якум саҳифа «Пайваст»-и дурӯғ менавишт, бе дуюм соҳиб намефаҳмид, ки
+        худаш чиро эълон карда буд.
+
+        Контекст аз view ``integration_backing`` мегирад — натиҷаи ЯК даъвати
+        ``backing_state`` (2 пурсиш) барои тамоми ҷавоб. Бе он ҳар сатр ду
+        пурсиши худро мезад ва рӯйхат ба ``N+1``-и классикӣ табдил меёфт.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        provider_code:
+          type: string
+          readOnly: true
+        provider:
+          allOf:
+          - $ref: '#/components/schemas/ProviderDefinition'
+          nullable: true
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        status_reason:
+          type: string
+          readOnly: true
+        requested_status:
+          type: string
+          readOnly: true
+        connected_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_sync_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        settings:
+          readOnly: true
+        is_demo:
+          type: boolean
+          readOnly: true
+        created_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - connected_at
+      - created_at
+      - created_by_id
+      - id
+      - is_demo
+      - last_sync_at
+      - provider
+      - provider_code
+      - requested_status
+      - row_version
+      - settings
+      - status
+      - status_reason
+      - updated_at
+    CompanyIntegrationCreateRequest:
+      type: object
+      description: |-
+        Бадани ``POST /connections/``.
+
+        ``provider_code`` бо ``ChoiceField`` маҳдуд НАМЕШАВАД — ниг. docstring-и
+        модул: коди ношинос бояд ``422``-и қарордод гирад, на ``400``.
+
+        ``status`` дар бадан НЕСТ: сохтани пайванд худаш маънои «пайваст мекунам»
+        дорад ва имкони сохтани сатри фавран ``disconnected`` танҳо ҳолати
+        бемаъно медод.
+      properties:
+        provider_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        settings:
+          type: object
+          additionalProperties: {}
+        is_demo:
+          type: boolean
+          default: false
+      required:
+      - provider_code
     CompanyListResponse:
       type: object
       description: Рӯйхати ширкатҳое, ки корбар ба онҳо дастрасӣ дорад.
@@ -77133,6 +78390,21 @@ components:
           minimum: 0
       required:
       - expected_version
+    DeliveryDayPoint:
+      type: object
+      description: Як сутуни диаграммаи 7-рӯза. ``failed`` = ``failed`` + ``exhausted``.
+      properties:
+        date:
+          type: string
+          format: date
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+      required:
+      - date
+      - failed
+      - succeeded
     DeliverySchedule:
       type: object
       properties:
@@ -77188,6 +78460,28 @@ components:
       required:
       - expected_date
       - order
+    DeliverySummary:
+      type: object
+      description: |-
+        ``total`` ба ҷамъи чор майдони дигар баробар НЕСТ — ниг.
+        ``services_overview._delivery_window`` (``dropped`` сутун надорад).
+      properties:
+        total:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+        pending:
+          type: integer
+        exhausted:
+          type: integer
+      required:
+      - exhausted
+      - failed
+      - pending
+      - succeeded
+      - total
     DependencyTypeEnum:
       enum:
       - finish_to_start
@@ -77332,6 +78626,90 @@ components:
       - overdue_acknowledgement
       - total
       - unacknowledged
+    DocumentIndexEntry:
+      type: object
+      description: |-
+        Як сатри реестри федератсияшуда.
+
+        ``url`` аз ``DocumentKind.url_template`` ҳосил мешавад — ЯК ҷадвал барои
+        тамоми марказ, ҳамон қарордоди ``executive.services_inbox.SOURCE_URL_TEMPLATES``.
+        Навъи бе шаблон сатри холӣ мегирад ва ин дар тест ошкор мешавад, на дар
+        браузери корбар.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          type: string
+          readOnly: true
+        label_key:
+          type: string
+          readOnly: true
+        object_id:
+          type: string
+          format: uuid
+          readOnly: true
+        module:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        filename:
+          type: string
+          readOnly: true
+        owner_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        owner_label:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        document_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        is_confidential:
+          type: boolean
+          readOnly: true
+        file_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        url:
+          type: string
+          readOnly: true
+        indexed_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - document_date
+      - file_id
+      - filename
+      - id
+      - indexed_at
+      - is_confidential
+      - kind
+      - label_key
+      - module
+      - number
+      - object_id
+      - owner_id
+      - owner_label
+      - status
+      - title
+      - url
     DocumentInputDocumentTypeEnum:
       enum:
       - brochure
@@ -77383,6 +78761,41 @@ components:
       - document_type
       - file
       - title_tg
+    DocumentKind:
+      type: object
+      description: |-
+        Як банди каталоги реестр — ``GET /documents/kinds/``.
+
+        ``label_key`` калиди ТАРҶУМА аст, на матни тайёр: ҳамон қарори
+        ``FeatureDefinitionSerializer`` ва ``EventDefinition`` — каталог ба забон
+        вобаста нест ва дар тестҳо устувор мемонад.
+      properties:
+        code:
+          type: string
+        label_key:
+          type: string
+        module:
+          type: string
+        view_permission:
+          type: string
+        confidential_permission:
+          type: string
+          nullable: true
+        url_template:
+          type: string
+        has_approval:
+          type: boolean
+        can_view_confidential:
+          type: boolean
+      required:
+      - can_view_confidential
+      - code
+      - confidential_permission
+      - has_approval
+      - label_key
+      - module
+      - url_template
+      - view_permission
     DocumentStatusBreakdown:
       type: object
       properties:
@@ -85955,6 +87368,47 @@ components:
       - sequence
       - status
       - updated_at
+    IntegrationOverview:
+      type: object
+      description: Ҷавоби ``GET /api/v1/integrations/overview/``.
+      properties:
+        api_keys:
+          $ref: '#/components/schemas/ApiKeySummary'
+        webhooks:
+          $ref: '#/components/schemas/WebhookSummary'
+        deliveries_24h:
+          $ref: '#/components/schemas/DeliverySummary'
+        deliveries_7d:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryDayPoint'
+        last_delivery_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_failure_at:
+          type: string
+          format: date-time
+          nullable: true
+        attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttentionItem'
+        window_hours:
+          type: integer
+        generated_at:
+          type: string
+          format: date-time
+      required:
+      - api_keys
+      - attention
+      - deliveries_24h
+      - deliveries_7d
+      - generated_at
+      - last_delivery_at
+      - last_failure_at
+      - webhooks
+      - window_hours
     InterestLevelEnum:
       enum:
       - viewed
@@ -91139,6 +92593,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ApiKey'
+    PaginatedApprovalDelegationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalDelegation'
     PaginatedApprovalPolicyList:
       type: object
       required:
@@ -91668,6 +93145,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CompanyDomain'
+    PaginatedCompanyIntegrationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompanyIntegration'
     PaginatedConstructionDocumentApprovalList:
       type: object
       required:
@@ -92611,6 +94111,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeliverySchedule'
+    PaginatedDocumentIndexEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentIndexEntry'
     PaginatedDocumentTransmittalListList:
       type: object
       required:
@@ -97149,6 +98672,28 @@ components:
         expected_version:
           type: integer
           minimum: 0
+    PatchedApprovalDelegationUpdateRequest:
+      type: object
+      description: Таҳрири тиреза/доира. ``expected_version`` ҲАТМИСТ (қулфи оптимистӣ).
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        document_types:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        reason:
+          type: string
+          maxLength: 2000
     PatchedApprovalPolicyWriteRequest:
       type: object
       description: |-
@@ -97495,6 +99040,26 @@ components:
         effective_date:
           type: string
           format: date
+          nullable: true
+    PatchedCompanyIntegrationUpdateRequest:
+      type: object
+      description: |-
+        Бадани ``PATCH`` — ``expected_version`` ҲАТМӢ.
+
+        ``expected_version`` ин ҷо эълон намешавад: онро ``LockedVersionMixin`` аз
+        ``request.data`` мехонад — ҳамон қарордоди ҳамаи моделҳои versioned.
+        ``provider_code`` тағйирнопазир аст (ниг. ``update_connection``).
+      properties:
+        status:
+          type: string
+          minLength: 1
+          maxLength: 16
+        settings:
+          type: object
+          additionalProperties: {}
+        last_sync_at:
+          type: string
+          format: date-time
           nullable: true
     PatchedCompanyUpdateRequest:
       type: object
@@ -108585,6 +110150,31 @@ components:
         * `new` - New
         * `good` - Good
         * `needs_repair` - Needs repair
+    ProviderDefinition:
+      type: object
+      description: Каталоги provider-ҳо. Дар Phase 12 маҳз ДУ сатр — ниг. ``providers``.
+      properties:
+        code:
+          type: string
+        name_key:
+          type: string
+        description_key:
+          type: string
+        kind:
+          type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+        is_demo:
+          type: boolean
+      required:
+      - capabilities
+      - code
+      - description_key
+      - is_demo
+      - kind
+      - name_key
     PublicApartmentAreaBounds:
       type: object
       properties:
@@ -125981,6 +127571,22 @@ components:
         * `active` - Active
         * `paused` - Paused
         * `disabled_by_failures` - Disabled by failures
+    WebhookSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        paused:
+          type: integer
+        disabled_by_failures:
+          type: integer
+      required:
+      - active
+      - disabled_by_failures
+      - paused
+      - total
     WorkEntryWriteRequest:
       type: object
       description: Сатри кор. Ҳадди ақал як нишондиҳандаи ҷой (WBS ё ҷойгиршавӣ) ҳатмист.
@@ -128329,6 +129935,21 @@ components:
       required:
       - project_id
       - quantity
+    _MembershipRef:
+      type: object
+      description: '``{membership_id, user_id, display_name}`` — ЯК шакл дар тамоми
+        модул.'
+      properties:
+        membership_id:
+          type: string
+        user_id:
+          type: string
+        display_name:
+          type: string
+      required:
+      - display_name
+      - membership_id
+      - user_id
     _MovementDayRow:
       type: object
       properties:
