@@ -27,6 +27,10 @@ _SECRETS = {
     # SIMPLE_JWT["SIGNING_KEY"] defaults to SECRET_KEY when JWT_SIGNING_KEY is unset.
     "JWT_SIGNING_KEY": SIMPLE_JWT.get("SIGNING_KEY", "") or SECRET_KEY,
     "TOTP_ENCRYPTION_KEY": TOTP_ENCRYPTION_KEY,
+    # Phase 12: сирри webhook-и МИЗОҶ бо ҳамин калид рамзгузорӣ мешавад. Бо
+    # пешфарзи dev ҳар кас метавонист сирри имзои ҳамаи интегратсияҳоро
+    # кушояд ва аз номи мо ҳодисаи қалбакӣ фиристад.
+    "WEBHOOK_ENCRYPTION_KEY": WEBHOOK_ENCRYPTION_KEY,
 }
 for _name, _value in _SECRETS.items():
     _v = str(_value or "")
@@ -39,6 +43,12 @@ for _name, _value in _SECRETS.items():
 
 # Tenant header must never be blindly trusted in production.
 TENANT_HEADER_TRUSTED = False
+
+# Дарвозаи SSRF-и webhook дар production ҲЕҶ ГОҲ суст намешавад. Қимат МУСТАҲКАМ
+# аст ва аз муҳит гирифта НАМЕШАВАД — ҳамон қарори ``ALLOW_DEMO_RESET``: як
+# сатри нодурусти ``.env`` барои кушодани роҳ ба ``169.254.169.254`` (метадатаи
+# cloud бо эътимодномаи IAM) ва ба тамоми шабакаи дохилӣ кифоя мебуд.
+WEBHOOK_ALLOW_LOCAL = False
 
 # Демо-сидҳо дар production ҳеҷ гоҳ маълумотро нест карда наметавонанд: ин ҷо
 # қимат МУСТАҲКАМ (hard-coded) аст, на аз муҳит — вагарна як сатри нодурусти

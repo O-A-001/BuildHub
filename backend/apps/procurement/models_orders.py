@@ -119,6 +119,9 @@ class PurchaseOrder(InventoryModel):
             models.Index(fields=["company", "status"]),
             models.Index(fields=["company", "supplier"]),
             models.Index(fields=["company", "project"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/procurement/orders/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_po_company_updated"),
         ]
 
     def __str__(self) -> str:

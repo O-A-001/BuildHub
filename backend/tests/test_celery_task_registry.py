@@ -80,6 +80,14 @@ EXPECTED_TASKS = [
     "apps.subscriptions.tasks.process_past_due",
     "apps.subscriptions.tasks.capture_usage_snapshots",
     "apps.subscriptions.tasks.reconcile_storage_usage",
+    # phase 12 — муҳаррики webhook (tasks.py barrel рӯи tasks_webhook).
+    # Ҳамон доми `process_crm_import`: task-ҳо дар `tasks_webhook.py` эълон
+    # шудаанд ва бе re-export дар `tasks.py` worker онҳоро НАМЕБИНАД — beat ба
+    # `sweep_webhook_retries` ишора мекард ва ҳар таҳвили гумшуда абадӣ дар
+    # `pending` мемонд.
+    "apps.integrations.tasks_webhook.deliver_webhook",
+    "apps.integrations.tasks_webhook.sweep_webhook_retries",
+    "apps.integrations.tasks_webhook.purge_webhook_deliveries",
 ]
 
 
@@ -107,6 +115,72 @@ def test_task_is_registered_for_the_worker(discovered_registry, task_name):
         "Агар task дар модули ғайри tasks.py бошад, онро дар tasks.py-и ҳамон "
         "app ошкоро import кунед."
     )
+
+
+#: Task-ҳое, ки навбати онҳо қисми ҚАРОРДОД аст, на танзимоти дилхоҳ.
+#:
+#: `webhooks` навбати ҶУДОСТ, зеро ин ягона кори фонии мост, ки ба шабакаи
+#: БЕГОНА мебарояд ва то `WEBHOOK_DELIVERY_TIMEOUT` сония меистад. Агар он ба
+#: `default` афтад, як endpoint-и сустҷавоби мизоҷ worker-ро банд мекунад ва
+#: огоҳиномаву файлҳо дар навбат мемонанд — маҳз ҳамон сабабе, ки дар
+#: `CELERY_TASK_QUEUES_NAMES` шарҳ дода шудааст.
+EXPECTED_QUEUES = {
+    "apps.integrations.tasks_webhook.deliver_webhook": "webhooks",
+    "apps.integrations.tasks_webhook.sweep_webhook_retries": "webhooks",
+    "apps.integrations.tasks_webhook.purge_webhook_deliveries": "maintenance",
+}
+
+
+@pytest.mark.parametrize(("task_name", "queue"), sorted(EXPECTED_QUEUES.items()))
+def test_task_declares_the_expected_queue(discovered_registry, task_name, queue):
+    """Навбат дар худи task эълон шавад, вагарна он ба `default` меафтад."""
+    task = discovered_registry[task_name]
+    assert task.queue == queue, f"{task_name} бояд дар навбати «{queue}» бошад"
+
+
+def test_the_worker_actually_consumes_every_declared_queue():
+    """``docker-compose.yml`` бояд ҲАМАИ навбатҳои эълоншударо бардорад.
+
+    *** НУҚСИ ВОҚЕӢ, КИ ИН ТЕСТРО ТАВЛИД КАРД ***
+
+    Навбати ``webhooks`` дар ``CELERY_TASK_QUEUES_NAMES`` ва дар худи task-ҳо
+    дуруст эълон шуда буд, вале дар парчами ``-Q``-и коргар набуд. Натиҷа:
+    ҳар таҳвили webhook навбат мегирифт ва ҲЕҶ ГОҲ бардошта намешуд — сатр
+    абадӣ дар ҳолати ``pending`` мемонд.
+
+    Ҳеҷ як тести дигар инро дида наметавонад: дар муҳити тест Celery режими
+    ``ALWAYS_EAGER`` дорад ва task дарҳол дар ҳамон раванд иҷро мешавад,
+    яъне навбат умуман истифода намешавад. Танҳо муқоисаи МАТНИИ танзимот бо
+    фармони воқеии контейнер ин холигоҳро мебандад.
+    """
+    import re
+    from pathlib import Path
+
+    from django.conf import settings
+
+    compose = Path(settings.BASE_DIR).resolve().parent / "docker-compose.yml"
+    text = compose.read_text(encoding="utf-8")
+    match = re.search(r'"-Q",\s*"([^"]+)"', text)
+    assert match is not None, f"фармони коргар дар {compose} парчами -Q надорад"
+
+    consumed = {name.strip() for name in match.group(1).split(",") if name.strip()}
+    declared = set(settings.CELERY_TASK_QUEUES_NAMES)
+    assert declared <= consumed, (
+        "навбатҳои эълоншуда, вале бардошта нашуда: "
+        f"{sorted(declared - consumed)} — онҳоро ба -Q-и docker-compose.yml илова кунед"
+    )
+
+
+def test_beat_routes_webhook_tasks_to_their_queue():
+    """Сабти beat низ навбатро ошкоро гӯяд — `options.queue`."""
+    from config.celery import app
+
+    routed = {
+        entry["task"]: (entry.get("options") or {}).get("queue")
+        for entry in app.conf.beat_schedule.values()
+    }
+    assert routed.get("apps.integrations.tasks_webhook.sweep_webhook_retries") == "webhooks"
+    assert routed.get("apps.integrations.tasks_webhook.purge_webhook_deliveries") == "maintenance"
 
 
 def test_every_beat_entry_points_to_a_registered_task(discovered_registry):

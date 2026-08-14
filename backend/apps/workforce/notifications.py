@@ -186,7 +186,7 @@ def _emit_now(
     marker: Any,
     actor: Any,
 ) -> None:
-    """Пахш + огоҳинома дар як даъват; ҳарду best-effort."""
+    """Пахш + огоҳинома + webhook дар як даъват; ҳамааш best-effort."""
     payload = payload_builder(instance)
     events.broadcast_workforce(instance.company_id, event, payload)
     try:
@@ -202,6 +202,34 @@ def _emit_now(
         )
     except Exception:
         log.debug("workforce_notify_failed", extra={"workforce_event": event})
+    _publish_webhook(instance, event, payload, marker)
+
+
+def _publish_webhook(instance: Any, event: str, payload: Mapping[str, Any], marker: Any) -> None:
+    """Ҳамон рӯйдодро ба муҳаррики webhook мефиристад.
+
+    Бе ``on_commit``-и дуюм: ``_emit_now`` ҳамеша callback-и
+    ``notify_after_commit`` аст.
+
+    *** ДИҚҚАТ: PII ***
+
+    ``worker_ref`` ба ҲАР payload-и workforce ``display_name`` (ном ва насаби
+    корманд) мегузорад. Барои ҳамкори дохилӣ ин зарур аст, вале ба сервери
+    БЕГОНА рафта наметавонад. Филтр ин ҷо ТАКРОР НАМЕШАВАД — он дар
+    ``apps/integrations/hooks.py::EXTERNAL_DENY_KEYS_BY_DOMAIN`` як ҷои
+    марказӣ аст ва тести ошкор дорад; нусхаи дуюм ҳатман аз он дур мешуд.
+    """
+    try:
+        from apps.integrations.hooks import publish_domain_event
+
+        publish_domain_event(
+            instance.company,
+            event,
+            payload,
+            dedupe=(instance.pk, marker, getattr(instance, "row_version", None)),
+        )
+    except Exception:
+        log.warning("workforce_webhook_failed", extra={"workforce_event": event})
 
 
 def notify_after_commit(

@@ -57,14 +57,34 @@ middleware онро ҳеҷ гоҳ намебинад. ``resolve_request_tenant``
 иловагӣ ба ``Company`` дар ҲАР дархост мехост — маҳз он чи ин модул пешгирӣ
 мекунад. Хатои эҳтимолӣ ҳадди аксар чанд соат дар марзи моҳ аст ва ба
 ҳисоби ҳудуди «дархост дар моҳ» таъсири амалӣ надорад.
+
+*** ТАСҲEҲИ PHASE 12: ЧӢ ЧИЗ ВОҚЕАН «ДАРХОСТИ API» АСТ ***
+
+Дар Phase 11 ин ҳисобкунак ба ``/api/v1/`` — яъне ба трафики МИЗИ КОРӢ —
+васл буд, зеро сарҳади дигаре вуҷуд надошт. Ду оқибати он ҳоло ошкор шуд:
+
+1. **Семантика нодуруст буд.** Плане, ки «100 000 дархости API дар моҳ»
+   мефурӯшад, ваъдаи интегратсия медиҳад, на ваъдаи «чанд бор саҳифаро
+   кушоӣ». Ҳар кушодани рӯйхати CRM ҳудуди ФУРӮХТАШУДАи мизоҷро мехӯрд ва
+   ширкати серкор метавонист танҳо аз кори муқаррарии кормандонаш ба ҳадди
+   API бирасад.
+2. **Нархи он дар роҳи ГАРМ буд.** Ҳар дархости ҳар корманд як навиштани
+   база (ва дар транзаксия — ``SAVEPOINT``/``RELEASE``-и иловагӣ) мешуд ва
+   ҳамаи корманди як ширкат ба ЯК сатр менавиштанд — нуқтаи рақобати қулф.
+   Ин дар буҷети дархости тестҳои CRM ҳамчун +3…+6 дархост дида мешуд.
+
+Аз Phase 12 сарҳади воқеии API вуҷуд дорад — ``/api/ext/v1/`` бо калиди API.
+Аз ин рӯ ҳисоб МАҲЗ ба он маҳдуд шуд. Мизи корӣ дигар ҳисоб намешавад:
+``/api/v1/`` тамоман аз ин ҳисобкунак берун аст.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import logging
 
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -72,21 +92,41 @@ from apps.common.context import get_current_company_id
 
 from .limit_registry import Limit
 
-__all__ = ["ApiUsageMiddleware", "current_month_start", "increment_api_usage"]
+__all__ = [
+    "API_PREFIXES",
+    "ApiUsageMiddleware",
+    "current_month_start",
+    "increment_api_usage",
+]
 
 log = logging.getLogger("buildhub.subscriptions")
 
-#: Танҳо дархостҳои API ҳисоб мешаванд. Панели admin, health-check ва
-#: файлҳои статикӣ ҳеҷ рабте ба ҳудуди «дархости API» надоранд.
+#: Сарҳади ДОХИЛИИ мизи корӣ. Ин ҷо барои ҲУҶҶАТ мемонад ва қасдан ҳисоб
+#: НАМЕШАВАД — ниг. «ТАСҲEҲИ PHASE 12» дар docstring-и модул.
 API_PREFIX = "/api/v1/"
 
-#: Роҳҳое, ки ҳатто дар доираи API ҳисоб НАМЕШАВАНД.
+#: Сарҳади БЕРУНИИ интегратсияҳо — ЯГОНА чизе, ки ҳисоб мешавад.
 #:
-#: ``health/`` — санҷиши зиндагии инфрасохтори МО, на истифодаи муштарӣ;
-#: ``auth/``   — вуруд/навсозии токен; ҳисоб кардани он ширкатеро, ки
-#:               корбаронаш зуд-зуд ворид мешаванд, ҷарима мекард;
-#: ``platform/`` — панели ХУДИ мо, ки умуман tenant надорад.
-EXEMPT_MARKERS: tuple[str, ...] = ("/health/", "/auth/", "/platform/")
+#: 【ЧАРО МАҲЗ ВА ТАНҲО ҲАМИН】Метрикаи ``api_requests_month`` маҳз ҳамин
+#: сарҳадро мефурӯшад: дастрасии барномавӣ бо калиди API. Ҳар роҳи дигар ё
+#: ваъдаро иваз мекунад (мизи корӣ ҳудуди интегратсияро мехӯрад), ё нархи
+#: навиштанро ба роҳи гарми ҳар корманд мегузорад.
+API_EXT_PREFIX = "/api/ext/v1/"
+
+#: Сарҳадҳои ҳисобшаванда. Ҳоло як дона аст ва ҳамчун tuple мемонад, то
+#: илова кардани сарҳади дуюм (масалан ``/api/ext/v2/``) як сатр бошад.
+API_PREFIXES: tuple[str, ...] = (API_EXT_PREFIX,)
+
+#: Роҳҳое, ки ҳатто дар доираи сарҳади берунӣ ҳисоб НАМЕШАВАНД.
+#:
+#: Танҳо ``health/`` — санҷиши зиндагии инфрасохтори МО, на истифодаи муштарӣ.
+#:
+#: 【ЧАРО ``/auth/`` ИН ҶО НЕСТ】Дар сарҳади берунӣ вуруд умуман вуҷуд надорад
+#: — калид сессия намекушояд. Вале агар рӯзе ресурси номаш ``…/auth/…`` пайдо
+#: мешуд (масалан ``/api/ext/v1/workforce/site-auth/``), истиснои «мерос
+#: гирифташуда» онро хомӯшона аз ҳисоб мебаровард — яъне мизоҷ метавонист
+#: ҳадди фурӯхташударо бо як номи мувофиқи роҳ дур занад.
+EXT_EXEMPT_MARKERS: tuple[str, ...] = ("/health/",)
 
 
 def current_month_start(moment: dt.datetime | None = None) -> dt.datetime:
@@ -104,21 +144,37 @@ def increment_api_usage(company_id, *, amount: int = 1, moment: dt.datetime | No
 
     Функсия ҳеҷ гоҳ хато намепартояд: ҳисобкунаки телеметрӣ набояд дархости
     муваффақи муштариро ба 500 табдил диҳад. Нокомӣ ба log меравад.
+
+    *** ЧАРО ``atomic()`` ТАНҲО ДАР РОҲИ ФОЛБЭК ***
+
+    ``UPDATE``-и ягона худаш атомист — барои он транзаксия лозим нест. Вале
+    агар мо ҳамеша ``atomic()`` мекушодем, дар ҳар дархост дар дохили
+    транзаксияи берунӣ як ҷуфти ``SAVEPOINT``/``RELEASE``-и иловагӣ пайдо
+    мешуд, яъне ду дархости зиёдатӣ ба ҳар як дархости муштарӣ.
+
+    Ягона сабабе, ки ``atomic()`` умуман лозим аст — ``except DatabaseError``:
+    агар мо АЛЛАКАЙ дар транзаксияи берунӣ бошем ва хато фурӯ бурда шавад,
+    транзаксияи берунӣ шикаста мемонад ва амалиёти асосии муштарӣ меафтад.
+    Аз ин рӯ savepoint маҳз он ҷое гузошта мешавад, ки лозим аст — ва танҳо
+    вақте ки транзаксияи берунӣ воқеан вуҷуд дорад.
     """
     from .models_usage import CompanyUsage
 
     now = moment or timezone.now()
     month_start = current_month_start(now)
     try:
-        with transaction.atomic():
+        with _guard():
             updated = CompanyUsage.objects.filter(
                 company_id=company_id,
                 metric=Limit.API_REQUESTS_MONTH,
                 computed_at__gte=month_start,
             ).update(value=F("value") + amount, computed_at=now)
-            if updated:
-                return
-            # Сатр нест ё моҳи он кӯҳна аст — қимат аз НАВ сар мешавад.
+        if updated:
+            return
+        # Сатр нест ё моҳи он кӯҳна аст — қимат аз НАВ сар мешавад. Ин ҷо
+        # ``atomic()`` ҲАМЕША лозим аст: ду коргар метавонанд ҳамзамон сатри
+        # аввали моҳро созанд ва бархӯрди беназирӣ бояд бехатар пӯшида шавад.
+        with transaction.atomic():
             CompanyUsage.objects.update_or_create(
                 company_id=company_id,
                 metric=Limit.API_REQUESTS_MONTH,
@@ -128,12 +184,21 @@ def increment_api_usage(company_id, *, amount: int = 1, moment: dt.datetime | No
         log.warning("api_usage_increment_failed", extra={"company_id": str(company_id)})
 
 
+def _guard():
+    """``atomic()`` танҳо агар транзаксияи берунӣ бошад, вагарна контексти холӣ."""
+    if connection.in_atomic_block:
+        return transaction.atomic()
+    return contextlib.nullcontext()
+
+
 class ApiUsageMiddleware:
     """Метрикаи ``api_requests_month``-ро дар фазаи ҶАВОБ зиёд мекунад.
 
     Се шарт барои ҳисоб (ҳамаашон ҳатмӣ):
 
-    1. роҳ бо ``/api/v1/`` сар мешавад ва дар ``EXEMPT_MARKERS`` нест;
+    1. роҳ бо ``/api/ext/v1/`` сар мешавад ва дар ``EXT_EXEMPT_MARKERS`` нест
+       — трафики мизи корӣ (``/api/v1/``) қасдан ҳисоб НАМЕШАВАД, ниг.
+       «ТАСҲEҲИ PHASE 12» дар docstring-и модул;
     2. дархост ба ШИРКАТИ мушаххас ҳал шудааст — яъне он аутентификатсия
        шудааст (дархости беном ҳеҷ tenant надорад ва ҳисоб НАМЕШАВАД);
     3. ҷавоб хатои сервер нест (``5xx``): дархосте, ки мо худамон иҷро карда
@@ -163,8 +228,21 @@ class ApiUsageMiddleware:
     @staticmethod
     def _should_count(request, response) -> bool:
         path = request.path or ""
-        if not path.startswith(API_PREFIX):
+        markers = _exempt_markers_for(path)
+        if markers is None:
             return False
-        if any(marker in path for marker in EXEMPT_MARKERS):
+        if any(marker in path for marker in markers):
             return False
         return int(getattr(response, "status_code", 500)) < 500
+
+
+def _exempt_markers_for(path: str) -> tuple[str, ...] | None:
+    """Рӯйхати истиснои ҳамин сарҳад, ё ``None`` агар роҳ ҳисоб нашавад.
+
+    ``/api/v1/`` қасдан ``None`` мегирад: мизи корӣ ҳудуди интегратсияро
+    намехӯрад (ниг. «ТАСҲEҲИ PHASE 12» дар docstring-и модул).
+    """
+    for prefix in API_PREFIXES:
+        if path.startswith(prefix):
+            return EXT_EXEMPT_MARKERS
+    return None

@@ -312,16 +312,17 @@ def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> 
     from apps.notifications.services import notify
 
     customer = _customer_of(item)
-    events.broadcast_portal(
-        company.id,
-        event,
-        {
-            "customer_id": str(customer.pk),
-            "plan_id": payload["plan_id"],
-            "due_date": payload["due_date"],
-            "installment_index": payload["installment_index"],
-        },
-    )
+    live_payload = {
+        "customer_id": str(customer.pk),
+        "plan_id": payload["plan_id"],
+        "due_date": payload["due_date"],
+        "installment_index": payload["installment_index"],
+    }
+    events.broadcast_portal(company.id, event, live_payload)
+    # Webhook ПЕШ аз се дарвозаи муштарӣ меравад: он интегратсияи ШИРКАТ аст
+    # ва набояд аз он вобаста бошад, ки муштарӣ ҳисоби портал дорад ё
+    # огоҳиномаро хомӯш кардааст (ҳамон қарори ``broadcast_after_commit``).
+    notifications.publish_webhook(company.id, event, live_payload)
     if customer.user_id is None or not customer.is_portal_active:
         return 0
     if not notifications.customer_wants(customer, event):

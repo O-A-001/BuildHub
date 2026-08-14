@@ -94,6 +94,12 @@ describe("ApiClient domain registry", () => {
     // `undefined.dashboard.get()` мехонд — яъне консоли платформа дар
     // қадами аввал мешикаст.
     "platform",
+    // Phase 12 — МАРКАЗИ ИНТЕГРАТСИЯ (`/api/v1/integrations/**`). Набудани ин
+    // калид маънои онро дорад, ки constructor wiring-и `createIntegrationsApi`-ро
+    // гум кардааст ва ҳар саҳифаи `/settings/integrations/*` хомӯшона
+    // `undefined.apiKeys.list()` мехонд — яъне маркази интегратсия дар қадами
+    // аввал мешикаст.
+    "integrations",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

@@ -133,6 +133,9 @@ class Supplier(InventoryModel):
         indexes = [
             models.Index(fields=["company", "status"]),
             models.Index(fields=["company", "risk_status"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/procurement/suppliers/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_supplier_company_updated"),
         ]
 
     def __str__(self) -> str:

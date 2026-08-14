@@ -54,6 +54,12 @@ import { saasMessages } from "./saas";
 // муштарӣ дар доираи як ширкат аст, ин — сарҳади соҳиби платформа аз болои
 // ҳамаи ширкатҳо.
 import { platformMessages } from "./platform";
+// Луғати МАРКАЗИ ИНТЕГРАТСИЯ (Phase 12) — калидҳояш префикси `integrations.`
+// доранд ва parity-и худӣ доранд (`integrations/__tests__/parity.test.ts`).
+// Дар он 136 номи рӯйдод ва 12 номи доира ҳастанд, ки калидҳояшонро худи
+// backend месозад (`event_catalog.py`, `scope_registry.py`) — калиди набуда
+// коди хомро ба экран мебаровард.
+import { integrationsMessages } from "./integrations";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -72,6 +78,15 @@ export {
   platformRoleLabel,
   platformStatusLabel,
 } from "./platform";
+// Ёварони МАРКАЗИ ИНТЕГРАТСИЯ — ҳамон сабаб: `apps/dashboard` наметавонад
+// `@buildhub/i18n/integrations`-ро ворид кунад.
+export {
+  integrationEventName,
+  integrationScopeName,
+  integrationsErrorMessage,
+  integrationsMessages,
+  webhookUrlReasonMessage,
+} from "./integrations";
 
 type Dict = Record<string, string>;
 
@@ -1524,6 +1539,7 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   ["executive", executiveMessages],
   ["saas", saasMessages],
   ["platform", platformMessages],
+  ["integrations", integrationsMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

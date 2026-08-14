@@ -36,6 +36,7 @@ import { LOCALES } from "@buildhub/i18n";
 import { useLocale } from "../locale";
 import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
 import { SAAS_SETTINGS_HOME, hasAnySaasPermission } from "../features/saas/navigation";
+import { INTEGRATIONS_HOME, showIntegrationsNav } from "../features/integrations/navigation";
 import { useEntitlements } from "../features/saas/shared/entitlements";
 // Луғати модули муштариён ҳанӯз дар `@buildhub/i18n` НЕСТ (дар ҳамин мавҷ
 // агенти дигар ба `packages/i18n/src/customerPortal/*` менависад ва ду
@@ -147,6 +148,25 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: SAAS_SETTINGS_HOME,
       label: t("saas.company.settingsTitle"),
       visible: hasAnySaasPermission(hasPermission) || hasPermission("public_site.view"),
+    },
+    // *** ИНТЕГРАТСИЯ (Phase 12) — зери «Танзимот» ***
+    //
+    // Ин ЯГОНА банди меню аст, ки ҲАР ДУ дарвозаро якҷоя мегирад:
+    //
+    //   * `integration.view` — «оё ин ОДАМ ҳуқуқ дорад?»;
+    //   * `api_access`       — «оё ин ШИРКАТ API-ро харидааст?».
+    //
+    // Бе дуюмӣ банд МУРДА мешуд: соҳиби ширкат ҳамаи иҷозатҳоро дорад, вале
+    // плани `starter` `api_access` НАДОРАД ва саҳифа 403
+    // `feature_not_available` медод — маҳз ҳамон камбудии сценарияи D-и
+    // Manual QA, ки барои бастани он `SaasEntitlementProvider` сохта шудааст.
+    //
+    // Худи саҳифа низ ҳамон ду дарвозаро такрор мекунад (`IntegrationGuard`):
+    // меню роҳи ягонаи вуруд нест — суроғаро дастӣ низ нависанд мешавад.
+    {
+      href: INTEGRATIONS_HOME,
+      label: t("integrations.common.moduleName"),
+      visible: showIntegrationsNav(hasPermission, hasFeature),
     },
   ];
 

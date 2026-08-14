@@ -144,8 +144,38 @@ def notify_customer(
 
 
 def broadcast_after_commit(company_id: Any, event: str, payload: Mapping[str, Any]) -> None:
-    """``broadcast_portal`` пас аз commit — ҳамон сабаби ``notify_customer``."""
+    """``broadcast_portal`` + webhook-и берунӣ, ҳарду пас аз commit.
+
+    *** ЧАРО МАҲЗ ИН ҶО, НА ДАР ``notify_customer`` ***
+
+    ``notify_customer`` се дарвозаи МУШТАРӢ дорад (ҳисоби корбар, портали
+    фаъол, танзимоти шахсӣ). Webhook бошад интегратсияи ШИРКАТ аст: он набояд
+    аз он вобаста бошад, ки муштарӣ ҳисоб дорад ё огоҳиномаро хомӯш кардааст.
+    ``broadcast_after_commit`` бошад аз ҲАР ҷои эълони портал даъват мешавад ва
+    ҳеҷ дарвозаи шахсӣ надорад — ҳамин сабаби интихоб.
+    """
     transaction.on_commit(lambda: events.broadcast_portal(company_id, event, payload))
+    publish_webhook(company_id, event, payload)
+
+
+def publish_webhook(company_id: Any, event: str, payload: Mapping[str, Any]) -> None:
+    """Рӯйдоди порталро ба муҳаррики webhook мефиристад — ҳамеша пас аз commit.
+
+    Ин ҷо ВАРИАНТИ ``after_commit`` гирифта мешавад (баръакси доменҳои дигар):
+    ``broadcast_after_commit`` маҳз ДАРУНИ транзаксияи сервис даъват мешавад,
+    на аз ``on_commit``.
+
+    Калиди идемпотентӣ аз худи payload сохта мешавад: ин ҷо объекти ягона нест
+    (payload метавонед ҳуҷҷат, қист ё дархост бошад), вале payload-и портал
+    ҳамеша ``*_id`` ва ``status``-ро дар бар мегирад — яъне гузариши воқеӣ
+    ҳамеша калиди наверо медиҳад.
+    """
+    try:
+        from apps.integrations.hooks import publish_domain_event_after_commit
+
+        publish_domain_event_after_commit(company_id, event, payload)
+    except Exception:
+        log.warning("portal_webhook_failed", extra={"portal_event": event})
 
 
 __all__ = [
@@ -155,4 +185,5 @@ __all__ = [
     "broadcast_after_commit",
     "customer_wants",
     "notify_customer",
+    "publish_webhook",
 ]

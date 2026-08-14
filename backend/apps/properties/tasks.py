@@ -44,14 +44,18 @@ def import_units_from_job(job_id: str, actor_id: str | None = None) -> int:
 
 
 def _on_import_completed(job, actor, created: int) -> None:
-    """Broadcast a live inventory event and notify the uploader."""
+    """Broadcast a live inventory event and notify the uploader.
+
+    Ҳамон рӯйдод ба webhook-и берунӣ низ меравад — пас аз commit, то шарик
+    воридоти ним-роҳ бекоршударо нагирад (ниг. ``publish_inventory_event``).
+    """
+    from apps.integrations.hooks import publish_inventory_event
+
     from . import events
 
-    events.broadcast_inventory(
-        job.company_id,
-        "unit.import_completed",
-        {"job_id": str(job.id), "created": created, "building_id": str(job.building_id)},
-    )
+    payload = {"job_id": str(job.id), "created": created, "building_id": str(job.building_id)}
+    events.broadcast_inventory(job.company_id, events.UNIT_IMPORT_COMPLETED, payload)
+    publish_inventory_event(job.company_id, events.UNIT_IMPORT_COMPLETED, payload)
     if actor is not None:
         try:
             from apps.notifications import services as notifications

@@ -403,6 +403,11 @@ class CRMContact(TenantOwnedModel, VersionedModel):
             models.Index(fields=["company", "city"]),
             models.Index(fields=["company", "is_vip"]),
             models.Index(fields=["company", "created_at"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/``: ``?updated_since=``
+            # + тартиби курсорӣ ``(-updated_at, -id)``. Индекси ``created_at``-и
+            # боло ин корро намекунад — сатри ТАҲРИРшуда ҷои худро дар он
+            # намеғунҷонад ва мизоҷ тағйирро гум мекард.
+            models.Index(fields=["company", "updated_at"], name="idx_contact_company_updated"),
         ]
 
     def __str__(self) -> str:
@@ -723,6 +728,8 @@ class Lead(TenantOwnedModel, VersionedModel):
             models.Index(fields=["company", "next_follow_up_at"]),
             models.Index(fields=["company", "created_at"]),
             models.Index(fields=["company", "temperature"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/`` — ниг. ``CRMContact.Meta``.
+            models.Index(fields=["company", "updated_at"], name="idx_lead_company_updated"),
         ]
 
     def __str__(self) -> str:
@@ -919,6 +926,8 @@ class Opportunity(TenantOwnedModel, VersionedModel):
             models.Index(fields=["company", "assigned_to", "status"]),
             models.Index(fields=["company", "expected_close_date"]),
             models.Index(fields=["company", "stage_entered_at"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/`` — ниг. ``CRMContact.Meta``.
+            models.Index(fields=["company", "updated_at"], name="idx_opp_company_updated"),
         ]
 
     def __str__(self) -> str:

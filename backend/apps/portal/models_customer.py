@@ -167,6 +167,9 @@ class CustomerProfile(InventoryModel):
         indexes = [
             models.Index(fields=["company", "portal_status"]),
             models.Index(fields=["company", "created_at"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/customers/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_customer_company_updated"),
         ]
 
     # --- read-through PII (манбаъ — CRMContact) -------------------------------

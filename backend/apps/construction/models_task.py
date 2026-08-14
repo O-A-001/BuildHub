@@ -189,6 +189,9 @@ class ConstructionTask(InventoryModel):
             # Пурсиши гармтарини ҷадвали кор: «чӣ дер мемонад» — филтр аз рӯи
             # ҳолат + мӯҳлат, бинобар ин индекси таркибӣ, на ду индекси алоҳида.
             models.Index(fields=["company", "status", "planned_end_date"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/construction/tasks/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_task_company_updated"),
         ]
 
     def __str__(self) -> str:

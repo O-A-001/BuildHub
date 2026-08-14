@@ -186,7 +186,7 @@ def _emit_now(
     marker: Any,
     actor: Any,
 ) -> None:
-    """Пахш + огоҳинома дар як даъват; ҳарду best-effort."""
+    """Пахш + огоҳинома + webhook дар як даъват; ҳамааш best-effort."""
     payload = payload_builder(instance)
     events.broadcast_finance(instance.company_id, event, payload)
     try:
@@ -202,6 +202,27 @@ def _emit_now(
         )
     except Exception:
         log.debug("finance_notify_failed", extra={"finance_event": event})
+    _publish_webhook(instance, event, payload, marker)
+
+
+def _publish_webhook(instance: Any, event: str, payload: Mapping[str, Any], marker: Any) -> None:
+    """Ҳамон рӯйдодро ба муҳаррики webhook мефиристад.
+
+    Бе ``on_commit``-и дуюм: худи ``_emit_now`` ҳамеша callback-и
+    ``notify_after_commit`` аст, яъне транзаксия аллакай commit шудааст.
+    Печонидани такрорӣ танҳо як қабати иловагӣ мешуд.
+    """
+    try:
+        from apps.integrations.hooks import publish_domain_event
+
+        publish_domain_event(
+            instance.company,
+            event,
+            payload,
+            dedupe=(instance.pk, marker, getattr(instance, "row_version", None)),
+        )
+    except Exception:
+        log.warning("finance_webhook_failed", extra={"finance_event": event})
 
 
 def notify_after_commit(

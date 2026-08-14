@@ -191,8 +191,9 @@ def _emit(
     marker: Any,
     actor: Any,
 ) -> None:
-    """Пахш + огоҳинома пас аз commit; ҳарду best-effort."""
-    events.broadcast_equipment(instance.company_id, event, payload_builder(instance))
+    """Пахш + огоҳинома + webhook пас аз commit; ҳамааш best-effort."""
+    payload = payload_builder(instance)
+    events.broadcast_equipment(instance.company_id, event, payload)
     try:
         notify_equipment(
             company=instance.company,
@@ -201,11 +202,27 @@ def _emit(
             recipients=resolve_users(instance.company, recipient_ids),
             subject=subject,
             marker=marker,
-            data=payload_builder(instance),
+            data=payload,
             actor=actor,
         )
     except Exception:
         log.debug("equipment_notify_failed", extra={"equipment_event": event})
+    _publish_webhook(instance, event, payload, marker)
+
+
+def _publish_webhook(instance: Any, event: str, payload: Mapping[str, Any], marker: Any) -> None:
+    """Ҳамон рӯйдодро ба муҳаррики webhook мефиристад (бе ``on_commit``-и дуюм)."""
+    try:
+        from apps.integrations.hooks import publish_domain_event
+
+        publish_domain_event(
+            instance.company,
+            event,
+            payload,
+            dedupe=(instance.pk, marker, getattr(instance, "row_version", None)),
+        )
+    except Exception:
+        log.warning("equipment_webhook_failed", extra={"equipment_event": event})
 
 
 def emit_assignment(assignment: Any, event: str, *, actor: Any = None) -> None:

@@ -83,6 +83,9 @@ class Building(InventoryModel):
         indexes = [
             models.Index(fields=["company", "status"]),
             models.Index(fields=["project", "status"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/`` — ниг. изоҳи
+            # ҳамноми ``Project.Meta``.
+            models.Index(fields=["company", "updated_at"], name="idx_building_company_updated"),
         ]
 
     def __str__(self) -> str:
@@ -518,6 +521,8 @@ class Unit(InventoryModel):
             models.Index(fields=["project", "status"]),
             models.Index(fields=["floor"]),
             models.Index(fields=["building", "floor_number"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/`` — ниг. ``Building.Meta``.
+            models.Index(fields=["company", "updated_at"], name="idx_unit_company_updated"),
         ]
 
     def __str__(self) -> str:

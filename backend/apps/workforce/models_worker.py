@@ -136,6 +136,9 @@ class WorkerProfile(InventoryModel):
         indexes = [
             models.Index(fields=["company", "status"]),
             models.Index(fields=["company", "employment_type"]),
+            # Синхронизатсияи инкременталии ``/api/ext/v1/workforce/employees/``:
+            # ``?updated_since=`` + тартиби курсорӣ ``(-updated_at, -id)``.
+            models.Index(fields=["company", "updated_at"], name="idx_worker_company_updated"),
         ]
 
     def __str__(self) -> str:
