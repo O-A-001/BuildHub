@@ -29,6 +29,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.approvals import ensure_decision_guards
 from apps.common.utils.money import to_money
 from apps.common.versioning import lock_and_check
 from apps.procurement import services_sequences
@@ -432,7 +433,17 @@ def record_approval(
     reason: str = "",
     request: Any = None,
 ) -> CustomerContractApproval:
-    """Сабти қарори тасдиқи ДОХИЛӢ — append-only, ҳеҷ гоҳ таҳрир намешавад."""
+    """Сабти қарори тасдиқи ДОХИЛӢ — append-only, ҳеҷ гоҳ таҳрир намешавад.
+
+    ``actor`` ҲАТМист: қарори тасдиқ бе қароргиранда на имзост, на далел —
+    ва бе он дарвозаи худ-тасдиқро иҷро кардан ғайриимкон аст.
+
+    【ХУД-ТАСДИҚ】 то ин ҷо ҳеҷ санҷиш набуд: ҳамон корбаре, ки шартномаро
+    сохтааст, тасдиқи «ДОХИЛӢ»-и онро низ мегузошт — яъне ҷудоии вазифа, ки
+    ин сатр барояш вуҷуд дорад, танҳо дар seed риоя мешуд. Дарвоза ҳамон
+    дарвозаи ягонаи лоиҳа аст (`apps.common.approvals`) ва ҳамон танзимот
+    (``ProcurementSettings.self_approval_allowed``)-ро мехонад.
+    """
     if decision not in ContractApprovalDecision.values:
         raise err.ValidationError(
             "Қарори тасдиқ номаълум аст.",
@@ -444,6 +455,7 @@ def record_approval(
             "Барои рад кардан сабаб ҳатмист.",
             details=[{"field": "reason", "code": "required", "message": "Сабабро нависед."}],
         )
+    ensure_decision_guards(contract, actor=actor, company=contract.company)
 
     approval = CustomerContractApproval.objects.create(
         company=contract.company,

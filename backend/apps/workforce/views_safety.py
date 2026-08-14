@@ -28,6 +28,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
@@ -66,6 +67,12 @@ SENSITIVE_PERMISSION = "workforce.view_sensitive"
 
 #: Коди «ҳеҷ кас надорад» — action-и фаромӯшшуда пӯшида мемонад.
 _PERMISSION_DENY_ALL = "workforce.__unmapped_action__"
+
+#: Scope-и ЯГОНАИ verify/reject/revoke. Ин се роҳ се натиҷаи ЯК қарор дар
+#: ҳамон ҳуҷҷатанд, бинобар ин такрори як `Idempotency-Key` дар байни онҳо
+#: бояд 409 диҳад, на ду навишти зидди ҳамдигар (verify → сипас revoke бо
+#: ҳамон калид). Бо scope-и алоҳида ҳар роҳ калидро аз нав «тоза» медид.
+_DOCUMENT_DECIDE_SCOPE = "worker_document_decide"
 
 
 def _crud_permissions(write_permission: str) -> dict[str, str]:
@@ -238,6 +245,7 @@ class WorkerDocumentViewSet(_SafetyCrudViewSet):
         responses=WorkerDocumentSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_DOCUMENT_DECIDE_SCOPE, required=False)
     def verify(self, request, pk=None):
         return self._transition(
             request,
@@ -252,6 +260,7 @@ class WorkerDocumentViewSet(_SafetyCrudViewSet):
         responses=WorkerDocumentSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_DOCUMENT_DECIDE_SCOPE, required=False)
     def reject(self, request, pk=None):
         return self._transition(
             request,
@@ -266,6 +275,7 @@ class WorkerDocumentViewSet(_SafetyCrudViewSet):
         responses=WorkerDocumentSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_DOCUMENT_DECIDE_SCOPE, required=False)
     def revoke(self, request, pk=None):
         return self._transition(
             request,

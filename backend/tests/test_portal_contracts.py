@@ -23,6 +23,7 @@ from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.portal import services_contract, services_customer, services_property
 from apps.portal.models_contract import (
+    ContractApprovalDecision,
     CustomerContract,
     CustomerContractStatus,
     CustomerContractType,
@@ -30,6 +31,7 @@ from apps.portal.models_contract import (
     CustomerDocumentType,
     DocumentVisibility,
 )
+from apps.procurement.models_foundation import ProcurementSettings
 from apps.projects.models import Project
 from apps.properties.models import Building, Floor, Unit
 
@@ -611,3 +613,151 @@ def test_staff_cannot_see_contracts_of_another_tenant(make_company, auth_client)
     resp = auth_client(owner_a, first).get(f"{STAFF_CONTRACTS}{foreign.id}/")
     assert resp.status_code == 404
     assert CustomerContract.objects.for_company(first).count() == 0
+
+
+# =============================================================================
+# 6. W0-B — дарвозаи ХУД-ТАСДИҚ ва идемпотентии қарор
+# =============================================================================
+#
+# То W0-B ``record_approval`` ҲЕҶ санҷиш надошт: ҳамон корбаре, ки шартномаро
+# сохтааст, «тасдиқи ДОХИЛӢ»-и онро низ мегузошт. Ҳоло ҳамон дарвозаи ягонаи
+# лоиҳа кор мекунад ва коди хато ҲАМОНест, ки муҳаррики марказӣ медиҳад.
+_SELF_APPROVAL_REASON = "self_approval_forbidden"
+
+
+def _approve_body(decision=ContractApprovalDecision.APPROVED, reason="Мувофиқа шуд"):
+    return {"decision": decision, "reason": reason}
+
+
+def test_contract_author_cannot_record_own_approval(make_company, auth_client):
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _customer(company, owner, email="a@example.com", phone="992446006161")
+    contract = _contract(company, alice, _link(company, alice, _unit(company), owner), owner)
+
+    resp = auth_client(owner, company).post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/", _approve_body(), format="json"
+    )
+
+    assert resp.status_code == 422, resp.content
+    assert resp.json()["error"]["code"] == "business_rule_violation"
+    assert resp.json()["error"]["details"]["reason"] == _SELF_APPROVAL_REASON
+    assert contract.approvals.count() == 0
+
+
+def test_contract_self_approval_allowed_by_explicit_setting(make_company, auth_client):
+    """Истиснои ошкор — ҳамон ``ProcurementSettings``, бе танзимоти нав."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    ProcurementSettings.objects.create(company=company, self_approval_allowed=True)
+    alice = _customer(company, owner, email="a@example.com", phone="992446006161")
+    contract = _contract(company, alice, _link(company, alice, _unit(company), owner), owner)
+
+    resp = auth_client(owner, company).post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/", _approve_body(), format="json"
+    )
+
+    assert resp.status_code == 201, resp.content
+    assert contract.approvals.count() == 1
+
+
+def test_second_manager_approves_and_rejects_with_reason(make_company, make_user, auth_client):
+    """Рафтори кӯҳна нашикастааст: корбари дигари ваколатдор қарор медиҳад."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _customer(company, owner, email="a@example.com", phone="992446006161")
+    contract = _contract(company, alice, _link(company, alice, _unit(company), owner), owner)
+    lawyer = make_user("lawyer@example.com")
+    _staff(company, lawyer)
+    client = auth_client(lawyer, company)
+
+    approved = client.post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/", _approve_body(), format="json"
+    )
+    assert approved.status_code == 201, approved.content
+
+    blank = client.post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/",
+        _approve_body(ContractApprovalDecision.REJECTED, ""),
+        format="json",
+    )
+    assert blank.status_code == 400, blank.content
+
+    rejected = client.post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/",
+        _approve_body(ContractApprovalDecision.REJECTED, "Шартҳо мувофиқ нестанд"),
+        format="json",
+    )
+    assert rejected.status_code == 201, rejected.content
+    assert contract.approvals.count() == 2
+
+
+def test_contract_approval_from_another_tenant_is_404(make_company, make_user, auth_client):
+    first, owner_a, _ = make_company("Acme", slug="acme")
+    second, owner_b, _ = make_company("Beta", slug="beta")
+    alice = _customer(first, owner_a, email="a@example.com", phone="992446006161")
+    contract = _contract(first, alice, _link(first, alice, _unit(first), owner_a), owner_a)
+    outsider = make_user("outsider@example.com")
+    _staff(second, outsider)
+
+    resp = auth_client(outsider, second).post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/", _approve_body(), format="json"
+    )
+
+    assert resp.status_code == 404, resp.content
+    assert contract.approvals.count() == 0
+
+
+def test_repeated_contract_approval_with_same_key_writes_one_row(
+    make_company, make_user, auth_client
+):
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _customer(company, owner, email="a@example.com", phone="992446006161")
+    contract = _contract(company, alice, _link(company, alice, _unit(company), owner), owner)
+    lawyer = make_user("lawyer@example.com")
+    _staff(company, lawyer)
+    client = auth_client(lawyer, company)
+    url = f"{STAFF_CONTRACTS}{contract.id}/approve/"
+
+    first = client.post(url, _approve_body(), format="json", HTTP_IDEMPOTENCY_KEY="csc-1")
+    second = client.post(url, _approve_body(), format="json", HTTP_IDEMPOTENCY_KEY="csc-1")
+
+    assert first.status_code == 201, first.content
+    assert second.status_code == 201, second.content
+    assert second.json() == first.json()
+    # Бе идемпотентӣ ин ҷо ДУ сатри append-only мемонд.
+    assert contract.approvals.count() == 1
+
+
+def test_contract_approval_same_key_different_body_conflicts(make_company, make_user, auth_client):
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _customer(company, owner, email="a@example.com", phone="992446006161")
+    contract = _contract(company, alice, _link(company, alice, _unit(company), owner), owner)
+    lawyer = make_user("lawyer@example.com")
+    _staff(company, lawyer)
+    client = auth_client(lawyer, company)
+    url = f"{STAFF_CONTRACTS}{contract.id}/approve/"
+
+    client.post(url, _approve_body(), format="json", HTTP_IDEMPOTENCY_KEY="csc-2")
+    resp = client.post(
+        url,
+        _approve_body(ContractApprovalDecision.REJECTED, "тағйири фикр"),
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="csc-2",
+    )
+
+    assert resp.status_code == 409, resp.content
+    assert resp.json()["error"]["code"] == "idempotency_key_conflict"
+    assert contract.approvals.count() == 1
+
+
+def test_contract_approval_without_key_still_works(make_company, make_user, auth_client):
+    """``required=False``: frontend-и мавҷуда калид намефиристад."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _customer(company, owner, email="a@example.com", phone="992446006161")
+    contract = _contract(company, alice, _link(company, alice, _unit(company), owner), owner)
+    lawyer = make_user("lawyer@example.com")
+    _staff(company, lawyer)
+
+    resp = auth_client(lawyer, company).post(
+        f"{STAFF_CONTRACTS}{contract.id}/approve/", _approve_body(), format="json"
+    )
+
+    assert resp.status_code == 201, resp.content

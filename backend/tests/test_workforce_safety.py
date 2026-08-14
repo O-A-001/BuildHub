@@ -22,6 +22,7 @@ from apps.audit.models import AuditEvent
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
+from apps.procurement.models_foundation import ProcurementSettings
 from apps.projects.models import Project
 from apps.workforce import services_safety, services_worker
 from apps.workforce.models_assignment import AssignmentStatus, WorkerAssignment
@@ -355,11 +356,17 @@ def test_document_number_masked_without_view_sensitive(make_company, make_user, 
     assert detail["document_number"] == FULL_DOC_NUMBER
 
 
-def test_document_number_never_reaches_logs_or_audit(make_company, auth_client, caplog):
+def test_document_number_never_reaches_logs_or_audit(make_company, make_user, auth_client, caplog):
     company, owner, _ = make_company()
     worker = _worker(company)
     doc_type = _doc_type(company)
     client = auth_client(owner, company)
+    # Тасдиқкунанда КОРБАРИ ДИГАР аст: боркунанда ҳуҷҷати худро тасдиқ карда
+    # наметавонад (W0-B), вагарна `verify` 422 мешуд ва тест ҳодисаи
+    # `worker_document.verified`-ро умуман намесанҷид.
+    verifier = make_user()
+    _member(company, verifier, role="hr_manager")
+    verifier_client = auth_client(verifier, company)
     with caplog.at_level(logging.DEBUG):
         created = client.post(
             DOCS_URL,
@@ -377,11 +384,13 @@ def test_document_number_never_reaches_logs_or_audit(make_company, auth_client, 
             {"issued_date": "2026-01-02", "expected_version": created.json()["row_version"]},
             format="json",
         )
-        client.post(
+        verified = verifier_client.post(
             f"{DOCS_URL}{created.json()['id']}/verify/",
             {"expected_version": created.json()["row_version"] + 1},
             format="json",
         )
+        assert verified.status_code == 200, verified.json()
+    assert AuditEvent.objects.filter(company=company, action="worker_document.verified").exists()
     assert FULL_DOC_NUMBER not in caplog.text
     for event in AuditEvent.objects.filter(company=company):
         blob = json.dumps([event.old_values, event.new_values, event.entity_label])
@@ -935,3 +944,211 @@ def test_ppe_requirement_soft_delete_frees_unique_slot(make_company, auth_client
     assert resp.status_code == 204
     again = client.post(PPE_URL, {"project": str(project.id), "item": "helmet"}, format="json")
     assert again.status_code == 201, again.json()
+
+
+# =============================================================================
+# W0-B — дарвозаи ХУД-ТАСДИҚ ва идемпотентии қарори ҳуҷҷат
+# =============================================================================
+#
+# Дарвоза ҳамон дарвозаи муҳаррики марказист, бинобар ин код
+# ``business_rule_violation`` (422) бо ``details.reason ==
+# "self_approval_forbidden"`` аст — на коди нави домени workforce.
+_SELF_APPROVAL_REASON = "self_approval_forbidden"
+
+
+def _uploaded_doc(client, company, *, number=FULL_DOC_NUMBER) -> dict:
+    """Ҳуҷҷати аз рӯи API боршуда — ``created_by`` маҳз даъватгар мешавад."""
+    resp = client.post(
+        DOCS_URL,
+        {
+            "worker": str(_worker(company).id),
+            "document_type": str(_doc_type(company).id),
+            "document_number": number,
+            "issued_date": "2026-01-01",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.json()
+    return resp.json()
+
+
+def test_uploader_cannot_verify_own_document(make_company, auth_client):
+    company, owner, _ = make_company()
+    client = auth_client(owner, company)
+    created = _uploaded_doc(client, company)
+
+    resp = client.post(
+        f"{DOCS_URL}{created['id']}/verify/",
+        {"expected_version": created["row_version"]},
+        format="json",
+    )
+
+    assert resp.status_code == 422, resp.json()
+    assert resp.json()["error"]["code"] == "business_rule_violation"
+    assert resp.json()["error"]["details"]["reason"] == _SELF_APPROVAL_REASON
+    assert WorkerDocument.objects.get(pk=created["id"]).status == WorkerDocumentStatus.PENDING
+
+
+def test_uploader_cannot_reject_own_document(make_company, auth_client):
+    """Рад ҳамон ҚАРОР аст — вагарна боркунанда даври қарорро худаш мебаст."""
+    company, owner, _ = make_company()
+    client = auth_client(owner, company)
+    created = _uploaded_doc(client, company)
+
+    resp = client.post(
+        f"{DOCS_URL}{created['id']}/reject/",
+        {"expected_version": created["row_version"], "reason": "скан нохоно"},
+        format="json",
+    )
+
+    assert resp.status_code == 422, resp.json()
+    assert resp.json()["error"]["details"]["reason"] == _SELF_APPROVAL_REASON
+
+
+def test_uploader_may_still_revoke_own_document(make_company, auth_client):
+    """Бекоркунӣ қарори тасдиқ НЕСТ — манъи он регресси бехатарӣ мебуд."""
+    company, owner, _ = make_company()
+    client = auth_client(owner, company)
+    created = _uploaded_doc(client, company)
+
+    resp = client.post(
+        f"{DOCS_URL}{created['id']}/revoke/",
+        {"expected_version": created["row_version"], "reason": "қалбакӣ баромад"},
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["status"] == WorkerDocumentStatus.REVOKED
+
+
+def test_worker_document_self_verify_allowed_by_explicit_setting(make_company, auth_client):
+    company, owner, _ = make_company()
+    ProcurementSettings.objects.create(company=company, self_approval_allowed=True)
+    client = auth_client(owner, company)
+    created = _uploaded_doc(client, company)
+
+    resp = client.post(
+        f"{DOCS_URL}{created['id']}/verify/",
+        {"expected_version": created["row_version"]},
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["status"] == WorkerDocumentStatus.VALID
+
+
+def test_second_verifier_still_verifies_and_rejects(make_company, make_user, auth_client):
+    """Рафтори кӯҳна нашикастааст: корбари дуюми ваколатдор қарор медиҳад."""
+    company, owner, _ = make_company()
+    uploader_client = auth_client(owner, company)
+    verifier = make_user()
+    _member(company, verifier, role="hr_manager")
+    verifier_client = auth_client(verifier, company)
+
+    first = _uploaded_doc(uploader_client, company)
+    verified = verifier_client.post(
+        f"{DOCS_URL}{first['id']}/verify/",
+        {"expected_version": first["row_version"]},
+        format="json",
+    )
+    assert verified.status_code == 200, verified.json()
+    assert verified.json()["status"] == WorkerDocumentStatus.VALID
+
+    second = _uploaded_doc(uploader_client, company, number="TJ-PASS-87654321")
+    rejected = verifier_client.post(
+        f"{DOCS_URL}{second['id']}/reject/",
+        {"expected_version": second["row_version"], "reason": "скан нохоно"},
+        format="json",
+    )
+    assert rejected.status_code == 200, rejected.json()
+    assert rejected.json()["status"] == WorkerDocumentStatus.REJECTED
+
+
+def test_verifier_from_another_tenant_gets_404(make_company, make_user, auth_client):
+    company, owner, _ = make_company("Acme", slug="acme")
+    other, _owner_b, _ = make_company("Beta", slug="beta")
+    outsider = make_user()
+    _member(other, outsider, role="hr_manager")
+    created = _uploaded_doc(auth_client(owner, company), company)
+
+    resp = auth_client(outsider, other).post(
+        f"{DOCS_URL}{created['id']}/verify/",
+        {"expected_version": created["row_version"]},
+        format="json",
+    )
+
+    assert resp.status_code == 404, resp.json()
+
+
+def test_repeated_verify_with_same_key_replays_the_response(make_company, make_user, auth_client):
+    company, owner, _ = make_company()
+    verifier = make_user()
+    _member(company, verifier, role="hr_manager")
+    verifier_client = auth_client(verifier, company)
+    created = _uploaded_doc(auth_client(owner, company), company)
+    url = f"{DOCS_URL}{created['id']}/verify/"
+    body = {"expected_version": created["row_version"]}
+
+    first = verifier_client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="wd-1")
+    second = verifier_client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="wd-1")
+
+    assert first.status_code == 200, first.json()
+    # Бе идемпотентӣ дархости дуюм `stale_version` (409) медод.
+    assert second.status_code == 200, second.json()
+    assert second.json() == first.json()
+    assert (
+        AuditEvent.objects.filter(company=company, action="worker_document.verified").count() == 1
+    )
+
+
+def test_verify_same_key_different_body_conflicts(make_company, make_user, auth_client):
+    company, owner, _ = make_company()
+    verifier = make_user()
+    _member(company, verifier, role="hr_manager")
+    verifier_client = auth_client(verifier, company)
+    created = _uploaded_doc(auth_client(owner, company), company)
+    url = f"{DOCS_URL}{created['id']}/verify/"
+
+    verifier_client.post(
+        url,
+        {"expected_version": created["row_version"]},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="wd-2",
+    )
+    resp = verifier_client.post(
+        url,
+        {"expected_version": created["row_version"], "reason": "бе сабаб"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="wd-2",
+    )
+
+    assert resp.status_code == 409, resp.json()
+    assert resp.json()["error"]["code"] == "idempotency_key_conflict"
+
+
+def test_verify_and_revoke_share_one_idempotency_scope(make_company, make_user, auth_client):
+    """Як калид дар verify ва revoke → 409, на ду навишти зидди ҳамдигар."""
+    company, owner, _ = make_company()
+    verifier = make_user()
+    _member(company, verifier, role="hr_manager")
+    verifier_client = auth_client(verifier, company)
+    created = _uploaded_doc(auth_client(owner, company), company)
+
+    verified = verifier_client.post(
+        f"{DOCS_URL}{created['id']}/verify/",
+        {"expected_version": created["row_version"]},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="wd-3",
+    )
+    assert verified.status_code == 200, verified.json()
+
+    resp = verifier_client.post(
+        f"{DOCS_URL}{created['id']}/revoke/",
+        {"expected_version": verified.json()["row_version"], "reason": "қалбакӣ"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="wd-3",
+    )
+
+    assert resp.status_code == 409, resp.json()
+    assert resp.json()["error"]["code"] == "idempotency_key_conflict"
+    assert WorkerDocument.objects.get(pk=created["id"]).status == WorkerDocumentStatus.VALID
