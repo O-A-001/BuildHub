@@ -37,7 +37,13 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers.py", "EquipmentUsageLogSerializer", "EquipmentUsageLog", ["created_at","date","equipment","hours","id","meter_reading","notes","operator_label","project","row_version","task","updated_at"]],
   ["serializers.py", "EquipmentMaintenancePlanSerializer", "EquipmentMaintenancePlan", ["created_at","equipment","id","interval_days","interval_meter","is_active","kind","next_due_at","next_due_meter","row_version","updated_at"]],
   ["serializers.py", "EquipmentMaintenanceRecordSerializer", "EquipmentMaintenanceRecord", ["completed_at","cost","created_at","equipment","id","kind","notes","performed_by","plan","row_version","scheduled_at","started_at","status","updated_at"]],
-  ["serializers.py", "EquipmentDowntimeSerializer", "EquipmentDowntime", ["created_at","ended_at","equipment","id","maintenance","reason","row_version","severity","started_at","status","updated_at"]],
+  // Phase 15: `attachments` — акси шикаст аз телефони саҳро.
+  ["serializers.py", "EquipmentDowntimeSerializer", "EquipmentDowntime", ["attachments","created_at","ended_at","equipment","id","maintenance","reason","row_version","severity","started_at","status","updated_at"]],
+  // Id-и ФАЙЛ дар ин рӯйхат ҚАСДАН нест: `/api/v1/files/{id}/download-url/`-и
+  // умумӣ танҳо `file.view`-ро талаб мекунад ва боркаширо аз паҳлуи дарвозаи
+  // таҷҳизот мекушод. Мизоҷ файлро аз `…/attachments/{id}/download-url/`
+  // мегирад — он ҷо audit «акси шикаст гирифта шуд» менависад.
+  ["serializers.py", "EquipmentDowntimeAttachmentSerializer", "EquipmentDowntimeAttachment", ["caption","captured_at","content_type","created_at","downtime","file_name","file_status","id","photo_kind","row_version","size","updated_at"]],
   ["serializers.py", "EquipmentDocumentSerializer", "EquipmentDocument", ["created_at","equipment","expires_at","file","id","kind","row_version","title","updated_at"]],
 ];
 

@@ -1,0 +1,619 @@
+"use client";
+
+// Экрани «Техника» — `/field/equipment`.
+//
+// =============================================================================
+// *** ИҶОЗАТҲОИ ТЕХНИКА АЗ NAMESPACE-И АНБОР МЕОЯНД ***
+// =============================================================================
+// `apps/equipment/views.py` (сатрҳои 71–73):
+//     VIEW_PERMISSION   = "warehouse.view"
+//     MANAGE_PERMISSION = "warehouse.manage"
+//     ISSUE_PERMISSION  = "warehouse.issue"
+// Ҳеҷ коди `equipment.*` вуҷуд НАДОРАД. Ин доми ҳақиқист: `hasPermission
+// ("equipment.view")` ҳамеша `false` бармегардонад ва тамоми экран бе ҳеҷ
+// сабаб пинҳон мешуд — хатое, ки дар тест намоён намешавад, зеро тест низ
+// ҳамон коди нодурустро истифода мебарад. Аз ин рӯ кодҳо ин ҷо бо ишора ба
+// файли сарчашма ошкоро эълон шудаанд.
+//
+// Сабти истифода `warehouse.issue` мехоҳад (ledger-и append-only), сабти
+// шикаст — `warehouse.manage`. Ин ДУ коди ҶУДОянд ва экран онҳоро алоҳида
+// месанҷад: анбордоре, ки техника медиҳад, ҳатман ҳуқуқи «шикастро эълон
+// кардан»-ро надорад.
+//
+// =============================================================================
+// *** ЧАРО НОМИ ТЕХНИКА АЗ РӮЙХАТИ ҶУДО МЕОЯД ***
+// =============================================================================
+// `EquipmentAssignmentSerializer` танҳо `equipment`-и UUID медиҳад — ҳеҷ
+// `equipment_code`/`equipment_name`. Дар «Техникаи ман» ин UUID-и хом мебуд.
+// Аз ин рӯ рӯйхати техника ЯК маротиба кашида мешавад ва харитаи `id -> ном`
+// сохта мешавад. Техникае, ки ба саҳифаи аввали рӯйхат надаромад, рамзи
+// кӯтоҳшудаи худро нишон медиҳад — ин пастшавии НАРМ аст, на ваъдаи дурӯғ.
+//
+// =============================================================================
+// *** АКСИ ШИКАСТ ***
+// =============================================================================
+// `EquipmentDowntimeViewSet` замимаро дорад (`attachments`,
+// `complete_attachment`), вале `packages/api-client/src/equipment/maintenance.ts`
+// онро содир намекунад. Тугмаи акс сохта НАШУД — матни ошкор ҷои онро мегирад.
+//
+// =============================================================================
+// *** «ОГОҲИИ ХИЗМАТРАСОНӢ» САРҲАДИ ҶУДО НАДОРАД ***
+// =============================================================================
+// Дар `apps/equipment` ҳеҷ endpoint-и `alerts`/`due-soon` нест. Ягона манбаъ —
+// `maintenance-records/?status=`, ва `filterset` танҳо ЯК қимат мегирад. Аз ин
+// рӯ экран интихоби ошкори ҳолат медиҳад ва матни зери сарлавҳа мегӯяд, ки ин
+// рӯйхати сабтҳост, на «огоҳии система». Ҷамъ кардани се ҳолат дар мизоҷ се
+// дархост медод ва рақами саҳифабандиро дурӯғ мекард.
+
+import { useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { useAuth } from "@buildhub/auth";
+import { translate } from "@buildhub/i18n";
+import type {
+  Equipment,
+  EquipmentAssignment,
+  EquipmentDowntimeCreateBody,
+  EquipmentDowntimeSeverity,
+  EquipmentMaintenanceRecord,
+  EquipmentUsageLogCreateBody,
+  MaintenanceRecordStatus,
+  Paginated,
+  Project,
+} from "@buildhub/types";
+import { EQUIPMENT_DOWNTIME_SEVERITIES } from "@buildhub/types";
+
+import { useLocale } from "../../../locale";
+import {
+  FieldBadge,
+  FieldEmptyState,
+  FieldErrorState,
+  FieldLoadingState,
+  FieldPageHeader,
+  fieldCardStyle,
+  fieldColors,
+  useFieldSharedStyles,
+  type FieldTone,
+} from "../shared";
+import {
+  FieldProjectPicker,
+  fieldDate,
+  fieldShortId,
+  fieldToday,
+  useFieldAction,
+  useFieldError,
+  useFieldLoad,
+} from "./_data";
+
+/** Кодҳои `apps/equipment/views.py` — маҳз `warehouse.*`, на `equipment.*`. */
+export const EQUIPMENT_VIEW_PERMISSION = "warehouse.view";
+export const EQUIPMENT_USAGE_PERMISSION = "warehouse.issue";
+export const EQUIPMENT_DOWNTIME_PERMISSION = "warehouse.manage";
+
+/** Ҳолатҳои КУШОДАи хизматрасонӣ — ҳамон се қимати `MAINTENANCE_RECORD_STATUSES`. */
+const OPEN_MAINTENANCE_STATUSES: readonly MaintenanceRecordStatus[] = [
+  "scheduled",
+  "in_progress",
+  "planned",
+];
+
+const EQUIPMENT_TONES: Readonly<Record<string, FieldTone>> = {
+  available: "success",
+  assigned: "info",
+  in_use: "info",
+  maintenance: "warning",
+  out_of_service: "danger",
+  retired: "neutral",
+};
+
+export function FieldEquipmentView() {
+  const { t, locale } = useLocale();
+  const { client, hasPermission, me } = useAuth();
+  const errors = useFieldError();
+  useFieldSharedStyles();
+
+  const canLogUsage = hasPermission(EQUIPMENT_USAGE_PERMISSION);
+  const canLogDowntime = hasPermission(EQUIPMENT_DOWNTIME_PERMISSION);
+  const userId = me?.user.id ?? "";
+
+  const [projectId, setProjectId] = useState("");
+  const [maintenanceStatus, setMaintenanceStatus] =
+    useState<MaintenanceRecordStatus>("scheduled");
+
+  const projects = useFieldLoad<Paginated<Project>>(
+    () => client.projects({ page_size: 100, ordering: "name", is_active: true }),
+    { deps: [] }
+  );
+
+  /** Харитаи `id -> техника` барои ном (`assignments` номро намедиҳад). */
+  const fleet = useFieldLoad<Paginated<Equipment>>(
+    () => client.equipment.items.list({ page_size: 100, ordering: "code" }),
+    { deps: [] }
+  );
+
+  const fleetById = useMemo(() => {
+    const map = new Map<string, Equipment>();
+    for (const item of fleet.data?.results ?? []) map.set(item.id, item);
+    return map;
+  }, [fleet.data]);
+
+  const mine = useFieldLoad<Paginated<EquipmentAssignment>>(
+    () => client.equipment.assignments.list({ responsible: userId, status: "active" }),
+    { enabled: userId !== "", deps: [userId] }
+  );
+
+  const available = useFieldLoad<Paginated<Equipment>>(
+    () =>
+      client.equipment.items.list({
+        status: "available",
+        ...(projectId === "" ? {} : { current_project: projectId }),
+        page_size: 20,
+        ordering: "code",
+      }),
+    { deps: [projectId] }
+  );
+
+  const maintenance = useFieldLoad<Paginated<EquipmentMaintenanceRecord>>(
+    () => client.equipment.maintenanceRecords.list({ status: maintenanceStatus, page_size: 20 }),
+    { deps: [maintenanceStatus] }
+  );
+
+  // Типи бадан аз `@buildhub/types` меояд, на аз `Parameters<typeof client…>`:
+  // ишора ба `client` дар дохили `useCallback` онро ба вобастагии hook табдил
+  // медиҳад ва ҳар render ҳалқаро аз нав месозад.
+  const logUsage = useFieldAction(async (body: EquipmentUsageLogCreateBody) =>
+    client.equipment.usageLogs.create(body)
+  );
+
+  const logDowntime = useFieldAction(async (body: EquipmentDowntimeCreateBody) =>
+    client.equipment.downtimes.create(body)
+  );
+
+  const [done, setDone] = useState("");
+
+  const onUsage = useCallback(
+    async (body: EquipmentUsageLogCreateBody) => {
+      const outcome = await logUsage.run(body);
+      if (outcome.status === "done") {
+        setDone("usage");
+        fleet.reload();
+      }
+    },
+    [fleet, logUsage]
+  );
+
+  const onDowntime = useCallback(
+    async (body: EquipmentDowntimeCreateBody) => {
+      const outcome = await logDowntime.run(body);
+      if (outcome.status === "done") {
+        setDone("downtime");
+        fleet.reload();
+      }
+    },
+    [fleet, logDowntime]
+  );
+
+  const actionError = logUsage.error ?? logDowntime.error;
+
+  const equipmentLabel = useCallback(
+    (id: string): string => {
+      const item = fleetById.get(id);
+      return item === undefined ? fieldShortId(id) : `${item.code} · ${item.name}`;
+    },
+    [fleetById]
+  );
+
+  return (
+    <>
+      <FieldPageHeader title={t("field.equipment.title")} />
+
+      <div
+        data-testid="field-equipment-no-photo"
+        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
+      >
+        <strong style={{ fontSize: 14 }}>{t("field.equipment.noPhoto")}</strong>
+        <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+          {t("field.equipment.noPhotoHint")}
+        </span>
+      </div>
+
+      {actionError ? (
+        <FieldErrorState
+          message={errors.message(actionError)}
+          requestId={errors.requestId(actionError) || null}
+          requiredPermission={errors.requiredPermission(actionError) || null}
+          style={{ padding: "16px 4px" }}
+        />
+      ) : null}
+
+      {done !== "" ? (
+        <p role="status" style={{ margin: "12px 0 0", fontSize: 14, color: fieldColors.positive }}>
+          {t(done === "usage" ? "field.equipment.usageDone" : "field.equipment.downtimeDone")}
+        </p>
+      ) : null}
+
+      {/* --- техникаи ман --- */}
+      <Section title={t("field.equipment.mine")} hint={t("field.equipment.mineHint")}>
+        {mine.loading || fleet.loading ? <FieldLoadingState /> : null}
+        {mine.error ? (
+          <FieldErrorState
+            message={errors.message(mine.error)}
+            requestId={errors.requestId(mine.error) || null}
+            onRetry={mine.reload}
+          />
+        ) : null}
+        {!mine.loading && !mine.error && (mine.data?.results.length ?? 0) === 0 ? (
+          <FieldEmptyState
+            title={t("field.equipment.empty")}
+            hint={t("field.equipment.emptyHint")}
+          />
+        ) : null}
+
+        <ul style={listStyle} data-testid="field-equipment-mine">
+          {(mine.data?.results ?? []).map((assignment) => (
+            <li key={assignment.id} style={{ ...fieldCardStyle, display: "grid", gap: 8 }}>
+              <div style={rowStyle}>
+                <strong style={{ fontSize: 15 }}>{equipmentLabel(assignment.equipment)}</strong>
+                <FieldBadge
+                  tone={assignment.status === "overdue" ? "warning" : "info"}
+                  label={translate(locale, `equipment.assignmentStatus.${assignment.status}`)}
+                />
+              </div>
+              <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                {t("field.equipment.since")}: {fieldDate(assignment.started_at)}
+              </span>
+              {assignment.expected_return_at ? (
+                <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                  {t("field.equipment.expectedReturn")}:{" "}
+                  {fieldDate(assignment.expected_return_at)}
+                </span>
+              ) : null}
+
+              <UsageForm
+                equipmentId={assignment.equipment}
+                projectId={assignment.project}
+                allowed={canLogUsage}
+                busy={logUsage.loading}
+                onSubmit={onUsage}
+              />
+              <DowntimeForm
+                equipmentId={assignment.equipment}
+                allowed={canLogDowntime}
+                busy={logDowntime.loading}
+                onSubmit={onDowntime}
+              />
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* --- техникаи дастрас --- */}
+      <Section title={t("field.equipment.available")}>
+        <FieldProjectPicker
+          label={t("field.equipment.project")}
+          placeholder={t("field.equipment.projectAll")}
+          value={projectId}
+          onChange={setProjectId}
+          state={projects}
+        />
+
+        {available.loading ? <FieldLoadingState /> : null}
+        {available.error ? (
+          <FieldErrorState
+            message={errors.message(available.error)}
+            requestId={errors.requestId(available.error) || null}
+            onRetry={available.reload}
+          />
+        ) : null}
+        {!available.loading && !available.error && (available.data?.results.length ?? 0) === 0 ? (
+          <FieldEmptyState title={t("field.equipment.availableEmpty")} hint="" />
+        ) : null}
+
+        <ul style={listStyle} data-testid="field-equipment-available">
+          {(available.data?.results ?? []).map((item) => (
+            <li key={item.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
+              <div style={rowStyle}>
+                <strong style={{ fontSize: 15 }}>{item.name}</strong>
+                <FieldBadge
+                  tone={EQUIPMENT_TONES[item.status] ?? "neutral"}
+                  label={translate(locale, `equipment.status.${item.status}`)}
+                />
+              </div>
+              <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                {t("field.equipment.code")}: {item.code}
+              </span>
+              <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                {t("field.equipment.meter")}: {item.meter_value} ·{" "}
+                {translate(locale, `equipment.meterType.${item.meter_type}`)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* --- хизматрасонии кушода --- */}
+      <Section title={t("field.equipment.maintenance")} hint={t("field.equipment.maintenanceHint")}>
+        <label style={{ display: "grid", gap: 6, marginTop: 12 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>
+            {t("field.equipment.maintenanceStatus")}
+          </span>
+          <select
+            className="bhfl-input"
+            data-testid="field-equipment-maintenance-status"
+            value={maintenanceStatus}
+            onChange={(event) =>
+              setMaintenanceStatus(event.target.value as MaintenanceRecordStatus)
+            }
+          >
+            {OPEN_MAINTENANCE_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {translate(locale, `equipment.maintenanceStatus.${status}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {maintenance.loading ? <FieldLoadingState /> : null}
+        {maintenance.error ? (
+          <FieldErrorState
+            message={errors.message(maintenance.error)}
+            requestId={errors.requestId(maintenance.error) || null}
+            onRetry={maintenance.reload}
+          />
+        ) : null}
+        {!maintenance.loading &&
+        !maintenance.error &&
+        (maintenance.data?.results.length ?? 0) === 0 ? (
+          <FieldEmptyState title={t("field.equipment.maintenanceEmpty")} hint="" />
+        ) : null}
+
+        <ul style={listStyle} data-testid="field-equipment-maintenance">
+          {(maintenance.data?.results ?? []).map((record) => (
+            <li key={record.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
+              <strong style={{ fontSize: 15 }}>{equipmentLabel(record.equipment)}</strong>
+              <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                {translate(locale, `equipment.maintenanceKind.${record.kind}`)} ·{" "}
+                {fieldDate(record.scheduled_at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+// =============================================================================
+// Ҷузъҳои дохилӣ
+// =============================================================================
+
+const listStyle = { listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 12 };
+const rowStyle = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 8,
+} as const;
+
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section style={{ marginTop: 24 }}>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
+      {hint ? (
+        <p style={{ margin: "4px 0 0", fontSize: 13, color: fieldColors.textMuted }}>{hint}</p>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+interface UsageFormProps {
+  equipmentId: string;
+  projectId: string | null;
+  allowed: boolean;
+  busy: boolean;
+  onSubmit: (body: EquipmentUsageLogCreateBody) => void;
+}
+
+/**
+ * Формаи сабти истифода.
+ *
+ * Валидатсия аз `EquipmentUsageLogCreateBody` меояд: «ақаллан яке аз `hours` ё
+ * `meter_reading`». Тугма то он лаҳза баста мемонад — дар шабакаи заиф ҷавоби
+ * 400 сӣ сония меомад ва оператор фикр мекард, ки сабт рафт.
+ */
+function UsageForm({ equipmentId, projectId, allowed, busy, onSubmit }: UsageFormProps) {
+  const { t } = useLocale();
+  const [date, setDate] = useState(fieldToday());
+  const [hours, setHours] = useState("");
+  const [meter, setMeter] = useState("");
+  const [operator, setOperator] = useState("");
+  const [notes, setNotes] = useState("");
+
+  if (!allowed) {
+    return (
+      <p style={{ margin: 0, fontSize: 13, color: fieldColors.textMuted }}>
+        {t("field.equipment.noUsagePermission")}:{" "}
+        <code style={{ userSelect: "all" }}>{EQUIPMENT_USAGE_PERMISSION}</code>
+      </p>
+    );
+  }
+
+  const empty = hours.trim() === "" && meter.trim() === "";
+
+  return (
+    <details>
+      <summary className="bhfl-touch" style={summaryStyle}>
+        {t("field.equipment.usage")}
+      </summary>
+      <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+        <TextField
+          label={t("field.equipment.usageDate")}
+          type="date"
+          value={date}
+          onChange={setDate}
+        />
+        <TextField
+          label={t("field.equipment.usageHours")}
+          value={hours}
+          onChange={setHours}
+          decimal
+        />
+        <TextField
+          label={t("field.equipment.usageMeter")}
+          value={meter}
+          onChange={setMeter}
+          decimal
+        />
+        <TextField
+          label={t("field.equipment.usageOperator")}
+          value={operator}
+          onChange={setOperator}
+        />
+        <TextField label={t("field.equipment.usageNotes")} value={notes} onChange={setNotes} />
+
+        {empty ? (
+          <p role="alert" style={{ margin: 0, fontSize: 13, color: fieldColors.danger }}>
+            {t("field.equipment.usageNeedValue")}
+          </p>
+        ) : null}
+
+        <button
+          type="button"
+          className="bhfl-btn bhfl-btn-primary"
+          data-testid="field-equipment-usage-submit"
+          disabled={busy || empty}
+          onClick={() =>
+            onSubmit({
+              equipment: equipmentId,
+              date,
+              hours: hours.trim() === "" ? null : hours.trim(),
+              meter_reading: meter.trim() === "" ? null : meter.trim(),
+              operator_label: operator.trim(),
+              project: projectId,
+              notes: notes.trim(),
+            })
+          }
+        >
+          {t("field.equipment.usageSubmit")}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+interface DowntimeFormProps {
+  equipmentId: string;
+  allowed: boolean;
+  busy: boolean;
+  onSubmit: (body: EquipmentDowntimeCreateBody) => void;
+}
+
+/**
+ * Формаи сабти шикаст.
+ *
+ * `started_at` ҚАСДАН фиристода намешавад: соати телефон танзимшаванда аст ва
+ * лаҳзаи оғози шикаст ба ҳисоби бекористии техника меравад. Бе он сервер
+ * лаҳзаи расидани дархостро мегирад.
+ */
+function DowntimeForm({ equipmentId, allowed, busy, onSubmit }: DowntimeFormProps) {
+  const { t, locale } = useLocale();
+  const [reason, setReason] = useState("");
+  const [severity, setSeverity] = useState<EquipmentDowntimeSeverity>("medium");
+
+  if (!allowed) {
+    return (
+      <p style={{ margin: 0, fontSize: 13, color: fieldColors.textMuted }}>
+        {t("field.equipment.noDowntimePermission")}:{" "}
+        <code style={{ userSelect: "all" }}>{EQUIPMENT_DOWNTIME_PERMISSION}</code>
+      </p>
+    );
+  }
+
+  const empty = reason.trim() === "";
+
+  return (
+    <details>
+      <summary className="bhfl-touch" style={summaryStyle}>
+        {t("field.equipment.downtime")}
+      </summary>
+      <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+        <TextField
+          label={t("field.equipment.downtimeReason")}
+          value={reason}
+          onChange={setReason}
+        />
+        <label style={{ display: "grid", gap: 4 }}>
+          <span style={{ fontSize: 13 }}>{t("field.equipment.downtimeSeverity")}</span>
+          <select
+            className="bhfl-input"
+            value={severity}
+            onChange={(event) =>
+              setSeverity(event.target.value as EquipmentDowntimeSeverity)
+            }
+          >
+            {EQUIPMENT_DOWNTIME_SEVERITIES.map((code) => (
+              <option key={code} value={code}>
+                {translate(locale, `equipment.downtimeSeverity.${code}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {empty ? (
+          <p role="alert" style={{ margin: 0, fontSize: 13, color: fieldColors.danger }}>
+            {t("field.equipment.downtimeNeedReason")}
+          </p>
+        ) : null}
+
+        <button
+          type="button"
+          className="bhfl-btn"
+          data-testid="field-equipment-downtime-submit"
+          disabled={busy || empty}
+          onClick={() => onSubmit({ equipment: equipmentId, reason: reason.trim(), severity })}
+        >
+          {t("field.equipment.downtimeSubmit")}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+const summaryStyle = {
+  display: "flex",
+  alignItems: "center",
+  fontSize: 14,
+  fontWeight: 600,
+  cursor: "pointer",
+} as const;
+
+interface TextFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: "text" | "date";
+  decimal?: boolean;
+}
+
+function TextField({ label, value, onChange, type = "text", decimal = false }: TextFieldProps) {
+  return (
+    <label style={{ display: "grid", gap: 4 }}>
+      <span style={{ fontSize: 13 }}>{label}</span>
+      <input
+        className="bhfl-input"
+        type={type}
+        inputMode={decimal ? "decimal" : undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}

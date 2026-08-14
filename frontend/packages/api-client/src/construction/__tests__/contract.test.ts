@@ -130,7 +130,11 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers_inspection.py", "InspectionEvidenceSerializer", "InspectionEvidence", ["caption","captured_at","content_type","created_at","file","file_status","id","inspection","item_key","item_result","original_filename","row_version","size"]],
   ["serializers_inspection.py", "InspectionApprovalSerializer", "InspectionApproval", ["approver","comment","created_at","decided_at","decision","id","status_at_decision"]],
   ["serializers_inspection.py", "InspectionListSerializer", "InspectionListItem", ["approved_at","completed_at","conditions_due_at","created_at","id","inspection_type","inspector","location","project","reopened_count","result_summary","row_version","scheduled_at","started_at","status","template","template_version","title","updated_at"]],
-  ["serializers_inspection.py", "InspectionSerializer", "Inspection", ["allowed_transitions","approvals","approved_at","approved_by","completed_at","conditions_due_at","created_at","evidence","id","inspection_type","inspector","item_results","location","notes","project","reopened_count","result_summary","row_version","scheduled_at","started_at","status","template","template_snapshot","template_version","title","updated_at"]],
+  // Phase 15: `allowed_actions` илова шуд ва `allowed_transitions` МОНД.
+  // Ҳарду қасдан: майдони кӯҳна рӯйхати соддаи ҳолат аст ва мизоҷони мавҷуд
+  // ба он такя мекунанд; майдони нав `requires_reason`/`required_permission`
+  // медиҳад — бе он UI-и саҳроӣ маҷбур мешуд матритсаро худаш такрор кунад.
+  ["serializers_inspection.py", "InspectionSerializer", "Inspection", ["allowed_actions","allowed_transitions","approvals","approved_at","approved_by","completed_at","conditions_due_at","created_at","evidence","id","inspection_type","inspector","item_results","location","notes","project","reopened_count","result_summary","row_version","scheduled_at","started_at","status","template","template_snapshot","template_version","title","updated_at"]],
   ["serializers_inspection.py", "QualityCertificateSerializer", "QualityCertificate", ["certificate_type","created_at","expires_at","file","file_status","id","inspection","is_expired","issue_date","issuer","notes","number","original_filename","project","revoked_at","revoked_reason","row_version","status","updated_at"]],
   ["serializers_defect.py", "DefectSerializer", "ConstructionDefect", ["archived_at","assigned_to","assigned_to_name","category","created_at","description","detected_at","due_date","id","is_overdue","location","location_label","priority","project","reopened_count","resolution_note","resolved_at","resolved_by","responsible_party","responsible_party_kind","row_version","severity","short_code","source_inspection","source_task","status","title","updated_at","verified_at","verified_by"]],
   ["serializers_defect.py", "DefectListSerializer", "ConstructionDefectListItem", ["archived_at","assigned_to","assigned_to_name","category","detected_at","due_date","id","location","location_label","priority","project","project_name","reopened_count","row_version","severity","short_code","status","title"]],
@@ -570,7 +574,15 @@ describe("construction contract: ҷавобҳои ғайри-serializer", () => 
   it("`inspections/{id}/approve/` санҷиш ва қарорро якҷоя медиҳад", () => {
     const views = backendFile("views_inspection.py");
     expect(views).toContain('"inspection": self._payload(inspection),');
-    expect(views).toContain('"approval": InspectionApprovalSerializer(');
+    // Phase 15: қарор акнун аз `jsonable(...)` мегузарад.
+    //
+    // Сабаб рафтории аниқ дорад: `approve` бо `@idempotent` пӯшида шуд (навбати
+    // офлайни телефон онро такрор мефиристад), ва декоратор ҷавобро ба
+    // `JSONField` менависад. `json.dumps` объекти `UUID`-и хомро НАМЕПАЗИРАД —
+    // яъне бе ин печонидан такрори дархост дар лаҳзаи САБТ 500 медод, дар ҳоле
+    // ки худи амал муваффақ буд. Ҳамон дарси Phase 13.
+    expect(views).toContain('"approval": jsonable(');
+    expect(views).toContain("InspectionApprovalSerializer(");
     expect(interfaceKeys(ALL_TYPES, "InspectionApproveResponse").sort()).toEqual([
       "approval",
       "inspection",

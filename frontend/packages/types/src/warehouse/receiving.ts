@@ -74,6 +74,31 @@ export interface GoodsReceipt extends WarehouseRowVersionFields {
   posted_at: ISODateTime | null;
   movement: UUID | null;
   lines: GoodsReceiptLine[];
+  /** Аксҳои қабул (Phase 15) — танҳо хониш. */
+  attachments: GoodsReceiptAttachment[];
+}
+
+/**
+ * `GoodsReceiptAttachmentSerializer` — акси қабули мол.
+ *
+ * *** ЧАРО ҲАТТО ID-и ФАЙЛ ДАР ИН ҶО НЕСТ ***
+ * `/api/v1/files/{id}/download-url/`-и умумӣ танҳо `file.view`-ро талаб
+ * мекунад. Додани id-и файл боркаширо аз ПАҲЛУИ дарвозаи анбор мекушод — ва
+ * сабти audit «файл гирифта шуд» мебуд, на «акси қабули GRN фалон гирифта
+ * шуд». Мизоҷ файлро танҳо аз `…/attachments/{id}/download-url/` мегирад.
+ */
+export interface GoodsReceiptAttachment extends WarehouseRowVersionFields {
+  id: UUID;
+  receipt: UUID;
+  /** Сатри мушаххаси қабул, агар акс ба он баста бошад. */
+  line: UUID | null;
+  attachment_kind: string;
+  caption: string;
+  captured_at: ISODateTime | null;
+  file_name: string;
+  file_status: string;
+  content_type: string;
+  size: number;
 }
 
 /** `GoodsReceiptLineWriteSerializer`. */

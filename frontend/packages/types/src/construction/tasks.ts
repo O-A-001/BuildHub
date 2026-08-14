@@ -313,4 +313,17 @@ export type ConstructionTaskFilters = ConstructionListParams & {
   priority?: ConstructionTaskPriority;
   responsible_user?: UUID;
   include_archived?: boolean;
+  /**
+   * Филтрҳои саҳроӣ (Phase 15).
+   *
+   * `assigned_to_me` ва `overdue` дар СЕРВЕР ҳисоб мешаванд. Ҳисоби маҳаллии
+   * «мӯҳлат гузашт» шарти «кадом ҳолат хотимавист»-ро такрор мекард — яъне
+   * ҳамон матритсаи гузариш, ки frontend ҳеҷ гоҳ набояд донад.
+   */
+  assigned_to_me?: boolean;
+  overdue?: boolean;
+  /** Вазифаҳое, ки корбар дар бригадаи иҷрокунандаи онҳост. */
+  assigned_team_member?: boolean;
+  planned_end_date__gte?: ISODate;
+  planned_end_date__lte?: ISODate;
 };

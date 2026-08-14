@@ -29,8 +29,22 @@ export interface ConstructionHttp {
   getList<T>(path: string, params?: QueryParams): Promise<Paginated<T>>;
   /** `GET`-и як объект ё ҷавоби ғайрисаҳифабандӣ (detail, ҳисобот, рӯйхати хом). */
   get<T>(path: string, params?: QueryParams): Promise<T>;
-  /** `POST` — сохтан ё amali домен (`/move/`, `/approve/` ва ғ.). */
-  post<T>(path: string, body?: unknown): Promise<T>;
+  /**
+   * `POST` — сохтан ё amali домен (`/move/`, `/approve/` ва ғ.).
+   *
+   * *** ЧАРО ПАРАМЕТРИ СЕЮМ (Phase 15) ***
+   *
+   * Backend ҳамаи mutation-ҳои саҳроиро бо `@idempotent(..., required=False)`
+   * пӯшонд — маҳз барои навбати офлайни телефон: дар объект шабака ноустувор
+   * аст ва мизоҷ ҳамон дархостро дубора мефиристад.
+   *
+   * Бе ин параметр калид ҳеҷ гоҳ ба `fetch` намерасид ва тамоми ҳимоя
+   * хомӯшона беэътибор мемонд: сервер омода, мизоҷ калид дорад, вале он дар
+   * байни роҳ гум мешуд. Ҳамон қарордоди `DocumentsHttp`/`IntegrationsHttp`.
+   *
+   * Ихтиёрӣ аст — ҳамаи даъватҳои мавҷуд бе тағйир кор мекунанд.
+   */
+  post<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T>;
   /** `PATCH` — навсозии қисман. `PUT` дар backend қасдан вуҷуд надорад. */
   patch<T>(path: string, body: unknown): Promise<T>;
   /**

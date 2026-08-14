@@ -153,6 +153,29 @@ export interface EquipmentDowntime extends EquipmentRowVersionFields {
   maintenance: UUID | null;
   /** Танҳо хониш. */
   status: EquipmentDowntimeStatus;
+  /** Аксҳои шикаст (Phase 15) — танҳо хониш. */
+  attachments: EquipmentDowntimeAttachment[];
+}
+
+/**
+ * `EquipmentDowntimeAttachmentSerializer` — акси шикаст.
+ *
+ * *** ЧАРО ID-и ФАЙЛ ДАР ИН ҶО НЕСТ ***
+ * `/api/v1/files/{id}/download-url/`-и умумӣ танҳо `file.view`-ро талаб
+ * мекунад. Додани id-и файл боркаширо аз ПАҲЛУИ дарвозаи таҷҳизот мекушод —
+ * ва сабти audit «файл гирифта шуд» мебуд, на «акси шикаст гирифта шуд».
+ * Мизоҷ файлро танҳо аз `…/attachments/{id}/download-url/` мегирад.
+ */
+export interface EquipmentDowntimeAttachment extends EquipmentRowVersionFields {
+  id: UUID;
+  downtime: UUID;
+  photo_kind: string;
+  caption: string;
+  captured_at: ISODateTime | null;
+  file_name: string;
+  file_status: string;
+  content_type: string;
+  size: number;
 }
 
 export interface EquipmentDowntimeCreateBody {

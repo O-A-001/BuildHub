@@ -51,7 +51,12 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers_stock.py", "StockCountLineSerializer", "StockCountLine", ["batch","counted_quantity","id","location","material","row_version","serial","snapshot_quantity","variance"]],
   ["serializers_stock.py", "StockCountSerializer", "StockCount", ["created_at","id","lines","number","row_version","snapshot_taken_at","status","updated_at","warehouse"]],
   ["serializers_receiving.py", "GoodsReceiptLineSerializer", "GoodsReceiptLine", ["batch","expiry_date","id","location","note","order_line","material","quantity_accepted","quantity_damaged","quantity_received","quantity_rejected","row_version"].sort()],
-  ["serializers_receiving.py", "GoodsReceiptSerializer", "GoodsReceipt", ["created_at","delivery","id","lines","movement","number","order","posted_at","received_at","row_version","status","supplier","updated_at","warehouse"]],
+  // Phase 15: `attachments` — акси қабули мол аз телефони саҳро.
+  ["serializers_receiving.py", "GoodsReceiptSerializer", "GoodsReceipt", ["attachments","created_at","delivery","id","lines","movement","number","order","posted_at","received_at","row_version","status","supplier","updated_at","warehouse"]],
+  // Id-и ФАЙЛ ҚАСДАН нест — ниг. эзоҳи ҳамон қоида дар домени таҷҳизот:
+  // `/api/v1/files/{id}/download-url/` танҳо `file.view` мехоҳад ва дарвозаи
+  // анборро аз паҳлу мекушод.
+  ["serializers_receiving.py", "GoodsReceiptAttachmentSerializer", "GoodsReceiptAttachment", ["attachment_kind","caption","captured_at","content_type","created_at","file_name","file_status","id","line","receipt","row_version","size","updated_at"]],
   ["serializers_receiving.py", "ReceivingInspectionLineSerializer", "ReceivingInspectionLine", ["id","quantity_failed","quantity_passed","quarantine","reason","receipt_line","row_version"]],
   ["serializers_receiving.py", "ReceivingInspectionSerializer", "ReceivingInspection", ["created_at","id","inspector","lines","notes","receipt","row_version","status","updated_at"]],
   ["serializers_receiving.py", "SupplierReturnLineSerializer", "SupplierReturnLine", ["id","quantity","receipt_line","row_version"]],
