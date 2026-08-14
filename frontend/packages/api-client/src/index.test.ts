@@ -106,6 +106,12 @@ describe("ApiClient domain registry", () => {
     // `undefined.registry.list()` мехонд — яъне феҳристи федератсияшуда дар
     // қадами аввал мешикаст ва ҳеҷ гейти дигар инро намедид.
     "documents",
+    // Phase 14 — МАРКАЗИ ОГОҲИНОМА (`/api/v1/notifications/**`). Набудани ин
+    // калид маънои онро дорад, ки constructor wiring-и `createNotificationsApi`
+    // -ро гум кардааст ва зангӯлаи `(protected)/layout.tsx` хомӯшона
+    // `undefined.unreadCount()` мехонд — яъне ҳар саҳифаи барнома дар қадами
+    // аввал мешикаст, зеро зангӯла дар қабати УМУМИСТ.
+    "notifications",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар

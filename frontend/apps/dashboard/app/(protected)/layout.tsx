@@ -38,6 +38,9 @@ import { CRM_HOME_HREF, hasAnyCrmPermission } from "../features/crm/navigation";
 import { SAAS_SETTINGS_HOME, hasAnySaasPermission } from "../features/saas/navigation";
 import { INTEGRATIONS_HOME, showIntegrationsNav } from "../features/integrations/navigation";
 import { DOCUMENTS_HOME, showDocumentsNav } from "../features/documents/navigation";
+import { showNotificationsBell } from "../features/notifications/navigation";
+import { NotificationBell } from "../features/notifications/views/bell";
+import { configureRealtime } from "../features/realtime";
 import { useEntitlements } from "../features/saas/shared/entitlements";
 // Луғати модули муштариён ҳанӯз дар `@buildhub/i18n` НЕСТ (дар ҳамин мавҷ
 // агенти дигар ба `packages/i18n/src/customerPortal/*` менависад ва ду
@@ -52,7 +55,7 @@ interface NavItem {
 }
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const { me, loading, companyId, logout, hasPermission } = useAuth();
+  const { me, loading, companyId, logout, hasPermission, accessToken, client } = useAuth();
   const { hasFeature } = useEntitlements();
   const { t, locale, setLocale } = useLocale();
   const router = useRouter();
@@ -62,6 +65,45 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     if (!me) router.replace("/login");
     else if (!companyId) router.replace("/select-company");
   }, [me, loading, companyId, router]);
+
+  // *** ЧАРО КАНАЛИ ЗИНДА МАҲЗ ИН ҶО ТАНЗИМ МЕШАВАД (Phase 14) ***
+  //
+  // `configureRealtime` ИДЕМПОТЕНТ НЕСТ: ҳар даъват пайвасти пешинаро ПУРРА
+  // мебандад (`connection?.shutdown()`), сарфи назар аз шумораи компонентҳои
+  // обунашуда. То ин мавҷ ду ҷои даъват буд — `crm/layout.tsx` ва
+  // `construction/analytics/page.tsx` — ва онҳо ба ҳам намерасиданд, зеро
+  // корбар кам вақт ҳарду бахшро якҷоя мекушод.
+  //
+  // Зангӯла ин ҳолатро тағйир медиҳад: он дар ҳар саҳифа ҳаст ва ба ҳамон
+  // канал обуна мешавад. Бо се ҷои даъват ҳар гузариш аз `/crm` ба саҳифаи
+  // дигар `configureRealtime(null)`-и қабати CRM-ро иҷро мекард ва socket-и
+  // зангӯларо МЕКУШТ; бозгашт онро аз нав месохт — яъне ticket-и нав, handshake-и
+  // нав ва гум шудани рӯйдодҳо дар мобайн.
+  //
+  // Ҳалли интихобшуда: ЯК ҷои танзим дар қабати УМУМӢ ва бардоштани ду ҷои
+  // дигар. Роҳи дигар — идемпотент кардани худи `configureRealtime` — рад шуд:
+  // он бояд конфигуратсияи навро бо кӯҳна муқоиса кунад, ва ҳар ду
+  // конфигуратсия функсияҳои НАВ доранд (`getTicket` дар ҳар render нав аст),
+  // яъне муқоиса ё ҳамеша «фарқ дорад» медод (ҳеҷ чиз ҳал намешуд), ё
+  // функсияҳоро нодида мегирифт (ва танзимоти воқеан навро гум мекард).
+  // Як ҷои танзим ин саволро тамоман нест мекунад.
+  //
+  // Handshake бо ticket-и якдафъаина меравад, на бо худи access JWT: query
+  // string ба access log-и nginx пурра меафтад ва токени дарозумр набояд ҳеҷ
+  // гоҳ ба он расад. Пайваст худ ба худ КУШОДА НАМЕШАВАД — то он даме, ки
+  // ҳадди аққал як компонент онро талаб кунад (ref-count дар сатҳи модул).
+  useEffect(() => {
+    configureRealtime({
+      getToken: () => accessToken(),
+      getTicket: async () => {
+        // Бе сессия дархост ҳам намеравад — realtime хомӯш мемонад.
+        if (accessToken() === null) return null;
+        const { ticket } = await client.createWsTicket();
+        return ticket;
+      },
+    });
+    return () => configureRealtime(null);
+  }, [accessToken, client]);
 
   if (loading || !me || !companyId) return <div className="center">{t("common.loading")}</div>;
 
@@ -202,6 +244,16 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
           ) : null
         )}
         <span style={{ marginLeft: "auto" }} />
+        {/*
+          *** ЗАНГӮЛА (Phase 14) ***
+          Гейт ТАНҲО иҷозат аст — ҳамон коде, ки худи сарҳад талаб мекунад.
+          Он на танҳо намоишро, балки ДАРХОСТРО низ мебандад: бе
+          `notification.view` компонент умуман mount намешавад ва ҳеҷ даъвати
+          `unreadCount()` намеравад. Ин муҳим аст, зеро қабати умумӣ дар ҲАР
+          саҳифа render мешавад ва як дархости 403-мегирифта дар он ҷо ба хатои
+          доимии ҳар кушодани барнома табдил меёфт.
+        */}
+        {showNotificationsBell(hasPermission, hasFeature) ? <NotificationBell /> : null}
         <div className="row" role="group" aria-label={t("nav.language")}>
           {LOCALES.map((code) => (
             <button

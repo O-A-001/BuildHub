@@ -68,6 +68,13 @@ import { integrationsMessages } from "./integrations";
 // маркази нав саҳифаи домениро иваз намекунад, балки ҳамаи 25 навъро
 // федератсия мекунад.
 import { documentsMessages } from "./documents";
+// Луғати МАРКАЗИ ОГОҲИНОМА (Phase 14) — `notifications.*`. Он ду қарордоди
+// backend-ро мебандад: `channels.py::name_key`
+// (`notifications.channel.<code>.name`) ва блоки хатоҳои Phase 14-и
+// `errors.py`. Ҳеҷ калиди `customerPortal.notifications.*` ин ҷо такрор
+// намешавад — портал ба муштарии БЕРУНӢ гап мезанад, ин домен ба корманди
+// ДОХИЛӢ, ва як матн барои ду шунаванда ҳеҷ гоҳ дуруст намешуд.
+import { notificationsMessages } from "./notifications";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -105,6 +112,15 @@ export {
   documentsErrorMessage,
   documentsMessages,
 } from "./documents";
+// Ёварони МАРКАЗИ ОГОҲИНОМА — ҳамон сабаб: `apps/dashboard` ва
+// `apps/customer-portal` наметавонанд `@buildhub/i18n/notifications`-ро ворид
+// кунанд.
+export {
+  notificationChannelHint,
+  notificationChannelName,
+  notificationsErrorMessage,
+  notificationsMessages,
+} from "./notifications";
 
 type Dict = Record<string, string>;
 
@@ -1561,6 +1577,11 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   // Phase 13 — ОХИРИН: маркази ҳуҷҷат сояи ҳамаи доменҳои болост ва
   // калидҳои он ҳеҷ гоҳ калиди домени мавҷударо намепӯшонанд.
   ["documents", documentsMessages],
+  // Phase 14 — ОХИРИН: маркази огоҳинома префикси `notifications.`-и худро
+  // дорад ва бо ҳеҷ домени боло бархӯрд намекунад (портал `customerPortal.`
+  // дорад). Тартиб ҳамоно муҳим аст: `mergeDomains` луғати охиринро болои
+  // қаблӣ мегузорад ва домени нав ҳеҷ гоҳ калиди домени кӯҳнаро напӯшонад.
+  ["notifications", notificationsMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

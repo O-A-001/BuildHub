@@ -13,6 +13,36 @@
 // `PortalMeUpdateSerializer.validate` дархости бе ягон майдонро рад мекунад.
 // Аз ин рӯ танҳо майдонҳои ТАҒЙИРЁФТА фиристода мешаванд ва тугма то аввалин
 // тағйир хомӯш аст — ҳеҷ 400-и «сунъӣ» ба харидор намерасад.
+//
+// =============================================================================
+// *** PHASE 14: ЧЕКБОКСИ ВАЪДАДИҲАНДАИ EMAIL/SMS БАРДОШТА ШУД ***
+// =============================================================================
+//
+// То ин мавҷ ин форма се чекбокси ФАЪОЛ дошт — «Дар барнома», «Почта» ва
+// «SMS». Backend ҳар серо содиқона нигоҳ медошт
+// (`CustomerPreference.channel_email`/`channel_sms`), вале канали ВОҚЕИИ
+// таҳвил вуҷуд надошт: `apps/portal/notifications.py` танҳо огоҳиномаи in-app
+// месозад ва ҳеҷ ҷои код мактуб ё SMS-и муштариро намефиристад. Харидор
+// қуттиро мезад, тугмаи «Нигоҳ доштан»-ро пахш мекард, «Танзимот нигоҳ дошта
+// шуд»-ро мегирифт — ва ҳеҷ гоҳ ҳеҷ паём намегирифт. Ин на камбудии UX, балки
+// ваъдаи дурӯғ буд.
+//
+// Ҳоло ҳарду қуттӣ ҒАЙРИФАЪОЛанд ва зери ҳар яке САБАБИ матнӣ меистад. Онҳо
+// ҳамчунин ХОМӮШ нишон дода мешаванд, гарчанде дар база метавонанд `true`
+// бошанд: қуттӣ ба саволи «оё ман паём мегирам?» ҷавоб медиҳад, на ба саволи
+// «дар ҷадвал чӣ навишта шудааст». Ҷавоби рост «не» аст.
+//
+// *** ҚАРЗИ ОШКОР ***
+// Портал сарҳади реестри канал НАДОРАД. `apps/notifications/channels.py`
+// реестри пурраро дорад (`is_available`/`is_demo`), вале он на дар
+// `apps/portal/urls.py` ва на дар `apps/notifications/urls.py` ба ягон роҳ
+// васл нашудааст. Дар кабинети КОРМАНД ҳамон ҳолат бо ҳамон қоида пӯшонида
+// мешавад (`features/notifications/views/settings-view.tsx`), вале он ҷо мизоҷ
+// ҳадди аққал даъват карда метавонад ва 404-ро ҳамчун «номаълум» мехонад. Ин
+// ҷо ҳатто даъвати чунин ҳам нест — бинобар ин ҳолат СОБИТ аст.
+//
+// Рӯзи васл шудани сарҳад ин ҷо як `useEffect` бо `channels()` илова мешавад ва
+// `CHANNEL_STATE`-и поён аз ҷавоби сервер сохта мешавад; матнҳо аллакай тайёранд.
 
 import React, { useEffect, useState } from "react";
 import { LOCALES, type Locale } from "@buildhub/i18n";
@@ -25,9 +55,20 @@ import { numberOrNone, textOrNone } from "./portalValue";
 interface FormState {
   language: PortalLanguage;
   channelInApp: boolean;
-  channelEmail: boolean;
-  channelSms: boolean;
 }
+
+/**
+ * Каналҳое, ки портал НИШОН медиҳад, вале ТАҒЙИР дода наметавонад.
+ *
+ * Рӯйхат ошкор аст, на ҳисобшуда: то он даме, ки сарҳади реестри канал вуҷуд
+ * надорад, ҳар «ҳисоб» дар мизоҷ тахмин мебуд. Ҳар банд калиди тарҷумаи
+ * НОМ-и худро аз ҳамон луғате мегирад, ки кабинети корманд истифода мебарад
+ * (`notifications.channel.*`) — як ном барои як канал дар тамоми маҳсул.
+ */
+const LOCKED_CHANNELS = [
+  { code: "email", inputId: "profile-channel-email" },
+  { code: "sms", inputId: "profile-channel-sms" },
+] as const;
 
 export function ProfileSettings({
   titleKey,
@@ -51,8 +92,6 @@ export function ProfileSettings({
     setForm({
       language: me.preferred_language,
       channelInApp: me.notifications.channel_in_app,
-      channelEmail: me.notifications.channel_email,
-      channelSms: me.notifications.channel_sms,
     });
   }, [me]);
 
@@ -69,10 +108,9 @@ export function ProfileSettings({
   if (form.channelInApp !== me.notifications.channel_in_app) {
     changes.channel_in_app = form.channelInApp;
   }
-  if (form.channelEmail !== me.notifications.channel_email) {
-    changes.channel_email = form.channelEmail;
-  }
-  if (form.channelSms !== me.notifications.channel_sms) changes.channel_sms = form.channelSms;
+  // `channel_email` ва `channel_sms` ФИРИСТОДА НАМЕШАВАНД: форма онҳоро тағйир
+  // дода наметавонад ва фиристодани қимати бетағйир танҳо як навишти бемаънӣ
+  // дар журнали аудит мегузошт.
   const dirty = Object.keys(changes).length > 0;
 
   const update = (patch: Partial<FormState>): void => {
@@ -160,25 +198,34 @@ export function ProfileSettings({
             {t("customerPortal.profile.notifications.inApp")}
           </label>
 
-          <label className="check" htmlFor="profile-channel-email">
-            <input
-              id="profile-channel-email"
-              type="checkbox"
-              checked={form.channelEmail}
-              onChange={(event) => update({ channelEmail: event.target.checked })}
-            />
-            {t("customerPortal.profile.notifications.email")}
-          </label>
-
-          <label className="check" htmlFor="profile-channel-sms">
-            <input
-              id="profile-channel-sms"
-              type="checkbox"
-              checked={form.channelSms}
-              onChange={(event) => update({ channelSms: event.target.checked })}
-            />
-            {t("customerPortal.profile.notifications.sms")}
-          </label>
+          {/*
+            Каналҳои ҲАНӮЗ ВАСЛНАШУДА. Қуттӣ ғайрифаъол ва ХОМӮШ аст, ва зери
+            он сабаби матнӣ меистад (§28: ранги хокистарӣ ба корбар ҳеҷ чиз
+            намегӯяд). Матн аз ҳамон луғате меояд, ки кабинети корманд
+            истифода мебарад — як ҳақиқат барои ҳарду тараф.
+          */}
+          {LOCKED_CHANNELS.map((channel) => (
+            <div key={channel.code} className="stack" data-channel={channel.code}>
+              <label className="check" htmlFor={channel.inputId}>
+                <input
+                  id={channel.inputId}
+                  type="checkbox"
+                  disabled
+                  checked={false}
+                  readOnly
+                  aria-describedby={`${channel.inputId}-reason`}
+                />
+                {t(`notifications.channel.${channel.code}.name`)}
+              </label>
+              <p
+                id={`${channel.inputId}-reason`}
+                className="muted"
+                data-testid={`portal-channel-reason-${channel.code}`}
+              >
+                {`${t("notifications.channels.demo")} — ${t("notifications.channels.unknownHint")}`}
+              </p>
+            </div>
+          ))}
         </fieldset>
 
         {errorKey !== null ? (

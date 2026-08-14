@@ -17,7 +17,15 @@ import type { ISODateTime, UUID } from "../index";
  * webhook маълумотро аз мо БЕРУН мебарад, калиди API бошад ба мизоҷ имкон
  * медиҳад, ки маълумотро ДАРУН аз мо гирад.
  */
-export const PROVIDER_KINDS = ["outbound_webhook", "inbound_api_key"] as const;
+// `outbound_message` (Phase 14) навъ аст, вале дар `PROVIDER_REGISTRY` сатр
+// НАДОРАД: адаптери воқеии SMS/почта вуҷуд надорад ва сатри «намоишӣ» пайванди
+// имконнопазирро месохт. Ҳолати ВОҚЕИИ канал дар `GET /notifications/channels/`
+// зиндагӣ мекунад — ниг. `apps/integrations/providers.py`.
+export const PROVIDER_KINDS = [
+  "outbound_webhook",
+  "inbound_api_key",
+  "outbound_message",
+] as const;
 
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 export type ProviderKindLike = ProviderKind | (string & {});

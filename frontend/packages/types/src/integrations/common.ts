@@ -91,6 +91,9 @@ export const WEBHOOK_EVENT_DOMAINS = [
   "reservations",
   // Phase 13 — рӯйдодҳои делегатсияи тасдиқ (`apps/documents/events.py`).
   "documents",
+  // Phase 14 — маркази иртибот (`apps/notifications/events.py`). Домен ДУ
+  // префикс дорад — `message.` ва `automation.` — ҳамон ҳолати `executive`.
+  "notifications",
 ] as const;
 
 export type WebhookEventDomain = (typeof WEBHOOK_EVENT_DOMAINS)[number];
@@ -271,6 +274,13 @@ export const WEBHOOK_EVENT_CODES = [
   "approval.delegated_decision",
   "approval.delegation_created",
   "approval.delegation_revoked",
+  // Phase 14 — маркази иртибот (`apps/notifications/events.py`). Ҳамон
+  // қоида: префикс мавзӯъро мегӯяд (`message.`, `automation.`), на номи
+  // аппро — «notifications.message.sent» такрори бемаънӣ мешуд.
+  "automation.triggered",
+  "message.bulk_completed",
+  "message.failed",
+  "message.sent",
 ] as const;
 
 export type WebhookEventCode = (typeof WEBHOOK_EVENT_CODES)[number];

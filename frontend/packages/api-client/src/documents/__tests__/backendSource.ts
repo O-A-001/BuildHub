@@ -139,11 +139,22 @@ export function inboxKindCodes(servicesInbox: string, servicesApprovals: string)
  * `# --- Phase 13: маркази ҳуҷҷат ва тасдиқ ---`-ро соҳибӣ мекунад, ва маҳз
  * ҳамон анкер марзи он аст. Бе анкер тест ҳамаи кодҳои лоиҳаро талаб мекард ва
  * ҳеҷ гоҳ сабз намешуд.
+ *
+ * *** ЧАРО ДУ МАРЗИ ПОЁНӢ, НА ЯК ***
+ * Марзи ягонаи `\n\n\n` танҳо то РӮЗИ фазаи оянда кор мекард: блоки нав пас аз
+ * ЯК сатри холӣ илова мешавад, на пас аз ду. Рӯзи пайдо шудани
+ * `# --- Phase 14: маркази иртибот ---` таҳлилгар кодҳои ҳарду фазаро якҷоя
+ * дод ва тести Phase 13 бе ҳеҷ тағйири худаш СУРХ шуд. Ин камбудии ВОҚЕӢ буд:
+ * ҳар блок бояд то анкери БАЪДӢ хонда шавад, кадоме, ки пештар ояд.
  */
 export function errorCodesAfter(source: string, anchor: string): string[] {
   const start = source.indexOf(anchor);
   if (start === -1) throw new Error(`Анкери «${anchor}» дар манбаи Python ёфт нашуд.`);
-  const end = source.indexOf("\n\n\n", start);
+  const afterAnchor = start + anchor.length;
+  const bounds = [source.indexOf("\n\n\n", start), source.indexOf("\n\n    # ---", afterAnchor)]
+    .filter((index) => index !== -1)
+    .sort((left, right) => left - right);
+  const end = bounds[0] ?? -1;
   const block = source.slice(start, end === -1 ? source.length : end);
   return Array.from(block.matchAll(/^\s{4}[A-Z][A-Z_0-9]*\s*=\s*"([a-z_]+)"/gm)).map(
     (match) => match[1] ?? ""

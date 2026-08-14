@@ -1,0 +1,264 @@
+// Parity-и луғати МАРКАЗИ ОГОҲИНОМА (Phase 14).
+//
+// Ҳамаи рӯйхатҳои зер ДАСТӢ навишта шудаанд (дарси Phase 4.5): агар онҳо аз
+// худи луғат сохта мешуданд, тест ҳамеша сабз мешуд ва калиди фаромӯшшударо
+// ҳеҷ гоҳ ошкор намекард. Сарчашмаи ҳар рӯйхат нишон дода шудааст.
+//
+// Рӯйхати каналҳо ва кодҳои хато ин ҷо ТАКРОР НАМЕШАВАНД: онҳо аллакай дар
+// `@buildhub/types` собити санҷидашуда доранд (`NOTIFICATION_CHANNEL_CODES`,
+// `NOTIFICATION_ERROR_CODES`), ва тести қарордоди
+// `packages/api-client/src/notifications/__tests__/contract.test.ts` ҳамон
+// собитҳоро бо худи Python муқоиса мекунад. Такрори сеюм дар ин ҷо як манбаи
+// ҳақиқати иловагӣ месохт.
+
+import { describe, expect, it } from "vitest";
+
+import {
+  NOTIFICATION_CHANNEL_CODES,
+  NOTIFICATION_ERROR_CODES,
+  notificationChannelLabelKey,
+} from "@buildhub/types";
+
+import { DOMAIN_DICTIONARIES, LOCALES, translate } from "../../index";
+import {
+  mergeNotificationsNamespaces,
+  notificationChannelHint,
+  notificationChannelName,
+  notificationsErrorMessage,
+  notificationsMessages,
+  notificationsNamespaces,
+} from "../index";
+import type { NotificationsNamespace } from "../types";
+
+/** Тартиби namespace-ҳо — тағйири он бояд ошкор бошад. */
+const NAMESPACE_NAMES = ["common", "errors", "channels", "list", "settings"];
+
+/**
+ * Кадом namespace кадом префиксро СОҲИБӢ мекунад.
+ *
+ * Ин ҷадвал сарҳади файлҳоро месозад: калиди нав ба ҷои «дилхоҳ» намеафтад ва
+ * ду агент дар як префикс бархӯрд намекунанд.
+ *
+ * ЭҲТИЁТ: `notifications.channel.` ва `notifications.channels.` ду префикси
+ * ҶУДОанд (нуқтаи охир онҳоро аз ҳам ҷудо мекунад) ва ҳарду ба ҳамон як
+ * namespace тааллуқ доранд — якум қарордоди BACKEND аст, дуюм матни худи UI.
+ */
+const NAMESPACE_PREFIXES: Record<string, string[]> = {
+  common: ["notifications.common.", "notifications.nav."],
+  errors: ["notifications.errors."],
+  channels: ["notifications.channel.", "notifications.channels."],
+  list: ["notifications.list."],
+  settings: ["notifications.settings.", "notifications.quietHours."],
+};
+
+/** Кодҳои умумии транспорт, ки саҳифаҳои модул ҳар рӯз мебинанд. */
+const SHARED_ERROR_CODES = [
+  "stale_version",
+  "expected_version_required",
+  "business_rule_violation",
+  "permission_denied",
+  "not_found",
+  "validation_error",
+  "rate_limited",
+  "unknown",
+];
+
+// =============================================================================
+// 1. Сохт
+// =============================================================================
+
+describe("луғати огоҳинома · сохт", () => {
+  it("тартиби namespace-ҳо тағйир наёфтааст", () => {
+    expect(notificationsNamespaces.map(([name]) => name)).toEqual(NAMESPACE_NAMES);
+  });
+
+  it("ҳар калид маҳз ба namespace-и соҳиби префикси худ тааллуқ дорад", () => {
+    const foreign: string[] = [];
+    for (const [name, namespace] of notificationsNamespaces) {
+      const prefixes = NAMESPACE_PREFIXES[name] ?? [];
+      for (const key of Object.keys((namespace as NotificationsNamespace).tg)) {
+        if (!prefixes.some((prefix) => key.startsWith(prefix))) foreign.push(`${name}: ${key}`);
+      }
+    }
+    expect(foreign).toEqual([]);
+  });
+
+  it("ҳар се забон АЙНАН ҳамон калидҳоро доранд", () => {
+    const tg = Object.keys(notificationsMessages.tg).sort();
+    expect(Object.keys(notificationsMessages.ru).sort()).toEqual(tg);
+    expect(Object.keys(notificationsMessages.en).sort()).toEqual(tg);
+  });
+
+  it("ҳеҷ матн холӣ нест ва ҳеҷ placeholder надорад", () => {
+    const bad: string[] = [];
+    for (const locale of LOCALES) {
+      for (const [key, value] of Object.entries(notificationsMessages[locale])) {
+        if (value.trim() === "") bad.push(`${locale}: ${key} (холӣ)`);
+        // Матнҳои таркибӣ аз ҶУЗЪҲО сохта мешаванд — шаблони `{name}` манъ аст.
+        if (/\{[a-zA-Z_]+\}/.test(value)) bad.push(`${locale}: ${key} (placeholder)`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("бархӯрди калид байни namespace-ҳо `Error` мепартояд", () => {
+    const first: NotificationsNamespace = {
+      tg: { "notifications.common.dup": "як" },
+      ru: { "notifications.common.dup": "один" },
+      en: { "notifications.common.dup": "one" },
+    };
+    const second: NotificationsNamespace = {
+      tg: { "notifications.common.dup": "ду" },
+      ru: { "notifications.common.dup": "два" },
+      en: { "notifications.common.dup": "two" },
+    };
+    expect(() =>
+      mergeNotificationsNamespaces(
+        [
+          ["first", first],
+          ["second", second],
+        ],
+        "tg"
+      )
+    ).toThrow(/notifications\.common\.dup/);
+  });
+
+  it("домен дар реестри умумӣ сабт шудааст ва аз `translate()` мегузарад", () => {
+    expect(DOMAIN_DICTIONARIES.map(([name]) => name)).toContain("notifications");
+    const unreachable: string[] = [];
+    for (const locale of LOCALES) {
+      for (const [key, value] of Object.entries(notificationsMessages[locale])) {
+        if (translate(locale, key) !== value) unreachable.push(`${locale}: ${key}`);
+      }
+    }
+    expect(unreachable).toEqual([]);
+  });
+
+  it("ҳеҷ калиди ин домен калиди домени дигарро такрор намекунад", () => {
+    // `customerPortal.notifications.*` ва `notifications.*` ду луғати ҶУДОанд.
+    // Агар калиди ҳамном пайдо мешуд, як домен матни домени дигарро хомӯшона
+    // мепӯшонд — `mergeDomains` охирин луғатро болои қаблӣ мегузорад.
+    const foreign = Object.keys(notificationsMessages.tg).filter(
+      (key) => !key.startsWith("notifications.")
+    );
+    expect(foreign).toEqual([]);
+  });
+});
+
+// =============================================================================
+// 2. Реестри каналҳо — қарордоди `name_key`
+// =============================================================================
+
+describe("луғати огоҳинома · каналҳо", () => {
+  it("ҳар канали реестр дар ҳар се забон НОМ дорад", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of NOTIFICATION_CHANNEL_CODES) {
+        // Fallback ХУДИ кодро бармегардонад — маҳз он ҳолатро мегирем.
+        if (notificationChannelName(locale, code) === code) missing.push(`${locale}: ${code}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("калиди луғат АЙНАН ҳамон `name_key`-и backend аст", () => {
+    // Агар шакли калид фарқ кунад, `name_key`-и ҷавоби сервер ба ҳеҷ тарҷума
+    // намерасад ва корбар коди хомро мебинад (§127).
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of NOTIFICATION_CHANNEL_CODES) {
+        const key = notificationChannelLabelKey(code);
+        if (notificationsMessages[locale][key] === undefined) missing.push(`${locale}: ${key}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("номи ҳар канал дар доираи як забон ЯГОНА аст", () => {
+    for (const locale of LOCALES) {
+      const names = NOTIFICATION_CHANNEL_CODES.map((code) => notificationChannelName(locale, code));
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
+  it("ҳар канал тавсифи кӯтоҳ дорад ва коди ношинос сатри холӣ медиҳад", () => {
+    for (const locale of LOCALES) {
+      for (const code of NOTIFICATION_CHANNEL_CODES) {
+        expect(notificationChannelHint(locale, code)).not.toBe("");
+      }
+      expect(notificationChannelHint(locale, "telegram")).toBe("");
+    }
+  });
+
+  it("СЕ сабаби хомӯшии канал матни ҶУДО доранд", () => {
+    // Ин ҳастаи мавҷ аст: `demo` (провайдер васл нашуд), `unavailable` (сервер
+    // ошкоро гуфт «кор намекунад») ва `unknown` (реестр умуман дастрас нест) се
+    // ҳолати гуногунанд ва маъмур бояд бидонад, кадомашро ислоҳ кунад.
+    for (const locale of LOCALES) {
+      const demo = notificationsMessages[locale]["notifications.channels.demoHint"];
+      const unavailable = notificationsMessages[locale]["notifications.channels.unavailableHint"];
+      const unknown = notificationsMessages[locale]["notifications.channels.unknownHint"];
+      expect(new Set([demo, unavailable, unknown]).size).toBe(3);
+    }
+  });
+});
+
+// =============================================================================
+// 3. Хатоҳо
+// =============================================================================
+
+describe("луғати огоҳинома · хатоҳо", () => {
+  it("ҳар нӯҳ коди домен матни ҶУДО дорад", () => {
+    for (const locale of LOCALES) {
+      const seen = new Map<string, string>();
+      for (const code of NOTIFICATION_ERROR_CODES) {
+        const message = notificationsErrorMessage(locale, code);
+        expect(message).not.toBe(notificationsMessages[locale]["notifications.errors.unknown"]);
+        expect(seen.get(message)).toBeUndefined();
+        seen.set(message, code);
+      }
+    }
+  });
+
+  it("кодҳои умумии транспорт низ матн доранд", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of SHARED_ERROR_CODES) {
+        if (notificationsMessages[locale][`notifications.errors.${code}`] === undefined) {
+          missing.push(`${locale}: ${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("коди ношинос ба паёми умумӣ меафтад, на ба худи код ва на ба сатри холӣ", () => {
+    for (const locale of LOCALES) {
+      const message = notificationsErrorMessage(locale, "hech_kadom_code");
+      expect(message).toBe(notificationsMessages[locale]["notifications.errors.unknown"]);
+      expect(message).not.toBe("");
+      expect(message).not.toBe("hech_kadom_code");
+    }
+  });
+
+  it("fallback-и ошкор бартарӣ дорад, вале ҳеҷ гоҳ коди хомро намегузорад", () => {
+    for (const locale of LOCALES) {
+      expect(notificationsErrorMessage(locale, "hech_chiz", "Матни худӣ")).toBe("Матни худӣ");
+      // Коди ШИНОХТА бошад ҳамеша матни ХУДРО мегирад, на fallback-ро.
+      expect(notificationsErrorMessage(locale, "message_quiet_hours", "Матни худӣ")).not.toBe(
+        "Матни худӣ"
+      );
+    }
+  });
+
+  it("«канал кор намекунад» ва «розигӣ нест» ду матни ҶУДО доранд", () => {
+    // Якум камбудии НАСБ аст (маъмур провайдер васл кунад), дуюм манъи
+    // ҲУҚУҚИСТ (гиранда розигӣ надодааст). Матни умумӣ корбарро маҷбур мекард,
+    // ки ҳарду роҳро бесамар кӯшад.
+    for (const locale of LOCALES) {
+      expect(notificationsErrorMessage(locale, "message_channel_unavailable")).not.toBe(
+        notificationsErrorMessage(locale, "message_consent_required")
+      );
+    }
+  });
+});

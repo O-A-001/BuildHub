@@ -35,10 +35,7 @@ import {
 } from "@buildhub/types";
 import { useLocale } from "../../../locale";
 import { useQueryState } from "../../../components/unit/useQueryState";
-import {
-  configureCrmRealtime,
-  useCrmRealtimeEvent,
-} from "../../../features/crm/shared/hooks";
+import { useCrmRealtimeEvent } from "../../../features/crm/shared/hooks";
 import {
   ConstructionErrorState,
   ConstructionField,
@@ -123,7 +120,7 @@ const PAGE_DEFAULTS = {
 };
 
 export default function ConstructionAnalyticsPage() {
-  const { client, hasPermission, accessToken } = useAuth();
+  const { client, hasPermission } = useAuth();
   const { locale, t } = useLocale();
   const dt = useDocsText();
   const errors = useConstructionError();
@@ -234,21 +231,16 @@ export default function ConstructionAnalyticsPage() {
   // Мизи таҳлил ягона экранест, ки роҳбар онро КУШОДА мемонад ва «ҳозир чӣ
   // шуд»-ро мебинад. Backend рӯйдодҳои сохтмонро тавассути канали ягонаи
   // огоҳинома (`wire analytics realtime celery`) пахш мекунад; бе обуна саҳифа
-  // ба суратгирии лаҳзаи кушодан табдил меёфт. Танзим маҳз дар ин ҷо (на дар
-  // қабати CRM) сурат мегирад, зеро модули сохтмон layout-и худро надорад ва
-  // socket танҳо он гоҳ кушода мешавад, ки ин саҳифа онро талаб кунад.
-  useEffect(() => {
-    configureCrmRealtime({
-      getToken: () => accessToken(),
-      getTicket: async () => {
-        if (accessToken() === null) return null;
-        const { ticket } = await client.createWsTicket();
-        return ticket;
-      },
-    });
-    return () => configureCrmRealtime(null);
-  }, [accessToken, client]);
-
+  // ба суратгирии лаҳзаи кушодан табдил меёфт.
+  //
+  // *** ЧАРО ИН ҶО ДИГАР `configureCrmRealtime` НЕСТ (Phase 14) ***
+  // Танзим ба `(protected)/layout.tsx` кӯчонида шуд. Даъват ИДЕМПОТЕНТ НЕСТ:
+  // он пайвасти пешинаро пурра мебандад (`shutdown()`). Аз Phase 14 зангӯлаи
+  // қабати умумӣ ба ҳамон канал обуна мешавад, ва танзими такрории ин саҳифа
+  // ҳангоми вуруд socket-и онро аз нав месохт, ҳангоми баромадан бошад онро
+  // мекушт. Саҳифа ҳамоно ҳамаи рӯйдодҳоро мегирад: обуна ба пайвасти ЯГОНАи
+  // сатҳи модул меравад ва танҳо ref-count-ро зиёд мекунад.
+  //
   // Префикси холӣ — ҲАМАИ рӯйдодҳо: бахши фаъол пас аз ҳар навсозии зинда аз нав
   // хонда мешавад, то рақамҳо ба ҳолати воқеӣ мувофиқ монанд.
   useCrmRealtimeEvent("", () => {

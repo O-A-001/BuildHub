@@ -107,15 +107,76 @@ describe("profile page", () => {
     const user = userEvent.setup();
     renderPortal(<ProfilePage />);
 
-    const sms = await screen.findByLabelText(t("customerPortal.profile.notifications.sms"));
-    await user.click(sms);
+    // Ягона канали ВОҚЕАН кории портал — in-app: `apps/portal/notifications.py`
+    // маҳз ҳаминро месозад ва харидор онро дар зангӯла мебинад.
+    const inApp = await screen.findByLabelText(t("customerPortal.profile.notifications.inApp"));
+    await user.click(inApp);
     await user.click(screen.getByRole("button", { name: t("customerPortal.profile.save") }));
 
     await waitFor(() => {
       const call = http.calls.find(
         (item) => item.method === "PATCH" && item.url.endsWith("/portal/me/")
       );
-      expect(call?.body).toEqual({ channel_sms: true });
+      expect(call?.body).toEqual({ channel_in_app: false });
+    });
+  });
+
+  // ===========================================================================
+  // Phase 14 — ваъдаи дурӯғи канал бартараф шуд
+  // ===========================================================================
+  //
+  // *** КАМБУДИИ ВОҚЕӢ ***
+  // Ин форма қуттиҳои ФАЪОЛи «Почта» ва «SMS» дошт. Backend қиматро содиқона
+  // нигоҳ медошт (`CustomerPreference.channel_email`/`channel_sms`), вале канали
+  // воқеии таҳвил вуҷуд надошт: ҳеҷ ҷои код ба муштарӣ мактуб ё SMS
+  // намефиристад. Харидор қуттиро мезад, «Танзимот нигоҳ дошта шуд»-ро мегирифт
+  // ва ҳеҷ гоҳ ҳеҷ паём намегирифт.
+
+  it("has NO active promising checkbox for email or SMS", async () => {
+    installFetch(statefulSession());
+    renderPortal(<ProfilePage />);
+
+    for (const code of ["email", "sms"]) {
+      const box = await screen.findByLabelText(t(`notifications.channel.${code}.name`));
+      expect(box).toBeDisabled();
+      // Ҳатто агар дар база `true` бошад — қуттӣ ХОМӮШ аст: он ба саволи «оё
+      // ман паём мегирам?» ҷавоб медиҳад, на «дар ҷадвал чӣ навишта шудааст».
+      expect(box).not.toBeChecked();
+    }
+
+    // Ягона қуттии кушода — канали воқеан кории in-app.
+    expect(screen.getByLabelText(t("customerPortal.profile.notifications.inApp"))).toBeEnabled();
+  });
+
+  it("says WHY the channel is off instead of leaving a grey box (§28)", async () => {
+    installFetch(statefulSession());
+    renderPortal(<ProfilePage />);
+
+    for (const code of ["email", "sms"]) {
+      const reason = await screen.findByTestId(`portal-channel-reason-${code}`);
+      expect(reason).toHaveTextContent(t("notifications.channels.demo"));
+      expect(reason).toHaveTextContent(t("notifications.channels.unknownHint"));
+    }
+  });
+
+  it("never sends channel_email or channel_sms — the form cannot change them", async () => {
+    http = installFetch(statefulSession());
+    const user = userEvent.setup();
+    renderPortal(<ProfilePage />);
+
+    const select = await screen.findByLabelText(t("customerPortal.profile.language"));
+    await user.selectOptions(select, "ru");
+    await user.click(screen.getByRole("button", { name: t("customerPortal.profile.save") }));
+
+    await waitFor(() => {
+      const call = http.calls.find(
+        (item) => item.method === "PATCH" && item.url.endsWith("/portal/me/")
+      );
+      expect(call).toBeDefined();
+      // Фиристодани қимати бетағйир танҳо як навишти бемаънӣ дар журнали аудит
+      // мегузошт ва ба сервер мегуфт, ки харидор чизе интихоб кардааст.
+      expect(call?.body).not.toHaveProperty("channel_email");
+      expect(call?.body).not.toHaveProperty("channel_sms");
     });
   });
 
@@ -158,8 +219,10 @@ describe("settings page", () => {
       await screen.findByRole("heading", { name: t("customerPortal.settings.title"), level: 1 })
     ).toBeInTheDocument();
     expect(screen.getByLabelText(t("customerPortal.profile.language"))).toBeInTheDocument();
+    // Номи канал акнун аз луғати ЯГОНАи `notifications.*` меояд — ҳамон ном,
+    // ки кабинети корманд истифода мебарад.
     expect(
-      screen.getByLabelText(t("customerPortal.profile.notifications.email"))
+      screen.getByLabelText(t("notifications.channel.email.name"))
     ).toBeInTheDocument();
   });
 });
