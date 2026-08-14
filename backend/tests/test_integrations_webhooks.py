@@ -412,6 +412,56 @@ def test_redirect_is_a_permanent_failure(client, transport, no_auto_retry):
 
 
 @pytest.mark.api
+def test_dns_failure_is_retried_not_dropped(client, transport, no_auto_retry, monkeypatch):
+    """Нокомии ҳалли ном ГУЗАРАНДА аст — таҳвил набояд партофта шавад.
+
+    Дар QA-и зиндаи Phase 12 маҳз ҳамин ҳолат рӯй дод: коргар ба DNS дастрасӣ
+    надошт ва ҳар таҳвил пас аз ЯК кӯшиш абадӣ «ноком» мешуд. Як қатъии
+    кӯтоҳи DNS рӯйдодҳои ҳамаи мизоҷонро мепартофт.
+    """
+
+    def _no_dns(*args, **kwargs):
+        raise err.WebhookUrlForbidden(details={"reason": "dns_failed"})
+
+    monkeypatch.setattr(tasks, "post_webhook", _no_dns)
+    endpoint = WebhookEndpoint.objects.get(pk=_create(client).data["id"])
+    delivery = services.enqueue_test_event(endpoint)
+
+    tasks.deliver_webhook(str(delivery.pk))
+    delivery.refresh_from_db()
+
+    assert delivery.status == WebhookDeliveryStatus.PENDING
+    assert delivery.attempt_count == 1
+    assert delivery.next_attempt_at is not None
+    assert delivery.error_message == "ssrf:dns_failed"
+    assert no_auto_retry != []
+    # То ҳолати НИҲОӢ endpoint солим мемонад — вагарна як қатъии DNS ӯро ба
+    # ҳадди 20-и хомӯшкунӣ наздик мекард, дар ҳоле ки худи endpoint бегуноҳ аст.
+    endpoint.refresh_from_db()
+    assert endpoint.consecutive_failures == 0
+
+
+@pytest.mark.api
+def test_policy_rejection_stays_permanent(client, transport, no_auto_retry, monkeypatch):
+    """Рад аз рӯи СИЁСАТ ҳақиқати устувори URL аст — такрор бемаъно."""
+
+    def _private(*args, **kwargs):
+        raise err.WebhookUrlForbidden(details={"reason": "private_ip"})
+
+    monkeypatch.setattr(tasks, "post_webhook", _private)
+    endpoint = WebhookEndpoint.objects.get(pk=_create(client).data["id"])
+    delivery = services.enqueue_test_event(endpoint)
+
+    tasks.deliver_webhook(str(delivery.pk))
+    delivery.refresh_from_db()
+
+    assert delivery.status == WebhookDeliveryStatus.FAILED
+    assert delivery.next_attempt_at is None
+    assert delivery.error_message == "ssrf:private_ip"
+    assert no_auto_retry == []
+
+
+@pytest.mark.api
 @pytest.mark.parametrize("code", [408, 429])
 def test_transient_client_errors_are_retried(client, transport, no_auto_retry, code):
     transport.default = WebhookResponse(status_code=code, snippet="", duration_ms=1)

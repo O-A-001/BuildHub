@@ -101,6 +101,14 @@ DEFAULT_RETENTION_DAYS: Final = 30
 #: Кодҳои ``4xx``, ки ГУЗАРАНДАанд ва такрор мехоҳанд.
 RETRYABLE_CLIENT_CODES: Final[frozenset[int]] = frozenset({408, 429})
 
+#: Сабабҳои радди SSRF, ки ГУЗАРАНДАанд.
+#:
+#: Ҳамаи сабабҳои дигар (``private_ip``, ``loopback``, ``link_local``,
+#: ``scheme``, ``port``, ``userinfo``, ``redirect``, ``reserved``…) ҳақиқати
+#: УСТУВОРи худи URL мебошанд — такрор танҳо ҳамон ҷавобро мегирад. Ҳалли ном
+#: ягона қадамест, ки аз ҳолати ЛАҲЗАВИИ шабака вобаста аст.
+TRANSIENT_SSRF_REASONS: Final[frozenset[str]] = frozenset({"dns_failed"})
+
 #: Ҳадди ``Retry-After``-и мизоҷ (сония). Сервери носоз метавонад
 #: ``Retry-After: 86400`` диҳад ва таҳвилро як шабонарӯз дар навбат нигоҳ
 #: дорад — навбат ҷадвали МО-ст, на ӯ.
@@ -346,15 +354,41 @@ def deliver_webhook(delivery_id: str) -> dict[str, Any]:
         response = post_webhook(endpoint.url, body=body, headers=headers, secret=secret)
     except err.WebhookUrlForbidden as exc:
         # Суроға дар байни сабт ва таҳвил мамнӯъ шуд (DNS иваз шуд ё
-        # танзимот сахттар гардид). Такрор ҳеҷ гоҳ ёрӣ намедиҳад.
+        # танзимот сахттар гардид).
         reason = (exc.details or {}).get("reason", "forbidden")
         with transaction.atomic():
             fresh = _lock(delivery.pk)
-            if fresh is not None:
-                fresh.attempt_count = attempt
+            if fresh is None:
+                _record_failure(endpoint)
+                return {"delivery_id": str(delivery_id), "result": "failed", "reason": reason}
+            fresh.attempt_count = attempt
+            if reason in TRANSIENT_SSRF_REASONS:
+                # *** ЧАРО ``dns_failed`` ДОИМӢ НЕСТ ***
+                # Рад аз рӯи СИЁСАТ (IP-и хусусӣ, схема, порт, redirect)
+                # ҳақиқати устувор аст ва такрор ҳеҷ гоҳ ёрӣ намедиҳад.
+                # Нокомии ҲАЛЛИ ном тамоман чизи дигар аст: сервери DNS
+                # барнагашт, шабакаи коргар лаҳзае қатъ шуд, домен ҳанӯз
+                # паҳн нашудааст. Дар QA-и зинда маҳз ҳамин ҳолат рӯй дод ва
+                # ҳар таҳвил пас аз ЯК кӯшиш абадӣ «ноком» мешуд — яъне як
+                # қатъии кӯтоҳи DNS рӯйдодҳои ҳамаи мизоҷонро мепартофт.
+                _retry_or_exhaust(
+                    fresh,
+                    endpoint,
+                    response_status=None,
+                    snippet="",
+                    error=f"ssrf:{reason}",
+                    duration_ms=None,
+                    retry_after=None,
+                )
+                # ``_record_failure`` ин ҷо даъват НАМЕШАВАД: то ҳолати НИҲОӢ
+                # endpoint солим ҳисоб мешавад (ҳамон қоидаи такрори ``5xx``),
+                # ва ҳангоми хастан худи ``_retry_or_exhaust`` онро мезанад.
+                result = fresh.status
+            else:
                 _finish(fresh, status=WebhookDeliveryStatus.FAILED, error=f"ssrf:{reason}")
-            _record_failure(endpoint)
-        return {"delivery_id": str(delivery_id), "result": "failed", "reason": f"ssrf:{reason}"}
+                _record_failure(endpoint)
+                result = "failed"
+        return {"delivery_id": str(delivery_id), "result": result, "reason": f"ssrf:{reason}"}
 
     with transaction.atomic():
         fresh = (
