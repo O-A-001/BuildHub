@@ -546,6 +546,9 @@ export const eventDomains: IntegrationsNamespace = {
     "integrations.eventDomain.properties": "Объектҳо",
     "integrations.eventDomain.crm": "CRM",
     "integrations.eventDomain.reservations": "Бандкунӣ",
+    // Phase 13: домени каталог `documents`, вале кодҳо бо `approval.`
+    // оғоз мешаванд — ниг. эзоҳи `WEBHOOK_EVENT_CODES`.
+    "integrations.eventDomain.documents": "Ҳуҷҷат ва тасдиқ",
   },
   ru: {
     "integrations.eventDomain.construction": "Строительство",
@@ -559,6 +562,7 @@ export const eventDomains: IntegrationsNamespace = {
     "integrations.eventDomain.properties": "Объекты",
     "integrations.eventDomain.crm": "CRM",
     "integrations.eventDomain.reservations": "Бронирование",
+    "integrations.eventDomain.documents": "Документы и согласование",
   },
   en: {
     "integrations.eventDomain.construction": "Construction",
@@ -572,5 +576,6 @@ export const eventDomains: IntegrationsNamespace = {
     "integrations.eventDomain.properties": "Properties",
     "integrations.eventDomain.crm": "CRM",
     "integrations.eventDomain.reservations": "Reservations",
+    "integrations.eventDomain.documents": "Documents and approvals",
   },
 };

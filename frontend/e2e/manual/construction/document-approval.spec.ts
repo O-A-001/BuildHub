@@ -3,6 +3,22 @@
 // Ревизия presigned PUT дорад — файл ВОҚЕАН ба storage бор мешавад (ниг.
 // `ConstructionApi.attachRevision`), вагарна `complete/` бо «файл ёфт нашуд»
 // меафтод. Ба гардиш баровардан танҳо баъди тасдиқ иҷозат дода мешавад.
+//
+// *** ЧАРО ИН SPEC ДАР PHASE 13 ИСЛОҲ ШУД ***
+// То ин мавҷ занҷир ба холигоҳи ХУД-ТАСДИҚ такя мекард: он корбари ҶОРИРО ба
+// рӯйхати тасдиқкунандагон мемонд (`submitDocumentReview(doc, [currentUserId])`)
+// ва баъд бо ҲАМОН сессия `approveDocument()` мезад. Ҳуҷҷати сохтмон акнун аз
+// дарвозаи ЯГОНАИ лоиҳа мегузарад — `services_document._decide` →
+// `apps.common.approvals.ensure_decision_guards` →
+// `procurement.services_approvals.ensure_decision_guards` — ва он худ-тасдиқро
+// бо `422 business_rule_violation` (`details.reason = "self_approval_forbidden"`)
+// манъ мекунад.
+//
+// Ҳоло spec корбари ДУЮМи ваколатдорро мегирад (`APPROVER_USER`, нақши `owner`
+// бо `construction.approve`) — ҳамон намунаи `approveDailyReportAsApprover` ва
+// `verifyDefectAsApprover`, ки барои ҳамон қоидаи «ҷудоии вазифа» сохта шудаанд.
+// Ин на «ислоҳи тест» аст: занҷири нав маҳз ҳамон чизеро месанҷад, ки маҳсулот
+// талаб мекунад — имзо аз ҷониби корбари ДИГАР.
 
 import {
   CONSTRUCTION_ROUTES,
@@ -18,9 +34,9 @@ test.describe("construction document approval", () => {
     authedPage,
   }) => {
     const projectId = await constructionApi.projectId();
-    // Тасдиқкунанда бояд ҲАМОН корбаре бошад, ки баъдтар `approve/`-ро иҷро
-    // мекунад (корбари ҷорӣ) — вагарна «шумо дар рӯйхати тасдиқкунандагон нестед».
-    const userId = await constructionApi.currentUserId();
+    // Тасдиқкунанда корбари ДУЮМ аст: муаллифи ҳуҷҷат (корбари ҷорӣ)
+    // наметавонад ҳуҷҷати худро имзо кунад.
+    const approverId = await constructionApi.approverUserId();
 
     const document = await constructionApi.createDocument(projectId);
     expect(document.status).toBe("draft");
@@ -31,10 +47,11 @@ test.describe("construction document approval", () => {
 
     // Ба баррасӣ — рӯйхати тасдиқкунандагон ҲАТМист. Backend ҳолати
     // `under_review`-ро бармегардонад (ниг. `DocumentStatus`).
-    const inReview = await constructionApi.submitDocumentReview(withRevision, [userId]);
+    const inReview = await constructionApi.submitDocumentReview(withRevision, [approverId]);
     expect(inReview.status).toBe("under_review");
 
-    const approved = await constructionApi.approveDocument(inReview);
+    // Қарор аз сессияи ДУЮМ меравад — ниг. эзоҳи болои файл.
+    const approved = await constructionApi.approveDocumentAsApprover(inReview);
     expect(approved.status).toBe("approved");
 
     const issued = await constructionApi.issueDocument(approved);

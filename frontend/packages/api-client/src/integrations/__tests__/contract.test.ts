@@ -180,9 +180,10 @@ describe("Phase 12 · каталоги рӯйдодҳо", () => {
     expect(domains).toEqual([...EVENT_SOURCE_APPS]);
   });
 
-  it("136 код — маҳз онҳое, ки `apps/*/events.py` эълон мекунанд", () => {
+  // 136 + 3-и Phase 13 (`apps/documents/events.py`) = 139.
+  it("139 код — маҳз онҳое, ки `apps/*/events.py` эълон мекунанд", () => {
     const fromBackend = EVENT_SOURCE_APPS.flatMap((app) => eventCodesOf(app)).sort();
-    expect(fromBackend).toHaveLength(136);
+    expect(fromBackend).toHaveLength(139);
     expect([...WEBHOOK_EVENT_CODES].sort()).toEqual(fromBackend);
   });
 
@@ -513,10 +514,14 @@ describe("Phase 12 · роҳҳо", () => {
 
 describe("Phase 12 · кодҳои хато", () => {
   it("блоки Phase 12-и `ErrorCode` бо собити мизоҷ як хел аст", () => {
+    // Марзи ПОЁНӢ маҳз анкери блоки Phase 13 аст, на `# Default HTTP status`:
+    // `errors.py` блоки нави Phase 13-ро ба поён илова кард ва худи он ошкоро
+    // менависад, ки «блоки Phase 12 акнун ҳамин сатрро ҳамчун марзи ПОЁНИИ худ
+    // мегирад». Бе ин ислоҳ ҳар фазаи оянда ин тестро дубора мешикаст.
     const codes = pythonEnumValues(
       ERRORS,
       "# --- Phase 12: интегратсияҳо ва API ---",
-      "# Default HTTP status per code"
+      "# --- Phase 13: маркази ҳуҷҷат ва тасдиқ ---"
     );
     expect(codes).toEqual([...INTEGRATION_ERROR_CODES]);
   });

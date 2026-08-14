@@ -89,13 +89,15 @@ export const WEBHOOK_EVENT_DOMAINS = [
   "properties",
   "crm",
   "reservations",
+  // Phase 13 — рӯйдодҳои делегатсияи тасдиқ (`apps/documents/events.py`).
+  "documents",
 ] as const;
 
 export type WebhookEventDomain = (typeof WEBHOOK_EVENT_DOMAINS)[number];
 export type WebhookEventDomainLike = WebhookEventDomain | (string & {});
 
 /**
- * Ҳамаи 136 коди каталог, бо тартиби АЛИФБОӢ дар доираи ҳар домен.
+ * Ҳамаи 139 коди каталог, бо тартиби АЛИФБОӢ дар доираи ҳар домен.
  *
  * *** ИН РӮЙХАТ МАНБАИ РУНТАЙМ НЕСТ ***
  * Интихобкунандаи рӯйдод ҳамеша аз `GET /api/v1/integrations/events/` кор
@@ -259,6 +261,16 @@ export const WEBHOOK_EVENT_CODES = [
   "reservation.expired",
   "reservation.extended",
   "reservation.released",
+  // --- documents (3) — Phase 13 ---
+  //
+  // ИСТИСНО: домени каталог `documents` аст, вале ҳамаи кодҳо бо `approval.`
+  // оғоз мешаванд. Ин ҳамон ҳолати `project.health.changed`-и `executive` аст:
+  // префикс номи ОБЪЕКТ аст, на номи апп. Мавзӯи ҳар се рӯйдод худи
+  // тасдиқ/делегатсия мебошад ва муҳаррики тасдиқ дар `apps/procurement`
+  // зиндагӣ мекунад — номи `documents.approval.*` дурӯғ мегуфт.
+  "approval.delegated_decision",
+  "approval.delegation_created",
+  "approval.delegation_revoked",
 ] as const;
 
 export type WebhookEventCode = (typeof WEBHOOK_EVENT_CODES)[number];

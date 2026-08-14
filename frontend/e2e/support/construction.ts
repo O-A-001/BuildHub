@@ -564,6 +564,35 @@ export class ConstructionApi {
     return this.currentUserId();
   }
 
+  /**
+   * ID-и корбари ТАСДИҚКУНАНДА (`APPROVER_USER`) — корбари ДУЮМ.
+   *
+   * *** ЧАРО ИН ЛОЗИМ ШУД (Phase 13) ***
+   * Ҳуҷҷати сохтмон акнун аз дарвозаи ЯГОНАИ лоиҳа мегузарад:
+   * `services_document._decide` → `apps.common.approvals.ensure_decision_guards`
+   * → `procurement.services_approvals.ensure_decision_guards`. Он ХУД-ТАСДИҚро
+   * манъ мекунад ва `422 business_rule_violation` бо
+   * `details.reason = "self_approval_forbidden"` мепартояд.
+   *
+   * То ин мавҷ занҷири E2E маҳз ба ҳамон холигоҳ такя мекард: он худи корбари
+   * ҷориро ба рӯйхати тасдиқкунандагон мемонд ва баъд бо ҳамон сессия
+   * `approve/` мезад. Ҳоло ин ғайриимкон аст — ва ин ҲУСН аст, на камбудӣ.
+   *
+   * Ҳамон нақшаи `approveDailyReportAsApprover`/`verifyDefectAsApprover`:
+   * рӯйхати аъзоён аз рӯи почтаи `APPROVER_USER` ҷустуҷӯ мешавад.
+   */
+  async approverUserId(): Promise<string> {
+    const members = await this.members();
+    const row = members.find((member) => member.user.email === APPROVER_USER.identifier);
+    if (!row) {
+      throw new Error(
+        `Корбари ${APPROVER_USER.identifier} узви ширкати демо нест. ` +
+          "Занҷири тасдиқи ҳуҷҷат корбари ДУЮМро талаб мекунад (худ-тасдиқ манъ аст)."
+      );
+    }
+    return row.user.id;
+  }
+
   // --- сессияи ДУЮМ (тасдиқкунанда) ------------------------------------------
   //
   // Сессияи ҷудогонаи корбари `APPROVER_USER`. Кэш мешавад — як воридшавӣ барои
@@ -1302,8 +1331,22 @@ export class ConstructionApi {
     );
   }
 
-  approveDocument(doc: DocumentRow): Promise<DocumentRow> {
-    return this.post<DocumentRow>(
+  /**
+   * Ҳуҷҷатро аз номи корбари ДИГАР тасдиқ мекунад.
+   *
+   * *** ЧАРО СЕССИЯИ ДУЮМ ***
+   * `services_document._decide` дарвозаи ЯГОНАИ лоиҳаро даъват мекунад
+   * (`ensure_decision_guards`), ки худ-тасдиқро бо `422
+   * business_rule_violation` (`details.reason = "self_approval_forbidden"`)
+   * манъ мекунад. Муаллифи ҳуҷҷат корбари ҷорист, бинобар ин қарор БОЯД аз
+   * ҷониби `APPROVER_USER` равад — ҳамон намунаи
+   * `approveDailyReportAsApprover` ва `verifyDefectAsApprover`.
+   *
+   * Методи кӯҳнаи бе сессияи дуюм ҚАСДАН нест: он ҳамеша 422 медод ва танҳо
+   * ба нусхабардории хатои занҷир мебурд.
+   */
+  approveDocumentAsApprover(doc: DocumentRow): Promise<DocumentRow> {
+    return this.postAsApprover<DocumentRow>(
       `${CONSTRUCTION_API}/documents/${doc.id}/approve/`,
       this.withVersion({ comment: "e2e" }, doc.row_version)
     );

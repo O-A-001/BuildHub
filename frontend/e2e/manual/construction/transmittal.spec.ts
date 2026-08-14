@@ -10,16 +10,20 @@ test.describe("construction transmittal", () => {
     constructionApi,
   }) => {
     const projectId = await constructionApi.projectId();
-    // Ҳамон корбар ҳам тасдиқкунандаи ревизия ва ҳам гирандаи transmittal аст;
-    // тасдиқкунанда бояд корбари ҶОРӢ бошад, вагарна `approve/` «шумо
-    // тасдиқкунанда нестед» медиҳад.
+    // ДУ корбари ГУНОГУН:
+    //   * тасдиқкунандаи ревизия — `APPROVER_USER`, зеро худ-тасдиқ дар backend
+    //     манъ аст (`422 business_rule_violation`, `self_approval_forbidden`);
+    //   * гирандаи transmittal — корбари ҶОРӢ, зеро маҳз ӯ баъдтар
+    //     `acknowledge/`-ро аз сессияи худ иҷро мекунад.
+    // То Phase 13 ҳарду ЯК корбар буданд ва занҷир ба ҳамон холигоҳ такя мекард.
+    const approverId = await constructionApi.approverUserId();
     const userId = await constructionApi.currentUserId();
 
     // Ҳуҷҷати ба гардиш баровардашуда — пешшарти transmittal.
     const document = await constructionApi.createDocument(projectId);
     const { document: withRevision } = await constructionApi.attachRevision(document);
-    const inReview = await constructionApi.submitDocumentReview(withRevision, [userId]);
-    const approved = await constructionApi.approveDocument(inReview);
+    const inReview = await constructionApi.submitDocumentReview(withRevision, [approverId]);
+    const approved = await constructionApi.approveDocumentAsApprover(inReview);
     const issuedDoc = await constructionApi.issueDocument(approved);
     expect(issuedDoc.status).toBe("issued");
 
