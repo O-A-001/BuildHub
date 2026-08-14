@@ -302,9 +302,20 @@ def load_preference(*, company, recipient, notification_type: str) -> ChannelPre
     """Танзимоти корманд барои як навъи рӯйдод.
 
     Ду сатр хонда мешавад (як пурсиш): сатри навъи МУШАХХАС ва сатри
-    ``QUIET_HOURS_EVENT_TYPE``. Каналҳо аз сатри мушаххас меоянд (ё пешфарз);
-    соатҳои хомӯшӣ аз сатри мушаххас, агар он онҳоро дошта бошад, вагарна аз
-    сатри ``*`` — ниг. эзоҳи ``QUIET_HOURS_EVENT_TYPE``.
+    ``QUIET_HOURS_EVENT_TYPE``. Сатри мушаххас ҲАМЕША бартарӣ дорад; сатри
+    ``*`` пуркунандаи умумист — ҳам барои каналҳо, ҳам барои соатҳои хомӯшӣ.
+
+    *** ЧАРО САТРИ ``*`` ПАРЧАМИ КАНАЛРО НИЗ МЕДИҲАД ***
+
+    Дар аввал ин сатр танҳо соатҳои хомӯширо медод ва парчами канал ҳамеша ё
+    аз сатри мушаххас, ё аз пешфарз меомад. QA-и зинда нишон дод, ки ин
+    маҳз ҳамон нуқсеро бармегардонад, ки тамоми ин фаза барои куштани он
+    вуҷуд дорад: экрани танзимот `in_app_enabled`/`email_enabled`/
+    `sms_enabled`-ро маҳз ба сатри ``*`` менависад (он ҷои ЯГОНАи «танзимоти
+    умумии ман» аст), ва дарвоза онҳоро нодида мегирифт. Корбар почтаро
+    хомӯш мекард, сатр сабт мешуд, ва почта ҳамоно мерафт.
+
+    Тартиби ҳал: сатри мушаххас → сатри ``*`` → пешфарзи модел.
     """
     company_id = getattr(company, "pk", company)
     recipient_id = getattr(recipient, "pk", recipient)
@@ -322,17 +333,23 @@ def load_preference(*, company, recipient, notification_type: str) -> ChannelPre
     exact = rows.get(notification_type)
     wildcard = rows.get(QUIET_HOURS_EVENT_TYPE)
 
-    base = _from_row(exact) if exact is not None else default_preference()
-    if base.quiet_hours_start is not None or base.quiet_hours_end is not None:
-        return base
-    if wildcard is None:
-        return base
+    if exact is None and wildcard is None:
+        return default_preference()
+
+    fallback = _from_row(wildcard) if wildcard is not None else default_preference()
+    if exact is None:
+        return fallback
+
+    base = _from_row(exact)
+    # Соатҳои хомӯшии сатри мушаххас танҳо ҳамон вақт эътибор доранд, ки он
+    # воқеан тиреза эълон кунад — вагарна тирезаи умумӣ кор мекунад.
+    has_own_window = base.quiet_hours_start is not None or base.quiet_hours_end is not None
     return ChannelPreference(
         in_app=base.in_app,
         email=base.email,
         sms=base.sms,
-        quiet_hours_start=wildcard.quiet_hours_start,
-        quiet_hours_end=wildcard.quiet_hours_end,
+        quiet_hours_start=base.quiet_hours_start if has_own_window else fallback.quiet_hours_start,
+        quiet_hours_end=base.quiet_hours_end if has_own_window else fallback.quiet_hours_end,
     )
 
 

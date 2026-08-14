@@ -320,6 +320,39 @@ def test_wildcard_row_supplies_quiet_hours_for_every_event(make_company):
     assert is_allowed(decisions, Channel.IN_APP) is True
 
 
+def test_wildcard_row_also_supplies_the_channel_switches(make_company):
+    """Хомӯш кардани канал дар экрани танзимот бояд ВОҚЕАН кор кунад.
+
+    Экрани `/settings/notifications` ҷои ЯГОНАи «танзимоти умумии ман» аст ва
+    ҳар се парчами каналро маҳз ба сатри `*` менависад. Дар аввал дарвоза
+    парчами каналро танҳо аз сатри рӯйдоди МУШАХХАС мехонд — яъне корбар
+    почтаро хомӯш мекард, сатр сабт мешуд, ва почта ҳамоно мерафт.
+
+    Ин маҳз ҳамон нуқси «танзимоти мурда» буд, ки тамоми ин фаза барои
+    куштани он вуҷуд дорад — дар шакли нав. QA-и зинда онро ошкор кард.
+    """
+    company, owner, _membership = make_company()
+    _preference(company, owner, event_type="*", email_enabled=False)
+
+    decisions = resolve_channels(
+        company=company, recipient=owner, notification_type=EVENT
+    )
+    assert is_allowed(decisions, Channel.EMAIL) is False
+    assert is_allowed(decisions, Channel.IN_APP) is True
+
+
+def test_event_row_overrides_the_wildcard_channel_switch(make_company):
+    """Сатри рӯйдоди мушаххас аз сатри умумӣ бартарӣ дорад."""
+    company, owner, _membership = make_company()
+    _preference(company, owner, event_type="*", email_enabled=False)
+    _preference(company, owner, event_type=EVENT, email_enabled=True)
+
+    decisions = resolve_channels(
+        company=company, recipient=owner, notification_type=EVENT
+    )
+    assert is_allowed(decisions, Channel.EMAIL) is True
+
+
 # =============================================================================
 # 7. Ягонагии калиди дедупликатсия — ҳар ду имло
 # =============================================================================
