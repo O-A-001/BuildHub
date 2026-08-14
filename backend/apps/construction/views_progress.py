@@ -25,6 +25,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
@@ -36,6 +37,8 @@ from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_progress as services
 from . import services_rollup as rollup
+from .api_json import jsonable
+from .filters_field import ProgressMeasurementFieldFilter, ProgressUpdateFieldFilter
 from .models_progress import (
     ProgressEvidence,
     ProgressMeasurement,
@@ -68,6 +71,13 @@ if TYPE_CHECKING:
     _ViewBase = GenericViewProtocol
 else:
     _ViewBase = object
+
+#: Scope-и ЯГОНАи идемпотентии оилаи пешрафт (Phase 15).
+#:
+#: Эълон, ченкунӣ ва далел ЯК scope доранд: барои навбати офлайн онҳо як
+#: «бастаи кор»-и телефонанд ва ҳамон калид набояд дар ду роҳ ду навишти
+#: гуногун созад — ниг. ``views_task._MUTATE_SCOPE``.
+_MUTATE_SCOPE = "construction_progress_mutate"
 
 
 class _PermissionCheckMixin(_ViewBase):
@@ -121,7 +131,8 @@ class ProgressUpdateViewSet(
         "reverse": services.APPROVE_PERMISSION,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
-    filterset_fields = ["status", "project", "wbs_node", "method"]
+    # Ҳамон майдонҳои кӯҳна + ``reported_at__gte/lte`` ва ``reported_by``.
+    filterset_class = ProgressUpdateFieldFilter
     ordering_fields = ["reported_at", "created_at", "percent", "status"]
     ordering = ["-reported_at"]
 
@@ -145,13 +156,17 @@ class ProgressUpdateViewSet(
         return ProgressUpdateSerializer
 
     def _render(self, instance):
-        return ProgressUpdateSerializer(instance, context=self.get_serializer_context()).data
+        """``jsonable`` ҲАТМист: ``@idempotent`` ин баданро нигоҳ медорад."""
+        return jsonable(
+            ProgressUpdateSerializer(instance, context=self.get_serializer_context()).data
+        )
 
     @extend_schema(
         tags=["construction"],
         request=ProgressUpdateCreateSerializer,
         responses=ProgressUpdateSerializer,
     )
+    @idempotent(_MUTATE_SCOPE, required=False)
     def create(self, request, *args, **kwargs):
         write = ProgressUpdateCreateSerializer(
             data=request.data, context=self.get_serializer_context()
@@ -214,6 +229,7 @@ class ProgressUpdateViewSet(
         responses=ProgressUpdateSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def submit(self, request, pk=None):
         """Эълонро ба тасдиқ мефиристад."""
         return self._transition_response(
@@ -226,6 +242,7 @@ class ProgressUpdateViewSet(
         responses=ProgressUpdateSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def approve(self, request, pk=None):
         """Эълонро тасдиқ мекунад — аз ин лаҳза он ба ҷамъбаст меравад."""
         return self._transition_response(
@@ -238,6 +255,7 @@ class ProgressUpdateViewSet(
         responses=ProgressUpdateSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def reject(self, request, pk=None):
         """Эълонро рад мекунад — сабаб ҳатмист."""
         return self._transition_response(request, ProgressStatus.REJECTED, ProgressRejectSerializer)
@@ -291,7 +309,8 @@ class ProgressMeasurementViewSet(
         "reverse": services.APPROVE_PERMISSION,
     }
     http_method_names = ["get", "post", "head", "options"]
-    filterset_fields = ["status", "project", "wbs_node", "unit"]
+    # Ҳамон майдонҳои кӯҳна + ``measured_at__gte/lte`` ва ``measured_by``.
+    filterset_class = ProgressMeasurementFieldFilter
     ordering_fields = ["measured_at", "created_at", "increment", "status"]
     ordering = ["-measured_at"]
 
@@ -304,13 +323,21 @@ class ProgressMeasurementViewSet(
         return ProgressMeasurementSerializer
 
     def _render(self, instance):
-        return ProgressMeasurementSerializer(instance, context=self.get_serializer_context()).data
+        """``jsonable`` ҲАТМист: ``@idempotent`` ин баданро нигоҳ медорад."""
+        return jsonable(
+            ProgressMeasurementSerializer(instance, context=self.get_serializer_context()).data
+        )
 
     @extend_schema(
         tags=["construction"],
         request=ProgressMeasurementCreateSerializer,
         responses=ProgressMeasurementSerializer,
     )
+    # ЭЗОҲ: ин ҷо ДУ қабати идемпотентӣ ҳаст ва ҳарду лозиманд.
+    # ``idempotency_key``-и домен сатри ТАКРОРИИ леджерро пешгирӣ мекунад
+    # (ҳатто аз Celery ё воридоти оммавӣ), сарлавҳаи ``Idempotency-Key`` бошад
+    # ҷавоби ҲАМОН дархости HTTP-ро такрор медиҳад — қабати транспорт.
+    @idempotent(_MUTATE_SCOPE, required=False)
     def create(self, request, *args, **kwargs):
         write = ProgressMeasurementCreateSerializer(
             data=request.data, context=self.get_serializer_context()
@@ -360,6 +387,7 @@ class ProgressMeasurementViewSet(
         responses=ProgressMeasurementSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def submit(self, request, pk=None):
         """Ченкуниро ба тасдиқ мефиристад."""
         return self._transition_response(
@@ -482,6 +510,7 @@ class ProgressEvidenceViewSet(
         responses=ProgressEvidenceSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def complete(self, request, pk=None):
         """Боркуниро анҷом медиҳад — идемпотент."""
         write = ProgressEvidenceCompleteSerializer(data=request.data)
@@ -495,7 +524,9 @@ class ProgressEvidenceViewSet(
             request=request,
         )
         return Response(
-            ProgressEvidenceSerializer(updated, context=self.get_serializer_context()).data
+            jsonable(
+                ProgressEvidenceSerializer(updated, context=self.get_serializer_context()).data
+            )
         )
 
     @extend_schema(

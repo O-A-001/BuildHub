@@ -38,6 +38,8 @@ from .models_defect import (
     DefectVerification,
     ResponsiblePartyKind,
 )
+from .models_inspection import Inspection
+from .models_task import ConstructionTask
 from .services_defect import OPEN_STATUSES
 
 #: Майдонҳои намоиши муфассал — дар як ҷо, то ``DefectSerializer`` ва
@@ -147,6 +149,21 @@ class DefectCreateSerializer(serializers.Serializer):
 
     project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all())
     location = serializers.PrimaryKeyRelatedField(queryset=ConstructionLocation.objects.all())
+    #: Манбаи пайдоиш — ИХТИЁРӢ, вале бе он экрани санҷиш нуқси ба санҷиш
+    #: ПАЙВАСТА сохта наметавонист: модел, ``services_defect.create_defect`` ва
+    #: ``DefectSerializer`` ҳар се манбаъро дастгирӣ мекарданд, танҳо дархости
+    #: сохтан онро қабул намекард ва пайванд ҳамеша ``null`` мемонд.
+    #:
+    #: Queryset бо tenant МАҲДУД НАМЕШАВАД — ниг. қоидаи 3-и docstring-и модул:
+    #: истиноди ширкати дигар бояд коди ошкорои ``construction_wrong_tenant``
+    #: (404) гирад, на «вуҷуд надорад»-и норавшани сатҳи майдон. Санҷиш дар
+    #: ``services_defect._same_company`` аст.
+    source_inspection = serializers.PrimaryKeyRelatedField(
+        queryset=Inspection.objects.all(), required=False, allow_null=True
+    )
+    source_task = serializers.PrimaryKeyRelatedField(
+        queryset=ConstructionTask.objects.all(), required=False, allow_null=True
+    )
     title = serializers.CharField(max_length=255, allow_blank=False)
     description = serializers.CharField(required=False, allow_blank=True, default="")
     category = serializers.ChoiceField(

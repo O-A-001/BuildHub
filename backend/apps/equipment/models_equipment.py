@@ -32,6 +32,7 @@ __all__ = [
     "EquipmentCategory",
     "EquipmentDocument",
     "EquipmentDowntime",
+    "EquipmentDowntimeAttachment",
     "EquipmentMaintenancePlan",
     "EquipmentMaintenanceRecord",
     "EquipmentMeterReading",
@@ -366,6 +367,59 @@ class EquipmentDowntime(InventoryModel):
 
     def __str__(self) -> str:
         return f"{self.equipment_id} ({self.status})"
+
+
+class EquipmentDowntimeAttachment(InventoryModel):
+    """Акси шикаст ва таъмир — ҳамеша файли ПРИВАТ (Phase 15).
+
+    *** ЧАРО ЗАБТИ ҶУДОГОНА, НА `EquipmentDocument` ***
+
+    `EquipmentDocument` ҳуҷҷати ХУДИ ТАҶҲИЗОТ аст (шаҳодатнома, дастур,
+    суғурта): он ба таҷҳизот баста мешавад ва мӯҳлати эътибор дорад.
+    Акси шикаст ба ҲОДИСА тааллуқ дорад — ба ҳамон як `EquipmentDowntime`.
+    Онҳоро дар як ҷадвал ҷамъ кардан маънои онро дошт, ки ҳуҷҷати расмии
+    техника ва аксҳои саҳроии даҳҳо шикаст дар як рӯйхат омехта мешуданд ва
+    «ҳуҷҷатҳои эътибораш гузашта» бемаъно мешуд.
+
+    *** ЧАРО ҲОЛАТИ `resolved` АКС ГИРИФТАНРО НАМЕБАНДАД ***
+
+    Акси таъмиршуда маҳз ПАС аз ҳалли шикаст пайдо мешавад
+    (`photo_kind=repair`). Гейти ҳолат ин ҷо далели асосии «кор иҷро шуд»-ро
+    мебурд.
+
+    *** ЧАРО НОМИ МАЙДОН `photo_kind` АСТ, НА `kind` ***
+
+    Ҳамон сабабе, ки дар `warehouse.GoodsReceiptAttachment` шарҳ дода шуд:
+    маҷмӯи нави choice бо номи `kind` дар схемаи OpenAPI номи хэшдор мегирад,
+    зеро ҳамаи `kind`-ҳои мавҷуда дар `ENUM_NAME_OVERRIDES` дастӣ пин
+    шудаанд. Ду замимаи ин мавҷ ҚАСДАН ду номи гуногун доранд: агар ҳарду
+    `attachment_kind` мешуданд, худи онҳо бо ҳам бархӯрд мекарданд.
+    """
+
+    class Kind(models.TextChoices):
+        BREAKDOWN = "breakdown", "Breakdown"
+        REPAIR = "repair", "Repair"
+
+    downtime = models.ForeignKey(
+        EquipmentDowntime, on_delete=models.CASCADE, related_name="attachments"
+    )
+    #: PROTECT: файл то мавҷуд будани замима ҳазф намешавад (ҳамон
+    #: қарордоди `EquipmentDocument`).
+    file = models.ForeignKey("files.FileObject", on_delete=models.PROTECT, related_name="+")
+    photo_kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.BREAKDOWN)
+    caption = models.CharField(max_length=255, blank=True, default="")
+    #: Кай боркунӣ ВОҚЕАН анҷом ёфт (қадами `complete`).
+    captured_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "equipment_downtime_attachment"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["company", "downtime"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"attachment:{self.downtime_id}:{self.file_id}"
 
 
 class EquipmentDocument(InventoryModel):

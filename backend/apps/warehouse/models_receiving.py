@@ -19,6 +19,19 @@ inspection, қисман-қабул ва рад доша бошад, бе он �
 
 `return` калидвожаи Python аст — номи майдон шуда наметавонад; номи пурра
 хондании кодро ҳам осон мекунад.
+
+*** ЧАРО ЗАМИМА БА ҲУҶҶАТ БАСТА МЕШАВАД, НА БА САТР (Phase 15) ***
+
+Анбордор дар майдон як бор аксбардорӣ мекунад: мошин, борхатта ва мол.
+Аксарияти ин аксҳо ба ЯГОН сатр тааллуқ надоранд — онҳо тамоми таҳвилро
+тавсиф мекунанд. Бинобар ин соҳиби замима `GoodsReceipt` аст, ва пайванд
+ба сатр (`line`) ИХТИЁРӢ мемонад: вақте ки маҳз як мавод вайрон омад, акс
+далели ҳамон сатр мешавад ва баҳси баргардонӣ адреси дақиқ мегирад.
+Модели алоҳидаи «акси сатр» сохта НАШУД — он ҳамон ҷадвалро ду бор
+такрор мекард ва дар UI ду рӯйхати ҷудогонаи акс медод.
+
+Ҳамон қарордоди `construction.InspectionEvidence` (санҷиш + банди ихтиёрӣ)
+— яъне ин шакл дар лоиҳа аллакай санҷида шудааст.
 """
 
 from __future__ import annotations
@@ -32,6 +45,7 @@ from apps.common.domain import InventoryModel
 
 __all__ = [
     "GoodsReceipt",
+    "GoodsReceiptAttachment",
     "GoodsReceiptLine",
     "ReceivingInspection",
     "ReceivingInspectionLine",
@@ -187,6 +201,73 @@ class GoodsReceiptLine(InventoryModel):
 
     def __str__(self) -> str:
         return f"{self.material_id} x{self.quantity_received}"
+
+
+class GoodsReceiptAttachment(InventoryModel):
+    """Замимаи визуалии қабул (акс/скани борхатта) — ҳамеша файли ПРИВАТ.
+
+    Байт дар `files.FileObject` мемонад ва танҳо аз тариқи URL-и имзошудаи
+    кӯтоҳумр гирифта мешавад; `object_key`/`bucket` ба ҳеҷ ҷавоб намебарояд
+    (ҳамон қарордоди `crm.services_attachments` ва `construction`).
+
+    *** ЧАРО `attachment_kind` ЛОЗИМ АСТ ***
+
+    Акси «мол омад» ва акси «мол вайрон омад» ду ҳуҷҷати гуногунанд: якум
+    факти таҳвилро тасдиқ мекунад, дуюм асоси РАД ва баргардонӣ ба
+    таъминкунанда мешавад. Бе ин фарқ ҳангоми баҳси шартномавӣ касе бояд
+    даҳҳо аксро аз назар гузаронад, то далели радро ёбад.
+
+    *** ЧАРО НОМИ МАЙДОН `attachment_kind` АСТ, НА `kind` ***
+
+    Дар система аллакай зиёда аз 14 маҷмӯи гуногуни choice бо номи майдони
+    `kind` ҳаст ва ҳар яки онҳо дар `SPECTACULAR_SETTINGS.ENUM_NAME_OVERRIDES`
+    ДАСТӢ пин шудааст. Маҷмӯи нави пиннашуда бо номи `kind` дар схема номи
+    хэшдор мегирад (`Kind9d6Enum`) — ва он хэш аз тартиби бор шудани модулҳо
+    ҳисоб мешавад, яъне номи компоненти ОММАВӢ дар ҳар мавҷи нав хомӯшона
+    ҷойиваз мешуд (`tests/test_openapi_schema.py` маҳз инро сурх мекунад).
+    Номи ЯГОНАИ майдон ҳамон масъаларо БЕ тағйири танзимоти умумӣ мебандад.
+    Агар боз як `attachment_kind`-и дигар пайдо шавад, ҳамон вақт ин ҷадвал
+    ҳам пин талаб мекунад — ниг. қарзи мавҷ дар ҳисобот.
+
+    *** ЧАРО FILE БО PROTECT ***
+
+    Файли ҳазфшуда замимаи «холӣ»-ро мегузошт — далели қабул бе далел.
+    Ҳазфи худи замима файлро ятим мекунад ва онро task-и `files` тоза
+    мекунад (ҳамон қубури ягона).
+    """
+
+    class Kind(models.TextChoices):
+        GOODS = "goods", "Goods"
+        DAMAGE = "damage", "Damage"
+        DOCUMENT = "document", "Document"
+
+    receipt = models.ForeignKey(GoodsReceipt, on_delete=models.CASCADE, related_name="attachments")
+    #: Ихтиёрӣ — ниг. docstring-и модул: акси умумии таҳвил сатр надорад.
+    #: CASCADE: агар сатр аз ҳуҷҷат равад, акси маҳз ҳамон сатр маъно надорад.
+    line = models.ForeignKey(
+        GoodsReceiptLine,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+    )
+    file = models.ForeignKey("files.FileObject", on_delete=models.PROTECT, related_name="+")
+    attachment_kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.GOODS)
+    caption = models.CharField(max_length=255, blank=True, default="")
+    #: Кай боркунӣ ВОҚЕАН анҷом ёфт (қадами `complete`) — сатри `pending`
+    #: ҳанӯз ҳеҷ байт надорад ва ҳамчун далел ҳисоб намешавад.
+    captured_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "warehouse_goods_receipt_attachment"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["company", "receipt"]),
+            models.Index(fields=["company", "line"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"attachment:{self.receipt_id}:{self.file_id}"
 
 
 class ReceivingInspection(InventoryModel):

@@ -267,6 +267,7 @@ class InspectionSerializer(InspectionListSerializer):
     evidence = InspectionEvidenceSerializer(many=True, read_only=True)
     approvals = InspectionApprovalSerializer(many=True, read_only=True)
     allowed_transitions = serializers.SerializerMethodField()
+    allowed_actions = serializers.SerializerMethodField()
 
     class Meta(InspectionListSerializer.Meta):
         fields = [
@@ -278,6 +279,7 @@ class InspectionSerializer(InspectionListSerializer):
             "evidence",
             "approvals",
             "allowed_transitions",
+            "allowed_actions",
         ]
         read_only_fields = fields
 
@@ -285,6 +287,30 @@ class InspectionSerializer(InspectionListSerializer):
         from .services_inspection import allowed_transitions
 
         return allowed_transitions(obj.status)
+
+    def get_allowed_actions(self, obj: Inspection) -> list[dict[str, Any]]:
+        """Ҳамон қарордоди вазифа/нуқс/ҳисобот/пешрафт — ниг. эзоҳи поён.
+
+        *** ЧАРО МАЙДОНИ НАВ, НА ИВАЗИ ``allowed_transitions`` ***
+
+        Дар чор домени дигар ``allowed_transitions`` объекти пурра медиҳад, дар
+        санҷиш бошад ``list[str]``. Ивази шакли ҳамон майдон роҳи «тоза»
+        менамуд, вале он мизоҷони МАВҶУДРО мешикаст: ҳам типи
+        ``Inspection.allowed_transitions: InspectionStatus[]``-и пакети
+        ``@buildhub/types``, ҳам коде, ки ҳоло рӯйхати сатрҳоро мустақиман ба
+        тугма табдил медиҳад. Барои сарҳади оммавӣ ин тағйири шикананда аст ва
+        ба навбати офлайн ҳеҷ фоида намедод.
+
+        Номи ``allowed_actions`` тасодуфӣ нест: ин ҳамон номест, ки нуқс дар
+        ``GET /defects/{id}/allowed-actions/`` истифода мебарад ва ҳамон
+        сохтори сатр (``action``/``to_status``/``requires_reason``/
+        ``required_permission``). Калиди ``action`` барои санҷиш ҲАЛКУНАНДА
+        аст: ``in_progress`` ҳам аз ``start`` ва ҳам аз ``reopen`` меояд, пас
+        танҳо ``to_status`` ба UI намегӯяд, кадом endpoint-ро занад.
+        """
+        from .services_inspection import allowed_actions_detail
+
+        return allowed_actions_detail(obj.status)
 
 
 class InspectionCreateSerializer(serializers.Serializer):

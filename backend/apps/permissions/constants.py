@@ -1140,6 +1140,50 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
         "high",
         "Дидани огоҳиномаҳои ҳамаи корбарон",
     ),
+    # --- Phase 15: BuildHub Field (PWA-и саҳроӣ) ------------------------------
+    # 【ЧАРО КОДИ ҶУДО, НА `workforce.manage_attendance`】
+    # `manage_attendance` ҳозирии ҲАР кормандро сабт мекунад — он воситаи
+    # ПРОРАБ аст, ки бригадаро қайд мекунад. Барои қайд кардани ХУДАШ коргар
+    # набояд ҳамон калидро гирад: он гоҳ ҳар коргар метавонист ҳамкори
+    # НАОМАДАи худро «оварда» кунад ва ин рост ба varaqaи корвақт ва аз он ҷо
+    # ба маош меравад. Аз ин рӯ коди алоҳидаи худ-хизматрасонӣ.
+    #
+    # Доираи он ҚАТЪАН як сатр аст: `WorkerProfile.user == request.user`.
+    # Хониш ва навишт дар ЯК код ҷамъ шудаанд, зеро дар ин доира хатари онҳо
+    # яксон аст (сатри ХУДИ корбар); ҷудокунии ин реестр аз рӯи ХАТАР меравад,
+    # на аз рӯи «хондан/навиштан».
+    #
+    # `low`, зеро он аз `workforce.view_attendance` (низ `low`) ТАНГТАР аст:
+    # он ҳатто ҳозирии ҳамкорро намебинонад.
+    #
+    # 【ЧАРО ИН ҶО БАНДЛИ НАҚШ НЕСТ】
+    # Ҳамон қоидаи §10 ва ҳамон қарори блоки Phase 14 боло: ҳанӯз ҳеҷ view ин
+    # кодро талаб намекунад — `apps/workforce/views_attendance.py` то ҳол
+    # `workforce.manage_attendance` мехоҳад. Додани он ба `employee`/
+    # `contractor` ҲОЗИР «scope-и фурӯхташудаи холӣ» мебуд: маъмур дар
+    # муҳаррири нақш катакро тик мекард ва бовар мекард, ки коргар check-in
+    # карда метавонад — вале не. Бандл ҲАМРОҲИ васли view меояд (соҳиб:
+    # `apps/workforce`), ва ҳамон тағйир бояд СЕ шартро таъмин кунад:
+    #   1) `worker.user_id == request.user.id`, вагарна 404 — ҳамон қоидаи
+    #      ҷудокунии tenant, то ин endpoint ба «кӣ дар кадом лоиҳа кор
+    #      мекунад» табдил наёбад;
+    #   2) `at`-и клиент бо ин роҳ ҚАБУЛ НАШАВАД. Ниг. docstring-и
+    #      `apps/workforce/serializers_attendance.py`: он ҷо иҷозати `at` маҳз
+    #      бо далели «ҳарду endpoint аллакай `manage_attendance` мехоҳанд»
+    #      асоснок шудааст. Барои худ-қайдкунӣ ҳамон майдон вақти омаданро
+    #      қалбакӣ мекунад ва ҳамаи ҳисоби дершавӣ бемаъно мешавад;
+    #   3) тарафи ХОНИШ низ ҳамин кодро қабул кунад. `AttendanceRecordViewSet`
+    #      филтри `?mine=true` дорад, вале `workforce.view_attendance` мехоҳад
+    #      — коде, ки ҳозирии ҲАМАРО мекушояд ва ба коргар дода намешавад. Яъне
+    #      `self_attendance` бояд `list`-ро ФАҚАТ ҳамроҳи маҷбурии `mine=true`
+    #      иҷозат диҳад, вагарна коргар сабти худро ҳам дида наметавонад.
+    (
+        "workforce.self_attendance",
+        "workforce",
+        "self_attendance",
+        "low",
+        "Худ-қайдкунии ҳозирӣ ва дидани ҳозирии ХУД",
+    ),
 ]
 
 ALL_CODES = [p[0] for p in PERMISSIONS]
@@ -1804,6 +1848,70 @@ _WAREHOUSE_ROLE = _merge(_WAREHOUSE_ROLE, _DOCUMENT_REGISTRY)
 _HR_ROLE = _merge(_HR_ROLE, _DOCUMENT_REGISTRY)
 # Назоратчии ҳуҷҷат — ягона нақше, ки маркази ҳуҷҷат КОРИ АСОСИи ӯст.
 _DOCUMENT_CONTROL = _merge(_DOCUMENT_CONTROL, _DOCUMENT_CONTROL_FULL)
+
+# --- Phase 15: BuildHub Field --------------------------------------------------
+# ЯК тағйири шаблон, ва он ба endpoint-и МАВҶУДА меравад — ҳеҷ иҷозати «холӣ»
+# илова намешавад. Коди нави `workforce.self_attendance` дар ин блок ҚАСДАН
+# НЕСТ (сабаб дар эзоҳи худи он дар `PERMISSIONS`), ва `construction.view`
+# низ ҚАСДАН дода намешавад — ниг. банди 2 поён.
+#
+# 【ЧАРО МАҲЗ ДАР ОХИРИ ФАЙЛ】
+# `_ENGINEERING` дар ҷараёни файл чанд бор аз нав баста мешавад ва нақшҳои
+# аз `_EMPLOYEE` ҳосилшуда (`_HR_ROLE`, `_PROCUREMENT_ROLE`, `_WAREHOUSE_ROLE`)
+# ҳолати ҳамон лаҳзаро гирифтаанд. Аз ин рӯ иловаи ин ҷо ТАНҲО ба
+# `engineer`/`foreman` мерасад ва ба муҳосиб, анбордор, HR, фурӯш ё корманди
+# оддӣ ҳеҷ иҷозати нав намедиҳад — ҳамон қоидаи «Тартиб муҳим аст»-и Phase 2.
+
+# 1. `file.upload` ба `engineer`/`foreman`.
+# Далели ҚАТЪӢ, на «шояд лозим шавад»: `ChecklistItemCompleteSerializer.evidence`
+# (`apps/construction/serializers_task.py`) `FileObject`-и ТАЙЁРро мегирад ва
+# `services_task.complete_checklist_item` талаб мекунад, ки он ҳатман
+# `is_private` бошад. Ягона роҳи сохтани чунин сатр
+# `POST /api/v1/files/presign-upload/` аст — ва он маҳз `file.upload` мехоҳад.
+# Яъне «банди рӯйхатро бо сурат тик кун» — ҷараёни марказии /field — барои
+# прораб ИМРӮЗ кор намекунад, гарчанде ки ӯ `construction.manage`-ро дорад.
+#
+# Қубурҳои дигари домен (замимаи вазифа, далели нуқс, ҳисоботи рӯзона, санҷиш)
+# худашон `file_services.initiate_upload`-ро аз ДОХИЛИ endpoint-и домен
+# мезананд ва аз клиент `file.upload` талаб намекунанд — онҳо аллакай кор
+# мекунанд. Барои ҳамин илова ФАҚАТ як код аст: `file.delete` дода намешавад
+# (ҳазфи файли бегона кори прораб нест).
+_ENGINEERING = _merge(_ENGINEERING, ["file.upload"])
+
+# 2. `construction.view` ба `employee` — ҚАСДАН ДОДА НАШУД.
+# 【МАСЪАЛА】 `/field` бояд ба коргар ҳадди ақал вазифаҳои ХУДашро нишон
+# диҳад, вале `employee` ҳеҷ коди `construction.*` надорад. Ҳатто каҷии
+# намоён ҳаст: `contractor` — нақши БЕРУНӢ — `construction.view`-ро дорад
+# (боло), яъне шарики беруна аз коргари худӣ БЕШТАР мебинад.
+#
+# 【ЧАРО ИН ҶО ҲАЛ НАМЕШАВАД】 Ду сабаби мустақил:
+#
+#   1) `construction.view` хониши ТАМОМИ ШИРКАТ аст, на «вазифаҳои ман»:
+#      queryset-ҳои `apps/construction` ҳеҷ филтри «аз они ман» надоранд.
+#      Додани он ба `employee` — ки инчунин `DEFAULT_MEMBER_ROLE_CODE` аст ва
+#      ба ҲАР даъватшуда мерасад — тамоми тахтаи вазифа, ҳисоботи рӯзона,
+#      нуқс, ҷадвал ва аналитикаи ширкатро ба ҳар нафари наваъзо мекушояд.
+#      Ин «ҳадди ақали зарурӣ» нест.
+#   2) Рафтори ҳозира ФАРОМӮШӢ нест — он инвариантест, ки чор файли тест дар
+#      се мавҷи гуногун ошкоро мехкӯб кардаанд:
+#      `test_construction_tasks.py::test_employee_without_construction_view_gets_403`,
+#      `test_construction_daily_reports.py::test_employee_without_construction_view_is_denied`,
+#      `test_construction_wbs.py::test_employee_without_construction_view_is_denied`,
+#      `test_construction_inspections.py::test_listing_requires_construction_view`.
+#      Аз нав дида баромадани он қарори МАҲСУЛОТ аст ва бояд ҳамроҳи ҳамон
+#      тестҳо (соҳиб: `apps/construction`) дар ЯК тағйир равад, на аз ин ҷо
+#      яктарафа.
+#
+# 【РОҲИ ДУРУСТ, ВАҚТЕ ки ин қарор қабул шавад】 Коди нави `construction.*`
+# сохта НАШАВАД — қарордоди Phase 5 (`apps/construction/services_analytics.py`)
+# мегӯяд, ки ин домен ҳафт код дорад ва коди нав илова намешавад. Муҳаррики
+# тангкунӣ низ аллакай ҲАСТ ва такрор карда нашавад:
+# `MembershipScope.own_records_only` + `authz.is_own_records_only` — ҳамон
+# сутуни «O» дар `archi/02-product/permissions-matrix.md`. Ҳоло ҲЕҶ queryset
+# онро истифода намебарад. Тартиби дуруст: аввал queryset-ҳои сохтмон ҳамон
+# парчамро эҳтиром кунанд, БАЪД `construction.view` ба `employee` дода шавад.
+# То он вақт коргаре, ки бояд вазифаҳоро бинад, нақши `foreman`/`engineer` ё
+# нақши фармоишии ширкат мегирад.
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

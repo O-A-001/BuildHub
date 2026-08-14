@@ -18,9 +18,10 @@ monkeypatch симулятсия мешавад (дарси Phase 5).
 from __future__ import annotations
 
 import datetime as dt
+import threading
 
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, connections, transaction
 from django.utils import timezone
 
 from apps.common import exceptions as err
@@ -848,3 +849,244 @@ def test_correct_requires_correct_permission(make_company, make_user, auth_clien
     )
     assert resp.status_code == 403
     assert resp.json()["error"]["details"]["required_permission"] == "workforce.correct_attendance"
+
+
+# =============================================================================
+# Phase 15 — идемпотентӣ, рақобат ва филтрҳои экрани саҳроӣ
+# =============================================================================
+def test_check_in_repeat_with_the_same_key_replays_one_row(make_company, auth_client):
+    """Такрори ҳамон калид ҲАМОН ҷавобро медиҳад, на 409 ва на сатри дуюм.
+
+    То ин мавҷ check-out калидро қабул мекард ва check-in НЕ — асимметрия дар
+    маҳз он роҳе, ки телефон дар шабакаи объект такрор мефиристад. Бе
+    декоратор дархости дуюм ``attendance_already_checked_in`` мегирифт ва UI
+    онро ҳамчун хатои корбар нишон медод, дар ҳоле ки ин ҳамон дархост буд.
+    """
+    company, owner, membership = make_company()
+    project = _project(company)
+    worker = _assigned_worker(company, membership, project)
+    client = auth_client(owner, company)
+    body = {"worker": str(worker.id), "project": str(project.id), "at": _at(8).isoformat()}
+
+    first = client.post(CHECK_IN_URL, body, format="json", HTTP_IDEMPOTENCY_KEY="field-in-1")
+    second = client.post(CHECK_IN_URL, body, format="json", HTTP_IDEMPOTENCY_KEY="field-in-1")
+
+    assert first.status_code == 201, first.json()
+    assert second.status_code == 201, second.json()
+    assert second.json()["id"] == first.json()["id"]
+    assert AttendanceRecord.objects.filter(worker=worker, date=DAY).count() == 1
+
+
+def test_check_in_same_key_with_another_body_409(make_company, auth_client):
+    """Ҳамон калид бо бадани ДИГАР — ин дигар такрор нест, балки хатои мизоҷ."""
+    company, owner, membership = make_company()
+    project = _project(company)
+    worker = _assigned_worker(company, membership, project)
+    client = auth_client(owner, company)
+    body = {"worker": str(worker.id), "project": str(project.id), "at": _at(8).isoformat()}
+
+    first = client.post(CHECK_IN_URL, body, format="json", HTTP_IDEMPOTENCY_KEY="field-in-2")
+    second = client.post(
+        CHECK_IN_URL,
+        {**body, "at": _at(9).isoformat()},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="field-in-2",
+    )
+
+    assert first.status_code == 201, first.json()
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "idempotency_key_conflict"
+    assert AttendanceRecord.objects.filter(worker=worker, date=DAY).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_check_ins_without_a_key_leave_one_row(make_company):
+    """Ду check-in-и ҳамзамон БЕ калид: як сатр ва як 409-и возеҳ.
+
+    Дар PostgreSQL thread-ҳои ҳақиқӣ мераванд ва қулфи сатри worker онҳоро
+    навбат мекунонад. Дар SQLite ``select_for_update`` no-op аст ва ҳамон
+    ҳаҷми кор ПАЙ ДАР ПАЙ иҷро мешавад — тест дар ҳарду муҳит маънидор аст ва
+    ҳеҷ гоҳ skip намешавад (намунаи
+    ``test_consume_slot_never_exceeds_the_limit_under_concurrency``).
+    """
+    company, _owner, membership = make_company(name="Race LLC", slug="race-attendance")
+    project = _project(company)
+    worker = _assigned_worker(company, membership, project)
+
+    created: list[str] = []
+    rejected: list[Exception] = []
+    unexpected: list[Exception] = []
+    guard = threading.Lock()
+
+    def attempt() -> None:
+        try:
+            record = _check_in(worker, project, membership=membership, moment=_at(8))
+            with guard:
+                created.append(str(record.pk))
+        except err.AttendanceAlreadyCheckedIn as exc:
+            with guard:
+                rejected.append(exc)
+        except Exception as exc:  # pragma: no cover — танҳо ҳангоми шикаст
+            with guard:
+                unexpected.append(exc)
+        finally:
+            connections.close_all()
+
+    if connection.vendor == "postgresql":
+        threads = [threading.Thread(target=attempt) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    else:
+        for _ in range(2):
+            attempt()
+
+    assert unexpected == [], unexpected
+    assert len(created) == 1, created
+    assert len(rejected) == 1, rejected
+    assert AttendanceRecord.objects.filter(worker=worker, date=DAY).count() == 1
+
+
+def test_check_in_that_loses_the_insert_race_is_409_not_500(make_company, monkeypatch):
+    """Бозандаи мусобиқаи INSERT бояд ҲАМОН 409-ро гирад, на ``IntegrityError``.
+
+    Сатри рақиб МАҲЗ байни пеш-санҷиш ва ``create`` ворид карда мешавад —
+    ҳамон тартиби воқеии мусобиқа, вале детерминистӣ (намунаи
+    ``test_concurrent_duplicate_key_returns_existing_row``). Сатри рақиб ҳамон
+    пайвасти тестро истифода мебарад, бинобар ин ҳангоми rollback-и бозанда
+    вай низ нест мешавад; далели «сатри дуюм сохта нашуд» худи индекси ягона
+    аст, ки INSERT-ро то ҷавоб нагузошт.
+    """
+    company, _owner, membership = make_company()
+    project = _project(company)
+    worker = _assigned_worker(company, membership, project)
+    shift = _shift(company, membership, worker=worker, project=project, template=_template(company))
+    real_minutes = services_attendance._minutes_between
+    injected: dict[str, AttendanceRecord] = {}
+
+    def _inject_then_count(start, end):
+        if "row" not in injected:
+            injected["row"] = AttendanceRecord.objects.create(
+                company=company,
+                worker=worker,
+                project=project,
+                shift=shift,
+                date=DAY,
+                check_in=_at(8),
+                status=AttendanceStatus.PRESENT,
+            )
+        return real_minutes(start, end)
+
+    monkeypatch.setattr(services_attendance, "_minutes_between", _inject_then_count)
+
+    with pytest.raises(err.AttendanceAlreadyCheckedIn) as caught:
+        _check_in(worker, project, shift, membership=membership, moment=_at(8))
+
+    assert caught.value.details["record_id"] == str(injected["row"].pk)
+    assert caught.value.details["date"] == DAY.isoformat()
+
+
+def test_records_date_range_filter_returns_the_week(make_company, auth_client):
+    """``date__gte``/``date__lte`` — «ҳафтаи ман» бо ЯК дархост."""
+    company, owner, membership = make_company()
+    project = _project(company)
+    worker = _assigned_worker(company, membership, project)
+    for offset in (-3, 0, 3):
+        day = DAY + dt.timedelta(days=offset)
+        AttendanceRecord.objects.create(
+            company=company,
+            worker=worker,
+            project=project,
+            date=day,
+            check_in=_at(8, day=day),
+            status=AttendanceStatus.PRESENT,
+        )
+
+    resp = auth_client(owner, company).get(
+        RECORDS_URL,
+        {
+            "date__gte": (DAY - dt.timedelta(days=1)).isoformat(),
+            "date__lte": (DAY + dt.timedelta(days=1)).isoformat(),
+        },
+    )
+
+    assert resp.status_code == 200, resp.json()
+    assert [row["date"] for row in resp.json()["results"]] == [DAY.isoformat()]
+
+
+def test_records_invalid_date_range_value_400(make_company, auth_client):
+    """Сана нодуруст -> 400 бо номи майдон, на нодида гирифтани хомӯшона."""
+    company, owner, _ = make_company()
+    resp = auth_client(owner, company).get(RECORDS_URL, {"date__gte": "ҳафтаи гузашта"})
+    assert resp.status_code == 400, resp.content
+    error = resp.json()["error"]
+    assert error["code"] == "validation_error"
+    assert "date__gte" in {item["field"] for item in error["details"]}
+
+
+def test_records_unknown_status_value_400(make_company, auth_client):
+    """``ChoiceFilter``: имлои нодуруст рӯйхати ХОЛИи боварибахш намедиҳад."""
+    company, owner, _ = make_company()
+    resp = auth_client(owner, company).get(RECORDS_URL, {"status": "prezent"})
+    assert resp.status_code == 400, resp.content
+    assert resp.json()["error"]["code"] == "validation_error"
+
+
+def test_records_mine_returns_only_the_linked_worker(make_company, auth_client):
+    """``?mine=true`` — экран ID-и корманди худро аз ``/auth/me/`` намеҷӯяд."""
+    company, owner, membership = make_company()
+    project = _project(company)
+    my_worker = _assigned_worker(company, membership, project, user=owner)
+    other_worker = _assigned_worker(company, membership, project, first_name="Дигар")
+    mine = _check_in(my_worker, project, membership=membership, moment=_at(8))
+    _check_in(other_worker, project, membership=membership, moment=_at(8))
+    client = auth_client(owner, company)
+
+    only_mine = client.get(RECORDS_URL, {"mine": "true"})
+    assert only_mine.status_code == 200, only_mine.json()
+    assert [row["id"] for row in only_mine.json()["results"]] == [str(mine.id)]
+
+    # ``mine=false`` ҚАСДАН no-op аст — ниг. ``AttendanceRecordFilter.filter_mine``.
+    everything = client.get(RECORDS_URL, {"mine": "false"})
+    assert len(everything.json()["results"]) == 2
+
+
+def test_records_mine_without_a_worker_profile_is_empty(make_company, auth_client):
+    """Корбари бе профили worker ХОЛӢ мегирад, на ҳамаи сатрҳоро."""
+    company, owner, membership = make_company()
+    project = _project(company)
+    worker = _assigned_worker(company, membership, project)
+    _check_in(worker, project, membership=membership, moment=_at(8))
+
+    resp = auth_client(owner, company).get(RECORDS_URL, {"mine": "true"})
+
+    assert resp.status_code == 200, resp.json()
+    assert resp.json()["results"] == []
+
+
+def test_records_mine_invalid_value_400(make_company, auth_client):
+    """``?mine=hatman`` -> 400; ``BooleanFilter`` инро хомӯшона мепартофт."""
+    company, owner, _ = make_company()
+    resp = auth_client(owner, company).get(RECORDS_URL, {"mine": "hatman"})
+    assert resp.status_code == 400, resp.content
+    assert resp.json()["error"]["code"] == "validation_error"
+
+
+def test_records_mine_is_scoped_to_the_active_company(make_company, auth_client):
+    """Корбари ду ширкат: ``mine=true`` сатри ширкати дигарро НАМЕДИҲАД."""
+    company_a, owner, membership_a = make_company(name="Alpha LLC", slug="alpha-att-mine")
+    company_b, _, membership_b = make_company(name="Beta LLC", slug="beta-att-mine", owner=owner)
+    project_a = _project(company_a)
+    project_b = _project(company_b)
+    worker_a = _assigned_worker(company_a, membership_a, project_a, user=owner)
+    worker_b = _assigned_worker(company_b, membership_b, project_b, user=owner)
+    record_a = _check_in(worker_a, project_a, membership=membership_a, moment=_at(8))
+    record_b = _check_in(worker_b, project_b, membership=membership_b, moment=_at(8))
+
+    client = auth_client(owner, company_b)
+    resp = client.get(RECORDS_URL, {"mine": "true"})
+
+    assert resp.status_code == 200, resp.json()
+    assert [row["id"] for row in resp.json()["results"]] == [str(record_b.id)]
+    assert client.get(f"{RECORDS_URL}{record_a.id}/").status_code == 404

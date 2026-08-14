@@ -26,7 +26,9 @@ from __future__ import annotations
 import datetime as dt
 
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
+from django_filters import rest_framework as filters
 from drf_spectacular.utils import extend_schema
 from rest_framework import status as http_status
 from rest_framework import viewsets
@@ -45,7 +47,13 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_attendance
-from .models_attendance import AttendanceRecord, ShiftTemplate, WorkShift
+from .models_attendance import (
+    AttendanceRecord,
+    AttendanceSource,
+    AttendanceStatus,
+    ShiftTemplate,
+    WorkShift,
+)
 from .serializers_attendance import (
     AttendanceCheckInSerializer,
     AttendanceCheckOutSerializer,
@@ -194,6 +202,81 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
         return Response(safe_json(result))
 
 
+class AttendanceRecordFilter(filters.FilterSet):
+    """Филтри феҳристи ҳозирӣ — саволҳои экрани саҳроӣ, на «ҳар майдон филтр шавад».
+
+    Синф дар ҳамин файл аст (намунаи ``DefectFilter``-и
+    ``apps/construction/views_defect.py``): workforce модули ҷудогонаи филтр
+    надорад ва сохтани он барои ЯК feature ҷараёни такрории файл медод.
+
+    *** ЧАРО ``date`` ҲОЛО ДИАПАЗОН ДОРАД ***
+
+    То ин мавҷ ``date`` танҳо ``exact`` буд. Экрани мобилии «ҳафтаи ман» бо
+    ин ё ҳафт дархост мефиристод, ё саҳифаи пурраро мекашид ва дар телефон
+    филтр мекард — ҳарду роҳ дар шабакаи объект гарон аст. ``date__gte``/
+    ``date__lte`` ҳамон қарордоди реестри ҳуҷҷат (``document_date__gte``)-и
+    Phase 13 аст, бинобар ин мизоҷ ду услуби ном намебинад.
+
+    *** ЧАРО ``status``/``source`` ОШКОРО ЭЪЛОН ШУДААНД ***
+
+    Ҳамон қарори ``apps/notifications/filters.py``: ``?status=leit`` набояд
+    рӯйхати ХОЛИи «200-и боварибахш» диҳад. ``ChoiceFilter`` онро ба ``400``
+    бо номи майдон табдил медиҳад. Эълони ошкор рафтори сарҳадро аз ҷузъиёти
+    дохилии ``django_filters`` ҷудо мекунад.
+    """
+
+    status = filters.ChoiceFilter(choices=AttendanceStatus.choices)
+    source = filters.ChoiceFilter(choices=AttendanceSource.choices)
+    #: «Аз они ман»: экрани саҳроӣ ID-и корманди худро аз ``/auth/me/``
+    #: намеҷӯяд ва онро дар клиент нигоҳ намедорад — сервер онро аз
+    #: ``WorkerProfile.user`` мегирад. ``TypedChoiceFilter``, на
+    #: ``BooleanFilter``: ``NullBooleanField``-и охирин ``?mine=hatman``-ро
+    #: ХОМӮШОНА ба ``None`` табдил медиҳад ва филтр умуман татбиқ намешавад —
+    #: боз ҳамон ҷавоби «200-и дурӯғ». Ин ҷо чунин қимат ``400`` мегирад.
+    mine = filters.TypedChoiceFilter(
+        choices=[("true", "true"), ("false", "false")],
+        coerce=lambda raw: raw == "true",
+        method="filter_mine",
+    )
+
+    class Meta:
+        model = AttendanceRecord
+        fields = {
+            "worker": ["exact"],
+            "project": ["exact"],
+            "shift": ["exact"],
+            "date": ["exact", "gte", "lte"],
+        }
+
+    def filter_mine(self, queryset: QuerySet, name: str, value: bool) -> QuerySet:
+        """``?mine=true`` -> танҳо сабтҳои профилҳои бо корбари ҷорӣ вобаста.
+
+        ``mine=false`` ҚАСДАН no-op аст, на «сабтҳои дигарон»: экрани саҳроӣ
+        танҳо «аз они ман»-ро мепурсад ва маънои «ҳама ба ҷуз ман» ҳеҷ
+        истифодабаранда надорад, вале дар роҳи муздгирӣ хатои хатарнок медод.
+
+        Пайванди ``user`` ихтиёрист: агар корбар профили worker надошта
+        бошад, ҷавоб ХОЛӢ мешавад (``worker__user`` ҳеҷ сатрро намеёбад) —
+        на «ҳама сатрҳо». Изолятсияи ширкат аз ``get_queryset`` меояд, пас
+        корбари душиркатӣ дар ҳар ширкат танҳо сабтҳои ҳамон ҷоро мебинад.
+
+        *** ЧАРО ``value: bool`` ЭЪЛОН ШУДААСТ ***
+
+        Ин на танҳо ҳуҷҷат аст: ``drf-spectacular`` барои филтри методӣ аввал
+        маҳз ҳамин hint-ро мехонад ва танҳо ҳангоми набудани он кӯшиш мекунад
+        майдони моделро аз рӯи номи ``mine`` ёбад. Он роҳ ба ``get_queryset``
+        мерасад, ки берун аз дархост ``company_required`` мепартояд —
+        ``test_schema_generates_without_any_warning`` маҳз ҳамин огоҳиро
+        мегирад.
+        """
+        if not value:
+            return queryset
+        user = getattr(self.request, "user", None)
+        if user is None or not user.is_authenticated:
+            return queryset.none()
+        return queryset.filter(worker__user=user)
+
+
 class AttendanceRecordViewSet(
     AuditContextMixin, InventoryViewSetMixin, viewsets.ReadOnlyModelViewSet
 ):
@@ -211,7 +294,7 @@ class AttendanceRecordViewSet(
     audit_entity = services_attendance.ATTENDANCE_ENTITY
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.WORKFORCE
-    filterset_fields = ["status", "source", "worker", "project", "shift", "date"]
+    filterset_class = AttendanceRecordFilter
     search_fields: list[str] = []
     ordering_fields = ["date", "check_in", "status", "created_at"]
     ordering = ["-date", "-created_at"]
@@ -271,7 +354,15 @@ def _resolve_project(request) -> Project:
 
 
 class AttendanceCheckInView(APIView):
-    """POST /workforce/attendance/check-in/ — оғози ҳозирӣ."""
+    """POST /workforce/attendance/check-in/ — оғози ҳозирӣ (idempotent).
+
+    ``Idempotency-Key`` ихтиёрист, вале ба check-out МУВОФИҚ аст: то Phase 15
+    check-out калид қабул мекард ва check-in НЕ. Маҳз check-in дар шабакаи
+    объект такрор мешавад (телефон ҷавобро нагирифта, дархостро дубора
+    мефиристад) — ва такрори он далели пардохт месохт. Ҳимояи дуюм дар қабати
+    service аст (``_lock_worker_for_attendance``): дархости БЕ калид низ сатри
+    дуюм намесозад.
+    """
 
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.WORKFORCE
@@ -282,6 +373,7 @@ class AttendanceCheckInView(APIView):
         request=AttendanceCheckInSerializer,
         responses={201: AttendanceRecordSerializer},
     )
+    @idempotent("attendance_check_in", required=False)
     def post(self, request):
         payload = AttendanceCheckInSerializer(data=request.data, context={"request": request})
         payload.is_valid(raise_exception=True)

@@ -30,6 +30,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import parse_expected_version
@@ -37,6 +38,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_defect as services
+from .api_json import jsonable
 from .models import ConstructionStatusHistory
 from .models_defect import ConstructionDefect, DefectEvidence
 from .serializers_defect import (
@@ -62,6 +64,10 @@ from .serializers_defect import (
     DefectVerificationSerializer,
     DefectVerifySerializer,
 )
+
+#: Scope-и ЯГОНАи идемпотентии оилаи нуқс (Phase 15) — ниг.
+#: ``views_task._MUTATE_SCOPE``.
+_MUTATE_SCOPE = "construction_defect_mutate"
 
 
 class DefectFilter(filters.FilterSet):
@@ -224,7 +230,12 @@ class ConstructionDefectViewSet(
         }
 
     def _render(self, defect: ConstructionDefect, *, status_code: int = 200) -> Response:
-        data = DefectSerializer(defect, context=self.get_serializer_context()).data
+        """Ҷавоби нуқс — ҲАМЕША аз ``jsonable`` (ниг. ``api_json``).
+
+        ``@idempotent`` ҳамин баданро ба ``JSONField`` менависад ва ``UUID``-и
+        хоми FK (``project``, ``source_inspection``…) он ҷо 500 медод.
+        """
+        data = jsonable(DefectSerializer(defect, context=self.get_serializer_context()).data)
         return Response(data, status=status_code)
 
     def _evidence(self, defect: ConstructionDefect, evidence_id: str) -> DefectEvidence:
@@ -241,6 +252,7 @@ class ConstructionDefectViewSet(
 
     # --- сохтан ва навсозӣ ---------------------------------------------------
     @extend_schema(tags=["construction-defects"], request=DefectCreateSerializer)
+    @idempotent(_MUTATE_SCOPE, required=False)
     def create(self, request, *args, **kwargs):
         """Нуқси нав — ҳамеша дар ҳолати ``open``."""
         payload = DefectCreateSerializer(data=request.data)
@@ -280,6 +292,7 @@ class ConstructionDefectViewSet(
         tags=["construction-defects"], request=DefectAssignSerializer, responses=DefectSerializer
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def assign(self, request, pk=None):
         """Таъини масъул. Азнавтаъинкунӣ ҳолатро тағйир намедиҳад."""
         defect = self.get_object()
@@ -301,6 +314,7 @@ class ConstructionDefectViewSet(
         tags=["construction-defects"], request=DefectResolveSerializer, responses=DefectSerializer
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def resolve(self, request, pk=None):
         """«Ҳал шуд» — далели «баъд» ё шарҳ ҲАТМист (санҷиш дар service)."""
         defect = self.get_object()
@@ -319,6 +333,7 @@ class ConstructionDefectViewSet(
         tags=["construction-defects"], request=DefectVerifySerializer, responses=DefectSerializer
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def verify(self, request, pk=None):
         """Қабул — ``construction.approve`` ва корбари ДИГАР аз ҳалкунанда."""
         defect = self.get_object()
@@ -477,6 +492,7 @@ class ConstructionDefectViewSet(
         methods=["post"],
         url_path="evidence/(?P<evidence_id>[^/.]+)/complete",
     )
+    @idempotent(_MUTATE_SCOPE, required=False)
     def evidence_complete(self, request, pk=None, evidence_id=None):
         """Тасдиқи анҷоми боркунӣ — idempotent."""
         defect = self.get_object()
@@ -490,7 +506,7 @@ class ConstructionDefectViewSet(
             request=request,
         )
         item.refresh_from_db()
-        return Response(DefectEvidenceSerializer(item).data)
+        return Response(jsonable(DefectEvidenceSerializer(item).data))
 
     @extend_schema(
         tags=["construction-defects"],
