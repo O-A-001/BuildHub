@@ -25,6 +25,7 @@ import pytest
 
 from apps.construction import events as construction_events
 from apps.crm import events as crm_events
+from apps.documents import events as documents_events
 from apps.equipment import events as equipment_events
 from apps.executive import events as executive_events
 from apps.finance import events as finance_events
@@ -44,8 +45,10 @@ from apps.workforce import events as workforce_events
 
 APPS_DIR = Path(__file__).resolve().parent.parent / "apps"
 
-#: Ҳамон 11 аппи манбаъ — ин ҷо ҚАСДАН такрор навишта мешавад, то тест
+#: Ҳамон 12 аппи манбаъ — ин ҷо ҚАСДАН такрор навишта мешавад, то тест
 #: ҳангоми аз ``_SOURCES`` афтидани як апп сокит намонад.
+#: Phase 13 домени ``documents``-ро илова кард (кодҳои он бо ``approval.``
+#: оғоз мешаванд — ниг. эзоҳи истисно дар ``event_catalog._SOURCES``).
 SOURCE_MODULES: dict[str, ModuleType] = {
     "construction": construction_events,
     "procurement": procurement_events,
@@ -58,6 +61,7 @@ SOURCE_MODULES: dict[str, ModuleType] = {
     "properties": properties_events,
     "crm": crm_events,
     "reservations": reservations_events,
+    "documents": documents_events,
 }
 
 
@@ -130,6 +134,14 @@ KNOWN_PREFIX_EXCEPTIONS: dict[str, str] = {
     "reservation.released": "reservations",
     "reservation.extended": "reservations",
     "reservation.expired": "reservations",
+    # Phase 13 — домени ``documents``, префикси ``approval``. Ҳамон ҳолати
+    # ``project.health.changed``: префикс номи ОБЪЕКТ аст, на номи апп. Мавзӯи
+    # ҳар се рӯйдод худи тасдиқ/делегатсия мебошад, ва муҳаррики тасдиқ дар
+    # ``apps/procurement`` зиндагӣ мекунад — яъне номи ``documents.approval.*``
+    # ҳам дароз мебуд, ҳам дурӯғ мегуфт.
+    "approval.delegation_created": "documents",
+    "approval.delegation_revoked": "documents",
+    "approval.delegated_decision": "documents",
 }
 
 
