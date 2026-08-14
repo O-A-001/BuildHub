@@ -138,6 +138,39 @@ def test_task_declares_the_expected_queue(discovered_registry, task_name, queue)
     assert task.queue == queue, f"{task_name} бояд дар навбати «{queue}» бошад"
 
 
+def test_the_worker_actually_consumes_every_declared_queue():
+    """``docker-compose.yml`` бояд ҲАМАИ навбатҳои эълоншударо бардорад.
+
+    *** НУҚСИ ВОҚЕӢ, КИ ИН ТЕСТРО ТАВЛИД КАРД ***
+
+    Навбати ``webhooks`` дар ``CELERY_TASK_QUEUES_NAMES`` ва дар худи task-ҳо
+    дуруст эълон шуда буд, вале дар парчами ``-Q``-и коргар набуд. Натиҷа:
+    ҳар таҳвили webhook навбат мегирифт ва ҲЕҶ ГОҲ бардошта намешуд — сатр
+    абадӣ дар ҳолати ``pending`` мемонд.
+
+    Ҳеҷ як тести дигар инро дида наметавонад: дар муҳити тест Celery режими
+    ``ALWAYS_EAGER`` дорад ва task дарҳол дар ҳамон раванд иҷро мешавад,
+    яъне навбат умуман истифода намешавад. Танҳо муқоисаи МАТНИИ танзимот бо
+    фармони воқеии контейнер ин холигоҳро мебандад.
+    """
+    import re
+    from pathlib import Path
+
+    from django.conf import settings
+
+    compose = Path(settings.BASE_DIR).resolve().parent / "docker-compose.yml"
+    text = compose.read_text(encoding="utf-8")
+    match = re.search(r'"-Q",\s*"([^"]+)"', text)
+    assert match is not None, f"фармони коргар дар {compose} парчами -Q надорад"
+
+    consumed = {name.strip() for name in match.group(1).split(",") if name.strip()}
+    declared = set(settings.CELERY_TASK_QUEUES_NAMES)
+    assert declared <= consumed, (
+        "навбатҳои эълоншуда, вале бардошта нашуда: "
+        f"{sorted(declared - consumed)} — онҳоро ба -Q-и docker-compose.yml илова кунед"
+    )
+
+
 def test_beat_routes_webhook_tasks_to_their_queue():
     """Сабти beat низ навбатро ошкоро гӯяд — `options.queue`."""
     from config.celery import app
