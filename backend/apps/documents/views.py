@@ -127,7 +127,11 @@ def _apply_date_aliases(request: Request) -> None:
         mutable[target] = value
     # ``query_params``-и DRF кэши ``request._request.GET`` аст — маҳз ҳамонро
     # иваз мекунем, вагарна backend-и филтр нусхаи кӯҳнаро мебинад.
-    request._request.GET = mutable  # noqa: SLF001 — ягона роҳи иваз кардани filter input
+    #
+    # ``type: ignore``: Django ``HttpRequest.GET``-ро ҳамчун тағйирнопазир
+    # эълон мекунад, вале ин ҷо маҳз нусхаи ТОЗА гузошта мешавад — ҳамон
+    # намунаи ``QueryDict.copy()`` дар худи ҳуҷҷати Django.
+    request._request.GET = mutable  # type: ignore[assignment]
 
 
 def _allowed_kinds(request: Request) -> dict[str, bool]:
