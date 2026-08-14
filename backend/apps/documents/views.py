@@ -78,6 +78,58 @@ EXPORT_PERMISSION = services_export.EXPORT_PERMISSION
 _PERMISSION_DENY_ALL = "document.__deny_all__"
 
 
+#: Номҳои алтернативии филтри сана.
+#:
+#: 【ЧАРО ДУ НОМ】``DjangoFilterBackend`` номи `<майдон>__<lookup>`-ро месозад
+#: (``document_date__gte``), содирот бошад ``parse_filters``-и дастӣ дорад ва
+#: номҳои кӯтоҳи ``date_from``/``date_to``-ро мехонад. Ҳамон се филтр дар ду
+#: endpoint ду ном доштанд ва мизоҷ бояд дар ёд медошт, ки дар кадом саҳифа
+#: кадомашро фиристад — доми хомӯш барои ҳар истеъмолкунандаи оянда.
+#:
+#: Ба ҷои таҳрири номи мавҷуда (он аллакай дар мизоҷ ва тестҳо қулф аст),
+#: номҳои кӯтоҳ ҳамчун АЛИАС қабул мешаванд: ҳарду шакл кор мекунад.
+_DATE_ALIASES: dict[str, str] = {
+    "date_from": "document_date__gte",
+    "date_to": "document_date__lte",
+}
+
+
+def _validate_registry_filters(request: Request) -> None:
+    """``kind``/``module``-и ношиносро РАД мекунад — ҳамон дарвозаи содирот.
+
+    *** ЧАРО ИН ЛОЗИМ АСТ ***
+
+    ``DjangoFilterBackend`` барои ``kind`` филтри матнии оддӣ месозад: коди
+    хатонавишт ба ``WHERE kind = 'nope'`` табдил меёбад ва саҳифа бо ҷавоби
+    ``200`` ва рӯйхати ХОЛӢ бармегардад. Корбар инро «ҳуҷҷат нест» мехонад ва
+    ҷустуҷӯро бас мекунад — ҳамон доме, ки сарҳади берунии Phase 12 бо рад
+    кардани параметри ношинос баст.
+
+    Содирот аллакай ``services_export.parse_filters``-ро дорад ва ``422``
+    медиҳад. Ин ҷо ҳамон дарвоза ба феҳрист ва ҷустуҷӯ гузошта мешавад, то се
+    endpoint-и ЯК филтр як хел рафтор кунанд.
+    """
+    services_export.parse_filters(request.query_params)
+
+
+def _apply_date_aliases(request: Request) -> None:
+    """``date_from``/``date_to`` → номҳои ``DjangoFilterBackend``."""
+    params = request.query_params
+    missing = {
+        target: params[alias]
+        for alias, target in _DATE_ALIASES.items()
+        if params.get(alias) and not params.get(target)
+    }
+    if not missing:
+        return
+    mutable = params.copy()
+    for target, value in missing.items():
+        mutable[target] = value
+    # ``query_params``-и DRF кэши ``request._request.GET`` аст — маҳз ҳамонро
+    # иваз мекунем, вагарна backend-и филтр нусхаи кӯҳнаро мебинад.
+    request._request.GET = mutable  # noqa: SLF001 — ягона роҳи иваз кардани filter input
+
+
 def _allowed_kinds(request: Request) -> dict[str, bool]:
     """``код -> оё сатрҳои махфӣ низ равоянд`` барои узвияти дархост.
 
@@ -146,6 +198,11 @@ class DocumentRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     def get_queryset(self) -> Any:
         return services_index.index_queryset(self.request.company, _allowed_kinds(self.request))
 
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        super().initial(request, *args, **kwargs)
+        _validate_registry_filters(request)
+        _apply_date_aliases(request)
+
     @extend_schema(
         tags=[DOCUMENTS_TAG],
         summary="Реестри ягонаи ҳуҷҷатҳои ҳамаи модулҳо",
@@ -193,6 +250,11 @@ class DocumentSearchView(mixins.ListModelMixin, viewsets.GenericViewSet):
     def get_queryset(self) -> Any:
         queryset = services_index.index_queryset(self.request.company, _allowed_kinds(self.request))
         return services_index.search_index(queryset, self.request.query_params.get("q", ""))
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        super().initial(request, *args, **kwargs)
+        _validate_registry_filters(request)
+        _apply_date_aliases(request)
 
     @extend_schema(
         tags=[DOCUMENTS_TAG],
