@@ -54,6 +54,7 @@ from apps.construction import notifications as construction_notifications
 from apps.construction import services_task
 from apps.construction.models_task import ConstructionTask
 from apps.crm import events as crm_events
+from apps.documents import events as documents_events
 from apps.equipment import events as equipment_events
 from apps.equipment import notifications as equipment_notifications
 from apps.executive import events as executive_events
@@ -139,6 +140,13 @@ NOT_YET_WIRED: dict[str, str] = {
         "рӯйдод сабт мешавад. Ҳамин ки даъват илова шавад, код ХУД АЗ ХУД васл "
         "мегардад (нуқтаи васл дар ``_emit_now`` аст)."
     ),
+    # --- Phase 13 W1-A: се коди ``approval.*`` ВАСЛ ШУДАНД --------------------
+    # Онҳо аз ин рӯйхат бароварда шуданд. Нуқтаҳои васл:
+    #   * ``apps/documents/services_delegation.py::create_delegation`` ва
+    #     ``revoke_delegation`` — ``delegation_created``/``delegation_revoked``;
+    #   * ``apps/documents/services_delegation.py::announce_delegated_decision``,
+    #     ки ``apps/procurement/services_approvals.decide`` онро ҳангоми қарори
+    #     аз номи каси дигар даъват мекунад — ``delegated_decision``.
 }
 
 
@@ -372,6 +380,22 @@ def _emit_reservations(company) -> None:
     )
 
 
+def _emit_documents(company) -> None:
+    """Домени ``documents`` (Phase 13) — ҳамон роҳи ``crm``/``reservations``.
+
+    Дар ин апп ``notifications.py`` нест: нуқтаи васли воқеӣ
+    ``services_delegation._announce`` мебошад ва он маҳз
+    ``publish_domain_event_after_commit``-ро даъват мекунад. Ин ҷо ҳамон роҳ
+    бе базаи делегатсия такрор мешавад — тест сарҳади ТРАНСПОРТро месанҷад,
+    на сервиси делегатсияро (он тести худро дорад).
+    """
+    hooks.publish_domain_event_after_commit(
+        company,
+        documents_events.DELEGATION_CREATED,
+        {"delegation_id": str(uuid.uuid4()), "scope": "all"},
+    )
+
+
 #: ``(домен, коди рӯйдод, даъваткунандаи нуқтаи васл)``.
 WIRING_POINTS: tuple[tuple[str, str, object], ...] = (
     ("construction", construction_events.TASK_COMPLETED, _emit_construction),
@@ -385,6 +409,7 @@ WIRING_POINTS: tuple[tuple[str, str, object], ...] = (
     ("properties", properties_events.UNIT_STATUS_CHANGED, _emit_properties),
     ("crm", crm_events.NOTE_CREATED, _emit_crm),
     ("reservations", reservations_events.RESERVATION_CREATED, _emit_reservations),
+    ("documents", documents_events.DELEGATION_CREATED, _emit_documents),
 )
 
 
@@ -839,9 +864,13 @@ def test_every_catalog_code_is_wired_or_declared():
 
 
 def test_catalog_size_and_domains_are_unchanged():
-    """136 код, 11 домен — тағйири беэътибор бояд дар diff намоён шавад."""
-    assert len(EVENT_CATALOG) == 136
-    assert len({definition.domain for definition in EVENT_CATALOG.values()}) == 11
+    """139 код, 12 домен — тағйири беэътибор бояд дар diff намоён шавад.
+
+    Phase 13 се коди ``approval.*`` ва домени ``documents``-ро илова кард
+    (136→139, 11→12).
+    """
+    assert len(EVENT_CATALOG) == 139
+    assert len({definition.domain for definition in EVENT_CATALOG.values()}) == 12
 
 
 def test_every_domain_has_a_wiring_point():

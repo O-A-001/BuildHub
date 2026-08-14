@@ -8,6 +8,36 @@
 мантиқ дар ҳар ҳуҷҷат такрор мешуд, ақаллан яке аз нусхаҳо ногузир яке аз
 санҷишҳоро гум мекард. Ҳуҷҷат танҳо се атрибут дошта бошад, кофист:
 ``company``(``company_id``), ``created_by_id`` ва ``pk``.
+
+*** ДЕЛЕГАТСИЯ (Phase 13, W1-A) — ЧАРО МАҲЗ ИН ҶО ВА ЧАРО ХОМӮШОНА ***
+
+``apps.documents.ApprovalDelegation`` мегӯяд: «дар ин тиреза супоришҳои
+делегатор ба делегат мераванд». Барои он ки ин ҳақиқат ба ҳамаи ҳафт ҷараёни
+домен (PR/PO/буҷет/смета/шартнома/ҳисобнома/фармони тағйирот) бирасад, ду
+роҳ буд:
+
+1. ба ҳар ҳафт функсияи ``approve_*``/``reject_*`` параметри нав илова кардан —
+   яъне ҳафт файли соҳиби дигарро таҳрир кардан ва ҳафт ҷои имконияти
+   фаромӯшӣ сохтан;
+2. делегатсияро ХУДИ муҳаррик ҳал кунад.
+
+Роҳи дуюм интихоб шуд. ``advance_chain`` вақте ки узвият ба ҳеҷ қадами кушода
+рост НАМЕОЯД, як бор мепурсад: «оё касе супориши худро ба ту додааст ва оё
+ҲАМОН КАС ба ин қадам рост меояд?» Дар роҳи муваффақ (узвият худаш соҳиби
+қадам аст) ягон пурсиши иловагӣ намешавад.
+
+*** СЕ ҚОИДАИ ҚАТЪИИ ДЕЛЕГАТСИЯ ***
+
+1. **Занҷир ҲАЛ НАМЕШАВАД.** A→B ва B→C маънои A→C-ро НАДОРАД. Ниг. сабаби
+   пурра дар ``apps/documents/services_delegation.py``.
+2. **Делегат аз делегатор пурқувваттар намешавад.** Ҳангоми қарор иҷозати
+   ВОҚЕИИ делегатор аз нав санҷида мешавад — на танҳо мавҷудияти сатри
+   делегатсия. Делегатори иҷозаташ гирифташуда ҳеҷ чиз намедиҳад.
+3. **Манъи худ-тасдиқ ду тарафа мешавад.** Агар МУАЛЛИФи ҳуҷҷат делегатор
+   бошад, делегат низ онро тасдиқ карда наметавонад — вагарна ҳар муаллиф
+   метавонист ҳуқуқи худро ба ҳамкораш «супорад» ва ҳуҷҷати худро аз номи
+   худаш тасдиқ кунонад. Ин дарвоза дар ``ensure_decision_guards`` аст, яъне
+   дар ҲАМОН ҷое, ки худ-тасдиқи оддӣ баста мешавад.
 """
 
 from __future__ import annotations
@@ -70,7 +100,7 @@ def resolve_policy(
     )
 
 
-def ensure_decision_guards(document: Any, approver_membership) -> None:
+def ensure_decision_guards(document: Any, approver_membership, *, on_behalf_of=None) -> None:
     """Санҷишҳои ҳатмии ҲАР қарор: узвият фаъол, ҳам-tenant, худ-тасдиқ.
 
     【ЧАРО ҶУДО】ин guard-ҳо бояд ҳатто вақте иҷро шаванд, ки сиёсат мувофиқ
@@ -79,6 +109,11 @@ def ensure_decision_guards(document: Any, approver_membership) -> None:
     мекард, ҳарчанд ``self_approval_allowed=False`` глобалӣ эълон шудааст.
     Қабатҳои approve-и PR/PO инро дар шохаи «бе сиёсат» даъват мекунанд;
     ``decide`` худаш ҳам аз ҳамин мегузарад.
+
+    ``on_behalf_of`` (Phase 13) — узвияти ДЕЛЕГАТОР, агар қарор аз номи каси
+    дигар гирифта шавад. Он ҳамон се санҷишро мегирад ва илова бар он
+    дарвозаи КАЛИДИИ делегатсияро мебандад: муаллифи ҳуҷҷат наметавонад
+    тавассути делегат имзои худро гирад (ниг. қоидаи 3-и docstring-и модул).
     """
     if not approver_membership.is_active:
         raise err.MembershipInactive()
@@ -89,18 +124,38 @@ def ensure_decision_guards(document: Any, approver_membership) -> None:
         # Тасдиқкунандаи ширкати дигар: ин на «иҷозат нест», балки кӯшиши
         # убури сарҳади tenant аст — ҳамон коде, ки қабати tenancy медиҳад.
         raise err.TenantMismatch()
+    if on_behalf_of is not None:
+        if on_behalf_of.company_id != company_id:
+            raise err.TenantMismatch()
+        if not on_behalf_of.is_active:
+            raise err.ApprovalDelegationInvalid(
+                details={"reason": "inactive", "delegator_id": str(on_behalf_of.pk)}
+            )
+        if on_behalf_of.pk == approver_membership.pk:
+            raise err.ApprovalDelegationInvalid(
+                details={"reason": "self", "delegator_id": str(on_behalf_of.pk)}
+            )
     approver = approver_membership.user
     settings_row = get_settings(approver_membership.company)
     self_approval_allowed = bool(settings_row and settings_row.self_approval_allowed)
-    if (
-        not self_approval_allowed
-        and getattr(document, "created_by_id", None) is not None
-        and document.created_by_id == approver.id
-    ):
-        raise err.BusinessRuleViolation(
-            "Худ-тасдиқ бо танзимоти ҷорӣ манъ аст.",
-            details={"reason": "self_approval_forbidden", "document_id": str(document.pk)},
-        )
+    author_id = getattr(document, "created_by_id", None)
+    if not self_approval_allowed and author_id is not None:
+        if author_id == approver.id:
+            raise err.BusinessRuleViolation(
+                "Худ-тасдиқ бо танзимоти ҷорӣ манъ аст.",
+                details={"reason": "self_approval_forbidden", "document_id": str(document.pk)},
+            )
+        if on_behalf_of is not None and author_id == on_behalf_of.user_id:
+            # ТЕСТИ МУҲИМТАРИНИ делегатсия: бе ин шоха делегатсия ба роҳи
+            # гардиши дарвозаи худ-тасдиқ табдил меёфт — муаллиф ҳуқуқи худро
+            # ба ҳамкораш медод ва ҳуҷҷати худашро аз номи худаш имзо мекунонд.
+            raise err.ApprovalSelfDecision(
+                details={
+                    "reason": "delegator_is_author",
+                    "document_id": str(document.pk),
+                    "on_behalf_of_id": str(on_behalf_of.pk),
+                }
+            )
 
 
 def decide(
@@ -111,6 +166,7 @@ def decide(
     decision: str,
     reason: str = "",
     step: ApprovalStep | None = None,
+    on_behalf_of=None,
     request: Any = None,
 ) -> ApprovalDecision:
     """Қарори тасдиқро сабт мекунад; такрори ҳамон approver idempotent аст.
@@ -123,6 +179,13 @@ def decide(
     Idempotent танҳо барои ҲАМОН қарор: агар сатри мавҷуда қарори ДИГАР дошта
     бошад (масалан rejected ҳаст, approve мепурсанд) — 409, на дубораистифода:
     сатри rejected ҳеҷ гоҳ «имзои тасдиқ» ҳисоб намешавад.
+
+    ``on_behalf_of`` — узвияти ДЕЛЕГАТОР. Сатри қарор ҳамеша ба номи касе сабт
+    мешавад, ки ВОҚЕАН тугмаро пахш кард (``approver``); аз номи кӣ гирифта
+    шудан дар ``snapshot["on_behalf_of"]`` ва дар audit меистад. Ҳарду ном
+    ҲАТМианд: ҳисоботи мутобиқат (compliance) савол намедиҳад «кӣ имзо кард»,
+    балки «оё имзои дуруст аст» — ва ҷавоб бе ҷуфти «кӣ пахш кард / аз номи кӣ»
+    маъно надорад.
     """
     if document_type not in ApprovalDocumentType.values:
         raise err.ValidationError(
@@ -134,7 +197,7 @@ def decide(
             "Қарори тасдиқ нодуруст аст.",
             details={"decision": decision, "allowed": list(ApprovalDecision.Decision.values)},
         )
-    ensure_decision_guards(document, approver_membership)
+    ensure_decision_guards(document, approver_membership, on_behalf_of=on_behalf_of)
     company_id = document.company_id
     if step is not None and step.company_id != company_id:
         raise err.TenantMismatch()
@@ -145,6 +208,9 @@ def decide(
         return _require_same_decision(existing, decision)
 
     snapshot = _document_snapshot(document)
+    if on_behalf_of is not None:
+        snapshot["on_behalf_of"] = _actor_ref(on_behalf_of)
+        snapshot["decided_by"] = _actor_ref(approver_membership)
     try:
         with transaction.atomic():
             row = ApprovalDecision.objects.create(
@@ -177,10 +243,48 @@ def decide(
         entity_label=f"{document_type}:{document.pk}",
         new_values={"decision": decision, "snapshot": snapshot},
         reason=reason,
+        # 【ЧАРО ``metadata`` ВА НА ТАНҲО ``new_values``】аудити «кӣ пахш кард /
+        # аз номи кӣ» бояд ФИЛТРШАВАНДА бошад: муфаттиш «ҳамаи қарорҳои аз номи
+        # фалонӣ гирифташуда»-ро мепурсад, на матни snapshot-ро мехонад.
+        metadata=(
+            {
+                "on_behalf_of": _actor_ref(on_behalf_of),
+                "decided_by": _actor_ref(approver_membership),
+            }
+            if on_behalf_of is not None
+            else {}
+        ),
         severity="notice",
         request=request,
     )
+    if on_behalf_of is not None:
+        # Рӯйдод аз домени ``documents`` меояд — маҳз он соҳиби делегатсия аст.
+        from apps.documents.services_delegation import announce_delegated_decision
+
+        announce_delegated_decision(
+            row,
+            delegate_membership=approver_membership,
+            delegator_membership=on_behalf_of,
+            kind=inbox_kind_for(document_type),
+        )
     return row
+
+
+def _actor_ref(membership) -> dict[str, str]:
+    """«Кӣ» -и хондашаванда барои snapshot ва audit — ID + номи намоишӣ."""
+    return {
+        "membership_id": str(getattr(membership, "pk", "") or ""),
+        **_user_ref(getattr(membership, "user", None)),
+    }
+
+
+def _user_ref(user) -> dict[str, str]:
+    """``{user_id, display_name}``. Корбари ``None`` (сатри seed) сатри холӣ медиҳад."""
+    if user is None:
+        return {"user_id": "", "display_name": ""}
+    full_name = getattr(user, "get_full_name", None)
+    display = (full_name() if callable(full_name) else "") or getattr(user, "email", "")
+    return {"user_id": str(user.pk), "display_name": str(display)}
 
 
 def advance_chain(
@@ -236,6 +340,9 @@ def advance_chain(
         matched = next(
             (s for s in pending if _membership_matches_step(approver_membership, s)), None
         )
+        delegator = None
+        if matched is None:
+            matched, delegator = _delegated_step(approver_membership, pending, document_type)
         row = decide(
             document,
             document_type=document_type,
@@ -243,6 +350,7 @@ def advance_chain(
             decision=decision,
             reason=reason,
             step=matched,
+            on_behalf_of=delegator,
             request=request,
         )
         return row, True
@@ -268,6 +376,13 @@ def advance_chain(
         (s for s in eligible if s.approver_user_id == approver_membership.user_id),
         eligible[0] if eligible else None,
     )
+    delegator = None
+    if matched is None:
+        # Танҳо ҲОЗИР — вақте узвият ХУДАШ ба ҳеҷ қадам рост намеояд — як
+        # пурсиши делегатсия меравад. Роҳи муваффақи оддӣ ҳеҷ пурсиши иловагӣ
+        # намегирад (ниг. docstring-и модул).
+        open_steps = [s for s in current_group if s.pk not in approved_step_ids]
+        matched, delegator = _delegated_step(approver_membership, open_steps, document_type)
     if matched is None:
         raise err.BusinessRuleViolation(
             "Тасдиқи қадами навбатии занҷир дар ваколати шумо нест.",
@@ -292,6 +407,7 @@ def advance_chain(
         decision=decision,
         reason=reason,
         step=matched,
+        on_behalf_of=delegator,
         request=request,
     )
     remaining = [s for s in pending if s.pk != matched.pk]
@@ -341,6 +457,53 @@ def _membership_matches_step(membership, step: ApprovalStep) -> bool:
             role__is_active=True,
         ).exists()
     return False
+
+
+def _delegated_step(membership, steps: list[ApprovalStep], document_type: str):
+    """``(қадам, узвияти делегатор)`` — агар супориш ба ``membership`` дода шуда бошад.
+
+    Бармегардонад ``(None, None)``, вақте делегатсияи ФАЪОЛ нест ё ҳеҷ
+    делегатор ба қадамҳои кушода рост намеояд.
+
+    【ЧАРО ИҶОЗАТИ ДЕЛЕГАТОР ИН ҶО САНҶИДА МЕШАВАД】Сатри делегатсия метавонад
+    моҳҳо пеш сохта шуда бошад ва аз он вақт нақши делегатор гирифта шуда
+    бошад (аз кор рафт, ба шӯъбаи дигар гузашт). Агар мо танҳо ба МАВҶУДИЯТи
+    сатр такя мекардем, делегат ҳуқуқеро истифода мебурд, ки соҳиби аслии он
+    дигар надорад — яъне делегатсия ба роҳи нигоҳ доштани имтиёзи бекоршуда
+    табдил меёфт. Бинобар ин иҷозати ВОҚЕИИ делегатор ҳар дафъа аз нав хонда
+    мешавад.
+
+    Диққат: ``_membership_matches_step`` бо узвияти ДЕЛЕГАТОР даъват мешавад —
+    маҳз ӯ соҳиби қадам аст, на делегат.
+    """
+    if not steps:
+        return None, None
+    from apps.documents.services_delegation import active_delegations_for
+
+    delegations = active_delegations_for(membership, kind=inbox_kind_for(document_type))
+    if not delegations:
+        return None, None
+    for delegation in delegations:
+        delegator = delegation.delegator
+        if not delegator.is_active:
+            continue
+        matched = next((s for s in steps if _membership_matches_step(delegator, s)), None)
+        if matched is None:
+            continue
+        if not _delegator_still_allowed(delegator, document_type):
+            continue
+        return matched, delegator
+    return None, None
+
+
+def _delegator_still_allowed(delegator, document_type: str) -> bool:
+    """Оё делегатор ҲОЗИР ҳам иҷозати тасдиқи ҳамин навъро дорад."""
+    from apps.permissions.services import authz
+
+    code = decide_permission_for(document_type)
+    if not code:  # pragma: no cover — навъи берун аз ҷадвал делегатсия намешавад
+        return False
+    return bool(authz.has_permission(delegator, code))
 
 
 def _step_groups(steps: list[ApprovalStep]) -> list[list[ApprovalStep]]:
@@ -405,12 +568,29 @@ class PendingDocumentSpec:
     statuses: tuple[str, ...]
     amount_field: str
     number_field: str
+    #: Матни намоишии банд. ХОЛӢ будан хато нест: PR/PO номи хондашаванда
+    #: надоранд ва ягона муайянкунандаи онҳо РАҚАМ аст — сохтани «ном»-и сунъӣ
+    #: рӯйхатро бадтар мекард (ҳамон қарори ``registry.supplier_contract``).
+    title_field: str
     #: Навъи объект барои ``source_link`` (§132) — ҳамон луғате, ки frontend
     #: ба роҳи саҳифа табдил медиҳад.
     source_type: str
     #: Роҳи frontend. Backend роҳро НАМЕСОЗАД, вале қарордоди ягона лозим аст,
     #: вагарна ҳар экран роҳи худро тахмин мекард.
     url_template: str
+    #: --- Phase 13: се майдоне, ки сабади ЯГОНАРО имконпазир мекунанд --------
+    #: Иҷозати ДИДАНИ ҳуҷҷати ин навъ. Бе он банд дар сабад умуман пайдо
+    #: намешавад — ``approval.inbox_view`` танҳо дари вурудро мекушояд ва набояд
+    #: ба «дари паси» феҳристи молиявӣ табдил ёбад (ҳамон қоидаи
+    #: ``documents/registry.py``).
+    view_permission: str
+    #: Иҷозати ВОҚЕИИ қарор — ҳамон коде, ки endpoint-и ДОМЕН талаб мекунад.
+    decide_permission: str
+    #: ``"модул:функсия"`` — сервиси ДОМЕН, ки қарорро иҷро мекунад. Диспетчери
+    #: сабад мантиқи тасдиқро ТАКРОР НАМЕКУНАД, балки маҳз ҳаминро даъват
+    #: мекунад; сатр аст, на функсия — ниг. сабаби ``model_path``.
+    approve_service: str
+    reject_service: str
 
 
 def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
@@ -436,8 +616,13 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(PurchaseRequest.Status.SUBMITTED, PurchaseRequest.Status.IN_REVIEW),
             amount_field="total_estimated",
             number_field="number",
+            title_field="",
             source_type="purchase_request",
             url_template="/procurement/requests/{id}",
+            view_permission="procurement.view",
+            decide_permission="procurement.approve",
+            approve_service="apps.procurement.services_requests:approve_request",
+            reject_service="apps.procurement.services_requests:reject_request",
         ),
         PendingDocumentSpec(
             document_type=ApprovalDocumentType.PURCHASE_ORDER,
@@ -445,8 +630,13 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(PurchaseOrder.Status.SUBMITTED,),
             amount_field="total_amount",
             number_field="number",
+            title_field="",
             source_type="purchase_order",
             url_template="/procurement/orders/{id}",
+            view_permission="procurement.view",
+            decide_permission="procurement.approve",
+            approve_service="apps.procurement.services_orders:approve_order",
+            reject_service="apps.procurement.services_orders:reject_order",
         ),
         PendingDocumentSpec(
             document_type=ApprovalDocumentType.BUDGET,
@@ -454,8 +644,13 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(ProjectBudget.Status.SUBMITTED,),
             amount_field="total_budget",
             number_field="number",
+            title_field="name",
             source_type="project_budget",
             url_template="/finance/budgets/{id}",
+            view_permission="finance.view",
+            decide_permission="finance.approve_budget",
+            approve_service="apps.finance.services_budget:approve",
+            reject_service="apps.finance.services_budget:reject",
         ),
         PendingDocumentSpec(
             document_type=ApprovalDocumentType.ESTIMATE,
@@ -463,8 +658,16 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(Estimate.Status.SUBMITTED,),
             amount_field="total",
             number_field="number",
+            title_field="name",
             source_type="estimate",
             url_template="/finance/estimates/{id}",
+            # Смета ҳамон дарвозаи буҷетро дорад — ниг. ``views_estimate.py``
+            # (``"approve": APPROVE_BUDGET``). Реестр ҳақиқати ҷориро такрор
+            # мекунад ва коди нав ихтироъ намекунад.
+            view_permission="finance.view",
+            decide_permission="finance.approve_budget",
+            approve_service="apps.finance.services_estimate:approve",
+            reject_service="apps.finance.services_estimate:reject",
         ),
         PendingDocumentSpec(
             document_type=ApprovalDocumentType.PROJECT_CONTRACT,
@@ -472,8 +675,16 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(ProjectContract.Status.SUBMITTED,),
             amount_field="current_value",
             number_field="number",
+            title_field="title",
             source_type="project_contract",
             url_template="/finance/contracts/{id}",
+            view_permission="finance.view",
+            decide_permission="finance.approve_contract",
+            approve_service="apps.finance.services_contract:approve_contract",
+            # Шартномаи лоиҳа функсияи ``reject``-и ҷудо НАДОРАД: рад дар домен
+            # гузариши ҳолат аст (``transition``). Диспетчери сабад инро ҳамчун
+            # «амали дастнорас» нишон медиҳад, на тугмаи дурӯғ.
+            reject_service="",
         ),
         PendingDocumentSpec(
             document_type=ApprovalDocumentType.VENDOR_INVOICE,
@@ -481,8 +692,13 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(VendorInvoice.Status.SUBMITTED, VendorInvoice.Status.UNDER_REVIEW),
             amount_field="total_amount",
             number_field="number",
+            title_field="counterparty_name",
             source_type="vendor_invoice",
             url_template="/finance/invoices/{id}",
+            view_permission="finance.view",
+            decide_permission="finance.approve_invoice",
+            approve_service="apps.finance.services_invoice:approve_invoice",
+            reject_service="apps.finance.services_invoice:reject_invoice",
         ),
         PendingDocumentSpec(
             document_type=ApprovalDocumentType.CHANGE_ORDER,
@@ -490,10 +706,47 @@ def _pending_specs() -> tuple[PendingDocumentSpec, ...]:
             statuses=(ChangeOrder.Status.SUBMITTED, ChangeOrder.Status.UNDER_REVIEW),
             amount_field="cost_impact",
             number_field="number",
+            title_field="title",
             source_type="change_order",
             url_template="/finance/change-orders/{id}",
+            view_permission="finance.view",
+            decide_permission="finance.approve_change_order",
+            approve_service="apps.finance.services_change_order:approve",
+            reject_service="apps.finance.services_change_order:reject",
         ),
     )
+
+
+def spec_for_document_type(document_type: str) -> PendingDocumentSpec | None:
+    """Сатри реестр аз рӯи ``ApprovalDocumentType``; ношинос → ``None``.
+
+    ФУНКСИЯ аст, на луғати сатҳи модул: ``_pending_specs`` моделҳои
+    ``finance``-ро import мекунад ва ``finance`` худаш ``procurement``-ро —
+    луғати сатҳи модул даври import месохт (ҳамон сабаби худи ``_pending_specs``).
+    """
+    for spec in _pending_specs():
+        if spec.document_type == document_type:
+            return spec
+    return None
+
+
+def decide_permission_for(document_type: str) -> str:
+    """Коди иҷозати ВОҚЕИИ қарор барои як навъи ҳуҷҷат; ношинос → сатри холӣ."""
+    spec = spec_for_document_type(document_type)
+    return spec.decide_permission if spec is not None else ""
+
+
+def inbox_kind_for(document_type: str) -> str:
+    """``ApprovalDocumentType`` → коди ЯГОНАИ сабад (``source_type``).
+
+    Ду вокабуляр вуҷуд доранд ва ҳарду ҳаққонӣ: ``"PR"`` калиди базаи
+    ``ApprovalDecision`` аст (кӯтоҳ, тағйирнопазир), ``"purchase_request"``
+    бошад қарордоди ОММАВИИ frontend (``SOURCE_URL_TEMPLATES``-и Маркази
+    назорат аллакай ҳаминро мебарад). Тарҷума МАҲЗ дар як ҷо мемонад — ҳамин
+    функсия — то делегатсия, сабад ва Маркази назорат як забон гап зананд.
+    """
+    spec = spec_for_document_type(document_type)
+    return spec.source_type if spec is not None else ""
 
 
 def _load_model(path: str) -> Any:
@@ -522,13 +775,13 @@ def _match_policy(policies: list[ApprovalPolicy], amount: Decimal) -> ApprovalPo
 MAX_PENDING_APPROVALS: Final = 100
 
 
-def pending_approvals_for(membership) -> list[dict[str, Any]]:
+def pending_approvals_for(membership, *, include_delegated: bool = True) -> list[dict[str, Any]]:
     """Ҳуҷҷатҳое, ки интизори имзои МАҲЗ ҲАМИН узвият мебошанд.
 
     Бармегардонад рӯйхати луғатҳо::
 
         {document_type, source_type, source_id, number, amount, currency,
-         project_id, status, step_sequence, submitted_at, url}
+         project_id, status, step_sequence, submitted_at, url, on_behalf_of}
 
     Қоида АЙНАН ҳамон қоидаи ``advance_chain`` аст:
 
@@ -540,6 +793,48 @@ def pending_approvals_for(membership) -> list[dict[str, Any]]:
     Ҳуҷҷати бе сиёсат ё бе қадам дар рӯйхат НЕСТ: он «интизори ман» нест —
     онро ҳар соҳиби иҷозати тасдиқ бидуни навбат имзо карда метавонад ва
     гузоштани он ба inbox-и ҳама рӯйхатро бемаъно мекард.
+
+    *** ДЕЛЕГАТСИЯ (Phase 13) ***
+
+    Илова бар супоришҳои ХУДИ корбар, супоришҳои ҳамаи делегаторҳои ФАЪОЛи ӯ
+    низ бармегарданд — ҳар кадоме бо ``on_behalf_of`` -и ОШКОР
+    (``{membership_id, user_id, display_name}``). Банди бе делегатсия
+    ``on_behalf_of=None`` мегирад: шакли банд ҳамеша ЯКХЕЛА аст, то UI маҷбур
+    набошад ду навъи бандро фарқ кунад.
+
+    Такрор нест: агар ҳамон ҳуҷҷат ҳам «супориши ман» бошад ва ҳам «супориши
+    делегатор», банди ШАХСӢ мемонад — қарори шахсӣ ҳамеша қавитар аст.
+    """
+    if membership is None or not membership.is_active:
+        return []
+    items = _pending_for_membership(membership)
+    if include_delegated:
+        from apps.documents.services_delegation import active_delegations_for
+
+        seen = {(item["document_type"], item["source_id"]) for item in items}
+        for delegation in active_delegations_for(membership):
+            delegator = delegation.delegator
+            if not delegator.is_active:
+                continue
+            reference = _actor_ref(delegator)
+            for row in _pending_for_membership(delegator):
+                key = (row["document_type"], row["source_id"])
+                if key in seen or not delegation.covers(row["source_type"]):
+                    continue
+                if not _delegator_still_allowed(delegator, row["document_type"]):
+                    continue
+                seen.add(key)
+                items.append({**row, "on_behalf_of": reference})
+    # Тартиби ДЕТЕРМИНИСТӢ: кӯҳнатарин аввал, баробарӣ бо навъ ва рақам.
+    items.sort(key=lambda item: (item["submitted_at"], item["document_type"], item["number"]))
+    return items[:MAX_PENDING_APPROVALS]
+
+
+def _pending_for_membership(membership) -> list[dict[str, Any]]:
+    """Ҳастаи ``pending_approvals_for`` барои ЯК узвият, бе делегатсия.
+
+    Ҷудо карда шуд, то шохаи делегатсия ҳамон қоидаро ТАКРОР накунад: делегат
+    маҳз ҳамон рӯйхатеро мебинад, ки делегатор мебинад.
     """
     if membership is None or not membership.is_active:
         return []
@@ -563,6 +858,9 @@ def pending_approvals_for(membership) -> list[dict[str, Any]]:
         documents = list(
             model.objects.for_company_id(company_id)
             .filter(status__in=list(spec.statuses))
+            # ``created_by`` барои «кӣ пурсид»-и сабад лозим аст. ``JOIN``
+            # аст, на пурсиши иловагӣ — буҷети дархост тағйир намеёбад.
+            .select_related("created_by")
             .order_by("created_at", "pk")
         )
         if not documents:
@@ -614,6 +912,12 @@ def pending_approvals_for(membership) -> list[dict[str, Any]]:
                     "source_type": spec.source_type,
                     "source_id": str(document.pk),
                     "number": str(getattr(document, spec.number_field, "") or ""),
+                    "title": (
+                        str(getattr(document, spec.title_field, "") or "")
+                        if spec.title_field
+                        else ""
+                    ),
+                    "requested_by": _user_ref(getattr(document, "created_by", None)),
                     "amount": str(amount),
                     "currency": getattr(document, "currency", "") or "",
                     "project_id": (
@@ -623,11 +927,11 @@ def pending_approvals_for(membership) -> list[dict[str, Any]]:
                     "step_sequence": matched.sequence,
                     "submitted_at": document.created_at,
                     "url": spec.url_template.format(id=document.pk),
+                    # Шакли банд ҳамеша якхела аст — ниг. docstring-и боло.
+                    "on_behalf_of": None,
                 }
             )
-    # Тартиби ДЕТЕРМИНИСТӢ: кӯҳнатарин аввал, баробарӣ бо навъ ва рақам.
-    items.sort(key=lambda item: (item["submitted_at"], item["document_type"], item["number"]))
-    return items[:MAX_PENDING_APPROVALS]
+    return items
 
 
 def _document_snapshot(document: Any) -> dict:
