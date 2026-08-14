@@ -232,10 +232,26 @@ class Command(BaseCommand):
             if company is None:
                 raise CommandError(f"Ширкат бо slug '{slug}' ёфт нашуд.")
             return company
+        # *** ЧАРО ОБУНА ДАР ИНТИХОБИ ХУДКОР САНҶИДА МЕШАВАД ***
+        # Ширкати намоишӣ метавонад обунаи ГУЗАШТА дошта бошад (`demo` маҳз
+        # чунин аст: trial-и он қасдан кӯҳна гузошта шудааст). Override-и
+        # `api_access` ба чунин ширкат ҳеҷ кӯмак намекунад — `has_feature`
+        # обунаи ғайрифаъолро бешарт рад мекунад, вагарна ширкати
+        # пардохтнакарда ҳамаи модулҳоро нигоҳ медошт. Бе ин санҷиш фармон
+        # ширкати аввалро мегирифт ва баъд бо traceback меафтод.
+        fallback: Company | None = None
         for candidate in DEFAULT_COMPANY_SLUGS:
             company = Company.objects.filter(slug=candidate).first()
-            if company is not None:
+            if company is None:
+                continue
+            if fallback is None:
+                fallback = company
+            if self._subscription_is_active(company):
                 return company
+        if fallback is not None:
+            # Ҳеҷ номзад обунаи фаъол надорад — хатои равшан беҳтар аз сиди
+            # нимкора аст; `_ensure_api_access` паёми дақиқро медиҳад.
+            return fallback
         raise CommandError(
             "Ширкати намоишӣ ёфт нашуд. Аввал давонед: "
             "python manage.py seed_foundation --demo (ё seed_saas_demo --demo), "
@@ -269,6 +285,12 @@ class Command(BaseCommand):
             )
         return Membership.objects.get(pk=membership_id)
 
+    @staticmethod
+    def _subscription_is_active(company: Company) -> bool:
+        """Оё обунаи ин ширкат дарвозаи имкониятро гузаронда метавонад."""
+        subscription = Subscription.objects.filter(company=company).first()
+        return subscription is not None and subscription.is_active
+
     def _ensure_api_access(self, company: Company) -> str:
         """Override-и ``api_access`` — ниг. docstring-и модул."""
         subscription = Subscription.objects.filter(company=company).first()
@@ -276,6 +298,21 @@ class Command(BaseCommand):
             raise CommandError(
                 f"Ширкати '{company.slug}' обуна надорад — дарвозаи api_access ҷавоб дода "
                 "наметавонад."
+            )
+        # *** ЧАРО ОБУНАИ ҒАЙРИФАЪОЛ ИН ҶО ҚАТЪ МЕШАВАД ***
+        # Override-и entitlement ба обунаи гузашта/боздошта ҳеҷ таъсир
+        # надорад: `has_feature` аввал `is_active`-ро месанҷад. Бе ин санҷиш
+        # фармон override-ро менавишт, баъд `create_api_key` бо
+        # `FeatureNotAvailable`-и хом меафтод ва оператор сабабро аз traceback
+        # мекофт. Обунаро ЗИНДА НАМЕКУНЕМ — ҳолати биллинги маълумоти намоишӣ
+        # қасдан танзим шудааст (Phase 11) ва сиди интегратсия ҳақ надорад
+        # онро хомӯшона иваз кунад.
+        if not subscription.is_active:
+            raise CommandError(
+                f"Обунаи ширкати '{company.slug}' фаъол нест "
+                f"(status={subscription.status}) — имконияти api_access ба он "
+                "татбиқ намешавад. Ширкати обунаи фаъолдорро бо --company-slug "
+                "нишон диҳед (масалан saas-demo-a)."
             )
         if subscription.has_feature(Feature.API_ACCESS):
             return "имконияти api_access аллакай дар план буд"

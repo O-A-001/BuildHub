@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core.management.base import CommandError
 
 from apps.integrations.management.commands import seed_integrations as seed
 from apps.integrations.models import (
@@ -89,6 +90,57 @@ def _counts(company) -> dict[str, int]:
 # =============================================================================
 # 9. Идемпотентӣ
 # =============================================================================
+@pytest.mark.django_db
+def test_inactive_subscription_stops_the_seed_with_a_clear_message(demo):
+    """Обунаи гузашта → паёми фаҳмо, на ``FeatureNotAvailable``-и хом.
+
+    Ин ҳолати ВОҚЕИИ базаи dev буд: ширкати ``demo`` trial-и кӯҳна дорад
+    (Phase 11 онро қасдан чунин гузошт). Фармон override-и ``api_access``-ро
+    менавишт ва баъд дар ``create_api_key`` бо traceback меафтод, зеро
+    ``has_feature`` пеш аз ҳама ``is_active``-ро месанҷад.
+
+    Кафолати дуюм низ санҷида мешавад: сид обунаро ЗИНДА НАМЕКУНАД. Ҳолати
+    биллинги маълумоти намоишӣ қасдан танзим шудааст ва сиди интегратсия ҳақ
+    надорад онро хомӯшона иваз кунад.
+    """
+    subscription = Subscription.objects.get(company=demo.company)
+    subscription.status = Subscription.Status.EXPIRED
+    subscription.save(update_fields=["status", "updated_at"])
+
+    with pytest.raises(CommandError) as excinfo:
+        _run()
+
+    message = str(excinfo.value)
+    assert "api_access" in message
+    assert Subscription.Status.EXPIRED in message
+    assert "--company-slug" in message
+
+    subscription.refresh_from_db()
+    assert subscription.status == Subscription.Status.EXPIRED
+    assert _counts(demo.company) == {"keys": 0, "endpoints": 0, "deliveries": 0, "connections": 0}
+
+
+@pytest.mark.django_db
+def test_auto_choice_skips_a_company_whose_subscription_is_inactive(make_company):
+    """Интихоби худкор ширкати обунаи фаъолдорро тарҷеҳ медиҳад.
+
+    Дар базаи dev ҳарду номзад мавҷуданд: ``demo`` (trial-и гузашта) ва
+    ``saas-demo-a`` (обунаи фаъол). Бе ин қоида фармон ҳамеша аввалиро
+    мегирифт ва ҳеҷ гоҳ кор намекард.
+    """
+    stale, _owner, _m = make_company(name="Demo LLC", slug="demo")
+    healthy, _owner_b, _m_b = make_company(name="SaaS Demo A", slug="saas-demo-a")
+
+    subscription = Subscription.objects.get(company=stale)
+    subscription.status = Subscription.Status.EXPIRED
+    subscription.save(update_fields=["status", "updated_at"])
+
+    _run()
+
+    assert _counts(healthy)["keys"] > 0
+    assert _counts(stale)["keys"] == 0
+
+
 @pytest.mark.django_db
 def test_seed_is_idempotent(demo):
     """Иҷрои дуюм ҲЕҶ сатри нав наменависад."""
