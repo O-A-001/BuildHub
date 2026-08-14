@@ -2057,3 +2057,95 @@ class ApprovalSelfDecision(AppError):
     code = ErrorCode.APPROVAL_SELF_DECISION
     http_status = 403
     default_message = "Муаллиф ҳуҷҷати худро тасдиқ карда наметавонад."
+
+
+# --- Phase 14: маркази иртибот -----------------------------------------------
+# 【ЧАРО ҲАР ХАТО ``details``-и ХУДРО ДОРАД】
+# Фиристодани паём амали БЕБОЗГАШТ аст ва «нашуд»-и луч ба фиристанда ҳеҷ
+# кӯмак намекунад: ӯ бояд бидонад, оё бояд канали дигарро интихоб кунад
+# (``available``), розигӣ пурсад, каме сабр кунад (``retry_after``) ё партияро
+# ҷудо кунад (``limit``). Бе ин майдонҳо UI маҷбур мешуд матни худсохт
+# нависад — маҳз он чизе, ки реестри кодҳо барои пешгирии он вуҷуд дорад.
+
+
+class MessageNotFound(AppError):
+    code = ErrorCode.MESSAGE_NOT_FOUND
+    http_status = 404
+    default_message = "Паём ёфт нашуд."
+
+
+class MessageChannelUnavailable(AppError):
+    """``details``: ``{"channel": "sms", "available": ["in_app"], "is_demo": true}``.
+
+    ``is_demo`` ошкоро дода мешавад: он ба маъмур мегӯяд, ки канал НЕ хароб
+    шудааст, балки дар ин насб умуман танзим нашудааст — ду ҳолати тамоман
+    гуногун бо ду роҳи ҳалли гуногун.
+    """
+
+    code = ErrorCode.MESSAGE_CHANNEL_UNAVAILABLE
+    http_status = 422
+    default_message = "Ин канал дар ин насб кор намекунад."
+
+
+class MessageConsentRequired(AppError):
+    """``details``: ``{"category": "marketing", "channel": "email"}``.
+
+    Худи суроға/телефон дар ``details`` ҲЕҶ ГОҲ намеояд: ҷавоби хато ба log ва
+    ба Sentry меравад ва он ҷо ҷои PII нест.
+    """
+
+    code = ErrorCode.MESSAGE_CONSENT_REQUIRED
+    http_status = 403
+    default_message = "Гиранда розигӣ надодааст."
+
+
+class MessageQuietHours(AppError):
+    """``details``: ``{"retry_after": "<ISO-8601>"}`` — лаҳзаи иҷозат."""
+
+    code = ErrorCode.MESSAGE_QUIET_HOURS
+    http_status = 422
+    default_message = "Ҳозир соатҳои хомӯшии гиранда аст."
+
+
+class MessageBulkLimitExceeded(AppError):
+    """``details``: ``{"limit": 500, "requested": 4200}``."""
+
+    code = ErrorCode.MESSAGE_BULK_LIMIT_EXCEEDED
+    http_status = 422
+    default_message = "Шумораи гирандагон аз ҳад зиёд аст."
+
+
+class TemplateNotFound(AppError):
+    """``details``: ``{"template_code": "...", "known": [...]}``."""
+
+    code = ErrorCode.TEMPLATE_NOT_FOUND
+    http_status = 404
+    default_message = "Қолаби паём ёфт нашуд."
+
+
+class TemplateRenderFailed(AppError):
+    """``details``: ``{"template_code": "...", "reason": "..."}``.
+
+    ``reason`` коди МАШИНӢ аст, на матни истисно: паёми истисно метавонад
+    қимати контекстро айнан такрор кунад ва он қимат маълумоти муштарӣ аст.
+    """
+
+    code = ErrorCode.TEMPLATE_RENDER_FAILED
+    http_status = 422
+    default_message = "Қолаб render нашуд."
+
+
+class AutomationNotFound(AppError):
+    code = ErrorCode.AUTOMATION_NOT_FOUND
+    http_status = 404
+    default_message = "Қоидаи автоматизатсия ёфт нашуд."
+
+
+class AutomationInvalidTrigger(AppError):
+    """``details``: ``{"trigger": "...", "known": [...]}`` — ҳамон қарордоди
+    ``webhook_event_unknown``: рӯйхати эътирофшуда ҳамроҳи хато меояд, то мизоҷ
+    маҷбур нашавад онро аз ҳуҷҷат ҷустуҷӯ кунад."""
+
+    code = ErrorCode.AUTOMATION_INVALID_TRIGGER
+    http_status = 422
+    default_message = "Триггери автоматизатсия эътироф намешавад."

@@ -36,6 +36,7 @@ from apps.integrations.event_catalog import (
     events_for_domain,
     is_known_event,
 )
+from apps.notifications import events as notifications_events
 from apps.portal import events as portal_events
 from apps.procurement import events as procurement_events
 from apps.properties import events as properties_events
@@ -45,7 +46,7 @@ from apps.workforce import events as workforce_events
 
 APPS_DIR = Path(__file__).resolve().parent.parent / "apps"
 
-#: Ҳамон 12 аппи манбаъ — ин ҷо ҚАСДАН такрор навишта мешавад, то тест
+#: Ҳамон 13 аппи манбаъ — ин ҷо ҚАСДАН такрор навишта мешавад, то тест
 #: ҳангоми аз ``_SOURCES`` афтидани як апп сокит намонад.
 #: Phase 13 домени ``documents``-ро илова кард (кодҳои он бо ``approval.``
 #: оғоз мешаванд — ниг. эзоҳи истисно дар ``event_catalog._SOURCES``).
@@ -62,6 +63,10 @@ SOURCE_MODULES: dict[str, ModuleType] = {
     "crm": crm_events,
     "reservations": reservations_events,
     "documents": documents_events,
+    # Phase 14 домени ``notifications``-ро илова кард (кодҳои он бо
+    # ``message.``/``automation.`` оғоз мешаванд — ниг. эзоҳи истисно дар
+    # ``event_catalog._SOURCES``).
+    "notifications": notifications_events,
 }
 
 
@@ -142,6 +147,15 @@ KNOWN_PREFIX_EXCEPTIONS: dict[str, str] = {
     "approval.delegation_created": "documents",
     "approval.delegation_revoked": "documents",
     "approval.delegated_decision": "documents",
+    # Phase 14 — домени ``notifications`` бо ДУ префикси мустақил. Ҳамон
+    # ҳолати ``approval.*``: префикс номи ОБЪЕКТ аст, на номи апп.
+    # ``notifications.message.sent`` ҳам дароз мебуд, ҳам дурӯғ мегуфт —
+    # «notification» дар ин лоиҳа маънои сатри ДОХИЛИИ ҷадвалро дорад, дар
+    # ҳоле ки ин рӯйдодҳо ба паёми БЕРУНшаванда тааллуқ доранд.
+    "message.sent": "notifications",
+    "message.failed": "notifications",
+    "message.bulk_completed": "notifications",
+    "automation.triggered": "notifications",
 }
 
 

@@ -46,6 +46,7 @@ from apps.documents import events as documents_events
 from apps.equipment import events as equipment_events
 from apps.executive import events as executive_events
 from apps.finance import events as finance_events
+from apps.notifications import events as notifications_events
 from apps.portal import events as portal_events
 from apps.procurement import events as procurement_events
 from apps.properties import events as properties_events
@@ -94,6 +95,14 @@ _SOURCES: Final[tuple[tuple[str, frozenset[str], tuple[str, ...]], ...]] = (
     # ҳам дурӯғ мегуфт — муҳаррики тасдиқ дар ``apps/procurement`` зиндагӣ
     # мекунад ва ба ҳуҷҷат маҳдуд нест.
     ("documents", documents_events.EVENTS, ("approval",)),
+    # ИСТИСНО (ҳамон намунаи ``documents``): домен ``notifications`` аст, вале
+    # кодҳо бо ``message.``/``automation.`` оғоз мешаванд — префикс номи
+    # ОБЪЕКТ аст, на номи апп. ``notifications.message.sent`` ҳам дароз буд ва
+    # ҳам дурӯғ мегуфт: «notification» дар ин лоиҳа маънои сатри ДОХИЛИИ
+    # ҷадвалро дорад, дар ҳоле ки ин рӯйдодҳо ба паёми БЕРУНшаванда тааллуқ
+    # доранд. Ин ягона домен бо ДУ префикси мустақил аст ва ҳарду ошкоро
+    # эълон мешаванд.
+    ("notifications", notifications_events.EVENTS, ("message", "automation")),
 )
 
 #: Пешванди калидҳои тарҷума.

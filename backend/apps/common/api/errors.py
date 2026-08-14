@@ -732,6 +732,53 @@ class ErrorCode:
     #: ин маҳдудияти ҲУҚУҚ аст (ҷудокунии вазифаҳо), на нодурустии дархост.
     APPROVAL_SELF_DECISION = "approval_self_decision"
 
+    # --- Phase 14: маркази иртибот ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9/10/11/12/13:
+    # блоки нав ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад —
+    # ҳам дар ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``, ҳам дар синфҳои
+    # ``apps/common/exceptions.py``. Блоки Phase 13 акнун ҳамин сатрро ҳамчун
+    # марзи ПОЁНИИ худ мегирад.
+    #: Паём (ё партияи паём) ёфт нашуд ё ба ширкати дигар тааллуқ дорад.
+    MESSAGE_NOT_FOUND = "message_not_found"
+    #: Канали дархостшуда дар ИН насб кор намекунад — ``ConsoleSmsAdapter``,
+    #: почтаи консолӣ дар истеҳсол. ``details.channel`` кодро мегӯяд ва
+    #: ``details.available`` рӯйхати каналҳои воқеан кориро.
+    #: 422, на 503: сохти дархост дуруст аст, вале қимати ``channel`` ба
+    #: ҳолати ВОҚЕИИ система рост намеояд — ҳамон мантиқи
+    #: ``api_scope_unknown``/``document_kind_unknown``. 503 маънои «баъдтар
+    #: кӯшиш кун»-ро медод, дар ҳоле ки ин ҷо такрор ҳеҷ гоҳ кӯмак намекунад.
+    MESSAGE_CHANNEL_UNAVAILABLE = "message_channel_unavailable"
+    #: Гиранда розигии заруриро надодааст (ё обунаро бекор кардааст).
+    #: 403, на 422: ин манъи ҲУҚУҚИСТ — ҳамон зинаи ``approval_self_decision``.
+    #: Мизоҷ бадани дархостро ислоҳ карда наметавонад; ягона роҳ гирифтани
+    #: розигии ошкор аст.
+    MESSAGE_CONSENT_REQUIRED = "message_consent_required"
+    #: Ҳозир тирезаи соатҳои хомӯшии гиранда аст. ``details.retry_after``
+    #: лаҳзаи иҷозатро мегӯяд. 422, на 429: 429 маънои «шумо аз ҳад зиёд
+    #: фиристодед» дорад ва мизоҷ такрорро мепазируд; ин ҷо бошад маҳдудият
+    #: на ба ФИРИСТАНДА, балки ба ГИРАНДА тааллуқ дорад ва такрори фаврӣ
+    #: ҳамон ҷавобро медиҳад.
+    MESSAGE_QUIET_HOURS = "message_quiet_hours"
+    #: Партия аз ҳадди гирандагони як фиристодан гузашт. ``details`` сохти
+    #: ``{limit, requested}`` дорад — ҳамон қарордоди ``bulk_limit_exceeded``-и
+    #: Phase 2, вале коди ҶУДО: он ҷо сухан дар бораи сатрҳои БАЗА меравад ва
+    #: ин ҷо дар бораи гирандагони ВОҚЕӢ. Бо як код мизоҷ намедонист, кадом
+    #: ҳадро кам кунад.
+    MESSAGE_BULK_LIMIT_EXCEEDED = "message_bulk_limit_exceeded"
+    #: Коди қолаб дар ``apps.notifications.templates.TEMPLATE_REGISTRY`` нест.
+    TEMPLATE_NOT_FOUND = "template_not_found"
+    #: Қолаб ҳаст, вале render нашуд (калиди контексти вайрон, қимати
+    #: серияликунонинашаванда). ``details.template_code`` кодро мегӯяд.
+    #: 422, на 500: сабаби маъмулӣ контексти НОДУРУСТИ даъваткунанда аст, на
+    #: камбудии сервер.
+    TEMPLATE_RENDER_FAILED = "template_render_failed"
+    #: Қоидаи автоматизатсия ёфт нашуд.
+    AUTOMATION_NOT_FOUND = "automation_not_found"
+    #: Триггери дархостшуда дар каталоги рӯйдод нест ё ба ин қоида рост
+    #: намеояд. ``details.known`` рӯйхати триггерҳои эътирофшударо мебарад —
+    #: ҳамон қарордоди ``webhook_event_unknown``.
+    AUTOMATION_INVALID_TRIGGER = "automation_invalid_trigger"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1221,4 +1268,33 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.APPROVAL_DELEGATION_CYCLE: 422,
     ErrorCode.APPROVAL_NOT_PENDING: 422,
     ErrorCode.APPROVAL_SELF_DECISION: 403,
+    # --- Phase 14: маркази иртибот ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 403 — маҳдудияти ҲУҚУҚ, ки мизоҷ бо таҳрири бадан ислоҳ карда
+    #     наметавонад. Ягона ҳолат — набудани розигии гиранда: он на хатои
+    #     дархост аст ва на ҳолати гузаранда, балки ҚАРОРи худи гиранда.
+    #   * 404 — сатр нест ё ба ширкати дигар тааллуқ дорад (сарҳади tenant
+    #     мавҷудиятро ошкор намекунад).
+    #   * 422 — сохт дуруст, вале мазмун ба реестри КОД (қолаб, триггер,
+    #     канал) ё ба ҳолати ҷории система/гиранда рост намеояд.
+    #
+    # 【ЧАРО ДАР ИН БЛОК ҲЕҶ 429 НЕСТ, ГАРЧАНДЕ ДУ КОД БА «ҲАД» МОНАНДАНД】
+    # ``message_bulk_limit_exceeded`` ва ``message_quiet_hours`` ҳарду 422-анд.
+    # 429 дар қарордоди мо маънои ЯГОНА дорад: «сатили throttle-и ШУМО пур
+    # шуд, каме сабр кунед» — ва мизоҷ (аз ҷумла скрипти интегратсия) маҳз бо
+    # ҳамин фаҳмиш такрор мекунад. Ҳарду коди боло бошанд бо такрор ҲЕҶ ГОҲ
+    # ҳал намешаванд: партияи 5000-нафара пас аз як дақиқа ҳам аз ҳад берун
+    # мемонад, ва соатҳои хомӯшии гиранда ба фиристанда умуман тааллуқ
+    # надоранд. Омехта кардани онҳо бо 429 скриптҳоро ба ҳалқаи беохири
+    # такрор мебурд. Ҳадди ВОҚЕИИ throttle кодҳои худро дорад
+    # (``rate_limited``, ``api_rate_limit_exceeded``).
+    ErrorCode.MESSAGE_NOT_FOUND: 404,
+    ErrorCode.MESSAGE_CHANNEL_UNAVAILABLE: 422,
+    ErrorCode.MESSAGE_CONSENT_REQUIRED: 403,
+    ErrorCode.MESSAGE_QUIET_HOURS: 422,
+    ErrorCode.MESSAGE_BULK_LIMIT_EXCEEDED: 422,
+    ErrorCode.TEMPLATE_NOT_FOUND: 404,
+    ErrorCode.TEMPLATE_RENDER_FAILED: 422,
+    ErrorCode.AUTOMATION_NOT_FOUND: 404,
+    ErrorCode.AUTOMATION_INVALID_TRIGGER: 422,
 }

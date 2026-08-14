@@ -391,7 +391,37 @@ def backing_state(company) -> dict[str, int]:
         ProviderKind.OUTBOUND_WEBHOOK: WebhookEndpoint.objects.for_company(company)
         .filter(status=WebhookEndpointStatus.ACTIVE)
         .count(),
+        # --- Phase 14: provider-и БЕРУНшавандаи паём ---------------------------
+        # 【ЧАРО ҶАДВАЛИ ПУШТИБОН НЕСТ ВА ЧАРО ИН ДУРУСТ АСТ】
+        # Барои ду навъи боло объекти пуштибон сатри БАЗА аст (калид, endpoint).
+        # Барои канали паём чунин сатр вуҷуд надорад ва набояд бошад: «оё паём
+        # воқеан меравад?» на аз ҷадвал, балки аз ТАНЗИМОТИ НАСБ вобаста аст
+        # (``EMAIL_BACKEND``, ``SMS_ADAPTER``). Маҳз ҳамин чизро
+        # ``notifications.channels.available_channels`` ҳисоб мекунад ва
+        # такрори он ин ҷо реестри дуюм месохт.
+        #
+        # ``in_app`` аз ҳисоб БЕРУН мемонад: он ҳеҷ гоҳ ба ГИРАНДАИ БЕРУНӢ
+        # намебарояд ва ҳамеша дастрас аст. Агар он ҳисоб мешуд, ҳар пайванди
+        # ``outbound_message`` ҳамеша ``connected`` менамуд — ҳатто дар насбе,
+        # ки ҳеҷ мактуб ва ҳеҷ SMS намефиристад.
+        #
+        # ``import``-и дарунӣ аст: ``apps.integrations`` набояд ҳангоми боркунӣ
+        # ба аппи огоҳинома вобаста шавад (ҳамон қарори ``hooks.domain_of_event``).
+        ProviderKind.OUTBOUND_MESSAGE: _outbound_message_backing(),
     }
+
+
+def _outbound_message_backing() -> int:
+    """Шумораи каналҳои ВОҚЕАН кории беруншаванда (``email``/``sms``).
+
+    Ҳолати насб аст, на ҳолати ширкат — бинобар ин ``company`` қабул
+    намекунад. Ин фарқи қасдан аст ва дар ҷавоб дурӯғ намедиҳад: агар почта
+    дар ин насб хомӯш бошад, вай барои ҲАР ширкат хомӯш аст.
+    """
+    from apps.notifications.channels import ChannelCode, available_channels
+
+    external = {ChannelCode.EMAIL, ChannelCode.SMS}
+    return len(external & set(available_channels()))
 
 
 def resolve_connection_state(connection: CompanyIntegration, backing: dict[str, int]) -> dict:

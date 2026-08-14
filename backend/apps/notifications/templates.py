@@ -1,0 +1,345 @@
+"""Реестри ЯГОНАИ қолабҳои паём (Phase 14, §W0-B).
+
+*** ЧАРО ИН ФАЙЛ КӮЧОНИДА ШУД, НА АЗ НАВ НАВИШТА ***
+
+Реестри қолаб дар лоиҳа АЛЛАКАЙ буд: ``apps/subscriptions/services_email.py``
+(Phase 11.21) — ҳашт қолаби биллинг, ``render_email``, ``send_email``,
+``send_email_after_commit`` ва ``_SafeContext``. Phase 14 ба ҳамон чиз ниёз
+дорад, вале барои паёми корӣ (message/automation), на барои биллинг.
+
+Ду роҳи имконпазир буд ва ҳарду санҷида шуданд:
+
+1. **``apps.notifications`` аз ``apps.subscriptions`` import кунад.** РАД ШУД.
+   Ин қабати ИРТИБОТро (ҳастаи система, ки ҳамаи 12 домен онро даъват
+   мекунанд) ба аппи БИЛЛИНГ вобаста мекард. Пас аз он ҳар нусхаи BuildHub бе
+   модули обуна — ва ҳар тести воҳидии огоҳинома — маҷбур мешуд ҷадвалҳои
+   ``subscriptions``-ро бор кунад. Самти вобастагӣ баръакс аст: биллинг
+   МИЗОҶИ қабати иртибот аст.
+2. **Реестр ба ``apps/notifications/templates.py`` кӯчонида шавад ва
+   ``services_email`` онро re-export кунад.** ҚАБУЛ ШУД. Ҳашт коди биллинг ва
+   ҳар се функсияи он БЕТАҒЙИР мемонанд (``services_email.render_email`` ҳамон
+   тавр кор мекунад ва ``tests/test_saas_billing.py`` даст нахӯрд), вале
+   манбаи ҳақиқат ЯКТО мешавад.
+
+Реестри ДУЮМ сохта НАШУД — маҳз ҳамин доми асосии ин вазифа буд: ду луғати
+қолаб маънои онро дошт, ки тағйири матни «пардохт қабул шуд» дар як ҷо ва
+фаромӯш шудани он дар ҷои дигар ҳеҷ хатогӣ намедиҳад ва танҳо аз шикояти
+муштарӣ маълум мешавад.
+
+*** ЧАРО ҚОЛАБҲО ДАР КОД, НА ДАР БАЗА (қарори Phase 11.21 нигоҳ дошта шуд) ***
+
+Ҳамон далели ``feature_registry``/``kpi_registry``: қолаб қисми КОД аст ва бо
+код версия мешавад. Қолаби дар база маънои онро дошт, ки муҳити нав (тест, CI,
+dev) мактубҳои ХОЛӢ мефиристад, то касе seed накунад — ва ин хатогӣ танҳо аз
+шикояти муштарӣ маълум мешуд.
+
+*** ДУ МАЙДОНИ НАВИ PHASE 14 ***
+
+``TemplateDefinition.channels`` — қолаб барои КАДОМ каналҳо навишта шудааст.
+Матни 400-аломата барои SMS қобили қабул нест ва бе ин майдон дарвозаи паём
+маҷбур мешуд онро аз дарозии сатр «тахмин» кунад.
+
+``TemplateDefinition.category`` — ``transactional`` ё ``marketing``. Ин майдон
+барои ДАРВОЗАИ РОЗИГӢ ҲАТМИСТ (агенти дуюм, ``services_consent``): паёми
+транзаксионӣ (ҳисобнома, рамзи тасдиқ, огоҳии мӯҳлат) розигии алоҳида ТАЛАБ
+НАМЕКУНАД ва хомӯш кардани он мизоҷро аз маълумоти ҳаётан муҳим маҳрум
+мекард; паёми маркетингӣ бе розигии ОШКОР умуман фиристода намешавад. Бе ин
+майдон дарвоза маҷбур мешуд рӯйхати сахти кодҳоро дар худ нигоҳ дорад — яъне
+реестри СЕЮМ.
+
+Ҳамаи ҳашт қолаби биллинг ``transactional`` мебошанд: ҳар кадоми онҳо ба
+ҳодисаи молиявии рухдода посух медиҳад, на ба таклифи фурӯш.
+
+*** БЕХАТАРӢ (қарори Phase 11.21 нигоҳ дошта шуд) ***
+
+* ҳеҷ секрет, токен ё калиди API дар контекст ва дар лог нест — ``send_email``
+  танҳо ``template_code`` ва ҳолати натиҷаро сабт мекунад, на гирандаро ва на
+  матнро (email суроғаи шахсист, §PII);
+* provider ҳамон ``django.core.mail`` аст (dev: Mailpit/console, тест:
+  locmem). Ҳеҷ provider-и қалбакии «истеҳсолӣ» сохта намешавад;
+* нокомии фиристодан ҲЕҶ ГОҲ амали кориро намепартояд: сервиси биллинг набояд
+  аз сабаби SMTP-и хомӯш rollback шавад.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+
+from .channels import ChannelCode
+
+log = logging.getLogger("buildhub.notifications")
+
+__all__ = [
+    "KNOWN_TEMPLATES",
+    "TEMPLATE_REGISTRY",
+    "EmailTemplate",
+    "TemplateCategory",
+    "TemplateDefinition",
+    "get_template",
+    "is_known_template",
+    "render_email",
+    "send_email",
+    "send_email_after_commit",
+    "templates_for_category",
+]
+
+
+class TemplateCategory:
+    """Ду категория — ва ҳамагӣ ду.
+
+    Зинаи сеюм («хидматӣ», «системавӣ») қасдан вуҷуд надорад: дарвозаи розигӣ
+    ба саволи БУЛӢ ҷавоб медиҳад — «оё барои ин паём розигии ошкор лозим
+    аст?». Ҳар категорияи иловагӣ ҳамон саволро такрор мекард ва танҳо ҷои
+    хатоеро месохт, ки паёми маркетингӣ ҳамчун «хидматӣ» тамға хӯрад ва аз
+    дарвоза гузарад.
+    """
+
+    #: Посух ба ҳодисаи рухдода: ҳисобнома, рамз, огоҳии мӯҳлат, тағйири
+    #: ҳолат. Розигии алоҳида талаб НАМЕКУНАД — хомӯш кардани он мизоҷро аз
+    #: маълумоти ҳаётан муҳим маҳрум мекунад.
+    TRANSACTIONAL: Final = "transactional"
+    #: Таклиф, хабарнома, кампания. БЕ розигии ОШКОР фиристода намешавад.
+    MARKETING: Final = "marketing"
+
+
+class EmailTemplate:
+    """Кодҳои устувори қолаб — ҳамон рӯйхати §11.21.
+
+    Синф дар ``apps/subscriptions/services_email.py`` re-export мешавад ва
+    даъваткунандагони мавҷуда (``services_billing``, ``services_subscription``,
+    ``tasks_billing``) ҳатто намедонанд, ки он ҷои худро иваз кард.
+    """
+
+    WELCOME: Final = "welcome"
+    VERIFY_EMAIL: Final = "verify_email"
+    INVOICE_ISSUED: Final = "invoice_issued"
+    PAYMENT_RECEIVED: Final = "payment_received"
+    PAYMENT_FAILED: Final = "payment_failed"
+    TRIAL_ENDING: Final = "trial_ending"
+    SUBSCRIPTION_CANCELLED: Final = "subscription_cancelled"
+    COMPANY_SUSPENDED: Final = "company_suspended"
+
+
+@dataclass(frozen=True)
+class TemplateDefinition:
+    """Як қолаб: матн + қарордоди канал ва категория.
+
+    ``frozen=True`` — реестр дар runtime тағйир намеёбад ва ҳеҷ даъваткунанда
+    наметавонад тасодуфан ба нусхаи муштарак нависад (ҳамон қарори
+    ``ProviderDefinition``/``EventDefinition``).
+
+    ``subject`` ва ``body`` сатрҳои ``str.format`` мебошанд. ``django.templates``
+    қасдан истифода НАМЕШАВАД: мактубҳо матни оддии кӯтоҳанд, ``APP_DIRS``
+    ҷустуҷӯи файлро дар вақти иҷро меовард ва ҳар қолаби фаромӯшшуда
+    ``TemplateDoesNotExist``-и вақти иҷро медод — дар ҳоле ки ин ҷо калиди
+    набуда фавран дар тест ошкор мешавад.
+    """
+
+    code: str
+    subject: str
+    body: str
+    #: Кодҳои канал аз ``channels.ChannelCode`` — қолаб барои КАДОМ каналҳо
+    #: навишта шудааст. Ин рӯйхати ДАСТРАСӢ нест: канал метавонад дар ин насб
+    #: хомӯш бошад ва он саволи ҷудо аст (``channels.available_channels``).
+    channels: tuple[str, ...]
+    #: ``TemplateCategory`` — вуруди дарвозаи розигӣ.
+    category: str
+
+
+def _email_only(
+    code: str, subject: str, body: str, *, category: str = TemplateCategory.TRANSACTIONAL
+) -> TemplateDefinition:
+    """Қолаби танҳо-почта — ҳамаи ҳашт қолаби биллинг ҳамин шакланд.
+
+    Ҳеҷ яке аз онҳо ба ``in_app`` дода намешавад ва ин ҚАСДАН аст: онҳо ба
+    ҳодисаи ҲИСОБИ ширкат тааллуқ доранд ва гиранда метавонад умуман ҳисоби
+    BuildHub надошта бошад (муҳосиби беруна дар профили ҳисоб). Огоҳиномаи
+    дохилии биллинг қабати ҶУДОст ва аз ``notify()`` меояд.
+    """
+    return TemplateDefinition(
+        code=code,
+        subject=subject,
+        body=body,
+        channels=(ChannelCode.EMAIL,),
+        category=category,
+    )
+
+
+#: Манбаи ЯГОНАИ ҳақиқат. Илова кардани қолаб МАҲЗ ин ҷост.
+#:
+#: 【ЧАРО МАТН КӮТОҲ АСТ】Мактуб ҳеҷ маълумоти ҳассосро такрор намекунад:
+#: рақами ҳисобнома ва маблағ ҳатмианд (бе онҳо мактуб бефоида аст), вале
+#: рӯйхати сатрҳо, реквизит ва ҳолати дохилии ширкат — не. Тафсилот дар
+#: кабинет аст ва он дарвозаи ``billing.view`` дорад.
+TEMPLATE_REGISTRY: Final[dict[str, TemplateDefinition]] = {
+    EmailTemplate.WELCOME: _email_only(
+        EmailTemplate.WELCOME,
+        "BuildHub — хуш омадед, {company_name}",
+        "Салом, {recipient_name}!\n\n"
+        "Корфазои «{company_name}» омода аст.\n"
+        "Плани ҷорӣ: {plan_name}.\n\n"
+        "Ҳамкорон: BuildHub",
+    ),
+    EmailTemplate.VERIFY_EMAIL: _email_only(
+        EmailTemplate.VERIFY_EMAIL,
+        "BuildHub — тасдиқи почтаи электронӣ",
+        "Салом, {recipient_name}!\n\n"
+        "Рамзи тасдиқ: {code}\n"
+        "Мӯҳлат: {expires_in_minutes} дақиқа.\n\n"
+        "Агар шумо ин дархостро надода бошед, ин мактубро нодида гиред.",
+    ),
+    EmailTemplate.INVOICE_ISSUED: _email_only(
+        EmailTemplate.INVOICE_ISSUED,
+        "BuildHub — ҳисобномаи {invoice_number}",
+        "Салом!\n\n"
+        "Барои «{company_name}» ҳисобномаи {invoice_number} бароварда шуд.\n"
+        "Маблағ: {amount} {currency}\n"
+        "Мӯҳлати пардохт: {due_date}\n\n"
+        "Ҳисобномаро дар бахши «Ҳисобу китоб»-и кабинет дида метавонед.",
+    ),
+    EmailTemplate.PAYMENT_RECEIVED: _email_only(
+        EmailTemplate.PAYMENT_RECEIVED,
+        "BuildHub — пардохт қабул шуд",
+        "Салом!\n\n"
+        "Пардохти {amount} {currency} барои ҳисобномаи {invoice_number} қабул шуд.\n"
+        "Ташаккур!",
+    ),
+    EmailTemplate.PAYMENT_FAILED: _email_only(
+        EmailTemplate.PAYMENT_FAILED,
+        "BuildHub — пардохт анҷом наёфт",
+        "Салом!\n\n"
+        "Пардохт барои ҳисобномаи {invoice_number} анҷом наёфт.\n"
+        "Лутфан амалро такрор кунед ё ба дастгирӣ муроҷиат намоед.",
+    ),
+    EmailTemplate.TRIAL_ENDING: _email_only(
+        EmailTemplate.TRIAL_ENDING,
+        "BuildHub — мӯҳлати санҷишӣ ба охир мерасад",
+        "Салом!\n\n"
+        "Мӯҳлати санҷишии «{company_name}» пас аз {days_left} рӯз ба охир мерасад.\n"
+        "Барои идома планро интихоб кунед.",
+    ),
+    EmailTemplate.SUBSCRIPTION_CANCELLED: _email_only(
+        EmailTemplate.SUBSCRIPTION_CANCELLED,
+        "BuildHub — обуна бекор шуд",
+        "Салом!\n\n"
+        "Обунаи «{company_name}» бекор карда шуд.\n"
+        "Дастрасӣ то {access_until} нигоҳ дошта мешавад.\n"
+        "Маълумоти шумо нест карда намешавад.",
+    ),
+    EmailTemplate.COMPANY_SUSPENDED: _email_only(
+        EmailTemplate.COMPANY_SUSPENDED,
+        "BuildHub — дастрасии ширкат боздошта шуд",
+        "Салом!\n\n"
+        "Дастрасии «{company_name}» муваққатан боздошта шуд.\n"
+        "Маълумоти шумо нест карда намешавад.\n"
+        "Барои барқарорсозӣ ба дастгирӣ муроҷиат кунед.",
+    ),
+}
+
+#: Рӯйхати оммавии кодҳо — тест мавҷудияти ҳар ҳаштро талаб мекунад.
+KNOWN_TEMPLATES: Final[tuple[str, ...]] = tuple(TEMPLATE_REGISTRY)
+
+
+def is_known_template(code: str) -> bool:
+    return str(code) in TEMPLATE_REGISTRY
+
+
+def get_template(code: str) -> TemplateDefinition | None:
+    """Тавсифи қолаб ё ``None`` — ҳамон қарордоди ``get_provider``/``get_channel``."""
+    return TEMPLATE_REGISTRY.get(str(code))
+
+
+def templates_for_category(category: str) -> tuple[str, ...]:
+    """Кодҳои як категория бо тартиби реестр — вуруди дарвозаи розигӣ."""
+    value = str(category)
+    return tuple(
+        code for code, definition in TEMPLATE_REGISTRY.items() if definition.category == value
+    )
+
+
+class _SafeContext(dict):
+    """Луғате, ки калиди набударо ба ҷои ``KeyError`` ба «—» табдил медиҳад.
+
+    Мактуб набояд аз сабаби як калиди фаромӯшшуда ФИРИСТОДА НАШАВАД. Хатои
+    қолаб дар тест ошкор мешавад (``test_saas_billing`` ҳар қолабро render
+    мекунад), вале дар истеҳсол беҳтараш мактуби нопурра равад, назар ба он ки
+    муштарӣ дар бораи ҳисобномаи худ умуман нашунавад.
+    """
+
+    def __missing__(self, key: str) -> str:
+        return "—"
+
+
+#: Қолаби эҳтиётӣ барои коди НОШИНОС — ниг. ``render_email``.
+_FALLBACK: Final[tuple[str, str]] = (
+    "BuildHub — огоҳинома",
+    "Салом!\n\nДар кабинети худ маълумоти навро бинед.",
+)
+
+
+def render_email(template_code: str, context: Mapping[str, Any] | None = None) -> tuple[str, str]:
+    """``(subject, body)``-и қолаб.
+
+    Коди ношинос ``KeyError`` НАМЕДИҲАД, балки қолаби эҳтиётии ошкорро
+    бармегардонад: даъваткунандаи он ҳамеша коди мо аст ва хатои имло бояд
+    дар тест ошкор шавад, на дар вақти иҷро ба 500 табдил ёбад.
+    """
+    definition = TEMPLATE_REGISTRY.get(str(template_code))
+    subject, body = (definition.subject, definition.body) if definition else _FALLBACK
+    safe = _SafeContext({str(key): value for key, value in (context or {}).items()})
+    return subject.format_map(safe), body.format_map(safe)
+
+
+def send_email(
+    *,
+    template_code: str,
+    to: str | list[str],
+    context: Mapping[str, Any] | None = None,
+) -> bool:
+    """Мактубро мефиристад; ``False`` — нарафт (вале истисно намепартояд).
+
+    Гиранда, мавзӯъ ва матн ба ЛОГ намераванд — танҳо коди қолаб ва натиҷа.
+    """
+    recipients = [to] if isinstance(to, str) else [item for item in (to or []) if item]
+    recipients = [item for item in recipients if item]
+    if not recipients:
+        return False
+    subject, body = render_email(template_code, context)
+    try:
+        send_mail(
+            subject,
+            body,
+            settings.DEFAULT_FROM_EMAIL,
+            recipients,
+            fail_silently=False,
+        )
+    except Exception:
+        log.warning(
+            "saas_email_failed",
+            extra={"template_code": template_code, "recipient_count": len(recipients)},
+        )
+        return False
+    return True
+
+
+def send_email_after_commit(
+    *,
+    template_code: str,
+    to: str | list[str],
+    context: Mapping[str, Any] | None = None,
+) -> None:
+    """``send_email`` пас аз commit — ҳамон далели ``notifications.notify_company``.
+
+    Мактуб ФАКТи анҷомёфтаро эълон мекунад ва баргардонида намешавад: агар он
+    дар дохили транзаксия мерафт, rollback-и баъдӣ ҳисобномаро нест мекард,
+    вале муштарӣ мактуби «ҳисобномаи шумо тайёр аст»-ро аллакай гирифта буд.
+    """
+    frozen = dict(context or {})
+    transaction.on_commit(lambda: send_email(template_code=template_code, to=to, context=frozen))
