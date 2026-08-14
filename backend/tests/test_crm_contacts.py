@@ -7,6 +7,7 @@ router-и махсуси тестӣ: ҳамин тавр васлкунии ма
 
 from __future__ import annotations
 
+import datetime as dt
 from urllib.parse import quote
 
 import pytest
@@ -148,6 +149,52 @@ def test_create_duplicate_phone_returns_409(make_company, auth_client):
     body = resp.json()["error"]
     assert body["code"] == "duplicate_contact"
     assert str(existing.id) in body["details"]["duplicate_ids"]
+
+
+def test_marketing_consent_gets_a_server_stamped_date(make_company, auth_client):
+    """Парчами розигӣ бе сана бояд кор кунад — сервер санаро мегузорад.
+
+    Phase 14 дар сатҳи база `marketing_consent=True` бе `consent_at`-ро манъ
+    кард (розигии бе сана ҳангоми ҳисоботи ҳуқуқӣ ҳеҷ чизро исбот намекунад).
+    Мизоҷони мавҷуд бошад танҳо парчамро мефиристанд — бе штампи сервер ин
+    дархости муқаррарӣ ба `IntegrityError` ва 500 мерасид.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    client = auth_client(owner, company)
+
+    resp = client.post(
+        URL,
+        _payload(primary_phone="+992 90 555 44 33", email="consent@example.com")
+        | {"marketing_consent": True},
+        format="json",
+    )
+    assert resp.status_code == 201, resp.json()
+    assert resp.json()["consent_at"] is not None
+
+
+def test_existing_consent_date_is_never_overwritten(make_company, auth_client):
+    """Навсозии оддии контакт таърихи аслии розигиро НАМЕКӮЧОНАД.
+
+    Штампи кӯр далели ҳуқуқии «розигӣ кай дода шуд»-ро ба имрӯз мебурд.
+    """
+    from django.utils import timezone
+
+    company, owner, _ = make_company("Acme", slug="acme")
+    original = timezone.now() - dt.timedelta(days=400)
+    contact = _contact(company)
+    CRMContact.objects.filter(pk=contact.pk).update(
+        marketing_consent=True, consent_at=original
+    )
+    client = auth_client(owner, company)
+
+    resp = client.patch(
+        f"{URL}{contact.id}/",
+        {"expected_version": 1, "first_name": "Нав", "marketing_consent": True},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+    contact.refresh_from_db()
+    assert contact.consent_at == original
 
 
 def test_create_duplicate_email_returns_409(make_company, auth_client):

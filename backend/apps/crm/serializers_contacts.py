@@ -296,6 +296,27 @@ class ContactWriteSerializer(serializers.ModelSerializer):
                 middle_name=pick("middle_name"),
                 organization_name=organization_name,
             )
+
+        # *** САНАИ РОЗИГӢ ХУДКОР ШТАМП МЕШАВАД ***
+        #
+        # Phase 14 дар сатҳи база `ck_crm_contact_marketing_consent_dated`-ро
+        # гузошт: `marketing_consent=True` бе `consent_at` дигар қабул
+        # намешавад. Ин дуруст аст — «розигии бе сана» ҳангоми ҳисоботи
+        # ҳуқуқӣ ҳеҷ чизро исбот намекунад.
+        #
+        # Вале мизоҷони мавҷуд танҳо парчамро мефиристанд, ва бе ин штамп
+        # дархости муқаррарии `PATCH` ба `IntegrityError` → 500 мерасид.
+        # Сервер санаро худаш мегузорад: ин ягона лаҳзаест, ки мо воқеан
+        # медонем — лаҳзаи расидани розигӣ.
+        #
+        # Штамп ТАНҲО ҳангоми набудани сана кор мекунад. Агар контакт аллакай
+        # `consent_at` дошта бошад, он ДАСТ НАМЕХӮРАД — вагарна ҳар навсозии
+        # оддии контакт таърихи аслии розигиро ба имрӯз мекӯчонд ва далели
+        # ҳуқуқӣ гум мешуд.
+        if pick("marketing_consent", False) and not pick("consent_at", None):
+            from django.utils import timezone
+
+            attrs["consent_at"] = timezone.now()
         return attrs
 
 
