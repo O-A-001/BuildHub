@@ -32,6 +32,12 @@ EXPECTED_TASKS = [
     "apps.crm.tasks_imports.expire_stale_import_jobs",
     "apps.crm.tasks_exports.run_export_job",
     "apps.crm.tasks_exports.cleanup_expired_exports",
+    # files — давраи ҳаёти файл (W2-A). `cleanup_pending_uploads` тозакунии
+    # УМУМИИ боркуниҳои нотамом аст (CRM-и боло танҳо `CRMAttachment`-ро
+    # мебинад), `purge_deleted_files` — retention-и байтҳо.
+    "apps.files.tasks.delete_orphaned_object",
+    "apps.files.tasks.cleanup_pending_uploads",
+    "apps.files.tasks.purge_deleted_files",
     # reservations
     "apps.reservations.tasks.expire_reservations",
     # construction — модули иловагӣ `tasks_maintenance`, бинобар ин ҳамон
@@ -73,6 +79,8 @@ EXPECTED_TASKS = [
     "apps.executive.tasks.refresh_project_health",
     "apps.executive.tasks.refresh_executive_snapshots",
     # phase 11 — платформаи SaaS (tasks.py barrel рӯи tasks_billing)
+    # phase 13 — маркази ҳуҷҷат (tasks.py barrel рӯи tasks_index)
+    "apps.documents.tasks.rebuild_document_index",
     "apps.subscriptions.tasks.expire_trials",
     "apps.subscriptions.tasks.notify_trials_ending",
     "apps.subscriptions.tasks.generate_recurring_invoices",
@@ -124,10 +132,22 @@ def test_task_is_registered_for_the_worker(discovered_registry, task_name):
 #: `default` афтад, як endpoint-и сустҷавоби мизоҷ worker-ро банд мекунад ва
 #: огоҳиномаву файлҳо дар навбат мемонанд — маҳз ҳамон сабабе, ки дар
 #: `CELERY_TASK_QUEUES_NAMES` шарҳ дода шудааст.
+#:
+#: Ҳамин мулоҳиза навбати task-ҳои файлро низ муайян мекунад:
+#: `purge_deleted_files` ХУДАШ ба анбор (S3/MinIO) муроҷиат мекунад ва то
+#: ҷавоб интизор мешавад — зеро `purged_at` танҳо пас аз муваффақияти воқеӣ
+#: гузошта мешавад. Ҷои он `files` аст; дар `maintenance` як endpoint-и
+#: сустҷавоби анбор OTP, idempotency ва мӯҳлати бандҳоро банд мекард.
+#: `cleanup_pending_uploads` баръакс сканкунандаи БАЗАст ва кори анборро ба
+#: `delete_orphaned_object` вогузор мекунад — ҷои он дар қатори ҳамаи
+#: `cleanup-*`-ҳои `maintenance` аст.
 EXPECTED_QUEUES = {
     "apps.integrations.tasks_webhook.deliver_webhook": "webhooks",
     "apps.integrations.tasks_webhook.sweep_webhook_retries": "webhooks",
     "apps.integrations.tasks_webhook.purge_webhook_deliveries": "maintenance",
+    "apps.files.tasks.delete_orphaned_object": "files",
+    "apps.files.tasks.cleanup_pending_uploads": "maintenance",
+    "apps.files.tasks.purge_deleted_files": "files",
 }
 
 

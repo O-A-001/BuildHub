@@ -227,7 +227,12 @@ class ConstructionDocumentRevision(InventoryModel):
 
     #: Қимати аз база хондашуда — барои санҷиши тағйирнопазирӣ. Майдони база
     #: НЕСТ, танҳо ҳолати объект (ҳамон намунаи `_loaded_company_id`).
-    _loaded_is_immutable: bool = False
+    #:
+    #: `None` маънои «ҳанӯз НОМАЪЛУМ» дорад: сатр бо `.only(...)` бор шуд ва
+    #: `is_immutable` deferred монд. Ин ҳолат аз ҳолати `False` («хондем ва
+    #: тағйирпазир аст») ҷудо нигоҳ дошта мешавад — вагарна `save()`-и сатри
+    #: deferred муҳофизатро хомӯшона гум мекард.
+    _loaded_is_immutable: bool | None = False
 
     class Meta:
         db_table = "construction_document_revision"
@@ -253,13 +258,60 @@ class ConstructionDocumentRevision(InventoryModel):
 
     @classmethod
     def from_db(cls, db, field_names, values):  # type: ignore[no-untyped-def]
+        """Қимати аз база омадаро нигоҳ медорад — ТАНҲО агар он воқеан омада бошад.
+
+        *** НУҚСИ ВОҚЕӢ: `RecursionError` ҲАНГОМИ ҲАЗФИ ҲУҶҶАТ ***
+
+        Пеш ин ҷо `instance.is_immutable` БЕЧУНУЧАРО хонда мешуд. Collector-и
+        ҳазфи Django зерсатрҳоро бо `.only(<майдонҳои ишорашуда>)` бор мекунад,
+        яъне ҳам `is_immutable` ва ҳам `company_id` DEFERRED меоянд. Аз ин ҷо
+        ду `from_db`-и ҳамсоя ба ҳам ТӮБ мезананд:
+
+            from_db(id)              -> `is_immutable` deferred -> refresh
+            from_db(id, is_immutable)-> `company_id`  deferred -> refresh
+                                        (`TenantOwnedModel.from_db`)
+            from_db(id, company_id)  -> `is_immutable` deferred -> refresh
+            …                           ва ҳамин тавр то `RecursionError`
+
+        Яъне сабаб на дар як override, балки дар ҶУФТи онҳо буд — ҳар яке
+        майдоне мехонд, ки боркунии дигар онро deferred мемонд. Натиҷа:
+        `ConstructionDocument.delete()` бо `RecursionError` меафтод (нуқси то
+        Phase 13 мавҷуд, ниг. `HARD_DELETE_UNSUPPORTED` дар
+        `tests/test_documents_index_wiring.py`).
+
+        Ҳалл: майдон танҳо вақте хонда мешавад, ки он дар `field_names` бошад.
+        Ҳалқа маҳз дар ҳамин ҷо канда мешавад — ин `from_db` дигар ҳеҷ гоҳ
+        боркунии иловагӣ ба вуҷуд намеорад ва занҷир дар қадами дуюм ба итмом
+        мерасад. `TenantOwnedModel.from_db` даст нахӯрд: бе ҷуфти худ он
+        безарар аст ва тағйири он тамоми доменҳоро ба хатар мемонд.
+
+        Рафтори тағйирнопазирӣ ЯК ЗАРРА ҳам суст нашуд: дар роҳи ОДДИИ боркунӣ
+        (ҳар `get()`/`filter()`-и муқаррарӣ) майдон ҳамеша ҳаст, ва ҳолати
+        deferred `None` мегирад, ки `save()` онро аз база мепурсад.
+        """
         instance = super().from_db(db, field_names, values)
-        instance._loaded_is_immutable = bool(instance.is_immutable)
+        instance._loaded_is_immutable = (
+            bool(instance.is_immutable) if "is_immutable" in field_names else None
+        )
         return instance
 
     def save(self, *args, **kwargs) -> None:  # type: ignore[override]
-        if not self._state.adding and self._loaded_is_immutable:
-            raise DjangoValidationError({"is_immutable": "Ревизияи бароваршуда тағйирнопазир аст."})
+        if not self._state.adding:
+            loaded = self._loaded_is_immutable
+            if loaded is None:
+                # Сатр deferred бор шуда буд. Акнун як пурсиши АНИҚ бехатар
+                # аст (`from_db` дигар ҳалқа намесозад) ва муҳофизат ҳамон
+                # қувваи худро дорад.
+                loaded = bool(
+                    type(self)
+                    ._base_manager.filter(pk=self.pk)
+                    .values_list("is_immutable", flat=True)
+                    .first()
+                )
+            if loaded:
+                raise DjangoValidationError(
+                    {"is_immutable": "Ревизияи бароваршуда тағйирнопазир аст."}
+                )
         super().save(*args, **kwargs)
         self._loaded_is_immutable = bool(self.is_immutable)
 
