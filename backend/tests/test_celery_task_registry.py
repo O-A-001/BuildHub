@@ -96,6 +96,33 @@ EXPECTED_TASKS = [
     "apps.integrations.tasks_webhook.deliver_webhook",
     "apps.integrations.tasks_webhook.sweep_webhook_retries",
     "apps.integrations.tasks_webhook.purge_webhook_deliveries",
+    # phase 14 — маркази иртибот (W0-B).
+    #
+    # `purge_notifications` аз `CELERY_BEAT_SCHEDULE` даъват мешавад — ҳамон
+    # шарти рӯйхат.
+    #
+    # `send_notification` ИСТИСНОи ошкори қоидаи docstring аст: ҳеҷ ҷои код
+    # ҳанӯз онро `.delay()` намекунад ва маҳз ҳамин камбудӣ буд — вазифа аз
+    # Phase 1 вуҷуд дошт, вале ҳеҷ гоҳ иҷро намешуд, бинобар ин email аз
+    # огоҳиномаҳо умуман намерафт ва `DeliveryAttempt` як сатр ҳам надошт.
+    # Даъваткунандаи он ҳамроҳи дарвозаи розигӣ меояд (мавҷи W1). То он вақт
+    # ин сатр кафолат медиҳад, ки вазифа дар registry-и worker БОШАД — вагарна
+    # рӯзи васлшавӣ `.delay()` номро ба брокер мефиристод ва worker онро бо
+    # `KeyError` рад мекард, яъне ҳамон доми `process_crm_import` такрор
+    # мешуд.
+    "apps.notifications.tasks.send_notification",
+    "apps.notifications.tasks.purge_notifications",
+    # phase 14 — W1-A: иҷрои таъхири соатҳои хомӯшӣ.
+    #
+    # ДУ task ва ҳарду ҳатмианд. `release_deferred_delivery` аз `send_notification`
+    # бо `eta` партофта мешавад (роҳи асосӣ), `flush_deferred_deliveries` бошад
+    # аз `CELERY_BEAT_SCHEDULE` меояд ва мудофиаи ДУЮМ аст: `eta` дар брокер
+    # зиндагӣ мекунад ва restart-и Redis онро гум мекунад — паёми ба таъхир
+    # афтода он гоҳ АБАДӢ намерафт. Агар яке аз ин ду ном ба registry-и worker
+    # нарасад, ҳамон доми `process_crm_import` такрор мешавад: ном ба брокер
+    # меравад ва worker онро бо `KeyError` рад мекунад.
+    "apps.notifications.tasks.release_deferred_delivery",
+    "apps.notifications.tasks.flush_deferred_deliveries",
 ]
 
 
@@ -148,6 +175,20 @@ EXPECTED_QUEUES = {
     "apps.files.tasks.delete_orphaned_object": "files",
     "apps.files.tasks.cleanup_pending_uploads": "maintenance",
     "apps.files.tasks.purge_deleted_files": "files",
+    # `send_notification` ба навбати `notifications` меравад, зеро он ба
+    # шабакаи БЕРУНӢ мебарояд (SMTP, дарвозаи SMS) ва то timeout меистад —
+    # ҳамон мулоҳизаи `webhooks`. `purge_notifications` баръакс сканкунандаи
+    # БАЗАст ва ҷои он дар қатори ҳамаи `purge-*`/`cleanup-*`-ҳои
+    # `maintenance`: як SMTP-и сустҷавоб набояд тозакунии шабонаро банд кунад
+    # ва тозакунии шабона набояд огоҳиномаи фавриро ба навбат гузорад.
+    "apps.notifications.tasks.send_notification": "notifications",
+    "apps.notifications.tasks.purge_notifications": "maintenance",
+    # Ҳарду вазифаи таъхир дар навбати `notifications`, на `maintenance`:
+    # онҳо худи ТАҲВИЛРО ба ҳаракат меоранд ва набояд паси кори вазнини
+    # хидматӣ (тозакунӣ, reindex) дар навбат истанд — паёме, ки тирезаи
+    # хомӯшии он баста шуд, ҳозир лозим аст, на пас аз reindex-и шабона.
+    "apps.notifications.tasks.release_deferred_delivery": "notifications",
+    "apps.notifications.tasks.flush_deferred_deliveries": "notifications",
 }
 
 

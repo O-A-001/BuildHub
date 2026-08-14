@@ -424,22 +424,31 @@ def send_notifications(
     * ``dedup_key`` (калиди ҲАРРӮЗАИ дафтари Phase 5) ҳамчун калиди
       идемпотентии webhook гирифта мешавад — ду иҷрои ҳамон рӯз таҳвили дуюм
       намесозад, вале иҷрои фардо мекунад.
+
+    *** §W1-A: ҲАЛҚА → ``bulk_create`` (рафтор БЕТАҒЙИР) ***
+
+    То ин мавҷ ин ҷо ҳалқаи оддӣ буд: ҳар гиранда як ``INSERT``-и ҷудогона ва
+    як даъвати ``get_channel_layer()``. Дар ширкате, ки як ёддиҳонӣ ба сад
+    корманд меравад, як сатри домен сад рафтуомади база медод — ва ин ҷо
+    ҳастаи МУШТАРАКИ шаш апп аст, яъне зарар зарб мешавад.
+
+    Кор ба ``services.notify_many`` (``bulk_create`` + пахши гурӯҳӣ) кӯчид.
+    Имзо, тартиби гирандагон ва қимати бозгашт ҚАСДАН даст нахӯрданд: 21 ҷои
+    даъват дар шаш апп ба ҳамин қарордод такя мекунанд ва тести регрессия маҳз
+    ҳаминро мебандад.
     """
     from apps.notifications import services as notifications
 
     _publish_maintenance_webhook(company=company, event=event, data=data)
-    sent = 0
-    for recipient in recipients:
-        notifications.notify(
-            company=company,
-            recipient=recipient,
-            type=event,
-            title=title,
-            body=body,
-            data=data,
-        )
-        sent += 1
-    return sent
+    created = notifications.notify_many(
+        company=company,
+        recipients=list(recipients),
+        type=event,
+        title=title,
+        body=body,
+        data=data,
+    )
+    return len(created)
 
 
 def _publish_maintenance_webhook(*, company: Any, event: str, data: dict[str, Any]) -> None:
