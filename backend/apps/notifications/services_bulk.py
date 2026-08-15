@@ -93,11 +93,14 @@ __all__ = [
     "IDEMPOTENCY_SCOPE",
     "BulkPlan",
     "BulkResult",
+    "CustomerRecipient",
     "Outcome",
     "RecipientDecision",
+    "customer_recipients",
     "execute_bulk",
     "load_plan",
     "notification_type_for",
+    "plan_announcement",
     "plan_bulk",
 ]
 
@@ -567,6 +570,277 @@ def _check_limits(*, company_id: Any, requested: int) -> None:
 
 
 # =============================================================================
+# Аудиторияи МУШТАРИЁН (Phase 16)
+# =============================================================================
+#
+# *** МАСЪАЛАЕ, КИ ИН БАХШ ҲАЛ МЕКУНАД ***
+#
+# Phase 14 ``MarketingAudience``-ро ба контактҳои CRM сохт ва ҳамон қоидаи
+# розигиро ба ``plan_bulk`` васл кард. Вале як саволи амалӣ ҷавоб надошт:
+# «эълон ба ҲАМАИ харидорони ин лоиҳа». Харидор дар ``portal.CustomerProfile``
+# зиндагӣ мекунад, ба ``crm.CRMContact`` (PII + розигӣ) ва ба
+# ``portal.CustomerProperty`` (лоиҳа/бино/объект) баста аст — се ҷадвале, ки
+# ``services_bulk`` то ҳол умуман намедид. Натиҷа: маркетолог рӯйхатро ДАСТӢ
+# ба CSV содир мекард ва ҳамон роҳи содирот маҳз ҳамон роҳест, ки
+# ``services_consent`` дар docstring-и худ хатарнок меномад — розигӣ дар он
+# ҳеҷ ҷо санҷида намешуд.
+#
+# *** ЧАРО ИН ҶО ФУНКСИЯИ ИНТИХОБ АСТ, НА ҚОИДАИ НАВИ РОЗИГӢ ***
+#
+# Ин код танҳо ба саволи «КӢ ба ин доира дохил аст» ҷавоб медиҳад. Саволи «оё
+# ба ӯ фиристодан МУМКИН аст» ҳамон ҷои пештара мемонад: ``plan_bulk`` →
+# ``_decide`` → ``services_consent`` + ``services_gate``. Нусхаи дуюми қоидаи
+# розигӣ ин ҷо СОХТА НАМЕШАВАД — маҳз он камбудӣ мебуд, ки ду модули номбурда
+# манъ мекунанд.
+#
+# *** ЧАРО ЭЪЛОН ПАЁМИ ТРАНЗАКСИОНӢ НЕСТ ***
+#
+# Ҳисобнома, рамзи вуруд ва тасдиқи ҳуҷҷат ба ХУДИ муомилаи ҳамон одам
+# тааллуқ доранд ва аз розигӣ озоданд. «Эълон» бошад хабари УМУМӢ аст (кор
+# ба охир мерасад, об хомӯш мешавад, тахфифи нав). Онро ҳамчун транзаксионӣ
+# тамға задан маънои онро дошт, ки соати 03:00 ба ҳазор нафар SMS меравад ва
+# тугмаи «бекор кардан» ҳеҷ маъно надорад.
+#
+# Категорияи ``marketing`` акнун ИҶБОР карда мешавад — вале як зина болотар,
+# дар ``plan_announcement``: маҳз он ҷо аудиторияи харидорон ва қолаб ба ҳам
+# мерасанд. ``customer_recipients`` худаш қолабро умуман намебинад ва набояд
+# бубинад: вазифаи он «кӣ дар ин доира аст», на «чӣ фиристода мешавад».
+# Сарбории дуюм ҳамоно ба ``_gate_category`` меафтад: ҳатто қолаби
+# транзаксионии оммавӣ соатҳои хомӯширо эҳтиром мекунад.
+
+
+@dataclass(frozen=True)
+class CustomerRecipient:
+    """Харидори портал дар шакли гирандаи ``plan_bulk``.
+
+    *** ЧАРО ХУДИ ``CustomerProfile`` ГИРАНДА ШУДА НАМЕТАВОНАД ***
+
+    ``_target_of`` аз гиранда чор чиз мепурсад: ``user``/``user_id``,
+    ``email``, ``primary_phone`` ва — муҳимтарин — ``marketing_consent`` бо
+    ``consent_at``. Профили муштарӣ се аввалро дорад (``@property``-и
+    read-through), вале розигӣ дар он УМУМАН нест: он хосияти ``CRMContact``
+    аст (``ck_crm_contact_marketing_consent_dated``). Агар профил рост ба
+    ``plan_bulk`` дода мешуд, ``getattr(item, "marketing_consent", False)``
+    ҳамеша ``False`` мешуд ва ҲАР эълони маркетингӣ хомӯшона ба сифр мерасид —
+    камбудии аз ҳама бадтар, зеро он мисли «қоида кор мекунад» менамояд.
+
+    Иловаи ``marketing_consent`` ба худи ``CustomerProfile`` роҳи дигар мебуд,
+    вале он PII/розигиро дар ду ҷадвал такрор мекард — маҳз он чизе, ки
+    ``models_customer`` дар docstring-и худ манъ мекунад.
+
+    ``customer_id``/``customer_number`` барои UI ва аудит ҳастанд ва PII
+    НЕСТАНД (``CustomerProfile.__str__`` низ маҳз рақамро медиҳад).
+    """
+
+    user_id: str
+    email: str = ""
+    primary_phone: str = ""
+    marketing_consent: bool = False
+    consent_at: Any = None
+    customer_id: str = ""
+    customer_number: str = ""
+
+
+def _scope_pk(value: Any) -> Any:
+    """Модел ё идентификатор → идентификатор; ``None`` бетағйир мемонад."""
+    if value is None:
+        return None
+    return getattr(value, "pk", value)
+
+
+def _validated_choice_list(
+    values: Sequence[str], *, allowed: Iterable[str], field: str
+) -> tuple[str, ...]:
+    """Рӯйхати додашударо ба маҷмӯи ИҶОЗАТДОДАШУДА мебандад, вагарна 400.
+
+    *** ЧАРО ҚИМАТИ НОМАЪЛУМ РАД МЕШАВАД, НА НОДИДА ГИРИФТА ***
+
+    Ҳамон қоидаи коммити «reject unknown filter values in the register and
+    search» (Phase 13). Филтри хомӯшона қабулшуда ду сарнавишти зид дорад ва
+    ҳарду бад:
+
+    * қимати имлояш нодуруст (``bayer`` ба ҷои ``buyer``) ба ҳеҷ сатр рост
+      намеояд — маркетолог рӯйхати ХОЛӢ мебинад ва фикр мекунад «дар ин лоиҳа
+      харидор нест», дар ҳоле ки садто ҳаст;
+    * рӯйхати ХОЛӢ (``roles=[]``) ба ``role__in=[]`` мегузарад ва ҳамон
+      рӯйхати холиро БЕ ХАТО медиҳад — яъне «ба ҳеҷ кас нафирист» ҳамчун
+      муваффақият сабт мешавад.
+
+    Ҳарду ҳолат бесадоянд ва танҳо аз шикоят маълум мешаванд, бинобар ин ин ҷо
+    истиснои ОШКОР бо рӯйхати қиматҳои иҷозатдодашуда партофта мешавад — то
+    даъваткунанда кӯр-кӯрона такрор накунад.
+    """
+    allowed_set = {str(item) for item in allowed}
+    cleaned = tuple(str(item) for item in values)
+    if not cleaned:
+        raise err.ValidationError(
+            "Рӯйхати холӣ қабул намешавад: ҳадди ақал як қимат нишон диҳед.",
+            details={"field": field, "allowed": sorted(allowed_set)},
+        )
+    unknown = sorted(set(cleaned) - allowed_set)
+    if unknown:
+        raise err.ValidationError(
+            "Қимати номаълум дар филтр.",
+            details={"field": field, "unknown": unknown, "allowed": sorted(allowed_set)},
+        )
+    return cleaned
+
+
+def customer_recipients(
+    *,
+    company,
+    project: Any = None,
+    building: Any = None,
+    unit: Any = None,
+    roles: Sequence[str] | None = None,
+    link_statuses: Sequence[str] | None = None,
+) -> list[CustomerRecipient]:
+    """Харидорони як лоиҳа/бино/объект — тайёр барои ``plan_bulk``.
+
+    *** ЧАРО ДОИРА ҲАТМӢ АСТ ***
+
+    Ҳадди ақал яке аз ``project``/``building``/``unit`` бояд дода шавад.
+    Даъвати бе доира маънои «ба ҳамаи харидорони ширкат» дошт — маҳз ҳамон
+    хатои «филтрро фаромӯш кардам», ки docstring-и модул онро хатари
+    бебозгашти рақами як меномад. Ҳадди fan-out онро КАМ мекунад, вале
+    намебандад: дар ширкати хурд 300 харидор аз ҳад намегузарад ва эълони
+    «танҳо ба бинои А» бесадо ба ҳама мерасид. Аз ин рӯ доира дар қабати
+    ИНТИХОБ талаб карда мешавад, на дар UI.
+
+    *** КӢ БА РӮЙХАТ МЕАФТАД ***
+
+    Ҳар панҷ шарт ҲАМЗАМОН:
+
+    1. алоқаи муштарӣ↔объект дар ҳамин ширкат (``company_id``) — изолятсия;
+    2. алоқа ФАЪОЛ аст (``ACTIVE_PROPERTY_STATUSES``: ҳама ба ҷуз
+       ``cancelled``) ва нақши он харидорӣ аст (``buyer``/``co_buyer``);
+    3. профили муштарӣ ЗИНДА ва ``portal_status`` фаъол аст;
+    4. муштарӣ ҳисоби корбар дорад (``user_id``) — бе он сатри огоҳинома
+       умуман сохта намешавад;
+    5. муштарӣ такрор намешавад: як харидор метавонад дар ҳамон лоиҳа панҷ
+       квартира дошта бошад ва панҷ паёми якхела гирад.
+
+    ``AUTHORIZED_PERSON``/``FUTURE_OWNER`` пешфарз БЕРУН мемонанд: ваколатнома
+    ва «эгаи оянда» харидор нестанд ва эълони тиҷоратӣ ба онҳо асос надорад.
+    Даъваткунанда метавонад ``roles``-ро ошкоро васеъ кунад — қарор дар як ҷо
+    ва НАМОЁН мемонад.
+
+    *** ЧАРО ҲАДД ИН ҶО ҲАМ САНҶИДА МЕШАВАД ***
+
+    ``plan_bulk`` худаш ``_check_limits`` дорад, вале он ПАС аз материализатсияи
+    рӯйхат кор мекунад. Пурсиши лоиҳаи калон метавонад даҳҳо ҳазор сатр
+    баргардонад ва хотираро пеш аз расидан ба ҳад бихӯрад. Ин ҷо аввал
+    ``COUNT(DISTINCT customer)`` меравад — як пурсиши индексдор — ва ҳад бо
+    рақами ВОҚЕӢ (на бо рақами буридашуда) партофта мешавад.
+
+    *** ЧАРО ``roles``/``link_statuses`` ВАЛИДАТСИЯ МЕШАВАНД (Phase 16) ***
+
+    То ин ислоҳ ҳар ду параметр ҳар сатри ихтиёриро қабул мекарданд ва рост ба
+    ``role__in``/``status__in`` мерафтанд. Ду оқибат:
+
+    * ``link_statuses=["cancelled"]`` инварианти «танҳо алоқаи ФАЪОЛ»-и ҳамин
+      docstring-ро мешикаст — эълони тиҷоратӣ ба одаме мерафт, ки шартномаро
+      маҳз БЕКОР кардааст;
+    * ``roles=[]`` рӯйхати холиро БЕ хато медод.
+
+    Акнун ``roles`` ба ``PropertyRole.values`` ва ``link_statuses`` ба
+    ``ACTIVE_PROPERTY_STATUSES`` баста шудаанд. ``cancelled`` қасдан БЕРУН аст:
+    он қимати мавҷуди ``PropertyLinkStatus`` мебошад, вале дар ин ҷо иҷозат
+    додани он на «васеъ кардани филтр», балки бекор кардани худи инварианти
+    аудитория аст. Хато рӯйхати иҷозатдодашударо мебарад — ниг.
+    ``_validated_choice_list``.
+
+    *** ЧАРО ИН ҶО, НА ТАНҲО ДАР SERIALIZER ***
+
+    ``customer_recipients`` аз view, аз вазифаи Celery ва аз shell даъват
+    мешавад. Санҷиши танҳо дар қабати HTTP маънои онро дошт, ки ҳамон хатои
+    имло аз роҳи автоматизатсия бесадо мегузарад.
+    """
+    from apps.portal.models_customer import ACTIVE_PORTAL_STATUSES
+    from apps.portal.models_property import (
+        ACTIVE_PROPERTY_STATUSES,
+        CustomerProperty,
+        PropertyRole,
+    )
+
+    company_id = _scope_pk(company)
+    scope = {
+        "project_id": _scope_pk(project),
+        "unit__building_id": _scope_pk(building),
+        "unit_id": _scope_pk(unit),
+    }
+    scope = {key: value for key, value in scope.items() if value is not None}
+    if not scope:
+        raise err.ValidationError(
+            "Эълон бе доира фиристода намешавад: лоиҳа, бино ё объектро нишон диҳед.",
+            details={"required_one_of": ["project", "building", "unit"]},
+        )
+
+    wanted_roles = (
+        _validated_choice_list(roles, allowed=PropertyRole.values, field="roles")
+        if roles is not None
+        else (PropertyRole.BUYER, PropertyRole.CO_BUYER)
+    )
+    wanted_statuses = (
+        _validated_choice_list(
+            link_statuses, allowed=ACTIVE_PROPERTY_STATUSES, field="link_statuses"
+        )
+        if link_statuses is not None
+        else tuple(sorted(ACTIVE_PROPERTY_STATUSES))
+    )
+
+    links = CustomerProperty.objects.filter(
+        company_id=company_id,
+        status__in=list(wanted_statuses),
+        role__in=list(wanted_roles),
+        # Изолятсия ДУ ҷо: ҳам худи алоқа, ҳам профил. Такрор қасдан аст —
+        # алоқа денормализатсияи ``unit.project``-ро дорад ва як сатри вайрони
+        # воридотӣ метавонад ба профили ширкати дигар ишора кунад.
+        customer__company_id=company_id,
+        customer__deleted_at__isnull=True,
+        customer__portal_status__in=sorted(ACTIVE_PORTAL_STATUSES),
+        customer__user_id__isnull=False,
+        **scope,
+    )
+
+    _check_limits(company_id=company_id, requested=links.values("customer_id").distinct().count())
+
+    seen: set[str] = set()
+    recipients: list[CustomerRecipient] = []
+    rows = links.select_related("customer", "customer__contact").order_by(
+        "customer__customer_number", "created_at"
+    )
+    for link in rows.iterator():
+        customer = link.customer
+        key = str(customer.pk)
+        if key in seen:
+            continue
+        seen.add(key)
+        contact = customer.contact
+        recipients.append(
+            CustomerRecipient(
+                user_id=str(customer.user_id),
+                email=normalize_email(contact.email or ""),
+                primary_phone=normalize_phone(contact.primary_phone or ""),
+                marketing_consent=bool(contact.marketing_consent),
+                consent_at=contact.consent_at,
+                customer_id=key,
+                customer_number=customer.customer_number,
+            )
+        )
+    log.info(
+        "message_bulk_customer_audience",
+        extra={
+            "event": "message_bulk_customer_audience",
+            "company_id": str(company_id),
+            "scope": sorted(scope),
+            "recipients": len(recipients),
+        },
+    )
+    return recipients
+
+
+# =============================================================================
 # План
 # =============================================================================
 def _plan_cache_key(plan_id: str) -> str:
@@ -647,6 +921,71 @@ def plan_bulk(*, company, recipients: Iterable[Any], template: Any, actor: Any =
         },
     )
     return plan
+
+
+def plan_announcement(
+    *,
+    company,
+    template: Any,
+    project: Any = None,
+    building: Any = None,
+    unit: Any = None,
+    roles: Sequence[str] | None = None,
+    link_statuses: Sequence[str] | None = None,
+    actor: Any = None,
+) -> BulkPlan:
+    """Пешнамоиши ЭЪЛОН ба харидорони як доира — аудитория + план дар як даъват.
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ АСТ (масъалаи 3) ***
+
+    ``customer_recipients`` танҳо ба саволи «кӣ дар ин доира аст» ҷавоб медиҳад
+    ва ``plan_bulk`` ҳар қолабро қабул мекунад. Байни ин ду ҳеҷ чиз аудиторияи
+    ХАРИДОРонро ба категорияи ``marketing`` намебаст — яъне корманд метавонист
+    қолаби ТРАНЗАКСИОНИРО интихоб кунад ва эълони тиҷоратиро ба ҳамаи
+    харидорон бе ягон санҷиши ``MarketingOptOut`` фиристад. Роҳ ошкор буд:
+    ``_consent_denial`` барои қолаби ғайримаркетингӣ ФАВРАН ``""``
+    бармегардонад, ва ҳеҷ хатогӣ, ҳеҷ сатри журнал ин гузаришро намедид.
+
+    Қоидаи доимии лоиҳа — «ҳеҷ marketing ба гирандаи obuna-бекоркарда» — танҳо
+    он вақт кор мекунад, ки худи АУДИТОРИЯ категорияро талаб кунад. Маҳз ин ҷо
+    ҳамон талаб гузошта шудааст.
+
+    *** ЧАРО ДАР СЕРВИС, НА ДАР VIEW ***
+
+    View ягона даъваткунанда нест: эълон метавонад аз вазифаи даврӣ («кор ба
+    охир расид — ба харидорони ҳамин бино хабар деҳ») ё аз автоматизатсия ояд.
+    Қоидаи дар ``views_bulk`` гузошташуда маҳз он роҳҳоро кушода мегузошт.
+
+    *** ЧАРО ИЗОЛЯТСИЯИ TENANT ИН ҶО 404 НАМЕДИҲАД ***
+
+    Ин функсия ``project``/``building``/``unit``-и АЛЛАКАЙ ҳалшударо мегирад.
+    Саволи «оё ин лоиҳа аз они ин ширкат аст?» дар қабати view ҳал мешавад
+    (``views_bulk._resolve_scope``), зеро маҳз он ҷо идентификатори ХОМИ мизоҷ
+    меояд. Ин ҷо филтри ``company_id`` ҳимояи ДУЮМ мемонад: ҳатто объекти
+    бегонаи аз shell додашуда рӯйхати холӣ медиҳад, на сатри ширкати дигар.
+    """
+    definition = _resolve_template(template)
+    if getattr(definition, "category", "") != TemplateCategory.MARKETING:
+        from .templates import templates_for_category
+
+        raise err.ValidationError(
+            "Эълон ба харидорон танҳо бо қолаби маркетингӣ фиристода мешавад.",
+            details={
+                "template_code": definition.code,
+                "category": definition.category,
+                "expected_category": TemplateCategory.MARKETING,
+                "marketing_templates": list(templates_for_category(TemplateCategory.MARKETING)),
+            },
+        )
+    recipients = customer_recipients(
+        company=company,
+        project=project,
+        building=building,
+        unit=unit,
+        roles=roles,
+        link_statuses=link_statuses,
+    )
+    return plan_bulk(company=company, recipients=recipients, template=definition, actor=actor)
 
 
 # =============================================================================

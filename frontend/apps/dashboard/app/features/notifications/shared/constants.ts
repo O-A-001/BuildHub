@@ -37,6 +37,20 @@ export const NOTIFICATION_PERMISSIONS = {
    * тугмаи «Нигоҳ доштан»-и кушода медод, ки танҳо ба 403 мебурд.
    */
   managePreferences: "notification.manage_preferences",
+  /**
+   * Фиристодани ЭЪЛОНИ ОММАВӢ — коди `message.send_bulk` (Phase 16).
+   *
+   * *** ЧАРО ОИЛАИ ТАМОМАН ДИГАР (`message.*`, на `notification.*`) ***
+   * `views_bulk.BULK_PERMISSION` маҳз ҳамин кодро талаб мекунад ва сатҳи он
+   * дар реестри Phase 2 `high` аст. Ин ҚАСДАН аз `message.send` низ ҷудост:
+   * як клик тамоми базаи харидоронро ламс мекунад, ва бо як коди умумӣ ҳар
+   * агенте, ки як паём фиристода метавонист, худ ба худ имкони кампанияи
+   * оммавиро мегирифт.
+   *
+   * Гейти UI қарори ниҳоӣ НЕСТ — `HasPermission` ҳамонро дар сервер аз нав
+   * месанҷад. Ин ҷо мо танҳо саҳифаро аз дархости бемаъно нигоҳ медорем.
+   */
+  sendBulk: "message.send_bulk",
 } as const;
 
 export type NotificationPermission =
@@ -56,6 +70,17 @@ export type NotificationPermission =
 export const notificationRoutes = {
   list: "/notifications",
   settings: "/settings/notifications",
+  /**
+   * Эълон ба харидорон (Phase 16).
+   *
+   * *** ЧАРО ЗЕРИ `/messages`, НА ЗЕРИ `/notifications` ***
+   * Ҳамон ҷудоие, ки `urls.py` дар backend месозад: `/notifications` рӯйхати
+   * огоҳиномаҳои ХУДИ корбар аст, партия бошад амали маркетолог бар рӯи ҳазор
+   * гиранда бо иҷозати ҶУДО. Як префикс хонандаро водор мекард фикр кунад, ки
+   * ин ду як бахшанд — ва корбари бе `message.send_bulk` мунтазири он мешуд,
+   * ки саҳифаи «худи ман» ба ӯ кушода бошад.
+   */
+  announcement: "/messages/announcements",
 } as const;
 
 export type NotificationRoute = (typeof notificationRoutes)[keyof typeof notificationRoutes];

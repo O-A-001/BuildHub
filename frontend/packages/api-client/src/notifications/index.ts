@@ -21,6 +21,7 @@ import type {
   Paginated,
 } from "@buildhub/types";
 import type { QueryParams } from "../index";
+import { createMessageBulkApi } from "./bulk";
 import {
   fallbackChannelRegistry,
   probeParams,
@@ -205,6 +206,17 @@ export function createNotificationsApi(http: NotificationsHttp) {
         return fallbackChannelRegistry();
       }
     },
+
+    /**
+     * `POST /api/v1/messages/bulk/**` — ЭЪЛОНИ ОММАВӢ (Phase 16).
+     *
+     * *** ЧАРО ЗЕРИ ҲАМИН ДОМЕН, ВАЛЕ БО РОҲИ ДИГАР ***
+     * Партия ҳамон қабати иртибот аст (`apps.notifications`) ва ҳамон
+     * `NotificationsHttp`-ро истифода мебарад, вале роҳи он `messages/` аст ва
+     * иҷозати он `message.send_bulk` — на `notification.view`. Домени ҶУДОи
+     * мизоҷ ин алоқаро пинҳон мекард; зерфазо онро НАМОЁН мегузорад.
+     */
+    bulk: createMessageBulkApi(http),
   };
 }
 
@@ -227,3 +239,12 @@ export {
   readProbe,
   readProbeError,
 } from "./capability";
+export type { MessageBulkApi } from "./bulk";
+export {
+  MESSAGE_BULK_EXECUTE_PATH,
+  MESSAGE_BULK_PERMISSION,
+  MESSAGE_BULK_PLAN_PATH,
+  MessageBulkKeyRequiredError,
+  createMessageBulkApi,
+  readAllowedChoices,
+} from "./bulk";

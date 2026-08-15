@@ -8,6 +8,7 @@ from .views import (
     NotificationViewSet,
     WsTicketView,
 )
+from .views_bulk import MessageBulkExecuteView, MessageBulkPlanView
 
 router = DefaultRouter()
 router.register("notifications", NotificationViewSet, basename="notification")
@@ -46,6 +47,27 @@ urlpatterns = [
         "notifications/channels/",
         NotificationChannelListView.as_view(),
         name="notification-channels",
+    ),
+    # --- Фиристодани ОММАВӢ (Phase 16) ---------------------------------------
+    #
+    # 【ЧАРО ПРЕФИКСИ ``messages/``, НА ``notifications/``】
+    # ``notifications/`` захираи корбар аст: ҳамаи роҳҳои он «огоҳиномаҳои
+    # ХУДИ ман»-ро мегардонанд ва бо ``recipient=request.user`` баста шудаанд.
+    # Партия объекти ТАМОМАН дигар аст (амали маркетолог бар рӯи ҳазор гиранда)
+    # ва иҷозати худро дорад — ``message.send_bulk`` дар баробари
+    # ``notification.view``. Гузоштани он дар ҳамон префикс хонандаро водор
+    # мекард фикр кунад, ки ин ду як захираанд.
+    #
+    # Ҳарду роҳ ПЕШ аз ``router.urls`` меистанд — ҳамон қоидаи тартиби боло.
+    path(
+        "messages/bulk/plan/",
+        MessageBulkPlanView.as_view(),
+        name="message-bulk-plan",
+    ),
+    path(
+        "messages/bulk/execute/",
+        MessageBulkExecuteView.as_view(),
+        name="message-bulk-execute",
     ),
     *router.urls,
 ]

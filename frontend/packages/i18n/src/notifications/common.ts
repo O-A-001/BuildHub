@@ -51,6 +51,7 @@ export const common: NotificationsNamespace = {
     "notifications.nav.bell": "Огоҳиномаҳо",
     "notifications.nav.bellUnread": "Хонданашуда",
     "notifications.nav.bellUnknown": "Шумораи хонданашуда дастрас нест",
+    "notifications.nav.announcement": "Эълон ба харидорон",
   },
   ru: {
     "notifications.common.moduleName": "Уведомления",
@@ -88,6 +89,7 @@ export const common: NotificationsNamespace = {
     "notifications.nav.bell": "Уведомления",
     "notifications.nav.bellUnread": "Непрочитанные",
     "notifications.nav.bellUnknown": "Количество непрочитанных недоступно",
+    "notifications.nav.announcement": "Объявление покупателям",
   },
   en: {
     "notifications.common.moduleName": "Notifications",
@@ -125,5 +127,6 @@ export const common: NotificationsNamespace = {
     "notifications.nav.bell": "Notifications",
     "notifications.nav.bellUnread": "Unread",
     "notifications.nav.bellUnknown": "Unread count unavailable",
+    "notifications.nav.announcement": "Customer announcement",
   },
 };

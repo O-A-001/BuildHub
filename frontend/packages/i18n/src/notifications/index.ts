@@ -13,6 +13,7 @@
 import type { Locale } from "../index";
 import type { NotificationsNamespace, NotificationsNamespaceEntry } from "./types";
 
+import { bulk } from "./bulk";
 import { channels } from "./channels";
 import { common } from "./common";
 import { errors } from "./errors";
@@ -21,7 +22,7 @@ import { settings } from "./settings";
 
 export type { NotificationsNamespace, NotificationsNamespaceEntry } from "./types";
 
-export { channels, common, errors, list, settings };
+export { bulk, channels, common, errors, list, settings };
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном.
@@ -42,6 +43,10 @@ export const notificationsNamespaces: readonly NotificationsNamespaceEntry[] = [
   ["channels", channels],
   ["list", list],
   ["settings", settings],
+  // Эълони ОММАВӢ ОХИРИН аст ва ин ҚАСДАН: он саҳифаи нодиртарин ва
+  // хатарноктарини домен мебошад (амали бебозгашт бар рӯи ҳазор гиранда), ва
+  // тартиби реестр ҳамон тартиби «аз ҳаррӯза ба нодир»-ро нигоҳ медорад.
+  ["bulk", bulk],
 ];
 
 /**

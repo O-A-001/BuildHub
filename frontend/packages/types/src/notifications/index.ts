@@ -35,3 +35,32 @@ export type {
   NotificationPreferenceUpsertBody,
 } from "./notification";
 export { isChannelOfferable, notificationTargetId } from "./notification";
+
+// --- Эълони ОММАВӢ (Phase 16) ------------------------------------------------
+//
+// Ҳамон қоидаи ошкор: `./bulk` низ `UUID`/`ISODateTime`-и решаро `import type`
+// мекунад, бинобар ин ҳеҷ `export *` ин ҷо нест.
+export type {
+  MessageBulkChoices,
+  MessageBulkDecision,
+  MessageBulkExecuteRequest,
+  MessageBulkOutcome,
+  MessageBulkPlan,
+  MessageBulkPlanRequest,
+  MessageBulkResult,
+  MessageBulkScope,
+  MessageBulkScopeField,
+} from "./bulk";
+export {
+  MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE,
+  MESSAGE_BULK_OUTCOMES,
+  MESSAGE_BULK_SCOPE_FIELDS,
+  MESSAGE_BULK_TYPE_PREFIX,
+  hasMessageBulkChoices,
+  hasMessageBulkScope,
+  isMessageBulkOutcome,
+  messageBulkBlockedCount,
+  messageBulkPlanExpiry,
+  messageBulkResultBlocked,
+  messageBulkScopePayload,
+} from "./bulk";

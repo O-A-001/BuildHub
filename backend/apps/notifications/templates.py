@@ -50,6 +50,26 @@ dev) мактубҳои ХОЛӢ мефиристад, то касе seed нак
 Ҳамаи ҳашт қолаби биллинг ``transactional`` мебошанд: ҳар кадоми онҳо ба
 ҳодисаи молиявии рухдода посух медиҳад, на ба таклифи фурӯш.
 
+*** ҚОЛАБИ НӮҲУМ: ЧАРО ЭЪЛОНИ ПОРТАЛ ИН ҶО САБТ ШУД (Phase 16) ***
+
+То ин мавҷ реестр АЙНАН ҳашт қолаби биллинг дошт ва ҳамаашон
+``transactional`` буданд. Натиҷа хомӯш, вале вазнин буд: ``services_bulk``
+розигии маркетингиро танҳо барои қолаби ``marketing`` месанҷад
+(``_consent_denial`` барои ҳар қолаби дигар ФАВРАН ``""`` бармегардонад) —
+яъне дар МАҲСУЛОТ ҳеҷ роҳе набуд, ки ин дарвоза умуман кор кунад. Ҳамаи
+тестҳои розигӣ реестрро ``monkeypatch`` мекарданд, ва «дарвозаи розигӣ дур
+зада намешавад» танҳо дар бораи қолаби САХТА гуфта мешуд.
+
+``portal.announcement`` маҳз ҳамон қолаби ВОҚЕИИ маркетингӣ аст: «эълон ба
+харидорони ин лоиҳа». Он ба ҳодисаи муомилаи ХУДИ гиранда посух намедиҳад
+(кор ба охир мерасад, об хомӯш мешавад, тахфифи нав) — яъне аз рӯи таърифи
+``TemplateCategory`` он маркетингист ва бе розигии ошкор намеравад.
+
+Канали ``in_app`` дар он ҳаст ва ин ҚАСДАН: сатри огоҳинома дар кабинети
+муштарӣ худи ТАҲВИЛи in-app аст, на «замима»-и мактуб. Бе он ``_channel_decision``
+харидореро, ки почтаро хомӯш кардааст, ``blocked_preference`` мешумурд —
+ҳатто агар ӯ ҳамон эълонро дар кабинет бо хушӣ мехонд.
+
 *** БЕХАТАРӢ (қарори Phase 11.21 нигоҳ дошта шуд) ***
 
 * ҳеҷ секрет, токен ё калиди API дар контекст ва дар лог нест — ``send_email``
@@ -77,9 +97,11 @@ from .channels import ChannelCode
 log = logging.getLogger("buildhub.notifications")
 
 __all__ = [
+    "BILLING_TEMPLATES",
     "KNOWN_TEMPLATES",
     "TEMPLATE_REGISTRY",
     "EmailTemplate",
+    "MessageTemplate",
     "TemplateCategory",
     "TemplateDefinition",
     "get_template",
@@ -125,6 +147,21 @@ class EmailTemplate:
     TRIAL_ENDING: Final = "trial_ending"
     SUBSCRIPTION_CANCELLED: Final = "subscription_cancelled"
     COMPANY_SUSPENDED: Final = "company_suspended"
+
+
+class MessageTemplate:
+    """Кодҳои қолаби ПАЁМИ КОРӢ — ҳамон реестр, вале сарчашмаи дигар.
+
+    Синфи ҷудо аз ``EmailTemplate`` аст ва ин на ороиш: ``EmailTemplate`` дар
+    ``apps/subscriptions/services_email.py`` re-export мешавад ва қарордоди
+    БИЛЛИНГ аст. Илова кардани коди эълон ба он маънои онро дошт, ки
+    ``tasks_billing`` ва ``services_subscription`` ногаҳон коди маркетингиро
+    дар namespace-и худ мебинанд — ва хатои «қолаби нодурустро интихоб кардам»
+    маҳз аз ҳамин ҷо мебарояд.
+    """
+
+    #: Эълон ба харидорони як лоиҳа/бино/объект — ниг. ``services_bulk``.
+    PORTAL_ANNOUNCEMENT: Final = "portal.announcement"
 
 
 @dataclass(frozen=True)
@@ -241,9 +278,49 @@ TEMPLATE_REGISTRY: Final[dict[str, TemplateDefinition]] = {
         "Маълумоти шумо нест карда намешавад.\n"
         "Барои барқарорсозӣ ба дастгирӣ муроҷиат кунед.",
     ),
+    # --- Паёми корӣ (Phase 16) ------------------------------------------------
+    #
+    # 【ЧАРО МАТН БЕ ҶОЙГИРАНДА (placeholder) АСТ】
+    # ``services_bulk._render`` қолабро бо контексти ХОЛӢ render мекунад
+    # (``render_email(code, {})``) — партия ҳеҷ маълумоти шахсиро дар матн
+    # такрор намекунад. Ҳар ``{…}`` дар ин ҷо ба «—» табдил меёфт ва ба
+    # ҳазор нафар мактуби нимкора мерафт. Тафсилот дар кабинет аст ва он
+    # дарвозаи эгадории худро дорад — ҳамон қоидаи ``EVENT_TITLES``-и портал.
+    MessageTemplate.PORTAL_ANNOUNCEMENT: TemplateDefinition(
+        code=MessageTemplate.PORTAL_ANNOUNCEMENT,
+        subject="BuildHub — хабари нав дар бораи лоиҳаи шумо",
+        body=(
+            "Салом!\n\n"
+            "Дар бораи лоиҳаи шумо хабари нав ҳаст.\n"
+            "Тафсилотро дар кабинети муштарии BuildHub бинед.\n\n"
+            "Агар шумо чунин хабарҳоро гирифтан нахоҳед, аз истиноди "
+            "«бекор кардани обуна» дар поёни ҳамин мактуб истифода баред."
+        ),
+        channels=(ChannelCode.IN_APP, ChannelCode.EMAIL),
+        category=TemplateCategory.MARKETING,
+    ),
 }
 
-#: Рӯйхати оммавии кодҳо — тест мавҷудияти ҳар ҳаштро талаб мекунад.
+#: Ҳашт коди БИЛЛИНГ — ҳамон рӯйхати §11.21, ҷудо аз реестри пурра.
+#:
+#: 【ЧАРО ИН ҶУДОӢ ЛОЗИМ ШУД】То Phase 16 ``KNOWN_TEMPLATES`` ва «рӯйхати
+#: биллинг» як чиз буданд ва ду тест маҳз ба ҳамин рост меомаданд
+#: («ҳар қолаб ``transactional`` аст»). Пас аз қолаби нӯҳум ин дигар рост
+#: нест — вале даъвои аслӣ («ҳеҷ мактуби БИЛЛИНГ маркетингӣ нашавад») ҳамоно
+#: ҳаётан муҳим аст. Ҷудо кардани рӯйхат маҳз ҳамон даъворо нигоҳ медорад ва
+#: ҳар қолаби нави корӣ онро дигар намешиканад.
+BILLING_TEMPLATES: Final[tuple[str, ...]] = (
+    EmailTemplate.WELCOME,
+    EmailTemplate.VERIFY_EMAIL,
+    EmailTemplate.INVOICE_ISSUED,
+    EmailTemplate.PAYMENT_RECEIVED,
+    EmailTemplate.PAYMENT_FAILED,
+    EmailTemplate.TRIAL_ENDING,
+    EmailTemplate.SUBSCRIPTION_CANCELLED,
+    EmailTemplate.COMPANY_SUSPENDED,
+)
+
+#: Рӯйхати оммавии ҲАМАИ кодҳо (биллинг + паёми корӣ).
 KNOWN_TEMPLATES: Final[tuple[str, ...]] = tuple(TEMPLATE_REGISTRY)
 
 

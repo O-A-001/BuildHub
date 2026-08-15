@@ -18,6 +18,7 @@
 // НАДОРАД ва ба `features/saas` ҳеҷ ниёз надорад.
 
 export * from "./constants";
+export * from "./bulk";
 export * from "./styles";
 export * from "./errors";
 export * from "./hooks";

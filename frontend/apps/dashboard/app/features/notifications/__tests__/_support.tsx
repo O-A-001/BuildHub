@@ -11,12 +11,18 @@ import type { AuthState } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import type {
   ApiError,
+  Building,
+  MessageBulkChoices,
+  MessageBulkPlan,
+  MessageBulkResult,
   Notification,
   NotificationChannel,
   NotificationChannelRegistry,
   NotificationFilterCapability,
   NotificationPreference,
   Paginated,
+  Project,
+  UnitListItem,
 } from "@buildhub/types";
 import { notificationChannelLabelKey } from "@buildhub/types";
 import { makeAuthState } from "../../../components/__tests__/_harness/stubs";
@@ -154,6 +160,12 @@ export interface NotificationsClientStub {
     upsert?: (body: unknown) => Promise<NotificationPreference>;
   };
   channels?: () => Promise<NotificationChannelRegistry>;
+  /** Зерфазои партия (Phase 16) — ниг. `client.notifications.bulk`. */
+  bulk?: {
+    plan?: (body: unknown) => Promise<MessageBulkPlan>;
+    execute?: (planId: string, key: string) => Promise<MessageBulkResult>;
+    discoverChoices?: (scope: unknown) => Promise<MessageBulkChoices>;
+  };
 }
 
 export interface NotificationsAuthOptions {
@@ -161,6 +173,18 @@ export interface NotificationsAuthOptions {
   notifications?: NotificationsClientStub;
   /** `client.createWsTicket()` — қабати умумӣ онро барои realtime мехонад. */
   createWsTicket?: () => Promise<{ ticket: string; expires_in: number }>;
+  /**
+   * Рӯйхатҳои доира барои саҳифаи ЭЪЛОН.
+   *
+   * Онҳо методҳои сатҳи БОЛОИИ `ApiClient` мебошанд (`client.projects()`), на
+   * қисми домени огоҳинома — саҳифаи партия ягона ҷои ин модул аст, ки ба
+   * каталоги объектҳо ниёз дорад.
+   */
+  scope?: {
+    projects?: () => Promise<Paginated<Project>>;
+    buildings?: () => Promise<Paginated<Building>>;
+    units?: () => Promise<Paginated<UnitListItem>>;
+  };
 }
 
 /**
@@ -192,7 +216,97 @@ export function makeNotificationsAuth(options: NotificationsAuthOptions = {}): A
     client: {
       notifications: withDefaults,
       createWsTicket,
+      // Пешфарзи ХОЛӢ, на «методи набуда»: ҳар тести домен ин се даъватро
+      // намекунад ва набудани онҳо танҳо ба саҳифаи эълон дахл дорад. Тесте,
+      // ки маҳз онҳоро месанҷад, пешфарзро ОШКОРО иваз мекунад.
+      projects: options.scope?.projects ?? (async () => paginated<Project>([])),
+      buildings: options.scope?.buildings ?? (async () => paginated<Building>([])),
+      units: options.scope?.units ?? (async () => paginated<UnitListItem>([])),
     } as unknown as AuthState["client"],
+  };
+}
+
+// =============================================================================
+// 4. Фабрикаҳои ПАРТИЯ (Phase 16)
+// =============================================================================
+
+export function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "prj-1",
+    name: "Наврӯз",
+    code: "NVZ",
+    status: "active",
+    project_type: "residential",
+    city: "Душанбе",
+    currency: "TJS",
+    is_active: true,
+    archived_at: null,
+    buildings_count: 1,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    row_version: 1,
+    ...overrides,
+  } as Project;
+}
+
+export function makeBuilding(overrides: Partial<Building> = {}): Building {
+  return {
+    id: "bld-1",
+    project: "prj-1",
+    name: "Блоки А",
+    code: "A",
+    building_number: "1",
+    status: "active",
+    construction_type: "",
+    floors_above_ground: 9,
+    is_active: true,
+    archived_at: null,
+    sort_order: 1,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    row_version: 1,
+    ...overrides,
+  } as Building;
+}
+
+/**
+ * Плани пешнамоиш.
+ *
+ * Ҳамаи майдонҳо аз `MessageBulkPlanSerializer` меоянд ва `will_send` пешфарз
+ * `allowed + deferred` аст — ҳамон қоидаи `BulkPlan.will_send`.
+ */
+export function makeBulkPlan(overrides: Partial<MessageBulkPlan> = {}): MessageBulkPlan {
+  const allowed = overrides.allowed ?? 8;
+  const deferred = overrides.deferred ?? 2;
+  return {
+    plan_id: "plan-1",
+    template_code: "portal.announcement",
+    notification_type: "message.portal.announcement",
+    total: 12,
+    allowed,
+    blocked_by_consent: 1,
+    blocked_by_preference: 1,
+    deferred,
+    will_send: allowed + deferred,
+    expires_in: 3600,
+    sample: [
+      { recipient_id: "usr-1", outcome: "allowed", reason: "" },
+      { recipient_id: "usr-2", outcome: "blocked_consent", reason: "marketing_opt_out" },
+    ],
+    ...overrides,
+  };
+}
+
+export function makeBulkResult(overrides: Partial<MessageBulkResult> = {}): MessageBulkResult {
+  return {
+    plan_id: "plan-1",
+    created: 10,
+    blocked_by_consent: 1,
+    blocked_by_preference: 1,
+    not_eligible: 0,
+    duplicates: 0,
+    already_executed: false,
+    ...overrides,
   };
 }
 
