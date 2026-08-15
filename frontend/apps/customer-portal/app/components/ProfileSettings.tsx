@@ -15,60 +15,182 @@
 // тағйир хомӯш аст — ҳеҷ 400-и «сунъӣ» ба харидор намерасад.
 //
 // =============================================================================
-// *** PHASE 14: ЧЕКБОКСИ ВАЪДАДИҲАНДАИ EMAIL/SMS БАРДОШТА ШУД ***
+// *** PHASE 16: РӮЙХАТИ СОБИТ БО РЕЕСТРИ ЗИНДА ИВАЗ ШУД ***
 // =============================================================================
 //
-// То ин мавҷ ин форма се чекбокси ФАЪОЛ дошт — «Дар барнома», «Почта» ва
-// «SMS». Backend ҳар серо содиқона нигоҳ медошт
-// (`CustomerPreference.channel_email`/`channel_sms`), вале канали ВОҚЕИИ
-// таҳвил вуҷуд надошт: `apps/portal/notifications.py` танҳо огоҳиномаи in-app
-// месозад ва ҳеҷ ҷои код мактуб ё SMS-и муштариро намефиристад. Харидор
-// қуттиро мезад, тугмаи «Нигоҳ доштан»-ро пахш мекард, «Танзимот нигоҳ дошта
-// шуд»-ро мегирифт — ва ҳеҷ гоҳ ҳеҷ паём намегирифт. Ин на камбудии UX, балки
-// ваъдаи дурӯғ буд.
+// Таърихи ин ҷой се қадам дорад ва фаҳмидани он муҳим аст:
 //
-// Ҳоло ҳарду қуттӣ ҒАЙРИФАЪОЛанд ва зери ҳар яке САБАБИ матнӣ меистад. Онҳо
-// ҳамчунин ХОМӮШ нишон дода мешаванд, гарчанде дар база метавонанд `true`
-// бошанд: қуттӣ ба саволи «оё ман паём мегирам?» ҷавоб медиҳад, на ба саволи
-// «дар ҷадвал чӣ навишта шудааст». Ҷавоби рост «не» аст.
+// 1. **То Phase 14** форма СЕ чекбокси ФАЪОЛ дошт. Backend ҳар серо содиқона
+//    нигоҳ медошт (`CustomerPreference.channel_email`/`channel_sms`), вале
+//    канали ВОҚЕИИ таҳвил вуҷуд надошт. Харидор қуттиро мезад, «Танзимот
+//    нигоҳ дошта шуд»-ро мегирифт — ва ҳеҷ гоҳ ҳеҷ паём намегирифт.
 //
-// *** ҚАРЗИ ОШКОР ***
-// Портал сарҳади реестри канал НАДОРАД. `apps/notifications/channels.py`
-// реестри пурраро дорад (`is_available`/`is_demo`), вале он на дар
-// `apps/portal/urls.py` ва на дар `apps/notifications/urls.py` ба ягон роҳ
-// васл нашудааст. Дар кабинети КОРМАНД ҳамон ҳолат бо ҳамон қоида пӯшонида
-// мешавад (`features/notifications/views/settings-view.tsx`), вале он ҷо мизоҷ
-// ҳадди аққал даъват карда метавонад ва 404-ро ҳамчун «номаълум» мехонад. Ин
-// ҷо ҳатто даъвати чунин ҳам нест — бинобар ин ҳолат СОБИТ аст.
+// 2. **Phase 14** ҳарду қуттиро ғайрифаъол кард ва зери онҳо матни СОБИТи
+//    «ҳолати канал маълум нест» гузошт. Он вақт ин рост буд: реестри
+//    `apps/notifications/channels.py` вуҷуд дошт, вале ба портал васл набуд.
+//    Вале матн СОБИТ буд — яъне рӯзи васл шудани канали воқеии почта ҳамон
+//    ҷумла ба ДУРӮҒ табдил меёфт ва ҳеҷ тест инро намедид.
 //
-// Рӯзи васл шудани сарҳад ин ҷо як `useEffect` бо `channels()` илова мешавад ва
-// `CHANNEL_STATE`-и поён аз ҷавоби сервер сохта мешавад; матнҳо аллакай тайёранд.
+// 3. **Ҳоло** саҳифа ҳолатро аз `GET /portal/channels/` мехонад — ҳамон
+//    реестре, ки худи таҳвил онро месанҷад. Ҳеҷ ҷумла дар ин файл дар бораи
+//    кор кардан ё накардани канал сахт навишта нашудааст: ҳама аз
+//    `channelState()` меояд.
+//
+// *** ЧАРО ҲОЛАТ ЧОРТОСТ, НА ДУТО ***
+// `demo` («канал ҳаст, вале ба журнал менависад»), `unavailable` («сервер
+// гуфт: дар ин муҳит кор намекунад»), `unknown` («ҷавоби сервер наомад») ва
+// `available`. Матни умумии «дастнорас» ҳар серо мепӯшонд ва харидор
+// намедонист, оё интизор шавад ё ба менеҷер занг занад.
+//
+// *** ЧАРО МАҲЗ СЕ КАНАЛ НИШОН ДОДА МЕШАВАД ***
+// Реестр метавонад канали ЧОРУМ диҳад (Telegram, push), вале профили портал
+// барои он сутуни `CustomerPreference` надорад — яъне интихоби корбарро
+// нигоҳ дошта наметавонад. Чунин каналро нишон додан ҳамон ваъдаи дурӯғи
+// боло мешуд, танҳо аз дари дигар; бинобар ин он хомӯшона гузаронида мешавад
+// то рӯзи илова шудани сутун.
+//
+// *** ҶУФТИ «IN-APP НЕ, ПОЧТА ҲА» — АКНУН ВОҚЕАН КОР МЕКУНАД ***
+//
+// Қадами 3-и боло як оқибати ноаён дошт: бо SMTP-и воқеӣ `email` `available`
+// мешавад, `in_app` бошад ҳамеша `available` аст — яъне харидор метавонад
+// in-app-ро хомӯш ва почтаро фаъол гузорад. То Phase 16 backend дар чунин
+// ҳолат ҲАМА ЧИЗРО мепартофт (на сатр, на мактуб), ва саҳифа ҳеҷ огоҳӣ
+// намедод. Ҳамон ваъдаи иҷронашуда, танҳо аз дари дигар.
+//
+// Ислоҳ дар backend аст (`Notification.hidden_in_app`), на дар ин ҷо: UI
+// ҷуфти дурустро БОЗ НАМЕДОРАД. Вазифаи саҳифа танҳо ростқавлона мондан аст —
+// `shouldWarnInAppOff` мегӯяд, ки хабарҳо дар ин кабинет пайдо намешаванд.
 
 import React, { useEffect, useState } from "react";
+import { fallbackChannelRegistry } from "@buildhub/api-client";
 import { LOCALES, type Locale } from "@buildhub/i18n";
-import type { CustomerPortalMeUpdateBody, PortalLanguage } from "@buildhub/types";
+import type {
+  CustomerPortalMeUpdateBody,
+  NotificationChannel,
+  NotificationChannelRegistry,
+  PortalLanguage,
+} from "@buildhub/types";
+import { isChannelOfferable } from "@buildhub/types";
 import { useCustomerAuth } from "../auth";
 import { portalErrorKey } from "../errors";
 import { useLocale } from "../locale";
 import { numberOrNone, textOrNone } from "./portalValue";
 
-interface FormState {
-  language: PortalLanguage;
-  channelInApp: boolean;
+/** Ҳолати як канал дар ин насб — чор ҷавоби ҶУДО, на «кор мекунад/намекунад». */
+export type PortalChannelState = "available" | "demo" | "unavailable" | "unknown";
+
+/**
+ * Оё огоҳии «дар кабинет чизе намебинед» нишон дода шавад — ФУНКСИЯИ СОФ.
+ *
+ * *** ЧАРО ИН ОГОҲӢ ЛОЗИМ АСТ, ГАРЧАНДЕ BACKEND ИСЛОҲ ШУД ***
+ *
+ * Backend акнун ин ҷуфтро воқеан иҷро мекунад (`Notification.hidden_in_app`):
+ * сатр сохта мешавад, то мактуб лангар дошта бошад, вале аз рӯйхати кабинет
+ * ва аз зангӯла берун мемонад. Яъне интихоб дигар ваъдаи дурӯғ НЕСТ.
+ *
+ * Вале натиҷаи он барои харидор ғайричашмдошт мемонад: ӯ «дар худи кабинет»-ро
+ * хомӯш мекунад ва фардо ҳамин саҳифаро мекушояд, рӯйхати холиро мебинад ва
+ * фикр мекунад, ки система шикастааст. Ин ҷумла маҳз ҳамон холигоҳро мепӯшонад
+ * — вай ҲОЛАТи воқеиро мегӯяд, на ваъдаро.
+ *
+ * Он танҳо он вақт пайдо мешавад, ки ҳадди ақал як канали ДИГАР фаъол бошад:
+ * «ҳама хомӯш» ҳолати тамоман дигар аст (ҳеҷ сатр умуман сохта намешавад) ва
+ * ҳамон ҷумларо он ҷо гуфтан хонандаро гумроҳ мекард.
+ */
+export function shouldWarnInAppOff(
+  channels: Record<string, boolean>,
+  selectableFields: readonly string[]
+): boolean {
+  if (!selectableFields.includes("channel_in_app")) return false;
+  if (channels.channel_in_app) return false;
+  return selectableFields.some(
+    (field) => field !== "channel_in_app" && channels[field] === true
+  );
 }
 
 /**
- * Каналҳое, ки портал НИШОН медиҳад, вале ТАҒЙИР дода наметавонад.
+ * Ҳолати канал аз реестр — ФУНКСИЯИ СОФ (тест онро бе DOM даъват мекунад).
  *
- * Рӯйхат ошкор аст, на ҳисобшуда: то он даме, ки сарҳади реестри канал вуҷуд
- * надорад, ҳар «ҳисоб» дар мизоҷ тахмин мебуд. Ҳар банд калиди тарҷумаи
- * НОМ-и худро аз ҳамон луғате мегирад, ки кабинети корманд истифода мебарад
- * (`notifications.channel.*`) — як ном барои як канал дар тамоми маҳсул.
+ * *** ЧАРО `resolved` АРГУМЕНТИ ҶУДОСТ ***
+ * Реестри fallback ҳамон сохторро дорад, вале маънои он ДИГАР аст: он ҳолати
+ * ВОҚЕИИ серверро НАМЕГӮЯД, балки эҳтиёти мизоҷ аст. Бе ин аргумент `email`-и
+ * fallback ҳамчун «намоишӣ» хонда мешуд — яъне мо ба харидор чизе мегуфтем,
+ * ки намедонем. `unknown` ягона ҷумлаи ростқавлона аст.
+ *
+ * `in_app` истисно аст ва ин тахмин НЕСТ: он ба ҳеҷ provider-и берунӣ вобаста
+ * нест (база + WebSocket) ва худи ҳамин кабинет далели кор кардани он аст —
+ * харидор огоҳиномаро дар зангӯла мебинад.
+ *
+ * Мантиқ АЙНАН ҳамони кабинети корманд аст. Он ҷо функсия дар
+ * `apps/dashboard/…/settings-view.tsx` меистад ва портал онро ворид карда
+ * НАМЕТАВОНАД (сарҳади ҷудоии Phase 9 — ниг. `__tests__/isolation.test.ts`),
+ * бинобар ин қарори МУШТАРАК — `isChannelOfferable` — аз `@buildhub/types`
+ * гирифта мешавад ва танҳо се сатри болои он такрор мешаванд.
  */
-const LOCKED_CHANNELS = [
-  { code: "email", inputId: "profile-channel-email" },
-  { code: "sms", inputId: "profile-channel-sms" },
-] as const;
+export function channelState(
+  channel: NotificationChannel,
+  resolved: boolean
+): PortalChannelState {
+  if (!resolved) return channel.code === "in_app" ? "available" : "unknown";
+  if (channel.is_demo) return "demo";
+  return isChannelOfferable(channel) ? "available" : "unavailable";
+}
+
+/** Калиди нишонаи ҳолат (`notifications.channels.*`). */
+export function channelStateLabelKey(state: PortalChannelState): string {
+  if (state === "demo") return "notifications.channels.demo";
+  if (state === "unavailable") return "notifications.channels.unavailable";
+  if (state === "unknown") return "notifications.channels.unknown";
+  return "notifications.channels.available";
+}
+
+/** Калиди сабаби МАТНӢ; сатри холӣ барои канали кории тасдиқшуда. */
+export function channelStateHintKey(state: PortalChannelState): string {
+  if (state === "demo") return "notifications.channels.demoHint";
+  if (state === "unavailable") return "notifications.channels.unavailableHint";
+  if (state === "unknown") return "notifications.channels.unknownHint";
+  return "";
+}
+
+/**
+ * Канал -> майдони `PATCH /portal/me/`.
+ *
+ * Рӯйхат ошкор ва ПӮШИДА аст: ҳамин се майдон дар `PortalMeUpdateSerializer`
+ * эълон шудаанд ва ҳамин се сутун дар `CustomerPreference` мавҷуданд. Канали
+ * реестрии берун аз ин рӯйхат нишон дода НАМЕШАВАД (ниг. сарлавҳаи файл).
+ */
+const FIELD_BY_CODE = {
+  in_app: "channel_in_app",
+  email: "channel_email",
+  sms: "channel_sms",
+} as const;
+
+type ChannelCode = keyof typeof FIELD_BY_CODE;
+type ChannelField = (typeof FIELD_BY_CODE)[ChannelCode];
+
+/**
+ * Номи канал бо ЗАБОНИ ХАРИДОР.
+ *
+ * Сервер `name_key`-и КОРМАНДӢ мефиристад (`notifications.channel.<code>.name`
+ * — «Дар барнома», «Почтаи электронӣ»). Он ном дуруст аст, вале хонандаи ин
+ * саҳифа корманд нест: «Дар худи кабинет» ва «Ба почтаи электронӣ» ҳамон
+ * мафҳумро бо забони рӯзмарра мегӯянд. Барои коди НОШИНОС ҳамон `name_key`-и
+ * сервер мемонад — бе он канали нав бе ном мемонд.
+ */
+const PORTAL_LABEL_KEY: Record<string, string> = {
+  in_app: "customerPortal.profile.notifications.inApp",
+  email: "customerPortal.profile.notifications.email",
+  sms: "customerPortal.profile.notifications.sms",
+};
+
+function isKnownChannel(code: string): code is ChannelCode {
+  return Object.prototype.hasOwnProperty.call(FIELD_BY_CODE, code);
+}
+
+interface FormState {
+  language: PortalLanguage;
+  channels: Record<ChannelField, boolean>;
+}
 
 export function ProfileSettings({
   titleKey,
@@ -84,6 +206,9 @@ export function ProfileSettings({
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  // Ҳолати ОҒОЗ — реестри fallback-и БАСТА: то ҷавоби сервер ҳеҷ канал корӣ
+  // ҳисоб намешавад ва саҳифа ҳеҷ ваъда намедиҳад (`resolved: false`).
+  const [registry, setRegistry] = useState<NotificationChannelRegistry>(fallbackChannelRegistry);
 
   // Форма аз профили сервер пур мешавад — ва баъди ҳар навсозӣ аз нав
   // ҳамоҳанг мегардад, то ҳолати маҳаллӣ ҳеҷ гоҳ «кӯҳна» намонад.
@@ -91,9 +216,26 @@ export function ProfileSettings({
     if (me === null) return;
     setForm({
       language: me.preferred_language,
-      channelInApp: me.notifications.channel_in_app,
+      channels: {
+        channel_in_app: me.notifications.channel_in_app,
+        channel_email: me.notifications.channel_email,
+        channel_sms: me.notifications.channel_sms,
+      },
     });
   }, [me]);
+
+  // Реестри канал — ЯК бор, бе polling. `list()` ҳеҷ гоҳ намепартояд: дар
+  // нокомӣ реестри fallback меояд ва саҳифа «ҳолат маълум нест» менависад.
+  useEffect(() => {
+    if (me === null) return;
+    let cancelled = false;
+    void client.customerPortal.channels.list().then((value) => {
+      if (!cancelled) setRegistry(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, me]);
 
   if (me === null || form === null) {
     return (
@@ -103,20 +245,49 @@ export function ProfileSettings({
     );
   }
 
+  /** Каналҳое, ки ҳам дар реестранд ва ҳам майдони нигоҳдорӣ доранд. */
+  const rows = registry.channels
+    .filter((channel) => isKnownChannel(channel.code))
+    .map((channel) => {
+      const code = channel.code as ChannelCode;
+      const state = channelState(channel, registry.resolved);
+      return {
+        code,
+        field: FIELD_BY_CODE[code],
+        state,
+        selectable: state === "available",
+        labelKey: PORTAL_LABEL_KEY[code] ?? channel.name_key,
+        inputId: `profile-channel-${code.replace(/_/g, "-")}`,
+      };
+    });
+
+  const warnInAppOff = shouldWarnInAppOff(
+    form.channels,
+    rows.filter((row) => row.selectable).map((row) => row.field)
+  );
+
   const changes: CustomerPortalMeUpdateBody = {};
   if (form.language !== me.preferred_language) changes.preferred_language = form.language;
-  if (form.channelInApp !== me.notifications.channel_in_app) {
-    changes.channel_in_app = form.channelInApp;
+  for (const row of rows) {
+    // Канали ғайрифаъол ҲЕҶ ГОҲ фиристода намешавад: форма онро тағйир дода
+    // наметавонад ва фиристодани қимати бетағйир танҳо як навишти бемаънӣ дар
+    // журнали аудит мегузошт ва ба сервер мегуфт, ки харидор чизе интихоб
+    // кардааст.
+    if (!row.selectable) continue;
+    if (form.channels[row.field] !== me.notifications[row.field]) {
+      changes[row.field] = form.channels[row.field];
+    }
   }
-  // `channel_email` ва `channel_sms` ФИРИСТОДА НАМЕШАВАНД: форма онҳоро тағйир
-  // дода наметавонад ва фиристодани қимати бетағйир танҳо як навишти бемаънӣ
-  // дар журнали аудит мегузошт.
   const dirty = Object.keys(changes).length > 0;
 
   const update = (patch: Partial<FormState>): void => {
     setSaved(false);
     setErrorKey(null);
     setForm({ ...form, ...patch });
+  };
+
+  const toggleChannel = (field: ChannelField, value: boolean): void => {
+    update({ channels: { ...form.channels, [field]: value } });
   };
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
@@ -188,44 +359,50 @@ export function ProfileSettings({
           <legend>{t("customerPortal.profile.notifications.title")}</legend>
           <span className="muted">{t("customerPortal.profile.notifications.hint")}</span>
 
-          <label className="check" htmlFor="profile-channel-in-app">
-            <input
-              id="profile-channel-in-app"
-              type="checkbox"
-              checked={form.channelInApp}
-              onChange={(event) => update({ channelInApp: event.target.checked })}
-            />
-            {t("customerPortal.profile.notifications.inApp")}
-          </label>
-
-          {/*
-            Каналҳои ҲАНӮЗ ВАСЛНАШУДА. Қуттӣ ғайрифаъол ва ХОМӮШ аст, ва зери
-            он сабаби матнӣ меистад (§28: ранги хокистарӣ ба корбар ҳеҷ чиз
-            намегӯяд). Матн аз ҳамон луғате меояд, ки кабинети корманд
-            истифода мебарад — як ҳақиқат барои ҳарду тараф.
-          */}
-          {LOCKED_CHANNELS.map((channel) => (
-            <div key={channel.code} className="stack" data-channel={channel.code}>
-              <label className="check" htmlFor={channel.inputId}>
+          {rows.map((row) => (
+            <div key={row.code} className="stack" data-channel={row.code}>
+              <label className="check" htmlFor={row.inputId}>
                 <input
-                  id={channel.inputId}
+                  id={row.inputId}
                   type="checkbox"
-                  disabled
-                  checked={false}
-                  readOnly
-                  aria-describedby={`${channel.inputId}-reason`}
+                  // Қуттӣ ба саволи «оё ман паём мегирам?» ҷавоб медиҳад, на ба
+                  // саволи «дар ҷадвал чӣ навишта шудааст». Барои канали
+                  // ғайрифаъол ҷавоби рост «не» аст — ҳатто агар дар база
+                  // `true` бошад.
+                  checked={row.selectable && form.channels[row.field]}
+                  disabled={!row.selectable}
+                  aria-describedby={row.selectable ? undefined : `${row.inputId}-reason`}
+                  onChange={(event) => {
+                    if (!row.selectable) return;
+                    toggleChannel(row.field, event.target.checked);
+                  }}
                 />
-                {t(`notifications.channel.${channel.code}.name`)}
+                {t(row.labelKey)}
               </label>
-              <p
-                id={`${channel.inputId}-reason`}
-                className="muted"
-                data-testid={`portal-channel-reason-${channel.code}`}
-              >
-                {`${t("notifications.channels.demo")} — ${t("notifications.channels.unknownHint")}`}
-              </p>
+              {/*
+                §28: ранги хокистарӣ ба корбар ҳеҷ чиз намегӯяд. Зери ҳар
+                қуттии басташуда САБАБИ он меистад ва сабаб аз ҲОЛАТИ ВОҚЕӢ
+                меояд, на аз матни собит.
+              */}
+              {row.selectable ? null : (
+                <p
+                  id={`${row.inputId}-reason`}
+                  className="muted"
+                  data-testid={`portal-channel-reason-${row.code}`}
+                >
+                  {`${t(channelStateLabelKey(row.state))} — ${t(
+                    channelStateHintKey(row.state)
+                  )}`}
+                </p>
+              )}
             </div>
           ))}
+
+          {warnInAppOff ? (
+            <p className="muted" role="status" data-testid="portal-in-app-off-hint">
+              {t("customerPortal.profile.notifications.inAppOffHint")}
+            </p>
+          ) : null}
         </fieldset>
 
         {errorKey !== null ? (

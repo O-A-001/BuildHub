@@ -22,6 +22,27 @@ class Notification(TenantOwnedModel):
     data = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.UNREAD)
     read_at = models.DateTimeField(null=True, blank=True)
+    #: Сатр вуҷуд дорад, вале дар рӯйхати in-app НИШОН ДОДА НАМЕШАВАД.
+    #:
+    #: 【МАСЪАЛАЕ, КИ ИН МАЙДОН ҲАЛ МЕКУНАД — Phase 16】
+    #: ``DeliveryAttempt`` ба ``Notification`` ``ForeignKey`` дорад, яъне ягона
+    #: лангари ҳар таҳвили берунӣ (почта, SMS) маҳз сатри огоҳинома аст. Вале
+    #: ҳамон сатр дар айни замон бандаки рӯйхати in-app-и портал буд
+    #: (``PortalNotificationViewSet`` рост аз он мехонад). Аз ин ду вазифаи ба
+    #: як сутун баста як натиҷаи ғалат мебаромад: муштарие, ки in-app-ро хомӯш
+    #: ва почтаро фаъол мегузошт, ҲЕҶ ЧИЗ намегирифт — ``notify_customer`` пеш
+    #: аз сохтани сатр бармегашт ва мактуб низ ҳамроҳи он мемурд. Чекбокси
+    #: «ба почтаи электронӣ» ваъдаи иҷронашуда буд.
+    #:
+    #: 【ЧАРО МАЙДОН, НА ҶАДВАЛИ НАВ】Варианти «``DeliveryAttempt`` бе
+    #: ``Notification``» ҳамаи пурсишҳои мавҷудаи таҳвилро (``notification__company``,
+    #: ``ix_delivery_notif_channel``, ``flush_deferred_deliveries``) мешикаст ва
+    #: сарҳади tenant-и ҷадвали фарзандро — ки ошкоро ба ``Notification`` вогузор
+    #: шудааст, ниг. эзоҳи поёни ин файл — бе ҷавоб мемонд. Як булии
+    #: ``default=False`` ҳамон ду вазифаро аз ҳам ҷудо мекунад ва ҳеҷ сатри
+    #: мавҷударо тағйир намедиҳад: сатри кӯҳна ``False`` мегирад, яъне НАМОЁН
+    #: мемонад — маҳз ҳамон рафтори имрӯза.
+    hidden_in_app = models.BooleanField(default=False)
 
     class Meta:
         db_table = "notifications_notification"
