@@ -24,6 +24,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from .models_customer import PortalLanguage
+from .serializers_portal_billing import PortalContractListSerializer
 
 # =============================================================================
 # Auth
@@ -163,9 +164,23 @@ class PortalPropertyListSerializer(serializers.Serializer):
 class PortalPropertyDetailSerializer(serializers.Serializer):
     """Тафсилоти объект (§19).
 
-    ``contract``/``installment_plan``/``balance``/``construction_progress``/
-    ``handover`` ҚАСДАН ҳозир ``null``-анд: сохтори ҷавоб ҲОЗИР қатъӣ мешавад,
-    то клиенти frontend баъди мавҷҳои 9.3+ шакли ҷавобро иваз накунад.
+    *** ЧАРО ``contract`` SERIALIZER-И ҲАМСОЯРО ҚАРЗ МЕГИРАД ***
+
+    ``PortalContractListSerializer`` (``serializers_portal_billing.py``) маҳз
+    ҳамон allowlist-е мебошад, ки саҳифаи ``/customer/contracts`` мехонад.
+    Эълони рӯйхати ДУЮМи майдонҳо ин ҷо маънои онро дошт, ки ду экрани як
+    кабинет ду сарҳади ҷудогона доранд ва як майдони нав метавонист аз якеаш
+    барояд, аз дигараш не. Як serializer — як қарор.
+
+    *** ЧАРО ``JSONField`` НЕ ***
+
+    ``contract_value`` ``Decimal`` аст. ``JSONField`` онро ба encoder-и DRF
+    медод ва он рақами пулро ба ``float`` табдил медод — доми классикии §42.
+    Serializer-и ошкор ҳамон рақамро ҳамчун САТР мебарорад.
+
+    ``installment_plan``/``balance``/``construction_progress``/``handover``
+    ``JSONField``-и ``null`` мемонанд: онҳо endpoint-и ҶУДОГОНА доранд ва
+    майдон танҳо барои устувории сохтори ҷавоб нигоҳ дошта мешавад.
     """
 
     id = serializers.UUIDField()
@@ -179,11 +194,74 @@ class PortalPropertyDetailSerializer(serializers.Serializer):
     floor = PortalFloorRefSerializer()
     unit = PortalUnitRefSerializer()
     floor_plan_url = serializers.CharField(allow_null=True)
-    contract = serializers.JSONField(allow_null=True)
+    #: ``null`` — объект танҳо банд аст ва ҳанӯз шартнома надорад. Ин «хато»
+    #: ё «дастрас нест» НЕСТ: UI бояд маҳз «ҳанӯз шартнома нест» бигӯяд.
+    contract = PortalContractListSerializer(allow_null=True)
     installment_plan = serializers.JSONField(allow_null=True)
     balance = serializers.JSONField(allow_null=True)
     construction_progress = serializers.JSONField(allow_null=True)
     handover = serializers.JSONField(allow_null=True)
+
+
+# =============================================================================
+# Брендинги ширкат ва реестри каналҳо (Phase 16)
+# =============================================================================
+class PortalBrandingSerializer(serializers.Serializer):
+    """Брендинги ширкат барои сарлавҳаи кабинет — allowlist-и СЕ майдон.
+
+    *** ЧАРО МАҲЗ СЕ МАЙДОН ***
+
+    Манбаи брендинг ``PublicSiteSettings`` аст ва он даҳҳо майдон дорад:
+    ``status``, ``subdomain``, ``analytics``, ``seo_*``, ҳамаи парчамҳои
+    ``feature_*``. Ҳеҷ яке аз онҳо ба харидори квартира дахл надорад ва
+    баъзеашон ошкоро дохилианд (кадом канали analytics васл шудааст, оё сайт
+    ҳанӯз нашр нашудааст). Ҳамон қоидаи §81: майдони эълоннашуда роҳи баромад
+    надорад, бинобар ин майдони нави ``PublicSiteSettings``-и оянда ин ҷавобро
+    хомӯшона васеъ намекунад.
+
+    ``logo_url`` ҳамеша URL-и ИМЗОШУДАИ кӯтоҳумр аст (``FILE_SIGNED_URL_TTL``)
+    — ҳамон қарордоди аксҳои пешрафт ва замимаҳои дархост. Калиди хоми анбор
+    (``object_key``) ва ID-и ``FileObject`` ҳеҷ гоҳ намебароянд: бо калид
+    доштани ҳисоби анбор ҳар файли ҳамон bucket-ро кушодан мумкин мешуд.
+    """
+
+    #: Ҳамеша матни ғайрихолӣ: манбаи охирини fallback ``Company.name`` аст.
+    company_name = serializers.CharField()
+    #: ``null`` — логотип ё гузошта нашудааст, ё файли он барои омма кушода нест.
+    logo_url = serializers.CharField(allow_null=True)
+    #: ``null`` — ширкат рангро танзим накардааст ва портал палитраи ХУДРО
+    #: нигоҳ медорад. Ранги «пешфарзи сохта» ин ҷо баргардонида НАМЕШАВАД:
+    #: он ба мизоҷ мегуфт, ки интихоби ширкат аст, ҳол он ки ҳеҷ интихобе набуд.
+    primary_color = serializers.CharField(allow_null=True)
+
+
+class PortalChannelSerializer(serializers.Serializer):
+    """Як сатри ``GET /portal/channels/`` — ҳолати ВОҚЕИИ канал.
+
+    Роҳ маҳз ``channels/`` аст: номи ``notifications/channels/`` дар
+    ``apps/portal/urls.py`` ҚАСДАН рад шудааст (он зери префикси router-и
+    ``notifications`` меафтод ва танҳо аз ҳисоби тартиби рӯйхат кор мекард).
+
+    *** ЧАРО НУСХАИ ҶУДО, НА ``NotificationChannelSerializer`` ***
+
+    Ҳарду ҳозир ҳамон чор майдонро доранд, вале хонандаи онҳо як хел НЕСТ:
+    он яке бо иҷозати кормандии ``notification.view`` кушода мешавад, ин яке
+    ба ХАРИДОР мебарояд. Қарори §81 маҳз барои ҳамин ҳолат навишта шудааст:
+    майдони нави реестр (масалан ``provider_hint``-и ҳозира ё ``credentials_ok``-и
+    оянда) набояд бо ислоҳи serializer-и ҳамсоя ба сарҳади муштарӣ афтад.
+
+    ``provider_hint`` ҚАСДАН НЕСТ: он номи ТЕХНИКИИ backend-и почта/шлюзи SMS
+    аст (``django.core.mail.backends.smtp.EmailBackend``) ва ба харидор на
+    фоида дорад, на маъно — вале ба ӯ сохти дохилии насбро мегӯяд.
+    """
+
+    code = serializers.CharField()
+    #: Калиди тарҷума, на матн — ном дар ``@buildhub/i18n`` мемонад.
+    name_key = serializers.CharField()
+    #: Оё канал дар ИН насб воқеан кор мекунад.
+    is_available = serializers.BooleanField()
+    #: Оё канал танҳо ба log/хотира менависад (паём ба ҳеҷ кас намеравад).
+    is_demo = serializers.BooleanField()
 
 
 def build_property_list_row(link) -> dict:

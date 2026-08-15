@@ -23,6 +23,12 @@
 рост, дар production ҳатман хомӯш ва ``config/settings/production.py`` онро
 дар вақти оғоз месанҷад). Вагарна ҷавоб танҳо ``expires_at`` дорад. Токен ба
 ``log``/``audit`` ҲЕҶ ГОҲ намеравад.
+
+【PHASE 16】Ин ҷавоб дигар ягона роҳи расидани токен НЕСТ: худи
+``services_customer.invite_customer`` акнун мактуби даъватро мефиристад. То
+Phase 16 ҳарду роҳ дар production баста буданд ва ҷараён мурда буд — калиди
+``PORTAL_EXPOSE_INVITE_TOKEN`` танҳо барои QA/e2e мемонад, на ҳамчун канали
+таҳвил.
 """
 
 from __future__ import annotations
@@ -78,10 +84,13 @@ def expose_invite_token() -> bool:
     return bool(getattr(settings, "PORTAL_EXPOSE_INVITE_TOKEN", False))
 
 
-def build_activation_url(raw_token: str) -> str:
-    """Линки фаъолсозӣ барои демо/QA — ТАНҲО ҳангоми expose."""
-    base = str(getattr(settings, "PORTAL_ACTIVATION_URL_BASE", "") or "").rstrip("/")
-    return f"{base}/{raw_token}" if base else raw_token
+#: Сохтани линк ЯК нусха дорад ва он дар ``services_customer`` аст.
+#:
+#: 【ЧАРО КӮЧИД】То Phase 16 ин ҷо нусхаи ХУДИ view буд ва он линки шакли
+#: ``<base>/<token>`` месохт — саҳифаи фаъолсозӣ бошад ``?token=`` мехонад.
+#: Ҳоло, ки ҳамон линк ба МАКТУБ низ меравад, ду нусха маънои онро дошт, ки
+#: муштарӣ ва QA ду линки ГУНОГУН мегиранд ва танҳо яктояш кор мекунад.
+build_activation_url = services_customer.build_activation_url
 
 
 def raise_link_not_found() -> None:

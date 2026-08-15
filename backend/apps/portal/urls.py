@@ -37,6 +37,7 @@ from .views_portal_billing import (
     PortalPaymentProofViewSet,
     PortalPaymentViewSet,
 )
+from .views_portal_branding import PortalBrandingView, PortalChannelListView
 from .views_portal_dashboard import PortalDashboardViewSet
 from .views_portal_handover import PortalHandoverViewSet, PortalWarrantyRequestViewSet
 from .views_portal_progress import PortalProgressViewSet
@@ -95,5 +96,19 @@ urlpatterns = [
     path("auth/refresh/", PortalRefreshView.as_view(), name="portal-auth-refresh"),
     path("auth/logout/", PortalLogoutView.as_view(), name="portal-auth-logout"),
     path("me/", PortalMeView.as_view(), name="portal-me"),
+    # --- 16: брендинги ширкат ва реестри канал -------------------------------
+    # Ҳарду ``pk`` надоранд ва ба ҳеҷ модели портал вобаста нестанд, бинобар
+    # ин ҳарду роҳи СОБИТанд, на префикси router.
+    #
+    # *** ЧАРО ``channels/``, НА ``notifications/channels/`` ***
+    # Номи дуюм бо кабинети корманд (``/api/v1/notifications/channels/``)
+    # ҳамшакл мешуд, вале он ЗЕРИ префикси router-и ``notifications`` меафтод
+    # ва танҳо аз ҳисоби тартиби ҳамин рӯйхат кор мекард — маҳз ҳамон доми
+    # ``pk``-и Phase 4/5, ки аввалин тағйири тартиб хомӯшона мешиканад.
+    # Каталоги каналҳо ба рӯйхати огоҳиномаҳои муштарӣ ҳеҷ рабте надорад
+    # (вай ба НАСБ тааллуқ дорад), бинобар ин зери он ҷой гирифтанаш танҳо
+    # шабоҳати зоҳирӣ мебуд.
+    path("branding/", PortalBrandingView.as_view(), name="portal-branding"),
+    path("channels/", PortalChannelListView.as_view(), name="portal-channels"),
     *router.urls,
 ]

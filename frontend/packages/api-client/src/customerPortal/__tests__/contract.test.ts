@@ -29,6 +29,7 @@ import {
   interfaceKeys,
   modelSerializerFields,
   notificationsFile,
+  notificationsTypesFile,
   pythonEnumValues,
   routerPrefixes,
   serializerFields,
@@ -95,6 +96,9 @@ const notificationTs = typesFile("notification.ts");
 const handoverTs = typesFile("handover.ts");
 const warrantyTs = typesFile("warranty.ts");
 const dashboardTs = typesFile("dashboard.ts");
+const brandingTs = typesFile("branding.ts");
+//: Типи канал берун аз пӯшаи портал мемонад — ЯК тип барои ду сарҳад (16).
+const channelTs = notificationsTypesFile("notification.ts");
 /** Ҳамаи типҳои домен дар як сатр — номҳо дар пакет ягонаанд. */
 const typesTs = [
   commonTs,
@@ -109,6 +113,7 @@ const typesTs = [
   handoverTs,
   warrantyTs,
   dashboardTs,
+  brandingTs,
 ].join("\n");
 
 // =============================================================================
@@ -280,6 +285,13 @@ async function callEverything(): Promise<Recorded[]> {
 
   // --- 9.9: сарлавҳаи кабинет (ЯК дархост барои ҳафт блок) ------------------
   await api.dashboard.get();
+
+  // --- 16: брендинг ва реестри канал ----------------------------------------
+  // Ҳарду даъват хатоҳои худро ФУРӮ МЕБАРАНД (ниг. `./branding.ts`), бинобар
+  // ин recorder-и бе ҷавоб онҳоро намепартояд — ва маҳз ҳамин рафтори
+  // ИНТИЗОРӢ аст: нокомии брендинг кабинетро намебандад.
+  await api.branding.get();
+  await api.channels.list();
 
   // --- 9.1–9.2: сарҳади КОРМАНД ---------------------------------------------
   await api.staff.customers.list();
@@ -458,6 +470,13 @@ describe("customer portal contract: роҳҳо", () => {
       "auth/refresh/",
       "auth/logout/",
       "me/",
+      // --- 16 ---
+      // Ҳарду ``pk`` надоранд ва ба ҳеҷ модели портал вобаста нестанд.
+      // `channels/` ҚАСДАН зери `notifications/` нест: он ҷо роҳи собит зери
+      // префикси router меафтод ва танҳо аз ҳисоби тартиби `urlpatterns` кор
+      // мекард — доми `pk`-и `DefaultRouter`.
+      "branding/",
+      "channels/",
     ]);
 
     const routerRoots = routerPrefixes(urlsPy);
@@ -1208,6 +1227,12 @@ describe("customer portal contract: майдонҳои сарҳади МУШТА
     ["PortalBuildingRef", "PortalBuildingRefSerializer"],
     ["PortalFloorRef", "PortalFloorRefSerializer"],
     ["PortalUnitRef", "PortalUnitRefSerializer"],
+    // --- 16 ---
+    // Реестри канал ин ҷо ҶУФТ надорад ва ин қасдан аст: типи мизоҷ
+    // `NotificationChannel`-и Phase 14 аст ва вай `provider_hint`-ро низ
+    // дорад, ҳол он ки `PortalChannelSerializer` онро ҚАСДАН намебарорад.
+    // Ин фарқ дар тести ҷудо (поён) сабт мешавад, на бо баробарии кӯр-кӯрона.
+    ["PortalBranding", "PortalBrandingSerializer"],
   ];
 
   for (const [tsName, pyName] of cases) {
@@ -1217,6 +1242,28 @@ describe("customer portal contract: майдонҳои сарҳади МУШТА
       );
     });
   }
+
+  // ---------------------------------------------------------------------------
+  // 16: реестри канал — сарҳади муштарӣ ЗЕРМАҶМӮЪи сарҳади корманд аст
+  // ---------------------------------------------------------------------------
+  it("PortalChannelSerializer `provider_hint`-ро ҳеҷ гоҳ намебарорад", () => {
+    const fields = serializerFields(serializersPortalPy, "PortalChannelSerializer");
+    expect(fields.sort()).toEqual(["code", "is_available", "is_demo", "name_key"]);
+    // Номи ТЕХНИКИИ backend-и почта/шлюзи SMS ба харидор дахл надорад — вай
+    // танҳо сохти дохилии насбро ошкор мекард.
+    expect(fields).not.toContain("provider_hint");
+  });
+
+  it("`NotificationChannel`-и мизоҷ ҳамаи майдонҳои порталро мепӯшонад", () => {
+    // Мизоҷ ЯК тип дорад (`NotificationChannel`-и Phase 14) ва ҳарду сарҳад —
+    // кормандӣ ва портал — ҳамон реестри Python-ро медиҳанд. Портал майдони
+    // КАМТАР мефиристад ва `readChannelRegistry` `provider_hint`-ро ба `""`
+    // мегузорад; типи дуюм танҳо ду шакли мустақил месохт.
+    const client = interfaceKeys(channelTs, "NotificationChannel");
+    for (const field of serializerFields(serializersPortalPy, "PortalChannelSerializer")) {
+      expect(client).toContain(field);
+    }
+  });
 
   const billingCases: readonly [string, string][] = [
     ["CustomerContractListItem", "PortalContractListSerializer"],

@@ -22,9 +22,12 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import Any
+from urllib.parse import quote
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -49,6 +52,8 @@ from .models_customer import (
 )
 
 User = get_user_model()
+
+log = logging.getLogger("buildhub.portal")
 
 #: Slug-и audit барои муштарӣ.
 ENTITY_TYPE = "customer"
@@ -93,6 +98,53 @@ def mask_target(channel: str, target: str) -> str:
     if channel == CustomerInvitation.Channel.PHONE:
         return mask_phone(target)
     return mask_email(target)
+
+
+# =============================================================================
+# Линки фаъолсозӣ
+# =============================================================================
+def activation_url_base() -> str:
+    """Асоси линки фаъолсозӣ ё хатои ВОЗЕҲ, агар танзим набошад.
+
+    *** ЧАРО ХАТО, НА FALLBACK (Phase 16, §W1) ***
+
+    Нусхаи пешина ҳангоми холӣ будани танзимот худи токени ХОМро бармегардонд.
+    Натиҷа: муштарӣ дар мактуб ба ҷои линк сатри ``xJ8k…`` мегирифт — на
+    кушода мешуд, на фаҳмо буд, ва ҳеҷ ҷо ягон хатогӣ сабт намешуд. Линки
+    ВАЙРОН аз хатои возеҳ бадтар аст: он корманди даъваткунандаро мутмаин
+    мекунад, ки кор шуд.
+
+    ``ServiceUnavailable`` (503), на ``ValidationError`` (400): вуруди корманд
+    комилан дуруст аст — НАСБ нодуруст танзим шудааст ва ислоҳро маҳз маъмур
+    мекунад. Коди 400 корманди даъваткунандаро ба ҷустуҷӯи хатои худ мефиристод.
+    """
+    base = str(getattr(settings, "PORTAL_ACTIVATION_URL_BASE", "") or "").strip()
+    if not base:
+        raise err.ServiceUnavailable(
+            "Даъват фиристода намешавад: асоси линки фаъолсозӣ танзим нашудааст.",
+            details={"setting": "PORTAL_ACTIVATION_URL_BASE"},
+        )
+    return base.rstrip("/")
+
+
+def build_activation_url(raw_token: str) -> str:
+    """``<base>?token=<токен>`` — маҳз ҳамон шакле, ки саҳифа мехонад.
+
+    *** ЧАРО QUERY, НА СЕГМЕНТИ РОҲ ***
+
+    Шакли кӯҳна ``f"{base}/{raw_token}"`` буд, вале
+    ``frontend/apps/customer-portal/app/activate/page.tsx`` токенро аз
+    ``useSearchParams().get("token")`` мегирад ва ҳеҷ роҳи динамикӣ
+    (``activate/[token]/``) надорад. Яъне ҳар линки сохташуда 404 медод — ва ин
+    ҳеҷ гоҳ ошкор нашуд, зеро дар production токен умуман фиристода намешуд.
+
+    ``quote`` муҳофизати иловагист: ``generate_token`` ``token_urlsafe``
+    истифода мебарад ва аллакай бехатар аст, вале ин ҷо ягона ҷои сохтани URL
+    мемонад ва набояд ба шакли манбаи токен такя кунад.
+    """
+    base = activation_url_base()
+    separator = "&" if "?" in base else "?"
+    return f"{base}{separator}token={quote(raw_token, safe='')}"
 
 
 # =============================================================================
@@ -173,10 +225,31 @@ def invite_customer(
     ttl_hours: int = DEFAULT_INVITE_TTL_HOURS,
     request: Any = None,
 ) -> tuple[CustomerInvitation, str]:
-    """Даъватномаи нав месозад; фаъолҳои пешинро бекор мекунад.
+    """Даъватномаи нав месозад, фаъолҳои пешинро бекор мекунад ва МАКТУБ мефиристад.
 
     Токени ХОМ ТАНҲО ин ҷо бармегардад — қабати view худаш қарор мегирад, ки
     онро ба ҷавоб гузорад ё не (``settings.PORTAL_EXPOSE_INVITE_TOKEN``).
+
+    *** ЧАРО ФИРИСТОДАН ИН ҶО ПАЙДО ШУД (Phase 16, §W1) ***
+
+    То ин мавҷ функсия сатрро менавишт, audit мекард ва ``(invitation,
+    raw_token)`` бармегардонд — **ва ҳамин**. Ҳеҷ мактуб, ҳеҷ SMS. Дар dev ин
+    ноаён буд, зеро ``PORTAL_EXPOSE_INVITE_TOKEN`` токенро ба ҷавоби API
+    мегузошт ва QA онро аз он ҷо мегирифт. Дар production бошад ҳамон калид
+    ``False`` аст: токен на фиристода мешуд, на нишон дода — яъне ҷараёни
+    даъвати муштарӣ УМУМАН кор намекард ва ҳеҷ хатогӣ ҳам намедод.
+
+    Намуна айнан аз даъвати КОРМАНД гирифта шудааст
+    (``apps/memberships/services.py::_notify_invitation``): фиристодан
+    best-effort аст ва даъватро ҳеҷ гоҳ намеафтонад — сатр аллакай дар база
+    аст ва корманд метавонад даъватро такрор кунад.
+
+    *** ЧАРО ЛИНК ПЕШ АЗ НАВИШТАН САНҶИДА МЕШАВАД ***
+
+    ``activation_url_base()`` ҳанӯз пеш аз ``transaction.atomic`` даъват
+    мешавад. Вагарна насби нодуруст танзимшуда сатри даъвати МУРДА месохт (ва
+    даъвати пешинаи КОРИро бекор мекард!), баъд мактубро наметавонист созад —
+    яъне корманд аз як «даъвати нав» дастрасии қаблиро низ гум мекард.
     """
     if customer.portal_status not in INVITABLE_STATUSES:
         raise err.CustomerPortalDisabled(
@@ -201,6 +274,8 @@ def invite_customer(
         )
 
     ttl = max(int(ttl_hours or DEFAULT_INVITE_TTL_HOURS), 1)
+    # Пеш аз ҳар навиштан — ниг. docstring: даъвати мурда бадтар аз рад аст.
+    activation_url_base()
     raw_token = generate_token(32)
     now = timezone.now()
 
@@ -249,7 +324,39 @@ def invite_customer(
         severity="notice",
         request=request,
     )
+    _deliver_invitation(invitation, raw_token)
     return invitation, raw_token
+
+
+def _deliver_invitation(invitation: CustomerInvitation, raw_token: str) -> None:
+    """Даъватро ба гиранда мерасонад — best-effort, ҳеҷ гоҳ намепартояд.
+
+    Ҳамон қарордоди ``memberships.services._notify_invitation``: сатри
+    даъватнома аллакай сохта шудааст ва нокомии қабати паём набояд амали
+    кормандро rollback кунад — вай метавонад тугмаи «даъватро такрор фирист»-ро
+    занад.
+
+    【КАНАЛИ ``phone``】SMS ҳанӯз васл нашудааст: реестри канал
+    (``apps/notifications/channels.py``) ``sms``-ро дар ҳар насб ``is_demo``
+    эълон мекунад, зеро ягона адаптери мавҷуда ``ConsoleSmsAdapter`` аст.
+    Сохтани роҳи «фиристода шуд»-и хомӯш маҳз ҳамон дурӯғи ҳуҷҷатист, ки
+    Phase 14 манъ кард — бинобар ин ин ҷо сатри УСТУВОРи журнал навишта
+    мешавад ва қарз ОШКОР эълон мегардад, на пинҳон.
+    """
+    from . import notifications as portal_notifications
+
+    try:
+        if invitation.channel != CustomerInvitation.Channel.EMAIL:
+            log.warning(
+                "portal_invite_channel_not_wired",
+                extra={"invitation_id": str(invitation.pk), "channel": invitation.channel},
+            )
+            return
+        portal_notifications.send_customer_invitation_email(
+            invitation=invitation, activation_url=build_activation_url(raw_token)
+        )
+    except Exception:  # pragma: no cover — қабати паём даъватро намеафтонад
+        log.warning("portal_invite_delivery_failed", extra={"invitation_id": str(invitation.pk)})
 
 
 def revoke_invitations(*, customer: CustomerProfile, actor=None) -> int:
