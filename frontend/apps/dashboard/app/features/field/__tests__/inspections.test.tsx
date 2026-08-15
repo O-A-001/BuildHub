@@ -88,6 +88,7 @@ function makeInspection(overrides: Partial<Inspection> = {}, actions: unknown[] 
     evidence: [],
     approvals: [],
     allowed_transitions: [],
+    allowed_actions: [],
     ...overrides,
   };
   return { ...base, allowed_actions: actions } as unknown as Inspection;

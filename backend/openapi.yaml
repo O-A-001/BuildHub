@@ -2618,6 +2618,84 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailResponse'
           description: ''
+  /api/v1/auth/password/reset/:
+    post:
+      operationId: auth_password_reset_create
+      description: |-
+        ``POST /api/v1/auth/password/reset/`` — дархости истиноди барқарорсозӣ.
+
+        *** ЧАРО ҶАВОБ ЯГОНА АСТ ВА ҲЕҶ ГОҲ ШОХА НАМЕГИРАД ***
+
+        View қасдан ҳеҷ натиҷаро аз service намегирад ва ҳеҷ шарт надорад: ягона
+        роҳи вайрон кардани кафолати «ҳисобкунии корбар манъ» маҳз ``if``-и
+        тасодуфӣ дар ҳамин ҷо мебуд. ``request_password_reset`` низ ҳеҷ гоҳ
+        истисно намепартояд — ҳатто cooldown хомӯш аст.
+
+        *** ЧАРО ``debug_code``-и ``OTPRequestView`` ИН ҶО НЕСТ ***
+
+        Он endpoint дар dev рамзро дар ҷавоб бармегардонад (``OTP_EXPOSE_CODE``).
+        Ин ҷо чунин чиз мумкин нест ҳатто дар dev: challenge танҳо барои корбари
+        МАВҶУДА сохта мешавад, бинобар ин ҳар майдони иловагӣ дар ҷавоб худи
+        ҳамон «ҳаст/нест»-е мешуд, ки эълон пинҳон мекунад. Тестҳо токенро аз
+        ``mail.outbox`` мегиранд — ҳамон роҳи корбари ҳақиқӣ.
+      summary: Дархости барқарорсозии парол (ҷавоб ҳамеша якхела)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+  /api/v1/auth/password/reset/confirm/:
+    post:
+      operationId: auth_password_reset_confirm_create
+      description: |-
+        ``POST /api/v1/auth/password/reset/confirm/`` — гузоштани пароли нав.
+
+        Пас аз муваффақият ҳеҷ токени сессия дода НАМЕШАВАД: корбар аз нав ворид
+        мешавад. Ин қасдан аст — вагарна як истиноди почта ҳам паролро иваз
+        мекард, ҳам дарҳол сессияи фаъол медод, ва арзиши рабудани як нома ба
+        арзиши рабудани худи ҳисоб баробар мешуд.
+      summary: Гузоштани пароли нав бо истиноди барқарорсозӣ
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
   /api/v1/auth/refresh/:
     post:
       operationId: auth_refresh_create
@@ -5861,6 +5939,16 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: report_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: report_date__lte
+        schema:
+          type: string
+          format: date
       - name: search
         required: false
         in: query
@@ -5895,6 +5983,28 @@ paths:
           * `approved` - Approved
           * `rejected` - Rejected
           * `reopened` - Reopened
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - approved
+            - draft
+            - rejected
+            - reopened
+            - submitted
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `reopened` - Reopened
+        explode: false
+        style: form
       tags:
       - construction
       security:
@@ -6259,6 +6369,16 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: report_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: report_date__lte
+        schema:
+          type: string
+          format: date
       - name: search
         required: false
         in: query
@@ -6293,6 +6413,28 @@ paths:
           * `approved` - Approved
           * `rejected` - Rejected
           * `reopened` - Reopened
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - approved
+            - draft
+            - rejected
+            - reopened
+            - submitted
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `reopened` - Reopened
+        explode: false
+        style: form
       tags:
       - construction-daily-reports
       security:
@@ -9859,6 +10001,16 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: scheduled_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: scheduled_at__lte
+        schema:
+          type: string
+          format: date-time
       - name: search
         required: false
         in: query
@@ -9885,6 +10037,32 @@ paths:
           * `failed` - Failed
           * `conditional` - Conditional
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - cancelled
+            - conditional
+            - draft
+            - failed
+            - in_progress
+            - passed
+            - scheduled
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `passed` - Passed
+          * `failed` - Failed
+          * `conditional` - Conditional
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       tags:
       - construction
       security:
@@ -10474,6 +10652,21 @@ paths:
         ``PATCH`` қасдан вуҷуд надорад: сатри леджер таҳрир намешавад — ё рад
         мешавад (то тасдиқ), ё бо бозгардонӣ ботил мегардад.
       parameters:
+      - in: query
+        name: measured_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: measured_at__lte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: measured_by
+        schema:
+          type: string
+          format: uuid
       - name: ordering
         required: false
         in: query
@@ -10519,6 +10712,28 @@ paths:
           * `approved` - Approved
           * `rejected` - Rejected
           * `reversed` - Reversed
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - approved
+            - draft
+            - rejected
+            - reversed
+            - submitted
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `reversed` - Reversed
+        explode: false
+        style: form
       - in: query
         name: unit
         schema:
@@ -11151,6 +11366,21 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: reported_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: reported_at__lte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: reported_by
+        schema:
+          type: string
+          format: uuid
       - name: search
         required: false
         in: query
@@ -11173,6 +11403,28 @@ paths:
           * `approved` - Approved
           * `rejected` - Rejected
           * `reversed` - Reversed
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - approved
+            - draft
+            - rejected
+            - reversed
+            - submitted
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `reversed` - Reversed
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -12727,6 +12979,12 @@ paths:
         санҷиш.'
       parameters:
       - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
+      - in: query
         name: location
         schema:
           type: string
@@ -12737,6 +12995,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -12749,6 +13010,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -12803,6 +13094,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -12915,6 +13236,12 @@ paths:
         Манбаъ ҲАМОН матритсаи service аст, бинобар ин UI ва сервер ҳеҷ гоҳ
         ду ҷавоби гуногун дода наметавонанд.
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -12933,6 +13260,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -12945,6 +13275,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -12999,6 +13359,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13091,6 +13481,12 @@ paths:
       operationId: construction_tasks_assignees_list
       description: Бригадаи ҷории вазифа.
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13109,6 +13505,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13121,6 +13520,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13175,6 +13604,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13315,6 +13774,12 @@ paths:
       operationId: construction_tasks_checklist_list
       description: '``GET`` — рӯйхат; ``POST`` — банди нав (version-и ВАЗИФА ҳатмист).'
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13333,6 +13798,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13345,6 +13813,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13399,6 +13897,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13420,6 +13948,12 @@ paths:
       operationId: construction_tasks_checklist_create
       description: '``GET`` — рӯйхат; ``POST`` — банди нав (version-и ВАЗИФА ҳатмист).'
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13438,6 +13972,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13450,6 +13987,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13504,6 +14071,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13567,6 +14164,12 @@ paths:
       operationId: construction_tasks_comments_list
       description: '``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).'
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13585,6 +14188,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13597,6 +14203,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13651,6 +14287,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13672,6 +14338,12 @@ paths:
       operationId: construction_tasks_comments_create
       description: '``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).'
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13690,6 +14362,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13702,6 +14377,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13756,6 +14461,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13778,6 +14513,12 @@ paths:
       operationId: construction_tasks_followers_list
       description: '``GET`` — нозирон; ``POST`` — илова кардани нозир (идемпотент).'
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13796,6 +14537,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13808,6 +14552,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13862,6 +14636,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13883,6 +14687,12 @@ paths:
       operationId: construction_tasks_followers_create
       description: '``GET`` — нозирон; ``POST`` — илова кардани нозир (идемпотент).'
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -13901,6 +14711,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -13913,6 +14726,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -13967,6 +14810,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -13989,6 +14862,12 @@ paths:
       operationId: construction_tasks_history_list
       description: Таърихи append-only-и гузаришҳои ҳамин вазифа.
       parameters:
+      - in: query
+        name: assigned_to_me
+        schema: {}
+      - in: query
+        name: assignee
+        schema: {}
       - in: path
         name: id
         schema:
@@ -14007,6 +14886,9 @@ paths:
         description: Which field to use when ordering the results.
         schema:
           type: string
+      - in: query
+        name: overdue
+        schema: {}
       - name: page
         required: false
         in: query
@@ -14019,6 +14901,36 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: planned_end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_end_date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: planned_start_date__lte
+        schema:
+          type: string
+          format: date
       - in: query
         name: priority
         schema:
@@ -14073,6 +14985,36 @@ paths:
           * `completed` - Completed
           * `verified` - Verified
           * `cancelled` - Cancelled
+      - in: query
+        name: status_in
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - blocked
+            - cancelled
+            - completed
+            - draft
+            - in_progress
+            - on_hold
+            - planned
+            - ready
+            - verified
+        description: |-
+          Multiple values may be separated by commas.
+
+          * `draft` - Draft
+          * `planned` - Planned
+          * `ready` - Ready
+          * `in_progress` - In progress
+          * `blocked` - Blocked
+          * `on_hold` - On hold
+          * `completed` - Completed
+          * `verified` - Verified
+          * `cancelled` - Cancelled
+        explode: false
+        style: form
       - in: query
         name: wbs_node
         schema:
@@ -26017,6 +26959,114 @@ paths:
               schema:
                 $ref: '#/components/schemas/EquipmentDowntime'
           description: ''
+  /api/v1/equipment/downtimes/{id}/attachments/:
+    post:
+      operationId: equipment_downtimes_attachments_create
+      description: Presign барои акси шикаст — файл ҳамеша ПРИВАТ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this equipment downtime.
+        required: true
+      tags:
+      - equipment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DowntimeAttachmentUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DowntimeAttachmentUploadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DowntimeAttachmentUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DowntimeAttachmentUploadResponse'
+          description: ''
+  /api/v1/equipment/downtimes/{id}/attachments/{attachment_id}/complete/:
+    post:
+      operationId: equipment_downtimes_attachments_complete_create
+      description: Тасдиқи анҷоми боркунӣ — `expected_version`-и ХУДИ замима.
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this equipment downtime.
+        required: true
+      tags:
+      - equipment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DowntimeAttachmentCompleteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DowntimeAttachmentCompleteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DowntimeAttachmentCompleteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentDowntimeAttachment'
+          description: ''
+  /api/v1/equipment/downtimes/{id}/attachments/{attachment_id}/download-url/:
+    post:
+      operationId: equipment_downtimes_attachments_download_url_create
+      description: URL-и имзошудаи кӯтоҳумр — ҳар боркашӣ audit мешавад.
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this equipment downtime.
+        required: true
+      tags:
+      - equipment
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DowntimeAttachmentDownloadUrl'
+          description: ''
   /api/v1/equipment/downtimes/{id}/resolve/:
     post:
       operationId: equipment_downtimes_resolve_create
@@ -31261,6 +32311,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrendMetricList'
+          description: ''
+  /api/v1/field/today/:
+    get:
+      operationId: field_today_retrieve
+      description: Бахше, ки корбар иҷозати он надорад ё плани ширкат онро намедиҳад,
+        дар ҷавоб УМУМАН нест (403 дода намешавад). Рӯйхати `sections` номи бахшҳои
+        мавҷударо медиҳад.
+      summary: Ҷамъбасти рӯзи корбар барои PWA-и объект
+      tags:
+      - Field
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldToday'
           description: ''
   /api/v1/files/:
     get:
@@ -39557,6 +40626,92 @@ paths:
               schema:
                 $ref: '#/components/schemas/Membership'
           description: ''
+  /api/v1/messages/bulk/execute/:
+    post:
+      operationId: messages_bulk_execute_create
+      description: |-
+        ``POST /api/v1/messages/bulk/execute/`` — фиристодани ВОҚЕӢ.
+
+        *** ЧАРО ``Idempotency-Key`` ҲАТМИСТ (``required=True``) ***
+
+        Ин аз ҳама амали бебозгаштаи система аст: паёми фиристодашуда пас гирифта
+        намешавад. Дукарата пахши тугма, retry-и мизоҷ ва reload-и саҳифа ҳама
+        воқеӣ мебошанд. ``services_bulk._claim`` такрорро дар БАЗА аллакай
+        мебандад, вале он ҳимоя пас аз расидан ба сервис кор мекунад — калиди
+        ҳатмии HTTP ҳамон ҷавоби АЙНАН ҳамонро бармегардонад ва мизоҷ ҳеҷ гоҳ ду
+        натиҷаи гуногун намебинад. Сарҳад НАВ аст, бинобар ин ҳеҷ мизоҷи кӯҳна
+        намешиканад — ҳамон қарори ``saas_signup``.
+
+        *** ЧАРО ЭГАДОРИИ ПЛАН АЗ НАВ САНҶИДА МЕШАВАД ***
+
+        ``plan_id`` ``uuid4`` аст ва план дар кэши МУШТАРАК зиндагӣ мекунад.
+        ``execute_bulk`` ширкатро аз ХУДИ план мегирад — яъне бе ин санҷиш
+        корманди ширкати A, ки ба ``plan_id``-и ширкати B расидааст, партияи
+        бегонаро ба кор меандохт (ва аудит онро ба ширкати B менавишт).
+        Идентификатори тасодуфӣ ҳимоя нест — сарҳад бояд бипурсад.
+      summary: Иҷрои плани эълони оммавӣ
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageBulkExecuteRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MessageBulkExecuteRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MessageBulkExecuteRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageBulkResult'
+          description: ''
+  /api/v1/messages/bulk/plan/:
+    post:
+      operationId: messages_bulk_plan_create
+      description: |-
+        ``POST /api/v1/messages/bulk/plan/`` — пешнамоиши ҲАТМӢ.
+
+        Ҷавоб рақамҳои ВОҚЕИРО медиҳад: чанд нафар мегиранд, чанд нафар аз рӯи
+        розигӣ рад шуданд, чанд нафар аз рӯи танзимот, чанд нафар то охири соатҳои
+        хомӯшӣ мемонанд. Ҳеҷ сатр навишта намешавад.
+
+        ``@idempotent`` ин ҷо НЕСТ ва ин қасдан: план ҳеҷ чизро тағйир намедиҳад,
+        такрори он бехатар аст ва ҳар даъват маҳз бояд рӯйхати НАВРО бихонад —
+        байни ду пешнамоиш харидори нав метавонад пайдо шавад.
+      summary: Пешнамоиши эълони оммавӣ ба харидорон
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageBulkPlanRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MessageBulkPlanRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MessageBulkPlanRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageBulkPlan'
+          description: ''
   /api/v1/notification-preferences/:
     get:
       operationId: notification_preferences_list
@@ -40919,6 +42074,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPortalBalanceList'
           description: ''
+  /api/v1/portal/branding/:
+    get:
+      operationId: portal_branding_retrieve
+      description: '``GET /api/v1/portal/branding/`` — ном, логотип ва ранги ширкат.'
+      summary: Брендинги ширкат барои сарлавҳаи кабинет
+      tags:
+      - portal-branding
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalBranding'
+          description: ''
+  /api/v1/portal/channels/:
+    get:
+      operationId: portal_channels_list
+      description: |-
+        ``GET /api/v1/portal/channels/`` — ҳолати ВОҚЕИИ каналҳои таҳвил.
+
+        *** ЧАРО ИН ЛОЗИМ АСТ ***
+
+        Экрани «Профил ва танзимот» то ин мавҷ рӯйхати СОБИТи каналҳоро дошт ва
+        зери ҳар яке менавишт «ҳолати канал маълум нест». То даме, ки ҳеҷ канали
+        воқеӣ набуд, ин рост буд. Рӯзе, ки канали почта воқеан васл мешавад, ҳамон
+        матн ба дурӯғ табдил меёфт — ва ҳеҷ тест инро намедид, зеро рӯйхат дар
+        мизоҷ сахт навишта шуда буд. Акнун саҳифа ҳолатро аз ҲАМОН реестре
+        мехонад, ки худи таҳвил онро месанҷад (``apps/notifications/channels.py``).
+
+        *** ЧАРО НА ЗЕРИ ``notifications/`` ***
+
+        Ҷавоб ба огоҳиномаҳои МУШТАРӢ ҳеҷ рабте надорад: ҳамаи ширкатҳо ва ҳамаи
+        муштариён айнан як се сатрро мегиранд. Ҷой додани он зери префикси
+        router-и ``notifications`` онро ба доми ``pk``-и ``DefaultRouter``
+        мебурд — ниг. эзоҳи ``urls.py``.
+      summary: Каналҳои таҳвили огоҳинома дар ҳолати ҷории насб
+      tags:
+      - portal-branding
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PortalChannel'
+          description: ''
   /api/v1/portal/contracts/:
     get:
       operationId: portal_contracts_list
@@ -41468,6 +42676,20 @@ paths:
         намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
         муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
         шавад.
+
+        *** ЧАРО ``hidden_in_app`` ФИЛТР МЕШАВАД (Phase 16, §W1-B) ***
+
+        Муштарӣ метавонад «дар худи кабинет»-ро хомӯш ва «ба почтаи электронӣ»-ро
+        фаъол гузорад. То ин мавҷ чунин ҷуфт ҲЕҶ ЧИЗ намедод — ``notify_customer``
+        сатрро умуман намесохт ва мактуб ҳамроҳи он мемурд. Ҳоло сатр сохта
+        мешавад, зеро ``DeliveryAttempt`` ба он ``ForeignKey`` дорад ва бе он ҳеҷ
+        таҳвили берунӣ лангар надорад — вале он ``hidden_in_app=True`` мегирад.
+
+        Филтр дар ``get_queryset`` аст, на дар ``list``: ҳамин як ҷо ``list``,
+        ``unread-count``, ``read-all`` ва ``read``-и як сатрро якбора мепӯшонад.
+        Гузоштани он танҳо дар ``list`` маънои онро дошт, ки зангӯла сатри
+        ноаёнро мешуморад ва муштарӣ рақами «1»-ро мебинад, ки ҳеҷ гоҳ хонда
+        намешавад.
       summary: Огоҳиномаҳои муштарӣ
       parameters:
       - name: ordering
@@ -41531,6 +42753,20 @@ paths:
         намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
         муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
         шавад.
+
+        *** ЧАРО ``hidden_in_app`` ФИЛТР МЕШАВАД (Phase 16, §W1-B) ***
+
+        Муштарӣ метавонад «дар худи кабинет»-ро хомӯш ва «ба почтаи электронӣ»-ро
+        фаъол гузорад. То ин мавҷ чунин ҷуфт ҲЕҶ ЧИЗ намедод — ``notify_customer``
+        сатрро умуман намесохт ва мактуб ҳамроҳи он мемурд. Ҳоло сатр сохта
+        мешавад, зеро ``DeliveryAttempt`` ба он ``ForeignKey`` дорад ва бе он ҳеҷ
+        таҳвили берунӣ лангар надорад — вале он ``hidden_in_app=True`` мегирад.
+
+        Филтр дар ``get_queryset`` аст, на дар ``list``: ҳамин як ҷо ``list``,
+        ``unread-count``, ``read-all`` ва ``read``-и як сатрро якбора мепӯшонад.
+        Гузоштани он танҳо дар ``list`` маънои онро дошт, ки зангӯла сатри
+        ноаёнро мешуморад ва муштарӣ рақами «1»-ро мебинад, ки ҳеҷ гоҳ хонда
+        намешавад.
       summary: Хондашуда кардани як огоҳинома
       parameters:
       - in: path
@@ -41563,6 +42799,20 @@ paths:
         намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
         муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
         шавад.
+
+        *** ЧАРО ``hidden_in_app`` ФИЛТР МЕШАВАД (Phase 16, §W1-B) ***
+
+        Муштарӣ метавонад «дар худи кабинет»-ро хомӯш ва «ба почтаи электронӣ»-ро
+        фаъол гузорад. То ин мавҷ чунин ҷуфт ҲЕҶ ЧИЗ намедод — ``notify_customer``
+        сатрро умуман намесохт ва мактуб ҳамроҳи он мемурд. Ҳоло сатр сохта
+        мешавад, зеро ``DeliveryAttempt`` ба он ``ForeignKey`` дорад ва бе он ҳеҷ
+        таҳвили берунӣ лангар надорад — вале он ``hidden_in_app=True`` мегирад.
+
+        Филтр дар ``get_queryset`` аст, на дар ``list``: ҳамин як ҷо ``list``,
+        ``unread-count``, ``read-all`` ва ``read``-и як сатрро якбора мепӯшонад.
+        Гузоштани он танҳо дар ``list`` маънои онро дошт, ки зангӯла сатри
+        ноаёнро мешуморад ва муштарӣ рақами «1»-ро мебинад, ки ҳеҷ гоҳ хонда
+        намешавад.
       summary: Хондашуда кардани ҳама
       tags:
       - portal-notifications
@@ -41587,6 +42837,20 @@ paths:
         намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
         муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
         шавад.
+
+        *** ЧАРО ``hidden_in_app`` ФИЛТР МЕШАВАД (Phase 16, §W1-B) ***
+
+        Муштарӣ метавонад «дар худи кабинет»-ро хомӯш ва «ба почтаи электронӣ»-ро
+        фаъол гузорад. То ин мавҷ чунин ҷуфт ҲЕҶ ЧИЗ намедод — ``notify_customer``
+        сатрро умуман намесохт ва мактуб ҳамроҳи он мемурд. Ҳоло сатр сохта
+        мешавад, зеро ``DeliveryAttempt`` ба он ``ForeignKey`` дорад ва бе он ҳеҷ
+        таҳвили берунӣ лангар надорад — вале он ``hidden_in_app=True`` мегирад.
+
+        Филтр дар ``get_queryset`` аст, на дар ``list``: ҳамин як ҷо ``list``,
+        ``unread-count``, ``read-all`` ва ``read``-и як сатрро якбора мепӯшонад.
+        Гузоштани он танҳо дар ``list`` маънои онро дошт, ки зангӯла сатри
+        ноаёнро мешуморад ва муштарӣ рақами «1»-ро мебинад, ки ҳеҷ гоҳ хонда
+        намешавад.
       summary: Шумораи огоҳиномаҳои хонданашуда
       tags:
       - portal-notifications
@@ -53176,6 +54440,114 @@ paths:
               schema:
                 $ref: '#/components/schemas/GoodsReceipt'
           description: ''
+  /api/v1/warehouse/goods-receipts/{id}/attachments/:
+    post:
+      operationId: warehouse_goods_receipts_attachments_create
+      description: Presign барои акси қабул — файл ҳамеша ПРИВАТ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this goods receipt.
+        required: true
+      tags:
+      - warehouse-receiving
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptAttachmentUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptAttachmentUploadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptAttachmentUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceiptAttachmentUploadResponse'
+          description: ''
+  /api/v1/warehouse/goods-receipts/{id}/attachments/{attachment_id}/complete/:
+    post:
+      operationId: warehouse_goods_receipts_attachments_complete_create
+      description: Тасдиқи анҷоми боркунӣ — `expected_version`-и ХУДИ замима.
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this goods receipt.
+        required: true
+      tags:
+      - warehouse-receiving
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptAttachmentCompleteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptAttachmentCompleteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptAttachmentCompleteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceiptAttachment'
+          description: ''
+  /api/v1/warehouse/goods-receipts/{id}/attachments/{attachment_id}/download-url/:
+    post:
+      operationId: warehouse_goods_receipts_attachments_download_url_create
+      description: URL-и имзошудаи кӯтоҳумр — ҳар боркашӣ audit мешавад.
+      parameters:
+      - in: path
+        name: attachment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this goods receipt.
+        required: true
+      tags:
+      - warehouse-receiving
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceiptDownloadUrl'
+          description: ''
   /api/v1/warehouse/goods-receipts/{id}/inspect/:
     post:
       operationId: warehouse_goods_receipts_inspect_create
@@ -56898,6 +58270,26 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+          enum:
+          - 'false'
+          - 'true'
+        description: |-
+          * `true` - true
+          * `false` - false
       - name: ordering
         required: false
         in: query
@@ -57120,6 +58512,16 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date__lte
+        schema:
+          type: string
+          format: date
       - in: path
         name: id
         schema:
@@ -57127,6 +58529,16 @@ paths:
           format: uuid
         description: A UUID string identifying this attendance record.
         required: true
+      - in: query
+        name: mine
+        schema:
+          type: boolean
+          enum:
+          - 'false'
+          - 'true'
+        description: |-
+          * `true` - true
+          * `false` - false
       - name: ordering
         required: false
         in: query
@@ -57223,7 +58635,15 @@ paths:
   /api/v1/workforce/attendance/check-in/:
     post:
       operationId: workforce_attendance_check_in_create
-      description: POST /workforce/attendance/check-in/ — оғози ҳозирӣ.
+      description: |-
+        POST /workforce/attendance/check-in/ — оғози ҳозирӣ (idempotent).
+
+        ``Idempotency-Key`` ихтиёрист, вале ба check-out МУВОФИҚ аст: то Phase 15
+        check-out калид қабул мекард ва check-in НЕ. Маҳз check-in дар шабакаи
+        объект такрор мешавад (телефон ҷавобро нагирифта, дархостро дубора
+        мефиристад) — ва такрори он далели пардохт месохт. Ҳимояи дуюм дар қабати
+        service аст (``_lock_worker_for_attendance``): дархости БЕ калид низ сатри
+        дуюм намесозад.
       tags:
       - workforce-attendance
       requestBody:
@@ -65717,9 +67137,8 @@ components:
           readOnly: true
         sequence:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         approver_role:
           type: string
           maxLength: 64
@@ -65738,9 +67157,8 @@ components:
       properties:
         sequence:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         approver_role:
           type: string
           maxLength: 64
@@ -65865,6 +67283,16 @@ components:
         * `certificate` - Certificate
         * `legal` - Legal
         * `other` - Other
+    AttachmentKindEnum:
+      enum:
+      - goods
+      - damage
+      - document
+      type: string
+      description: |-
+        * `goods` - Goods
+        * `damage` - Damage
+        * `document` - Document
     AttachmentMediaKindEnum:
       enum:
       - cover
@@ -66910,9 +68338,8 @@ components:
           type: string
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
         archived_at:
@@ -66956,9 +68383,8 @@ components:
           type: string
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -66983,9 +68409,8 @@ components:
           type: string
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -67489,14 +68914,12 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         floors_above_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         floors_below_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         planned_completion_date:
           type: string
           format: date
@@ -67534,9 +68957,8 @@ components:
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
         archived_at:
@@ -67993,9 +69415,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - building
       - file
@@ -68020,9 +69441,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - building
       - file
@@ -68232,14 +69652,12 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         floors_above_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         floors_below_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         planned_completion_date:
           type: string
           format: date
@@ -68273,9 +69691,8 @@ components:
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -68307,14 +69724,12 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         floors_above_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         floors_below_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         planned_completion_date:
           type: string
           format: date
@@ -68348,9 +69763,8 @@ components:
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -69245,9 +70659,8 @@ components:
           type: boolean
         validity_months:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         archived_at:
           type: string
@@ -69288,9 +70701,8 @@ components:
           type: boolean
         validity_months:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
       required:
       - code
@@ -72103,9 +73515,8 @@ components:
           type: string
         sequence:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           default: 1
         planned_start_date:
           type: string
@@ -72185,9 +73596,8 @@ components:
           type: string
         sequence:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           default: 1
         planned_start_date:
           type: string
@@ -72250,9 +73660,8 @@ components:
           type: string
         sequence:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           default: 1
         planned_start_date:
           type: string
@@ -77976,6 +79385,14 @@ components:
         location:
           type: string
           format: uuid
+        source_inspection:
+          type: string
+          format: uuid
+          nullable: true
+        source_task:
+          type: string
+          format: uuid
+          nullable: true
         title:
           type: string
           maxLength: 255
@@ -78033,6 +79450,14 @@ components:
         location:
           type: string
           format: uuid
+        source_inspection:
+          type: string
+          format: uuid
+          nullable: true
+        source_task:
+          type: string
+          format: uuid
+          nullable: true
         title:
           type: string
           minLength: 1
@@ -79178,6 +80603,74 @@ components:
         * `subdomain` - Subdomain
         * `path` - Path
         * `custom` - Custom
+    DowntimeAttachmentCompleteRequest:
+      type: object
+      description: Тасдиқи анҷоми боркунӣ — version-и ХУДИ замима, на шикаст.
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        checksum:
+          type: string
+          default: ''
+          maxLength: 128
+      required:
+      - expected_version
+    DowntimeAttachmentDownloadUrl:
+      type: object
+      properties:
+        url:
+          type: string
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - url
+    DowntimeAttachmentUploadRequest:
+      type: object
+      description: |-
+        Дархости presign. Навъи MIME ва ҳаҷм дар `files.initiate_upload`
+        санҷида мешаванд — рӯйхати ягонаи иҷозат дар танзимот аст, на ин ҷо.
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content_type:
+          type: string
+          minLength: 1
+          maxLength: 128
+        size:
+          type: integer
+          minimum: 1
+        photo_kind:
+          allOf:
+          - $ref: '#/components/schemas/PhotoKindEnum'
+          default: breakdown
+        caption:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - content_type
+      - filename
+      - size
+    DowntimeAttachmentUploadResponse:
+      type: object
+      properties:
+        attachment:
+          allOf:
+          - $ref: '#/components/schemas/EquipmentDowntimeAttachment'
+          readOnly: true
+        upload:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - attachment
+      - upload
     DowntimeResolveRequest:
       type: object
       description: Payload-и амалҳои versioned — танҳо version-и ҳатмӣ.
@@ -79286,21 +80779,18 @@ components:
           type: string
         min_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         max_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
         archived_at:
@@ -79347,21 +80837,18 @@ components:
           type: string
         min_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         max_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -79388,21 +80875,18 @@ components:
           type: string
         min_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         max_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -79464,9 +80948,8 @@ components:
           maxLength: 128
         year:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         ownership:
           $ref: '#/components/schemas/OwnershipEnum'
@@ -79497,9 +80980,8 @@ components:
           nullable: true
         maintenance_interval_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         last_maintenance_at:
           type: string
@@ -79892,6 +81374,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/EquipmentDowntimeStatusEnum'
           readOnly: true
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/EquipmentDowntimeAttachment'
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -79904,6 +81391,7 @@ components:
           type: integer
           readOnly: true
       required:
+      - attachments
       - created_at
       - ended_at
       - equipment
@@ -79912,6 +81400,82 @@ components:
       - row_version
       - started_at
       - status
+      - updated_at
+    EquipmentDowntimeAttachment:
+      type: object
+      description: |-
+        Акси шикаст БЕ `object_key`/`bucket` ва БЕ id-и худи файл.
+
+        *** ЧАРО FK-ҳо БО `pk_field=UUIDField` ***
+
+        Ҷавоби presign дар `@idempotent` ба JSONField нигоҳ дошта мешавад ва
+        `json.dumps` объекти `UUID`-и хомро НАМЕПАЗИРАД — такрори дархост бо
+        ҳамон калид дар лаҳзаи сабт мешикаст. `pk_field` ҳамон id-ро сатр
+        мекунад (ҳамон дарси `warehouse._StringPrimaryKeyField`).
+
+        Id-и `file` қасдан дар ҷавоб нест: `/api/v1/files/{id}/download-url/`-и
+        умумӣ танҳо `file.view` талаб мекунад ва боркаширо аз паҳлуи дарвозаи
+        таҷҳизот мекушод.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        downtime:
+          type: string
+          format: uuid
+          readOnly: true
+        photo_kind:
+          allOf:
+          - $ref: '#/components/schemas/PhotoKindEnum'
+          readOnly: true
+        caption:
+          type: string
+          readOnly: true
+        captured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        file_name:
+          type: string
+          readOnly: true
+          default: ''
+        file_status:
+          type: string
+          readOnly: true
+          default: ''
+        content_type:
+          type: string
+          readOnly: true
+          default: ''
+        size:
+          type: integer
+          readOnly: true
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - caption
+      - captured_at
+      - content_type
+      - created_at
+      - downtime
+      - file_name
+      - file_status
+      - id
+      - photo_kind
+      - row_version
+      - size
       - updated_at
     EquipmentDowntimeRequest:
       type: object
@@ -80005,9 +81569,8 @@ components:
           $ref: '#/components/schemas/EquipmentMaintenanceKindEnum'
         interval_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         interval_meter:
           type: string
@@ -80052,9 +81615,8 @@ components:
           $ref: '#/components/schemas/EquipmentMaintenanceKindEnum'
         interval_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         interval_meter:
           type: string
@@ -80206,9 +81768,8 @@ components:
           maxLength: 128
         year:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         ownership:
           $ref: '#/components/schemas/OwnershipEnum'
@@ -80225,9 +81786,8 @@ components:
           nullable: true
         maintenance_interval_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         notes:
           type: string
@@ -80833,9 +82393,8 @@ components:
           maxLength: 255
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         created_by:
           type: string
           format: uuid
@@ -80889,9 +82448,8 @@ components:
           maxLength: 255
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - code
       - estimate
@@ -81745,29 +83303,24 @@ components:
           nullable: true
         worked_minutes:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         break_minutes:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         late_minutes:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         early_leave_minutes:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         overtime_minutes:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         status:
           $ref: '#/components/schemas/AttendanceStatusEnum'
         created_at:
@@ -81822,15 +83375,13 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         floors_above_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         floors_below_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         planned_completion_date:
           type: string
@@ -81884,9 +83435,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - actual_completion_date
@@ -82113,9 +83663,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - address
@@ -82216,9 +83765,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - archived_at
@@ -82301,9 +83849,8 @@ components:
           nullable: true
         probability_percent:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         currency:
           type: string
@@ -82363,9 +83910,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - archived_at
@@ -82548,16 +84094,14 @@ components:
           nullable: true
         preferred_rooms_min:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
           nullable: true
         preferred_rooms_max:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
           nullable: true
         preferred_area_min:
@@ -82582,16 +84126,14 @@ components:
           readOnly: true
         preferred_floor_min:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           readOnly: true
           nullable: true
         preferred_floor_max:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           readOnly: true
           nullable: true
         preferred_location:
@@ -82656,9 +84198,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - archived_at
@@ -83061,9 +84602,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - actual_completion_date
@@ -83354,9 +84894,8 @@ components:
           maxLength: 255
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         minimum_order_amount:
           type: string
@@ -83447,33 +84986,28 @@ components:
           readOnly: true
         rooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         bedrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         bathrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         balconies_count:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           readOnly: true
         floor_number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           readOnly: true
           nullable: true
         total_area:
@@ -83599,9 +85133,8 @@ components:
           readOnly: true
         row_version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           readOnly: true
       required:
       - archived_at
@@ -83793,6 +85326,179 @@ components:
       - description_key
       - module
       - name_key
+    FieldApproval:
+      type: object
+      properties:
+        kind:
+          type: string
+        module:
+          type: string
+        document_id:
+          type: string
+        title:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+        overdue:
+          type: boolean
+        can_decide:
+          type: boolean
+        url:
+          type: string
+      required:
+      - can_decide
+      - document_id
+      - kind
+      - module
+      - overdue
+      - requested_at
+      - title
+      - url
+    FieldApprovalSection:
+      type: object
+      properties:
+        total:
+          type: integer
+        overdue:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldApproval'
+      required:
+      - items
+      - overdue
+      - total
+    FieldAttendance:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        status:
+          type: string
+        check_in:
+          type: string
+          format: date-time
+          nullable: true
+        check_out:
+          type: string
+          format: date-time
+          nullable: true
+        late_minutes:
+          type: integer
+        worked_minutes:
+          type: integer
+      required:
+      - check_in
+      - check_out
+      - id
+      - late_minutes
+      - project_code
+      - project_id
+      - project_name
+      - status
+      - worked_minutes
+    FieldDefect:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        short_code:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        severity:
+          type: string
+        priority:
+          type: string
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        is_overdue:
+          type: boolean
+      required:
+      - due_date
+      - id
+      - is_overdue
+      - priority
+      - project_code
+      - project_id
+      - project_name
+      - severity
+      - short_code
+      - status
+      - title
+    FieldDefectSection:
+      type: object
+      properties:
+        total:
+          type: integer
+        overdue:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldDefect'
+      required:
+      - items
+      - overdue
+      - total
+    FieldDelivery:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        number:
+          type: string
+        status:
+          type: string
+        warehouse_id:
+          type: string
+        warehouse_name:
+          type: string
+      required:
+      - id
+      - number
+      - project_code
+      - project_id
+      - project_name
+      - status
+      - warehouse_id
+      - warehouse_name
+    FieldDeliverySection:
+      type: object
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldDelivery'
+      required:
+      - items
+      - total
     FieldEnum:
       enum:
       - break_minutes
@@ -83815,6 +85521,247 @@ components:
         * `source` - source
         * `status` - status
         * `worked_minutes` - worked_minutes
+    FieldEquipment:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        status:
+          type: string
+        equipment_id:
+          type: string
+        equipment_code:
+          type: string
+        equipment_name:
+          type: string
+        expected_return_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - equipment_code
+      - equipment_id
+      - equipment_name
+      - expected_return_at
+      - id
+      - project_code
+      - project_id
+      - project_name
+      - status
+    FieldEquipmentSection:
+      type: object
+      properties:
+        total:
+          type: integer
+        overdue:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldEquipment'
+      required:
+      - items
+      - overdue
+      - total
+    FieldInspection:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        title:
+          type: string
+        inspection_type:
+          type: string
+        status:
+          type: string
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - inspection_type
+      - project_code
+      - project_id
+      - project_name
+      - scheduled_at
+      - status
+      - title
+    FieldInspectionSection:
+      type: object
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldInspection'
+      required:
+      - items
+      - total
+    FieldNotificationSection:
+      type: object
+      properties:
+        unread:
+          type: integer
+      required:
+      - unread
+    FieldShift:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        status:
+          type: string
+        planned_start:
+          type: string
+          format: date-time
+        planned_end:
+          type: string
+          format: date-time
+        template_name:
+          type: string
+      required:
+      - id
+      - planned_end
+      - planned_start
+      - project_code
+      - project_id
+      - project_name
+      - status
+      - template_name
+    FieldShiftSection:
+      type: object
+      properties:
+        worker_id:
+          type: string
+          nullable: true
+          description: '``null`` = корбар профили кадрӣ надорад (на «иҷозат нест»).'
+        shift:
+          allOf:
+          - $ref: '#/components/schemas/FieldShift'
+          nullable: true
+        attendance:
+          allOf:
+          - $ref: '#/components/schemas/FieldAttendance'
+          nullable: true
+        checked_in:
+          type: boolean
+      required:
+      - attendance
+      - checked_in
+      - shift
+      - worker_id
+    FieldTask:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project_code:
+          type: string
+        project_name:
+          type: string
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        planned_end_date:
+          type: string
+          format: date
+          nullable: true
+        progress_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        is_overdue:
+          type: boolean
+      required:
+      - id
+      - is_overdue
+      - planned_end_date
+      - priority
+      - progress_percent
+      - project_code
+      - project_id
+      - project_name
+      - status
+      - title
+    FieldTaskSection:
+      type: object
+      properties:
+        total:
+          type: integer
+        overdue:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldTask'
+      required:
+      - items
+      - overdue
+      - total
+    FieldToday:
+      type: object
+      description: '``GET /field/today/`` — ҷамъбасти рӯзи корбар.'
+      properties:
+        date:
+          type: string
+          format: date
+          description: «Имрӯз» дар минтақаи вақти ШИРКАТ.
+        generated_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        sections:
+          type: array
+          items:
+            type: string
+          description: Кодҳои бахшҳое, ки дар ҲАМИН ҷавоб ҳастанд.
+        shift:
+          $ref: '#/components/schemas/FieldShiftSection'
+        tasks:
+          $ref: '#/components/schemas/FieldTaskSection'
+        inspections:
+          $ref: '#/components/schemas/FieldInspectionSection'
+        defects:
+          $ref: '#/components/schemas/FieldDefectSection'
+        deliveries:
+          $ref: '#/components/schemas/FieldDeliverySection'
+        equipment:
+          $ref: '#/components/schemas/FieldEquipmentSection'
+        notifications:
+          $ref: '#/components/schemas/FieldNotificationSection'
+        approvals:
+          $ref: '#/components/schemas/FieldApprovalSection'
+      required:
+      - date
+      - generated_at
+      - sections
+      - timezone
     FileObject:
       type: object
       properties:
@@ -84569,14 +86516,12 @@ components:
           readOnly: true
         year:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         month:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         status:
           allOf:
           - $ref: '#/components/schemas/FinancialPeriodStatusEnum'
@@ -84692,9 +86637,8 @@ components:
           nullable: true
         number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         label:
           type: string
           maxLength: 32
@@ -84702,9 +86646,8 @@ components:
           $ref: '#/components/schemas/FloorTypeEnum'
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
         created_at:
@@ -84955,9 +86898,8 @@ components:
           nullable: true
         number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         label:
           type: string
           maxLength: 32
@@ -84965,9 +86907,8 @@ components:
           $ref: '#/components/schemas/FloorTypeEnum'
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -84989,9 +86930,8 @@ components:
           nullable: true
         number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         label:
           type: string
           maxLength: 32
@@ -84999,9 +86939,8 @@ components:
           $ref: '#/components/schemas/FloorTypeEnum'
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -85291,6 +87230,11 @@ components:
           items:
             $ref: '#/components/schemas/GoodsReceiptLine'
           readOnly: true
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptAttachment'
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -85303,6 +87247,7 @@ components:
           type: integer
           readOnly: true
       required:
+      - attachments
       - created_at
       - delivery
       - id
@@ -85317,6 +87262,146 @@ components:
       - supplier
       - updated_at
       - warehouse
+    GoodsReceiptAttachment:
+      type: object
+      description: |-
+        Замимаи қабул БЕ `object_key`/`bucket` ва БЕ id-и худи файл.
+
+        *** ЧАРО ҲАТТО `file` ДАР ҶАВОБ НЕСТ ***
+
+        `/api/v1/files/{id}/download-url/`-и умумӣ танҳо `file.view`-ро талаб
+        мекунад. Додани id-и файл ҳамон боркаширо аз ПАҲЛУИ дарвозаи анбор
+        мекушод — ва audit-и он «файл гирифта шуд» мебуд, на «акси қабули GRN
+        фалон гирифта шуд». Мизоҷ файлро танҳо аз
+        `…/attachments/{id}/download-url/` мегирад; метадоннаи барои UI лозим
+        (ном, навъ, ҳаҷм, ҳолат) ҳамин ҷо ҳаст.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        receipt:
+          type: string
+          format: uuid
+          readOnly: true
+        line:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        attachment_kind:
+          allOf:
+          - $ref: '#/components/schemas/AttachmentKindEnum'
+          readOnly: true
+        caption:
+          type: string
+          readOnly: true
+        captured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        file_name:
+          type: string
+          readOnly: true
+          default: ''
+        file_status:
+          type: string
+          readOnly: true
+          default: ''
+        content_type:
+          type: string
+          readOnly: true
+          default: ''
+        size:
+          type: integer
+          readOnly: true
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - attachment_kind
+      - caption
+      - captured_at
+      - content_type
+      - created_at
+      - file_name
+      - file_status
+      - id
+      - line
+      - receipt
+      - row_version
+      - size
+      - updated_at
+    GoodsReceiptAttachmentCompleteRequest:
+      type: object
+      description: Тасдиқи анҷоми боркунӣ — version-и ХУДИ замима, на ҳуҷҷат.
+      properties:
+        expected_version:
+          type: integer
+          minimum: 0
+        checksum:
+          type: string
+          default: ''
+          maxLength: 128
+      required:
+      - expected_version
+    GoodsReceiptAttachmentUploadRequest:
+      type: object
+      description: |-
+        Дархости presign. Навъи MIME ва ҳаҷм дар `files.initiate_upload`
+        санҷида мешаванд — рӯйхати ягонаи иҷозат дар танзимот аст, на ин ҷо.
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content_type:
+          type: string
+          minLength: 1
+          maxLength: 128
+        size:
+          type: integer
+          minimum: 1
+        attachment_kind:
+          allOf:
+          - $ref: '#/components/schemas/AttachmentKindEnum'
+          default: goods
+        line:
+          type: string
+          format: uuid
+          nullable: true
+        caption:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - content_type
+      - filename
+      - size
+    GoodsReceiptAttachmentUploadResponse:
+      type: object
+      properties:
+        attachment:
+          allOf:
+          - $ref: '#/components/schemas/GoodsReceiptAttachment'
+          readOnly: true
+        upload:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - attachment
+      - upload
     GoodsReceiptCreateRequest:
       type: object
       properties:
@@ -85342,6 +87427,18 @@ components:
       required:
       - lines
       - warehouse
+    GoodsReceiptDownloadUrl:
+      type: object
+      properties:
+        url:
+          type: string
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+      required:
+      - expires_in
+      - url
     GoodsReceiptLine:
       type: object
       description: 'Асоси serializer-ҳои хониш: ҳамаи FK-ҳо сатр мешаванд.'
@@ -86560,7 +88657,33 @@ components:
           items:
             type: string
           readOnly: true
+        allowed_actions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: |-
+            Ҳамон қарордоди вазифа/нуқс/ҳисобот/пешрафт — ниг. эзоҳи поён.
+
+            *** ЧАРО МАЙДОНИ НАВ, НА ИВАЗИ ``allowed_transitions`` ***
+
+            Дар чор домени дигар ``allowed_transitions`` объекти пурра медиҳад, дар
+            санҷиш бошад ``list[str]``. Ивази шакли ҳамон майдон роҳи «тоза»
+            менамуд, вале он мизоҷони МАВҶУДРО мешикаст: ҳам типи
+            ``Inspection.allowed_transitions: InspectionStatus[]``-и пакети
+            ``@buildhub/types``, ҳам коде, ки ҳоло рӯйхати сатрҳоро мустақиман ба
+            тугма табдил медиҳад. Барои сарҳади оммавӣ ин тағйири шикананда аст ва
+            ба навбати офлайн ҳеҷ фоида намедод.
+
+            Номи ``allowed_actions`` тасодуфӣ нест: ин ҳамон номест, ки нуқс дар
+            ``GET /defects/{id}/allowed-actions/`` истифода мебарад ва ҳамон
+            сохтори сатр (``action``/``to_status``/``requires_reason``/
+            ``required_permission``). Калиди ``action`` барои санҷиш ҲАЛКУНАНДА
+            аст: ``in_progress`` ҳам аз ``start`` ва ҳам аз ``reopen`` меояд, пас
+            танҳо ``to_status`` ба UI намегӯяд, кадом endpoint-ро занад.
+          readOnly: true
       required:
+      - allowed_actions
       - allowed_transitions
       - approvals
       - approved_at
@@ -88573,15 +90696,13 @@ components:
           nullable: true
         preferred_rooms_min:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_rooms_max:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_area_min:
           type: string
@@ -88605,15 +90726,13 @@ components:
           nullable: true
         preferred_floor_min:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_floor_max:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_location:
           type: string
@@ -88659,9 +90778,8 @@ components:
           maxLength: 512
         score:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         archived_at:
           type: string
           format: date-time
@@ -89088,15 +91206,13 @@ components:
           nullable: true
         preferred_rooms_min:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_rooms_max:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_area_min:
           type: string
@@ -89120,15 +91236,13 @@ components:
           nullable: true
         preferred_floor_min:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_floor_max:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_location:
           type: string
@@ -89144,9 +91258,8 @@ components:
           nullable: true
         score:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
       required:
       - contact
     LeadWriteRequest:
@@ -89201,15 +91314,13 @@ components:
           nullable: true
         preferred_rooms_min:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_rooms_max:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_area_min:
           type: string
@@ -89233,15 +91344,13 @@ components:
           nullable: true
         preferred_floor_min:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_floor_max:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_location:
           type: string
@@ -89257,9 +91366,8 @@ components:
           nullable: true
         score:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
       required:
       - contact
     LeaveRequest:
@@ -89435,9 +91543,8 @@ components:
           $ref: '#/components/schemas/LeaveTypeKindEnum'
         quota_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         created_by:
           type: string
@@ -89506,9 +91613,8 @@ components:
           $ref: '#/components/schemas/LeaveTypeKindEnum'
         quota_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
       required:
       - code
@@ -89969,15 +92075,13 @@ components:
           nullable: true
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         shelf_life_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         batch_tracked:
           type: boolean
@@ -90092,9 +92196,8 @@ components:
           maxLength: 255
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         depth:
           type: integer
           readOnly: true
@@ -90140,9 +92243,8 @@ components:
           maxLength: 255
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - code
       - name
@@ -90569,15 +92671,13 @@ components:
           nullable: true
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         shelf_life_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         batch_tracked:
           type: boolean
@@ -91105,6 +93205,193 @@ components:
       - email
       - full_name
       - id
+    MessageBulkDecision:
+      type: object
+      description: |-
+        Як сатри намунаи пешнамоиш — БЕ ҳеҷ PII.
+
+        ``recipient_id`` идентификатор аст, на суроға: ҳамон қарордоди
+        ``RecipientDecision.as_payload``. Мактуб ва телефон ба ҷавоби API
+        намераванд — пешнамоиш ба саволи «чанд нафар ва чаро» ҷавоб медиҳад, на ба
+        саволи «рӯйхатро ба ман деҳ».
+      properties:
+        recipient_id:
+          type: string
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+      required:
+      - outcome
+      - reason
+      - recipient_id
+    MessageBulkExecuteRequestRequest:
+      type: object
+      description: |-
+        Бадани ``POST /messages/bulk/execute/`` — ТАНҲО ``plan_id``.
+
+        Ҳеҷ рӯйхати гиранда ва ҳеҷ коди қолаб қабул намешавад: фиристодан бе
+        пешнамоиш имконнопазир мемонад — ҳамон таваққуфе, ки хатои кликро мегирад.
+      properties:
+        plan_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+      - plan_id
+    MessageBulkPlan:
+      type: object
+      description: |-
+        Ҷавоби ``/plan/`` — маҳз ҳамон рақамҳое, ки UI пеш аз тугма нишон медиҳад.
+
+        ``targets``-и ``BulkPlan.as_payload()`` ин ҷо ҚАСДАН нест: он e-mail ва
+        телефони ҳар гирандаро дар бар мегирад ва ҳеҷ сабабе нест, ки рӯйхати
+        пурраи PII аз ин сарҳад барояд. Serializer майдони эълоннашударо худ ба худ
+        намебарорад — яъне майдони нави план ин ҷавобро ХОМӮШОНА васеъ намекунад.
+      properties:
+        plan_id:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        notification_type:
+          type: string
+          readOnly: true
+        total:
+          type: integer
+          readOnly: true
+        allowed:
+          type: integer
+          readOnly: true
+        blocked_by_consent:
+          type: integer
+          readOnly: true
+        blocked_by_preference:
+          type: integer
+          readOnly: true
+        deferred:
+          type: integer
+          readOnly: true
+        will_send:
+          type: integer
+          readOnly: true
+        expires_in:
+          type: integer
+          readOnly: true
+        sample:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageBulkDecision'
+          readOnly: true
+      required:
+      - allowed
+      - blocked_by_consent
+      - blocked_by_preference
+      - deferred
+      - expires_in
+      - notification_type
+      - plan_id
+      - sample
+      - template_code
+      - total
+      - will_send
+    MessageBulkPlanRequestRequest:
+      type: object
+      description: |-
+        Бадани ``POST /messages/bulk/plan/`` — қолаб + ДОИРА.
+
+        *** ЧАРО ҲАР СЕ МАЙДОНИ ДОИРА ИХТИЁРӢ, ВАЛЕ ЯКЕ ҲАТМИСТ ***
+
+        Доира се дараҷа дорад (лоиҳа → бино → объект) ва даъваткунанда метавонад
+        онҳоро якҷоя гузорад («бинои B дар лоиҳаи A»). Вале дархости БЕ ҳеҷ доира
+        маънои «ба ҳамаи харидорони ширкат» дошт — маҳз ҳамон хатои «филтрро
+        фаромӯш кардам», ки ``services_bulk`` онро хатари бебозгашти рақами як
+        меномад. ``validate`` онро дар сарҳади HTTP мебандад ва
+        ``customer_recipients`` ҳамон санҷишро барои даъваткунандаи ғайри-HTTP
+        такрор мекунад.
+
+        *** ЧАРО ``roles``/``link_statuses`` ИН ҶО ``ChoiceField`` НЕСТАНД ***
+
+        ``ChoiceField(choices=PropertyRole.choices)`` схемаро зеботар мекард, вале
+        он ``apps.portal.models_property``-ро дар вақти БОР ШУДАНИ модул талаб
+        мекунад. ``apps.notifications`` қабати ИРТИБОТ аст ва ҳамаи 12 домен онро
+        даъват мекунанд — вобастагии сахт ба портал ҳамон камбудӣ мебуд, ки
+        ``templates.py`` дар docstring-и худ (вобастагӣ ба биллинг) манъ мекунад.
+        Ҷои ягонаи валидатсия ``services_bulk._validated_choice_list`` аст ва он
+        рӯйхати иҷозатдодашударо дар ``details``-и хато мебарорад.
+      properties:
+        template_code:
+          type: string
+          minLength: 1
+          maxLength: 80
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        building:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          format: uuid
+          nullable: true
+        roles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+        link_statuses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+      required:
+      - template_code
+    MessageBulkResult:
+      type: object
+      description: |-
+        Ҷавоби ``/execute/`` — рақами ВОҚЕӢ, на пешгӯии план.
+
+        ``already_executed`` барои мизоҷ муҳим аст: такрори ҳамон план хато
+        НАМЕДИҲАД (ин идемпотентӣ аст), вале UI бояд «аллакай фиристода шуд»
+        гӯяд, на «боз 1 240 нафар гирифтанд».
+      properties:
+        plan_id:
+          type: string
+          readOnly: true
+        created:
+          type: integer
+          readOnly: true
+        blocked_by_consent:
+          type: integer
+          readOnly: true
+        blocked_by_preference:
+          type: integer
+          readOnly: true
+        not_eligible:
+          type: integer
+          readOnly: true
+        duplicates:
+          type: integer
+          readOnly: true
+        already_executed:
+          type: boolean
+          readOnly: true
+      required:
+      - already_executed
+      - blocked_by_consent
+      - blocked_by_preference
+      - created
+      - duplicates
+      - not_eligible
+      - plan_id
     MeterTypeEnum:
       enum:
       - none
@@ -91616,13 +93903,11 @@ components:
       enum:
       - login
       - phone_verification
-      - password_reset
       - invitation
       type: string
       description: |-
         * `login` - login
         * `phone_verification` - phone_verification
-        * `password_reset` - password_reset
         * `invitation` - invitation
     OTPRequestRequest:
       type: object
@@ -92042,9 +94327,8 @@ components:
           nullable: true
         probability_percent:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         weighted_value:
           type: string
           format: decimal
@@ -92424,9 +94708,8 @@ components:
           nullable: true
         probability_percent:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         currency:
           type: string
           maxLength: 3
@@ -92494,9 +94777,8 @@ components:
           nullable: true
         probability_percent:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         currency:
           type: string
           minLength: 1
@@ -98853,6 +101135,53 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WorkingCalendar'
+    PasswordResetConfirmRequest:
+      type: object
+      description: |-
+        Гузоштани пароли нав бо истиноди почта.
+
+        ``challenge_id`` ва ``token`` ҲАРДУ аз ҳамон истинод меоянд
+        (``?cid=…&token=…``): якум сатри дурустро меёбад, дуюм соҳибии почтаро
+        исбот мекунад. Ҷудо кардани онҳо қасдан аст — ниг. шарҳи «ЧАРО ҲАМ
+        ``challenge_id``, ҲАМ ТОКЕН ДАР ИСТИНОД» дар ``services.py``.
+      properties:
+        challenge_id:
+          type: string
+          format: uuid
+          description: Параметри `cid`-и истиноди почта
+        token:
+          type: string
+          minLength: 1
+          description: Параметри `token`-и истиноди почта
+        new_password:
+          type: string
+          minLength: 1
+          description: Пароли нав
+      required:
+      - challenge_id
+      - new_password
+      - token
+    PasswordResetRequestRequest:
+      type: object
+      description: |-
+        Дархости истиноди барқарорсозӣ (Phase 16).
+
+        *** ЧАРО ТАНҲО ``email``, НА ``identifier``-и вуруд ***
+
+        ``LoginSerializer`` ҳам телефон, ҳам почтаро қабул мекунад, зеро он ҷо
+        сирр (парол) аллакай дар дасти корбар аст. Ин ҷо сервер сиррро ХУДАШ ба
+        гиранда мефиристад, бинобар ин канал бояд ҳамонест, ки бо ҳисоб
+        тасдиқшуда алоқаманд аст. Барқарорсозӣ бо SMS канали дигари таҳвил ва
+        хароҷоти дигар аст — он ҷои худро дар мавҷи алоҳида мегирад (ниг.
+        «қарзи ошкор» дар ҳисобот).
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          description: Почтаи электронии ҳисоб
+      required:
+      - email
     PatchedActivityTypeUpdateRequest:
       type: object
       description: Навсозии навъи фаъолият.
@@ -98996,9 +101325,8 @@ components:
           type: string
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
     PatchedBranchRequest:
@@ -99183,14 +101511,12 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         floors_above_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         floors_below_ground:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         planned_completion_date:
           type: string
           format: date
@@ -99224,9 +101550,8 @@ components:
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
     PatchedCertificationTypeRequest:
@@ -99244,9 +101569,8 @@ components:
           type: boolean
         validity_months:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
     PatchedChangeOrderLineUpdateRequest:
       type: object
@@ -99441,9 +101765,8 @@ components:
           type: string
         sequence:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           default: 1
         planned_start_date:
           type: string
@@ -100022,21 +102345,18 @@ components:
           type: string
         min_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         max_floor:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
     PatchedEquipmentCategoryRequest:
@@ -100079,9 +102399,8 @@ components:
           $ref: '#/components/schemas/EquipmentMaintenanceKindEnum'
         interval_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         interval_meter:
           type: string
@@ -100125,9 +102444,8 @@ components:
           maxLength: 128
         year:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         ownership:
           $ref: '#/components/schemas/OwnershipEnum'
@@ -100144,9 +102462,8 @@ components:
           nullable: true
         maintenance_interval_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         notes:
           type: string
@@ -100217,9 +102534,8 @@ components:
           maxLength: 255
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
     PatchedEstimateUpdateRequest:
       type: object
       properties:
@@ -100295,15 +102611,13 @@ components:
           maxLength: 255
         preferred_rooms_min:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_rooms_max:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_price_min:
           type: string
@@ -100386,9 +102700,8 @@ components:
           nullable: true
         number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         label:
           type: string
           maxLength: 32
@@ -100396,9 +102709,8 @@ components:
           $ref: '#/components/schemas/FloorTypeEnum'
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
     PatchedInspectionTemplateUpdateRequest:
@@ -100643,15 +102955,13 @@ components:
           nullable: true
         preferred_rooms_min:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_rooms_max:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
         preferred_area_min:
           type: string
@@ -100675,15 +102985,13 @@ components:
           nullable: true
         preferred_floor_min:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_floor_max:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         preferred_location:
           type: string
@@ -100699,9 +103007,8 @@ components:
           nullable: true
         score:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
     PatchedLeaveRequestWriteRequest:
       type: object
       description: 'Сохтан/навсозии draft: ``status`` танҳо аз action-ҳо.'
@@ -100737,9 +103044,8 @@ components:
           $ref: '#/components/schemas/LeaveTypeKindEnum'
         quota_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
           nullable: true
     PatchedLostReasonUpdateRequest:
       type: object
@@ -100793,9 +103099,8 @@ components:
           maxLength: 255
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
     PatchedMaterialRequest:
       type: object
       properties:
@@ -100853,15 +103158,13 @@ components:
           nullable: true
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         shelf_life_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         batch_tracked:
           type: boolean
@@ -101022,9 +103325,8 @@ components:
           nullable: true
         probability_percent:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         currency:
           type: string
           minLength: 1
@@ -101818,16 +104120,14 @@ components:
           format: time
         break_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         crosses_midnight:
           type: boolean
         grace_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
     PatchedShowingUpdateRequest:
       type: object
       description: |-
@@ -102083,9 +104383,8 @@ components:
           pattern: ^[A-Z]{3}$
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         minimum_order_amount:
           type: string
@@ -102232,9 +104531,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
     PatchedUnitFeatureValueWriteRequest:
       type: object
       description: |-
@@ -102365,9 +104663,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
     PatchedUnitWriteRequest:
       type: object
       properties:
@@ -102395,9 +104692,8 @@ components:
           nullable: true
         floor_number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         number:
           type: string
@@ -102420,24 +104716,20 @@ components:
           maxLength: 128
         rooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bedrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bathrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         balconies_count:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         total_area:
           type: string
           format: decimal
@@ -102555,14 +104847,12 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         position:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
     PatchedVendorInvoiceLineUpdateRequest:
@@ -103630,6 +105920,14 @@ components:
       - description
       - module
       - risk_level
+    PhotoKindEnum:
+      enum:
+      - breakdown
+      - repair
+      type: string
+      description: |-
+        * `breakdown` - Breakdown
+        * `repair` - Repair
     PipelineStage:
       type: object
       description: Метрикаи як марҳилаи фаъоли кушода.
@@ -104911,6 +107209,38 @@ components:
       - outstanding
       - overdue
       - paid
+    PortalBranding:
+      type: object
+      description: |-
+        Брендинги ширкат барои сарлавҳаи кабинет — allowlist-и СЕ майдон.
+
+        *** ЧАРО МАҲЗ СЕ МАЙДОН ***
+
+        Манбаи брендинг ``PublicSiteSettings`` аст ва он даҳҳо майдон дорад:
+        ``status``, ``subdomain``, ``analytics``, ``seo_*``, ҳамаи парчамҳои
+        ``feature_*``. Ҳеҷ яке аз онҳо ба харидори квартира дахл надорад ва
+        баъзеашон ошкоро дохилианд (кадом канали analytics васл шудааст, оё сайт
+        ҳанӯз нашр нашудааст). Ҳамон қоидаи §81: майдони эълоннашуда роҳи баромад
+        надорад, бинобар ин майдони нави ``PublicSiteSettings``-и оянда ин ҷавобро
+        хомӯшона васеъ намекунад.
+
+        ``logo_url`` ҳамеша URL-и ИМЗОШУДАИ кӯтоҳумр аст (``FILE_SIGNED_URL_TTL``)
+        — ҳамон қарордоди аксҳои пешрафт ва замимаҳои дархост. Калиди хоми анбор
+        (``object_key``) ва ID-и ``FileObject`` ҳеҷ гоҳ намебароянд: бо калид
+        доштани ҳисоби анбор ҳар файли ҳамон bucket-ро кушодан мумкин мешуд.
+      properties:
+        company_name:
+          type: string
+        logo_url:
+          type: string
+          nullable: true
+        primary_color:
+          type: string
+          nullable: true
+      required:
+      - company_name
+      - logo_url
+      - primary_color
     PortalBuildingRef:
       type: object
       properties:
@@ -104926,6 +107256,40 @@ components:
       - address
       - id
       - name
+    PortalChannel:
+      type: object
+      description: |-
+        Як сатри ``GET /portal/channels/`` — ҳолати ВОҚЕИИ канал.
+
+        Роҳ маҳз ``channels/`` аст: номи ``notifications/channels/`` дар
+        ``apps/portal/urls.py`` ҚАСДАН рад шудааст (он зери префикси router-и
+        ``notifications`` меафтод ва танҳо аз ҳисоби тартиби рӯйхат кор мекард).
+
+        *** ЧАРО НУСХАИ ҶУДО, НА ``NotificationChannelSerializer`` ***
+
+        Ҳарду ҳозир ҳамон чор майдонро доранд, вале хонандаи онҳо як хел НЕСТ:
+        он яке бо иҷозати кормандии ``notification.view`` кушода мешавад, ин яке
+        ба ХАРИДОР мебарояд. Қарори §81 маҳз барои ҳамин ҳолат навишта шудааст:
+        майдони нави реестр (масалан ``provider_hint``-и ҳозира ё ``credentials_ok``-и
+        оянда) набояд бо ислоҳи serializer-и ҳамсоя ба сарҳади муштарӣ афтад.
+
+        ``provider_hint`` ҚАСДАН НЕСТ: он номи ТЕХНИКИИ backend-и почта/шлюзи SMS
+        аст (``django.core.mail.backends.smtp.EmailBackend``) ва ба харидор на
+        фоида дорад, на маъно — вале ба ӯ сохти дохилии насбро мегӯяд.
+      properties:
+        code:
+          type: string
+        name_key:
+          type: string
+        is_available:
+          type: boolean
+        is_demo:
+          type: boolean
+      required:
+      - code
+      - is_available
+      - is_demo
+      - name_key
     PortalContractDetail:
       type: object
       description: Тафсилоти шартнома + тарафҳо + ҳуҷҷатҳои НАМОЁН.
@@ -106004,9 +108368,23 @@ components:
       description: |-
         Тафсилоти объект (§19).
 
-        ``contract``/``installment_plan``/``balance``/``construction_progress``/
-        ``handover`` ҚАСДАН ҳозир ``null``-анд: сохтори ҷавоб ҲОЗИР қатъӣ мешавад,
-        то клиенти frontend баъди мавҷҳои 9.3+ шакли ҷавобро иваз накунад.
+        *** ЧАРО ``contract`` SERIALIZER-И ҲАМСОЯРО ҚАРЗ МЕГИРАД ***
+
+        ``PortalContractListSerializer`` (``serializers_portal_billing.py``) маҳз
+        ҳамон allowlist-е мебошад, ки саҳифаи ``/customer/contracts`` мехонад.
+        Эълони рӯйхати ДУЮМи майдонҳо ин ҷо маънои онро дошт, ки ду экрани як
+        кабинет ду сарҳади ҷудогона доранд ва як майдони нав метавонист аз якеаш
+        барояд, аз дигараш не. Як serializer — як қарор.
+
+        *** ЧАРО ``JSONField`` НЕ ***
+
+        ``contract_value`` ``Decimal`` аст. ``JSONField`` онро ба encoder-и DRF
+        медод ва он рақами пулро ба ``float`` табдил медод — доми классикии §42.
+        Serializer-и ошкор ҳамон рақамро ҳамчун САТР мебарорад.
+
+        ``installment_plan``/``balance``/``construction_progress``/``handover``
+        ``JSONField``-и ``null`` мемонанд: онҳо endpoint-и ҶУДОГОНА доранд ва
+        майдон танҳо барои устувории сохтори ҷавоб нигоҳ дошта мешавад.
       properties:
         id:
           type: string
@@ -106040,6 +108418,8 @@ components:
           type: string
           nullable: true
         contract:
+          allOf:
+          - $ref: '#/components/schemas/PortalContractList'
           nullable: true
         installment_plan:
           nullable: true
@@ -109809,9 +112189,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - file
       - project
@@ -109836,9 +112215,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - file
       - project
@@ -118149,16 +120527,14 @@ components:
           format: time
         break_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         crosses_midnight:
           type: boolean
         grace_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         created_by:
           type: string
           format: uuid
@@ -118211,16 +120587,14 @@ components:
           format: time
         break_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         crosses_midnight:
           type: boolean
         grace_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - end_time
       - name
@@ -121464,9 +123838,8 @@ components:
           pattern: ^[A-Z]{3}$
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         minimum_order_amount:
           type: string
@@ -121519,9 +123892,8 @@ components:
           pattern: ^[A-Z]{3}$
         lead_time_days:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         minimum_order_amount:
           type: string
@@ -123165,9 +125537,8 @@ components:
           nullable: true
         floor_number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         status:
           allOf:
@@ -123178,24 +125549,20 @@ components:
           readOnly: true
         rooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bedrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bathrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         balconies_count:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         total_area:
           type: string
           format: decimal
@@ -123340,14 +125707,12 @@ components:
           nullable: true
         position:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
         archived_at:
@@ -123683,9 +126048,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - code
       - name
@@ -123721,9 +126085,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - code
       - name
@@ -124551,9 +126914,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - file
       - unit
@@ -124578,9 +126940,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - file
       - unit
@@ -125167,9 +127528,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         created_at:
           type: string
           format: date-time
@@ -125220,9 +127580,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - code
       - name
@@ -125250,9 +127609,8 @@ components:
           type: boolean
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - code
       - name
@@ -125283,9 +127641,8 @@ components:
           nullable: true
         floor_number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         number:
           type: string
@@ -125307,24 +127664,20 @@ components:
           maxLength: 128
         rooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bedrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bathrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         balconies_count:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         total_area:
           type: string
           format: decimal
@@ -125441,14 +127794,12 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         position:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:
@@ -125482,9 +127833,8 @@ components:
           nullable: true
         floor_number:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
           nullable: true
         number:
           type: string
@@ -125507,24 +127857,20 @@ components:
           maxLength: 128
         rooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bedrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         bathrooms:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         balconies_count:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 32767
           minimum: 0
-          format: int64
         total_area:
           type: string
           format: decimal
@@ -125642,14 +127988,12 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
         position:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         sort_order:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         is_active:
           type: boolean
       required:

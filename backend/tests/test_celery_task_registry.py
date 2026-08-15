@@ -217,9 +217,33 @@ def test_the_worker_actually_consumes_every_declared_queue():
     import re
     from pathlib import Path
 
+    import pytest
     from django.conf import settings
 
-    compose = Path(settings.BASE_DIR).resolve().parent / "docker-compose.yml"
+    # *** ЧАРО ҶУСТУҶӮ, НА ЯК РОҲИ СОБИТ ***
+    #
+    # Ин тест файли берун аз бастаи Django-ро мехонад, бинобар ин ба ҶОЙГИРШАВӢ
+    # вобаста аст. Дар контейнер `BASE_DIR` = `/app` аст ва волидаш `/` —
+    # `/docker-compose.yml` вуҷуд надорад, пас `read_text` бо `FileNotFoundError`
+    # меафтод. Ин бадтарин рафтор аст: тест на «сабз», на «гузаронидашуда», балки
+    # ХАТО медиҳад ва дар байни натиҷаҳо ҳамчун вайроншавии код менамояд.
+    #
+    # Ҳоло аз ҳар волид ҷустуҷӯ мешавад ва набудани файл САБАБИ ошкори skip аст.
+    # Ин муҳим аст: тест бояд БЕСАДО «сабз» нашавад, вагарна маҳз ҳамон холигоҳе,
+    # ки барои бастани он навишта шудааст (навбати бардоштанашуда), дубора
+    # ноаён мемонад.
+    compose = None
+    for parent in Path(settings.BASE_DIR).resolve().parents:
+        candidate = parent / "docker-compose.yml"
+        if candidate.is_file():
+            compose = candidate
+            break
+    if compose is None:
+        pytest.skip(
+            "docker-compose.yml дастрас нест (иҷро дар контейнер, ки танҳо "
+            "`backend/`-ро дорад) — ин санҷиш аз host иҷро шавад"
+        )
+
     text = compose.read_text(encoding="utf-8")
     match = re.search(r'"-Q",\s*"([^"]+)"', text)
     assert match is not None, f"фармони коргар дар {compose} парчами -Q надорад"

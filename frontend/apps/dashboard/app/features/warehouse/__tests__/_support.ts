@@ -252,6 +252,9 @@ export function makeReceipt(overrides: Partial<GoodsReceipt> = {}): GoodsReceipt
     posted_at: null,
     movement: null,
     lines: [makeReceiptLine()],
+    // Сервер ин рӯйхатро ҲАМЕША медиҳад (холӣ, агар замима набошад) — навъ
+    // онро ҳатмӣ мешуморад ва фикстура бояд ҳамон қарордодро такрор кунад.
+    attachments: [],
     created_at: TS,
     updated_at: TS,
     row_version: 4,

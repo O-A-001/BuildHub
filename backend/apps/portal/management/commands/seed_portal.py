@@ -1039,9 +1039,7 @@ class Command(BaseCommand):
             self._bump("construction_locations")
         return location
 
-    def _declare_progress(
-        self, node, percent: str, moment: dt.datetime, *, location=None
-    ) -> None:
+    def _declare_progress(self, node, percent: str, moment: dt.datetime, *, location=None) -> None:
         """Эълони пешрафт: ``draft`` → ``submitted`` → ``approved``.
 
         Тасдиқ иҷозати ҶУДОГОНАи ``construction.approve``-ро талаб мекунад ва

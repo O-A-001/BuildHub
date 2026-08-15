@@ -103,6 +103,10 @@ function makeInspection(overrides: Partial<Inspection> = {}): Inspection {
     evidence: [],
     approvals: [],
     allowed_transitions: ["scheduled", "cancelled"],
+    // Ин саҳифа ҳанӯз `allowed_transitions`-и кӯҳнаро мехонад, вале навъ
+    // акнун `allowed_actions`-и навро низ ҳатмӣ мешуморад — сервер ҳарду
+    // майдонро медиҳад. Фикстура бояд ҷавоби ВОҚЕИИ серверро такрор кунад.
+    allowed_actions: [],
     ...overrides,
   };
 }
