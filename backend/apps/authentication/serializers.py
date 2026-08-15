@@ -12,6 +12,21 @@ from apps.accounts.serializers import UserSerializer
 #: (``OTPChannelEnum`` ба ҷои ``Channel91eEnum``). Қиматҳо бетағйиранд.
 OTP_CHANNEL_CHOICES = ["sms", "email"]
 
+#: Purpose-ҳои сарҳади ОММАВИИ ``/auth/otp/**``.
+#:
+#: *** ЧАРО ``password_reset`` ДАР ИН РӮЙХАТ НЕСТ ***
+#:
+#: Он ҷо буд ва се камбудии ҷиддӣ дод: ҳамлагари бе auth сатри
+#: ``purpose=password_reset``-и почтаи БЕГОНАро месохт, бо он cooldown-и
+#: барқарорсозии қурбониро абадӣ мебаст, бо фарқи 429/200 мавҷудияти ҳисобро
+#: мехонд ва — бадтарин — ҳамон сатр коди 6-РАҚАМА дошт, ки
+#: ``/password/reset/confirm/`` онро қабул мекард. Барқарорсозӣ ҷараёни
+#: ХУДРО дорад (``/auth/password/reset/``) ва сатри онро танҳо
+#: ``services.request_password_reset`` месозад; худи сервис низ ин purpose-ро
+#: рад мекунад (``services.PRIVATE_OTP_PURPOSES``) — ин ҷо танҳо қабати
+#: аввали ҳамон инвариант аст.
+OTP_PUBLIC_PURPOSE_CHOICES = ["login", "phone_verification", "invitation"]
+
 
 class LoginSerializer(serializers.Serializer):
     identifier = serializers.CharField(help_text="email ё телефон")
@@ -32,6 +47,38 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(trim_whitespace=False)
 
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """Дархости истиноди барқарорсозӣ (Phase 16).
+
+    *** ЧАРО ТАНҲО ``email``, НА ``identifier``-и вуруд ***
+
+    ``LoginSerializer`` ҳам телефон, ҳам почтаро қабул мекунад, зеро он ҷо
+    сирр (парол) аллакай дар дасти корбар аст. Ин ҷо сервер сиррро ХУДАШ ба
+    гиранда мефиристад, бинобар ин канал бояд ҳамонест, ки бо ҳисоб
+    тасдиқшуда алоқаманд аст. Барқарорсозӣ бо SMS канали дигари таҳвил ва
+    хароҷоти дигар аст — он ҷои худро дар мавҷи алоҳида мегирад (ниг.
+    «қарзи ошкор» дар ҳисобот).
+    """
+
+    email = serializers.EmailField(help_text="Почтаи электронии ҳисоб")
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Гузоштани пароли нав бо истиноди почта.
+
+    ``challenge_id`` ва ``token`` ҲАРДУ аз ҳамон истинод меоянд
+    (``?cid=…&token=…``): якум сатри дурустро меёбад, дуюм соҳибии почтаро
+    исбот мекунад. Ҷудо кардани онҳо қасдан аст — ниг. шарҳи «ЧАРО ҲАМ
+    ``challenge_id``, ҲАМ ТОКЕН ДАР ИСТИНОД» дар ``services.py``.
+    """
+
+    challenge_id = serializers.UUIDField(help_text="Параметри `cid`-и истиноди почта")
+    token = serializers.CharField(
+        trim_whitespace=False, help_text="Параметри `token`-и истиноди почта"
+    )
+    new_password = serializers.CharField(trim_whitespace=False, help_text="Пароли нав")
+
+
 class TOTPConfirmSerializer(serializers.Serializer):
     code = serializers.CharField()
 
@@ -41,9 +88,7 @@ class TOTPDisableSerializer(serializers.Serializer):
 
 
 class OTPRequestSerializer(serializers.Serializer):
-    purpose = serializers.ChoiceField(
-        choices=["login", "phone_verification", "password_reset", "invitation"]
-    )
+    purpose = serializers.ChoiceField(choices=OTP_PUBLIC_PURPOSE_CHOICES)
     channel = serializers.ChoiceField(choices=OTP_CHANNEL_CHOICES, default="sms")
     target = serializers.CharField()
 

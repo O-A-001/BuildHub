@@ -7,6 +7,7 @@
 // ёридиҳанда build-ро мешиканад, гарчанде `tsc` онро намебинад.
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCustomerAuth } from "../auth";
 import { portalErrorKey } from "../errors";
@@ -96,6 +97,16 @@ export default function LoginPage() {
             ? t("customerPortal.auth.login.submitting")
             : t("customerPortal.auth.login.submit")}
         </button>
+
+        {/*
+          Ягона роҳи баромадан аз ҳолати «пароламро гум кардам». То Phase 16
+          он умуман вуҷуд надошт: муштарии парол-гумкарда бунбаст мегирифт,
+          зеро ҳатто даъвати НАВ пароли корбари мавҷударо аз нав намегузорад
+          (`services_customer.accept_invitation`).
+        */}
+        <p className="muted">
+          <Link href="/reset-password">{t("customerPortal.auth.login.forgotPassword")}</Link>
+        </p>
       </form>
     </div>
   );

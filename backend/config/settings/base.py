@@ -823,6 +823,21 @@ REST_FRAMEWORK = {
     ),
     "EXCEPTION_HANDLER": "apps.common.api.exception_handler.buildhub_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # *** ЧАРО ИН ОШКОРО ЭЪЛОН МЕШАВАД ***
+    #
+    # Ин пешфарзи ХУДИ DRF аст ва бе ин сатр ҳам ҳамин тавр кор мекунад — вале
+    # маҳз ҳамин ҷои хатарнокаш аст. Тамоми қарордоди пули маҳсулот ба он такя
+    # мекунад, ки `Decimal` ҳамчун САТР меояд: мизоҷон `typeof x === "string"`
+    # месанҷанд, ва `float` дар ин лоиҳа барои пул МАНЪ аст.
+    #
+    # Агар касе рӯзе ин пешфарзро иваз кунад (ё нусхаи DRF онро иваз кунад),
+    # ҳар маблағ ба рақами JSON табдил меёбад, санҷиши мизоҷ хомӯшона меафтад ва
+    # саҳифа «шартнома нест» менависад — на хато, балки ҶАВОБИ ДУРӮҒ. Маҳз ҳамин
+    # ҳолат дар саҳифаи объекти портал ёфт шуд.
+    #
+    # Эълони ошкор қарордодро аз пешфарзи ноаёни китобхонаи бегона ба танзимоти
+    # ХУДИ мо мекӯчонад.
+    "COERCE_DECIMAL_TO_STRING": True,
     "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
     # *** ЧАРО `NUM_PROXIES` ЛОЗИМ АСТ ***
     # Бе он DRF барои калиди throttle элементи ЧАПТАРИНи `X-Forwarded-For`-ро
@@ -836,6 +851,16 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": env("THROTTLE_LOGIN", default="10/min"),
         "otp": env("THROTTLE_OTP", default="5/min"),
+        # --- Барқарорсозии парол (Phase 16) ---
+        # 【ЧАРО ДУ SCOPE-и ҶУДО】Зинаи ЯКУМ (дархости истинод) ҳар дархости
+        # муваффақ як номаи ВОҚЕИРО ба почтаи каси дигар мефиристад — ҳадди
+        # фарох на серверро, балки қуттии почтаи бегонаро зарар мезад, бинобар
+        # ин он ҳамон тартиби `otp` (5/дақ) аст. Зинаи ДУЮМ (гузоштани пароли
+        # нав) ду баробар фарохтар аст: корбари ҳақиқӣ метавонад чанд бор
+        # пароли рад шударо иваз кунад, ва ҳимояи АСОСИИ он ҷо энтропияи
+        # токен + `max_attempts`-и худи challenge аст, на ин сатил.
+        "password_reset": env("THROTTLE_PASSWORD_RESET", default="5/min"),
+        "password_reset_confirm": env("THROTTLE_PASSWORD_RESET_CONFIRM", default="10/min"),
         "invitation": env("THROTTLE_INVITATION", default="20/min"),
         "default_write": env("THROTTLE_WRITE", default="120/min"),
         # --- CRM ва банди объект (Phase 3) ---
@@ -1100,8 +1125,68 @@ IDEMPOTENCY_TTL_SECONDS = env.int("IDEMPOTENCY_TTL_SECONDS", default=86_400)
 # dev/test, ва ``config/settings/production.py`` дар вақти оғоз онро месанҷад
 # (ҳамон намунаи ``OTP_EXPOSE_CODE``).
 PORTAL_EXPOSE_INVITE_TOKEN = env.bool("PORTAL_EXPOSE_INVITE_TOKEN", default=DEBUG)
-# Асоси линки фаъолсозӣ барои frontend (``<base>/<token>``). Холӣ = танҳо токен.
-PORTAL_ACTIVATION_URL_BASE = env("PORTAL_ACTIVATION_URL_BASE", default="")
+
+# --- Линки фаъолсозии портал (Phase 16, §W1) ---------------------------------
+# *** ЧАРО ПЕШФАРЗ АКНУН ХОЛӢ НЕСТ ***
+# Пештар пешфарз сатри холӣ буд ва ``build_activation_url`` дар ин ҳолат худи
+# токени ХОМро бармегардонд. Яъне муштарӣ дар мактуб ба ҷои линк як сатри
+# тасодуфӣ мегирифт ва ҳеҷ роҳи фаҳмидан надошт, ки бо он чӣ кор кунад — линки
+# ВАЙРОН бадтар аз хатои возеҳ аст. Акнун:
+#
+# * dev/тест — пешфарзи КОРКУНАНДА (nginx-и ҳамин repo: ``localhost:8081``,
+#   ``basePath: "/customer"`` дар ``frontend/apps/customer-portal``);
+# * production — калид ҲАТМӢ аст ва ``config/settings/production.py`` набудани
+#   онро дар вақти ОҒОЗ мебандад (ҳамон намунаи сирри ҳатмӣ), вагарна ширкат
+#   мактубҳои бо линки ``localhost`` мефиристод.
+#
+# 【ЧАРО ``?token=``, НА ``/<token>``】Саҳифаи фаъолсозӣ
+# (``frontend/apps/customer-portal/app/activate/page.tsx``) токенро аз
+# ``useSearchParams().get("token")`` мехонад ва сегменти динамикӣ (``[token]``)
+# УМУМАН надорад. Шакли кӯҳнаи ``<base>/<token>`` ҳамеша 404 медод.
+# Ин ҷо танҳо АСОС нигоҳ дошта мешавад; худи query-ро
+# ``apps/portal/services_customer.build_activation_url`` месозад.
+PORTAL_ACTIVATION_URL_BASE = env(
+    "PORTAL_ACTIVATION_URL_BASE", default="http://localhost:8081/customer/activate"
+)
+
+# --- Барқарорсозии парол (Phase 16) ------------------------------------------
+# *** ЧАРО АСОСИ ЛИНК ҲАТМАН АЗ ТАНЗИМОТ МЕОЯД ***
+# Нусхаи аввали ҷараён ҳангоми набудани ин калид линкро аз ХУДИ ДАРХОСТ
+# (`request.build_absolute_uri`) месохт ва ба `ALLOWED_HOSTS` такя мекард.
+# Ин ҳимоя ХАЁЛӢ буд: `DJANGO_ALLOWED_HOSTS`-и худи ҳамин repo барои
+# зерсоҳаҳои tenant wildcard-и `.localhost` дорад, яъне дархост бо
+# `Host: attacker-tenant.localhost` мегузашт ва қурбонӣ номаи бо токени
+# ҲАҚИҚӢ, вале бо host-и ҲАМЛАГАР мегирифт — як клик ва ҳисоб рабуда мешуд.
+# Host сарлавҳаи клиент аст ва ҳеҷ гоҳ манбаи линки сирдор шуда наметавонад.
+#
+# Ҳамон намунаи `PORTAL_ACTIVATION_URL_BASE`: dev пешфарзи КОРКУНАНДА
+# (nginx-и ҳамин repo — `localhost:8081`, `basePath: "/customer"`), production
+# бошад калидро ҲАТМӢ мекунад ва `config/settings/production.py` набудани
+# он — ва ишораи `localhost`-ро — дар вақти ОҒОЗ мебандад.
+#
+# 【ЧАРО ЯК КАЛИДИ ПУРРА, НА «АСОС + РОҲ»】Ду калид маънои он дошт, ки хатои
+# як ҷониб (`/customer` дар асос ва боз дар роҳ) линки 404 медиҳад ва ҳеҷ кас
+# инро намебинад — токен дар ҷавоби API ҳеҷ гоҳ намебарояд. Query-ро
+# (`?cid=…&token=…`) худи `apps/authentication/services.py` илова мекунад.
+PASSWORD_RESET_URL_BASE = env(
+    "PASSWORD_RESET_URL_BASE", default="http://localhost:8081/customer/reset-password"
+)
+
+# *** ЧАРО ИН СЕ РАҚАМ ДАР SETTINGS-АНД, НА ДАР КОД ***
+# Мӯҳлат, cooldown ва ҳадди кӯшиш параметрҳои СИЁСАТи амниятианд: пас аз
+# ҳодиса ops бояд онҳоро дар як дақиқа сахттар карда тавонад, на deploy-и нави
+# коди Python интизор шавад. Пешфарзи кодӣ дар
+# `apps/authentication/services.py` танҳо ҳамчун тӯри эҳтиётӣ мемонад.
+#
+# 【ЧАРО 30 ДАҚИҚА, НА 3 ШАБОНАРӮЗИ DJANGO】Истинод дар қуттии почта мемонад
+# ва ҳар соати иловагӣ тирезаи истифодаи почтаи РАБУДАШУДАро васеъ мекунад.
+# Барои кушодани нома аз телефон 30 дақиқа кофист.
+PASSWORD_RESET_TTL_SECONDS = env.int("PASSWORD_RESET_TTL_SECONDS", default=1800)
+# 【ЧАРО COOLDOWN АЗ THROTTLE ҶУДОСТ】Throttle сатили IP аст ва ботнет онро
+# давр зада метавонад; ин ҷо калид худи ГИРАНДА аст — қуттии почтаи як одам
+# ҳатто аз ҳазор IP бомбборон намешавад.
+PASSWORD_RESET_COOLDOWN_SECONDS = env.int("PASSWORD_RESET_COOLDOWN_SECONDS", default=60)
+PASSWORD_RESET_MAX_ATTEMPTS = env.int("PASSWORD_RESET_MAX_ATTEMPTS", default=5)
 
 # --- Ҳадди дархостҳои муштарӣ (Phase 9.7, §56) -------------------------------
 # *** ЧАРО ДАР ДОМЕН, НА ТАНҲО ДАР THROTTLE ***
@@ -1546,7 +1631,10 @@ SPECTACULAR_SETTINGS = {
         "UnitTypeCategoryEnum": "apps.properties.models.UnitType.Category",
         # OTP ва CRM analytics — `ChoiceField`-и матни оддӣ (label == value),
         # бинобар ин ҳамчун рӯйхати literal, на роҳи класс.
-        "OTPPurposeEnum": ["login", "phone_verification", "password_reset", "invitation"],
+        # ``password_reset`` аз ин рӯйхат бароварда шуд: сарҳади оммавии
+        # ``/auth/otp/**`` дигар онро қабул намекунад (ниг.
+        # ``apps/authentication/serializers.py::OTP_PUBLIC_PURPOSE_CHOICES``).
+        "OTPPurposeEnum": ["login", "phone_verification", "invitation"],
         "CRMAnalyticsScopeEnum": ["own", "team", "company"],
         # --- status ---------------------------------------------------------
         "UnitStatusEnum": "apps.properties.models.Unit.Status",
