@@ -55,6 +55,18 @@ export const properties: CustomerPortalNamespace = {
     "customerPortal.properties.section.handover": "Қабул",
     "customerPortal.properties.section.pending": "Ин маълумот ҳанӯз дастрас нест.",
 
+    // --- бахши шартномаи ҲАМИН квартира ---
+    //
+    // *** ЧАРО МАТНИ ҶУДО, НА `customerPortal.contracts.empty` ***
+    // Он ҷумла ГЛОБАЛӢ аст («шумо ягон шартнома надоред») ва дар саҳифаи як
+    // квартира дурӯғ мебуд: харидор метавонад барои квартираи дигар шартнома
+    // дошта бошад. Ҳар ду матн ба ҳамон савол ҷавоб медиҳанд, вале ба ду
+    // саволи ГУНОГУН — «шумо» ва «ин квартира».
+    "customerPortal.properties.contract.empty":
+      "Барои ин квартира ҳанӯз шартнома кушода нашудааст. Вақте он омода шавад, маҳз ҳамин ҷо пайдо мешавад.",
+    "customerPortal.properties.contract.error":
+      "Маълумоти шартномаи ин квартираро хонда натавонистем. Онро дар бахши «Шартномаҳои ман» кушоед ё бо менеҷери худ дар тамос шавед.",
+
     // --- ҳолати алоқа ---
     "customerPortal.properties.status.reserved": "Банд карда шудааст",
     "customerPortal.properties.status.contract_pending": "Дар интизори шартнома",
@@ -106,6 +118,11 @@ export const properties: CustomerPortalNamespace = {
     "customerPortal.properties.section.handover": "Приёмка",
     "customerPortal.properties.section.pending": "Эти данные пока недоступны.",
 
+    "customerPortal.properties.contract.empty":
+      "По этой квартире договор пока не оформлен. Как только он будет готов, он появится именно здесь.",
+    "customerPortal.properties.contract.error":
+      "Не удалось прочитать данные договора по этой квартире. Откройте его в разделе «Мои договоры» или свяжитесь со своим менеджером.",
+
     "customerPortal.properties.status.reserved": "Забронирована",
     "customerPortal.properties.status.contract_pending": "Ожидается договор",
     "customerPortal.properties.status.contracted": "Договор заключён",
@@ -154,6 +171,11 @@ export const properties: CustomerPortalNamespace = {
     "customerPortal.properties.section.progress": "Construction progress",
     "customerPortal.properties.section.handover": "Handover",
     "customerPortal.properties.section.pending": "This information is not available yet.",
+
+    "customerPortal.properties.contract.empty":
+      "No contract has been opened for this apartment yet. It will appear right here once it is ready.",
+    "customerPortal.properties.contract.error":
+      "We could not read the contract data for this apartment. Open it under «My contracts» or contact your manager.",
 
     "customerPortal.properties.status.reserved": "Reserved",
     "customerPortal.properties.status.contract_pending": "Waiting for the contract",

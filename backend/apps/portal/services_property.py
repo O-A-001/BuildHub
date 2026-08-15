@@ -34,8 +34,11 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
 
+from . import services_contract
+from .models_contract import CustomerContract
 from .models_customer import CustomerProfile
 from .models_property import CustomerProperty, PropertyLinkStatus, PropertyRole
+from .serializers_portal_billing import build_contract_row
 
 #: Slug-и audit.
 ENTITY_TYPE = "customer_property"
@@ -380,12 +383,98 @@ def _floor_plan_url(link: CustomerProperty) -> str | None:
     return get_storage().presign_download(media.file.object_key)
 
 
+#: Тартиби интихоби шартномаи объект — АЙНАН ҳамон меҳвари
+#: ``PortalContractViewSet.ordering`` (``-created_at``).
+#:
+#: 【ЧАРО ``-version`` ДИГАР ЯКУМ НЕСТ】``version`` шумораи ҳалқаи ЯК занҷир
+#: аст (``create_version``: ``version = old.version + 1``), на нишондиҳандаи
+#: навӣ. Вақте як объект ДУ НАВЪи ҳуҷҷат дорад — созишномаи банд кардан, ки
+#: як бор версиягузорӣ шудааст (``version=2``), ва шартномаи хариду фурӯши
+#: БАЪДТАР сохташуда (``version=1``) — тартиби ``-version`` занҷири
+#: ДАРОЗТАРро болотар мегузошт, на ҳуҷҷати НАВТАРро. Натиҷа: ҳамин бахш
+#: пешпардохтро ҳамчун «маблағи шартнома» менавишт, дар ҳоле ки саҳифаи
+#: ``GET /portal/contracts/`` шартномаи фурӯшро якум мегузошт ва истиноди
+#: «Тафсилот» ба ҳуҷҷати дигар мебурд — харидор дар ЯК кабинет ду рақами
+#: гуногунро медид. Меҳвари якум бояд бо он рӯйхат ЯКХЕЛА бошад, вагарна
+#: ҳар кадоме «шартномаи асосӣ»-и худро эълон мекунад.
+#:
+#: 【ЧАРО ДАР ДОХИЛИ ЗАНҶИР ҲАМ ДУРУСТ АСТ】``create_version`` сатри кӯҳнаро
+#: ба ``superseded`` мебарад ва он аз ``customer_visible_contracts`` берун
+#: меафтад — яъне аз ҳар занҷир танҳо версияи охирини НАМОЁН боқӣ мемонад ва
+#: он ҳамзамон навтарин сатри ҳамон занҷир аст.
+#:
+#: 【ЧАРО ``-contract_number`` ДУЮМ】``created_at`` дар ду сатри ЯК транзаксия
+#: метавонад якхела шавад ва он гоҳ тартиб ба ихтиёри база мемонд. Рақами
+#: ҳуҷҷат ҳисобкунаки МОНОТОНии ҳамон ширкат аст (``PREFIX-YYYY-NNNNNN``, бо
+#: сифр пур карда шуда), пас муқоисаи сатрӣ айнан тартиби сохтанро такрор
+#: мекунад — ин tie-break тасодуфӣ нест, балки ҳамон «навтарин».
+CONTRACT_ORDER: tuple[str, ...] = ("-created_at", "-contract_number")
+
+
+def customer_property_contract(link: CustomerProperty) -> dict[str, Any] | None:
+    """Шартномаи НАМОЁНи ҳамин объект — ё ``None``, агар он ҳанӯз набошад.
+
+    *** ЧАРО ALLOWLIST-И НАВ СОХТА НАМЕШАВАД ***
+
+    Саҳифаи ``/customer/contracts`` ҲАМИН маълумотро аллакай нишон медиҳад ва
+    сарҳади он аз ду функсияи мавҷуда мегузарад:
+    ``services_contract.customer_visible_contracts`` (кадом ҳолатҳо БАРОИ
+    МУШТАРӢ вуҷуд доранд) ва ``serializers_portal_billing.build_contract_row``
+    (кадом майдонҳо мебароянд). Такрори онҳо ин ҷо маънои ДУЮМ allowlist-ро
+    дошт, ки бо аввалӣ дастӣ ҳамоҳанг нигоҳ дошта мешавад — ва маҳз ҳамин
+    ҷудошавӣ рӯзе як майдони дохилиро аз як экран мебаровард. Як қарор, ду
+    сарҳад (ҳамон намунаи ``services_progress._stage_label``).
+
+    Аз ин рӯ ин ҷо ФАҚАТ интихоби сатр аст: ``internal_note``, ``supersedes``,
+    ``approvals``, ``versions``/``snapshot`` ва ``created_by``/``updated_by``
+    ба ҳеҷ ваҷҳ намебароянд, зеро ``build_contract_row`` онҳоро эълон
+    накардааст.
+
+    *** ЧАРО ``draft``/``prepared`` ИН ҶО НЕСТАНД ***
+
+    Онҳо ҳуҷҷати ДОХИЛИИ ҳанӯз мувофиқанашудаанд (ниг.
+    ``CUSTOMER_VISIBLE_CONTRACT_STATUSES``). Агар онҳо ба ин бахш меафтоданд,
+    ҳар лоиҳаи кории корманд дар кабинети харидор ба «ваъдаи ширкат» табдил
+    меёфт — дар ҳоле ки саҳифаи ``/contracts`` ҳамон сатрро намебинад.
+
+    *** ИЗОЛЯТСИЯ ***
+
+    Ду филтр ҳатмист ва ҳеҷ яке танҳо кофӣ нест: ``for_company_id``
+    изолятсияи tenant, ``customer_id`` эгадорӣ. Худи ``property_id`` кофӣ ба
+    назар мерасад (шартнома ба алоқа баста аст), вале маҳз ҳамин ду сатр
+    кафолат медиҳанд, ки маълумоти вайрони таърихӣ — шартномаи муштарии дигар
+    дар алоқаи мо — ба ҷавоб наафтад.
+    """
+    contract = (
+        services_contract.customer_visible_contracts(
+            CustomerContract.objects.for_company_id(link.company_id)
+        )
+        .filter(property_id=link.pk, customer_id=link.customer_id)
+        .order_by(*CONTRACT_ORDER)
+        .first()
+    )
+    if contract is None:
+        return None
+
+    # *** БУҶЕТИ ДАРХОСТ ***
+    # ``build_contract_row`` аз ``contract.property``, ``…unit`` ва
+    # ``…project`` номи квартира ва лоиҳаро мегирад. Бе ин сатр он се
+    # дархости иловагӣ мезад (ё се join-и такрорӣ талаб мекард), дар ҳоле ки
+    # ҲАМОН алоқа бо ``unit``/``project``-и худ аллакай дар даст аст:
+    # ``property_id=link.pk`` дар филтри боло маҳз ҳаминро кафолат медиҳад.
+    # Ин ҷойгузорӣ ҳеҷ маълумоти навро намеорад — танҳо join-ро мебандад.
+    contract.property = link
+    return build_contract_row(contract)
+
+
 def customer_property_detail(link: CustomerProperty) -> dict[str, Any]:
     """Тафсилоти §19 барои портал.
 
-    Молия ва пешрафти сохтмон дар мавҷҳои 9.3+ пур мешаванд; сохтори ҷавоб
-    ҲОЗИР муайян мешавад ва ҷои онҳо ``None``/холӣ мемонад — то клиент баъдтар
-    шакли ҷавобро иваз накунад.
+    ``contract`` маълумоти ВОҚЕӢ дорад (ниг. ``customer_property_contract``);
+    ``installment_plan``/``balance``/``construction_progress``/``handover``
+    ҷойҳои ҳифзшуда мемонанд, зеро портал онҳоро аз endpoint-ҳои ҶУДОГОНА
+    мегирад (``/portal/balance/``, ``/portal/progress/``, ``/portal/handover/``)
+    ва такрори онҳо дар ин ҷавоб дуюмин манбаи ҳақиқат месохт.
     """
     unit = link.unit
     building = getattr(unit, "building", None)
@@ -425,8 +514,8 @@ def customer_property_detail(link: CustomerProperty) -> dict[str, Any]:
             "status": unit.status,
         },
         "floor_plan_url": _floor_plan_url(link),
-        # --- ҷойҳои ҳифзшуда барои мавҷҳои оянда (9.3+) ---
-        "contract": None,
+        "contract": customer_property_contract(link),
+        # --- ҷойҳои ҳифзшуда: endpoint-и ҶУДОГОНА доранд (ниг. docstring) ---
         "installment_plan": None,
         "balance": None,
         "construction_progress": None,

@@ -14,6 +14,7 @@ import PropertyDetailPage from "../../(portal)/properties/[propertyId]/page";
 import { resetNavigation, setTestParams } from "./_harness/nextNavigation";
 import { apiError, installFetch } from "./_harness/portalFetch";
 import {
+  FAKE_CONTRACT_ID,
   FAKE_PROPERTY_ID,
   fakeBalance,
   fakeHandoverListItem,
@@ -26,6 +27,27 @@ import {
 } from "./_harness/render";
 
 const t = (key: string): string => translate("tg", key);
+
+/**
+ * Бахши `contract`-и ҷавоб — АЙНАН `PortalContractListSerializer`
+ * (ҳамон serializer, ки `/portal/contracts/` мебарорад). Fixture майдонҳои
+ * ҲАМОН serializer-ро дорад, на камтар ва на зиёдтар: дарси Phase 4.5 —
+ * fixture-и хаёлӣ ҳарду тарафро сабз мекунад ва браузерро сафед.
+ */
+const CONTRACT_BLOCK = {
+  id: FAKE_CONTRACT_ID,
+  contract_number: "CSC-2026-000012",
+  external_number: "",
+  contract_type: "sale_contract",
+  status: "awaiting_signature",
+  currency: "TJS",
+  contract_value: "540000.00",
+  signed_date: null,
+  effective_date: "2026-09-01",
+  version: 2,
+  unit_number: "12",
+  project_name: "Сафед Дара",
+};
 
 const SESSION = {
   "/portal/auth/refresh/": { status: 200, body: { access: "access-token" } },
@@ -95,7 +117,43 @@ describe("property detail page", () => {
     expect(text).not.toContain("customerPortal.");
   });
 
-  it("marks only the contract block as not available yet", async () => {
+  it("fills the contract block with the real contract, not a placeholder", async () => {
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: {
+        status: 200,
+        body: fakePropertyDetail({ contract: CONTRACT_BLOCK }),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: t("customerPortal.properties.section.contract"),
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText("CSC-2026-000012")).toBeInTheDocument();
+    // Маблағ АЙНАН ҳамон сатре, ки сервер дод — ҳеҷ ҳисоби маҳаллӣ.
+    expect(screen.getByText(moneyText("tg", "540000.00", "TJS"))).toBeInTheDocument();
+    // Ҳолат ва навъ ҳамчун ҶУМЛА, на ҳамчун коди backend.
+    expect(
+      screen.getByText(t("customerPortal.contracts.status.awaiting_signature"))
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(t("customerPortal.contracts.type.sale_contract"))
+    ).toBeInTheDocument();
+    const text = document.body.textContent ?? "";
+    expect(text).not.toContain("awaiting_signature");
+    expect(text).not.toContain("sale_contract");
+    // Истиноди худи шартнома — ҳамон сатре, ки `/contracts` мекушояд.
+    expect(
+      screen.getByRole("link", { name: t("customerPortal.contracts.open") })
+    ).toHaveAttribute("href", `/contracts/${FAKE_CONTRACT_ID}`);
+  });
+
+  it("says no contract is open yet instead of «not available»", async () => {
+    // Объекти танҳо БАНД: `contract` воқеан `null` аст. Ин ҳолати домен аст,
+    // на нуқсони система — ва матн бояд маҳз ҳаминро бигӯяд.
     installFetch({ ...SESSION, [DETAIL_PATH]: { status: 200, body: fakePropertyDetail() } });
     renderPortal(<PropertyDetailPage />);
 
@@ -104,11 +162,33 @@ describe("property detail page", () => {
         name: t("customerPortal.properties.section.contract"),
       })
     ).toBeInTheDocument();
-    // «Молия» (9.4/9.5), «Рафти сохтмон» (9.6) ва «Қабул» (9.8) дигар дар ин
-    // рӯйхат НЕСТАНД — ҳар се маълумоти ВОҚЕӢ доранд.
+    // Матни ҲАМИН квартира, на ҷумлаи ГЛОБАЛии саҳифаи `/contracts` — сабабро
+    // ниг. `(portal)/properties/[propertyId]/__tests__/contractBlock.test.tsx`.
+    expect(screen.getByText(t("customerPortal.properties.contract.empty"))).toBeInTheDocument();
+    // Роҳи «шартномаҳои ман» ҳатто дар ҳолати холӣ мемонад.
     expect(
-      screen.getAllByText(t("customerPortal.properties.section.pending"))
-    ).toHaveLength(1);
+      screen.getByRole("link", { name: t("customerPortal.contracts.title") })
+    ).toHaveAttribute("href", "/contracts");
+  });
+
+  it("leaves no «not available yet» placeholder anywhere on the page", async () => {
+    // Дар Phase 16 охирин placeholder бартараф шуд: ҳар панҷ бахши саҳифа
+    // (квартира, шартнома, молия, сохтмон, қабул) манбаи ВОҚЕӢ дорад.
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: {
+        status: 200,
+        body: fakePropertyDetail({ contract: CONTRACT_BLOCK }),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    await screen.findByRole("heading", {
+      name: t("customerPortal.properties.section.contract"),
+    });
+    expect(
+      screen.queryByText(t("customerPortal.properties.section.pending"))
+    ).not.toBeInTheDocument();
   });
 
   it("fills the handover block with the real process, not a placeholder", async () => {
