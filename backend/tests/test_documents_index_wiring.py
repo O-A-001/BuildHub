@@ -293,6 +293,42 @@ class World:
         )
 
     @property
+    def equipment_downtime(self) -> Any:
+        from apps.equipment.models_equipment import EquipmentDowntime
+
+        return self._once(
+            "equipment_downtime",
+            lambda: EquipmentDowntime.objects.create(
+                company=self.company,
+                equipment=self.equipment,
+                started_at=timezone.now(),
+                reason="Насос аз кор монд",
+            ),
+        )
+
+    @property
+    def warehouse(self) -> Any:
+        from apps.warehouse.models_stock import Warehouse
+
+        return self._once(
+            "warehouse",
+            lambda: Warehouse.objects.create(
+                company=self.company, code=_tag("WH"), name="Анбори марказӣ"
+            ),
+        )
+
+    @property
+    def goods_receipt(self) -> Any:
+        from apps.warehouse.models_receiving import GoodsReceipt
+
+        return self._once(
+            "goods_receipt",
+            lambda: GoodsReceipt.objects.create(
+                company=self.company, number=_tag("GRN"), warehouse=self.warehouse
+            ),
+        )
+
+    @property
     def worker(self) -> Any:
         from apps.workforce.models_worker import WorkerProfile
 
@@ -628,6 +664,28 @@ def _equipment_document(w: World) -> Any:
     )
 
 
+def _equipment_downtime_attachment(w: World) -> Any:
+    from apps.equipment.models_equipment import EquipmentDowntimeAttachment
+
+    return EquipmentDowntimeAttachment.objects.create(
+        company=w.company,
+        downtime=w.equipment_downtime,
+        file=w.file("breakdown.jpg"),
+        caption="Акси шикасти насос",
+    )
+
+
+def _goods_receipt_attachment(w: World) -> Any:
+    from apps.warehouse.models_receiving import GoodsReceiptAttachment
+
+    return GoodsReceiptAttachment.objects.create(
+        company=w.company,
+        receipt=w.goods_receipt,
+        file=w.file("grn.jpg"),
+        caption="Акси қабули мол",
+    )
+
+
 def _worker_document(w: World) -> Any:
     from apps.workforce.models_safety import WorkerDocument, WorkerDocumentType
 
@@ -694,6 +752,8 @@ KIND_BUILDERS: dict[str, Callable[[World], Any]] = {
     "invoice_attachment": _invoice_attachment,
     "project_contract": _project_contract,
     "equipment_document": _equipment_document,
+    "equipment_downtime_attachment": _equipment_downtime_attachment,
+    "goods_receipt_attachment": _goods_receipt_attachment,
     "worker_document": _worker_document,
     "worker_certification": _worker_certification,
     "crm_attachment": _crm_attachment,

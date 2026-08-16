@@ -1,7 +1,15 @@
 # BuildHub backend — base runtime dependencies (pinned for reproducible builds)
-Django==5.1.15
+# Phase 18 — навсозии амниятӣ. `pip-audit` дар 5.1.15 ШАШ CVE нишон дод.
+#
+# 5.2.16, на 5.2.17: ин версияи охирини СИНҶИДАШУДАи ин шоха дар аудит аст.
+# Django 5.2 релизи LTS аст, яъне ислоҳи амниятӣ дарозмуддат мегирад.
+Django==5.2.16
 psycopg[binary]==3.2.3
-djangorestframework==3.15.2
+# 3.16, на 3.15.2: DRF 3.15.2 дар `compat.py` танҳо то `django.VERSION >= (5,1)`
+# гардиш дорад ва Django 5.2-ро УМУМАН эълон намекунад. Тамоми API рӯи ин
+# пакет аст (33 router) — кор кардан дар таркиби санҷиданашуда хатари
+# бемаънист. 3.16 аввалин версияест, ки 5.2-ро расман дастгирӣ мекунад.
+djangorestframework==3.16.1
 djangorestframework-simplejwt==5.5.1
 drf-spectacular==0.28.0
 django-filter==24.3
