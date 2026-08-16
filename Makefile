@@ -5,10 +5,10 @@ PIP=$(BACKEND)/.venv/bin/pip
 
 .PHONY: help venv install migrate seed superuser test lint format typecheck openapi \
         up down logs build compose-config runserver worker beat \
-        backup backup-verify
+        backup backup-verify audit
 
 help:
-	@echo "Targets: install migrate seed superuser test lint format typecheck openapi up down logs build compose-config backup backup-verify"
+	@echo "Targets: install migrate seed superuser test lint format typecheck openapi up down logs build compose-config backup backup-verify audit"
 
 venv:
 	cd $(BACKEND) && python -m venv .venv
@@ -76,3 +76,10 @@ backup:
 
 backup-verify:
 	infrastructure/backup/verify-restore.sh
+
+# --- Аудити амният (Phase 18.7) ---------------------------------------------
+# `audit` вобастагиҳои Python ва Node-ро бо сканерҳои расмӣ месанҷад
+# (pip-audit дар контейнер + `npm audit --omit=dev`). CI/GitHub Actions СОХТА
+# НАМЕШАВАД — онро дастӣ пеш аз ҳар релиз давонед. Скрипт rebuild намекунад.
+audit:
+	scripts/security-audit.sh
