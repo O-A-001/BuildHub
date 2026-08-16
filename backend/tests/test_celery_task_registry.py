@@ -123,7 +123,43 @@ EXPECTED_TASKS = [
     # меравад ва worker онро бо `KeyError` рад мекунад.
     "apps.notifications.tasks.release_deferred_delivery",
     "apps.notifications.tasks.flush_deferred_deliveries",
+    # phase 17 — доменҳои фармоишӣ ва ду ваъдаи иҷронашудаи КӮҲНА.
+    #
+    # Ҳар се аз ҷадвали beat даъват мешаванд. Ду тои охирин РӮЗИ ИЛОВАШАВӢ ба ин
+    # рӯйхат аллакай солҳо вуҷуд доштанд — дуруст навишта, дар барели `tasks.py`
+    # эълоншуда ва бо тести воҳиди худ — вале дар ҲЕҶ ҷадвал набуданд, яъне ҳеҷ
+    # гоҳ иҷро намешуданд. Ниг. шарҳи `_tasks_that_run_on_demand` дар поён.
+    "apps.public_site.tasks.recheck_pending_domains",
+    "apps.public_site.tasks.run_content_schedule",
+    "apps.audit.retention.cleanup_audit_events",
 ]
+
+#: Task-ҳое, ки ҚАСДАН дар ҳеҷ ҷадвали beat нестанд — онҳо аз код бо ``.delay()``
+#: даъват мешаванд.
+#:
+#: 【ЧАРО ИН РӮЙХАТ ЛОЗИМ АСТ】``test_every_declared_task_is_reachable`` талаб
+#: мекунад, ки ҳар task ё дар beat бошад, ё маҳз ин ҷо ном бурда шавад. Ҳамин
+#: маҷбурияти ошкор ягона чизест, ки task-и фаромӯшшударо намоён мекунад.
+_TASKS_THAT_RUN_ON_DEMAND = frozenset(
+    {
+        # Аз API/сервис бо `.delay()` партофта мешаванд. Ҷои даъват дар қавс —
+        # он далели ин рӯйхат аст; бе он «бо дархост» даъвои санҷиданашаванда
+        # мебуд ва ҳамин рӯйхат ба ҷои пинҳонгоҳи task-и мурда табдил меёфт.
+        "apps.crm.tasks_imports.process_crm_import",
+        "apps.crm.tasks_exports.run_export_job",
+        "apps.files.tasks.delete_orphaned_object",
+        "apps.notifications.tasks.send_notification",
+        "apps.notifications.tasks.release_deferred_delivery",
+        # `integrations/services_webhook.py:439` — ҳангоми ҳар рӯйдоди домен.
+        "apps.integrations.tasks_webhook.deliver_webhook",
+        # `memberships/services.py:239` — ҳангоми сохтани даъватнома.
+        "apps.notifications.tasks.send_invitation_email",
+        # `properties/views.py:1471` — оғози кори воридоти квартираҳо.
+        "apps.properties.tasks.import_units_from_job",
+        # Ping-и саломатӣ — на beat, на `.delay()`; аз `/platform/…/health/`.
+        "apps.common.tasks.health_check_task",
+    }
+)
 
 
 @pytest.fixture(scope="module")
@@ -266,6 +302,54 @@ def test_beat_routes_webhook_tasks_to_their_queue():
     }
     assert routed.get("apps.integrations.tasks_webhook.sweep_webhook_retries") == "webhooks"
     assert routed.get("apps.integrations.tasks_webhook.purge_webhook_deliveries") == "maintenance"
+
+
+def test_every_declared_task_is_reachable(discovered_registry):
+    """Ҳар task бояд ё дар ҷадвал бошад, ё ОШКОРО «бо дархост» эълон шавад.
+
+    *** НУҚСИ ВОҚЕӢ, КИ ИН ТЕСТРО ТАВЛИД КАРД ***
+
+    Се task-и мукаммал навишташуда солҳо ҲЕҶ ГОҲ иҷро намешуданд:
+
+    * ``run_content_schedule`` — ``publish_at``/``unpublish_at`` дар модел,
+      serializer, api-client ва саҳифаи CMS ПУРРА дастрас буданд. Маркетолог
+      «пагоҳ соати 09:00 нашр кун» мегузошт ва саҳифа ҳеҷ гоҳ нашр намешуд.
+    * ``cleanup_audit_events`` — тамоми сиёсати нигоҳдорӣ бо batch, dry-run ва
+      амалҳои ҳимояшуда навишта шуда буд.
+    * ``recheck_pending_domains`` — (нав, Phase 17).
+
+    【ЧАРО ҲАМСОЯИ ИН ФАЙЛ ОНҲОРО НАГИРИФТ】``test_every_task_is_registered``
+    самти ЯКУМро мебандад: «номи дар ``EXPECTED_TASKS`` буда бояд дар registry
+    бошад». Вале он рӯйхат ДАСТӢ аст — task-е, ки касе ба он илова накард,
+    комилан берун мемонад. ``test_every_beat_entry_points_to_a_registered_task``
+    низ аз ҷадвал ба registry менигарад, на баръакс.
+
+    Ин тест самти СЕЮМро мебандад: аз registry ба ҷадвал. Ҳоло фаромӯш кардани
+    сабти beat имконнопазир аст — task-и нав ё ҷадвал мегирад, ё муаллиф
+    маҷбур мешавад ошкоро бинависад «он бо дархост даъват мешавад».
+    """
+    from django.conf import settings
+
+    scheduled = {entry["task"] for entry in settings.CELERY_BEAT_SCHEDULE.values()}
+    ours = {name for name in discovered_registry if name.startswith("apps.")}
+    unreachable = sorted(ours - scheduled - _TASKS_THAT_RUN_ON_DEMAND)
+    assert not unreachable, (
+        "Task-и сабтшуда, ки ҳеҷ гоҳ иҷро намешавад: "
+        f"{unreachable} — ё онро ба `CELERY_BEAT_SCHEDULE` илова кунед, ё "
+        "дар `_TASKS_THAT_RUN_ON_DEMAND` ошкоро эълон кунед, ки он бо "
+        "`.delay()` даъват мешавад."
+    )
+
+
+def test_on_demand_list_has_no_stale_names(discovered_registry):
+    """Рӯйхати «бо дархост» набояд номи мурда дошта бошад.
+
+    Бе ин санҷиш иштибоҳи имлоӣ дар ``_TASKS_THAT_RUN_ON_DEMAND`` task-и
+    ВОҚЕИРО аз санҷиши болоӣ хомӯшона озод мекард — яъне ҳимоя худаш сӯрохӣ
+    мегирифт.
+    """
+    missing = sorted(_TASKS_THAT_RUN_ON_DEMAND - set(discovered_registry))
+    assert not missing, f"Дар рӯйхати «бо дархост» номи мавҷуднабуда: {missing}"
 
 
 def test_every_beat_entry_points_to_a_registered_task(discovered_registry):

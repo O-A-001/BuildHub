@@ -779,6 +779,30 @@ class ErrorCode:
     #: ҳамон қарордоди ``webhook_event_unknown``.
     AUTOMATION_INVALID_TRIGGER = "automation_invalid_trigger"
 
+    # --- Phase 17: амалиёти платформа ва provider-и воқеии пардохт ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9…14: блоки нав
+    # ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад — ҳам дар
+    # ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``. Тестҳои contract-и мизоҷ
+    # маҳз аз ҳамин ду анкер марзи блокро мебуранд.
+    #
+    # 【ЧАРО КОДҲОИ ҶУДО, НА `service_unavailable`/`conflict`-и УМУМӢ】
+    # Ҳамаи чор ҳолат ба мизоҷ қарори ГУНОГУН медиҳанд, ва коди умумӣ он
+    # қарорро нест мекунад:
+    #   * provider дастрас нест → «баъдтар такрор кун», амал ҳанӯз имконпазир;
+    #   * provider РАД кард → такрор бефоида, корбар бояд корти дигар диҳад;
+    #   * пардохт баргардониданашаванда → тугмаро умуман нишон надеҳ;
+    #   * асъор дастгирӣ намешавад → роҳи дигари пардохтро пешниҳод кун.
+    # Бо `service_unavailable`-и умумӣ мизоҷ ҳар чорро якхела — «баъдтар кӯшиш
+    # кун» — коркард мекард, ки барои се ҳолати охирин ДУРӮҒ аст.
+    #: Provider-и пардохт ҷавоб надод ё хатои муваққатӣ дод.
+    BILLING_PROVIDER_UNAVAILABLE = "billing_provider_unavailable"
+    #: Provider амалро ОШКОРО рад кард (корт, лимит, қоидаи худи он).
+    BILLING_PROVIDER_REJECTED = "billing_provider_rejected"
+    #: Ҳолати пардохт баргардонидан (refund)-ро қабул намекунад.
+    BILLING_PAYMENT_NOT_REFUNDABLE = "billing_payment_not_refundable"
+    #: Асъори ҳисобнома аз ҷониби ин provider дастгирӣ намешавад.
+    BILLING_PROVIDER_CURRENCY_UNSUPPORTED = "billing_provider_currency_unsupported"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1297,4 +1321,20 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.TEMPLATE_RENDER_FAILED: 422,
     ErrorCode.AUTOMATION_NOT_FOUND: 404,
     ErrorCode.AUTOMATION_INVALID_TRIGGER: 422,
+    # --- Phase 17: амалиёти платформа ва provider-и воқеии пардохт ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 503 — ягона ҳолати «баъдтар такрор кун». Provider хомӯш аст ё timeout
+    #     дод; худи дархост дуруст буд ва такрор маъно дорад.
+    #   * 409 — provider ОШКОРО рад кард. Такрори ҳамон дархост боз ҳамон
+    #     ҷавобро медиҳад, пас 503 дурӯғ мебуд: корбар бояд чизе иваз кунад.
+    #   * 422 — сохти дархост дуруст, вале ҲОЛАТ ё МАЗМУН амалро намегузорад:
+    #     пардохти аллакай баргардонидашуда, асъори ношиноси provider. Ҳамон
+    #     мантиқи `billing_invoice_not_payable`.
+    #
+    # Ҳеҷ тафсилоти provider (коди хато, паём, ID-и дохилӣ) ба ҷавоб намеравад —
+    # ҳамон қоидаи `billing_providers`: сирр ва сохтори берунӣ ошкор намешавад.
+    ErrorCode.BILLING_PROVIDER_UNAVAILABLE: 503,
+    ErrorCode.BILLING_PROVIDER_REJECTED: 409,
+    ErrorCode.BILLING_PAYMENT_NOT_REFUNDABLE: 422,
+    ErrorCode.BILLING_PROVIDER_CURRENCY_UNSUPPORTED: 422,
 }
