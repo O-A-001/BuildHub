@@ -4,10 +4,11 @@ PY=$(BACKEND)/.venv/bin/python
 PIP=$(BACKEND)/.venv/bin/pip
 
 .PHONY: help venv install migrate seed superuser test lint format typecheck openapi \
-        up down logs build compose-config runserver worker beat
+        up down logs build compose-config runserver worker beat \
+        backup backup-verify
 
 help:
-	@echo "Targets: install migrate seed superuser test lint format typecheck openapi up down logs build compose-config"
+	@echo "Targets: install migrate seed superuser test lint format typecheck openapi up down logs build compose-config backup backup-verify"
 
 venv:
 	cd $(BACKEND) && python -m venv .venv
@@ -62,3 +63,16 @@ build:
 
 compose-config:
 	docker compose config >/dev/null && echo "compose config OK"
+
+# --- Нусхабардорӣ (Phase 18.6) ----------------------------------------------
+# `backup-verify` давраи ПУРРАРО иҷро мекунад: нусха мегирад, ба базаи ҶУДО
+# бармегардонад, шумораи ҳамаи ҷадвалҳоро муқоиса мекунад ва базаи санҷиширо
+# пок мекунад. Базаи корӣ ламс намешавад.
+#
+# Онро мунтазам давонед, на танҳо як бор: нусхаи санҷиданашуда нусха нест, ва
+# ягона роҳи фаҳмидани он ки дамп нокор шудааст — кӯшиши барқарорсозист.
+backup:
+	infrastructure/backup/backup.sh --label manual
+
+backup-verify:
+	infrastructure/backup/verify-restore.sh

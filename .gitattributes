@@ -1,0 +1,38 @@
+# Нормализатсияи хатти навтарин.
+#
+# *** ЧАРО ИН ФАЙЛ ЛОЗИМ АСТ ***
+#
+# Лоиҳа дар Windows таҳия мешавад ва дар Linux кор мекунад. Бе ин файл Git дар
+# клони нави Windows ба скриптҳои `.sh` хатти навтарини CRLF медиҳад — ва он
+# гоҳ `#!/usr/bin/env bash` ба `bash\r` табдил меёбад, ки ядро онро ёфта
+# наметавонад. Хато нофаҳмо аст: `bad interpreter: No such file or directory`,
+# дар ҳоле ки худи файл дар ҷояш аст.
+#
+# Ин маҳз он ҷоест, ки скриптҳои нусхабардорӣ ва барқарорсозӣ зиндагӣ мекунанд.
+# Скрипти барқарорсозие, ки маҳз дар рӯзи бадбахтӣ оғоз намешавад, аз набудани
+# он бадтар аст — зеро то он лаҳза ҳама фикр мекарданд, ки он ҳаст.
+* text=auto
+
+*.sh text eol=lf
+*.bash text eol=lf
+
+# Entrypoint-и Docker низ дар контейнери Linux иҷро мешавад.
+docker-entrypoint.sh text eol=lf
+*.Dockerfile text eol=lf
+Dockerfile text eol=lf
+
+# Скриптҳои PowerShell баръакс — онҳо танҳо дар Windows иҷро мешаванд.
+*.ps1 text eol=crlf
+
+# Файлҳои бинарӣ ҳеҷ гоҳ нормализатсия нашаванд.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.dump binary
+*.gz binary
+*.zip binary
