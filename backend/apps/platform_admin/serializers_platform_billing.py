@@ -22,13 +22,24 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from rest_framework import serializers
+
+from apps.subscriptions.models_billing import PaymentStatus
 
 __all__ = [
     "PlatformBillingSummarySerializer",
+    "PlatformCancelSubscriptionSerializer",
+    "PlatformChangePlanSerializer",
+    "PlatformInvoiceCreateSerializer",
+    "PlatformInvoiceLineSerializer",
     "PlatformInvoiceRowSerializer",
+    "PlatformPaymentCreateSerializer",
     "PlatformPaymentRowSerializer",
+    "PlatformReactivateSubscriptionSerializer",
     "PlatformSubscriptionRowSerializer",
+    "PlatformVoidInvoiceSerializer",
 ]
 
 
@@ -54,6 +65,9 @@ class PlatformSubscriptionRowSerializer(serializers.Serializer):
     cancel_at_period_end = serializers.BooleanField(read_only=True)
     grace_until = serializers.DateTimeField(read_only=True, allow_null=True)
     mrr = _money_field()
+    #: Версияи сатр — мизоҷ онро ба ``change-plan/`` ҳамчун
+    #: ``expected_version`` бармегардонад (optimistic locking).
+    row_version = serializers.IntegerField(read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
 
 
@@ -136,3 +150,125 @@ class PlatformBillingSummarySerializer(serializers.Serializer):
     period_start = serializers.DateTimeField(read_only=True)
     period_end = serializers.DateTimeField(read_only=True)
     generated_at = serializers.DateTimeField(read_only=True)
+
+
+# =============================================================================
+# Serializer-ҳои ВОРИД — мутатсияи биллинги платформа (Phase 17.2)
+# =============================================================================
+#
+# *** ЧАРО ҲАМАИ ПУЛ ``DecimalField``, НА ``FloatField`` ***
+#
+# ``FloatField`` дар DRF қимати воридотиро ба ``float`` табдил медиҳад ва
+# ҳамон лаҳза 0.1 + 0.2 = 0.30000000000000004 мешавад. ``services_billing``
+# ҳама ҷо ``Decimal`` интизор аст ва ``to_money`` онро гирд мекунад — вале
+# он гоҳ хато аллакай ба маблағ ворид шудааст.
+
+
+class PlatformInvoiceLineSerializer(serializers.Serializer):
+    """Як сатри ҳисобномаи дастӣ.
+
+    ``amount`` ихтиёрист: агар дода нашавад, ``create_invoice`` онро аз
+    ``quantity × unit_price`` ҳисоб мекунад. Он ҷое лозим мешавад, ки
+    тахфифи САТРӢ ҳаст ва ҷамъ ба зарб рост намеояд.
+    """
+
+    description = serializers.CharField(max_length=255)
+    # ``Decimal``, на ``"1"``: пешфарзи сатрӣ ба ҳамон роҳи ``float``
+    # мерафт, ки боло манъ шуд, ва mypy онро дуруст рад мекунад.
+    quantity = serializers.DecimalField(max_digits=16, decimal_places=2, default=Decimal("1"))
+    unit_price = serializers.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0"))
+    amount = serializers.DecimalField(
+        max_digits=16, decimal_places=2, required=False, allow_null=True
+    )
+    sort_order = serializers.IntegerField(required=False)
+
+
+class PlatformInvoiceCreateSerializer(serializers.Serializer):
+    """``POST /platform/invoices/`` — ҳисобномаи ДАСТӢ.
+
+    ``company_id`` ҳатмист ва дар бадан меистад, на дар роҳ: як оператор дар
+    як саҳифа барои чанд муштарӣ ҳуҷҷат месозад ва роҳи алоҳида барои ҳар
+    ширкат саҳифаро ба се дархост тақсим мекард.
+    """
+
+    company_id = serializers.UUIDField()
+    lines = PlatformInvoiceLineSerializer(many=True, allow_empty=False)
+    period_start = serializers.DateTimeField()
+    period_end = serializers.DateTimeField()
+    plan_code = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+    discount = serializers.DecimalField(
+        max_digits=16, decimal_places=2, required=False, default=Decimal("0")
+    )
+    tax = serializers.DecimalField(
+        max_digits=16, decimal_places=2, required=False, default=Decimal("0")
+    )
+    currency = serializers.CharField(max_length=3, required=False, default="TJS")
+    due_date = serializers.DateField(required=False, allow_null=True)
+    #: Пешфарз ``True``: оператор одатан ҳуҷҷатро фавран мебарорад.
+    #: ``False`` ``draft`` мемонад ва баъд ``…/issue/`` онро мебарорад.
+    issue = serializers.BooleanField(required=False, default=True)
+
+
+class PlatformPaymentCreateSerializer(serializers.Serializer):
+    """``POST /platform/payments/`` — сабти боҷи бонкии ВОҚЕӢ.
+
+    ``external_id`` (рақами амалиёти бонкӣ) ихтиёрист, вале ТАВСИЯ мешавад:
+    ҷуфти ``(provider, external_id)`` дар база ЯГОНА аст ва маҳз он такрори
+    ҳамон варақаро дар сатҳи база мебандад.
+    """
+
+    company_id = serializers.UUIDField()
+    amount = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0.01"))
+    currency = serializers.CharField(max_length=3, required=False, default="TJS")
+    invoice_id = serializers.UUIDField(required=False, allow_null=True)
+    external_id = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+    reference = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    #: ``failed`` низ иҷозат аст: боҷи баргардонидашуда ҳолати воқеист ва
+    #: сабти он огоҳиномаи ``payment_failed``-и муштариро ба кор меандозад.
+    status = serializers.ChoiceField(
+        choices=[PaymentStatus.SUCCEEDED, PaymentStatus.PENDING, PaymentStatus.FAILED],
+        required=False,
+        default=PaymentStatus.SUCCEEDED,
+    )
+    failure_reason = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+
+
+class PlatformVoidInvoiceSerializer(serializers.Serializer):
+    """Сабаб ҲАТМИСТ — ``void_invoice`` бе он кор намекунад.
+
+    ``allow_blank=False`` (пешфарз) қасдан: сатри холӣ бояд 400-и валидатсия
+    диҳад, на 422-и қоидаи домен, то мизоҷ майдони дақиқро нишон диҳад.
+    """
+
+    reason = serializers.CharField(max_length=255)
+
+
+class PlatformChangePlanSerializer(serializers.Serializer):
+    """Иваз кардани план. ``expected_version`` ҳатмист ва пешфарз НАДОРАД.
+
+    Пешфарзи «версияи охирин» optimistic locking-ро хомӯш мекард: ду
+    оператор ҳамзамон ду планро таъин мекарданд ва дуюмӣ якумиро хомӯшона
+    мепӯшонд. Версия аз ``row_version``-и ҳамон сатри рӯйхат меояд.
+    """
+
+    plan_code = serializers.CharField(max_length=64)
+    expected_version = serializers.IntegerField()
+    #: Танҳо downgrade-и аз ҳад зиёдро мекушояд — қарори ОШКОРи оператор
+    #: пас аз дидани ``over_limits`` дар ҷавоби 409.
+    force = serializers.BooleanField(required=False, default=False)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class PlatformCancelSubscriptionSerializer(serializers.Serializer):
+    """``at_period_end`` пешфарз ``True`` — хомӯшкунии фаврӣ қарори ошкор аст."""
+
+    at_period_end = serializers.BooleanField(required=False, default=True)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class PlatformReactivateSubscriptionSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")

@@ -63,6 +63,10 @@ class PlatformCompanyRowSerializer(serializers.Serializer):
     trial_ends_at = serializers.DateTimeField(allow_null=True)
     user_count = serializers.IntegerField()
     project_count = serializers.IntegerField()
+    #: Ҳаҷми анбори ҲАМИН ширкат (байт). То Phase 17.6 он танҳо дар
+    #: ``/platform/companies/{id}/`` буд ва саволи «кӣ анборро мехӯрад?»
+    #: аз рӯйхат ҷавоб надошт.
+    storage_bytes = serializers.IntegerField()
     created_at = serializers.DateTimeField()
     last_activity_at = serializers.DateTimeField(allow_null=True)
 
