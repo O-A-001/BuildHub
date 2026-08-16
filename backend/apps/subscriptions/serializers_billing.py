@@ -19,6 +19,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from .models_billing import (
@@ -29,9 +31,12 @@ from .models_billing import (
 )
 
 __all__ = [
+    "BillingCheckoutRequestSerializer",
+    "BillingCheckoutSerializer",
     "BillingInvoiceDetailSerializer",
     "BillingInvoiceLineSerializer",
     "BillingInvoiceSerializer",
+    "BillingPaymentDeclareSerializer",
     "BillingPaymentSerializer",
     "BillingProfileSerializer",
     "BillingProfileWriteSerializer",
@@ -165,6 +170,8 @@ class BillingPaymentSerializer(serializers.ModelSerializer):
             "received_at",
             "reference",
             "failure_reason",
+            "refunded_at",
+            "refund_reason",
             "created_at",
         ]
         read_only_fields = fields
@@ -176,6 +183,58 @@ class BillingProviderSerializer(serializers.Serializer):
     code = serializers.CharField(read_only=True)
     is_demo = serializers.BooleanField(read_only=True)
     display_name = serializers.CharField(read_only=True)
+
+
+class BillingCheckoutRequestSerializer(serializers.Serializer):
+    """Дархости кушодани пардохт (Phase 17.1).
+
+    ``return_path`` маҳз РОҲ аст, на URL: қабули URL-и мутлақ ин сарҳадро ба
+    redirect-и кушода табдил медод, зеро провайдер браузери корбарро ба он
+    мебарад (ниг. ``services_billing._safe_return_url``).
+
+    ``provider`` ихтиёрист — набудани он ба provider-и пешфарзи танзимот
+    меафтад. Коди ношинос (аз ҷумла provider-и воқеии бе калид) 422 мегирад.
+    """
+
+    provider = serializers.SlugField(max_length=20, required=False, allow_blank=True, default="")
+    return_path = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+
+
+class BillingCheckoutSerializer(serializers.Serializer):
+    """Ҷавоби checkout — қарордоди тугмаи «Пардохт»-и UI.
+
+    ``checkout_url`` ``allow_null`` аст ва ин маънои МАЪНОДОР дорад: provider-и
+    дастӣ саҳифаи пардохт НАДОРАД ва ``None`` ба UI мегӯяд «дастурро нишон
+    деҳ». URL-и сохта дар ин ҷо тугмаеро месохт, ки ба ҳеҷ ҷо намебарад.
+
+    ``is_demo`` ҲАМЕША дар ҷавоб аст — §11.9.
+    """
+
+    provider = serializers.CharField(read_only=True)
+    is_demo = serializers.BooleanField(read_only=True)
+    checkout_url = serializers.CharField(read_only=True, allow_null=True)
+    instructions = serializers.CharField(read_only=True, allow_blank=True)
+    reference = serializers.CharField(read_only=True)
+    amount = serializers.CharField(read_only=True)
+    currency = serializers.CharField(read_only=True)
+    return_url = serializers.CharField(read_only=True, allow_null=True)
+
+
+class BillingPaymentDeclareSerializer(serializers.Serializer):
+    """Эъломияи боҷи бонкӣ аз тарафи муштарӣ (Phase 17.2).
+
+    Ин ЭЪЛОМИЯ аст, на тасдиқ: сатр бо ҳолати ``pending`` менишинад ва ба
+    ``amount_paid`` дахл надорад. Сабаб дар ``services_billing`` ошкоро
+    навишта шудааст — тасдиқи худи муштарӣ хидмати ройгон мешуд.
+
+    ``reference`` ҲАТМӢ ва ``allow_blank=False``: оператор эъломияро маҳз бо
+    рақами боҷ ба дафтари бонк мебандад.
+    """
+
+    amount = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0.01"))
+    reference = serializers.CharField(max_length=255)
 
 
 # =============================================================================

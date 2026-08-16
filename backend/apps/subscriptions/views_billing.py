@@ -45,6 +45,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import PublicScopedRateThrottle, ThrottleScope
@@ -53,8 +54,11 @@ from . import services_billing
 from .billing_providers import provider_catalog
 from .models_billing import BillingInvoice, BillingPayment
 from .serializers_billing import (
+    BillingCheckoutRequestSerializer,
+    BillingCheckoutSerializer,
     BillingInvoiceDetailSerializer,
     BillingInvoiceSerializer,
+    BillingPaymentDeclareSerializer,
     BillingPaymentSerializer,
     BillingProfileSerializer,
     BillingProfileWriteSerializer,
@@ -118,12 +122,28 @@ class BillingProfileView(APIView):
 
 
 class BillingInvoiceViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
-    """``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+    """``/api/v1/billing/invoices/`` — ҲУҶҶАТ танҳо хониш.
 
     Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
     Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
-    платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
-    ҳеҷ action-и навиштан умуман вуҷуд надорад.
+    платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet``.
+
+    *** ЧАРО ДУ ACTION-И ``POST`` ИН ҚОИДАРО НАМЕШИКАНАНД (17.1/17.2) ***
+
+    ``checkout`` ва ``declare-payment`` ҲАР ДУ ба ҳисобнома ҳеҷ чиз
+    наменависанд:
+
+    * ``checkout`` умуман ҳеҷ сатри маҳаллӣ намесозад — вай саҳифаи пардохти
+      provider-ро мекушояд (ниг. ``services_billing.create_checkout``);
+    * ``declare-payment`` сатри ``BillingPayment``-и ``pending`` месозад ва
+      ``pending`` ба ``amount_paid`` ва ба ``status``-и ҳисобнома ДАХЛ
+      НАДОРАД. Инварианти «муштарӣ ҳуҷҷати моро тағйир намедиҳад» пурра
+      нигоҳ дошта мешавад — маҳз аз ин рӯ эъломия ва тасдиқ ду амали ҷудоянд.
+
+    ``issue``/``void``-и ҳисобнома ин ҷо ҚАСДАН НЕСТАНД: ``void``-и дастраси
+    муштарӣ ба ӯ имкони пок кардани қарзи ХУДРО медод, ``issue`` бошад аз
+    нигоҳи ӯ маъно надорад. Ҳарду дар ``services_billing`` тайёранд ва ба
+    панели платформа (``apps/platform_admin``) тааллуқ доранд.
     """
 
     queryset = BillingInvoice.objects.all().prefetch_related("lines")
@@ -137,6 +157,12 @@ class BillingInvoiceViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelView
         "list": VIEW_PERMISSION,
         "retrieve": VIEW_PERMISSION,
         "download": VIEW_PERMISSION,
+        # Кушодани пардохт ва эълони боҷ амали ПУЛанд — ``billing.manage``.
+        # ``billing.view`` (муҳосиби танҳо-хониш) набояд ҷараёни пардохтро
+        # оғоз кунад ва набояд эъломияи боҷ созад: ҳарду ба навбати кории
+        # оператори платформа мераванд.
+        "checkout": MANAGE_PERMISSION,
+        "declare_payment": MANAGE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
 
@@ -159,6 +185,63 @@ class BillingInvoiceViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelView
         # маҳз аз он ҷо «Чоп → PDF» мекунад.
         response["Content-Disposition"] = f'inline; filename="{invoice.number}.html"'
         return response
+
+    @extend_schema(
+        tags=[BILLING_TAG],
+        request=BillingCheckoutRequestSerializer,
+        responses=BillingCheckoutSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="checkout")
+    def checkout(self, request, pk=None):
+        """``POST /billing/invoices/{id}/checkout/`` — оғози пардохт.
+
+        ``get_object()`` изолятсияи tenant-ро медиҳад: ҳисобномаи ширкати
+        дигар 404 мегирад ва ҳеҷ гоҳ 403 — рақами ҳисобнома пайдарпайи
+        ГЛОБАЛӢ аст ва 403 мавҷудияти онро тасдиқ мекард.
+        """
+        invoice = self.get_object()
+        serializer = BillingCheckoutRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = services_billing.create_checkout(
+            invoice,
+            company=request.company,
+            provider_code=serializer.validated_data.get("provider", ""),
+            return_path=serializer.validated_data.get("return_path", ""),
+            actor=request.user,
+            request=request,
+        )
+        return Response(BillingCheckoutSerializer(result).data)
+
+    @extend_schema(
+        tags=[BILLING_TAG],
+        request=BillingPaymentDeclareSerializer,
+        responses=BillingPaymentSerializer,
+    )
+    @action(detail=True, methods=["post"], url_path="declare-payment")
+    @idempotent(scope="billing_declare_payment")
+    def declare_payment(self, request, pk=None):
+        """``POST /billing/invoices/{id}/declare-payment/`` — эъломияи боҷи бонкӣ.
+
+        Ин ЭЪЛОМИЯ аст, на тасдиқ (ниг. ``services_billing.declare_payment``).
+        Ҷавоб ҳамеша ``status="pending"`` дорад ва ҳисобнома кушода мемонад.
+
+        ``@idempotent`` ҳамон қарори ``change-plan`` аст: зеркунии дукаратаи
+        тугма набояд ду эъломияи ҳамон боҷро созад. Қабати ДУЮМИ ҳимоя дар
+        база аст — ``external_id`` детерминистӣ (ҳисобнома + рақами боҷ), яъне
+        эъломияи такрорӣ ҳатто бо калиди дигар 409 мегирад.
+        """
+        invoice = self.get_object()
+        serializer = BillingPaymentDeclareSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payment = services_billing.declare_payment(
+            request.company,
+            invoice=invoice,
+            amount=serializer.validated_data["amount"],
+            reference=serializer.validated_data["reference"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(BillingPaymentSerializer(payment).data, status=201)
 
 
 class BillingPaymentViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):

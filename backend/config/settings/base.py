@@ -633,6 +633,46 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute=f"*/{DEFERRED_FLUSH_MINUTES}"),
         "options": {"queue": "notifications"},
     },
+    # --- Phase 17: доменҳо, нигоҳдорӣ ва ду ваъдаи иҷронашудаи кӯҳна ----------
+    #
+    # 【СЕ САБТИ ПОЁН СЕ TASK-И АЛЛАКАЙ НАВИШТАШУДАРО ЗИНДА МЕКУНАНД】
+    # Ҳар се `@shared_task`-и дуруст доштанд, дар `tasks.py`-и барел эълон шуда
+    # буданд ва тестҳои воҳиди худро доштанд — вале дар ҲЕҶ ҷадвал набуданд.
+    # Яъне онҳо ҳеҷ гоҳ иҷро намешуданд ва ҳеҷ сигнали нокомӣ намедоданд:
+    # хомӯшии комил, ки танҳо аз рафтори «фича кор намекунад» маълум мешавад.
+    #
+    # 【ЧАРО ИН СИНФИ ХАТО БА ЧАШМ НАМЕРАСИД】`test_celery_task_registry.py`
+    # маҳз барои гирифтани он навишта шудааст, вале рӯйхати `EXPECTED_TASKS`-и
+    # он ДАСТӢ аст. Task-е, ки касе ба он рӯйхат илова накард, аз санҷиш
+    # комилан берун мемонад — ҳамон камбудии «рӯйхати дастӣ» дар `REQUIRED_DOMAINS`.
+    "public-site-recheck-domains": {
+        # Сабти DNS дарҳол паҳн намешавад: TTL-и зона метавонад соатҳо бошад.
+        # Бе такрорсанҷӣ корбар сабтро дуруст мегузошт, «Ноком» мегирифт ва
+        # бояд худаш дар ёд медошт, ки баъд аз як соат боз кӯшиш кунад.
+        "task": "apps.public_site.tasks.recheck_pending_domains",
+        "schedule": crontab(minute="*/15"),
+        "options": {"queue": "maintenance"},
+    },
+    "public-site-content-schedule": {
+        # ВАЪДАИ ИҶРОНАШУДАИ Phase 4. `publish_at`/`unpublish_at` дар модел,
+        # serializer, api-client ва саҳифаи CMS пурра дастрасанд — маркетолог
+        # «пагоҳ соати 09:00 нашр кун» мегузошт ва саҳифа ҲЕҶ ГОҲ нашр намешуд.
+        # Худи `tasks.py`-и он файл менависад, ки ном маҳз `tasks` аст, зеро
+        # autodiscovery танҳо инро мебинад — вале ҷадвал фаромӯш шуда буд.
+        "task": "apps.public_site.tasks.run_content_schedule",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "maintenance"},
+    },
+    "audit-cleanup-events": {
+        # Сиёсати нигоҳдории аудит навишта шуда буд (`apps/audit/retention.py`
+        # бо batch, dry-run ва амалҳои ҲИМОЯШУДА), вале ҳеҷ гоҳ иҷро намешуд.
+        # `AUDIT_RETENTION_ENABLED` пешфарз `False` аст, пас ин сабт худ ба худ
+        # чизе намебарад — он танҳо парчамро КОРӢ мекунад. Бе он парчам
+        # маънои худро надошт: рӯшан кардани он ҳам ҳеҷ таъсир намедод.
+        "task": "apps.audit.retention.cleanup_audit_events",
+        "schedule": crontab(minute="40", hour="3"),
+        "options": {"queue": "maintenance"},
+    },
 }
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
@@ -655,6 +695,55 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@buildhub.local"
 # 400 мегирад. Барои муҳити воқеӣ он аз env гузошта мешавад ва ҳеҷ гоҳ ба лог
 # ё ба ҷавоби API намеравад.
 BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
+
+# --- Provider-и ВОҚЕИИ пардохт (Phase 17.1) ---------------------------------
+# *** ЧАРО ХОЛӢ БУДАНИ КАЛИД PROVIDER-РО АЗ РЕЕСТР ТАМОМАН МЕБАРОРАД ***
+# Ин аз «demo mode»-и хомӯш ФАРҚ дорад. Provider-и воқеии бе калид, ки дар
+# каталог мемонад, ду роҳи бад дошт: ё ҳар даъвати ӯ ба хатои норавшани шабака
+# меафтод, ё касе барои «қулайии тест» ба ӯ шохаи қалбакии «пардохт шуд»
+# менавишт — маҳз ҳамон чизе, ки ``apps/subscriptions/billing_providers.py``
+# манъ мекунад. Набудани пурра дар реестр ягона ҷавоби ростқавлона медиҳад:
+# ``billing_payment_provider_unknown`` (422).
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+# Сирри имзои webhook-и Stripe (``whsec_…``). Холӣ = fail-CLOSED, ҳамон қоидаи
+# ``BILLING_WEBHOOK_SECRET``: бе он ``verify_signature`` ҳамеша ``False``
+# медиҳад ва ҳеҷ «пардохт шуд»-и тасдиқнашуда қабул намешавад.
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+# Асоси API. Аз муҳит гирифта мешавад, то тестҳои интегратсионӣ ба сервери
+# сохта (mock) ишора кунанд ва ҳеҷ гоҳ ба Stripe-и ВОҚЕӢ нараванд.
+STRIPE_API_BASE = env("STRIPE_API_BASE", default="https://api.stripe.com/v1")
+# Версияи API-и Stripe МУСТАҲКАМ гузошта мешавад: бе он Stripe версияи
+# ҳисобро мегирад ва навсозии он метавонад сохти ҳодисаро бе ҳеҷ тағйири коди
+# мо иваз кунад — яъне webhook-и биллинг рӯзе бе deploy вайрон мешуд.
+STRIPE_API_VERSION = env("STRIPE_API_VERSION", default="2024-06-20")
+# *** ЧАРО TIMEOUT МУҲИМ АСТ ***
+# Даъвати provider дар ДОХИЛИ транзаксия меравад (ниг. docstring-и
+# ``services_subscription``) ва то анҷоми он қулфи сатри обуна нигоҳ дошта
+# мешавад. Бе timeout-и кӯтоҳ як Stripe-и сустҷавоб пайвастҳои базаро банд
+# мекард.
+STRIPE_TIMEOUT_SECONDS = env.float("STRIPE_TIMEOUT_SECONDS", default=15.0)
+# Тирезаи қабули имзои webhook (сония) — ҳимоя аз replay. Ҳамон 300-и
+# ``apps/integrations/signing.DEFAULT_TOLERANCE_SECONDS``.
+STRIPE_WEBHOOK_TOLERANCE_SECONDS = env.int("STRIPE_WEBHOOK_TOLERANCE_SECONDS", default=300)
+# Валютаҳое, ки Stripe воқеан қабул мекунад. ``TJS`` дар ин рӯйхат НЕСТ ва
+# наметавонад бошад — Stripe онро намедонад. Дарвоза дар тарафи МО меистад, то
+# хато бо сабаби фаҳмо барояд, на дар ҷавоби ношиноси provider.
+STRIPE_CURRENCIES = env.list("STRIPE_CURRENCIES", default=["USD"])
+
+# Provider-и пешфарз барои ``POST /billing/invoices/{id}/checkout/``, вақте
+# мизоҷ онро ошкоро намегӯяд. Қимати ба реестри ЗИНДА нарасида ба ``manual``
+# бармегардад — ниг. ``billing_providers.default_provider_code``.
+BILLING_DEFAULT_PROVIDER = env("BILLING_DEFAULT_PROVIDER", default="manual")
+# Асоси URL-и бозгашт пас аз саҳифаи пардохти мизбонӣ.
+#
+# *** ЧАРО АСОС ҲАМЕША АЗ ИН ҶО МЕОЯД ***
+# Мизоҷ танҳо РОҲ (``/billing/invoices``) фиристода метавонад ва он ба ҳамин
+# асос часпонида мешавад. Қабули URL-и мутлақ аз body ин сарҳадро ба redirect-и
+# кушода табдил медод: провайдер браузери корбарро пас аз пардохт маҳз ба он
+# мебарад, ва саҳифаи бегона ба чашми ӯ қисми ҷараёни пардохти МО менамуд.
+BILLING_CHECKOUT_RETURN_URL_BASE = env(
+    "BILLING_CHECKOUT_RETURN_URL_BASE", default="http://localhost:3001/billing"
+)
 
 # --- Интегратсияҳо: калидҳои API ва webhook-ҳо (Phase 12) --------------------
 # *** ТАМҒАИ МУҲИТ ***
@@ -1305,6 +1394,20 @@ PUBLIC_SITE_CACHE_TTL = env.int("PUBLIC_SITE_CACHE_TTL", default=300)
 # Fallback-и dev: агар ҳеҷ қоида tenant-ро наёбад, ҳамин slug истифода
 # мешавад — ТАНҲО вақте DEBUG=True (дар resolution.py санҷида мешавад).
 PUBLIC_SITE_DEV_TENANT = env("PUBLIC_SITE_DEV_TENANT", default="")
+
+#: Ҳадафи сабти ``CNAME``, ки ба соҳиби домени фармоишӣ нишон дода мешавад
+#: (Phase 17.4).
+#:
+#: 【ЧАРО КАЛИДИ ҶУДО, НА ``PUBLIC_BASE_DOMAINS[0]``】Он рӯйхат ба саволи «кадом
+#: host-ҳо ҳамчун subdomain-и tenant ҲАЛ мешаванд» ҷавоб медиҳад. Ҳадафи CNAME
+#: саволи ТАМОМАН дигар аст: «мизоҷ домени худро ба КУҶО нишон диҳад». Дар dev
+#: онҳо тасодуфан ба ҳам мувофиқанд, вале дар production ҳаргиз: он ҷо ҳадаф
+#: одатан балансиргар ё маҳали edge аст, на домени бренд.
+#:
+#: Fallback ба ``PUBLIC_BASE_DOMAINS[0]`` қасдан нигоҳ дошта шуд, вале он дар
+#: dev ``localhost`` медиҳад — яъне дастури CNAME то гузоштани ин калид НОҚИС
+#: аст. UI ҳамин ҳолатро ошкоро мегӯяд, на ки суроғаи бемаъно нишон диҳад.
+PUBLIC_SITE_DOMAIN_TARGET = env("PUBLIC_SITE_DOMAIN_TARGET", default="")
 
 # --- CORS / CSRF ------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])

@@ -62,6 +62,34 @@ Downgrade метавонад ба ҳолате барад, ки ширкат а�
 
 Танҳо якум кофӣ набуд: ду дархост бо калидҳои ГУНОГУН ҳамон тағйирро ду бор
 иҷро мекарданд.
+
+*** ЗАНҶИРИ PROVIDER (Phase 17.1) — ЧАРО ӮРО НАВАСЛ ГУЗОШТАН МУМКИН НАБУД ***
+
+То ин фаза ``cancel``/``change_plan`` ба ``billing_providers`` УМУМАН муроҷиат
+намекарданд. Дар роҳи дастӣ ин намоён набуд (``ManualProvider`` ҳамааш ``no-op``
+аст), вале маънои он ин буд: рӯзи гузаштан ба provider-и воқеӣ ҳар роҳи
+пардохтро аз нав навиштан лозим мешуд — маҳз он коре, ки барои пешгирии он
+абстраксия сохта шуда буд. Бадтараш, то он рӯз ҳар бекоркунӣ дар тарафи МО
+кор мекард ва дар тарафи provider не: муштарӣ бекор мекард ва ҳисоби ӯ моҳи
+оянда боз ҳам хонда мешуд.
+
+Тартиб дар ҳар се амал ЯКХЕЛА аст ва он қасдан аст::
+
+    қулф → валидатсия → ДАЪВАТИ PROVIDER → навиштани маҳаллӣ
+
+Даъвати provider дар ДОХИЛИ транзаксия ва ПЕШ аз навиштан меистад. Се роҳи
+дигар ҳама бадтаранд:
+
+* «аввал маҳаллӣ, баъд provider» — нокомии provider ҳолати «дар мо бекор, дар
+  ӯ фаъол» месохт, яъне муштарӣ пул медод ва хидмат намегирифт;
+* «аввал provider, баъд транзаксия» — нокомии навиштани маҳаллӣ ҳолати
+  баръаксро месохт;
+* «баъд аз commit (``on_commit``)» — нокомии provider умуман ҲЕҶ ҶО намоён
+  намешуд.
+
+Нархи ин интихоб ошкор аст: қулфи сатр то анҷоми дархости шабака нигоҳ дошта
+мешавад. Он бо ``STRIPE_TIMEOUT_SECONDS`` маҳдуд аст ва танҳо сатри ЯК обунаро
+мебандад — ҳеҷ tenant-и дигар онро ҳис намекунад.
 """
 
 from __future__ import annotations
@@ -78,6 +106,7 @@ from apps.common import exceptions as err
 from . import notifications as saas_notify
 from . import services_email as emails
 from . import services_entitlements as entitlements
+from .billing_providers import BillingProvider, get_provider
 from .limit_registry import LIMIT_CODES
 from .models import Plan, Subscription, SubscriptionEvent
 
@@ -299,6 +328,21 @@ def _period_end(plan: Plan | None, start) -> Any:
     return start + dt.timedelta(days=days)
 
 
+def _provider_for(subscription: Subscription) -> BillingProvider:
+    """Provider-и ҲАМИН обуна (ниг. ``Subscription.provider``).
+
+    *** ЧАРО КОДИ НОШИНОС ИН ҶО ХАТО МЕДИҲАД, НА БОЗГАШТ БА ``manual`` ***
+
+    Обунаи бо ``provider="stripe"`` маънои онро дорад, ки пули он дар Stripe
+    ҷорӣ мешавад. Агар калид аз танзимот бардошта шавад, бозгашти хомӯш ба
+    ``ManualProvider`` бекоркуниро дар тарафи МО иҷро мекард ва дар тарафи
+    Stripe не — яъне муштарӣ бекор мекард ва пардохти моҳи оянда ҳамоно
+    гирифта мешуд, бе ҳеҷ аломати намоён. 422-и ошкор operator-ро маҷбур
+    мекунад, ки конфигуратсияро барқарор кунад.
+    """
+    return get_provider(str(getattr(subscription, "provider", "") or "manual"))
+
+
 # =============================================================================
 # 1. Trial ва фаъолсозӣ
 # =============================================================================
@@ -478,11 +522,16 @@ def cancel(
     ``cancel_at_period_end`` ва ``status=cancelled`` ду чизи ГУНОГУНанд ва
     омехта кардани онҳо (ниг. ``models.Subscription``) яке аз домҳои асосии
     ҳар SaaS аст.
+
+    Ҳарду роҳ ба provider ХАБАР медиҳанд ва маҳз бо ҳамон фарқият (ниг.
+    docstring-и модул, бахши занҷири provider). Даъват ПАС аз санҷиши
+    идемпотентӣ меистад: бекоркунии такрорӣ ҳеҷ дархости шабака намесозад.
     """
     now = timezone.now()
     if at_period_end:
         if subscription.cancel_at_period_end:
             return subscription
+        _provider_for(subscription).cancel_subscription(subscription, at_period_end=True)
         subscription.cancel_at_period_end = True
         subscription.cancelled_at = now
         subscription.bump_version()
@@ -499,7 +548,8 @@ def cancel(
             actor=actor,
             metadata={"at_period_end": True},
         )
-    else:
+    elif subscription.status != S.CANCELLED:
+        _provider_for(subscription).cancel_subscription(subscription, at_period_end=False)
         _transition(
             subscription,
             to_status=S.CANCELLED,
@@ -511,6 +561,14 @@ def cancel(
                 "cancel_at_period_end": True,
                 "cancelled_at": now,
                 "ends_at": now,
+                # *** ЧАРО ИСТИНОДИ PROVIDER ТОЗА МЕШАВАД ***
+                # Бекоркунии ФАВРӢ объекти обунаро дар тарафи provider нест
+                # мекунад ва он дигар барқарор намешавад (``resume`` ба обунаи
+                # нестшуда ҳатман хато медиҳад). Нигоҳ доштани идентификатори
+                # мурда маънои онро дошт, ки реактиватсияи баъдӣ ба хатои
+                # provider меафтад ва муштарӣ умуман барнамегашт. Тоза кардан
+                # ҷавоби ростро медиҳад: барои бозгашт роҳи checkout лозим аст.
+                "provider_subscription_id": "",
             },
         )
 
@@ -536,11 +594,18 @@ def reactivate(subscription: Subscription, *, actor=None, reason: str = "") -> S
     Ду ҳолати гуногун:
 
     * обуна ҲОЛО зинда аст ва танҳо ``cancel_at_period_end`` дорад → парчам
-      бардошта мешавад, ҳолат даст намехӯрад;
-    * обуна ``cancelled``/``expired``/``suspended`` аст → ``active``.
+      бардошта мешавад, ҳолат даст намехӯрад. Обунаи provider ҲАНӮЗ ЗИНДА
+      аст, бинобар ин ``resume_subscription`` даъват мешавад — бе он парчами
+      бекоркунӣ дар тарафи provider мемонд ва хидмат дар охири давра ҳамоно
+      қатъ мешуд, дар ҳоле ки дар мизи кории муштарӣ обуна фаъол менамуд;
+    * обуна ``cancelled``/``expired``/``suspended`` аст → ``active``. Ин ҷо
+      ҳеҷ даъвати provider НЕСТ ва ин қасдан: обунаи ``cancelled`` дар тарафи
+      provider аллакай нест шудааст (ниг. ``cancel``) ва барқарор намешавад.
+      Роҳи дурусти бозгашти пул — checkout-и нав.
     """
     now = timezone.now()
     if subscription.cancel_at_period_end and subscription.status in Subscription.LIVE_STATUSES:
+        _provider_for(subscription).resume_subscription(subscription)
         subscription.cancel_at_period_end = False
         subscription.cancelled_at = None
         subscription.bump_version()
@@ -657,6 +722,13 @@ def change_plan(
                 "force_allowed": True,
             }
         )
+
+    # *** ДАЪВАТИ PROVIDER — ПЕШ АЗ ҲАР НАВИШТАНИ МАҲАЛЛӢ ***
+    # Ниг. docstring-и модул. Агар provider ивази нархро рад кунад (масалан
+    # плани нав дар он ҷо нарх надорад), тамоми транзаксия бекор мешавад ва
+    # обуна дар плани КӮҲНА мемонад — ҳолати ягонае, ки дар он ҳисоби мо ва
+    # entitlement-ҳои муштарӣ ҳамоҳанг мемонанд.
+    _provider_for(locked).change_plan(locked, new_plan)
 
     now = timezone.now()
     previous_code = locked.plan_code

@@ -46,6 +46,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -55,7 +56,7 @@ from apps.common.utils.money import SUPPORTED_CURRENCIES, to_money
 
 from . import notifications as saas_notify
 from . import services_email as emails
-from .billing_providers import get_provider
+from .billing_providers import default_provider_code, get_provider
 from .models_billing import (
     BillingInvoice,
     BillingInvoiceLine,
@@ -72,7 +73,10 @@ log = logging.getLogger("buildhub.subscriptions")
 __all__ = [
     "NUMBER_WIDTH",
     "allocate_invoice_number",
+    "confirm_payment",
+    "create_checkout",
     "create_invoice",
+    "declare_payment",
     "get_profile",
     "invoice_html",
     "issue_invoice",
@@ -80,6 +84,8 @@ __all__ = [
     "process_webhook",
     "recalculate_invoice_paid",
     "record_payment",
+    "refund_payment",
+    "reject_payment",
     "require_profile",
     "upsert_profile",
     "void_invoice",
@@ -541,7 +547,7 @@ def record_payment(
 
 @transaction.atomic
 def recalculate_invoice_paid(
-    invoice: BillingInvoice, *, actor=None, request=None
+    invoice: BillingInvoice, *, refunding: bool = False, actor=None, request=None
 ) -> BillingInvoice:
     """``amount_paid``-ро аз ``Sum``-и пардохтҳои ``succeeded`` АЗ НАВ мешуморад.
 
@@ -555,6 +561,15 @@ def recalculate_invoice_paid(
 
     Тартиби баръакс (``Sum`` → қулф) ҳарду webhook-ро ба ҳамон қимати кӯҳна
     мебурд ва ҳолати ``paid`` метавонист умуман нанишинад.
+
+    *** ЧАРО ``refunding`` ПАРАМЕТРИ ОШКОР АСТ (17.2) ***
+
+    Аз ``amount_paid``-и нав НАМЕТАВОН фаҳмид, ки чаро вай кам шуд. Ду сабаби
+    комилан гуногун ба ҳамон рақам меоранд ва ду ҳолати гуногун мехоҳанд:
+    ислоҳи пардохти хато (ҳуҷҷат боз ``open`` — қарз ҳанӯз ҳаст) ва
+    баргардонидани ПУЛ (ҳуҷҷат ``refunded`` — мо дигар аз ин муштарӣ чизе
+    намепурсем). Тахмин кардани яке аз онҳо аз рӯи рақам ҳатман нисфи ҳолатҳоро
+    нодуруст мекард; даъваткунанда сабабро МЕДОНАД ва онро ошкоро мегӯяд.
     """
     from apps.audit import services as audit
 
@@ -578,7 +593,14 @@ def recalculate_invoice_paid(
         elif locked.status == InvoiceStatus.PAID:
             # Пардохт баргардонида шуд ва ҷамъ дигар кофӣ нест — ҳисобнома боз
             # кушода мешавад. Бе ин шоха ҳуҷҷат абадӣ «пардохтшуда» мемонд.
-            locked.status = InvoiceStatus.OPEN
+            #
+            # Истиснои ЯГОНА: баргардонидани ПУРРА. Он ҷо ҳисобнома ``refunded``
+            # мешавад — ҳолати ПӮШИДА. ``open`` дар ин ҳолат ба муштарӣ мегуфт,
+            # ки ӯ ҳанӯз қарздор аст, ва task-и ``process_past_due`` ӯро баъд аз
+            # мӯҳлат ба ``past_due`` ва ба хомӯшкунӣ мебурд — барои пуле, ки МО
+            # худамон баргардонидем.
+            terminal = refunding and locked.amount_paid <= Decimal("0.00")
+            locked.status = InvoiceStatus.REFUNDED if terminal else InvoiceStatus.OPEN
             locked.paid_at = None
 
     locked.save(update_fields=["amount_paid", "status", "paid_at", "updated_at"])
@@ -600,6 +622,398 @@ def recalculate_invoice_paid(
     invoice.amount_paid = locked.amount_paid
     invoice.status = locked.status
     invoice.paid_at = locked.paid_at
+    return locked
+
+
+# =============================================================================
+# 4b. Checkout — САРҲАДИ воқеии пардохт (Phase 17.1)
+# =============================================================================
+#: 【ЧАРО CHECKOUT ЯГОН САТРИ МАҲАЛЛӢ НАМЕСОЗАД】
+#: Васваса «сессияи checkout-ро дар база сабт кунем» ҳаст ва он ғалат аст:
+#: чунин сатр ҳақиқати ДУЮМ дар бораи пардохт месохт, ки ҳеҷ гоҳ бо тарафи
+#: provider ҳамоҳанг намемонад (корбар саҳифаро мебандад, сессия дар provider
+#: мӯҳлаташ мегузарад, ду сессияи кушода). Ҳақиқат ЯГОНА аст ва аз webhook-и
+#: имзошуда меояд. Checkout танҳо дар кушодани саҳифа кӯмак мекунад.
+def create_checkout(
+    invoice: BillingInvoice,
+    *,
+    company,
+    provider_code: str = "",
+    return_path: str = "",
+    actor=None,
+    request=None,
+) -> dict[str, Any]:
+    """Дастур ё истиноди пардохти ин ҳисобнома.
+
+    Ҳар се дарвоза сабаби ХУДРО дорад:
+
+    1. **изолятсияи tenant** — ҳисобномаи ширкати дигар 404 мегирад, на 403;
+    2. **ҳолати ҳисобнома** — ``draft``/``void``/``refunded`` пардохт қабул
+       намекунанд, ``paid`` коди ҶУДОИ худро мегирад, то UI «аллакай пардохт
+       шуд»-ро аз «ин ҳуҷҷат пардохт қабул намекунад» фарқ кунад;
+    3. **provider** — коди ношинос 422. Provider-и воқеӣ бе калид ин ҷо УМУМАН
+       вуҷуд надорад (ниг. ``billing_providers.available_providers``).
+
+    Ҷавоб ҳамеша ``is_demo``-ро дар бар мегирад — §11.9.
+    """
+    from apps.audit import services as audit
+
+    if invoice.company_id != company.pk:
+        raise err.BillingInvoiceNotFound(details={"invoice": str(invoice.pk)})
+    if invoice.status == InvoiceStatus.PAID:
+        raise err.BillingInvoiceAlreadyPaid(details={"invoice": invoice.number})
+    if not invoice.is_payable:
+        raise err.BillingInvoiceNotPayable(
+            details={"invoice": invoice.number, "status": invoice.status}
+        )
+
+    provider = get_provider(provider_code or default_provider_code())
+    result = provider.create_checkout(invoice, return_url=_safe_return_url(return_path))
+
+    audit.record(
+        "saas.checkout_started",
+        company=company,
+        actor=actor,
+        entity_type="billing_invoice",
+        entity_id=invoice.pk,
+        entity_label=invoice.number,
+        new_values={"provider": provider.code, "is_demo": bool(provider.is_demo)},
+        severity="notice",
+        source="billing",
+        request=request,
+    )
+    return result
+
+
+def _safe_return_url(return_path: str) -> str | None:
+    """Роҳи бозгашти мизоҷ → URL-и МУТЛАҚ дар доираи МО.
+
+    *** ЧАРО URL-и МУТЛАҚИ МИЗОҶ ҚАБУЛ НАМЕШАВАД ***
+
+    ``return_url`` ба саҳифаи мизбонии provider меравад ва пас аз пардохт
+    браузери корбар маҳз ба он гардонида мешавад. Қабули URL-и мутлақ аз body
+    ин сарҳадро ба redirect-и кушода табдил медод: сатри ``https://evil…``
+    метавонист аз ҷониби худи мо ба provider дода шавад ва он гоҳ саҳифаи
+    бегона ба чашми корбар қисми ҷараёни пардохти мо менамуд — маҳз ҳамон
+    заминаи фишинг, ки барои гирифтани эътимоднома лозим аст.
+
+    Аз ин рӯ мизоҷ танҳо РОҲ (``/billing/invoices``) фиристода метавонад ва
+    асос ҳамеша аз танзимот меояд. ``//host`` (роҳи протокол-нисбӣ) ва ``\\``
+    ошкоро рад мешаванд: ҳарду дар браузер ҳамчун соҳаи БЕГОНА хонда мешаванд.
+    """
+    base = str(getattr(settings, "BILLING_CHECKOUT_RETURN_URL_BASE", "") or "").rstrip("/")
+    cleaned = str(return_path or "").strip()
+    if not cleaned:
+        return base or None
+    if not cleaned.startswith("/") or cleaned.startswith("//") or "\\" in cleaned:
+        raise err.ValidationError(
+            "Роҳи бозгашт бояд роҳи дохилӣ бошад.",
+            details=[{"field": "return_path", "code": "must_be_internal_path"}],
+        )
+    return f"{base}{cleaned}"
+
+
+# =============================================================================
+# 4c. Пардохти ДАСТӢ: эълон → тасдиқ (Phase 17.2)
+# =============================================================================
+#: 【ЧАРО МУШТАРӢ ПАРДОХТРО ЭЪЛОН МЕКУНАД, ВАЛЕ ТАСДИҚ НАМЕКУНАД】
+#: Ин ягона ҷои фазаст, ки васвасаи ошкор ба сӯрохи мустақим мебарад. Додани
+#: ``record_payment``-и рост ба ``billing.manage`` маънои онро дошт, ки муҳосиби
+#: ХУДИ муштарӣ ҳисобномаи худро «пардохтшуда» эълон карда метавонад — яъне
+#: хидмати ройгон бо ду зеркунӣ, бе ҳеҷ пул. Маҳз ҳамон «пардохт шуд»-и сохта,
+#: ки ``billing_providers`` дар docstring-и худ манъ мекунад.
+#:
+#: Аз ин рӯ роҳи дастӣ ДУ қадам дорад:
+#:
+#: * ``declare_payment`` — муштарӣ мегӯяд «боҷро фиристодам, рақами он ин аст».
+#:   Сатр бо ҳолати ``pending`` менишинад ва ``amount_paid`` ба он ДАХЛ
+#:   НАДОРАД (``recalculate_invoice_paid`` танҳо ``succeeded``-ро мешуморад),
+#:   яъне ҳисобнома кушода мемонад ва ҳеҷ дастрасӣ пеш аз пул кушода намешавад;
+#: * ``confirm_payment`` — оператори ПЛАТФОРМА пулро дар дафтари бонк мебинад
+#:   ва онро тасдиқ мекунад. Ин сарҳад ба ``apps/platform_admin`` тааллуқ дорад
+#:   (берун аз соҳибии ин фаза) ва то он вақт фармони идоракунии
+#:   ``billing_payment`` роҳи кории оператор аст.
+def declare_payment(
+    company,
+    *,
+    invoice: BillingInvoice,
+    amount: Any,
+    reference: str,
+    actor=None,
+    request=None,
+) -> BillingPayment:
+    """Эъломияи пардохти боҷи бонкӣ аз тарафи муштарӣ (ҳолати ``pending``).
+
+    ``reference`` ҲАТМИСТ ва ин талаби амалист: оператор эъломияро маҳз бо
+    рақами боҷ ба сатри дафтари бонк мебандад. Бе он эъломия ба «касе чизе
+    фиристод» табдил меёфт ва тасдиқ ба тахмин.
+
+    Такрори эъломия дар САТҲИ БАЗА баста мешавад: ``external_id`` детерминистӣ
+    аст (ҳисобнома + рақами боҷ), бинобар ин эъломияи дуюми ҳамон боҷ
+    ``BILLING_PAYMENT_ALREADY_PROCESSED`` (409) мегирад. Ин аз санҷиши пешакӣ
+    дар Python устувортар аст — ду дархости ҳамзамон ҳарду онро мегузаронданд.
+    """
+    cleaned_reference = str(reference or "").strip()
+    if not cleaned_reference:
+        raise err.ValidationError(
+            "Рақами боҷи бонкӣ ҳатмист — бе он пардохт тасдиқ намешавад.",
+            details=[{"field": "reference", "code": "required"}],
+        )
+    value = to_money(amount)
+    if value <= Decimal("0.00"):
+        raise err.ValidationError(
+            "Маблағи пардохт бояд аз сифр зиёд бошад.",
+            details=[{"field": "amount", "code": "must_be_positive"}],
+        )
+
+    return record_payment(
+        company,
+        invoice=invoice,
+        provider=BillingPayment.Provider.MANUAL,
+        external_id=_claim_external_id(invoice, cleaned_reference),
+        amount=value,
+        currency=invoice.currency,
+        status=PaymentStatus.PENDING,
+        reference=cleaned_reference,
+        actor=actor,
+        request=request,
+    )
+
+
+def _claim_external_id(invoice: BillingInvoice, reference: str) -> str:
+    """``claim:<рақами ҳисобнома>:<рақами боҷ>`` — калиди такрори эъломия.
+
+    Префикс ``claim:`` эъломияро аз пардохти ВОҚЕИИ ҳамон provider ҷудо
+    мекунад: бе он рақами боҷ метавонист бо идентификатори пардохте, ки
+    оператор дастӣ месозад, бархӯрад.
+    """
+    return f"claim:{invoice.number}:{reference}"[:128]
+
+
+@transaction.atomic
+def confirm_payment(payment: BillingPayment, *, actor=None, request=None) -> BillingPayment:
+    """``pending`` → ``succeeded``: пул дар дафтари бонк ДИДА шуд.
+
+    Идемпотент аст: пардохти аллакай тасдиқшуда бетағйир бармегардад — фармони
+    такрории оператор ҳисобномаро ду бор пардохтшуда намекунад.
+
+    ``select_for_update`` ҳатмист: ду тасдиқи ҳамзамон (оператор ва фармон)
+    ҳарду ҳолати ``pending``-ро мехонданд ва ҳарду ``recalculate``-ро оғоз
+    мекарданд.
+    """
+    from apps.audit import services as audit
+
+    locked = _locked_payment(payment)
+    if locked.status == PaymentStatus.SUCCEEDED:
+        return locked
+    if locked.status != PaymentStatus.PENDING:
+        raise err.ValidationError(
+            "Танҳо пардохти дар интизорбуда тасдиқ мешавад.",
+            details=[{"field": "status", "code": "not_pending", "status": locked.status}],
+        )
+
+    locked.status = PaymentStatus.SUCCEEDED
+    locked.received_at = locked.received_at or timezone.now()
+    locked.save(update_fields=["status", "received_at", "updated_at"])
+
+    invoice = locked.invoice
+    if invoice is not None:
+        recalculate_invoice_paid(invoice, actor=actor, request=request)
+        _email_billing_contact(
+            locked.company,
+            template_code=emails.EmailTemplate.PAYMENT_RECEIVED,
+            context={
+                "invoice_number": invoice.number,
+                "amount": str(locked.amount),
+                "currency": locked.currency,
+            },
+        )
+    audit.record(
+        "saas.payment_confirmed",
+        company=locked.company,
+        actor=actor,
+        entity_type="billing_payment",
+        entity_id=locked.pk,
+        entity_label=locked.external_id,
+        old_values={"status": PaymentStatus.PENDING},
+        new_values={"status": locked.status, "amount": str(locked.amount)},
+        severity="notice",
+        source="billing",
+        request=request,
+    )
+    return locked
+
+
+@transaction.atomic
+def reject_payment(
+    payment: BillingPayment, *, reason: str, actor=None, request=None
+) -> BillingPayment:
+    """``pending`` → ``failed``: пул дар дафтари бонк ЁФТ НАШУД.
+
+    Сабаб ҲАТМИСТ — ҳамон қоидаи ``void_invoice``. Эъломияи рад шуда ҲАЗФ
+    намешавад: ҳазф калиди такрорро озод мекард ва ҳамон эъломияи бардурӯғ
+    метавонист беохир такрор шавад, бе ҳеҷ из.
+    """
+    from apps.audit import services as audit
+
+    cleaned = str(reason or "").strip()
+    if not cleaned:
+        raise err.ValidationError(
+            "Барои рад кардани эъломияи пардохт сабаб ҳатмист.",
+            details=[{"field": "reason", "code": "required"}],
+        )
+    locked = _locked_payment(payment)
+    if locked.status == PaymentStatus.FAILED:
+        return locked
+    if locked.status != PaymentStatus.PENDING:
+        raise err.ValidationError(
+            "Танҳо пардохти дар интизорбуда рад мешавад.",
+            details=[{"field": "status", "code": "not_pending", "status": locked.status}],
+        )
+
+    locked.status = PaymentStatus.FAILED
+    locked.failure_reason = cleaned[:255]
+    locked.save(update_fields=["status", "failure_reason", "updated_at"])
+
+    audit.record(
+        "saas.payment_rejected",
+        company=locked.company,
+        actor=actor,
+        entity_type="billing_payment",
+        entity_id=locked.pk,
+        entity_label=locked.external_id,
+        reason=cleaned[:255],
+        new_values={"status": locked.status},
+        severity="warning",
+        source="billing",
+        request=request,
+    )
+    saas_notify.notify_company(
+        company=locked.company,
+        event=saas_notify.PAYMENT_FAILED,
+        data={
+            "payment_id": str(locked.pk),
+            "invoice_id": str(locked.invoice_id or ""),
+        },
+        dedupe_key=f"{saas_notify.PAYMENT_FAILED}:{locked.pk}",
+    )
+    return locked
+
+
+# =============================================================================
+# 4d. Баргардонидани пул (Phase 17.2)
+# =============================================================================
+#: 【ЧАРО REFUND СОХТА ШУД, НА ҲОЛАТҲОИ МУРДА БАРДОШТА】
+#: ``InvoiceStatus.REFUNDED`` ва ``PaymentStatus.REFUNDED`` то ин фаза ҳеҷ
+#: нависанда надоштанд ва интихоб байни «сохтани роҳ» ва «бардоштани ҳолат»
+#: буд. Бардоштан ғалат мебуд ва сабаб як аст: баргардонидани пул дар ҳаёт
+#: ҲАСТ. Бе ҳолати ``refunded`` он ё дар ``void`` пинҳон мешуд (яъне ҳуҷҷате,
+#: ки пулаш омада ва баргашта буд, ҳамчун «хатои ҳуҷҷат» хонда мешуд ва аз
+#: ҳисоботи даромад тамоман нест мегардид), ё дар ``open`` (яъне мо аз
+#: муштарие, ки пулашро худамон гардондем, боз ҳам талаб мекардем ва
+#: ``process_past_due`` ӯро хомӯш мекард). Ҳарду натиҷа аз як майдони иловагӣ
+#: гаронтаранд.
+#:
+#: 【ЧАРО ГРАНУЛЯРИЯ — ПАРДОХТ, НА МАБЛАҒ】Баргардонидани ҚИСМАН дафтари
+#: алоҳидаи refund-ҳоро талаб мекунад (як пардохт → чанд сатри баргардонида).
+#: Тақлиди он бо кам кардани ``BillingPayment.amount`` муқоисаро бо дафтари
+#: бонк абадӣ вайрон мекард — он ҷо ду сатр (омад ва рафт) мемонад, дар мо як
+#: сатри тағйирёфта. Пардохти пурра ҳамон гранулярияест, ки ҳам provider
+#: (``POST /refunds`` бе ``amount``), ҳам боҷи бонкии баръакс медиҳанд.
+@transaction.atomic
+def refund_payment(
+    payment: BillingPayment, *, reason: str, actor=None, request=None
+) -> BillingPayment:
+    """Пардохти ``succeeded``-ро ПУРРА бармегардонад.
+
+    Тартиб (ҳар қадам сабаби худро дорад):
+
+    1. **қулф** — ду баргардонидани ҳамзамон навбат мегиранд;
+    2. **provider** — даъвати ВОҚЕИИ баргардонидан ПЕШ аз навиштани маҳаллӣ.
+       Нокомии он тамоми транзаксияро бекор мекунад ва дар база ҳеҷ изи
+       «баргардонида шуд» намемонад. Тартиби баръакс ҳуҷҷати моро ба
+       ``refunded`` мебурд, дар ҳоле ки пул дар ҳисоби мо мемонд;
+    3. **сабт** — ``status``, ``refunded_at``, ``refund_reason``. ``amount``
+       ДАСТ НАМЕХӮРАД (ниг. ``models_billing``);
+    4. **ҳисобнома** — ``recalculate_invoice_paid(refunding=True)``.
+    """
+    from apps.audit import services as audit
+
+    cleaned = str(reason or "").strip()
+    if not cleaned:
+        raise err.ValidationError(
+            "Барои баргардонидани пул сабаб ҳатмист.",
+            details=[{"field": "reason", "code": "required"}],
+        )
+    locked = _locked_payment(payment)
+    if locked.status == PaymentStatus.REFUNDED:
+        return locked
+    if locked.status != PaymentStatus.SUCCEEDED:
+        raise err.ValidationError(
+            "Танҳо пардохти муваффақ баргардонида мешавад.",
+            details=[{"field": "status", "code": "not_refundable", "status": locked.status}],
+        )
+
+    get_provider(locked.provider).refund(locked, reason=cleaned)
+
+    locked.status = PaymentStatus.REFUNDED
+    locked.refunded_at = timezone.now()
+    locked.refund_reason = cleaned[:255]
+    locked.save(update_fields=["status", "refunded_at", "refund_reason", "updated_at"])
+
+    refunded_invoice = locked.invoice
+    if refunded_invoice is not None:
+        recalculate_invoice_paid(refunded_invoice, refunding=True, actor=actor, request=request)
+
+    audit.record(
+        "saas.payment_refunded",
+        company=locked.company,
+        actor=actor,
+        entity_type="billing_payment",
+        entity_id=locked.pk,
+        entity_label=locked.external_id,
+        reason=cleaned[:255],
+        old_values={"status": PaymentStatus.SUCCEEDED},
+        new_values={
+            "status": locked.status,
+            "amount": str(locked.amount),
+            "currency": locked.currency,
+        },
+        severity="warning",
+        source="billing",
+        request=request,
+    )
+    return locked
+
+
+def _locked_payment(payment: BillingPayment) -> BillingPayment:
+    """Сатри пардохт бо ``select_for_update``.
+
+    ``order_by()``-и холӣ — ҳамон эҳтиёти ``_locked_sequence``: ``Meta.ordering``
+    зери ``FOR UPDATE`` метавонад JOIN-и нолозим орад.
+
+    *** ЧАРО ``of=("self",)`` — ҲАМОН ДОМИ ``change_plan`` ***
+
+    ``BillingPayment.invoice`` FK-и NULL-шаванда аст (пешпардохт), бинобар ин
+    ``select_related("invoice")`` ба SQL ``LEFT OUTER JOIN`` меорад. PostgreSQL
+    ``FOR UPDATE``-ро ба тарафи NULL-шавандаи outer join ИҶОЗАТ НАМЕДИҲАД ва
+    дархостро бо ``NotSupportedError`` мепартояд — яъне ҳар тасдиқ, рад ва
+    баргардонидани пардохт дар базаи ВОҚЕӢ 500 медод, дар ҳоле ки дар SQLite
+    ``FOR UPDATE`` умуман сарфи назар мешавад ва хато пинҳон мемонд.
+
+    ``of=("self",)`` танҳо сатри ХУДИ пардохтро қулф мекунад — маҳз ҳамон чизе,
+    ки ин ҷо лозим аст: ``invoice`` қулфи ХУДРО дар
+    ``recalculate_invoice_paid`` мегирад ва ``company`` навишта намешавад.
+    """
+    locked = (
+        BillingPayment.objects.select_for_update(of=("self",))
+        .order_by()
+        .select_related("invoice", "company")
+        .filter(pk=payment.pk)
+        .first()
+    )
+    if locked is None:  # pragma: no cover — сатр байни ду қадам нест шуд
+        raise err.NotFound("Пардохт ёфт нашуд.")
     return locked
 
 
@@ -687,12 +1101,29 @@ def process_webhook(
 
 
 def _apply_webhook_payment(provider_code: str, normalized: dict[str, Any]) -> dict[str, Any]:
-    """Пардохтро аз рӯи рақами ҳисобнома сабт мекунад.
+    """Ҳодисаи тасдиқшударо ба амали дурусти биллинг мебарад.
 
-    Ҳисобномаи ноёфта ХАТО намепартояд: webhook аллакай тасдиқшуда аст ва
-    партофтани 4xx provider-ро ба retry-и абадӣ мебурд. Ҳодиса бо натиҷаи
-    ``invoice_not_found`` сабт мешавад ва оператор онро дар журнал мебинад.
+    *** ЧАРО ИН ФУНКСИЯ ҲЕҶ ГОҲ ХАТО НАМЕПАРТОЯД ***
+
+    Webhook аллакай имзои дурустро гузаронд. Ҳар ``4xx``-и мо аз ин лаҳза
+    ба provider маънои «нарасид» дорад ва ӯ дархостро АБАДӢ такрор мекунад.
+    Аз ин рӯ ҳар ҳолати ғайримунтазира ҳамчун НАТИҶАИ номдор бармегардад ва
+    дар ``BillingWebhookEvent.result`` менишинад — оператор онро дар журнал
+    мебинад, provider бошад 200-и ором мегирад.
+
+    *** ЧАРО ``kind`` ВА НА ``event_type`` ***
+
+    ``event_type`` номи provider аст ва барои ҳар provider дигар (``charge.
+    refunded`` дар яке, ``payment.reversed`` дар дигаре). Шохабандии мантиқ аз
+    рӯи он маънои нусхаи мантиқи биллинг барои ҳар provider буд. ``kind``
+    қарордоди МОСТ ва провайдер онро дар ``verify_payment`` пур мекунад.
     """
+    kind = str(normalized.get("kind") or "payment")
+    if kind == "refund":
+        return _apply_webhook_refund(provider_code, normalized)
+    if kind not in ("payment", "failed"):
+        return {"status": "ignored"}
+
     number = (normalized.get("invoice_number") or "").strip()
     if not number:
         return {"status": "ignored"}
@@ -701,20 +1132,80 @@ def _apply_webhook_payment(provider_code: str, normalized: dict[str, Any]) -> di
         return {"status": "invoice_not_found"}
     if invoice.status == InvoiceStatus.PAID:
         return {"status": "already_paid"}
+
+    failed = kind == "failed"
     try:
         record_payment(
             invoice.company,
             invoice=invoice,
             provider=provider_code,
-            external_id=normalized["external_id"],
+            # ``payment_id`` (объекти provider), НА ``external_id`` (ҳодиса):
+            # баргардонидани пул баъдтар бо ҳодисаи ДИГАР меояд ва маҳз аз рӯи
+            # ин калид пардохти аслиро меёбад — ниг. ``billing_providers``.
+            external_id=normalized.get("payment_id") or normalized["external_id"],
             amount=normalized.get("amount") or invoice.amount_due,
             currency=normalized.get("currency") or invoice.currency,
-            status=PaymentStatus.SUCCEEDED,
+            status=PaymentStatus.FAILED if failed else PaymentStatus.SUCCEEDED,
             reference=normalized.get("reference", ""),
+            failure_reason=normalized.get("event_type", "") if failed else "",
         )
     except err.BillingPaymentAlreadyProcessed:
         return {"status": "duplicate_payment"}
-    return {"status": "paid"}
+    except err.BillingInvoiceNotPayable:
+        # Ҳуҷҷат ``void``/``refunded`` шуд, вале пул ҳамоно омад. Ин ҳолати
+        # ВОҚЕИИ ҳаёт аст ва он бояд намоён бошад, на ба хатои 500 табдил ёбад.
+        return {"status": "invoice_not_payable"}
+    return {"status": "failed" if failed else "paid"}
+
+
+def _apply_webhook_refund(provider_code: str, normalized: dict[str, Any]) -> dict[str, Any]:
+    """Баргардонидани пул, ки дар тарафи PROVIDER аллакай рӯй дод.
+
+    ``refund_payment`` ин ҷо ДАЪВАТ НАМЕШАВАД ва ин қасдан: он ба provider
+    даъвати ``refund``-и НАВ мефиристад ва пул ду бор бармегашт. Ҳақиқат
+    аллакай дар тарафи provider аст ва вазифаи мо танҳо инъикоси он аст.
+    """
+    from apps.audit import services as audit
+
+    reference = str(normalized.get("refund_of") or "").strip()
+    if not reference:
+        return {"status": "ignored"}
+    payment = (
+        BillingPayment.objects.select_related("invoice", "company")
+        .filter(provider=provider_code, external_id=reference)
+        .first()
+    )
+    if payment is None:
+        return {"status": "payment_not_found"}
+    if payment.status == PaymentStatus.REFUNDED:
+        return {"status": "already_refunded"}
+    if payment.status != PaymentStatus.SUCCEEDED:
+        return {"status": "not_refundable"}
+
+    with transaction.atomic():
+        locked = _locked_payment(payment)
+        if locked.status != PaymentStatus.SUCCEEDED:  # pragma: no cover — race
+            return {"status": "already_refunded"}
+        locked.status = PaymentStatus.REFUNDED
+        locked.refunded_at = timezone.now()
+        locked.refund_reason = str(normalized.get("event_type") or "provider_refund")[:255]
+        locked.save(update_fields=["status", "refunded_at", "refund_reason", "updated_at"])
+        reversed_invoice = locked.invoice
+        if reversed_invoice is not None:
+            recalculate_invoice_paid(reversed_invoice, refunding=True)
+        audit.record(
+            "saas.payment_refunded",
+            company=locked.company,
+            entity_type="billing_payment",
+            entity_id=locked.pk,
+            entity_label=locked.external_id,
+            reason=locked.refund_reason,
+            old_values={"status": PaymentStatus.SUCCEEDED},
+            new_values={"status": locked.status, "source": "webhook"},
+            severity="warning",
+            source="billing",
+        )
+    return {"status": "refunded"}
 
 
 # =============================================================================

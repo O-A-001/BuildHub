@@ -113,3 +113,40 @@ if "localhost" in _PASSWORD_RESET_BASE or "127.0.0.1" in _PASSWORD_RESET_BASE:
         "Production startup blocked: PASSWORD_RESET_URL_BASE still points at localhost."
     )
 PASSWORD_RESET_URL_BASE = _PASSWORD_RESET_BASE
+
+# --- Provider-и ВОҚЕИИ пардохт (Phase 17.1) ---------------------------------
+# Ҳамаи санҷишҳо ШАРТӢанд: бе ``STRIPE_SECRET_KEY`` provider умуман дар реестр
+# нест (ниг. ``billing_providers``) ва ҳеҷ чиз санҷиданӣ нест. Насби бо роҳи
+# дастӣ бояд озодона оғоз шавад.
+if STRIPE_SECRET_KEY:
+    # 1. Калиди ТЕСТӢ дар production — ҳолати ХОМӮШИ хатарнок: ҳар «пардохт»
+    #    муваффақ менамояд ва ҳеҷ пул намеояд. Маҳз ҳамон «пардохт шуд»-и
+    #    сохта, ки тамоми ин абстраксия барои пешгирии он навишта шудааст.
+    if STRIPE_SECRET_KEY.startswith("sk_test_"):
+        raise RuntimeError(
+            "Production startup blocked: STRIPE_SECRET_KEY is a test-mode key "
+            "(payments would look successful while no money moves)."
+        )
+    # 2. Provider-и фаъол БЕ сирри webhook маънои онро дорад, ки ҳеҷ тасдиқи
+    #    пардохт қабул намешавад (fail-closed) — яъне ҳар ҳисобнома то абад
+    #    кушода мемонад ва муштарии пардохткарда хомӯш карда мешавад.
+    if not STRIPE_WEBHOOK_SECRET:
+        raise RuntimeError(
+            "Production startup blocked: STRIPE_WEBHOOK_SECRET must be set "
+            "whenever STRIPE_SECRET_KEY is configured (payment confirmations "
+            "arrive only through the signed webhook)."
+        )
+    # 3. Асоси API бояд ``https`` бошад: ``http`` калиди зинда ва тамоми
+    #    муомилотро ба матни кушод мебурд.
+    if not STRIPE_API_BASE.startswith("https://"):
+        raise RuntimeError("Production startup blocked: STRIPE_API_BASE must use https.")
+    # 4. Асоси бозгашт ба ``localhost`` — ҳамон намунаи ``PORTAL_ACTIVATION_
+    #    URL_BASE``: муштарӣ пас аз пардохт ба саҳифаи ҳеҷ гоҳ кушоданашаванда
+    #    мерафт ва ҳеҷ кас намедонист, ки пардохт гузашт ё не.
+    if (
+        "localhost" in BILLING_CHECKOUT_RETURN_URL_BASE
+        or "127.0.0.1" in BILLING_CHECKOUT_RETURN_URL_BASE
+    ):
+        raise RuntimeError(
+            "Production startup blocked: BILLING_CHECKOUT_RETURN_URL_BASE still points at localhost."
+        )
