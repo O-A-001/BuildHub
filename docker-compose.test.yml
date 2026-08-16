@@ -21,6 +21,24 @@ services:
       retries: 12
     networks: [test]
 
+  # *** ЧАРО REDIS ДАР STACK-И ТЕСТ ЛОЗИМ АСТ ***
+  # Пештар ин ҷо ҳеҷ Redis набуд ва `REDIS_URL` ҳамчун «истифоданашаванда»
+  # эълон шуда буд (Celery дар режими eager, кэш locmem). Ин фарзия КӮҲНА
+  # шуд: `/api/v1/health/ready/` брокерро ҳамчун probe-и ҲАТМӢ месанҷад ва
+  # ба Redis ВОҚЕАН пайваст мешавад. Дар натиҷа `tests/test_health_checks.py`
+  # дар ин stack ҳамеша бо 503 меафтод — тест на аз сабаби нуқси код, балки
+  # аз сабаби набудани сервис «сурх» буд.
+  redis-test:
+    image: redis:7-alpine
+    # Бе доимӣ: маълумоти тест набояд байни иҷроҳо зинда монад.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [test]
+
   backend-test:
     build:
       context: ./backend
@@ -33,7 +51,9 @@ services:
       # CI-и runner ба контейнер худкор намегузарад; онро ошкоро pass-through
       # мекунем, то тестҳои performance буҷети вақти CI-ро истифода баранд.
       CI: ${CI:-}
-      REDIS_URL: redis://localhost:6379/0   # unused (eager Celery, locmem cache)
+      # Celery ҳанӯз eager аст ва кэш locmem; ин суроға МАҲЗ барои probe-и
+      # брокери `/health/ready/` лозим аст (ниг. эзоҳи `redis-test` боло).
+      REDIS_URL: redis://redis-test:6379/0
       DJANGO_SECRET_KEY: test-secret
     command:
       - sh
@@ -44,8 +64,22 @@ services:
         ruff format --check .
         python manage.py makemigrations --check --dry-run
         pytest --cov=apps --cov-report=term-missing
+    # *** ЧАРО ФАЙЛҲОИ ДЕПЛОЙ ИН ҶО ВАСЛ МЕШАВАНД ***
+    # Контексти build танҳо `backend/` аст, бинобар ин дар образ ҳеҷ
+    # `docker-compose.yml` ва ҳеҷ `frontend/Dockerfile` нест.
+    # `tests/test_deployment.py` маҳз ҳамин файлҳоро месанҷад ва бе онҳо
+    # худро ошкоро skip мекунад — яъне муҳофизони муҳимтарин дар CI ҲЕҶ ГОҲ
+    # кор намекарданд. Роҳҳо ҳамонанд, ки `_repo_file()` ҷустуҷӯ мекунад:
+    # аз волидони `BASE_DIR` (`/app`), яъне аз реша.
+    # Танҳо барои хондан — тест ҳеҷ гоҳ ба онҳо наменависад.
+    volumes:
+      - ./docker-compose.yml:/docker-compose.yml:ro
+      - ./backend/Dockerfile:/backend/Dockerfile:ro
+      - ./backend/docker-entrypoint.sh:/backend/docker-entrypoint.sh:ro
+      - ./frontend/Dockerfile:/frontend/Dockerfile:ro
     depends_on:
       postgres-test: {condition: service_healthy}
+      redis-test: {condition: service_healthy}
     networks: [test]
 
 networks:

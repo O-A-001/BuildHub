@@ -70,6 +70,18 @@ COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/.next/static ./apps/$
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/public ./apps/${APP}/public
 USER nextjs
 EXPOSE 3000
-# outputFileTracingRoot=frontend root => server entry lives here (shell form:
-# $APP аз ENV-и боло меояд; exec form ARG/ENV-ро васеъ намекунад).
-CMD node apps/${APP}/server.js
+# outputFileTracingRoot=frontend root => server entry lives here.
+#
+# *** ЧАРО `sh -c "exec node ..."`, НА `node apps/${APP}/server.js` ***
+# Шакли SHELL-и `CMD` -ро Docker ба `/bin/sh -c "..."` мепечонад ва он гоҳ
+# PID 1 маҳз `sh` мешавад. `sh` сигналро ба фарзанд НАМЕГУЗАРОНАД: ҳангоми
+# `docker stop` node SIGTERM-ро умуман намегирифт, Docker 10 сония интизор
+# мешуд ва баъд ба ҲАМА SIGKILL мезад. Дар ҳар чор контейнери frontend ҳар
+# deploy маҳз ҳамин буд.
+#
+# Шакли exec-и оддӣ (`CMD ["node", "apps/${APP}/server.js"]`) кор НАМЕКУНАД:
+# он ҳеҷ тағйирёбандаро васеъ намекунад ва роҳ айнан бо `${APP}` мемонд.
+# Ҳалли ин ҷо ҳарду шартро мебандад: `sh` стартро мекунад ва васеъкуниро
+# медиҳад, вале `exec` худи ӯро бо process-и node ИВАЗ мекунад — яъне node
+# PID 1 мешавад ва SIGTERM-ро бевосита мегирад.
+CMD ["sh", "-c", "exec node apps/$APP/server.js"]

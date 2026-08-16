@@ -10,7 +10,33 @@ celery==5.4.0
 redis==5.2.1
 channels==4.2.0
 channels-redis==4.2.1
+# `daphne` МЕМОНАД: он дар `INSTALLED_APPS` аст ва `runserver`-и development-ро
+# ба ASGI мегардонад. Ҳамчун сервери production он дигар истифода намешавад
+# (ниг. поён) — daphne параметри миқёс надорад ва ТАНҲО як process мешавад.
 daphne==4.2.2
+# Phase 18.9 — сервери production. То ин мавҷ тамоми API-и SaaS дар ЯК
+# process-и daphne кор мекард: як дархости сустҷавоб ҳамаи tenant-ҳоро нигоҳ
+# медошт ва як ядро аз N ядрои мошин кор мекард.
+#
+# *** ЧАРО gunicorn + uvicorn, НА uvicorn-и танҳо ***
+# `uvicorn --workers` supervisor дорад, вале ду чизи барои SaaS ҳатмиро
+# НАДОРАД: бозсозии даврии worker (зидди афзоиши хотира) ва куштани worker-и
+# овезон. Арбитри gunicorn ҳарду медиҳад (`--max-requests`, `--timeout`), дар
+# ҳоле ки худи коргар uvicorn аст — яъне ASGI+WebSocket дастнорас мемонад.
+#
+# *** ЧАРО `uvicorn-worker`, НА `uvicorn.workers.UvicornWorker` ***
+# Модули `uvicorn.workers` аз uvicorn 0.30 deprecated шуд ва аз uvicorn хориҷ
+# карда мешавад; вориси расмии он ҳамин пакети ҷудогона аст.
+#
+# *** ЧАРО `[standard]` ***
+# Маҳз он `websockets`-ро меорад. Бе он uvicorn протоколи WebSocket-ро
+# УМУМАН намебардорад ва ҳар handshake-и `/ws/notifications/` рад мешуд —
+# яъне огоҳиномаҳои зинда хомӯшона мемурданд. `uvloop`/`httptools` низ аз
+# ҳамин extra меоянд ва ҳарду wheel-и manylinux доранд, бинобар ин шарти
+# «дар runtime компилятор лозим нест»-и ин Dockerfile вайрон намешавад.
+gunicorn==26.0.0
+uvicorn[standard]==0.52.3
+uvicorn-worker==0.4.0
 boto3==1.35.90
 pyotp==2.9.0
 django-environ==0.11.2

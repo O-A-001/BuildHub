@@ -10,6 +10,15 @@ x-backend: &backend
   build:
     context: ./backend
     dockerfile: Dockerfile
+    # *** `target` ҲАТМИСТ — БЕ ОН DEPLOY ОБРАЗИ ТЕСТРО МЕФИРИСТАД ***
+    # `backend/Dockerfile` се марҳила дорад ва ОХИРИНаш `test` аст. Бе
+    # `target` Docker маҳз ОХИРИНро месозад: образ бо pytest/ruff/coverage,
+    # бо `ENTRYPOINT []` (яъне интизори DB, миграция ва collectstatic УМУМАН
+    # иҷро намешаванд) ва бо `CMD ["pytest"]`.
+    # Ин холигоҳ дар вақти аудит зинда буд ва танҳо бо он пинҳон монда буд,
+    # ки контейнери корӣ ПЕШ аз пайдо шудани марҳилаи `test` сохта шуда буд —
+    # аввалин `docker compose build` онро мешикаст.
+    target: runtime
   image: buildhub-backend:local
   env_file: [.env]
   restart: unless-stopped
@@ -30,6 +39,11 @@ services:
       timeout: 3s
       retries: 12
     restart: unless-stopped
+    # Образи расмии postgres `STOPSIGNAL SIGINT` дорад — яъне «fast shutdown».
+    # Вале checkpoint-и хотимавӣ дар базаи калон аз 10с (пешфарзи Docker)
+    # дарозтар мешавад ва он гоҳ SIGKILL мерасид: кластер «нотоза» баста
+    # мешуд ва оғози навбатӣ ба барқарорсозии crash мерафт.
+    stop_grace_period: 60s
     networks: [internal]  # no host port — use docker-compose.tools.yml if needed
 
   redis:
@@ -43,6 +57,10 @@ services:
       timeout: 3s
       retries: 12
     restart: unless-stopped
+    # Redis ҳангоми SIGTERM RDB-и хотимавиро менависад. Бо `--save 60 1` он
+    # метавонад калон бошад; 10с-и пешфарз онро бурида, ҳолати пас аз AOF-и
+    # охиринро гум мекард.
+    stop_grace_period: 30s
     networks: [internal]  # no host port
 
   minio:
@@ -64,6 +82,9 @@ services:
       retries: 12
       start_period: 10s
     restart: unless-stopped
+    # Боркунии ҷараёнӣ бояд то охир навишта шавад — вагарна объекти нимкора
+    # дар диск мемонад.
+    stop_grace_period: 30s
     networks: [internal, public]
 
   minio-init:
@@ -99,6 +120,10 @@ services:
       - "127.0.0.1:${BUILDHUB_MAILPIT_UI_PORT:-8026}:8025"
       - "127.0.0.1:${BUILDHUB_MAILPIT_SMTP_PORT:-1026}:1025"
     restart: unless-stopped
+    # Танҳо dev, вале мӯҳлат ба ҳар ҳол эълон мешавад: қоидаи «ҳар сервис
+    # `stop_grace_period` дорад» бо тест маҷбур карда мешавад ва истиснои
+    # хомӯш он қоидаро бемаънӣ мекард.
+    stop_grace_period: 10s
     networks: [internal, public]
 
   backend:
@@ -107,7 +132,13 @@ services:
       DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.local}
       RUN_MIGRATIONS: "1"
       SEED_ON_START: "1"
-    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+      # Шумораи process-и gunicorn. Худи gunicorn ин номро мешиносад, бинобар
+      # ин дар `command` ҳеҷ `-w` нест. Пешфарзи 2 барои мошини корӣ: дар
+      # production бо `WEB_CONCURRENCY=(2 x ядро)+1` ҳисоб кунед.
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    # `command` дида НАМЕШАВАД: фармон дар `backend/Dockerfile` (CMD) аст, то
+    # образ ва compose як манбаи ҳақиқат дошта бошанд. Дар ин ҷо танҳо
+    # entrypoint онро `exec` мекунад.
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -120,8 +151,16 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+    # Бештар аз `--graceful-timeout 30`-и gunicorn: аввал арбитр ба worker-ҳо
+    # мӯҳлат медиҳад, ва танҳо баъд Docker бояд SIGKILL занад. Агар баръакс
+    # мешуд, ҳар deploy дархостҳои дар ҷараён бударо мебурид.
+    stop_grace_period: 40s
     ports:
       - "127.0.0.1:${BUILDHUB_BACKEND_PORT:-8001}:8000"
+    volumes:
+      # Натиҷаи `collectstatic`. Бе ин volume файлҳо дар дохили контейнер
+      # мемонанд ва ба ҳеҷ кас намерасанд (ниг. эзоҳи `nginx` дар поён).
+      - static_files:/app/staticfiles
     networks: [internal, public]
 
   celery-worker:
@@ -134,7 +173,23 @@ services:
     # хомӯшона нокомӣ медиҳад: task навбат мегирад ва ҳеҷ кас онро намебарад.
     # Тестҳо инро дида НАМЕТАВОНАНД — дар тест Celery режими eager дорад.
     # ``tests/test_celery_task_registry.py`` ҳамин мутобиқатро месанҷад.
-    command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "default,notifications,files,maintenance,webhooks"]
+    #
+    # *** ЧАРО ПАРЧАМҲОИ ИЛОВАГӢ (Phase 18.3) ***
+    # `--concurrency`: бе он Celery шумораи ЯДРОи мошинро мегирад. Дар
+    #   сервери 16-ядрагӣ ин 16 thread ба ҳамон як pool-и Postgres мезад.
+    # `--prefetch-multiplier=1`: пешфарз 4 аст, ва бо `acks_late=True` он
+    #   маънои 4 паёми ЗАХИРАШУДА дар як process-ро дорад. Ҳангоми афтидани
+    #   worker ҳар чоряш ба навбат бармегардад ва аз нав иҷро мешавад; ғайр аз
+    #   он паёмҳо дар worker-и банд «мехобанд», дар ҳоле ки worker-и озод кор
+    #   надорад. Барои корҳои дарозмуддати ин лоиҳа 1 ягона қимати дуруст аст.
+    # `--max-tasks-per-child`: process пас аз N вазифа аз нав таваллуд
+    #   мешавад — ягона муҳофизат аз афзоиши тадриҷии хотира (task-ҳои
+    #   export/import ҳаҷми калон мехонанд).
+    command: ["celery", "-A", "config", "worker", "-l", "info",
+              "-Q", "default,notifications,files,maintenance,webhooks",
+              "--concurrency=${CELERY_CONCURRENCY:-4}",
+              "--prefetch-multiplier=1",
+              "--max-tasks-per-child=${CELERY_MAX_TASKS_PER_CHILD:-200}"]
     depends_on:
       backend: {condition: service_healthy}
     healthcheck:
@@ -143,6 +198,13 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
+    # *** ЧАРО МАҲЗ АЗ `CELERY_TASK_TIME_LIMIT` ДАРОЗТАР ***
+    # SIGTERM ба Celery «warm shutdown» аст: он вазифаҳои ҶОРИРО ба охир
+    # мерасонад. Бо 10с-и пешфарзи Docker вазифае, ки то 300с иҷозат дорад,
+    # ҳамеша SIGKILL мегирифт. `acks_late=True` онро ба навбат бармегардонд —
+    # яъне гум намешуд, вале НИМКОРА такрор мешуд (нома дубора мерафт, файл
+    # дубора коркард мешуд). 320с = 300 (time_limit) + захира барои хотима.
+    stop_grace_period: 320s
 
   celery-beat:
     <<: *backend
@@ -164,6 +226,9 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+    # Beat вазифа иҷро НАМЕКУНАД — танҳо мефиристад. Ба ӯ фақат барои
+    # навиштани файли ҷадвал вақт лозим аст.
+    stop_grace_period: 30s
     depends_on:
       backend: {condition: service_healthy}
 
@@ -184,6 +249,9 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+    # Next standalone SIGTERM-ро мебардорад ва дархостҳои SSR-и ҷориро тамом
+    # мекунад (ниг. шакли `exec`-и CMD дар `frontend/Dockerfile`).
+    stop_grace_period: 30s
     ports:
       - "127.0.0.1:${BUILDHUB_FRONTEND_PORT:-3001}:3000"
     networks: [public]
@@ -223,6 +291,7 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+    stop_grace_period: 30s
     networks: [public]
 
   # Портали муштарӣ (Phase 9). Порти host НАДОРАД — танҳо тавассути nginx дар
@@ -252,6 +321,7 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+    stop_grace_period: 30s
     networks: [public]
 
   # Консоли платформа (Phase 11). Порти host НАДОРАД — танҳо тавассути nginx
@@ -281,12 +351,32 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+    stop_grace_period: 30s
     networks: [public]
 
   nginx:
     image: nginx:1.27-alpine
     volumes:
       - ./infrastructure/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # ⚠ ҲОЛО ИСТИФОДА НАМЕШАВАД — НИМАИ ДИГАР ДАР `nginx.conf` АСТ.
+      #
+      # *** МАСЪАЛАИ ЗИНДА (Phase 18.9, санҷида шуд) ***
+      # `location /static/` дархостро ба Django проксӣ мекунад ва ДУ бор
+      # мешиканад:
+      #   1. он `proxy_set_header Host $host` НАДОРАД, бинобар ин nginx
+      #      `Host: backend_upstream` мефиристад. Дар ин ном ЗЕРХАТ ҳаст, ва
+      #      Django ҳар host-и берун аз RFC 1034/1035-ро рад мекунад — ҳатто
+      #      бо `ALLOWED_HOSTS=['*']`. Натиҷа: HTTP 400.
+      #   2. ҳатто бо `Host`-и дуруст Django бо `DEBUG=False` файли статикиро
+      #      УМУМАН намедиҳад: `whitenoise` нест ва дар `config/urls.py` ҳеҷ
+      #      `static()` нест. Натиҷа: HTTP 404.
+      # Яъне админкаи Django ҳоло БЕ CSS кор мекунад.
+      #
+      # Ҳамагӣ 163 файл аст — ҷои дурусти онҳо диск аст, на Python. Ин volume
+      # нимаи ОМОДАи ҳал аст; нимаи дуюм иваз кардани блоки проксӣ бо
+      # `alias /var/www/static/;` дар `infrastructure/nginx/nginx.conf`, ки ба
+      # ин агент барои таҳрир дода нашудааст (ниг. ҳисоботи Phase 18.9).
+      - static_files:/var/www/static:ro
     ports:
       - "127.0.0.1:${BUILDHUB_NGINX_PORT:-8081}:80"
     depends_on:
@@ -301,12 +391,19 @@ services:
       timeout: 5s
       retries: 6
     restart: unless-stopped
+    # Образи расмии nginx `STOPSIGNAL SIGQUIT` дорад — яъне хотимаи МУЛОИМ
+    # (тасдиқ шуд: `docker inspect .Config.StopSignal` = SIGQUIT). Дар ин
+    # реҷа nginx worker-ро то бастани пайвастҳои ҷорӣ нигоҳ медорад, ва
+    # пайвасти `/ws/` метавонад дароз бошад. 10с-и пешфарз онро мебурид.
+    stop_grace_period: 30s
     networks: [public, internal]
 
 volumes:
   postgres_data:
   redis_data:
   minio_data:
+  # Натиҷаи `collectstatic`: backend менависад, nginx (бояд) хонад.
+  static_files:
 
 networks:
   internal:
