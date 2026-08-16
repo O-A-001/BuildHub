@@ -50,8 +50,15 @@ export const usage: PlatformNamespace = {
     "platform.usage.withinLimit": "Дар доираи ҳад",
     "platform.usage.of": "аз",
     "platform.usage.used": "истифода шуд",
+    // *** ЧАРО МАТНИ ИН КАЛИД ДАР Phase 17 ИВАЗ ШУД ***
+    // Пештар он мегуфт «ҳаҷми захира дар рӯйхат нест — онро дар тафсилоти
+    // ширкат бинед». Ҳоло `GET /platform/companies/` майдони `storage_bytes`
+    // дорад ва он ҳамон рақами `_storage_bytes`-и ҷамъбастӣ мебошад. Калид
+    // мемонад, вале акнун МАЪНОи рақамро тавзеҳ медиҳад, на набудани онро:
+    // ҳудуди захира дар каталоги план байт аст ва ҷадвал онро табдил
+    // намедиҳад.
     "platform.usage.storageUnavailable":
-      "Ҳаҷми захира дар рӯйхат нест — онро дар тафсилоти ширкат бинед.",
+      "Ҳаҷми захира ҷамъи файлҳои ширкат аст; ҳудуди план дар ин сутун ҳисоб намешавад — онро дар тафсилоти ширкат бинед.",
     "platform.usage.openCompany": "Кушодани ширкат",
     "platform.usage.empty": "Ягон ширкат ёфт нашуд",
   },
@@ -84,7 +91,7 @@ export const usage: PlatformNamespace = {
     "platform.usage.of": "из",
     "platform.usage.used": "использовано",
     "platform.usage.storageUnavailable":
-      "Объём хранилища в списке отсутствует — смотрите его в карточке компании.",
+      "Объём хранилища — это суммарный размер файлов компании; лимит плана в этой колонке не считается — смотрите его в карточке компании.",
     "platform.usage.openCompany": "Открыть компанию",
     "platform.usage.empty": "Компании не найдены",
   },
@@ -117,7 +124,7 @@ export const usage: PlatformNamespace = {
     "platform.usage.of": "of",
     "platform.usage.used": "used",
     "platform.usage.storageUnavailable":
-      "Storage size is not part of the list — open the company card to see it.",
+      "Storage size is the total of the company's files; the plan cap is not evaluated in this column — open the company card for it.",
     "platform.usage.openCompany": "Open company",
     "platform.usage.empty": "No companies found",
   },

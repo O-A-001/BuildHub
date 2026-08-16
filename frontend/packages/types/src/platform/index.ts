@@ -73,18 +73,26 @@ export type {
 export { PLATFORM_BILLING_PERIODS } from "./plan";
 
 export type {
+  PlatformCancelSubscriptionBody,
+  PlatformChangePlanBody,
+  PlatformOverLimitRow,
+  PlatformReactivateSubscriptionBody,
   PlatformSubscriptionFilters,
   PlatformSubscriptionRow,
 } from "./subscription";
 
 export type {
+  PlatformInvoiceCreateBody,
   PlatformInvoiceFilters,
+  PlatformInvoiceLineInput,
   PlatformInvoiceRow,
   PlatformInvoiceStatus,
+  PlatformVoidInvoiceBody,
 } from "./invoice";
 export { PLATFORM_INVOICE_STATUSES } from "./invoice";
 
 export type {
+  PlatformPaymentCreateBody,
   PlatformPaymentFilters,
   PlatformPaymentProvider,
   PlatformPaymentProviderLike,
@@ -118,3 +126,53 @@ export type {
   SupportSessionFilters,
   SupportSessionToken,
 } from "./support";
+
+// --- доменҳои Phase 17 ------------------------------------------------------
+// Онҳо ОХИРИН меистанд ва ин ҳамон дарси TS2303-и сарлавҳаи файл аст: ҳар
+// домени НАВ бояд пас аз ҳамаи мавҷудаҳо илова шавад, вагарна тартиби ҳалли
+// alias-ҳо иваз мешавад ва реша `Circular definition of import alias` медиҳад.
+
+export type {
+  PlatformAttentionCode,
+  PlatformAttentionFeed,
+  PlatformAttentionFilters,
+  PlatformAttentionRow,
+  PlatformAttentionSeverity,
+  PlatformHealth,
+  PlatformHealthCheck,
+  PlatformHealthCheckName,
+  PlatformNotificationAttemptStatus,
+  PlatformNotificationChannel,
+  PlatformNotificationDeliveryFilters,
+  PlatformNotificationDeliveryRow,
+  PlatformOperationsSummary,
+  PlatformTaskFailureFilters,
+  PlatformTaskFailureResolveBody,
+  PlatformTaskFailureRow,
+  PlatformWebhookDeliveryFilters,
+  PlatformWebhookDeliveryRow,
+  PlatformWebhookDeliveryStatus,
+  PlatformWindowFilter,
+} from "./operations";
+export {
+  PLATFORM_ATTENTION_CODES,
+  PLATFORM_ATTENTION_SEVERITIES,
+  PLATFORM_HEALTH_CHECKS,
+  PLATFORM_NOTIFICATION_ATTEMPT_STATUSES,
+  PLATFORM_NOTIFICATION_CHANNELS,
+  PLATFORM_WEBHOOK_DELIVERY_STATUSES,
+} from "./operations";
+
+export type {
+  PlatformAnalytics,
+  PlatformAnalyticsFilters,
+  PlatformAnalyticsPlanRow,
+  PlatformMonthPoint,
+  PlatformTrialConversion,
+  PlatformUsageDistributionRow,
+} from "./analytics";
+export {
+  PLATFORM_ANALYTICS_DEFAULT_MONTHS,
+  PLATFORM_ANALYTICS_MAX_MONTHS,
+  PLATFORM_ANALYTICS_MIN_MONTHS,
+} from "./analytics";

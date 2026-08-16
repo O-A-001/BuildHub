@@ -75,6 +75,14 @@ const VIEWS_BILLING = platformFile("views_platform_billing.py");
 const SERVICES_PLANS = platformFile("services_plans.py");
 const SERVICES_BILLING = platformFile("services_platform_billing.py");
 
+// --- амалиёт (17.6) ва аналитика (11.32, васлшуда дар 17) -------------------
+const SERIALIZERS_OPERATIONS = withoutPythonComments(platformFile("serializers_operations.py"));
+const SERIALIZERS_ANALYTICS = withoutPythonComments(platformFile("serializers_analytics.py"));
+const VIEWS_OPERATIONS = platformFile("views_operations.py");
+const VIEWS_ANALYTICS = platformFile("views_analytics.py");
+const SERVICES_OPERATIONS = platformFile("services_operations.py");
+const SERVICES_BILLING_OPS = platformFile("services_billing_ops.py");
+
 /** Моделҳои домени обуна — enum-ҳои биллинг маҳз он ҷо зиндагӣ мекунанд. */
 const SUBSCRIPTION_MODELS = subscriptionsFile("models.py");
 const BILLING_MODELS = subscriptionsFile("models_billing.py");
@@ -96,6 +104,9 @@ const TYPE_FILES = [
   "invoice.ts",
   "payment.ts",
   "billingSummary.ts",
+  // Phase 17: амалиёт ва аналитика — ҳарду serializer-и ВОҚЕИИ Python доранд.
+  "operations.ts",
+  "analytics.ts",
   // `usage.ts` ҚАСДАН НЕСТ: он типи ҲОСИЛШУДА дорад ва ҳеҷ serializer-и
   // Python надорад — `GET /platform/usage/` дар backend вуҷуд надорад
   // (ниг. docstring-и худи файл). Дохил кардани он ба ин рӯйхат маънои
@@ -120,6 +131,8 @@ const CLIENT_FILES = [
   "supportSessions.ts",
   "plans.ts",
   "billing.ts",
+  "operations.ts",
+  "analytics.ts",
   "index.ts",
 ] as const;
 const ALL_CLIENT = CLIENT_FILES.map((name) => clientFile(name)).join("\n");
@@ -164,7 +177,12 @@ const EXCEPTION_CODES = exceptionCodeByClass(EXCEPTIONS, ERROR_CODE_MAP);
 /** Се нақш бо ҳамон тартиби `PlatformRole`. */
 const ROLES = ["super_admin", "support", "billing"];
 
-/** Даҳ код бо ҳамон тартиби `PLATFORM_PERMISSION_CODES`. */
+/**
+ * Ёздаҳ код бо ҳамон тартиби `PLATFORM_PERMISSION_CODES`.
+ *
+ * `platform.operations_view` дар Phase 17.6 ОХИРИН илова шуд — коди нав
+ * ҳамеша ба охири кортеҷ меафтад, то тартиби мавҷуда сурат нагирад.
+ */
 const PERMISSION_CODES = [
   "platform.access",
   "platform.company_view",
@@ -176,9 +194,16 @@ const PERMISSION_CODES = [
   "platform.plan_manage",
   "platform.audit_view",
   "platform.usage_view",
+  "platform.operations_view",
 ];
 
-/** Ҷадвали `PLATFORM_PERMISSIONS`-и Python, дастӣ навишташуда. */
+/**
+ * Ҷадвали `PLATFORM_PERMISSIONS`-и Python, дастӣ навишташуда.
+ *
+ * `operations_view` ба ҲАР СЕ нақш дода шуд ва ин қасдан: оператори
+ * дастгирӣ маҳз ҳамон касест, ки бояд бубинад webhook-и муштарӣ мурдааст.
+ * Бастани он ба `billing_manage` ин корро ғайриимкон мекард.
+ */
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   super_admin: PERMISSION_CODES,
   support: [
@@ -187,6 +212,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     "platform.impersonate",
     "platform.audit_view",
     "platform.usage_view",
+    "platform.operations_view",
   ],
   billing: [
     "platform.access",
@@ -194,6 +220,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     "platform.billing_manage",
     "platform.plan_manage",
     "platform.usage_view",
+    "platform.operations_view",
   ],
 };
 
@@ -276,9 +303,10 @@ describe("platform roles and permissions", () => {
  * дар backend ЭЪЛОН шуда бошад. Роҳи бегона 404-и хомӯшона мегирифт ва
  * саҳифа «маълумот нест» менамуд.
  *
- * Роҳи ягонаи backend, ки консол ҳанӯз намепӯшонад, `analytics/` мебошад —
- * он дар ҳисоботи мавҷ ҳамчун қарзи ОШКОР сабт шудааст. Планҳо, обунаҳо,
- * ҳисобномаҳо ва пардохтҳо аз ин мавҷ пӯшонида шуданд.
+ * *** ҚАРЗИ `analytics/` ПӮШИДА ШУД (Phase 17) ***
+ * Пештар ин ҷо навишта шуда буд, ки `analytics/` ягона роҳи backend аст, ки
+ * консол намепӯшонад. Ҳоло он васл аст ва саҳифаи худро дорад. Ҳамроҳи он
+ * ҳафт роҳи амалиёт (17.6) ва панҷ амали биллинг (17.2) низ илова шуданд.
  *
  * Сегментҳои `<uuid:…>` АЙНАН нигоҳ дошта мешаванд: маҳз навъи `uuid` ҳимояи
  * дуюми тартиб аст (`companies/summary/`-и эҳтимолии оянда ҳамчун ID хонда
@@ -307,11 +335,28 @@ const BACKEND_PATHS = [
   "plans/",
   "plans/<uuid:plan_id>/archive/",
   "plans/<uuid:plan_id>/",
-  // --- биллинги платформа (11.19), ҲАМА ТАНҲО ХОНИШ ---
+  // --- биллинги платформа (11.19 хониш + 17.2 мутатсия) ---
+  // `billing/summary/` ЯГОНАест, ки ҳанӯз ҳам танҳо хониш аст.
   "billing/summary/",
   "subscriptions/",
+  "subscriptions/<uuid:subscription_id>/change-plan/",
+  "subscriptions/<uuid:subscription_id>/cancel/",
+  "subscriptions/<uuid:subscription_id>/reactivate/",
   "invoices/",
+  "invoices/<uuid:invoice_id>/issue/",
+  "invoices/<uuid:invoice_id>/void/",
   "payments/",
+  // --- амалиёти платформа (17.6) ---
+  // `operations/task-failures/` ҲАТМАН пеш аз роҳи параметрдори худ меистад.
+  "operations/",
+  "operations/attention/",
+  "operations/health/",
+  "operations/webhook-deliveries/",
+  "operations/notification-deliveries/",
+  "operations/task-failures/",
+  "operations/task-failures/<uuid:failure_id>/resolve/",
+  // --- аналитикаи платформа (11.32, васлшуда дар Phase 17) ---
+  "analytics/",
 ];
 
 describe("platform url contract", () => {
@@ -391,6 +436,16 @@ describe("platform url contract", () => {
             "invoices",
             "payments",
             "summary",
+            // Захираҳои Phase 17: `operations/` худаш ҷамъбастро медиҳад ва
+            // панҷ зерроҳи он низ РЕША-и рӯйхатанд, на амали `POST`. Танҳо
+            // `resolve` амали ҳақиқист.
+            "operations",
+            "attention",
+            "health",
+            "webhook-deliveries",
+            "notification-deliveries",
+            "task-failures",
+            "analytics",
           ].includes(segment)
       );
     expect(new Set(fromPaths)).toEqual(new Set(tsConstArray(ALL_CLIENT, "PLATFORM_ACTIONS")));
@@ -413,17 +468,45 @@ describe("platform url contract", () => {
     expect(patchFiles).toEqual(["plans.ts"]);
   });
 
-  it("uses no PUT and no optimistic version anywhere", () => {
-    // Ҳеҷ модели домен `row_version` надорад (`Plan` низ аз
-    // `UUIDModel + TimeStampedModel` мерос мегирад, на аз `VersionedModel`),
-    // бинобар ин `expected_version` дар ҳеҷ бадан лозим нест.
+  it("uses no PUT anywhere and no `withVersion` helper", () => {
+    // `PUT` дар ҳеҷ view-и апп вуҷуд надорад ва `withVersion`-и сеами умумӣ
+    // низ: ягона майдони версия (`expected_version`-и `change-plan/`) дар
+    // БАДАНИ ошкори типшуда меравад, на дар ёвари универсалӣ, ки онро ба ҳар
+    // дархост мечаспонад.
     expect(CLIENT_CODE).not.toMatch(/\bput</);
-    expect(CLIENT_CODE).not.toContain("expected_version");
     expect(CLIENT_CODE).not.toContain("withVersion");
     expect(VIEWS).not.toMatch(/\n {4}def (patch|put)\(/);
     expect(VIEWS_SUPPORT).not.toMatch(/\n {4}def (patch|put)\(/);
     expect(VIEWS_PLANS).not.toMatch(/\n {4}def put\(/);
-    expect(VIEWS_BILLING).not.toMatch(/\n {4}def (patch|put|post|delete)\(/);
+    expect(VIEWS_BILLING).not.toMatch(/\n {4}def (patch|put|delete)\(/);
+    expect(VIEWS_OPERATIONS).not.toMatch(/\n {4}def (patch|put|delete)\(/);
+    expect(VIEWS_ANALYTICS).not.toMatch(/\n {4}def (patch|put|post|delete)\(/);
+  });
+
+  it("carries `expected_version` on exactly one path — change-plan", () => {
+    // *** ЧАРО ИН ТЕСТ АЗ «ҲЕҶ ВЕРСИЯ НЕСТ» БА «ЯК ВЕРСИЯ ҲАСТ» ИВАЗ ШУД ***
+    // То Phase 17.2 ҳеҷ модели домен `row_version` надошт ва даъвои «ҳеҷ
+    // `expected_version` лозим нест» рост буд. Ҳоло `Subscription` аз
+    // `VersionedModel` мерос мегирад, `subscription_rows` `row_version`-ро
+    // мефиристад ва `PlatformChangePlanSerializer` онро ҲАТМӢ мехонад.
+    // Пешфарзи «версияи охирин» дар мизоҷ ин ҳимояро хомӯш мекард.
+    expect(SERIALIZERS_BILLING).toMatch(/expected_version = serializers\.IntegerField\(\)/);
+    expect(SERVICES_BILLING).toMatch(/"row_version"/);
+    expect(interfaceKeys(ALL_TYPES, "PlatformChangePlanBody")).toContain("expected_version");
+    expect(interfaceKeys(ALL_TYPES, "PlatformSubscriptionRow")).toContain("row_version");
+
+    // Ва ҳеҷ бадани ДИГАРИ домен онро надорад — вагарна сервер майдони
+    // бегонаро хомӯшона мепартофт (дурӯғи қарордод).
+    for (const name of [
+      "PlatformCancelSubscriptionBody",
+      "PlatformReactivateSubscriptionBody",
+      "PlatformInvoiceCreateBody",
+      "PlatformPaymentCreateBody",
+      "PlatformVoidInvoiceBody",
+      "PlatformTaskFailureResolveBody",
+    ]) {
+      expect(interfaceKeys(ALL_TYPES, name)).not.toContain("expected_version");
+    }
   });
 
   it("declares no DELETE for plans — archive is the only removal path", () => {
@@ -438,21 +521,77 @@ describe("platform url contract", () => {
     expect(declaredPaths(URLPATTERNS_BLOCK)).toContain("plans/<uuid:plan_id>/archive/");
   });
 
-  it("exposes no billing mutation — the platform boundary is read-only", () => {
-    // *** ҚАРОРИ ГИРОНИ ИН МАВҶ ***
-    // `change-plan`, `cancel`, `reactivate`, `mark-paid` ва `void` дар
-    // сарҳади ПЛАТФОРМА УМУМАН вуҷуд надоранд — онҳо танҳо дар сарҳади
-    // TENANT-ӣ (`apps/subscriptions/urls.py`) ҳастанд, зеро ҳар кадоми онҳо
-    // ба инвариантҳои молиявии `services_billing` такя мекунад ва
-    // `request.company` мехоҳад. Аз ин рӯ `billing.ts` ТАНҲО `getList`/`get`
-    // дорад ва саҳифаҳо ба ҷои тугма истиноди «Кушодани ширкат» медиҳанд.
+  it("mirrors the billing mutations that DO exist — and only those", () => {
+    // *** ЭЗОҲИ КӮҲНАИ «САРҲАДИ ПЛАТФОРМА ТАНҲО ХОНИШ АСТ» БАРТАРАФ ШУД ***
+    // Пештар ин тест талаб мекард, ки `billing.ts` ҳеҷ `post` надошта бошад
+    // ва саҳифаҳо ба ҷои тугма истиноди «Кушодани ширкат» диҳанд. Он қарор
+    // дар амал ду сӯрохӣ кушода буд: пардохти ДАСТӢ ягона модели пардохти
+    // воқеии система аст ва оператор роҳи сабти он надошт, ва «Кушодани
+    // ширкат» ҳеҷ ҷо намебурд (сарҳади tenant-ӣ `request.company` мехоҳад,
+    // ки оператори платформа надорад).
+    //
+    // Гейт ҳоло ДУ тарафро мебандад: панҷ амал бояд БОШАНД ва `mark-paid`
+    // бояд НАБОШАД.
     const billing = codeOnly(clientFile("billing.ts"));
-    expect(billing).not.toMatch(/http\.(post|patch|del|put)\(/);
-    for (const forbidden of ["change-plan", "cancel/", "reactivate/", "mark-paid", "void/"]) {
-      expect(billing).not.toContain(forbidden);
+    for (const required of ["change-plan/", "cancel/", "reactivate/", "issue/", "void/"]) {
+      expect(billing).toContain(required);
     }
-    // Дарвозаи сервер низ ҳамонро мегӯяд.
+    // Ҳисобнома тавассути сабти ПАРДОХТ пардохта мешавад, на бо байрақи
+    // дастӣ: маҳз ҳамин `amount_paid`-и модел ва дафтари пардохтро мувофиқ
+    // нигоҳ медорад.
+    expect(billing).not.toContain("mark-paid");
+    expect(URLPATTERNS_BLOCK).not.toContain("mark-paid");
+
+    // `billing/summary/` саҳифаи ҲИСОБОТӢ мемонад ва ҳеҷ гоҳ набояд навиштан
+    // қабул кунад — дарвозаи он ҳамоно `ReadOnlyPlatformPermission` аст.
     expect(VIEWS_BILLING).toContain("ReadOnlyPlatformPermission");
+    expect(VIEWS_BILLING).toMatch(
+      /class PlatformBillingSummaryView\(_BillingReadView\)/
+    );
+  });
+
+  it("keeps the financial invariants in `services_billing`, never in the console", () => {
+    // Панҷ инварианти молиявӣ (рақамгузорӣ, замми `amount_paid`,
+    // `draft → open → paid`, ҳимояи такрори пардохт, огоҳинома) дар ЯК ҷо
+    // мемонанд. `services_billing_ops` онҳоро ДАЪВАТ мекунад ва танҳо сатри
+    // аудити платформа илова менамояд — агар рӯзе он худаш маблағ ҳисоб
+    // кунад, нусхаи дуюми ҳақиқат пайдо мешавад.
+    expect(SERVICES_BILLING_OPS).toMatch(/sbilling\.(record_payment|create_invoice)\(/);
+    expect(SERVICES_BILLING_OPS).toMatch(/ssub\.(change_plan|cancel|reactivate)\(/);
+    // Ҳеҷ арифметикаи пул: на зарб, на ҷамъи `Decimal`.
+    expect(SERVICES_BILLING_OPS).not.toMatch(/Decimal\([^)]*\)\s*[*+\-/]/);
+  });
+
+  it("declares the operations gate on its OWN permission code", () => {
+    // `operations_view` аз `usage_view` ҶУДОст: якум савол дар бораи ХУДИ
+    // система мепурсад, дуюм дар бораи муштарӣ. Ҳарду ҳозир ба ҳар се нақш
+    // дода мешаванд, вале ҷудо кардани коди мавҷуда пас аз он ки касе онро
+    // дорад, тағйири вайронкунанда мебуд — ҷудо ТАВАЛЛУД шудан арзон аст.
+    expect(VIEWS_OPERATIONS).toContain("PlatformPermission.OPERATIONS_VIEW");
+    expect(VIEWS_ANALYTICS).toContain("PlatformPermission.USAGE_VIEW");
+    // Ягона амали НАВИШТи саҳифа `HasPlatformPermission` мехоҳад, на `ReadOnly`.
+    expect(VIEWS_OPERATIONS).toMatch(
+      /class PlatformTaskFailureResolveView\(PlatformBaseView\)[\s\S]*?HasPlatformPermission/
+    );
+  });
+
+  it("keeps the attention feed unpaginated — and says so in the payload", () => {
+    // *** ЧАРО ИН ГЕЙТ ***
+    // Феҳрист дар ХОТИРА сохта мешавад ва барои ҳар код бо
+    // `ATTENTION_FEED_LIMIT` бурида мегардад. Саҳифабандии он иллюзияи
+    // пуррагӣ медод, бинобар ин backend `row_limit_per_code`-ро дар ҷавоб
+    // мефиристад ва мизоҷ БОЯД онро дошта бошад — вагарна оператор «20
+    // мушкил»-ро ҳамчун «ҳамагӣ 20 мушкил» мехонд.
+    expect(VIEWS_OPERATIONS).toMatch(
+      /class PlatformAttentionView[\s\S]*?class PlatformWebhookDeliveryListView/
+    );
+    expect(SERVICES_OPERATIONS).toMatch(/"row_limit_per_code": ATTENTION_FEED_LIMIT/);
+    expect(interfaceKeys(ALL_TYPES, "PlatformAttentionFeed")).toContain("row_limit_per_code");
+    // Мизоҷ онро бо `get` мегирад, на `getList`: ҷавоб `results`/`count`
+    // надорад ва `getList` `undefined` медод.
+    expect(codeOnly(clientFile("operations.ts"))).toMatch(
+      /http\.get<PlatformAttentionFeed>/
+    );
   });
 });
 
@@ -484,6 +623,9 @@ const COMPANY_ROW_FIELDS = [
   "trial_ends_at",
   "user_count",
   "project_count",
+  // Phase 17: то ин мавҷ `storage_bytes` ТАНҲО дар тафсилоти ширкат буд ва
+  // саҳифаи «Истифода» дар сутуни ҳаҷм «—» мегузошт.
+  "storage_bytes",
   "created_at",
   "last_activity_at",
 ];
@@ -695,6 +837,9 @@ const BILLING_CASES: readonly [string, string, string[]][] = [
       "cancel_at_period_end",
       "grace_until",
       "mrr",
+      // Phase 17.2: `expected_version`-и `change-plan/` маҳз аз ин майдон
+      // меояд — бе он мутатсия ҳамеша 409 мегирифт.
+      "row_version",
       "created_at",
     ],
   ],
@@ -768,6 +913,209 @@ const BILLING_CASES: readonly [string, string, string[]][] = [
       "generated_at",
     ],
   ],
+  // --- баданҳои мутатсия (17.2) ---
+  [
+    "PlatformInvoiceLineSerializer",
+    "PlatformInvoiceLineInput",
+    ["description", "quantity", "unit_price", "amount", "sort_order"],
+  ],
+  [
+    "PlatformInvoiceCreateSerializer",
+    "PlatformInvoiceCreateBody",
+    [
+      "company_id",
+      "lines",
+      "period_start",
+      "period_end",
+      "plan_code",
+      "discount",
+      "tax",
+      "currency",
+      "due_date",
+      "issue",
+    ],
+  ],
+  [
+    "PlatformPaymentCreateSerializer",
+    "PlatformPaymentCreateBody",
+    [
+      "company_id",
+      "amount",
+      "currency",
+      "invoice_id",
+      "external_id",
+      "reference",
+      "status",
+      "failure_reason",
+    ],
+  ],
+  ["PlatformVoidInvoiceSerializer", "PlatformVoidInvoiceBody", ["reason"]],
+  [
+    "PlatformChangePlanSerializer",
+    "PlatformChangePlanBody",
+    ["plan_code", "expected_version", "force", "reason"],
+  ],
+  [
+    "PlatformCancelSubscriptionSerializer",
+    "PlatformCancelSubscriptionBody",
+    ["at_period_end", "reason"],
+  ],
+  [
+    "PlatformReactivateSubscriptionSerializer",
+    "PlatformReactivateSubscriptionBody",
+    ["reason"],
+  ],
+];
+
+/** Амалиёти платформа — манбаи ҷудо (`serializers_operations.py`). */
+const OPERATIONS_CASES: readonly [string, string, string[]][] = [
+  [
+    "PlatformOperationsSummarySerializer",
+    "PlatformOperationsSummary",
+    [
+      "window_hours",
+      "webhook_endpoints_total",
+      "webhook_endpoints_disabled",
+      "webhook_endpoints_paused",
+      "webhook_deliveries_total",
+      "webhook_deliveries_succeeded",
+      "webhook_deliveries_failed",
+      "webhook_deliveries_exhausted",
+      "notification_attempts_total",
+      "notification_attempts_sent",
+      "notification_attempts_failed",
+      "notification_attempts_deferred",
+      "task_failures_open",
+      "task_failures_resolved",
+      "api_keys_expiring_soon",
+      "api_key_expiry_window_days",
+      "generated_at",
+    ],
+  ],
+  [
+    "PlatformAttentionRowSerializer",
+    "PlatformAttentionRow",
+    [
+      "code",
+      "severity",
+      "object_type",
+      "object_id",
+      "object_label",
+      "context",
+      "company_id",
+      "company_name",
+    ],
+  ],
+  [
+    "PlatformAttentionFeedSerializer",
+    "PlatformAttentionFeed",
+    ["items", "total", "by_severity", "window_hours", "row_limit_per_code", "generated_at"],
+  ],
+  [
+    "PlatformWebhookDeliveryRowSerializer",
+    "PlatformWebhookDeliveryRow",
+    [
+      "id",
+      "company_id",
+      "company_name",
+      "endpoint_id",
+      "endpoint_name",
+      "event_code",
+      "status",
+      "attempt_count",
+      "response_status",
+      "error_message",
+      "duration_ms",
+      "next_attempt_at",
+      "completed_at",
+      "created_at",
+    ],
+  ],
+  [
+    "PlatformNotificationDeliveryRowSerializer",
+    "PlatformNotificationDeliveryRow",
+    [
+      "id",
+      "company_id",
+      "company_name",
+      "notification_id",
+      "notification_type",
+      "recipient_id",
+      "channel",
+      "provider",
+      "status",
+      "attempt",
+      "error_code",
+      "scheduled_for",
+      "sent_at",
+      "failed_at",
+      "created_at",
+    ],
+  ],
+  [
+    "PlatformTaskFailureRowSerializer",
+    "PlatformTaskFailureRow",
+    [
+      "id",
+      "task_name",
+      "queue",
+      "exception_class",
+      "exception_message",
+      "last_task_id",
+      "occurrences",
+      "first_seen_at",
+      "last_seen_at",
+      "resolved_at",
+      "resolved_by_id",
+      "resolve_note",
+    ],
+  ],
+  ["PlatformTaskFailureResolveSerializer", "PlatformTaskFailureResolveBody", ["note"]],
+  [
+    "PlatformHealthCheckSerializer",
+    "PlatformHealthCheck",
+    ["ok", "detail", "latency_ms", "worker_count", "workers", "timeout_seconds"],
+  ],
+  ["PlatformHealthSerializer", "PlatformHealth", ["status", "checks", "degraded", "checked_at"]],
+];
+
+/** Аналитикаи платформа — манбаи ҷудо (`serializers_analytics.py`). */
+const ANALYTICS_CASES: readonly [string, string, string[]][] = [
+  ["PlatformMonthPointSerializer", "PlatformMonthPoint", ["month", "count"]],
+  [
+    "PlatformConversionSerializer",
+    "PlatformTrialConversion",
+    ["cohort", "converted", "rate", "window_months", "window_start"],
+  ],
+  [
+    "PlatformUsageDistributionSerializer",
+    "PlatformUsageDistributionRow",
+    ["metric", "companies", "total", "average"],
+  ],
+  [
+    "PlatformAnalyticsPlanSerializer",
+    "PlatformAnalyticsPlanRow",
+    ["plan_code", "plan_name", "count", "mrr"],
+  ],
+  [
+    "PlatformAnalyticsSerializer",
+    "PlatformAnalytics",
+    [
+      "window_months",
+      "companies_by_month",
+      "subscriptions_by_month",
+      "trial_conversion",
+      "active_subscriptions",
+      "mrr",
+      "arr",
+      "currency",
+      "churn_by_month",
+      "plan_distribution",
+      "overdue_invoices",
+      "usage_distribution",
+      "generated_at",
+    ],
+  ],
 ];
 
 describe("platform serializer contract", () => {
@@ -789,6 +1137,43 @@ describe("platform serializer contract", () => {
   it.each(BILLING_CASES)("%s == %s", (serializer, tsName, fields) => {
     expect(serializerFields(SERIALIZERS_BILLING, serializer).sort()).toEqual([...fields].sort());
     expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it.each(OPERATIONS_CASES)("%s == %s", (serializer, tsName, fields) => {
+    expect(serializerFields(SERIALIZERS_OPERATIONS, serializer).sort()).toEqual(
+      [...fields].sort()
+    );
+    expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it.each(ANALYTICS_CASES)("%s == %s", (serializer, tsName, fields) => {
+    expect(serializerFields(SERIALIZERS_ANALYTICS, serializer).sort()).toEqual([...fields].sort());
+    expect(interfaceKeys(ALL_TYPES, tsName).sort()).toEqual([...fields].sort());
+  });
+
+  it("never exposes customer CONTENT through the cross-tenant operations rows", () => {
+    // *** ҚОИДАИ PII-и §17.6 ***
+    // Панел аз болои ҳамаи муштариён меистад ва оператор ҳуқуқи дидани
+    // МАЗМУНи муштариро надорад. `fields = "__all__"` рӯзе ҳамаашро
+    // мебаровард ва ҳеҷ кас инро дар review намедид — рӯйхати ошкори майдон
+    // ҳамон домро мебандад, ва ин ҷо он қулф мешавад.
+    const webhook = interfaceKeys(ALL_TYPES, "PlatformWebhookDeliveryRow");
+    for (const secret of ["payload", "response_snippet", "url", "secret"]) {
+      expect(webhook).not.toContain(secret);
+    }
+    const notification = interfaceKeys(ALL_TYPES, "PlatformNotificationDeliveryRow");
+    for (const secret of ["title", "body", "data", "recipient_email", "email"]) {
+      expect(notification).not.toContain(secret);
+    }
+    // Ҳамон қоида дар худи serializer-и Python низ ҳаст. Санҷиш ба МАЙДОН
+    // мебандад, на ба матн: ибораи `fields = "__all__"` дар docstring-и
+    // модул ҲАСТ ва маҳз он тавзеҳ медиҳад, ки чаро ҳар майдон дастӣ эълон
+    // мешавад — ҷустуҷӯи он дар тамоми файл ҳамон эзоҳро сурх мекард.
+    expect(SERIALIZERS_OPERATIONS).not.toMatch(/^ {4}fields = /m);
+    expect(SERIALIZERS_OPERATIONS).not.toMatch(/^ {4}payload =/m);
+    expect(SERIALIZERS_OPERATIONS).not.toMatch(/^ {4}(title|body) =/m);
+    // `ModelSerializer` дар ин файл умуман набояд бошад.
+    expect(SERIALIZERS_OPERATIONS).not.toContain("ModelSerializer)");
   });
 
   it("keeps `PlatformPlanUpdateSerializer` a loosened copy of the create body", () => {
@@ -951,6 +1336,102 @@ describe("platform enums", () => {
     expect(tsConstArray(saasCommon, "LIMIT_CODES")).toEqual(registryLimits);
   });
 
+  it("mirrors the operations enums of the integrations and notifications apps", () => {
+    // Ҳеҷ кадоми ин enum-ҳо дар `platform_admin` НЕСТ ва набояд бошад:
+    // панел ба ҷадвалҳои бегона нигоҳ мекунад. Аз ин рӯ манбаъ маҳз ҳамон
+    // апп-ҳоянд — нусхаи дуюм рӯзе ду рӯйхати гуногуни филтр месохт.
+    const webhookModels = readSource(
+      join(REPO_ROOT, "backend", "apps", "integrations", "models_webhook.py")
+    );
+    expect(textChoices(webhookModels, "WebhookDeliveryStatus")).toEqual([
+      "pending",
+      "delivering",
+      "succeeded",
+      "failed",
+      "exhausted",
+      "dropped",
+    ]);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_WEBHOOK_DELIVERY_STATUSES")).toEqual([
+      "pending",
+      "delivering",
+      "succeeded",
+      "failed",
+      "exhausted",
+      "dropped",
+    ]);
+
+    // `DeliveryAttempt.Status`/`Channel` дар `apps/notifications/models.py`
+    // мезиянд, вале `Notification.Status` низ ҳамон номро дорад — бинобар ин
+    // номи ПУРРА дода мешавад (`textChoices` синфи волидро ҳал мекунад).
+    const notificationModels = readSource(
+      join(REPO_ROOT, "backend", "apps", "notifications", "models.py")
+    );
+    expect(textChoices(notificationModels, "DeliveryAttempt.Channel")).toEqual([
+      "in_app",
+      "email",
+      "sms",
+    ]);
+    // `skipped_demo` ҳолати ПАНҶУМ аст ва он ҳатман дар рӯйхат мемонад:
+    // «канал дар ин насб намоишӣ аст ва паём ҳеҷ ҷо нарафт» на `sent` аст,
+    // на `failed` — ва оператор бояд маҳз ҳаминро бубинад.
+    expect(textChoices(notificationModels, "DeliveryAttempt.Status")).toEqual([
+      "pending",
+      "deferred",
+      "sent",
+      "failed",
+      "skipped_demo",
+    ]);
+    // Ду `Status` ҳақиқатан ҶУДОанд — вагарна санҷиши болоӣ бемаъно мебуд.
+    expect(textChoices(notificationModels, "Notification.Status")).toEqual(["unread", "read"]);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_NOTIFICATION_CHANNELS")).toEqual([
+      "in_app",
+      "email",
+      "sms",
+    ]);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_NOTIFICATION_ATTEMPT_STATUSES")).toEqual([
+      "pending",
+      "deferred",
+      "sent",
+      "failed",
+      "skipped_demo",
+    ]);
+  });
+
+  it("mirrors the attention codes and severities of `services_overview`", () => {
+    // Матни худсохти backend ба UI дода намешавад: фронт бо коди устувор
+    // тарҷумаи худро интихоб мекунад. Ҳар коди нави Python бе тарҷума
+    // мемонд — ва маҳз ин ҷо ошкор мешавад.
+    const overview = readSource(
+      join(REPO_ROOT, "backend", "apps", "integrations", "services_overview.py")
+    );
+    const severities = Array.from(
+      overview
+        .slice(overview.indexOf("class AttentionSeverity:"), overview.indexOf("class AttentionCode:"))
+        .matchAll(/^ {4}[A-Z_]+ = "([a-z_]+)"/gm)
+    ).map((hit) => hit[1] ?? "");
+    expect(severities).toEqual(["critical", "warning", "info"]);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_ATTENTION_SEVERITIES")).toEqual(severities);
+
+    const codesBlock = overview.slice(overview.indexOf("class AttentionCode:"));
+    const codes = Array.from(
+      codesBlock.slice(0, codesBlock.indexOf("\n# ")).matchAll(/^ {4}[A-Z_]+ = "([a-z_]+)"/gm)
+    ).map((hit) => hit[1] ?? "");
+    expect(new Set(tsConstArray(ALL_TYPES, "PLATFORM_ATTENTION_CODES"))).toEqual(new Set(codes));
+  });
+
+  it("mirrors the deep health check names", () => {
+    // Тартиби намоиш аз рӯйхати ошкор меояд, на аз `Object.keys(checks)`:
+    // тартиби JSON қарордоди эътимоднок нест.
+    const checks = readSource(join(REPO_ROOT, "backend", "apps", "health", "checks.py"));
+    const open = checks.indexOf("checks = {", checks.indexOf("def deep_status("));
+    // Танҳо литерали `checks = { … }`: ҷавоби `return {…}`-и ҳамон функсия
+    // низ калидҳои 8-фосилаӣ дорад (`status`, `degraded`, `checked_at`).
+    const block = checks.slice(open, checks.indexOf("\n    }", open));
+    const names = Array.from(block.matchAll(/^ {8}"([a-z_]+)": /gm)).map((hit) => hit[1] ?? "");
+    expect(names).toEqual(["database", "cache", "broker", "storage", "celery_workers"]);
+    expect(tsConstArray(ALL_TYPES, "PLATFORM_HEALTH_CHECKS")).toEqual(names);
+  });
+
   it("keeps the support-session TTL bounds identical to Python", () => {
     const max = /SUPPORT_SESSION_MAX_TTL_MINUTES: Final\[int\] = (\d+)/.exec(CONSTANTS);
     const fallback = /SUPPORT_SESSION_DEFAULT_TTL_MINUTES: Final\[int\] = (\d+)/.exec(CONSTANTS);
@@ -1107,16 +1588,21 @@ describe("platform revenue formula stays on the server", () => {
     expect(SERVICES_BILLING).toContain("def billing_summary");
   });
 
-  it("has NO `/platform/usage/` endpoint — the page is derived, not fetched", () => {
-    // *** ҚАРЗИ ОШКОР ***
-    // Саҳифаи `/platform/usage` аз ДУ ҷавоби мавҷуда сохта мешавад
+  it("has NO `/platform/usage/` endpoint — the page is still derived", () => {
+    // *** ҚАРЗИ ҚИСМАН ПӮШИДАШУДА ***
+    // Саҳифаи `/platform/usage` ҳамоно аз ДУ ҷавоби мавҷуда сохта мешавад
     // (`companies/` + `plans/`) ва ҳудуд бо пайвасти `plan_code → plan.limits`
     // гирифта мешавад. Ин ҶУСТУҶӮ аст, на ҳисоби клиентӣ. Агар рӯзе backend
     // `usage/` илова кунад, ин тест сурх мешавад ва саҳифа бояд ба манбаи
     // ҳақиқӣ гузарад.
     expect(declaredPaths(URLPATTERNS_BLOCK)).not.toContain("usage/");
-    // `storage_bytes` дар сатри рӯйхати ширкатҳо НЕСТ — танҳо дар тафсилот.
-    expect(COMPANY_ROW_FIELDS).not.toContain("storage_bytes");
+
+    // *** ЧИ ТАҒЙИР ЁФТ ДАР Phase 17 ***
+    // Пештар ин ҷо талаб мешуд, ки `storage_bytes` дар сатри рӯйхат НАБОШАД
+    // ва саҳифа дар он сутун «—» гузорад. Ҳоло `company_rows` онро дар ҳамон
+    // як дархости ҷамъбастӣ мефиристад (`_storage_bytes`), пас гейт баръакс
+    // мешавад: он бояд БОШАД, вагарна сутун бе сабаб холӣ мемонад.
+    expect(COMPANY_ROW_FIELDS).toContain("storage_bytes");
     expect(pythonTuple(SERVICES_COMPANIES, "USAGE_METRICS")).toContain("storage_bytes");
   });
 

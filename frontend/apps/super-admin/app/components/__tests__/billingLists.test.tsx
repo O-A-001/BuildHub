@@ -1,12 +1,15 @@
-// Обунаҳо ва ҳисобномаҳо: филтрҳо дар URL ва — муҳимтар аз ҳама — ҲЕҶ
-// тугмаи мутатсия дар DOM.
+// Обунаҳо ва ҳисобномаҳо: филтрҳо дар URL ва мутатсияҳои ВОҚЕИИ Phase 17.2.
 //
-// *** ЧАРО НАБУДАНИ ТУГМА ТЕСТИ ОШКОР ДОРАД ***
-// Дар сарҳади ПЛАТФОРМА ҳеҷ `change-plan`, `cancel`, `reactivate`,
-// `mark-paid` ё `void` вуҷуд надорад: ҳамаи чор рӯйхат
-// (`ReadOnlyPlatformPermission`) ҳар методи ғайри-SAFE-ро рад мекунанд.
-// Тугмае, ки ҳатман 405 мегирад, оператори биллингро дар лаҳзаи фаврӣ ба
-// ҳайрат мемонад. Тест ин қоидаро дар CI нигоҳ медорад, на дар ҳуҷҷат.
+// *** ЧИ ТАҒЙИР ЁФТ ДАР ИН ФАЙЛ ***
+// То Phase 17.2 ин ҷо ду тест меистоданд, ки НАБУДАНИ тугмаҳоро талаб
+// мекарданд («дар сарҳади платформа ҳеҷ `change-plan`, `cancel`,
+// `reactivate`, `mark-paid` ё `void` вуҷуд надорад»). Ҳамон вақт ин рост буд.
+// Ҳоло `apps/platform_admin/urls.py` панҷ амалро эълон мекунад ва тестҳо
+// баръакс шуданд: тугмаҳо бояд БОШАНД, дархост бояд ба роҳи ДУРУСТ равад ва
+// `expected_version` бояд аз ҲАМОН сатр гирифта шавад.
+//
+// Ягона чизе, ки ҳамоно НАБУДАНИ он талаб мешавад — `mark-paid`: ҳисобнома
+// тавассути сабти ПАРДОХТ пардохта мешавад, на бо байрақи дастӣ.
 
 import React from "react";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -17,7 +20,13 @@ import InvoicesPage from "../../(platform)/invoices/page";
 import PlatformLayout from "../../(platform)/layout";
 import SubscriptionsPage from "../../(platform)/subscriptions/page";
 import { currentUrl, resetNavigation, setTestLocation } from "./_harness/nextNavigation";
-import { installFetch, page, platformSession, type InstalledFetch } from "./_harness/platformFetch";
+import {
+  apiError,
+  installFetch,
+  page,
+  platformSession,
+  type InstalledFetch,
+} from "./_harness/platformFetch";
 import {
   fakeDashboard,
   fakeInvoiceRow,
@@ -108,19 +117,155 @@ describe("platform subscriptions list", () => {
     expect(url).not.toContain("past_due=false");
   });
 
-  it("offers ONLY «open company» — no mutation control exists", async () => {
+  it("offers the three real mutations and warns that they are REAL", async () => {
     mountSubscriptions();
     await screen.findByText("Сохтмони Наврӯз");
 
     const table = screen.getByRole("table");
-    // Ҳеҷ тугма дар ҷадвал: ҳар амали обуна аз мизи кории ХУДИ ширкат
-    // мегузарад.
-    expect(within(table).queryAllByRole("button")).toEqual([]);
+    for (const key of [
+      "platform.subscriptions.action.changePlan",
+      "platform.subscriptions.action.cancel",
+      "platform.subscriptions.action.reactivate",
+    ]) {
+      expect(within(table).getByRole("button", { name: tg(key) })).toBeInTheDocument();
+    }
+    // Истиноди «Кушодани ширкат» мемонад: он ҳанӯз ҳам роҳи кӯтоҳ ба
+    // контексти муштарӣ аст — вале дигар ЯГОНА амал нест.
     expect(
       within(table).getAllByRole("link", { name: tg("platform.billing.openCompany") }).length
     ).toBeGreaterThan(0);
-    // Огоҳии ошкор дар боло — оператор тугмаро бефоида намекобад.
-    expect(screen.getByText(tg("platform.billing.readOnly"))).toBeInTheDocument();
+    // Матни кӯҳнаи «ин бахш ТАНҲО ХОНИШ аст» дигар вуҷуд НАДОРАД.
+    expect(screen.getByText(tg("platform.billing.mutationNotice"))).toBeInTheDocument();
+    expect(screen.getByText(tg("platform.billing.serverDecides"))).toBeInTheDocument();
+  });
+
+  it("sends `expected_version` taken from THAT row, not a guess", async () => {
+    // *** ГЕЙТИ АСОСИИ 17.2 ***
+    // `row_version`-и fixture ҚАСДАН `7` аст. Агар мизоҷ рӯзе қимати
+    // «охирин»-и хаёлӣ (масалан `0` ё `1`) мефиристод, optimistic locking-и
+    // сервер хомӯшона хомӯш мешуд ва ду оператор кори ҳамдигарро мепӯшонданд.
+    const fetchState = mountSubscriptions();
+    await screen.findByText("Сохтмони Наврӯз");
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.subscriptions.action.changePlan") })
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByLabelText(tg("platform.subscriptions.field.planCode")));
+    await user.type(
+      within(dialog).getByLabelText(tg("platform.subscriptions.field.planCode")),
+      "enterprise"
+    );
+    await user.click(within(dialog).getByRole("button", { name: tg("platform.billing.action.submit") }));
+
+    await waitFor(() => {
+      expect(fetchState.matching("/change-plan/").length).toBeGreaterThan(0);
+    });
+    const call = fetchState.matching("/change-plan/")[0];
+    expect(call?.method).toBe("POST");
+    expect(call?.body).toMatchObject({ plan_code: "enterprise", expected_version: 7 });
+  });
+
+  it("explains a 409 stale version as «reload», not as a generic conflict", async () => {
+    installFetch({
+      ...platformSession({ dashboard: { status: 200, body: fakeDashboard() } }),
+      "/platform/subscriptions/": page([fakeSubscriptionRow()]),
+      "/change-plan/": apiError(409, "saas_stale_version"),
+    });
+    renderPlatform(
+      <PlatformLayout>
+        <SubscriptionsPage />
+      </PlatformLayout>
+    );
+    await screen.findByText("Сохтмони Наврӯз");
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.subscriptions.action.changePlan") })
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: tg("platform.billing.action.submit") }));
+
+    // Ҳам матни коди хато ва ҳам дастури амал («саҳифаро нав кунед»).
+    expect(await screen.findByText(tg("platform.errors.saas_stale_version"))).toBeInTheDocument();
+    expect(screen.getByText(tg("platform.subscriptions.staleVersion"))).toBeInTheDocument();
+    // Коди ХОМ ҳеҷ гоҳ ба экран намебарояд.
+    expect(screen.queryByText("saas_stale_version")).toBeNull();
+  });
+
+  it("shows the breached limits of a 409 downgrade and only THEN offers `force`", async () => {
+    // Чекбокси `force` то ҷавоби сервер УМУМАН дида намешавад: он набояд ба
+    // «тугмаи гузаштан аз ҳама қоида» табдил ёбад.
+    installFetch({
+      ...platformSession({ dashboard: { status: 200, body: fakeDashboard() } }),
+      "/platform/subscriptions/": page([fakeSubscriptionRow()]),
+      "/change-plan/": {
+        status: 409,
+        body: {
+          error: {
+            code: "downgrade_usage_exceeded",
+            message: "downgrade_usage_exceeded",
+            details: {
+              direction: "downgrade",
+              new_plan_code: "starter",
+              over_limits: [{ resource: "users", current: 24, limit: 10 }],
+              force_allowed: true,
+            },
+            request_id: "test-request-id",
+          },
+        },
+      },
+    });
+    renderPlatform(
+      <PlatformLayout>
+        <SubscriptionsPage />
+      </PlatformLayout>
+    );
+    await screen.findByText("Сохтмони Наврӯз");
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.subscriptions.action.changePlan") })
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).queryByLabelText(tg("platform.subscriptions.field.force"))
+    ).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: tg("platform.billing.action.submit") }));
+
+    expect(
+      await screen.findByText(tg("platform.subscriptions.overLimits.title"))
+    ).toBeInTheDocument();
+    // Ҳудуди вайроншуда бо номи ТАРҶУМАШУДАИ реестри `saas` меояд.
+    expect(screen.getByText(tg("saas.limits.users.name"))).toBeInTheDocument();
+    expect(screen.getByText("24")).toBeInTheDocument();
+    // Акнун — ва танҳо акнун — роҳи алтернативӣ пешниҳод мешавад.
+    expect(
+      within(await screen.findByRole("dialog")).getByLabelText(
+        tg("platform.subscriptions.field.force")
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("sends `at_period_end` explicitly on cancel", async () => {
+    // Хомӯш кардани фаврии муштарӣ набояд ҳеҷ гоҳ натиҷаи майдони
+    // фаромӯшшуда бошад — мизоҷ байрақро ҲАМЕША ошкоро мефиристад.
+    const fetchState = mountSubscriptions();
+    await screen.findByText("Сохтмони Наврӯз");
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.subscriptions.action.cancel") })
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: tg("platform.billing.action.submit") }));
+
+    await waitFor(() => {
+      expect(fetchState.matching("/cancel/").length).toBeGreaterThan(0);
+    });
+    expect(fetchState.matching("/cancel/")[0]?.body).toMatchObject({ at_period_end: true });
   });
 });
 
@@ -153,17 +298,79 @@ describe("platform invoices list", () => {
     expect(url).toContain("overdue=true");
   });
 
-  it("offers ONLY «open company» — no «mark paid» and no «void»", async () => {
-    // Ин ду амал дар `apps/subscriptions/services_billing` мезиянд ва
-    // сарҳади онҳо TENANT-ӣ аст. Дар панели платформа онҳо УМУМАН вуҷуд
-    // надоранд.
+  it("offers «issue» and «void» but NEVER «mark paid»", async () => {
+    // `issue` ва `void` дар Phase 17.2 пайдо шуданд. `mark-paid` ҳамоно
+    // НЕСТ: ҳисобнома тавассути сабти ПАРДОХТ пардохта мешавад — маҳз ҳамин
+    // `amount_paid`-и модел ва дафтари пардохтро мувофиқ нигоҳ медорад.
     mountInvoices();
     await screen.findByText("BINV-2026-000042");
 
     const table = screen.getByRole("table");
-    expect(within(table).queryAllByRole("button")).toEqual([]);
     expect(
-      within(table).getAllByRole("link", { name: tg("platform.billing.openCompany") }).length
-    ).toBeGreaterThan(0);
+      within(table).getByRole("button", { name: tg("platform.invoices.action.issue") })
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByRole("button", { name: tg("platform.invoices.action.void") })
+    ).toBeInTheDocument();
+    for (const button of within(table).getAllByRole("button")) {
+      expect(button.textContent ?? "").not.toMatch(/mark[- ]?paid/i);
+    }
+  });
+
+  it("keeps the void button dead until a reason is typed", async () => {
+    // `PlatformVoidInvoiceSerializer.reason` `allow_blank=False` аст —
+    // фиристодани сатри холӣ ҳатман 400 мегирифт. Ин ЯГОНА ҷоест, ки мизоҷ
+    // қоидаи серверро такрор мекунад, ва матни ёрирасон сабабро мегӯяд.
+    mountInvoices();
+    await screen.findByText("BINV-2026-000042");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: tg("platform.invoices.action.void") }));
+    const dialog = await screen.findByRole("dialog");
+    const submit = within(dialog).getByRole("button", {
+      name: tg("platform.billing.action.submit"),
+    });
+    expect(submit).toBeDisabled();
+
+    await user.type(
+      within(dialog).getByLabelText(tg("platform.billing.field.reason")),
+      "шартнома бекор шуд"
+    );
+    expect(submit).toBeEnabled();
+  });
+
+  it("creates a manual invoice with an idempotency key and string money", async () => {
+    // ДУ гейт дар як ҷо: калиди идемпотентӣ дар сарлавҳа (такрори шабакавӣ
+    // ҳуҷҷати дуюм намесозад) ва ҳамаи маблағҳо ҳамчун САТР (ҳеҷ `float`
+    // дар роҳи пул).
+    const fetchState = mountInvoices();
+    await screen.findByText("BINV-2026-000042");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: tg("platform.invoices.action.create") }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(
+      within(dialog).getByLabelText(tg("platform.invoices.field.companyId")),
+      "aaaaaaaa-1111-2222-3333-444444444444"
+    );
+    await user.type(
+      within(dialog).getByLabelText(tg("platform.invoices.lines.description")),
+      "Хидмати иловагӣ"
+    );
+    await user.click(within(dialog).getByRole("button", { name: tg("platform.billing.action.submit") }));
+
+    await waitFor(() => {
+      expect(
+        fetchState.calls.filter(
+          (call) => call.method === "POST" && call.url.includes("/platform/invoices/")
+        ).length
+      ).toBeGreaterThan(0);
+    });
+    const call = fetchState.calls.find(
+      (item) => item.method === "POST" && item.url.includes("/platform/invoices/")
+    );
+    const body = call?.body as Record<string, unknown>;
+    expect(typeof (body.lines as Record<string, unknown>[])[0]?.unit_price).toBe("string");
+    expect(typeof body.tax).toBe("string");
   });
 });

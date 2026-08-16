@@ -474,7 +474,11 @@ export class ApiClient {
     this.platform = createPlatformApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
-      post: (p, b) => this.post(p, b),
+      // Калиди идемпотентӣ ИХТИЁРист ва танҳо ду роҳи Phase 17.2 онро
+      // мебаранд (`POST invoices/`, `POST payments/` — ҳарду
+      // `@idempotent(..., required=False)`). Ҳамон як метод ҳарду ҳолатро
+      // мепӯшонад: бе аргументи сеюм сарлавҳа умуман гузошта намешавад.
+      post: (p, b, k) => this.postWithKey(p, b, k),
       // ЯГОНА истеъмолкунанда `PATCH /platform/plans/{id}/` мебошад —
       // дигар ҳеҷ view-и `apps/platform_admin` навсозии қисман надорад.
       patch: (p, b) => this.patch(p, b),

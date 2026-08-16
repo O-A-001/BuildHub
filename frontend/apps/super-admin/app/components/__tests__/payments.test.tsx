@@ -2,6 +2,7 @@
 
 import React from "react";
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { translate } from "@buildhub/i18n";
 import PaymentsPage from "../../(platform)/payments/page";
@@ -91,11 +92,78 @@ describe("platform payments ledger", () => {
     expect(url).toContain("received_from=2026-08-01");
   });
 
-  it("offers no mutation control — the ledger is read-only", async () => {
+  it("keeps the ROWS free of mutation controls — the ledger itself is history", async () => {
+    // *** ЧАРО ИН ТЕСТ ҚИСМАН МОНД (Phase 17.2) ***
+    // Пештар он «ҳеҷ мутатсия дар тамоми саҳифа»-ро талаб мекард. Ҳоло
+    // саҳифа тугмаи «Сабти пардохт» дорад, вале ҳар САТРИ дафтар ҳамоно
+    // тағйирнопазир аст: пардохти сабтшуда ҳуҷҷати молиявист ва «таҳрир»-и
+    // он дар backend умуман вуҷуд надорад.
     mount();
     await screen.findByText("Сохтмони Наврӯз");
 
     const table = screen.getByRole("table");
     expect(within(table).queryAllByRole("button")).toEqual([]);
+  });
+
+  it("records a manual bank payment with a string amount and an idempotency key", async () => {
+    // Пардохти ДАСТӢ ягона модели пардохти ВОҚЕИИ система аст ва то Phase
+    // 17.2 оператор ҳеҷ роҳи сабти он надошт — пул ба ҳисоб меомад ва
+    // ҳисобномаи муштарӣ то абад `open` мемонад.
+    const fetchState = mount();
+    await screen.findByText("Сохтмони Наврӯз");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: tg("platform.payments.action.record") }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(
+      within(dialog).getByLabelText(tg("platform.payments.field.companyId")),
+      "aaaaaaaa-1111-2222-3333-444444444444"
+    );
+    await user.type(within(dialog).getByLabelText(tg("platform.payments.field.amount")), "176.88");
+    await user.type(
+      within(dialog).getByLabelText(tg("platform.payments.field.externalId")),
+      "TRX-99001"
+    );
+    await user.click(within(dialog).getByRole("button", { name: tg("platform.billing.action.submit") }));
+
+    await waitFor(() => {
+      expect(
+        fetchState.calls.filter(
+          (call) => call.method === "POST" && call.url.includes("/platform/payments/")
+        ).length
+      ).toBeGreaterThan(0);
+    });
+    const call = fetchState.calls.find(
+      (item) => item.method === "POST" && item.url.includes("/platform/payments/")
+    );
+    const body = call?.body as Record<string, unknown>;
+    // Маблағ САТР аст — ҳеҷ `float` дар роҳи пул.
+    expect(body.amount).toBe("176.88");
+    expect(body.external_id).toBe("TRX-99001");
+    // Ҳисобномаи холӣ `null` мешавад, на сатри холӣ: сервер онро ҳамчун
+    // пешпардохти бе ҳисобнома мехонад.
+    expect(body.invoice_id).toBeNull();
+  });
+
+  it("asks for a failure reason ONLY when the recorded payment failed", async () => {
+    // Майдони доимӣ операторро ба пур кардани хонаи бемаъно даъват мекард:
+    // сервер `failure_reason`-ро барои `succeeded` умуман нодида мегирад.
+    mount();
+    await screen.findByText("Сохтмони Наврӯз");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: tg("platform.payments.action.record") }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).queryByLabelText(tg("platform.payments.field.failureReason"))
+    ).toBeNull();
+
+    await user.selectOptions(
+      within(dialog).getByLabelText(tg("platform.payments.field.status")),
+      "failed"
+    );
+    expect(
+      within(dialog).getByLabelText(tg("platform.payments.field.failureReason"))
+    ).toBeInTheDocument();
   });
 });

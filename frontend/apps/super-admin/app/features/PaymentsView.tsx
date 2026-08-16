@@ -1,6 +1,25 @@
 "use client";
 
-// Пардохтҳои платформа (§21) — ҶАДВАЛИ ТАНҲО ХОНИШ.
+// Пардохтҳои платформа (§21) — рӯйхат + сабти боҷи бонкӣ (Phase 17.2).
+//
+// *** ЭЗОҲИ КӮҲНАИ «ҶАДВАЛИ ТАНҲО ХОНИШ» БАРТАРАФ ШУД ***
+// Ин экран сӯрохии амалии №1-ро мебандад: пардохти ДАСТӢ
+// (`BillingPayment.Provider.MANUAL`) ягона модели пардохти ВОҚЕИИ система
+// аст ва то ин мавҷ оператор ҳеҷ роҳи сабти он надошт. Пул ба ҳисоби бонк
+// меомад ва ҳисобномаи муштарӣ то абад `open` мемонад — то он даме ки касе
+// дар shell `record_payment`-ро дастӣ мезад.
+//
+// ЧИ ТАҒЙИР НАЁФТ: ҳисоби `amount_paid`, гузариши `open → paid` ва
+// огоҳиномаи муштарӣ ҳамоно дар `apps/subscriptions/services_billing.py`
+// мебошанд. Ин саҳифа ҳеҷ маблағро ҳисоб намекунад ва `amount`-ро ҳамчун
+// САТР мефиристад.
+//
+// *** ДУ ҚУЛФИ ТАКРОР ***
+// 1. Ҷуфти `(provider, external_id)` дар БАЗА ягона аст — такрори ҳамон
+//    варақаи бонкӣ 409 `billing_payment_already_processed` мегирад;
+// 2. `Idempotency-Key` дар HTTP — такрори ШАБАКАВИИ ҳамон пахши тугма.
+// Якумӣ танҳо вақте кор мекунад, ки оператор рақами амалиётро ДОНАД;
+// дуюмӣ ҳамеша. Аз ин рӯ матни ёрирасон рақами бонкиро ТАВСИЯ мекунад.
 //
 // *** ДУ ҚАРОРИ АМНИЯТИИ ИН ЭКРАН ***
 //
@@ -29,8 +48,19 @@ import { usePlatformAuth } from "../auth";
 import { maskTail, orDash } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
+import { PlatformDialog } from "./PlatformDialog";
 import { PlatformErrorView, PlatformPager } from "./pageStates";
+import { idempotencyKey, usePlatformMutation } from "./platformMutation";
 import { PLATFORM_PAGE_SIZE, useUrlFilters } from "./urlFilters";
+
+/**
+ * Ҳолатҳое, ки `PlatformPaymentCreateSerializer` МЕПАЗИРАД.
+ *
+ * `refunded` дар ин рӯйхат НЕСТ ва ин қасдан: баргардонидани пул амали
+ * ҶУДОи домен аст, на ҳолати сабти дастӣ — serializer онро рад мекунад ва
+ * интихоби мурда дар форма танҳо 400 месохт.
+ */
+const RECORDABLE_STATUSES = ["succeeded", "pending", "failed"] as const;
 
 export function PaymentsView(): React.ReactElement {
   const { locale, t } = useLocale();
@@ -41,6 +71,18 @@ export function PaymentsView(): React.ReactElement {
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<PlatformErrorState | null>(null);
+
+  const [recording, setRecording] = useState(false);
+  const mutation = usePlatformMutation(locale, "platform.common.error");
+  const [companyId, setCompanyId] = useState("");
+  const [invoiceId, setInvoiceId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [payCurrency, setPayCurrency] = useState("TJS");
+  const [externalId, setExternalId] = useState("");
+  const [reference, setReference] = useState("");
+  const [payStatus, setPayStatus] =
+    useState<(typeof RECORDABLE_STATUSES)[number]>("succeeded");
+  const [failureReason, setFailureReason] = useState("");
 
   const filters = useMemo<PlatformPaymentFilters>(
     () => ({
@@ -75,12 +117,70 @@ export function PaymentsView(): React.ReactElement {
     void load();
   }, [load]);
 
+  const openRecord = useCallback(() => {
+    mutation.reset();
+    setCompanyId("");
+    setInvoiceId("");
+    setAmount("");
+    setPayCurrency("TJS");
+    setExternalId("");
+    setReference("");
+    setPayStatus("succeeded");
+    setFailureReason("");
+    setRecording(true);
+  }, [mutation]);
+
+  const submitRecord = useCallback(async () => {
+    const ok = await mutation.run(
+      () =>
+        client.platform.billing.recordPayment(
+          {
+            company_id: companyId.trim(),
+            // Маблағ САТР мемонад: `Number()` дар роҳи пул мамнӯъ аст.
+            amount: amount.trim(),
+            currency: payCurrency.trim().toUpperCase(),
+            // Холӣ -> `null`: серверро водор мекунад пардохтро ҳамчун
+            // пешпардохти бе ҳисобнома бинависад, на ба ҳисобномаи хаёлӣ.
+            invoice_id: invoiceId.trim() === "" ? null : invoiceId.trim(),
+            external_id: externalId.trim(),
+            reference: reference.trim(),
+            status: payStatus,
+            failure_reason: failureReason.trim(),
+          },
+          idempotencyKey()
+        ),
+      "platform.payments.done"
+    );
+    if (ok) {
+      setRecording(false);
+      await load();
+    }
+  }, [
+    amount,
+    client,
+    companyId,
+    externalId,
+    failureReason,
+    invoiceId,
+    load,
+    mutation,
+    payCurrency,
+    payStatus,
+    reference,
+  ]);
+
   return (
     <section>
       <h1>{t("platform.payments.title")}</h1>
       <p className="muted">{t("platform.payments.subtitle")}</p>
-      <p className="notice">{t("platform.billing.readOnly")}</p>
+      <p className="notice">{t("platform.billing.mutationNotice")}</p>
       <p className="muted">{t("platform.payments.externalIdMasked")}</p>
+
+      <div className="reorder">
+        <button type="button" onClick={openRecord} disabled={mutation.busy}>
+          {t("platform.payments.action.record")}
+        </button>
+      </div>
 
       <div className="filters">
         <div className="field">
@@ -151,6 +251,125 @@ export function PaymentsView(): React.ReactElement {
           {t("platform.common.action.reset")}
         </button>
       </div>
+
+      {recording ? (
+        <PlatformDialog
+          titleId="pay-record-title"
+          title={t("platform.payments.dialog.record")}
+          footer={
+            <>
+              <button type="button" onClick={() => void submitRecord()} disabled={mutation.busy}>
+                {mutation.busy
+                  ? t("platform.billing.saving")
+                  : t("platform.billing.action.submit")}
+              </button>
+              <button type="button" onClick={() => setRecording(false)} disabled={mutation.busy}>
+                {t("platform.billing.action.close")}
+              </button>
+            </>
+          }
+        >
+          <p className="muted">{t("platform.billing.idempotency")}</p>
+
+          <div className="field">
+            <label htmlFor="pay-company">{t("platform.payments.field.companyId")}</label>
+            <input
+              id="pay-company"
+              type="text"
+              value={companyId}
+              onChange={(event) => setCompanyId(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pay-invoice">{t("platform.payments.field.invoiceId")}</label>
+            <input
+              id="pay-invoice"
+              type="text"
+              value={invoiceId}
+              onChange={(event) => setInvoiceId(event.target.value)}
+            />
+            <span className="muted">{t("platform.payments.field.invoiceIdHint")}</span>
+          </div>
+          <div className="field">
+            <label htmlFor="pay-amount">{t("platform.payments.field.amount")}</label>
+            {/* `type="text"`: `valueAsNumber` роҳи хомӯшро ба `float` мекушояд. */}
+            <input
+              id="pay-amount"
+              type="text"
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pay-cur">{t("platform.payments.field.currency")}</label>
+            <input
+              id="pay-cur"
+              type="text"
+              maxLength={3}
+              value={payCurrency}
+              onChange={(event) => setPayCurrency(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pay-external">{t("platform.payments.field.externalId")}</label>
+            <input
+              id="pay-external"
+              type="text"
+              value={externalId}
+              onChange={(event) => setExternalId(event.target.value)}
+            />
+            <span className="muted">{t("platform.payments.field.externalIdHint")}</span>
+          </div>
+          <div className="field">
+            <label htmlFor="pay-reference">{t("platform.payments.field.reference")}</label>
+            <input
+              id="pay-reference"
+              type="text"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pay-new-status">{t("platform.payments.field.status")}</label>
+            <select
+              id="pay-new-status"
+              value={payStatus}
+              onChange={(event) =>
+                setPayStatus(event.target.value as (typeof RECORDABLE_STATUSES)[number])
+              }
+            >
+              {RECORDABLE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {platformStatusLabel(locale, "paymentStatus", status)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {/*
+            Сабаби нокомӣ ТАНҲО барои `failed` маъно дорад: барои ҳолати
+            дигар сервер онро нодида мегирад ва майдони доимӣ операторро ба
+            пур кардани хонаи бемаъно даъват мекард.
+          */}
+          {payStatus === "failed" ? (
+            <div className="field">
+              <label htmlFor="pay-failure">{t("platform.payments.field.failureReason")}</label>
+              <input
+                id="pay-failure"
+                type="text"
+                value={failureReason}
+                onChange={(event) => setFailureReason(event.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {mutation.error !== null ? <PlatformErrorView state={mutation.error} t={t} /> : null}
+        </PlatformDialog>
+      ) : null}
+
+      {mutation.successKey !== "" && !recording ? (
+        <p className="success">{t(mutation.successKey)}</p>
+      ) : null}
 
       {error !== null ? <PlatformErrorView state={error} t={t} /> : null}
       {loading ? <p className="muted">{t("platform.common.loading")}</p> : null}

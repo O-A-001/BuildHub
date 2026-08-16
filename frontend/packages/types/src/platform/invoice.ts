@@ -93,3 +93,67 @@ export interface PlatformInvoiceFilters {
   page?: number;
   page_size?: number;
 }
+
+// =============================================================================
+// Баданҳои мутатсия (Phase 17.2)
+// =============================================================================
+//
+// *** ЭЗОҲИ КӮҲНАИ БОЛОӢ ***
+// Сарлавҳаи ин файл мегӯяд «ТАНҲО ХОНИШ» ва он то Phase 17.2 рост буд. Ҳоло
+// `PlatformInvoiceListView.post`, `…/issue/` ва `…/void/` вуҷуд доранд.
+// Панҷ инварианти молиявӣ ҳамоно дар ЯК ҷо мемонанд
+// (`apps/subscriptions/services_billing.py`) — сарҳади платформа онҳоро
+// ДАЪВАТ мекунад, на такрор.
+//
+// `mark-paid` ҳамоно НЕСТ: ҳисобнома тавассути сабти ПАРДОХТ пардохта
+// мешавад (`POST /platform/payments/`), на бо байрақи дастӣ. Ҳамин ягона
+// роҳ `amount_paid`-и модел ва дафтари пардохтро мувофиқ нигоҳ медорад.
+
+/**
+ * Як сатри ҳисобномаи дастӣ — `PlatformInvoiceLineSerializer`.
+ *
+ * `amount` ИХТИЁРист: бе он сервер `quantity × unit_price`-ро худаш ҳисоб
+ * мекунад. Мизоҷ ҳеҷ гоҳ ин зарбро такрор НАМЕКУНАД — `Decimal`-и Python ва
+ * `number`-и JS ду натиҷаи гуногун медиҳанд ва ҳуҷҷати молиявӣ ҷои чунин
+ * фарқ нест. Ҳамаи се майдони пулӣ ҳамчун САТР фиристода мешаванд.
+ */
+export interface PlatformInvoiceLineInput {
+  description: string;
+  quantity?: DecimalString;
+  unit_price?: DecimalString;
+  /** Танҳо вақте дода мешавад, ки тахфифи САТРӢ ҳисобро вайрон кунад. */
+  amount?: DecimalString;
+  sort_order?: number;
+}
+
+/**
+ * `POST /platform/invoices/` — ҳисобномаи ДАСТӢ (хидмати иловагӣ, ислоҳ,
+ * шартномаи хусусӣ).
+ *
+ * `issue` дар сервер пешфарз `true` аст. UI онро ОШКОРО мефиристад, то
+ * оператор бидонад, ки ҳуҷҷат фавран ба муштарӣ мебарояд ё дар `draft`
+ * мемонад.
+ */
+export interface PlatformInvoiceCreateBody {
+  company_id: UUID;
+  lines: PlatformInvoiceLineInput[];
+  period_start: ISODateTime;
+  period_end: ISODateTime;
+  plan_code?: string;
+  discount?: DecimalString;
+  tax?: DecimalString;
+  currency?: string;
+  /** `DateField` — `YYYY-MM-DD`, бе вақт. */
+  due_date?: string | null;
+  issue?: boolean;
+}
+
+/**
+ * `POST /platform/invoices/{id}/void/` — сабаб ҲАТМИСТ.
+ *
+ * `allow_blank=False`-и serializer қасдан аст: сатри холӣ 400-и валидатсия
+ * медиҳад, на 422-и қоидаи домен, то UI майдони ДАҚИҚРО нишон диҳад.
+ */
+export interface PlatformVoidInvoiceBody {
+  reason: string;
+}

@@ -39,8 +39,22 @@ export const billing: PlatformNamespace = {
     "platform.billing.summary.count": "Шумора",
     "platform.billing.summary.amount": "Маблағ",
     "platform.billing.summary.period": "Давра",
-    "platform.billing.readOnly":
-      "Ин бахш ТАНҲО ХОНИШ аст: тағйири обуна ва ҳисобнома аз мизи кории худи ширкат мегузарад.",
+    // *** КАЛИДИ КӮҲНАИ `platform.billing.readOnly` БАРТАРАФ ШУД (17.2) ***
+    // Матни он мегуфт: «ин бахш ТАНҲО ХОНИШ аст: тағйири обуна ва ҳисобнома
+    // аз мизи кории худи ширкат мегузарад». Ин дигар рост нест ва бадтараш —
+    // он ҳеҷ гоҳ пурра рост набуд: мизи кории ширкат сабти боҷи бонкиро
+    // умуман надорад ва оператор ҳеҷ роҳи расидан ба он надошт.
+    "platform.billing.mutationNotice":
+      "Амалҳои ин саҳифа ВОҚЕИАНД ва фавран ба муштарӣ таъсир мерасонанд. Ҳисоби пул ҳамоно дар сервер мемонад — консол танҳо онро даъват мекунад ва ҳар амал дар журнали аудит бо номи шумо сабт мешавад.",
+    "platform.billing.serverDecides":
+      "Кадом амал иҷозат аст, СЕРВЕР қарор мегирад. Агар амал рад шавад, сабаби дақиқ дар ҳамин саҳифа нишон дода мешавад.",
+    "platform.billing.idempotency":
+      "Такрори тасодуфии дархост ҳуҷҷати дуюм намесозад: ҳар фиристодан калиди ягона мебарад.",
+    "platform.billing.action.submit": "Тасдиқ",
+    "platform.billing.action.close": "Пӯшидан",
+    "platform.billing.saving": "Иҷро шуда истодааст…",
+    "platform.billing.field.reason": "Сабаб",
+    "platform.billing.field.reasonOptional": "Сабаб (ихтиёрӣ, ба журнал меравад)",
     "platform.billing.openCompany": "Кушодани ширкат",
 
     // --- обунаҳо ---
@@ -113,6 +127,79 @@ export const billing: PlatformNamespace = {
       "Рамзи provider кӯтоҳ карда шудааст: танҳо аломатҳои охир нишон дода мешаванд.",
     "platform.payments.noInvoice": "Бе ҳисобнома",
 
+    // --- амалҳои обуна (17.2) ---
+    "platform.subscriptions.action.changePlan": "Ивази план",
+    "platform.subscriptions.action.cancel": "Бекор кардани обуна",
+    "platform.subscriptions.action.reactivate": "Барқарор кардан",
+    "platform.subscriptions.dialog.changePlan": "Ивази плани обуна",
+    "platform.subscriptions.dialog.cancel": "Бекор кардани обуна",
+    "platform.subscriptions.dialog.reactivate": "Барқарор кардани обуна",
+    "platform.subscriptions.field.planCode": "Коди плани нав",
+    "platform.subscriptions.field.planCodeHint":
+      "Коди дақиқи каталог, масалан professional. Плани ношинос рад мешавад.",
+    "platform.subscriptions.field.force": "Ҳатто ҳангоми зиёдатии ҳудуд иҷро шавад",
+    "platform.subscriptions.field.forceHint":
+      "Танҳо баъд аз дидани рӯйхати ҳудудҳои вайроншуда истифода баред: ширкат аз ҳудуди плани нав берун мемонад.",
+    "platform.subscriptions.field.atPeriodEnd": "Дар охири давра бекор шавад",
+    "platform.subscriptions.field.atPeriodEndHint":
+      "Хомӯш кардани ин байрақ хидматро ФАВРАН мебандад — муштарӣ ҳамон лаҳза дастрасиро гум мекунад.",
+    "platform.subscriptions.overLimits.title": "Ҳудудҳои вайроншудаи плани нав",
+    "platform.subscriptions.overLimits.resource": "Ҳудуд",
+    "platform.subscriptions.overLimits.current": "Истифодаи ҷорӣ",
+    "platform.subscriptions.overLimits.limit": "Ҳадди плани нав",
+    "platform.subscriptions.staleVersion":
+      "Сатр аз ҷониби каси дигар тағйир ёфт. Саҳифаро нав кунед — версияи кӯҳна кори ҳамкорро пӯшонида наметавонад.",
+    "platform.subscriptions.done": "Обуна нав шуд.",
+    "platform.subscriptions.column.rowVersion": "Версия",
+
+    // --- амалҳои ҳисобнома (17.2) ---
+    "platform.invoices.action.create": "Ҳисобномаи дастӣ",
+    "platform.invoices.action.issue": "Баровардан",
+    "platform.invoices.action.void": "Бекор кардан",
+    "platform.invoices.dialog.create": "Ҳисобномаи дастӣ",
+    "platform.invoices.dialog.void": "Бекор кардани ҳисобнома",
+    "platform.invoices.field.companyId": "ID-и ширкат",
+    "platform.invoices.field.companyIdHint":
+      "UUID-и ширкат. Онро аз саҳифаи «Ширкатҳо» нусхабардорӣ кунед.",
+    "platform.invoices.field.periodStart": "Оғози давра",
+    "platform.invoices.field.periodEnd": "Анҷоми давра",
+    "platform.invoices.field.dueDate": "Мӯҳлати пардохт",
+    "platform.invoices.field.currency": "Асъор",
+    "platform.invoices.field.discount": "Тахфиф",
+    "platform.invoices.field.tax": "Андоз",
+    "platform.invoices.field.planCode": "Коди план (ихтиёрӣ)",
+    "platform.invoices.field.issueNow": "Фавран бароварда шавад",
+    "platform.invoices.field.issueNowHint":
+      "Хомӯш бошад, ҳуҷҷат ҳамчун лоиҳа мемонад ва баъд бо тугмаи «Баровардан» мебарояд.",
+    "platform.invoices.lines.title": "Сатрҳои ҳисобнома",
+    "platform.invoices.lines.description": "Тавсиф",
+    "platform.invoices.lines.quantity": "Миқдор",
+    "platform.invoices.lines.unitPrice": "Нархи воҳид",
+    "platform.invoices.lines.add": "Илова кардани сатр",
+    "platform.invoices.lines.remove": "Хориҷ кардани сатр",
+    "platform.invoices.lines.hint":
+      "Ҷамъ дар СЕРВЕР ҳисоб мешавад — консол ҳеҷ рақами пулро зарб намекунад.",
+    "platform.invoices.issueOnlyDraft": "Танҳо ҳуҷҷати лоиҳа бароварда мешавад.",
+    "platform.invoices.voidReasonRequired": "Барои бекор кардан сабаб ҲАТМИСТ.",
+    "platform.invoices.done": "Ҳисобнома нав шуд.",
+
+    // --- сабти пардохт (17.2) ---
+    "platform.payments.action.record": "Сабти пардохт",
+    "platform.payments.dialog.record": "Сабти боҷи бонкӣ",
+    "platform.payments.field.companyId": "ID-и ширкат",
+    "platform.payments.field.invoiceId": "ID-и ҳисобнома (ихтиёрӣ)",
+    "platform.payments.field.invoiceIdHint":
+      "Холӣ монад, пардохт ҳамчун пешпардохти бе ҳисобнома сабт мешавад.",
+    "platform.payments.field.amount": "Маблағ",
+    "platform.payments.field.currency": "Асъор",
+    "platform.payments.field.externalId": "Рақами амалиёти бонкӣ",
+    "platform.payments.field.externalIdHint":
+      "Тавсия мешавад: маҳз ҳамин рақам дар база ягона аст ва такрори ҳамон варақаро мебандад.",
+    "platform.payments.field.reference": "Истинод (тикет, ҳуҷҷат)",
+    "platform.payments.field.status": "Ҳолати пардохт",
+    "platform.payments.field.failureReason": "Сабаби нокомӣ",
+    "platform.payments.done": "Пардохт сабт шуд.",
+
     // --- enum: ҳолати ҳисобнома ---
     "platform.invoiceStatus.draft": "Лоиҳа",
     "platform.invoiceStatus.open": "Кушода",
@@ -147,8 +234,17 @@ export const billing: PlatformNamespace = {
     "platform.billing.summary.count": "Количество",
     "platform.billing.summary.amount": "Сумма",
     "platform.billing.summary.period": "Период",
-    "platform.billing.readOnly":
-      "Раздел ТОЛЬКО ДЛЯ ЧТЕНИЯ: изменение подписки и счёта идёт через рабочий стол самой компании.",
+    "platform.billing.mutationNotice":
+      "Действия на этой странице РЕАЛЬНЫЕ и сразу влияют на клиента. Расчёт денег по-прежнему остаётся на сервере — консоль лишь вызывает его, и каждое действие попадает в журнал аудита под вашим именем.",
+    "platform.billing.serverDecides":
+      "Какое действие разрешено, решает СЕРВЕР. Если действие отклонено, точная причина показывается на этой же странице.",
+    "platform.billing.idempotency":
+      "Случайный повтор запроса не создаёт второй документ: каждая отправка несёт уникальный ключ.",
+    "platform.billing.action.submit": "Подтвердить",
+    "platform.billing.action.close": "Закрыть",
+    "platform.billing.saving": "Выполняется…",
+    "platform.billing.field.reason": "Причина",
+    "platform.billing.field.reasonOptional": "Причина (необязательно, попадёт в журнал)",
     "platform.billing.openCompany": "Открыть компанию",
 
     "platform.subscriptions.title": "Подписки",
@@ -218,6 +314,76 @@ export const billing: PlatformNamespace = {
       "Код provider сокращён: показаны только последние символы.",
     "platform.payments.noInvoice": "Без счёта",
 
+    "platform.subscriptions.action.changePlan": "Смена плана",
+    "platform.subscriptions.action.cancel": "Отменить подписку",
+    "platform.subscriptions.action.reactivate": "Восстановить",
+    "platform.subscriptions.dialog.changePlan": "Смена плана подписки",
+    "platform.subscriptions.dialog.cancel": "Отмена подписки",
+    "platform.subscriptions.dialog.reactivate": "Восстановление подписки",
+    "platform.subscriptions.field.planCode": "Код нового плана",
+    "platform.subscriptions.field.planCodeHint":
+      "Точный код из каталога, например professional. Неизвестный план будет отклонён.",
+    "platform.subscriptions.field.force": "Выполнить даже при превышении лимитов",
+    "platform.subscriptions.field.forceHint":
+      "Используйте только после просмотра списка нарушенных лимитов: компания останется за пределами нового плана.",
+    "platform.subscriptions.field.atPeriodEnd": "Отменить в конце периода",
+    "platform.subscriptions.field.atPeriodEndHint":
+      "Снятый флажок закрывает сервис НЕМЕДЛЕННО — клиент теряет доступ в тот же момент.",
+    "platform.subscriptions.overLimits.title": "Нарушенные лимиты нового плана",
+    "platform.subscriptions.overLimits.resource": "Лимит",
+    "platform.subscriptions.overLimits.current": "Текущее потребление",
+    "platform.subscriptions.overLimits.limit": "Предел нового плана",
+    "platform.subscriptions.staleVersion":
+      "Запись изменил другой пользователь. Обновите страницу — устаревшая версия не может перезаписать чужую правку.",
+    "platform.subscriptions.done": "Подписка обновлена.",
+    "platform.subscriptions.column.rowVersion": "Версия",
+
+    "platform.invoices.action.create": "Ручной счёт",
+    "platform.invoices.action.issue": "Выставить",
+    "platform.invoices.action.void": "Аннулировать",
+    "platform.invoices.dialog.create": "Ручной счёт",
+    "platform.invoices.dialog.void": "Аннулирование счёта",
+    "platform.invoices.field.companyId": "ID компании",
+    "platform.invoices.field.companyIdHint":
+      "UUID компании. Скопируйте его со страницы «Компании».",
+    "platform.invoices.field.periodStart": "Начало периода",
+    "platform.invoices.field.periodEnd": "Конец периода",
+    "platform.invoices.field.dueDate": "Срок оплаты",
+    "platform.invoices.field.currency": "Валюта",
+    "platform.invoices.field.discount": "Скидка",
+    "platform.invoices.field.tax": "Налог",
+    "platform.invoices.field.planCode": "Код плана (необязательно)",
+    "platform.invoices.field.issueNow": "Выставить сразу",
+    "platform.invoices.field.issueNowHint":
+      "Если флажок снят, документ останется черновиком и выйдет позже кнопкой «Выставить».",
+    "platform.invoices.lines.title": "Строки счёта",
+    "platform.invoices.lines.description": "Описание",
+    "platform.invoices.lines.quantity": "Количество",
+    "platform.invoices.lines.unitPrice": "Цена за единицу",
+    "platform.invoices.lines.add": "Добавить строку",
+    "platform.invoices.lines.remove": "Удалить строку",
+    "platform.invoices.lines.hint":
+      "Итог считается на СЕРВЕРЕ — консоль не умножает денежные значения.",
+    "platform.invoices.issueOnlyDraft": "Выставляется только черновик.",
+    "platform.invoices.voidReasonRequired": "Для аннулирования причина ОБЯЗАТЕЛЬНА.",
+    "platform.invoices.done": "Счёт обновлён.",
+
+    "platform.payments.action.record": "Записать платёж",
+    "platform.payments.dialog.record": "Запись банковского платежа",
+    "platform.payments.field.companyId": "ID компании",
+    "platform.payments.field.invoiceId": "ID счёта (необязательно)",
+    "platform.payments.field.invoiceIdHint":
+      "Если оставить пустым, платёж записывается как предоплата без счёта.",
+    "platform.payments.field.amount": "Сумма",
+    "platform.payments.field.currency": "Валюта",
+    "platform.payments.field.externalId": "Номер банковской операции",
+    "platform.payments.field.externalIdHint":
+      "Рекомендуется: именно этот номер уникален в базе и блокирует повтор той же выписки.",
+    "platform.payments.field.reference": "Ссылка (тикет, документ)",
+    "platform.payments.field.status": "Статус платежа",
+    "platform.payments.field.failureReason": "Причина отказа",
+    "platform.payments.done": "Платёж записан.",
+
     "platform.invoiceStatus.draft": "Черновик",
     "platform.invoiceStatus.open": "Открыт",
     "platform.invoiceStatus.paid": "Оплачен",
@@ -249,8 +415,17 @@ export const billing: PlatformNamespace = {
     "platform.billing.summary.count": "Count",
     "platform.billing.summary.amount": "Amount",
     "platform.billing.summary.period": "Period",
-    "platform.billing.readOnly":
-      "This area is READ-ONLY: subscription and invoice changes go through the company workspace.",
+    "platform.billing.mutationNotice":
+      "The actions on this page are REAL and affect the customer immediately. Money is still computed on the server — the console only calls it, and every action is written to the audit log under your name.",
+    "platform.billing.serverDecides":
+      "The SERVER decides which action is allowed. If an action is refused, the exact reason is shown on this page.",
+    "platform.billing.idempotency":
+      "An accidental retry never creates a second document: every submission carries a unique key.",
+    "platform.billing.action.submit": "Confirm",
+    "platform.billing.action.close": "Close",
+    "platform.billing.saving": "Working…",
+    "platform.billing.field.reason": "Reason",
+    "platform.billing.field.reasonOptional": "Reason (optional, goes to the audit log)",
     "platform.billing.openCompany": "Open company",
 
     "platform.subscriptions.title": "Subscriptions",
@@ -319,6 +494,76 @@ export const billing: PlatformNamespace = {
     "platform.payments.externalIdMasked":
       "The provider reference is shortened: only the trailing characters are shown.",
     "platform.payments.noInvoice": "No invoice",
+
+    "platform.subscriptions.action.changePlan": "Change plan",
+    "platform.subscriptions.action.cancel": "Cancel subscription",
+    "platform.subscriptions.action.reactivate": "Reactivate",
+    "platform.subscriptions.dialog.changePlan": "Change the subscription plan",
+    "platform.subscriptions.dialog.cancel": "Cancel the subscription",
+    "platform.subscriptions.dialog.reactivate": "Reactivate the subscription",
+    "platform.subscriptions.field.planCode": "New plan code",
+    "platform.subscriptions.field.planCodeHint":
+      "The exact catalogue code, for example professional. An unknown plan is refused.",
+    "platform.subscriptions.field.force": "Proceed even when limits are exceeded",
+    "platform.subscriptions.field.forceHint":
+      "Use only after reading the list of breached limits: the company will stay outside the new plan's limits.",
+    "platform.subscriptions.field.atPeriodEnd": "Cancel at the end of the period",
+    "platform.subscriptions.field.atPeriodEndHint":
+      "Clearing this flag closes the service IMMEDIATELY — the customer loses access at that moment.",
+    "platform.subscriptions.overLimits.title": "Limits breached by the new plan",
+    "platform.subscriptions.overLimits.resource": "Limit",
+    "platform.subscriptions.overLimits.current": "Current usage",
+    "platform.subscriptions.overLimits.limit": "New plan cap",
+    "platform.subscriptions.staleVersion":
+      "Another user changed this row. Reload the page — a stale version cannot overwrite someone else's edit.",
+    "platform.subscriptions.done": "The subscription was updated.",
+    "platform.subscriptions.column.rowVersion": "Version",
+
+    "platform.invoices.action.create": "Manual invoice",
+    "platform.invoices.action.issue": "Issue",
+    "platform.invoices.action.void": "Void",
+    "platform.invoices.dialog.create": "Manual invoice",
+    "platform.invoices.dialog.void": "Void the invoice",
+    "platform.invoices.field.companyId": "Company ID",
+    "platform.invoices.field.companyIdHint":
+      "The company UUID. Copy it from the Companies page.",
+    "platform.invoices.field.periodStart": "Period start",
+    "platform.invoices.field.periodEnd": "Period end",
+    "platform.invoices.field.dueDate": "Due date",
+    "platform.invoices.field.currency": "Currency",
+    "platform.invoices.field.discount": "Discount",
+    "platform.invoices.field.tax": "Tax",
+    "platform.invoices.field.planCode": "Plan code (optional)",
+    "platform.invoices.field.issueNow": "Issue immediately",
+    "platform.invoices.field.issueNowHint":
+      "When cleared, the document stays a draft and is released later with the Issue button.",
+    "platform.invoices.lines.title": "Invoice lines",
+    "platform.invoices.lines.description": "Description",
+    "platform.invoices.lines.quantity": "Quantity",
+    "platform.invoices.lines.unitPrice": "Unit price",
+    "platform.invoices.lines.add": "Add a line",
+    "platform.invoices.lines.remove": "Remove the line",
+    "platform.invoices.lines.hint":
+      "The total is computed on the SERVER — the console never multiplies money.",
+    "platform.invoices.issueOnlyDraft": "Only a draft document can be issued.",
+    "platform.invoices.voidReasonRequired": "Voiding REQUIRES a reason.",
+    "platform.invoices.done": "The invoice was updated.",
+
+    "platform.payments.action.record": "Record a payment",
+    "platform.payments.dialog.record": "Record a bank payment",
+    "platform.payments.field.companyId": "Company ID",
+    "platform.payments.field.invoiceId": "Invoice ID (optional)",
+    "platform.payments.field.invoiceIdHint":
+      "Left empty, the payment is recorded as a prepayment without an invoice.",
+    "platform.payments.field.amount": "Amount",
+    "platform.payments.field.currency": "Currency",
+    "platform.payments.field.externalId": "Bank transaction id",
+    "platform.payments.field.externalIdHint":
+      "Recommended: this id is unique in the database and blocks a repeat of the same statement.",
+    "platform.payments.field.reference": "Reference (ticket, document)",
+    "platform.payments.field.status": "Payment status",
+    "platform.payments.field.failureReason": "Failure reason",
+    "platform.payments.done": "The payment was recorded.",
 
     "platform.invoiceStatus.draft": "Draft",
     "platform.invoiceStatus.open": "Open",

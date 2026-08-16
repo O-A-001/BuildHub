@@ -80,6 +80,22 @@ export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     permissions: ["platform.company_view"],
   },
   {
+    href: "/analytics",
+    labelKey: "platform.nav.analytics",
+    // `PlatformAnalyticsView` ҳамон коди `usage_view`-ро талаб мекунад:
+    // саҳифа саволи МАҲСУЛОТ мепурсад («тамоюли рушд чӣ гуна аст?»), на
+    // саволи муҳосибӣ — ҳар се нақш онро мебинанд.
+    permissions: ["platform.usage_view"],
+  },
+  {
+    href: "/operations",
+    labelKey: "platform.nav.operations",
+    // Коди ҶУДО аз `usage_view`: он дар бораи ХУДИ система мепурсад. Ҳар се
+    // нақш онро доранд — оператори дастгирӣ маҳз ҳамон касест, ки бояд
+    // бубинад webhook-и муштарӣ мурдааст.
+    permissions: ["platform.operations_view"],
+  },
+  {
     href: "/support-sessions",
     labelKey: "platform.nav.supportSessions",
     permissions: ["platform.impersonate"],

@@ -8,12 +8,14 @@
 import type { Locale } from "../index";
 import type { PlatformNamespace, PlatformNamespaceEntry } from "./types";
 
+import { analytics } from "./analytics";
 import { auth } from "./auth";
 import { billing } from "./billing";
 import { common } from "./common";
 import { companies } from "./companies";
 import { dashboard } from "./dashboard";
 import { errors } from "./errors";
+import { operations } from "./operations";
 import { plans } from "./plans";
 import { support } from "./support";
 import { team } from "./team";
@@ -21,7 +23,20 @@ import { usage } from "./usage";
 
 export type { PlatformNamespace, PlatformNamespaceEntry } from "./types";
 
-export { auth, billing, common, companies, dashboard, errors, plans, support, team, usage };
+export {
+  analytics,
+  auth,
+  billing,
+  common,
+  companies,
+  dashboard,
+  errors,
+  operations,
+  plans,
+  support,
+  team,
+  usage,
+};
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном. Тартиб муайян аст: аввал муштарак
@@ -44,6 +59,11 @@ export const platformNamespaces: readonly PlatformNamespaceEntry[] = [
   ["plans", plans],
   ["billing", billing],
   ["usage", usage],
+  // Phase 17: аналитика пас аз истифода меистад (ҳарду саволи МАҲСУЛОТ
+  // мепурсанд), амалиёт бошад пеш аз сессияҳои дастгирӣ — маҳз ҳамон
+  // тартибе, ки дар меню аст.
+  ["analytics", analytics],
+  ["operations", operations],
   ["support", support],
   ["team", team],
 ];

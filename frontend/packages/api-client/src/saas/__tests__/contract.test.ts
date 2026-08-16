@@ -587,7 +587,10 @@ const MODEL_CASES: readonly FieldCase[] = [
     "BillingPaymentSerializer",
     modelSerializerFields(BILLING_SERIALIZERS, "BillingPaymentSerializer"),
     "BillingPayment",
-    ["id","invoice","invoice_number","provider","external_id","amount","currency","status","received_at","reference","failure_reason","created_at"],
+    // `refunded_at`/`refund_reason` — Phase 17.1. Баргардонидан ҲАМЕША пурра
+    // аст, бинобар ин `amount` тағйир намеёбад ва факт бо ин ду майдон сабт
+    // мешавад; вагарна сатр рақамеро нишон медод, ки дар дафтари бонк нест.
+    ["id","invoice","invoice_number","provider","external_id","amount","currency","status","received_at","reference","failure_reason","refunded_at","refund_reason","created_at"],
   ],
   [
     "CompanySerializer",
