@@ -10,7 +10,17 @@ target-version = "py311"
 extend-exclude = [".venv", "migrations", "*/migrations/*"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "DJ", "C4", "SIM", "RUF"]
+# `G` = flake8-logging-format (Phase 18.5).
+#
+# 【ЧАРО ИН ҶО, НА ДАР REVIEW】`JsonLogFormatter` танҳо `extra`-ро бо рӯйхати
+# сафед муҳофизат мекунад; матни ХУДИ паём (`record.getMessage()`) ҳеҷ филтр
+# надорад. Яъне як сатри `log.info(f"user {user.email}")` почтаро рост ба лог
+# мебарорад ва ҳеҷ санҷиши автоматӣ инро намебинад. `G004` маҳз ҳамин шаклро
+# манъ мекунад ва шакли бехатари `log.info("...", extra=...)`-ро маҷбур
+# месозад. Ҳангоми фаъол кардан дар тамоми `apps/` ва `tests/` СИФР вайронӣ
+# буд — яъне ин қоида қарзи мавҷударо намепӯшонад, балки қарзи ОЯНДАРО
+# пешгирӣ мекунад.
+select = ["E", "F", "I", "UP", "B", "DJ", "C4", "SIM", "RUF", "G"]
 ignore = [
     "RUF001", "RUF002", "RUF003",  # ambiguous unicode (Cyrillic content is intentional)
     "RUF012",                        # mutable class default — DRF uses list/dict class attrs
