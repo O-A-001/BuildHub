@@ -150,3 +150,185 @@ if STRIPE_SECRET_KEY:
         raise RuntimeError(
             "Production startup blocked: BILLING_CHECKOUT_RETURN_URL_BASE still points at localhost."
         )
+
+# --- Каналҳои ТАҲВИЛ ва АНБОР (Phase 18.1) ----------------------------------
+# *** ЧАРО ИН БАХШ ВУҶУД ДОРАД ***
+#
+# То ин ҷо `production.py` танҳо СИРРҳоро месанҷид. Вале сирри дуруст
+# кафолати кор кардани системаро намедиҳад: се калиди зерин пешфарзи
+# «намоишӣ» доранд, ки БЕ ХАТО оғоз мешаванд ва баъд хомӯшона ҳеҷ кор
+# намекунанд. Ин аз афтидан БАДТАР аст — афтидан дида мешавад, хомӯшӣ не.
+# Ҳар се аз рӯи ҳамон қоидаи боло кор мекунанд: контейнер БАСТА мешавад.
+
+#: Backend-ҳои почта, ки ҳеҷ мактуби ВОҚЕӢ намефиристанд.
+#: (Ҳамон рӯйхати `apps/notifications/channels.py::_DEMO_EMAIL_BACKENDS` —
+#: он ҷо барои эълони «канали намоишӣ» дар UI, ин ҷо барои бастани насб.)
+_DEMO_EMAIL_BACKENDS = (
+    "django.core.mail.backends.console.EmailBackend",
+    "django.core.mail.backends.locmem.EmailBackend",
+    "django.core.mail.backends.dummy.EmailBackend",
+    "django.core.mail.backends.filebased.EmailBackend",
+)
+if EMAIL_BACKEND in _DEMO_EMAIL_BACKENDS:
+    # Пешфарзи `base.py` маҳз `console.EmailBackend` аст. Бо он ҳамаи
+    # мактубҳо ба `stdout` мераванд: барқарорсозии парол, даъвати муштарӣ,
+    # тасдиқи почта, ҳар огоҳинома. Ҳеҷ хато партофта намешавад ва ҳеҷ
+    # сигнал намеояд — корбар «мактуб фиристода шуд» мебинад ва абадӣ
+    # интизор мешавад. Ин ҳамон «дурӯғи ҳуҷҷатӣ»-и Phase 14 аст, вале дар
+    # сатҳи конфигуратсия.
+    raise RuntimeError(
+        f"Production startup blocked: EMAIL_BACKEND is a demo backend ({EMAIL_BACKEND}). "
+        "Password resets and customer invitations would be written to stdout instead "
+        "of being delivered."
+    )
+if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend" and not EMAIL_HOST_USER:
+    # SMTP БЕ эътимоднома қариб ҳамеша хатои конфигуратсия аст: relay-и
+    # кушода дар интернет вуҷуд надорад, пас ҳар мактуб дар лаҳзаи
+    # `send_mail` рад мешавад. Дар як қисми роҳҳо ин истиснои намоён
+    # медиҳад, вале `_deliver_otp` (`apps/authentication/services.py`) бо
+    # `fail_silently=True` кор мекунад — яъне коди OTP БЕСАДО гум мешавад.
+    # Хатои `EMAIL_HOST_USER` барои оператор ноаён аст, чун ин калид то
+    # Phase 18.1 дар `.env.example` умуман набуд.
+    raise RuntimeError(
+        "Production startup blocked: EMAIL_BACKEND is SMTP but EMAIL_HOST_USER is empty "
+        "(the relay would reject every message and OTP delivery fails silently)."
+    )
+
+#: Адаптери SMS, ки ҳеҷ паём намефиристад — вай як сатри log менависад ва
+#: `True` бармегардонад.
+_CONSOLE_SMS_ADAPTER = "apps.notifications.sms.ConsoleSmsAdapter"
+# *** ЧАРО ИН ҶО ГУЗАРГОҲ ҲАСТ, ВАЛЕ ПОЧТА ГУЗАРГОҲ НАДОРАД ***
+#
+# Дар МАХЗАНИ КОД адаптери ВОҚЕИИ SMS вуҷуд надорад — `apps/notifications/
+# sms.py` танҳо `ConsoleSmsAdapter` дорад (Q-003 то ҳол кушода аст). Барои
+# почта Django backend-и SMTP-и тайёр дорад, пас талаби қатъӣ иҷрошаванда
+# аст; барои SMS талаби қатъӣ маънои онро мебуд, ки BuildHub то навишта
+# шудани адаптер УМУМАН ба истеҳсол намеравад. Ин ҳадди мо нест.
+#
+# Бинобар ин ин ҷо на манъи мутлақ, балки ЭЪТИРОФИ ОШКОР талаб мешавад:
+# оператор бояд `ALLOW_CONSOLE_SMS=true` нависад. Фарқи он аз ҳолати
+# пештара дар ҳамин аст, ки қарор акнун САБТ мешавад — пеш аз ин
+# «SMS кор намекунад» ҳолати ПЕШФАРЗ буд ва ҳеҷ кас онро интихоб накарда буд.
+#
+# 【ЧӢ КОР НАМЕКУНАД, агар эътироф гузошта шавад】Огоҳиномаҳои SMS бехатаранд:
+# `apps/notifications/services_delivery.py` адаптери намоиширо мешиносад ва
+# `SKIPPED_DEMO` мегузорад, на `sent` — дурӯғ нест. Вале OTP-и SMS роҳи
+# ҶУДО дорад (`apps/authentication/services.py::_deliver_otp`), ки ба
+# `get_sms_adapter().send(...)` рост муроҷиат мекунад ва ҳар истиснои онро
+# фурӯ мебарад. Яъне бо эътирофи `ALLOW_CONSOLE_SMS=true` вуруд бо OTP-и SMS
+# КОР НАМЕКУНАД: корбар «код фиристода шуд» мебинад ва ҳеҷ гоҳ кодро
+# намегирад. Танҳо OTP-и почта корӣ мемонад.
+_ALLOW_CONSOLE_SMS = env.bool("ALLOW_CONSOLE_SMS", default=False)
+# Қимати ХОЛӢ низ ҳамин ҷо меафтад ва ин қасдан аст: `SMS_ADAPTER=` ба назар
+# «SMS-ро хомӯш кардам» менамояд, вале дар амал `get_sms_adapter()` бо
+# `import_string("")` дар лаҳзаи фиристодан МЕАФТАД, ва `channels.py` онро
+# ҳамчун канали намоишӣ мешуморад. Ҳамон ҳолати вайрон, бо номи дигар.
+if (not SMS_ADAPTER or SMS_ADAPTER == _CONSOLE_SMS_ADAPTER) and not _ALLOW_CONSOLE_SMS:
+    raise RuntimeError(
+        "Production startup blocked: SMS_ADAPTER is the console adapter, which logs a line "
+        "and reports success without sending anything (SMS OTP login would silently break). "
+        "Point SMS_ADAPTER at a real gateway, or set ALLOW_CONSOLE_SMS=true to run without "
+        "SMS on purpose."
+    )
+
+if FILE_STORAGE_BACKEND != "s3":
+    # `LocalFileStorage` (`apps/files/storage.py`) URL-и ҚАЛБАКӢ месозад —
+    # он танҳо `MEDIA_URL + key` аст ва ҳеҷ ҷо чизе қабул намекунад — ва
+    # `delete()`-и он no-op аст. Занҷири шикастан хомӯш ва пурра аст: браузер
+    # `PUT`-ро ба ҳеҷ ҷо мефиристад, сатри файл дар ҳолати `pending` мемонад,
+    # ва пас аз `FILE_PENDING_TTL_HOURS` вазифаи `cleanup_pending_uploads`
+    # онро ҳамчун «ятим» мебарад. Корбар ҳуҷҷатро бор кард, «муваффақ» дид,
+    # ва пас аз як рӯз он нест шуд.
+    raise RuntimeError(
+        f"Production startup blocked: FILE_STORAGE_BACKEND is {FILE_STORAGE_BACKEND!r}. "
+        "The local backend hands out URLs that accept nothing — every upload would be "
+        "silently lost and then reaped as an orphan."
+    )
+if not AWS_ACCESS_KEY_ID or not AWS_SECRET_ACCESS_KEY:
+    raise RuntimeError(
+        "Production startup blocked: S3_ACCESS_KEY / S3_SECRET_KEY must be set when "
+        "FILE_STORAGE_BACKEND=s3."
+    )
+# *** ЧАРО СХЕМАИ ENDPOINT САНҶИДА МЕШАВАД, НА `S3_USE_SSL` ***
+#
+# `S3FileStorage._client()` ҳамеша `endpoint_url`-и ошкор медиҳад, ва вақте
+# endpoint схема дорад, boto3 параметри `use_ssl`-ро ЧАШМПӮШӢ мекунад. Яъне
+# `S3_USE_SSL=true` бо `S3_ENDPOINT_URL=http://...` ҳеҷ чизро ҳимоя
+# намекунад — маҳз ҳамон танзимоти «ба назар бехатар». Санҷиши ҲАҚИҚӢ схемаи
+# худи endpoint аст: бо `http` калиди S3 ва имзои SigV4 дар матни кушод
+# мераванд.
+#
+# ҲАРДУ endpoint санҷида мешавад: бо `AWS_S3_PUBLIC_ENDPOINT_URL`-и `http`
+# худи браузери муштарӣ файлро бо пайванди рамзнашуда мебардорад.
+for _s3_name, _s3_url in (
+    ("S3_ENDPOINT_URL", AWS_S3_ENDPOINT_URL),
+    ("S3_PUBLIC_ENDPOINT_URL", AWS_S3_PUBLIC_ENDPOINT_URL),
+):
+    if not str(_s3_url or "").startswith("https://"):
+        raise RuntimeError(
+            f"Production startup blocked: {_s3_name} must use https "
+            f"(got {_s3_url!r}; boto3 ignores S3_USE_SSL once the endpoint carries a scheme)."
+        )
+
+# --- Марзи браузер: CORS / CSRF / proxy (Phase 18.1) ------------------------
+# Ҳар се пешфарзи `base.py` ба `localhost` ишора мекунад. Онҳо на «носаҳеҳ»,
+# балки ҳатман НОДУРУСТанд дар истеҳсол, ва навъи хатогии ҳар се фарқ мекунад.
+for _origin_name, _origins in (
+    # Бо пешфарзи `localhost` мизи корӣ ба API умуман дастрасӣ надорад: ҳар
+    # дархости `fetch` дар preflight мемонад. Ин хатои НАМОЁН аст, вале дар
+    # лаҳзаи насб маълум намешавад — танҳо аввалин корбар онро мебинад.
+    ("CORS_ALLOWED_ORIGINS", CORS_ALLOWED_ORIGINS),
+    # Бо пешфарзи `localhost` ҳар `POST`-и сессионӣ 403 мегирад — аз ҷумла
+    # вуруд ба худи `/admin/`.
+    ("CSRF_TRUSTED_ORIGINS", CSRF_TRUSTED_ORIGINS),
+):
+    if not _origins:
+        raise RuntimeError(f"Production startup blocked: {_origin_name} is empty.")
+    _local = [o for o in _origins if "localhost" in o or "127.0.0.1" in o]
+    if _local:
+        raise RuntimeError(
+            f"Production startup blocked: {_origin_name} still contains a dev origin: "
+            f"{', '.join(_local)}."
+        )
+
+# *** ЧАРО `TRUSTED_PROXY` ҚИМАТИ МУАЙЯН НАДОРАД, БАЛКИ ҲУЗУРАШ ТАЛАБ МЕШАВАД ***
+#
+# Ҳарду қимат метавонанд ДУРУСТ бошанд ва ин ба ТОПОЛОГИЯ вобаста аст: бо
+# nginx дар пеш `true` дуруст аст, бо backend-и рост ба интернет
+# бароварда — `false`. Мо аз ин ҷо топологияро дида наметавонем, пас қимати
+# «дурустро» маҷбур кардан хатои дигар мебуд.
+#
+# Вале ПЕШФАРЗ (`False`) хатари ХОМӮШ дорад: `NUM_PROXIES=0` маънои онро
+# дорад, ки DRF калиди throttle-ро аз `REMOTE_ADDR` мегирад, ки дар пеши
+# nginx барои ҲАМА якхела аст — суроғаи худи nginx. Натиҷа: ҳамаи корбарони
+# система ба ЯК сатили `login`/`otp` меафтанд. Яъне ё корбарони бегуноҳ
+# якдигарро ба `429` мебаранд, ё (агар ҳад фарох бошад) ҳимоя амалан нест.
+# Ҳеҷ кадоми ин дар лог намоён нест.
+#
+# Аз ин рӯ калид бояд дар муҳит ОШКОРО навишта шавад — ҳар қимате, вале
+# ИНТИХОБШУДА, на меросӣ.
+if not str(env("TRUSTED_PROXY", default="") or "").strip():
+    raise RuntimeError(
+        "Production startup blocked: TRUSTED_PROXY must be set explicitly (true when the "
+        "app sits behind our nginx, false when it is exposed directly). Leaving it unset "
+        "makes DRF key every throttle bucket off the proxy address — one shared bucket "
+        "for every user."
+    )
+
+# *** ЧАРО НАВБАТ ВА КЭШ БОЯД ДАР ДУ БАЗАИ ҶУДОИ REDIS БОШАНД ***
+#
+# Ҳарду пешфарз ба `REDIS_URL` меафтанд, яъне ба ЯК базаи Redis. Вале
+# `cache.clear()`-и Django дар ин backend `FLUSHDB` иҷро мекунад ва
+# `KEY_PREFIX`-ро ЧАШМПӮШӢ мекунад — яъне як амали оддии эксплуататсионӣ
+# («кэшро тоза кун») ТАМОМИ навбати Celery-ро нест мекунад: ҳар вазифаи
+# интизор, ҳар таҳвили webhook, ҳар мактуби навбатбаста. Ин бебозгашт аст ва
+# ҳеҷ хато намедиҳад.
+#
+# Ҳалли он арзон аст — рақами дигари базаи Redis (`/0` ва `/1`), пас талаб
+# кардани он ба оператор гарон намеафтад.
+if CACHES["default"]["LOCATION"] == CELERY_BROKER_URL:
+    raise RuntimeError(
+        "Production startup blocked: CELERY_BROKER_URL and the cache share one Redis "
+        "database. A routine cache.clear() runs FLUSHDB and would wipe every queued task. "
+        "Give them separate database numbers (e.g. redis://redis:6379/0 and /1)."
+    )

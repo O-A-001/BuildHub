@@ -161,6 +161,21 @@ DATABASES = {
 }
 DATABASES["default"].setdefault("CONN_MAX_AGE", env.int("DB_CONN_MAX_AGE", default=60))
 DATABASES["default"].setdefault("ATOMIC_REQUESTS", False)
+# *** ЧАРО БЕ ИН `CONN_MAX_AGE` ХАТАРНОК АСТ ***
+#
+# `CONN_MAX_AGE=60` пайвастро БАЙНИ дархостҳо зинда нигоҳ медорад. Вале
+# пайваст метавонад аз тарафи ДИГАР мурда бошад: pgbouncer онро партофт,
+# Postgres restart шуд, NAT-и байни контейнерҳо сессияро бурид. Django инро
+# намедонад ва пайвасти мурдаро ба дархости НАВБАТӢ медиҳад — натиҷа
+# `InterfaceError`/`OperationalError`-и 500 ба КОРБАР, на ба мо. Ва ин 500
+# маҳз пас аз ҳар restart-и база рух медиҳад, яъне дар лаҳзае, ки система
+# бояд худ ба худ барқарор мешуд.
+#
+# `CONN_HEALTH_CHECKS` пеш аз истифода як `ping`-и арзон мезанад ва пайвасти
+# мурдаро БЕСАДО иваз мекунад. Ин ягона ҳамроҳи дурусти `CONN_MAX_AGE > 0`
+# аст; бе он мо танҳо нимаи фоидаи pooling-ро гирифта, тамоми хатари онро
+# нигоҳ доштем.
+DATABASES["default"].setdefault("CONN_HEALTH_CHECKS", True)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
@@ -198,6 +213,34 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 # --- Redis / Cache / Channels ----------------------------------------------
 REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+# *** ҚАРОР: КЭШ ХАТОГУЗАРОН НАМЕШАВАД (Phase 18.1) ***
+#
+# `django.core.cache.backends.redis.RedisCache` (backend-и ХУДИ Django)
+# `IGNORE_EXCEPTIONS` дастгирӣ намекунад — он танҳо дар `django-redis`-и
+# тарафи сеюм ҳаст. Яъне афтидани Redis = 500 дар ҳар дархосте, ки ба кэш
+# мерасад. Ин ОМӮХТА шуд ва ҚАСДАН тағйир дода НАШУД:
+#
+# 1. **Throttle ба ҳамин кэш такя мекунад** (`ScopedRateThrottle` аз
+#    `django.core.cache` мехонад). Кэши «хомӯш» маънои throttle-и ХОМӮШ
+#    дорад: `login`, `otp` ва `password_reset` бе ҳадди суръат мемонанд. Ин
+#    аз 500 БАДТАР аст — 500 хизматро мебандад, кэши хатогузарон бошад дарро
+#    барои интихоби пароли қувваи бераҳмона мекушояд ва ҳеҷ кас инро
+#    намебинад.
+# 2. **Афтидани Redis дар ин лоиҳа қатъии ҚИСМӢ нест.** Ҳамон Redis broker-и
+#    Celery (`CELERY_BROKER_URL`) ва қабати WebSocket (`CHANNEL_LAYERS`) аст.
+#    Бе он ҳеҷ вазифаи фонӣ, ҳеҷ огоҳинома ва ҳеҷ навсозии зинда кор
+#    намекунад. «Кор мекунем, танҳо кэш нест» дурӯғ мебуд — маҳз ҳамон
+#    дурӯғи ҳуҷҷатӣ, ки `services_delivery` барои каналҳои намоишӣ манъ
+#    мекунад. Беҳтар аст, ки `ready`-и health рост гӯяд ва orchestrator
+#    трафикро назди худ нагирад.
+# 3. Idempotency ба кэш вобаста НЕСТ (`apps/common/idempotency.py` аз ҷадвали
+#    база кор мекунад), пас хатари такрори амали молиявӣ ин ҷо нест — вале ин
+#    сабаби фаъол кардани хатогузаронӣ намешавад, балки танҳо банди 1-ро
+#    ягона хатари ҳалкунанда мегузорад.
+#
+# Агар рӯзе кэши «нарм» лозим шавад, он бояд ба ҷои ин парчами умумӣ БАРОИ
+# ХАР ҶОЙ ҶУДО ҳал шавад (кэши analytics метавонад биафтад, сатили throttle
+# НЕ) — на бо як `IGNORE_EXCEPTIONS`-и глобалӣ.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -698,6 +741,46 @@ CELERY_BEAT_SCHEDULE = {
         "options": {"queue": "maintenance"},
     },
 }
+
+# --- Нигоҳдории журнали audit (§16) -----------------------------------------
+# *** ЧАРО ИН КАЛИДҲО ИН ҶО ПАЙДО ШУДАНД (Phase 18.1) ***
+#
+# `apps/audit/retention.py` сиёсати пурраи нигоҳдорӣ дорад (batch, dry-run,
+# амалҳои ҲИМОЯШУДА) ва сабти beat-и `audit-cleanup-events` онро ҳар шаб
+# даъват мекунад. Вале ҳеҷ як аз калидҳои зерин дар ҳеҷ файли settings эълон
+# НАШУДА БУД: `retention.py` онҳоро бо `getattr(settings, ..., default)`
+# мехонад, ва `getattr` дар набудани атрибут ба default мефарояд. Натиҷа:
+# `AUDIT_RETENTION_ENABLED` ҳамеша `False` буд ва task ҳар шаб
+# `reason="disabled"` бармегардонд. Гузоштани `AUDIT_RETENTION_ENABLED=true`
+# дар `.env` ҲЕҶ ТАЪСИР надошт — `env()` барои он даъват намешуд. Яъне фича
+# танҳо бо тағйири КОД фаъол мешуд.
+#
+# Эълони ошкор танзимотро ба муҳит мебарорад ва ҳамзамон онро дар як ҷо
+# намоён мекунад — ҳамон қоидаи `APPROVAL_DELEGATION_MAX_DAYS`.
+#
+# 【ПЕШФАРЗ ХОМӮШ МЕМОНАД】Эълон кардан маънои фаъол кардан НЕСТ. Ҳазфи
+# журнали audit бебозгашт аст ва бояд қарори ОШКОРи оператор бошад.
+AUDIT_RETENTION_ENABLED = env.bool("AUDIT_RETENTION_ENABLED", default=False)
+#: Танҳо ҳисоб кун ва ҳисобот деҳ — ҳеҷ чиз ҳазф накун. Роҳи дурусти санҷиши
+#: сиёсат ПЕШ аз `AUDIT_RETENTION_ENABLED=true`.
+AUDIT_RETENTION_DRY_RUN = env.bool("AUDIT_RETENTION_DRY_RUN", default=False)
+#: Пас аз чанд рӯз ҳодисаи audit ҳазфшаванда мешавад (пешфарзи `retention.py`
+#: 365 аст ва ин ҷо такрор мешавад, то оператор рақамро БИБИНАД).
+AUDIT_RETENTION_DAYS = env.int("AUDIT_RETENTION_DAYS", default=365)
+#: Андозаи порчаи ҳазф — транзаксияи азим ва қулфи дарози ҷадвалро пешгирӣ
+#: мекунад (ҳамон тартиби `FILE_RETENTION_BATCH_SIZE`).
+AUDIT_RETENTION_BATCH_SIZE = env.int("AUDIT_RETENTION_BATCH_SIZE", default=1_000)
+#: Префиксҳои action, ки ҲЕҶ ГОҲ ҳазф намешаванд — далели ҳуқуқӣ/амниятӣ.
+#: Аз муҳит ГИРИФТА НАМЕШАВАД: як сатри нодурусти `.env` (масалан навиштани
+#: рӯйхати кӯтоҳтар) занҷири далели вурудро хомӯшона ҳазфшаванда мекард.
+#: `retention.py` бе ин атрибут ҳам ҳамин рӯйхатро дорад; такрори ошкор
+#: барои оператор аст, на барои танзим.
+AUDIT_PROTECTED_ACTIONS = ["auth.", "role.", "membership."]
+#: Ҳодисаҳои `critical` ҳеҷ гоҳ ҳазф намешаванд — ҳамон сабаб, ҳамон қоида.
+AUDIT_RETENTION_PROTECTED_SEVERITIES = ["critical"]
+#: Мӯҳлати ҷудо барои ширкати мушаххас: ``{"<company_uuid>": 730}``. Пешфарз
+#: холӣ — ҳама ба `AUDIT_RETENTION_DAYS` тобеанд.
+AUDIT_RETENTION_COMPANY_DAYS: dict[str, int] = {}
 
 # --- Email (dev: Mailpit or console) ---------------------------------------
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
@@ -1480,6 +1563,40 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": "/api/v1",
+    # *** ЧАРО СХЕМА ДАР ИСТЕҲСОЛ БАСТА МЕШАВАД (Phase 18.1) ***
+    #
+    # Бе ин ду калид drf-spectacular пешфарзи `AllowAny` мегирад — яъне
+    # `/api/schema/`, `/api/docs/` ва `/api/redoc/` дар истеҳсол ба ҲАР КАС
+    # кушода буданд. Ин на «ҳуҷҷат», балки харитаи пурраи ҳамла аст: ҳамаи
+    # роҳҳо (аз ҷумла `/api/v1/platform/...`-и супер-админ), номи ҳар майдон,
+    # ҳар enum ва ҳар қоидаи валидатсия. Барои ёфтани сатҳи ҳамла кофист як
+    # `GET` — ҳеҷ ҳадс задан лозим нест.
+    #
+    # 【ЧАРО `IsAdminUser`, НА `IsAuthenticated`】Схема қарордоди ДОХИЛИИ
+    # мизи корӣ аст, на ҳуҷҷати мизоҷони берунӣ. Ҳар корбари ширкати дилхоҳ
+    # (аз ҷумла ҳисоби портали муштарӣ) набояд роҳҳои платформаро бинад.
+    # Барои мизоҷони берунӣ марзи ҷудо ҳаст — `/api/ext/v1/`.
+    #
+    # 【ДАР DEV КУШОДА МЕМОНАД — ОШКОРО】`SchemaAccessPermission` ҳангоми
+    # `DEBUG=True` ба ҳама иҷозат медиҳад: разработчик бояд `/api/docs/`-ро
+    # бе ворид шудан кушода тавонад, вагарна ҳуҷҷат аз кор мемонад. Яъне ин
+    # ҳимоя ТАНҲО дар муҳити `DEBUG=False` фаъол аст.
+    #
+    # 【ЧАРО СИНФИ ҶУДО, НА ШАРТИ `if DEBUG` ДАР ҲАМИН ҶО】Дар ин ҷо `DEBUG`
+    # ҳанӯз қимати НИМКОРАИ `base.py` аст — `production.py` онро баъдтар
+    # `False` мекунад. Шарти ин ҷо бо `DJANGO_DEBUG=true`-и тасодуфӣ схемаро
+    # дар истеҳсол кушода мемонд. Ниг. шарҳи муфассал дар
+    # `config/schema_access.py` (модули ҷудо — вагарна ҳалқаи импорт).
+    "SERVE_PERMISSIONS": ["config.schema_access.SchemaAccessPermission"],
+    # `SERVE_AUTHENTICATION` бе ин рӯйхат ба `DEFAULT_AUTHENTICATION_CLASSES`
+    # мефарояд, ки танҳо JWT ва калиди API-ро мешиносад — ҳеҷ кадоми онҳо аз
+    # БРАУЗЕР намеояд. Натиҷа ин мебуд: маъмури воридшуда ҳам `/api/docs/`-ро
+    # кушода наметавонист ва ҳимоя амалан ба «схема барои ҳеҷ кас» табдил
+    # меёфт. `SessionAuthentication` ҳамон сессияи `/admin/`-ро мехонад.
+    "SERVE_AUTHENTICATION": [
+        "rest_framework.authentication.SessionAuthentication",
+        "apps.authentication.auth_backends.CompanyJWTAuthentication",
+    ],
     "COMPONENT_SPLIT_REQUEST": True,
     # Номҳои МАЪНОДОР барои компонентҳои enum.
     #
@@ -1854,8 +1971,55 @@ LOGGING: dict[str, Any] = {
     },
 }
 
+# --- Мушоҳида: Sentry (Phase 18.5) ------------------------------------------
+#
+# 【ЧАРО ҲАМАИ ПЕШФАРЗҲО ХОЛӢ/СИФРАНД】Бе `SENTRY_DSN` модул комилан хомӯш
+# мемонад ва ҳеҷ хато намедиҳад — dev набояд ба хидмати берунӣ вобаста шавад.
+#
+# 【ЧАРО `traces_sample_rate` = 0, на «хеле паст»】Гузоштани DSN танҳо маънои
+# «хатоҳоро бубин» дорад. Агар пешфарз аз сифр боло мебуд, ҳамон як сатри
+# конфигуратсия хомӯшона фиристодани transaction-ро низ оғоз мекард — яъне
+# ҳаҷм ва хароҷоти ғайричашмдошт. Ин қарори ошкори оператор бошад.
+SENTRY_DSN = env("SENTRY_DSN", default="")
+SENTRY_ENVIRONMENT = env("SENTRY_ENVIRONMENT", default="")
+SENTRY_RELEASE = env("SENTRY_RELEASE", default="")
+SENTRY_TRACES_SAMPLE_RATE = env("SENTRY_TRACES_SAMPLE_RATE", default="0")
+
 # --- Security defaults (tightened in production.py) --------------------------
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
+
+# *** ЧАРО `SameSite` ОШКОРО ЭЪЛОН МЕШАВАД ***
+#
+# Django пешфарз `Lax` медиҳад ва рафтор бе ин ду сатр ҳам ҳамин аст — вале
+# ин ҳамон ҳолати `COERCE_DECIMAL_TO_STRING` аст: пешфарзи ноаёни китобхонаи
+# бегона, ки тамоми ҳимояи CSRF ба он такя мекунад. Агар нусхаи Django онро
+# рӯзе иваз кунад (ё касе аз рӯи одат `None` гузорад, то cookie дар iframe
+# кор кунад), ҳимоя ХОМӮШОНА мешиканад. `AUTH_COOKIE_SAMESITE` дар ҳамин
+# лоиҳа маҳз бо ҳамин сабаб аллакай ошкоро эълон шудааст — ин ду сатр онро
+# ба ду cookie-и боқимонда паҳн мекунад.
+#
+# `Lax` (на `Strict`) қасдан аст: `Strict` cookie-ро дар гузариш аз ҳар линки
+# берунӣ (мактуби даъват, линки барқарорсозии парол) намефиристад ва корбар
+# ба саҳифаи «шумо вориди система нестед» мерасид.
+SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE", default="Lax")
+CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE", default="Lax")
+
+# *** ҲАДДИ БАДАНАИ ДАРХОСТ ***
+#
+# Бе ин ду ҳад Django пешфарзи худро мегузорад (2.5 МБ / 1000 майдон), вале
+# он пешфарз барои ин лоиҳа НОДУРУСТ аст ва самти хатогӣ хатарнок:
+#
+# * Файлҳо ба backend УМУМАН намеоянд — онҳо бо URL-и имзошуда рост ба S3
+#   мераванд (`apps/files/storage.py`). Яъне баданаи калон ба backend танҳо
+#   JSON аст ва 2.5 МБ барои он аз ҳад зиёд фарох аст. Ҳадди ТАНГТАР
+#   (`FILE_MAX_UPLOAD_BYTES` ба он тааллуқ надорад) сатҳи ҳамлаи «як дархости
+#   256-мегабайтӣ хотираи worker-ро мехӯрад»-ро мебандад.
+# * `DATA_UPLOAD_MAX_NUMBER_FIELDS` муҳофизат аз ҳамлаи бархӯрди хэши
+#   параметрҳост. Воридоти CRM ва амалҳои дастаҷамъӣ JSON мефиристанд (як
+#   майдон), на форма бо ҳазор input — пас 1000 кофист ва зиёд кардани он
+#   лозим нест.
+DATA_UPLOAD_MAX_MEMORY_SIZE = env.int("DATA_UPLOAD_MAX_MEMORY_SIZE", default=5_242_880)  # 5 MiB
+DATA_UPLOAD_MAX_NUMBER_FIELDS = env.int("DATA_UPLOAD_MAX_NUMBER_FIELDS", default=1_000)

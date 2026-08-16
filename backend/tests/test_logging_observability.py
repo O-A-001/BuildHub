@@ -161,10 +161,35 @@ def test_sentry_options_default_to_zero_tracing(monkeypatch):
     ("raw", "expected"),
     [("0.05", 0.05), ("2", 1.0), ("-1", 0.0), ("nonsense", 0.0), ("", 0.0)],
 )
-def test_sample_rate_never_raises(monkeypatch, raw, expected):
-    """Хатои чопӣ дар `.env` набояд оғози процессро бишиканад."""
-    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", raw)
+def test_sample_rate_never_raises(settings, raw, expected):
+    """Хатои чопӣ дар `.env` набояд оғози процессро бишиканад.
+
+    *** ЧАРО `settings`, НА `monkeypatch.setenv` ***
+
+    `_config` қасдан аввал `settings`-ро мехонад ва танҳо баъд ба муҳит
+    мегузарад. То он даме, ки калид дар `config/settings` эълон нашуда буд,
+    гузоштани тағйирёбандаи муҳит ягона роҳ буд ва тест ҳамон тавр навишта шуд.
+
+    Ҳоло калид эълон шудааст ва `django-environ` худаш онро аз `.env` мехонад —
+    яъне роҳи ВОҚЕИИ маҳсулот маҳз `settings` аст. Гузоштани муҳит акнун ҳеҷ
+    таъсир надорад ва тест на рафтори кодро, балки тартиби кӯҳнаро месанҷид.
+    """
+    settings.SENTRY_TRACES_SAMPLE_RATE = raw
     assert obs.sentry_options()["traces_sample_rate"] == expected
+
+
+def test_sample_rate_falls_back_to_the_environment(monkeypatch, settings):
+    """Агар `settings` калидро надошта бошад, муҳит ҳамоно кор мекунад.
+
+    Ин роҳи дуюмро зинда нигоҳ медорад: модул набояд ба тартиби илова шудани
+    калидҳо ба `config/settings` вобаста бошад.
+    """
+    # Сатри холӣ дар `_config` айнан ҳамчун «дар settings нест» коркард мешавад
+    # — маҳз ҳамин ҳолат вақте рух медиҳад, ки калид эълон шудааст, вале
+    # оператор онро дар `.env` холӣ гузоштааст.
+    settings.SENTRY_TRACES_SAMPLE_RATE = ""
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "0.25")
+    assert obs.sentry_options()["traces_sample_rate"] == 0.25
 
 
 def test_environment_falls_back_to_settings_module(monkeypatch):

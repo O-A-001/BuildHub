@@ -1,6 +1,5 @@
 """Root URL configuration — mounts API v1 and OpenAPI schema/docs."""
 
-from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import (
@@ -32,5 +31,18 @@ urlpatterns = [
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 ]
 
-if settings.DEBUG:
-    urlpatterns += [path("api/health/", include("apps.health.urls"))]
+# *** ЧАРО `api/health/`-и dev БАРДОШТА ШУД (Phase 18.1) ***
+#
+# Ин сатр ҲАМОН `apps.health.urls`-ро васл мекард, ки аллакай дар
+# `api/v1/health/` васл шудааст (`apps/common/api/urls_v1.py`). Он на танҳо
+# такрори бефоида буд, балки зараровар:
+#
+# 1. Номҳои URL (`health-live`, `health-ready`) ДУ бор сабт мешуданд ва
+#    `reverse()` ҳамеша сабти ОХИРИНро мегирад. Яъне дар `DEBUG=True` ҳар
+#    `reverse("health-ready")` ба роҳи dev ишора мекард, ва ҳамон код дар
+#    истеҳсол роҳи дигарро медод — фарқи ХОМӮШИ рафтор байни ду муҳит.
+# 2. `SECURE_REDIRECT_EXEMPT`-и `production.py` танҳо `^api/v1/health/`-ро
+#    истисно мекунад, пас роҳи дуюм дар истеҳсол ба ҳар ҳол ба 301 меафтод.
+#
+# Роҳи ҲАҚИҚӢ ва ЯГОНАИ health — `api/v1/health/{live,ready}/`; healthcheck-и
+# контейнер маҳз ҳамонро мезанад.
