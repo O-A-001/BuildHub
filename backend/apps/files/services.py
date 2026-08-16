@@ -79,11 +79,40 @@ def initiate_upload(
 def complete_upload(file_object: FileObject, *, checksum: str = "", request=None) -> FileObject:
     if file_object.status == FileObject.Status.READY:
         return file_object  # idempotent
+
+    # *** ЧАРО АНБОР ПУРСИДА МЕШАВАД (Phase 18.7) ***
+    #
+    # `complete-upload` танҳо ДАЪВОи мизоҷ аст. Мизоҷ байтро РОСТ ба анбор
+    # менависад ва дар он лаҳза backend дар байн нест — яъне то ин пурсиш ҳеҷ
+    # чиз тасдиқ намекард, ки объект воқеан вуҷуд дорад.
+    #
+    # Probe-и зинда инро исбот кард: `presign(size=0)` сипас `complete` бе ягон
+    # байт сатрро `ready` кард ва `checksum: "deadbeef"`-и худсохтро қабул
+    # намуд. Ду оқибат: файли АРВОҲ (сатри `ready`, ки боркуниаш ҳеҷ гоҳ
+    # намеояд ва корбар хатои шикастаро мебинад) ва гузаштан аз КВОТА — даъвои
+    # `size=0` ҳангоми presign санҷида мешавад, вале байти воқеӣ не.
+    #
+    # `head_object` ягона ҷоест, ки ҳақиқат дида мешавад.
+    storage = get_storage()
+    if storage.verifies_uploads:
+        actual_size = storage.stat(file_object.object_key)
+        if actual_size is None:
+            raise err.AppError(
+                "Файл ба анбор бор карда нашудааст.",
+                code="file_object_missing",
+                http_status=409,
+            )
+        # Ҳаҷми ВОҚЕӢ сабт мешавад, на даъвои presign — вагарна `storage_bytes`
+        # -и `limit_registry` рақами дурӯғро ҷамъ мекард ва квота бе ҳеҷ
+        # ҳиллаи мураккаб дур зада мешуд.
+        if actual_size != file_object.size:
+            file_object.size = actual_size
+
     file_object.status = FileObject.Status.READY
     file_object.completed_at = timezone.now()
     if checksum:
         file_object.checksum = checksum
-    file_object.save(update_fields=["status", "completed_at", "checksum", "updated_at"])
+    file_object.save(update_fields=["status", "completed_at", "checksum", "size", "updated_at"])
     audit.record(
         "file.upload_completed",
         company=file_object.company,

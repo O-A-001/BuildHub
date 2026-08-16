@@ -81,7 +81,7 @@ from tests.perf_construction import (
     gantt_payload,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.slow]
+pytestmark = [pytest.mark.django_db, pytest.mark.slow, pytest.mark.perf]
 
 TASKS_URL = "/api/v1/construction/tasks/"
 DEFECTS_URL = "/api/v1/construction/defects/"
@@ -190,6 +190,21 @@ DECLARED_INDEX_FIELDS: dict[str, frozenset[tuple[str, ...]]] = {
             ("company", "responsible_user", "status"),
             ("project", "wbs_node"),
             ("company", "status", "planned_end_date"),
+            # Phase 12 §W2-D — синхронизатсияи инкременталии `/api/ext/v1/`.
+            #
+            # 【ЧАРО ИН САТР ДЕРТАР ИЛОВА ШУД】Индекс дар мигратсияи
+            # `0003_ext_sync_updated_at_index` пас аз навишта шудани ин
+            # қарордод пайдо шуд: сарҳади берунӣ пагинатсияи курсорӣ бо
+            # `(-updated_at, -id)` ва филтри `?updated_since=` дорад, ва бе
+            # ин индекс ҳар кашиши мизоҷ ба `Seq Scan` + `Sort` мерафт.
+            # Индекс ҚАСДАН аст, бинобар ин қарордод ба он расонида шуд — на
+            # худи санҷиш суст карда шуд. Маҳз ҳамин талаби БАРОБАРӢ буд, ки
+            # тағйири схемаро ба қарори ОШКОРО табдил дод.
+            #
+            # `ProgressUpdate` (`construction_progress_update`) ҳамон индексро
+            # аз ҳамон мигратсия гирифт, вале он ҷадвал дар `HOT_MODELS` нест —
+            # он ҷо `ProgressMeasurement` аст, бинобар ин танҳо ҳамин як сатр.
+            ("company", "updated_at"),
         }
     ),
     "construction_defect": frozenset(

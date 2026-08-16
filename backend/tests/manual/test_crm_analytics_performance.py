@@ -39,7 +39,7 @@ from apps.crm.models import Lead, Opportunity
 from apps.reservations.models import ACTIVE_RESERVATION_STATUSES, Reservation
 from tests.perf_crm import build_large_crm
 
-pytestmark = [pytest.mark.django_db, pytest.mark.slow]
+pytestmark = [pytest.mark.django_db, pytest.mark.slow, pytest.mark.perf]
 
 #: Андозаҳои dataset-и ХУРД — ҳамон сохтор, тартибан камтар сатр.
 SMALL = {"leads": 50, "opportunities": 25, "activities": 250, "reservations": 25}

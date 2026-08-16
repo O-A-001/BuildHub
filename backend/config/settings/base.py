@@ -730,6 +730,19 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="50", hour="3"),
         "options": {"queue": "maintenance"},
     },
+    "cleanup-expired-refresh-tokens": {
+        # `OutstandingToken`/`BlacklistedToken`-и SimpleJWT бе ҳеҷ тозакунӣ
+        # меафзуданд: дар базаи dev 10 057 сатр ҷамъ шуда буд, ки 58%-аш аллакай
+        # мӯҳлаташ гузашта буд.
+        #
+        # Ин ҷадвалҳо аз посбони `test_every_declared_task_is_reachable` низ
+        # берун монда буданд, зеро SimpleJWT фармони `flushexpiredtokens`-и
+        # management дорад, на task-и Celery — яъне посбон онро дида
+        # наметавонист. Task-и худамон ин холигоҳро мебандад.
+        "task": "apps.authentication.tasks.cleanup_expired_refresh_tokens",
+        "schedule": crontab(minute="20", hour="3"),
+        "options": {"queue": "maintenance"},
+    },
     "audit-cleanup-events": {
         # Сиёсати нигоҳдории аудит навишта шуда буд (`apps/audit/retention.py`
         # бо batch, dry-run ва амалҳои ҲИМОЯШУДА), вале ҳеҷ гоҳ иҷро намешуд.
@@ -1119,6 +1132,17 @@ REST_FRAMEWORK = {
         # маҳдуд: ҳар `presign` сатри `FileObject(pending)` ва калиди S3
         # месозад, бинобар ин цикли бемаҳдудият анбори партовро мезояд.
         "portal_upload": env("THROTTLE_PORTAL_UPLOAD", default="60/min"),
+        # --- Сарҳади умумии файл (Phase 18.7) ---
+        # Ин сарҳад ҚАСДАН бе throttle буд ва фарзия ин буд, ки «корманд
+        # корбари боварибахш аст». Probe-и зинда онро рад кард: 150 дархости
+        # ҳамзамон пули пайвасти Postgres-ро тамом кард ва ТАМОМИ backend ба
+        # 500 афтод, бе ягон 429.
+        #
+        # 240/min аз `portal_upload` (60/min) чор баробар баландтар аст —
+        # корманд воқеан партияи ҳуҷҷат бор мекунад ва ҳар файл ду дархост
+        # мегирад (`presign` + `complete`). Ҳадаф маҳдуд кардани КОРИ ОДӢ нест,
+        # балки бастани цикли бемаҳдудият.
+        "file_write": env("THROTTLE_FILE_WRITE", default="240/min"),
         # --- Каталоги планҳо (Phase 11) ---
         # Сарҳади БЕ auth: саҳифаи `/signup` ва саҳифаи нархҳо онро мехонанд.
         # Ҷавоб комилан статикӣ ва хурд аст (5 сатр), бинобар ин ҳад фарох аст;

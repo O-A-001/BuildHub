@@ -138,6 +138,16 @@ EXPECTED_TASKS = [
     "apps.compliance.tasks.run_data_export_job",
     "apps.compliance.tasks.cleanup_expired_data_exports",
     "apps.compliance.tasks.process_due_account_deletions",
+    # phase 18.2 — ҷадвали `token_blacklist`-и SimpleJWT.
+    #
+    # 【ЧАРО ИН ҶО】Ин ягона ҷадвали беназорати боқимонда буд: ҳар вуруд як
+    # `OutstandingToken` месозад, ҳар баромад як `BlacklistedToken`, ва ҳеҷ чиз
+    # онҳоро намебардошт (10 057 сатр дар базаи dev, чени 2026-08-16).
+    # SimpleJWT танҳо фармони
+    # management-и `flushexpiredtokens` дорад — фармон task НЕСТ, бинобар ин
+    # `test_every_declared_task_is_reachable` онро дида НАМЕТАВОНИСТ. Ҳоло
+    # тозакунӣ task аст ва ҳамон посбон онро мебинад.
+    "apps.authentication.tasks.cleanup_expired_refresh_tokens",
 ]
 
 #: Task-ҳое, ки ҚАСДАН дар ҳеҷ ҷадвали beat нестанд — онҳо аз код бо ``.delay()``

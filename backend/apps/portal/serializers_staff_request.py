@@ -119,6 +119,18 @@ class CustomerRequestSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_messages_count(self, obj) -> int:
+        """Аз аннотатсия, агар бошад; вагарна аз худи алоқа.
+
+        Рӯйхат аннотатсияи ``messages_count``-ро мегирад (ниг.
+        ``CustomerRequestViewSet.get_queryset``) ва он ҷо ``obj.messages.count()``
+        як query ба ҲАР сатр мешуд. Барои як объект (ҷавоби ``create``,
+        ``assign``, ``transition``…) аннотатсия нест ва як ``COUNT`` арзон аст,
+        бинобар ин роҳи кӯҳна ҳамчун фолбэк мемонад — ва serializer берун аз
+        viewset низ кор мекунад.
+        """
+        annotated = getattr(obj, "messages_count", None)
+        if annotated is not None:
+            return int(annotated)
         return obj.messages.count()
 
 

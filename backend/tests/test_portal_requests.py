@@ -588,6 +588,21 @@ def test_notifications_are_scoped_to_the_recipient(
 
 
 def test_in_app_channel_can_be_switched_off(make_company, api, django_capture_on_commit_callbacks):
+    """Хомӯш кардани in-app сатрро аз рӯйхат мебарорад, на аз БАЗА.
+
+    *** ЧАРО ИНТИЗОРӢ ДАР PHASE 16 ИВАЗ ШУД ***
+
+    Пештар `notify_customer` дар набудани иҷозати in-app ФАВРАН бармегашт ва
+    ҳеҷ сатр намемонд. Он рафтор як камбудии ҷиддӣ дошт: `DeliveryAttempt` ба
+    `Notification` `ForeignKey` дорад, яъне бе сатр ҳеҷ ТАҲВИЛ низ вуҷуд
+    надошт. Дар натиҷа ҷуфти «in-app хомӯш, почта фаъол» хомӯшона ҳеҷ чиз
+    намефиристод — харидор фикр мекард, ки мактуб мегирад.
+
+    Ҳоло сатр ҲАМЕША сохта мешавад (лангари таҳвил) ва бо `hidden_in_app=True`
+    аз рӯйхати портал берун мемонад. Ин ТАҒЙИРИ ҚАСДОНАИ рафтор аст, на
+    сустшавии тест: интизории «сатр нест» ба «сатр ҳаст, вале дида намешавад»
+    иваз шуд, ва ҳамин ҷо ҳарду тараф санҷида мешаванд.
+    """
     from apps.notifications.models import Notification
     from apps.portal import events
     from apps.portal.models_customer import CustomerPreference
@@ -606,9 +621,15 @@ def test_in_app_channel_can_be_switched_off(make_company, api, django_capture_on
             author=owner,
             actor=owner,
         )
-    assert not Notification.objects.filter(
+
+    rows = Notification.objects.filter(
         company=company, recipient=customer.user, type=events.REQUEST_REPLIED
-    ).exists()
+    )
+    # Сатр ҳаст — вагарна ҳеҷ канали БЕРУНА низ имконнопазир мешуд.
+    assert rows.count() == 1
+    assert rows.first().hidden_in_app is True
+    # Ва маҳз ҳамин чизест, ки харидор мебинад: рӯйхати холӣ.
+    assert _portal_client(company, customer).get(PORTAL_NOTIFICATIONS).data["results"] == []
 
 
 # =============================================================================

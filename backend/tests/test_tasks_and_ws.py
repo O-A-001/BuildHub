@@ -31,6 +31,76 @@ def test_cleanup_expired_otp(db):
     assert removed >= 1
 
 
+def _outstanding_token(user, *, expires_at, jti: str, blacklisted: bool = False):
+    """Як сатри ``OutstandingToken`` (ихтиёран бо сабти blacklist-и вобаста)."""
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken,
+        OutstandingToken,
+    )
+
+    row = OutstandingToken.objects.create(
+        user=user,
+        jti=jti,
+        token=f"token-{jti}",
+        created_at=expires_at - timedelta(days=7),
+        expires_at=expires_at,
+    )
+    if blacklisted:
+        BlacklistedToken.objects.create(token=row)
+    return row
+
+
+def test_cleanup_expired_refresh_tokens_removes_only_the_expired_rows(db, django_user_model):
+    """Ҷадвали ``token_blacklist`` то ҳол ЯКТАРАФА меафзуд — ин task онро мебандад.
+
+    Се ҳолат дар як тест, зеро маҳз ФАРҚИ онҳо қарордод аст: сатри мӯҳлаташ
+    гузашта меравад, сатри ҳанӯз эътибордор мемонад, ва сатре, ки мӯҳлаташ
+    ҳозиргина гузаштааст, аз ҳисоби ``TOKEN_CLEANUP_GRACE`` низ мемонад.
+    """
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken,
+        OutstandingToken,
+    )
+
+    from apps.authentication.tasks import cleanup_expired_refresh_tokens
+
+    user = django_user_model.objects.create_user(
+        email="token-cleanup@example.com", password="Str0ng-Passw0rd!"
+    )
+    now = timezone.now()
+    _outstanding_token(user, expires_at=now - timedelta(days=30), jti="old", blacklisted=True)
+    _outstanding_token(user, expires_at=now - timedelta(hours=2), jti="just-expired")
+    _outstanding_token(user, expires_at=now + timedelta(days=1), jti="live")
+
+    removed = cleanup_expired_refresh_tokens()
+
+    assert removed == 1
+    assert set(OutstandingToken.objects.values_list("jti", flat=True)) == {"just-expired", "live"}
+    # Сатри blacklist бо CASCADE меравад — вагарна ҷадвали дуюм ятим мемонд.
+    assert not BlacklistedToken.objects.exists()
+
+
+def test_cleanup_expired_refresh_tokens_walks_the_whole_backlog_in_batches(db, django_user_model):
+    """Порча набояд кори нотамом монад: 5 сатр бо порчаи 2 ҳам пурра меравад.
+
+    Бе ҳалқа task ҳар иҷро танҳо як порчаро мебурд ва ҷадвали 10 000-сатра
+    ҳеҷ гоҳ ба охир намерасид — камбудии хомӯше, ки натиҷаи «сабз» медод.
+    """
+    from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+
+    from apps.authentication.tasks import cleanup_expired_refresh_tokens
+
+    user = django_user_model.objects.create_user(
+        email="token-batch@example.com", password="Str0ng-Passw0rd!"
+    )
+    stale = timezone.now() - timedelta(days=30)
+    for index in range(5):
+        _outstanding_token(user, expires_at=stale, jti=f"stale-{index}")
+
+    assert cleanup_expired_refresh_tokens(batch_size=2) == 5
+    assert not OutstandingToken.objects.exists()
+
+
 def test_cleanup_expired_invitations(make_company):
     from apps.memberships import services
     from apps.memberships.models import Invitation

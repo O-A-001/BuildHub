@@ -515,6 +515,43 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         date_field="expires_at",
         url_template="/equipment/{owner_id}?doc={id}",
     ),
+    # --- Замимаҳои саҳроии Phase 15 -------------------------------------------
+    # 【ЧАРО ИНҲО ҲУҶҶАТАНД, НА «РАСМ»】
+    # Дар назари аввал ҳарду акси телефон мебошанд ва ба галерея монанданд —
+    # вале мазмуни ҳуқуқии онҳо тамоман дигар аст. Docstring-и худи
+    # ``GoodsReceiptAttachment`` инро сабт мекунад: акси «мол вайрон омад» асоси
+    # РАД ва баргардонӣ ба таъминкунанда мешавад. Ҳангоми баҳси шартномавӣ маҳз
+    # ҳамин файл далел аст — ва агар он дар ҷустуҷӯи ҳуҷҷат набошад, касе бояд
+    # даҳҳо аксро дастӣ аз назар гузаронад.
+    #
+    # Ҳамин мантиқ ба акси шикасти таҷҳизот дахл дорад: он ҳодисаро ҳуҷҷат
+    # мекунад ва ба даъвои кафолат ё суғурта асос мешавад.
+    #
+    # Ҳарду дар Phase 15 сохта шуданд ва ба реестр НАРАСИДАНД —
+    # ``test_every_file_fk_is_registered_or_excluded`` маҳз барои гирифтани
+    # ҳамин ҳолат навишта шудааст ва онро дар Phase 18 гирифт.
+    _kind(
+        "equipment_downtime_attachment",
+        model_path="apps.equipment.models_equipment.EquipmentDowntimeAttachment",
+        module="equipment",
+        # Ҳамон қарори ``equipment_document``-и боло: апп коди иҷозати ХУДРО
+        # надорад ва view-ҳояш ошкоро ``warehouse.view``-ро истифода мебаранд.
+        view_permission="warehouse.view",
+        file_field="file",
+        title_field="caption",
+        owner_field="downtime",
+        url_template="/equipment/downtimes/{owner_id}?doc={id}",
+    ),
+    _kind(
+        "goods_receipt_attachment",
+        model_path="apps.warehouse.models_receiving.GoodsReceiptAttachment",
+        module="warehouse",
+        view_permission="warehouse.view",
+        file_field="file",
+        title_field="caption",
+        owner_field="receipt",
+        url_template="/warehouse/receipts/{owner_id}?doc={id}",
+    ),
     # --- Кадрҳо (Phase 8) -----------------------------------------------------
     # 【ЧАРО ИН ДУ НАВЪ ПУРРА МАХФӢ ҲИСОБ МЕШАВАНД】
     # ``WorkerDocument`` ва ``WorkerCertification`` майдони «ном» надоранд ва
@@ -583,6 +620,15 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
 #: мекунад — яъне модели НАВи дорои файл наметавонад хомӯшона аз маркази
 #: ҳуҷҷат берун монад.
 FILE_FK_EXCLUSIONS: Final[dict[str, str]] = {
+    # --- Риояи қонун: архиви содирот (Phase 17.5) ----------------------------
+    "compliance.DataExportJob.result_file": (
+        "Архиви содироти маълумот — ин ҲУҶҶАТ нест, балки нусхаи ТАМОМИ PII-и "
+        "ширкат дар як файл. Сабт кардани он дар маркази ҳуҷҷат маҳз баръакси "
+        "мақсад мебуд: файле, ки қасдан мӯҳлати кӯтоҳ дорад ва пас аз он нест "
+        "мешавад, ба ҷустуҷӯи умумӣ меафтод ва ҳар дорандаи `document.register_view` "
+        "онро мебинад. Дастрасӣ танҳо аз `/compliance/exports/{id}/download-url/` "
+        "меравад, ки соҳибиро ва мӯҳлатро ошкоро месанҷад."
+    ),
     # --- Расм ва брендинг: мазмуни визуалӣ, на ҳуҷҷат -------------------------
     "companies.Company.logo": "Логотипи ширкат — унсури брендинг, на ҳуҷҷати корӣ.",
     "projects.Project.cover_image": "Расми муқоваи лоиҳа — мазмуни визуалӣ, на ҳуҷҷат.",

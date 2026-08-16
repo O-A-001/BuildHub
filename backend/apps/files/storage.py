@@ -18,6 +18,16 @@ def build_object_key(company_id, category: str) -> str:
 
 
 class FileStorage(ABC):
+    #: Оё ин backend метавонад мавҷудияти объектро ВОҚЕАН тасдиқ кунад.
+    #:
+    #: 【ЧАРО ПАРЧАМ, НА ФАРЗИЯ】``complete_upload`` бояд пеш аз `ready` кардани
+    #: сатр бипурсад, ки байт воқеан навишта шудааст. Backend-и маҳаллӣ ин
+    #: саволро ҶАВОБ ДОДА НАМЕТАВОНАД — вай умуман анбор надорад. Бе ин парчам
+    #: ду роҳи бад мемонд: ё ҳамеша «ҳа» гуфтан (яъне санҷиш сохта мешуд), ё
+    #: ҳамеша «не» (яъне dev умуман кор намекард). Парчам ҳақиқатро ошкор
+    #: мекунад ва қарорро ба даъваткунанда медиҳад.
+    verifies_uploads: bool = True
+
     @abstractmethod
     def presign_upload(self, key: str, content_type: str) -> dict: ...
 
@@ -27,9 +37,19 @@ class FileStorage(ABC):
     @abstractmethod
     def delete(self, key: str) -> None: ...
 
+    @abstractmethod
+    def stat(self, key: str) -> int | None:
+        """Ҳаҷми ВОҚЕИИ объект, ё ``None`` агар он вуҷуд надошта бошад."""
+        ...
+
 
 class LocalFileStorage(FileStorage):
     """Dev/test backend — no external service. Returns deterministic URLs."""
+
+    #: Ин backend анбор надорад: ``presign_upload`` URL-и `MEDIA_URL` медиҳад ва
+    #: ҳеҷ кас ба он ҷо наменависад. ``production.py`` онро дар истеҳсол манъ
+    #: мекунад, бинобар ин парчами ``False`` танҳо ба dev/тест дахл дорад.
+    verifies_uploads = False
 
     def presign_upload(self, key: str, content_type: str) -> dict:
         return {
@@ -43,6 +63,14 @@ class LocalFileStorage(FileStorage):
         return f"{settings.MEDIA_URL}{key}"
 
     def delete(self, key: str) -> None:  # pragma: no cover - noop in dev/tests
+        return None
+
+    def stat(self, key: str) -> int | None:
+        """Ҳамеша ``None`` — ин ҷо объекти воқеӣ вуҷуд надорад.
+
+        Даъваткунанда бояд ``verifies_uploads``-ро бисанҷад ва ин ҷавобро
+        ҳамчун «файл нест» шарҳ НАДИҲАД.
+        """
         return None
 
 
@@ -93,6 +121,29 @@ class S3FileStorage(FileStorage):
 
     def delete(self, key: str) -> None:
         self._client().delete_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key)
+
+    def stat(self, key: str) -> int | None:
+        """``head_object`` — ягона роҳи фаҳмидани он ки байт ВОҚЕАН омад.
+
+        Мизоҷ рост ба анбор менависад ва backend дар он лаҳза дар байн нест;
+        ``complete-upload`` танҳо ДАЪВОи мизоҷ аст. Бе ин пурсиш сатр
+        ``ready`` мешуд, дар ҳоле ки ягон байт вуҷуд надорад.
+
+        `404`/`NoSuchKey` ҳолати МУНТАЗИРА аст (мизоҷ бор накард), на хато —
+        бинобар ин `None` бармегардад. Ҳар хатои дигар боло мебарояд: «анбор
+        ҷавоб надод» ва «файл нест» ду чизи гуногунанд ва омехта кардани онҳо
+        маҳз ҳамон роҳи гурезро мекушод.
+        """
+        from botocore.exceptions import ClientError
+
+        try:
+            head = self._client().head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key)
+        except ClientError as exc:
+            code = str(exc.response.get("Error", {}).get("Code", ""))
+            if code in {"404", "NoSuchKey", "NotFound"}:
+                return None
+            raise
+        return int(head.get("ContentLength", 0))
 
 
 def get_storage() -> FileStorage:

@@ -39,14 +39,6 @@ COMPLETE = "/api/v1/files/complete-upload/"
 _PDF = {"filename": "probe.pdf", "content_type": "application/pdf"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "ТАСДИҚШУДА: presign-upload throttle надорад (probe-и зинда пули пайвасти "
-        "Postgres-ро тамом кард). Интегратор бояд ба FileViewSet throttle_scope='file_write' "
-        "илова кунад ва rate-и 'file_write'-ро дар base.py эълон кунад — ниг. аудит."
-    ),
-)
 def test_presign_upload_is_throttled(make_company, auth_client):
     """Пас аз ҳадди муқарраршуда presign бояд 429 диҳад, на бемаҳдудият."""
     company, owner, _ = make_company("Acme", slug="acme")
@@ -65,17 +57,29 @@ def test_presign_upload_is_throttled(make_company, auth_client):
     assert 429 in statuses, f"presign throttle накард; ҳолатҳо={statuses}"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "ТАСДИҚШУДА: complete-upload объектро дар анбор ТАСДИҚ намекунад — файли "
-        "size=0 бе боркунӣ 'ready' мешавад ва checksum-и худсохт қабул мегардад. "
-        "Интегратор бояд дар services.complete_upload `head_object` кунад ва андозаи "
-        "воқеиро бо квота муқоиса кунад — ниг. аудит."
-    ),
-)
 def test_complete_upload_requires_real_object(make_company, auth_client):
-    """`complete` бидуни боркунии воқеӣ бояд рад шавад, на `ready` кунад."""
+    """`complete` бидуни боркунии воқеӣ бояд рад шавад, на `ready` кунад.
+
+    *** ЧАРО BACKEND-И АНБОР ИВАЗ КАРДА МЕШАВАД ***
+
+    Дар тест `FILE_STORAGE_BACKEND=local` аст ва `LocalFileStorage` умуман
+    анбор надорад — вай `verifies_uploads = False` эълон мекунад ва
+    `complete_upload` санҷишро ОШКОРО мегузаронад. Ин дуруст аст (dev бояд кор
+    кунад), вале маънои онро дорад, ки роҳи МУҲОФИЗАТШУДА дар ин backend умуман
+    иҷро намешавад.
+
+    Роҳи истеҳсол `s3` аст — маҳз ҳамонро санҷидан лозим. Stub объекти набударо
+    тақлид мекунад: `stat()` `None` бармегардонад, айнан мисли `head_object`-и
+    воқеӣ ҳангоми `404`.
+    """
+    from apps.files import services as file_services
+    from apps.files.storage import LocalFileStorage
+
+    class _VerifyingStorage(LocalFileStorage):
+        """Мисли S3: тасдиқ карда МЕТАВОНАД, вале объект вуҷуд надорад."""
+
+        verifies_uploads = True
+
     company, owner, _ = make_company("Acme", slug="acme")
     client = auth_client(owner, company)
 
@@ -84,11 +88,16 @@ def test_complete_upload_requires_real_object(make_company, auth_client):
     file_id = presign.json()["file"]["id"]
 
     # Ягон байт бор карда НАШУД. `complete` бо checksum-и бардурӯғ.
-    done = client.post(COMPLETE, {"file_id": file_id, "checksum": "deadbeef"}, format="json")
+    monkeypatch_target = file_services.get_storage
+    file_services.get_storage = _VerifyingStorage
+    try:
+        done = client.post(COMPLETE, {"file_id": file_id, "checksum": "deadbeef"}, format="json")
+    finally:
+        file_services.get_storage = monkeypatch_target
 
     # ҲОЛАТИ ДУРУСТ: сервер объекти набударо `ready` намекунад.
-    assert done.status_code >= 400, (
-        "complete-upload файли арвоҳро қабул кард (status_code=%s)" % done.status_code
-    )
+    assert (
+        done.status_code >= 400
+    ), f"complete-upload файли арвоҳро қабул кард (status_code={done.status_code})"
     obj = FileObject.all_objects.get(id=file_id)
     assert obj.status != FileObject.Status.READY

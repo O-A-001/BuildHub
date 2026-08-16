@@ -70,8 +70,7 @@ def test_the_app_server_is_not_a_single_process_daphne():
     )
     assert '"gunicorn"' in cmd, "CMD бояд арбитри чандprocess дошта бошад"
     assert "uvicorn_worker.UvicornWorker" in cmd, (
-        "коргар бояд ASGI бошад — вагарна WebSocket (`/ws/notifications/`) "
-        "умуман кор намекунад"
+        "коргар бояд ASGI бошад — вагарна WebSocket (`/ws/notifications/`) " "умуман кор намекунад"
     )
     # `--preload` пеш аз fork app-ро бор мекунад ва пули Redis-и channel layer
     # байни process-ҳо тақсим мешуд — WebSocket ғайримунтазам мешикаст.
@@ -87,9 +86,9 @@ def test_the_worker_count_comes_from_configuration():
     dockerfile = _repo_file("backend/Dockerfile").read_text(encoding="utf-8")
     cmd_match = re.search(r"^CMD \[(.*?)\]", dockerfile, re.S | re.M)
     assert cmd_match is not None
-    assert '"-w"' not in cmd_match.group(1) and '"--workers"' not in cmd_match.group(1), (
-        "шумораи worker набояд дар образ собит бошад — он аз `WEB_CONCURRENCY` ояд"
-    )
+    assert '"-w"' not in cmd_match.group(1) and '"--workers"' not in cmd_match.group(
+        1
+    ), "шумораи worker набояд дар образ собит бошад — он аз `WEB_CONCURRENCY` ояд"
     assert "WEB_CONCURRENCY" in _compose_text(), (
         "docker-compose.yml бояд `WEB_CONCURRENCY`-ро ошкоро гузорад, вагарна "
         "пешфарзи gunicorn (1 process) кор мекунад ва ислоҳ бемаънӣ мешавад"
@@ -118,12 +117,9 @@ def test_the_frontend_command_forwards_sigterm_to_node():
     cmd = cmd_match.group(1).strip()
 
     assert cmd.startswith("["), (
-        f"CMD-и шакли SHELL баргашт ({cmd!r}): PID 1 `sh` мешавад ва node "
-        "SIGTERM намегирад"
+        f"CMD-и шакли SHELL баргашт ({cmd!r}): PID 1 `sh` мешавад ва node " "SIGTERM намегирад"
     )
-    assert "exec node" in cmd, (
-        f"CMD бояд `exec` кунад, то node PID 1 шавад (ҳозир: {cmd!r})"
-    )
+    assert "exec node" in cmd, f"CMD бояд `exec` кунад, то node PID 1 шавад (ҳозир: {cmd!r})"
 
 
 # --- Масъалаи 3: мӯҳлати хотимаи мулоим -------------------------------------
@@ -216,15 +212,15 @@ def test_startup_migrations_are_serialised_by_an_advisory_lock():
     контейнер худ ба худ озод мешавад (он ба сессия баста аст).
     """
     entrypoint = _repo_file("backend/docker-entrypoint.sh").read_text(encoding="utf-8")
-    assert "pg_try_advisory_lock" in entrypoint, (
-        "`migrate`-и оғоз бе қулф аст — replica-и дуюм ҳамзамон миграция мекунад"
-    )
+    assert (
+        "pg_try_advisory_lock" in entrypoint
+    ), "`migrate`-и оғоз бе қулф аст — replica-и дуюм ҳамзамон миграция мекунад"
     assert "pg_advisory_unlock" in entrypoint, "қулф озод карда намешавад"
     # Дарвозаи ДАСТӢ барои миграцияи ҷадвалқулфкунанда: нақшаро нишон медиҳад,
     # вале ҳеҷ чизро татбиқ намекунад.
-    assert 'RUN_MIGRATIONS" = "plan"' in entrypoint, (
-        "режими `plan` нест — оператор роҳи дидани нақша БЕ татбиқ надорад"
-    )
+    assert (
+        'RUN_MIGRATIONS" = "plan"' in entrypoint
+    ), "режими `plan` нест — оператор роҳи дидани нақша БЕ татбиқ надорад"
 
 
 def test_a_failed_migration_still_kills_the_container():
@@ -232,15 +228,13 @@ def test_a_failed_migration_still_kills_the_container():
     entrypoint = _repo_file("backend/docker-entrypoint.sh").read_text(encoding="utf-8")
     assert "set -euo pipefail" in entrypoint
     migrate_line = [
-        line
-        for line in entrypoint.splitlines()
-        if "manage.py" in line and "migrate" in line
+        line for line in entrypoint.splitlines() if "manage.py" in line and "migrate" in line
     ]
     assert migrate_line, "`migrate` дар entrypoint ёфт нашуд"
     for line in migrate_line:
-        assert "|| true" not in line and "|| echo" not in line, (
-            f"нокомии миграция фурӯ бурда мешавад: {line.strip()!r}"
-        )
+        assert (
+            "|| true" not in line and "|| echo" not in line
+        ), f"нокомии миграция фурӯ бурда мешавад: {line.strip()!r}"
 
 
 # --- Масъалаи 5: `AddIndex` ҷадвалро қулф мекунад ---------------------------
@@ -299,14 +293,8 @@ def _index_migrations() -> list[tuple[str, str]]:
         text = path.read_text(encoding="utf-8")
         if "AddIndex(" not in text:
             continue
-        created = {
-            m.lower()
-            for m in re.findall(r"CreateModel\(\s*name=[\"'](\w+)[\"']", text)
-        }
-        indexed = {
-            m.lower()
-            for m in re.findall(r"AddIndex\(\s*model_name=[\"'](\w+)[\"']", text)
-        }
+        created = {m.lower() for m in re.findall(r"CreateModel\(\s*name=[\"'](\w+)[\"']", text)}
+        indexed = {m.lower() for m in re.findall(r"AddIndex\(\s*model_name=[\"'](\w+)[\"']", text)}
         if indexed - created:
             found.append((f"{path.parents[1].name}/{path.name}", text))
     return found
@@ -318,11 +306,7 @@ def test_the_legacy_blocking_index_migrations_are_still_the_known_set():
     Агар ин тест афтад ва файли нав пайдо шуда бошад — он бояд
     ``AddIndexConcurrently`` истифода барад, на ба рӯйхат илова шавад.
     """
-    blocking = {
-        name
-        for name, text in _index_migrations()
-        if "AddIndexConcurrently(" not in text
-    }
+    blocking = {name for name, text in _index_migrations() if "AddIndexConcurrently(" not in text}
     assert blocking == LEGACY_BLOCKING_INDEX_MIGRATIONS, (
         "маҷмӯи миграцияҳои ҷадвалқулфкунанда тағйир ёфт.\n"
         f"иловашуда: {sorted(blocking - LEGACY_BLOCKING_INDEX_MIGRATIONS)}\n"
