@@ -58,3 +58,8 @@ powershell -File infrastructure/scripts/stop-local.ps1
 * [docs/LOCAL_DEVELOPMENT_TJ.md](docs/LOCAL_DEVELOPMENT_TJ.md) — фармонҳои ҳаррӯза ва тестҳо
 * [docs/ARCHITECTURE_TJ.md](docs/ARCHITECTURE_TJ.md) — меъморӣ ва қоидаҳои маҳкам
 * [docs/PROJECT_HISTORY_TJ.md](docs/PROJECT_HISTORY_TJ.md) — чӣ дар Phase 1–6 сохта шуд ва чӣ мондааст
+
+### Амалиёт (production)
+
+* [docs/PHASE_18_OPERATIONS_RUNBOOK_TJ.md](docs/PHASE_18_OPERATIONS_RUNBOOK_TJ.md) — **дастури амалиёт:** харитаи система, деплой, санҷиши саломатӣ, сенарияҳои «чӣ кор кунам, агар…», таҳқиқи ҳодиса, рӯйхати санҷиши пеш аз деплой ва он чи ВУҶУД НАДОРАД
+* [docs/PHASE_18_BACKUP_RESTORE_TJ.md](docs/PHASE_18_BACKUP_RESTORE_TJ.md) — нусхабардорӣ ва барқарорсозӣ
