@@ -21,12 +21,46 @@ from apps.companies.models import Company
 from apps.files.models import FileObject
 from apps.projects.models import Project
 from apps.properties.models import Building, Unit
-from apps.public_site import services, validators
+from apps.public_site import dns_check, services, validators
 from apps.public_site.models import CompanyDomain, PublicNavigationItem, PublicSiteSettings
 
 pytestmark = pytest.mark.django_db
 
 _SEQ = {"n": 0}
+
+
+class _StubResolver:
+    """Зонаи DNS-и назоратшаванда — ҳеҷ тест ба шабакаи воқеӣ намебарояд."""
+
+    def __init__(self) -> None:
+        self.zone: dict[str, list[str]] = {}
+
+    def txt(self, name: str) -> list[str]:
+        return list(self.zone.get(name, []))
+
+    def addresses(self, name: str) -> list[str]:
+        return []
+
+
+@pytest.fixture
+def dns_missing():
+    """Зонаи холӣ: ҳеҷ сабти тасдиқ вуҷуд надорад."""
+    stub = _StubResolver()
+    dns_check.set_resolver(stub)
+    yield stub
+    dns_check.set_resolver(None)
+
+
+@pytest.fixture
+def dns_ok(dns_missing):
+    """`dns_ok(row)` сабти ДУРУСТИ ҳамон сатрро ба зона мегузорад."""
+
+    def _publish(row: CompanyDomain) -> None:
+        dns_missing.zone[dns_check.expected_txt_name(row.domain)] = [
+            dns_check.expected_txt_value(row.verification_token)
+        ]
+
+    return _publish
 
 
 def _file(company, *, is_private=False, status=FileObject.Status.READY) -> FileObject:
@@ -325,38 +359,41 @@ class TestDomains:
             assert row.verification_token not in str(event.new_values)
             assert row.verification_token not in str(event.metadata)
 
-    def test_verify_with_wrong_token_fails_and_audits(self, company):
+    def test_verify_without_dns_record_fails_and_audits(self, company, dns_missing):
         row = services.add_domain(company, domain="v1.example.com")
-        with pytest.raises(err.ValidationError):
-            services.verify_domain(row, token="wrong-token")
+        # Нокомии санҷиш ИСТИСНО намепартояд: он натиҷаи маълумотист, на
+        # хатои дархост. Занҷири пурра дар ``test_public_site_domains.py``.
+        services.verify_domain(row, with_tls=False)
         row.refresh_from_db()
         assert row.status == CompanyDomain.Status.FAILED
+        assert row.failure_reason == "txt_missing"
         assert AuditEvent.objects.filter(action="public_site.domain_verify_failed").exists()
 
-    def test_verify_with_correct_token_activates(self, company):
+    def test_verify_with_dns_record_marks_verified_not_active(self, company, dns_ok):
         row = services.add_domain(company, domain="v2.example.com")
-        row = services.verify_domain(row, token=row.verification_token)
-        assert row.status == CompanyDomain.Status.ACTIVE
+        dns_ok(row)
+        row = services.verify_domain(row, with_tls=False)
+        # `verified`, НЕ `active`: DNS моликиятро исбот мекунад, вале
+        # nginx/TLS-ро платформа худкор насб намекунад.
+        assert row.status == CompanyDomain.Status.VERIFIED
         assert row.verified_at is not None
         assert AuditEvent.objects.filter(action="public_site.domain_verified").exists()
-        # Такрори verify идемпотент аст.
-        again = services.verify_domain(row, token="whatever")
-        assert again.status == CompanyDomain.Status.ACTIVE
 
-    def test_retry_after_failed_verification_succeeds(self, company):
+    def test_retry_after_failed_verification_succeeds(self, company, dns_missing, dns_ok):
         row = services.add_domain(company, domain="v3.example.com")
-        with pytest.raises(err.ValidationError):
-            services.verify_domain(row, token="wrong")
-        row.refresh_from_db()
-        row = services.verify_domain(row, token=row.verification_token)
-        assert row.status == CompanyDomain.Status.ACTIVE
+        services.verify_domain(row, with_tls=False)
+        assert row.status == CompanyDomain.Status.FAILED
+        dns_ok(row)
+        row = services.verify_domain(row, with_tls=False)
+        assert row.status == CompanyDomain.Status.VERIFIED
 
-    def test_disabled_domain_cannot_be_verified(self, company):
+    def test_disabled_domain_cannot_be_verified(self, company, dns_ok):
         row = services.add_domain(company, domain="v4.example.com")
+        dns_ok(row)
         row.status = CompanyDomain.Status.DISABLED
         row.save(update_fields=["status", "updated_at"])
         with pytest.raises(err.Conflict):
-            services.verify_domain(row, token=row.verification_token)
+            services.verify_domain(row)
 
     def test_single_primary_per_company(self, company):
         first = services.add_domain(company, domain="p1.example.com", is_primary=True)
@@ -365,14 +402,15 @@ class TestDomains:
         assert second.is_primary is True
         assert first.is_primary is False
 
-    def test_update_domain_limited_fields(self, company):
+    def test_update_domain_limited_fields(self, company, dns_ok):
         row = services.add_domain(company, domain="u1.example.com")
         with pytest.raises(err.ValidationError):
             services.update_domain(row, {"domain": "hijack.example.com"})
         # Фаъолкунӣ бе verification рад мешавад.
         with pytest.raises(err.Conflict):
             services.update_domain(row, {"status": CompanyDomain.Status.ACTIVE})
-        row = services.verify_domain(row, token=row.verification_token)
+        dns_ok(row)
+        row = services.verify_domain(row, with_tls=False)
         row = services.update_domain(row, {"status": CompanyDomain.Status.DISABLED})
         assert row.status == CompanyDomain.Status.DISABLED
         row = services.update_domain(row, {"status": CompanyDomain.Status.ACTIVE})

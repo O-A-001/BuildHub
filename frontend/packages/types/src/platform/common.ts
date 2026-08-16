@@ -43,11 +43,18 @@ export const PLATFORM_ROLES = ["super_admin", "support", "billing"] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
 /**
- * Даҳ коди иҷозати платформа бо namespace-и `platform.*`.
+ * Ёздаҳ коди иҷозати платформа бо namespace-и `platform.*`.
  *
  * Тартиб АЙНАН ҳамон тартиби `PLATFORM_PERMISSION_CODES`-и Python аст —
  * тести қарордод маҳз тартибро низ месанҷад, то ҷойивазкунӣ дар реестри
  * backend ошкор шавад.
+ *
+ * *** ЧАРО `operations_view` АЗ `usage_view` ҶУДОСТ (Phase 17.6) ***
+ * `usage_view` савол дар бораи МУШТАРӢ мепурсад («чанд лоиҳа сохт?»),
+ * `operations_view` бошад дар бораи ХУДИ система («чӣ шикастааст?»). Ҳарду
+ * ҳозир ба ҳар СЕ нақш дода мешаванд, вале омехтани онҳо маънои коди
+ * иҷозатро гум мекард: рӯзе, ки хондани ҳолати амалиётӣ маҳдуд шавад, ҷудо
+ * кардани он аз ҳисоботи истифода дигар мумкин намебуд.
  */
 export const PLATFORM_PERMISSION_CODES = [
   "platform.access",
@@ -60,6 +67,7 @@ export const PLATFORM_PERMISSION_CODES = [
   "platform.plan_manage",
   "platform.audit_view",
   "platform.usage_view",
+  "platform.operations_view",
 ] as const;
 
 export type PlatformPermissionCode = (typeof PLATFORM_PERMISSION_CODES)[number];
@@ -91,6 +99,7 @@ export const PLATFORM_ROLE_PERMISSIONS: Readonly<
     "platform.impersonate",
     "platform.audit_view",
     "platform.usage_view",
+    "platform.operations_view",
   ],
   billing: [
     "platform.access",
@@ -98,6 +107,7 @@ export const PLATFORM_ROLE_PERMISSIONS: Readonly<
     "platform.billing_manage",
     "platform.plan_manage",
     "platform.usage_view",
+    "platform.operations_view",
   ],
 };
 

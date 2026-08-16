@@ -54,7 +54,6 @@ from .serializers_manage import (
     CompanyDomainCreateSerializer,
     CompanyDomainSerializer,
     CompanyDomainUpdateSerializer,
-    CompanyDomainVerifySerializer,
     PublicNavigationItemSerializer,
     PublicNavigationItemWriteSerializer,
     PublicSiteSettingsSerializer,
@@ -207,15 +206,24 @@ class CompanyDomainViewSet(
         services.remove_domain(row, actor=request.user, request=request)
         return Response(status=204)
 
+    @extend_schema(request=None, responses=CompanyDomainSerializer)
     @action(detail=True, methods=["post"])
     def verify(self, request, *args, **kwargs) -> Response:
-        """Тасдиқи дастӣ: token-и пешниҳодшуда бо token-и сабтшуда муқоиса мешавад."""
+        """Санҷиши DNS: сабти TXT-и зонаи домен хонда мешавад. БЕ бадан.
+
+        【ЧАРО дар дархости web, на дар Celery】Санҷиш бучети сахт дорад
+        (``dns_check.DNS_TOTAL_BUDGET`` = 4 сония дар сатҳи resolver), пас
+        nameserver-и суст воркерро дароз нигоҳ дошта наметавонад ва
+        ``WriteScopedRateThrottle`` шумораи дархостро маҳдуд мекунад. Ба ивазаш
+        корбар ҷавоби ФАВРӢ мегирад — ба ҷои 202 ва poll-и чархзананда, ки
+        барои як зеркунии тугма меъмории зиёдатӣ мебуд. Такрорсанҷии ХУДКОР
+        (бе корбар) кори task-и даврии ``recheck_pending_domains`` аст.
+
+        TLS ҳамин ҷо низ санҷида мешавад, вале ТАНҲО пас аз муваффақияти DNS:
+        то исботи моликият ҳеҷ пайвасти TCP ба номи бегона кушода намешавад.
+        """
         row = self.get_object()
-        payload = CompanyDomainVerifySerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        row = services.verify_domain(
-            row, token=payload.validated_data["token"], actor=request.user, request=request
-        )
+        row = services.verify_domain(row, actor=request.user, request=request)
         return self._render(row)
 
 

@@ -338,6 +338,8 @@ describe("WebsiteSettingsPage — domains", () => {
           return Promise.resolve(added);
         }
         if (path === "/public-site/domains/dom-1/verify/") {
+          // Тасдиқ БЕ бадан меравад — маҳз ин ҷои шикастаи Phase 4 буд.
+          expect(body).toBeUndefined();
           return Promise.resolve(makeDomain({ status: "verified" }));
         }
         return undefined;
@@ -371,7 +373,80 @@ describe("WebsiteSettingsPage — domains", () => {
       ).toHaveLength(1)
     );
     expect(
-      await screen.findByText(t("websiteSettings.domain.status.verified"))
+      await screen.findByText(t("websiteSettings.domain.status.verified"), { exact: false })
+    ).toBeInTheDocument();
+  });
+
+  it("shows the DNS records the user must create", async () => {
+    setup(
+      baseRoutes({
+        settings: makeSettings(),
+        domains: [makeDomain()],
+        nav: [],
+      })
+    );
+    renderWithLocale(<WebsiteSettingsPage />);
+    await screen.findByRole("table");
+
+    // Бе ин қиматҳо тасдиқ имконнопазир аст: корбар намедонад, ки чиро
+    // дар зонаи худ гузорад.
+    expect(
+      await screen.findByText("_buildhub-verify.sites.example.test")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("buildhub-site-verification=stub-token")
+    ).toBeInTheDocument();
+  });
+
+  it("reports the failure reason instead of a bare failed state", async () => {
+    setup(
+      baseRoutes({
+        settings: makeSettings(),
+        domains: [makeDomain({ status: "failed", failure_reason: "txt_missing" })],
+        nav: [],
+      })
+    );
+    renderWithLocale(<WebsiteSettingsPage />);
+    await screen.findByRole("table");
+    expect(
+      await screen.findByText(t("websiteSettings.domain.reason.txt_missing"), { exact: false })
+    ).toBeInTheDocument();
+  });
+
+  it("never claims a verified domain is live and warns before activation", async () => {
+    const user = userEvent.setup();
+    const verified = makeDomain({ status: "verified", verified_at: "2026-08-01T00:00:00Z" });
+    const calls = setup({
+      ...baseRoutes({ settings: makeSettings(), domains: [verified], nav: [] }),
+      patch: (path, body) => {
+        if (path === "/public-site/domains/dom-1/") {
+          expect(body).toEqual({ status: "active" });
+          return Promise.resolve(makeDomain({ status: "active" }));
+        }
+        return undefined;
+      },
+    });
+
+    renderWithLocale(<WebsiteSettingsPage />);
+    await screen.findByRole("table");
+
+    // `verified` ≠ «фаъол»: платформа TLS-ро худкор насб намекунад ва UI
+    // набояд баръакси инро гӯяд.
+    expect(
+      screen.queryByText(t("websiteSettings.domain.status.active"))
+    ).toBeNull();
+    expect(
+      screen.getByText(t("websiteSettings.domain.activateWarning"))
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: `${t("websiteSettings.domain.activate")}: sites.example.test`,
+      })
+    );
+    await waitFor(() => expect(calls.patch).toHaveLength(1));
+    expect(
+      await screen.findByText(t("websiteSettings.domain.status.active"))
     ).toBeInTheDocument();
   });
 });

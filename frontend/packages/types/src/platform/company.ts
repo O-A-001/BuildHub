@@ -39,6 +39,16 @@ export interface PlatformCompanyRow {
   trial_ends_at: ISODateTime | null;
   user_count: number;
   project_count: number;
+  /**
+   * Ҳаҷми файлҳои ширкат (байт) — `IntegerField`, на пул.
+   *
+   * *** ЧАРО ИН МАЙДОН ДЕРТАР ПАЙДО ШУД (Phase 17) ***
+   * То ин мавҷ он ТАНҲО дар `GET /platform/companies/{id}/` буд ва саҳифаи
+   * «Истифода» дар сутуни ҳаҷм «—» мегузошт. Ҳоло `company_rows` онро дар
+   * ҳамон як дархости ҷамъбастӣ мефиристад (`_storage_bytes`), бинобар ин
+   * ҷадвал рақами ВОҚЕИРО нишон медиҳад, на нишонаи «маълумот нест».
+   */
+  storage_bytes: number;
   created_at: ISODateTime;
   last_activity_at: ISODateTime | null;
 }

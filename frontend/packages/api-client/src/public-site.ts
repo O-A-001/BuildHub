@@ -133,8 +133,12 @@ export function createPublicSiteApi(http: PublicSiteHttp) {
         return http.del(`${DOMAINS}${id}/`);
       },
       /**
-       * Қадами ДАСТИИ тасдиқ (қарордод §6): сервер token-ро месанҷад ва ҳолатро
-       * иваз мекунад — ҳеҷ auto-verify-и қалбакӣ дар frontend нест.
+       * Санҷиши DNS — БЕ бадан.
+       *
+       * Сервер сабти `TXT` -и зонаи домейнро мехонад ва натиҷаро дар худи
+       * сатр бармегардонад. Нокомии санҷиш 200 медиҳад (на 400): дархост
+       * дуруст иҷро шуд, «сабт ҳанӯз нест» маълумот аст, на хатои клиент —
+       * бинобар ин натиҷаро аз `status`/`failure_reason` хонед, на аз `catch`.
        */
       verify(id: UUID): Promise<CompanyDomainDto> {
         return http.post<CompanyDomainDto>(`${DOMAINS}${id}/verify/`);
