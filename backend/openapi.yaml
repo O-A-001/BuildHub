@@ -4611,6 +4611,311 @@ paths:
               schema:
                 $ref: '#/components/schemas/Company'
           description: ''
+  /api/v1/compliance/deletion-requests/:
+    get:
+      operationId: compliance_deletion_requests_list
+      description: 'Дархости несткунии ҳисоб: сохтан, дидан, бекор кардан + ошкорнома.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - user
+        description: |-
+          * `company` - Company account
+          * `user` - User account
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - failed
+          - pending
+          - processing
+        description: |-
+          * `pending` - Pending (grace period)
+          * `cancelled` - Cancelled
+          * `processing` - Processing
+          * `completed` - Completed
+          * `failed` - Failed
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAccountDeletionRequestList'
+          description: ''
+    post:
+      operationId: compliance_deletion_requests_create
+      description: Дархости несткуниро месозад ва давраи интизориро оғоз мекунад.
+      tags:
+      - compliance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequest'
+          description: ''
+  /api/v1/compliance/deletion-requests/{id}/:
+    get:
+      operationId: compliance_deletion_requests_retrieve
+      description: 'Дархости несткунии ҳисоб: сохтан, дидан, бекор кардан + ошкорнома.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this account deletion request.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequest'
+          description: ''
+  /api/v1/compliance/deletion-requests/{id}/cancel/:
+    post:
+      operationId: compliance_deletion_requests_cancel_create
+      description: Дархостро дар давраи интизорӣ бекор мекунад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this account deletion request.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequest'
+          description: ''
+  /api/v1/compliance/deletion-requests/disclosure/:
+    get:
+      operationId: compliance_deletion_requests_disclosure_retrieve
+      description: |-
+        Матни ошкори «чӣ мешавад ва чӣ мемонад» пеш аз тасдиқ.
+
+        UI бояд маҳз ҳамин матнро нишон диҳад: он аз ҲАМОН реестре меояд, ки
+        амалро иҷро мекунад, бинобар ин ваъда ва рафтор аз ҳам ҷудо шуда
+        наметавонанд.
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionDisclosure'
+          description: ''
+  /api/v1/compliance/exports/:
+    get:
+      operationId: compliance_exports_list
+      description: 'Содироти маълумот: сохтани job, ҳолат, рӯйхати худӣ, download-url.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - user
+        description: |-
+          * `company` - Company data export
+          * `user` - User personal data export (DSAR)
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - completed
+          - expired
+          - failed
+          - pending
+          - processing
+        description: |-
+          * `pending` - Pending
+          * `processing` - Processing
+          * `completed` - Completed
+          * `failed` - Failed
+          * `expired` - Expired
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDataExportJobList'
+          description: ''
+    post:
+      operationId: compliance_exports_create
+      description: Job-и содирот месозад ва онро ба навбати ``files`` мефиристад.
+      tags:
+      - compliance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataExportJobCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DataExportJobCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DataExportJobCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportJob'
+          description: ''
+  /api/v1/compliance/exports/{id}/:
+    get:
+      operationId: compliance_exports_retrieve
+      description: 'Содироти маълумот: сохтани job, ҳолат, рӯйхати худӣ, download-url.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this data export job.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportJob'
+          description: ''
+  /api/v1/compliance/exports/{id}/download-url/:
+    post:
+      operationId: compliance_exports_download_url_create
+      description: URL-и имзошудаи кӯтоҳумр; баъди ``expires_at`` — 410 бо коди возеҳ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this data export job.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDownloadUrl'
+          description: ''
   /api/v1/construction-stages/:
     get:
       operationId: construction_stages_list
@@ -65542,6 +65847,140 @@ paths:
           description: ''
 components:
   schemas:
+    AccountDeletionRequest:
+      type: object
+      description: |-
+        Намоиши дархост.
+
+        ``reason`` ба ҷавоб НАМЕБАРОЯД: он матни озоди корбар аст ва метавонад
+        маълумоти шахсии шахси сеюмро дошта бошад; рӯйхати дархостҳоро бошад
+        маъмури ширкат мебинад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/AccountDeletionScopeEnum'
+          readOnly: true
+        subject_user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AccountDeletionStatusEnum'
+          readOnly: true
+        effect:
+          allOf:
+          - $ref: '#/components/schemas/EffectEnum'
+          readOnly: true
+        execute_after:
+          type: string
+          format: date-time
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        result:
+          readOnly: true
+        error_note:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - cancelled_at
+      - cancelled_by
+      - completed_at
+      - created_at
+      - effect
+      - error_note
+      - execute_after
+      - id
+      - requested_by
+      - result
+      - row_version
+      - scope
+      - status
+      - subject_user
+      - updated_at
+    AccountDeletionRequestCreateRequest:
+      type: object
+      description: |-
+        Дархости несткунии нав.
+
+        ``acknowledge_effect`` ҲАТМАН ``True`` бояд бошад. Ин на расмият, балки
+        талаботи «ҳеҷ ваъдаи дурӯғ» дар шакли СОХТОРӢ мебошад: мизоҷ дар як
+        дархост ҳам амалро мехоҳад, ҳам тасдиқ мекунад, ки маънои воқеии онро
+        (анонимизатсия, на ҳазфи пурра) фаҳмидааст. Матни ҳамон маънӣ аз
+        ``GET .../disclosure/`` меояд ва аз ҲАМОН реестре сохта мешавад, ки амалро
+        иҷро мекунад.
+      properties:
+        scope:
+          $ref: '#/components/schemas/AccountDeletionScopeEnum'
+        subject_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          maxLength: 500
+        acknowledge_effect:
+          type: boolean
+      required:
+      - acknowledge_effect
+      - scope
+    AccountDeletionScopeEnum:
+      enum:
+      - company
+      - user
+      type: string
+      description: |-
+        * `company` - Company account
+        * `user` - User account
+    AccountDeletionStatusEnum:
+      enum:
+      - pending
+      - cancelled
+      - processing
+      - completed
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending (grace period)
+        * `cancelled` - Cancelled
+        * `processing` - Processing
+        * `completed` - Completed
+        * `failed` - Failed
     ActionItem:
       type: object
       properties:
@@ -70757,7 +71196,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/CRMExportJobStatusEnum'
+          - $ref: '#/components/schemas/DataExportStatusEnum'
           readOnly: true
         row_count:
           type: integer
@@ -70827,20 +71266,6 @@ components:
         filters: {}
       required:
       - target
-    CRMExportJobStatusEnum:
-      enum:
-      - pending
-      - processing
-      - completed
-      - failed
-      - expired
-      type: string
-      description: |-
-        * `pending` - Pending
-        * `processing` - Processing
-        * `completed` - Completed
-        * `failed` - Failed
-        * `expired` - Expired
     CRMExportTargetEnum:
       enum:
       - contacts
@@ -79586,6 +80011,127 @@ components:
       - code
       - unit
       - value
+    DataExportJob:
+      type: object
+      description: 'Намоиши job: ҳолат + метаданни БЕХАТАРи архив (бе роҳи хом).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/DataExportScopeEnum'
+          readOnly: true
+        subject_user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DataExportStatusEnum'
+          readOnly: true
+        row_count:
+          type: integer
+          readOnly: true
+        datasets:
+          readOnly: true
+        truncated:
+          type: boolean
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error_note:
+          type: string
+          readOnly: true
+        result_filename:
+          type: string
+          nullable: true
+          readOnly: true
+        result_size:
+          type: integer
+          nullable: true
+          readOnly: true
+        result_content_type:
+          type: string
+          nullable: true
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - datasets
+      - error_note
+      - expires_at
+      - id
+      - result_content_type
+      - result_filename
+      - result_size
+      - row_count
+      - row_version
+      - scope
+      - status
+      - subject_user
+      - truncated
+      - updated_at
+    DataExportJobCreateRequest:
+      type: object
+      description: |-
+        Дархости содироти нав.
+
+        ``subject_user_id`` танҳо барои ``scope=user`` маъно дорад; холӣ будани он
+        маънои «маълумоти ХУДИ ман»-ро дорад. Гейти иҷозат дар service аст
+        (``services_export.resolve_subject``) — корбари бегона 404 мегирад, на 403.
+      properties:
+        scope:
+          $ref: '#/components/schemas/DataExportScopeEnum'
+        subject_user_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - scope
+    DataExportScopeEnum:
+      enum:
+      - company
+      - user
+      type: string
+      description: |-
+        * `company` - Company data export
+        * `user` - User personal data export (DSAR)
+    DataExportStatusEnum:
+      enum:
+      - pending
+      - processing
+      - completed
+      - failed
+      - expired
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `processing` - Processing
+        * `completed` - Completed
+        * `failed` - Failed
+        * `expired` - Expired
     DealStage:
       type: object
       description: |-
@@ -80727,6 +81273,25 @@ components:
           minimum: 0
       required:
       - expected_version
+    DeletionDisclosure:
+      type: object
+      description: Матни ошкори «чӣ мешавад ва чӣ мемонад».
+      properties:
+        effect:
+          type: string
+        grace_days:
+          type: integer
+        summary:
+          type: string
+        retained:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - effect
+      - grace_days
+      - retained
+      - summary
     DeliveryDayPoint:
       type: object
       description: Як сутуни диаграммаи 7-рӯза. ``failed`` = ``failed`` + ``exhausted``.
@@ -81424,6 +81989,12 @@ components:
         * `update_existing` - Update existing
         * `merge` - Merge
         * `error` - Error
+    EffectEnum:
+      enum:
+      - anonymize
+      type: string
+      description: '* `anonymize` - Personal data erased; financial/audit records
+        retained'
     EmploymentTypeEnum:
       enum:
       - employee
@@ -83999,6 +84570,17 @@ components:
           minimum: 0
       required:
       - expected_version
+    ExportDownloadUrl:
+      type: object
+      description: Ҷавоби ``download-url`` — URL-и имзошудаи кӯтоҳумр.
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - url
     ExtAttendance:
       type: object
       description: |-
@@ -95744,6 +96326,29 @@ components:
       required:
       - item
       - project
+    PaginatedAccountDeletionRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountDeletionRequest'
     PaginatedActivityHistoryList:
       type: object
       required:
@@ -97170,6 +97775,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DailySiteReportList'
+    PaginatedDataExportJobList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExportJob'
     PaginatedDealStageList:
       type: object
       required:

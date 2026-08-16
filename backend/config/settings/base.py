@@ -98,6 +98,12 @@ LOCAL_APPS = [
     # МАВҶУДАи сохтмон/қувваи корӣ/анбор/таҷҳизот аст
     # (ниг. `apps/field/services_today.py`).
     "apps.field",
+    # Phase 17.5 — риояи қонун: содироти маълумот ва несткунии ҳисоб.
+    # Апп ду модели ХУДРО дорад (кори содирот ва дархости несткунӣ), вале
+    # маълумоти доменро ТАКРОР намекунад: он рӯи реестри ошкор аз болои
+    # моделҳои мавҷуда кор мекунад — ниг. `registry_export.py` ва
+    # `registry_anonymize.py`.
+    "apps.compliance",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -661,6 +667,24 @@ CELERY_BEAT_SCHEDULE = {
         # autodiscovery танҳо инро мебинад — вале ҷадвал фаромӯш шуда буд.
         "task": "apps.public_site.tasks.run_content_schedule",
         "schedule": crontab(minute="*/5"),
+        "options": {"queue": "maintenance"},
+    },
+    # --- Phase 17.5: риояи қонун ---------------------------------------------
+    "compliance-exports-cleanup-expired": {
+        # Архиви содирот ТАМОМИ PII-и ширкатро дар ЯК файл дорад. Бе ин task он
+        # пас аз анҷоми мӯҳлат ҳам абадӣ дар анбор мемонд — яъне маҳз ҳамон
+        # хатаре, ки худи фича барои идора кардани он сохта шудааст.
+        "task": "apps.compliance.tasks.cleanup_expired_data_exports",
+        "schedule": crontab(minute="40", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    "compliance-process-due-deletions": {
+        # Давра бо РӮЗ ҳисоб мешавад, пас як бор дар шаб кофист. Худи task
+        # пешфарз ХОМӮШ аст (`COMPLIANCE_DELETION_ENABLED=False`) — ҳамон
+        # қоидаи `AUDIT_RETENTION_ENABLED`: амали бебозгашт набояд танҳо аз
+        # мавҷудияти сабти beat оғоз шавад.
+        "task": "apps.compliance.tasks.process_due_account_deletions",
+        "schedule": crontab(minute="50", hour="3"),
         "options": {"queue": "maintenance"},
     },
     "audit-cleanup-events": {
@@ -1409,6 +1433,27 @@ PUBLIC_SITE_DEV_TENANT = env("PUBLIC_SITE_DEV_TENANT", default="")
 #: аст. UI ҳамин ҳолатро ошкоро мегӯяд, на ки суроғаи бемаъно нишон диҳад.
 PUBLIC_SITE_DOMAIN_TARGET = env("PUBLIC_SITE_DOMAIN_TARGET", default="")
 
+# --- Phase 17.5: риояи қонун (содирот ва несткунии ҳисоб) --------------------
+#: Чанд соат архиви содирот зинда мемонад.
+#:
+#: 【ЧАРО КӮТОҲ】Ин файл ТАМОМИ PII-и ширкатро дар як ҷо дорад — он аз ҳар
+#: ҷадвали алоҳида хатарноктар аст. Мӯҳлат кӯтоҳ аст ва `cleanup_expired_data_exports`
+#: онро мебарад.
+COMPLIANCE_EXPORT_TTL_HOURS = env.int("COMPLIANCE_EXPORT_TTL_HOURS", default=24)
+COMPLIANCE_EXPORT_MAX_ROWS_PER_DATASET = env.int(
+    "COMPLIANCE_EXPORT_MAX_ROWS_PER_DATASET", default=50_000
+)
+COMPLIANCE_EXPORT_MAX_TOTAL_ROWS = env.int("COMPLIANCE_EXPORT_MAX_TOTAL_ROWS", default=500_000)
+#: Аз ин ҳад гузашт — job МЕАФТАД, на ки архиви буридашударо «муваффақ» эълон
+#: кунад. Содироти нопурра, ки худро пурра нишон медиҳад, аз хатои ошкор бадтар
+#: аст: корбар онро ҳамчун нусхаи комил нигоҳ медорад.
+COMPLIANCE_EXPORT_MAX_BYTES = env.int("COMPLIANCE_EXPORT_MAX_BYTES", default=512 * 1024 * 1024)
+#: Давраи интизорӣ пеш аз иҷрои несткунӣ — дар ин муддат бекор кардан мумкин аст.
+COMPLIANCE_DELETION_GRACE_DAYS = env.int("COMPLIANCE_DELETION_GRACE_DAYS", default=30)
+#: Пешфарз ХОМӮШ — ҳамон қоидаи `AUDIT_RETENTION_ENABLED`/`FILE_RETENTION_ENABLED`.
+#: Амали бебозгашт набояд танҳо аз мавҷудияти сабти beat оғоз шавад.
+COMPLIANCE_DELETION_ENABLED = env.bool("COMPLIANCE_DELETION_ENABLED", default=False)
+
 # --- CORS / CSRF ------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 # Cookie-и HttpOnly талаб мекунад, ки браузер credentials фиристад.
@@ -1766,6 +1811,20 @@ SPECTACULAR_SETTINGS = {
         # --- сатрҳои дигар ---------------------------------------------------
         "ContactLanguageEnum": "apps.crm.models.CRMContact.Language",
         "OTPChannelEnum": "apps.authentication.serializers.OTP_CHANNEL_CHOICES",
+        # --- Phase 17.5: риояи қонун -----------------------------------------
+        # Чор set-и нав: ду ``scope`` ва ду ``status``. `scope` дар система
+        # аллакай чор set дошт ва ҳамаашон пин шудаанд; `status` даҳҳо.
+        # Бе ин чор сатр spectacular номҳои hash-дор месохт
+        # (``Scope808Enum``, ``Scope0c9Enum``, ``Status388Enum``) — яъне номи
+        # компоненти ОММАВӢ ба тартиби бор шудани модулҳо баста мешуд ва ҳар
+        # мавҷи нав онро ҷойивазмекард (ҳамон дарси ``RoleEnum``).
+        #
+        # ДИҚҚАТ: роҳи КЛАСС дода мешавад, на рӯйхати literal — enum-ҳо label-и
+        # хондании инглисӣ доранд.
+        "DataExportScopeEnum": "apps.compliance.models.ExportScope",
+        "DataExportStatusEnum": "apps.compliance.models.DataExportJob.Status",
+        "AccountDeletionScopeEnum": "apps.compliance.models.DeletionScope",
+        "AccountDeletionStatusEnum": ("apps.compliance.models.AccountDeletionRequest.Status"),
     },
 }
 

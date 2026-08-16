@@ -132,6 +132,12 @@ EXPECTED_TASKS = [
     "apps.public_site.tasks.recheck_pending_domains",
     "apps.public_site.tasks.run_content_schedule",
     "apps.audit.retention.cleanup_audit_events",
+    # phase 17.5 — риояи қонун. Ҳар се дар барели `apps/compliance/tasks.py`
+    # эълон шудаанд. `run_data_export_job` бо `.delay()` меравад, ду тои дигар
+    # аз beat.
+    "apps.compliance.tasks.run_data_export_job",
+    "apps.compliance.tasks.cleanup_expired_data_exports",
+    "apps.compliance.tasks.process_due_account_deletions",
 ]
 
 #: Task-ҳое, ки ҚАСДАН дар ҳеҷ ҷадвали beat нестанд — онҳо аз код бо ``.delay()``
@@ -156,6 +162,8 @@ _TASKS_THAT_RUN_ON_DEMAND = frozenset(
         "apps.notifications.tasks.send_invitation_email",
         # `properties/views.py:1471` — оғози кори воридоти квартираҳо.
         "apps.properties.tasks.import_units_from_job",
+        # `compliance/services_export.py` — ҳангоми сохтани кори содирот.
+        "apps.compliance.tasks.run_data_export_job",
         # Ping-и саломатӣ — на beat, на `.delay()`; аз `/platform/…/health/`.
         "apps.common.tasks.health_check_task",
     }
