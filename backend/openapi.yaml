@@ -1282,52 +1282,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExtEmployee'
           description: ''
-  /api/health/live/:
-    get:
-      operationId: api_health_live_retrieve
-      tags:
-      - health
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
-  /api/health/ready/:
-    get:
-      operationId: api_health_ready_retrieve
-      description: |-
-        ``GET /api/v1/health/ready/`` — база + кэш + broker.
-
-        Шакли ``checks`` (``{ном: bool}``) қарордоди устувор аст ва тағйир
-        наёфт; ``details``/``advisory``/``required`` калидҳои ИЛОВАГӢ мебошанд.
-
-        ``advisory`` (ҳозир танҳо анбор) ба статус ТАЪСИР НАМЕКУНАД — сабаб дар
-        docstring-и ``checks``: афтидани MinIO набояд ҳамаи pod-ҳои web-ро аз
-        ротация барорад.
-      tags:
-      - health
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
-        '503':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
   /api/public/v1/apartments/:
     get:
       operationId: public_apartments_catalog
@@ -74278,7 +74232,6 @@ components:
         code:
           type: string
           readOnly: true
-          default: ''
         name:
           type: string
           readOnly: true
@@ -74670,7 +74623,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -74751,7 +74703,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -74815,7 +74766,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -78875,6 +78825,15 @@ components:
           nullable: true
         messages_count:
           type: integer
+          description: |-
+            Аз аннотатсия, агар бошад; вагарна аз худи алоқа.
+
+            Рӯйхат аннотатсияи ``messages_count``-ро мегирад (ниг.
+            ``CustomerRequestViewSet.get_queryset``) ва он ҷо ``obj.messages.count()``
+            як query ба ҲАР сатр мешуд. Барои як объект (ҷавоби ``create``,
+            ``assign``, ``transition``…) аннотатсия нест ва як ``COUNT`` арзон аст,
+            бинобар ин роҳи кӯҳна ҳамчун фолбэк мемонад — ва serializer берун аз
+            viewset низ кор мекунад.
           readOnly: true
         archived_at:
           type: string
@@ -79724,7 +79683,6 @@ components:
           allOf:
           - $ref: '#/components/schemas/ShiftEnum'
           readOnly: true
-          default: day
         status:
           allOf:
           - $ref: '#/components/schemas/ConstructionDailyReportStatusEnum'
@@ -79938,7 +79896,6 @@ components:
           allOf:
           - $ref: '#/components/schemas/ShiftEnum'
           readOnly: true
-          default: day
         status:
           allOf:
           - $ref: '#/components/schemas/ConstructionDailyReportStatusEnum'
@@ -81247,7 +81204,6 @@ components:
         attempt:
           type: integer
           readOnly: true
-          default: 1
       required:
       - attempt
       - defect
@@ -87972,10 +87928,8 @@ components:
           type: integer
           readOnly: true
       required:
-      - block
       - building
       - created_at
-      - entrance
       - id
       - number
       - row_version
@@ -103123,7 +103077,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
