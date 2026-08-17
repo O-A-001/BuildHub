@@ -67,14 +67,25 @@ export function createConstructionTasksApi(http: ConstructionHttp) {
     },
 
     /** Гузариши ҳолат — ҳадаф аз `allowed_transitions` гирифта мешавад. */
+    /**
+     * `idempotencyKey` ихтиёрист ва маҳз барои навбати ОФЛАЙНи Field аст.
+     *
+     * Навбат такрорро МАҲАЛЛӢ мебандад (сатри `synced` дигар фиристода
+     * намешавад), вале як тиреза кушода мемонд: агар tab маҳз ҳангоми
+     * дархост баста шавад, сабт ҳамчун `syncing` дар диск мемонад ва
+     * ҳангоми хониши навбатӣ ба `queued` бармегардад — яъне ҳамон амал
+     * ДУ БОР мерафт. Танҳо калиди сервер инро баста метавонад.
+     */
     transition(
       id: UUID,
       body: TaskTransitionBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<ConstructionTask> {
       return http.post<ConstructionTask>(
         `${TASKS}${id}/transition/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -122,11 +133,13 @@ export function createConstructionTasksApi(http: ConstructionHttp) {
       id: UUID,
       itemId: UUID,
       body: TaskChecklistItemCompleteBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<TaskChecklistItem> {
       return http.post<TaskChecklistItem>(
         `${TASKS}${id}/checklist/${itemId}/complete/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -137,8 +150,12 @@ export function createConstructionTasksApi(http: ConstructionHttp) {
     },
 
     /** Шарҳ БЕ `expected_version` — он ҳолати вазифаро тағйир намедиҳад. */
-    addComment(id: UUID, body: TaskCommentCreateBody): Promise<TaskComment> {
-      return http.post<TaskComment>(`${TASKS}${id}/comments/`, body);
+    addComment(
+      id: UUID,
+      body: TaskCommentCreateBody,
+      idempotencyKey?: string
+    ): Promise<TaskComment> {
+      return http.post<TaskComment>(`${TASKS}${id}/comments/`, body, idempotencyKey);
     },
 
     // --- замимаҳо ---

@@ -95,7 +95,13 @@ function bhflIsPrivatePath(pathname) {
   return (
     pathname.indexOf("/api/") === 0 ||
     pathname.indexOf("/ws/") === 0 ||
+    // `/media/` роҳи backend-и МАҲАЛЛӢ аст (`LocalFileStorage`), `/storage/`
+    // роҳи nginx ба MinIO — маҳз ҳамон, ки ин стек истифода мебарад
+    // (`infrastructure/nginx/nginx.conf`). То Phase 18 танҳо якумӣ навишта шуда
+    // буд, яъне посбони ОШКОР ба ҷои холӣ нигаронида шуда буд ва ҳимоя танҳо
+    // аз ҳисоби пешфарзи `network-only` кор мекард.
     pathname.indexOf("/media/") === 0 ||
+    pathname.indexOf("/storage/") === 0 ||
     pathname.indexOf("/admin/") === 0 ||
     // `/_next/data/` ҷавоби RSC/маълумоти саҳифа аст — он низ метавонад
     // маълумоти корбарро дар бар гирад.

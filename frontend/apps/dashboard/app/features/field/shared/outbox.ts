@@ -55,19 +55,14 @@
 // `@idempotent("construction_task_mutate", required=False)` пӯшондааст ва
 // docstring-и он маҳз «навбати офлайни телефон»-ро номбар мекунад.
 //
-// Вале `ConstructionHttp.post(path, body)` дар `packages/api-client` параметри
-// сеюм НАДОРАД (бар хилофи `DocumentsHttp.post`/`IntegrationsHttp.post`, ки
-// `idempotencyKey` мегиранд). Ин мавҷ ба он пакет даст намерасонад, бинобар ин
-// калид ҳоло то худи `fetch` НАМЕРАСАД.
+// Калид АКНУН то худи сервер мерасад (Phase 18): `createFieldTaskSenders`
+// `entry.id`-ро ҳамчун `Idempotency-Key` медиҳад ва методҳои
+// `client.construction.tasks` онро мегузаронанд.
 //
-// Аз ин рӯ навбат калидро ҳамчун қисми ОШКОРи қарордоди фиристанда мебарад
-// (`OutboxSendInput.idempotencyKey`) — ҳамон нақшаи `registerCrmUploadTransport`
-// дар `features/crm/shared/stateful/CrmFileUploader.tsx`, ки бо ҳамин сабаб
-// сохта шуда буд. Рӯзе, ки `ConstructionHttp.post` параметри сеюмро мегирад,
-// тағйир ЯК сатр аст ва маҳз дар `createFieldTaskSenders` ҷойгир мешавад.
-//
-// То он рӯз такрори маҳаллӣ бо ҳамин файл баста мешавад: сатри `synced` дигар
-// ҳеҷ гоҳ фиристода намешавад ва `client_operation_id` калиди ЯГОНАи сабт аст.
+// То ин ислоҳ ҳимоя ТАНҲО маҳаллӣ буд ва як тиреза кушода мемонд: агар tab маҳз
+// ҳангоми дархост баста шавад, сабт ҳамчун `syncing` дар диск мемонад ва
+// ҳангоми хониши навбатӣ ба `queued` бармегардад — яъне ҳамон амал ДУ БОР
+// мерафт. Танҳо калиди СЕРВЕР инро баста метавонад.
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ApiClientError, type ApiClient } from "@buildhub/api-client";
@@ -544,7 +539,7 @@ export function createFieldTaskSenders(client: ApiClient): OutboxSenderMap {
     // Эзоҳ версия НАДОРАД — он ҳолати вазифаро тағйир намедиҳад
     // (`TaskCommentCreateBody` умуман `expected_version` нест).
     "task.comment": ({ entry }) =>
-      tasks.addComment(entry.resourceId, { body: stringField(entry, "body") }),
+      tasks.addComment(entry.resourceId, { body: stringField(entry, "body") }, entry.id),
 
     // ДИҚҚАТ: `expected_version` ду маротиба дода мешавад — ҳам дар БАДАН ва ҳам
     // ҳамчун аргументи охирин. Ин такрори қарордоди `@buildhub/types` аст, на
@@ -557,7 +552,8 @@ export function createFieldTaskSenders(client: ApiClient): OutboxSenderMap {
         entry.resourceId,
         stringField(entry, "item"),
         { expected_version: requireVersion(entry), note: stringField(entry, "note") },
-        requireVersion(entry)
+        requireVersion(entry),
+        entry.id
       ),
 
     "task.progress": ({ entry }) =>
@@ -586,7 +582,8 @@ export function createFieldTaskSenders(client: ApiClient): OutboxSenderMap {
           to_status: stringField(entry, "to_status") as ConstructionTaskStatus,
           reason: stringField(entry, "reason"),
         },
-        requireVersion(entry)
+        requireVersion(entry),
+        entry.id
       ),
   };
 }
@@ -822,14 +819,27 @@ export function useFieldOutbox(options: UseFieldOutboxOptions): FieldOutboxState
     [flush]
   );
 
-  const retry = useCallback((id: string) => {
-    const next = snapshot().map((entry) =>
-      entry.id === id && (entry.status === "failed" || entry.status === "conflict")
-        ? { ...entry, status: "queued" as const, attempts: 0, nextAttemptAt: 0, error: null }
-        : entry
-    );
-    commit(next);
-  }, []);
+  const retry = useCallback(
+    (id: string) => {
+      const next = snapshot().map((entry) =>
+        entry.id === id && (entry.status === "failed" || entry.status === "conflict")
+          ? { ...entry, status: "queued" as const, attempts: 0, nextAttemptAt: 0, error: null }
+          : entry
+      );
+      commit(next);
+      // *** ЧАРО `flush` ИН ҶО ЛОЗИМ АСТ ***
+      //
+      // `commit` танҳо ҳолати сабтро ба `queued` бармегардонад. Ҳеҷ эффект ба
+      // `entries` вобаста нест, бинобар ин то рӯйдоди `online` ё монтажи
+      // навбатӣ ҲЕҶ дархост намерафт — тугмаи «Аз нав фиристодан» ба назар кор
+      // мекард ва дар амал ҳеҷ кор намекард.
+      //
+      // Тести E2E инро ченкунӣ кард: пас аз пахши тугма дар шаш сония сифр
+      // POST. Маҳз ҳамон «муваффақияти дурӯғ», ки ин лоиҳа манъ мекунад.
+      void flush();
+    },
+    [flush]
+  );
 
   const discard = useCallback((id: string) => {
     commit(snapshot().filter((entry) => entry.id !== id));

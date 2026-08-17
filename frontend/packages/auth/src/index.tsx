@@ -23,6 +23,37 @@ const COMPANY_KEY = "bh.company";
 /** Калидҳои кӯҳна — ҳангоми боркунӣ тоза мешаванд (migration). */
 const LEGACY_KEYS = ["bh.access", "bh.refresh"];
 
+/**
+ * Ҳамаи ҳолати мизоҷи BuildHub-ро аз `localStorage` мебарорад.
+ *
+ * *** ЧАРО ПРЕФИКС, НА РӮЙХАТИ НОМҲО ***
+ *
+ * То Phase 18 `logout()` танҳо `bh.company`-ро тоза мекард. E2E-и саҳроӣ нишон
+ * дод, ки пас аз баромад ЯГОНА калиди боқимонда `bh.field.outbox.v1` аст — ва
+ * он матни ОШКОРи эзоҳи корӣ ва номи вазифаро нигоҳ медорад.
+ *
+ * Дар бригада як телефон дасти чанд нафар мегардад, яъне корбари НАВ эзоҳи
+ * корбари пешинро мебинад. Ин ихроҷи маълумот аст, на нороҳатӣ.
+ *
+ * Рӯйхати номҳо ин масъаларо ТАКРОР мекард: ҳар хусусияти нав калиди худро
+ * илова мекунад ва касе ин ҷоро фаромӯш мекунад — маҳз ҳамин рух дод. Префикс
+ * онро сохторан мебандад: фазои номи `bh.` аз они мост ва баромад набояд дар
+ * он чизе гузорад.
+ */
+function clearClientStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const doomed: string[] = [];
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index);
+      if (key && key.startsWith("bh.")) doomed.push(key);
+    }
+    for (const key of doomed) window.localStorage.removeItem(key);
+  } catch {
+    /* реҷаи private-и Safari — набудани анбор набояд баромадро бишканад */
+  }
+}
+
 /** Токени дастрасӣ — танҳо дар хотира, берун аз React-state. */
 let accessTokenInMemory: string | null = null;
 /** Қимати CSRF барои сарлавҳаи X-CSRF-Token. */
@@ -165,7 +196,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     accessTokenInMemory = null;
     csrfTokenInMemory = null;
-    writeCompany(null);
+    // `writeCompany(null)` танҳо ЯК калидро мебардорад; баромад бояд ҲЕҶ чизи
+    // корбари пешинро дар дастгоҳ нагузорад — ниг. `clearClientStorage`.
+    clearClientStorage();
     setCompanyId(null);
     setMe(null);
   }, [client]);
