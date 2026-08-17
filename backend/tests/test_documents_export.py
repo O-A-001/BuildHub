@@ -34,7 +34,7 @@ from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
 from apps.common.api.errors import ErrorCode
 from apps.common.throttling import ThrottleScope
-from apps.documents import services_export, services_index, services_inbox
+from apps.documents import services_export, services_inbox, services_index
 from apps.documents.models_index import DocumentIndexEntry
 from apps.documents.registry import DOCUMENT_KINDS
 from apps.memberships.models import Membership
