@@ -159,7 +159,30 @@ DATABASES = {
         default="postgres://buildhub:buildhub@localhost:5432/buildhub",
     )
 }
-DATABASES["default"].setdefault("CONN_MAX_AGE", env.int("DB_CONN_MAX_AGE", default=60))
+# *** ЧАРО ПЕШФАРЗ 0, НА 60 (Phase 18, валидатсияи ниҳоӣ) ***
+#
+# Лоиҳа ASGI-ро иҷро мекунад (Channels + WebSocket ҳатмист). Дар ASGI Django
+# пайвастро ТАНҲО дар сарҳади дархост ва ТАНҲО дар ҳамон thread мебандад
+# (`close_old_connections` ба сигналҳои `request_started`/`request_finished`
+# васл аст). Thread-е, ки дигар ҳеҷ дархост намегирад, пайвасти худро АБАДӢ
+# нигоҳ медорад — `CONN_MAX_AGE` ба он ҳеҷ дахл надорад, зеро касе онро
+# намепурсад.
+#
+# Дар маҷмӯаи E2E маҳз ҳамин рух дод: login бо
+# `FATAL: sorry, too many clients already` 500 дод. Ченкунӣ дар лаҳзаи оромӣ
+# 62 пайвасти БЕКОРи контейнери `backend` нишон дод, ки кӯҳнатаринаш ПАНҶ
+# ДАҚИҚА бекор буд — дар ҳоле ки ҳад 60 сония аст. Ҳадди PostgreSQL 100 аст.
+#
+# Гузариш ба gunicorn бо чанд коргар (Phase 18.9) инро бадтар кард: ҳар коргар
+# маҷмӯи thread-ҳои ХУДРО дорад.
+#
+# `CONN_MAX_AGE=0` пайвастро пас аз ҳар дархост мебандад. Нархи он дар як
+# шабакаи маҳаллӣ якчанд миллисония аст; фоидаи он ин аст, ки шумораи пайваст
+# аз шумораи thread ҶУДО мешавад ва система зери бор намеафтад.
+#
+# Барои насбе, ки PgBouncer дорад, онро аз `DB_CONN_MAX_AGE` боло бардоштан
+# мумкин аст — вале маҳз он ҷо pooling кори pooler аст, на кори Django.
+DATABASES["default"].setdefault("CONN_MAX_AGE", env.int("DB_CONN_MAX_AGE", default=0))
 DATABASES["default"].setdefault("ATOMIC_REQUESTS", False)
 # *** ЧАРО БЕ ИН `CONN_MAX_AGE` ХАТАРНОК АСТ ***
 #

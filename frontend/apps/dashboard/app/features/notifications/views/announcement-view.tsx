@@ -241,9 +241,12 @@ export function AnnouncementView() {
     setConfirmed(false);
   }, []);
 
-  const projectRows = projects.data?.results ?? [];
-  const buildingRows = buildings.data?.results ?? [];
-  const unitRows = units.data?.results ?? [];
+  // `?? []` литерали НАВ дар ҳар render месозад. Он гоҳ вобастагиҳои `useMemo`-и
+  // поён ҳар дафъа тағйир мекарданд ва кэш маънои худро гум мекард — маҳз
+  // ҳамонро `react-hooks/exhaustive-deps` огоҳ мекунад.
+  const projectRows = useMemo(() => projects.data?.results ?? [], [projects.data]);
+  const buildingRows = useMemo(() => buildings.data?.results ?? [], [buildings.data]);
+  const unitRows = useMemo(() => units.data?.results ?? [], [units.data]);
 
   const scopeTruncated =
     (projects.data !== null && projects.data.count > projectRows.length) ||
