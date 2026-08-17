@@ -381,14 +381,31 @@ def send_invitation_email(invitation_id: str, raw_token: str) -> str:
 
     invitation = Invitation.all_objects.filter(id=invitation_id).first()
     if invitation is None or not invitation.email:
+        # 【ЧАРО ИН ҶО ЛОГ ҲАСТ】То Phase 18 ин роҳ ХОМӮШ буд ва `"skipped"`
+        # ҳамчун натиҷаи муқаррарӣ баста мешуд. Дар амал маҳз ҳамин ҷо даъвати
+        # гумшуда мемурд: `.delay()` пеш аз commit партофта мешуд ва worker
+        # сатрро намеёфт. Celery «муваффақ» сабт мекард ва ҳеҷ кас намедонист.
+        log.warning(
+            "invitation_email_skipped",
+            extra={"event": "invitation_email_skipped", "task_id": invitation_id},
+        )
         return "skipped"
     body = (
         f"Шумо ба ширкати {invitation.company.name} дар BuildHub даъват шудед.\n"
         f"Токени даъват: {raw_token}\n"
         f"Ин токен то {invitation.expires_at.isoformat()} эътибор дорад."
     )
+    # *** ЧАРО НАТИҶАИ `send_mail` ХОНДА МЕШАВАД ***
+    #
+    # Бо `fail_silently=True` нокомии SMTP истисно НАМЕПАРТОЯД — `send_mail`
+    # танҳо `0` бармегардонад. То Phase 18 ин қимат партофта мешуд ва task дар
+    # ҳар ҳол `"sent"` мегуфт. Яъне «фиристода шуд»-и он ҳеҷ маъное надошт:
+    # хомӯшии Mailpit/SMTP ҳамон натиҷаро медод, ки таҳвили муваффақ.
+    #
+    # `fail_silently` нигоҳ дошта мешавад (як мактуби нафиристода набояд
+    # ҷараёни даъватро бишиканад), вале акнун натиҷа РОСТ гуфта мешавад.
     try:
-        send_mail(
+        delivered = send_mail(
             "Даъват ба BuildHub",
             body,
             settings.DEFAULT_FROM_EMAIL,
@@ -396,6 +413,12 @@ def send_invitation_email(invitation_id: str, raw_token: str) -> str:
             fail_silently=True,
         )
     except Exception:  # pragma: no cover
+        return "failed"
+    if not delivered:
+        log.warning(
+            "invitation_email_not_delivered",
+            extra={"event": "invitation_email_not_delivered", "task_id": invitation_id},
+        )
         return "failed"
     return "sent"
 
