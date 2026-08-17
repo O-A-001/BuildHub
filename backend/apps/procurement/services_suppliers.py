@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.locks import company_number_lock
 
 from . import services_approvals
 from .models_foundation import ApprovalDocumentType
@@ -83,12 +84,18 @@ def mask_account(value: str | None) -> str:
 # Сохтани таъминкунанда
 # =============================================================================
 def next_supplier_code(company) -> str:
-    """Коди навбатӣ: max+1 дар зери қулфи сатрҳои мавҷуда.
+    """Коди навбатӣ: max+1 дар зери қулфи МАСЛИҲАТИИ ширкат.
 
     【ЧАРО】``all_objects``: коди сатри soft-delete-шуда ҳам банд аст —
     constraint-и ``uq_supplier_company_code`` шарти deleted надорад ва код
     ҳеҷ гоҳ такроран бахшида намешавад. Дар дохили transaction даъват шавад.
+
+    【ЧАРО ҚУЛФИ МАСЛИҲАТӢ】Айнан ҳамон камбудии ``next_worker_number``:
+    ``select_for_update()`` сатрҳои МАВҶУДАро қулф мекунад ва вориди НАВРО
+    намебандад. Ин ҷо тести ҳамзамонӣ вуҷуд надошт, бинобар ин камбудӣ ноаён
+    буд — вале код ҳамон аст ва ҳамон race-ро дорад.
     """
+    company_number_lock("procurement.supplier_code", company.pk)
     codes = (
         Supplier.all_objects.for_company(company)
         .order_by()

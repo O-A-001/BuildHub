@@ -85,9 +85,12 @@ const CLIENT_DELEGATIONS = clientFile("delegations.ts");
 // =============================================================================
 
 describe("қарордоди реестри навъҳо", () => {
-  it("литерали мизоҷ АЙНАН 25 навъ дорад ва такрор надорад", () => {
-    expect(DOCUMENT_KIND_CODES).toHaveLength(25);
-    expect(new Set(DOCUMENT_KIND_CODES).size).toBe(25);
+  it("литерали мизоҷ АЙНАН 27 навъ дорад ва такрор надорад", () => {
+    // 25 → 27 дар Phase 18: замимаҳои корношоямии таҷҳизот ва қабули мол дар
+    // Phase 15 сохта шуданд, вале ба реестр нарасиданд ва
+    // `test_every_file_fk_is_registered_or_excluded`-и backend онҳоро гирифт.
+    expect(DOCUMENT_KIND_CODES).toHaveLength(27);
+    expect(new Set(DOCUMENT_KIND_CODES).size).toBe(27);
   });
 
   it("рӯйхат ва ТАРТИБи он бо `registry.py::_KINDS` мувофиқ аст", () => {

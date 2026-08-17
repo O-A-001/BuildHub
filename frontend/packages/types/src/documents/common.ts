@@ -54,6 +54,12 @@ export const DOCUMENT_KIND_CODES = [
   "project_contract",
   // --- Таҷҳизот (Phase 6) ---
   "equipment_document",
+  // --- Замимаҳои саҳроии Phase 15 ---
+  // Дар назари аввал акси телефон, вале мазмуни ҳуқуқӣ дигар: акси «мол вайрон
+  // омад» асоси рад ва баргардонӣ ба таъминкунанда мешавад ва ҳангоми баҳси
+  // шартномавӣ далел аст. Тартиб бо `registry.py::_KINDS` мувофиқ.
+  "equipment_downtime_attachment",
+  "goods_receipt_attachment",
   // --- Кадрҳо (Phase 8) ---
   "worker_document",
   "worker_certification",
@@ -86,6 +92,9 @@ export const DOCUMENT_MODULES = [
   "procurement",
   "finance",
   "equipment",
+  // Phase 18 — замимаи қабули мол навъи аввалини `warehouse` дар маркази
+  // ҳуҷҷат аст; то он вақт анбор ҳеҷ ҳуҷҷати сабтшуда надошт.
+  "warehouse",
   "workforce",
   "crm",
 ] as const;

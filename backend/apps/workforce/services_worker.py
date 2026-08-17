@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.locks import company_number_lock
 
 from .models_worker import WorkerProfile
 
@@ -86,12 +87,20 @@ def mask_contact(value: str | None) -> str:
 # Сохтани корманд
 # =============================================================================
 def next_worker_number(company) -> str:
-    """Рақами навбатӣ: max+1 дар зери қулфи сатрҳои мавҷуда.
+    """Рақами навбатӣ: max+1 дар зери қулфи МАСЛИҲАТИИ ширкат.
 
     【ЧАРО】``all_objects``: рақами сатри soft-delete-шуда ҳам банд аст —
     constraint-и ``uq_worker_company_number`` шарти deleted надорад ва рақам
     ҳеҷ гоҳ такроран бахшида намешавад. Дар дохили transaction даъват шавад.
+
+    【ЧАРО ҚУЛФИ МАСЛИҲАТӢ ИЛОВА ШУД】``select_for_update()``-и поён танҳо
+    сатрҳои МАВҶУДАро қулф мекунад ва вориди НАВРО намебандад. Ду transaction
+    метавонистанд ҳамон сатрҳоро қулф кунанд, ҳарду ҳамон ``max + 1``-ро
+    ҳисоб кунанд ва ҳарду вориди нав кунанд — яке бо ``IntegrityError``
+    меафтод. Валидатсияи ниҳоӣ инро дар PostgreSQL гирифт: 5 thread × 4
+    сохтан → 4 ``WorkerNumberConflict``, бо вуҷуди се кӯшиши такрор.
     """
+    company_number_lock("workforce.worker_number", company.pk)
     numbers = (
         WorkerProfile.all_objects.for_company(company)
         .order_by()
