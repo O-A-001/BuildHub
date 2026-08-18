@@ -12,7 +12,9 @@
 * **Сабтҳои муҳофизатшуда.** Ҳодисаҳои бо severity-и ``critical`` ва ҳодисаҳое,
   ки action-и онҳо бо префикси муҳофизатшуда (``auth.``, ``role.``,
   ``membership.``) сар мешавад, ҲЕҶ ГОҲ ҳазф намешаванд — онҳо далели
-  ҳуқуқӣ/амниятӣ мебошанд.
+  ҳуқуқӣ/амниятӣ мебошанд. ``AUDIT_PROTECTED_ACTIONS`` ва
+  ``AUDIT_RETENTION_PROTECTED_SEVERITIES`` ин рӯйхатҳоро танҳо ДАРОЗ карда
+  метавонанд — кӯтоҳ кардани онҳо аз тарафи settings ғайриимкон аст.
 * **Санҷиши муҳлат.** ``retention_days`` бояд мусбат бошад; 0 ё манфӣ рад
   мешавад, то танзимоти нодуруст тамоми журналро несту нобуд накунад.
 * **Ҳазфи дастаҷамъӣ (batch).** Бо порчаҳо ҳазф мешавад, то транзаксияи азим ва
@@ -62,12 +64,21 @@ def _normalize_prefix(raw: Any) -> str:
 
 
 def get_protected_actions() -> tuple[str, ...]:
-    """Рӯйхати префиксҳои муҳофизатшуда аз settings (бо фолбэки бехатар)."""
-    raw = getattr(settings, "AUDIT_PROTECTED_ACTIONS", None)
-    if not raw:
-        return DEFAULT_PROTECTED_ACTIONS
-    prefixes = tuple(p for p in (_normalize_prefix(item) for item in raw) if p)
-    return prefixes or DEFAULT_PROTECTED_ACTIONS
+    """Префиксҳои муҳофизатшуда: settings ба пешфарз ИЛОВА мекунад, на ИВАЗ.
+
+    Ҳамон қоидаи ``get_protected_severities`` дар поён. Варианти пешинаи
+    ``return prefixes or DEFAULT_PROTECTED_ACTIONS`` рӯйхатро пурра иваз мекард,
+    яъне ``AUDIT_PROTECTED_ACTIONS = ["auth"]`` ҳимояи ``role.`` ва
+    ``membership.``-ро ХОМӮШОНА мебардошт — дар ҳоле ки docstring-и модул онҳоро
+    «ҲЕҶ ГОҲ ҳазф намешаванд» эълон мекунад. Танзимот метавонад рӯйхатро танҳо
+    ДАРОЗ кунад; кӯтоҳ кардани он қарори як сатри `.env` набояд бошад.
+    """
+    raw = getattr(settings, "AUDIT_PROTECTED_ACTIONS", None) or ()
+    merged = list(DEFAULT_PROTECTED_ACTIONS)
+    for prefix in (_normalize_prefix(item) for item in raw):
+        if prefix and prefix not in merged:
+            merged.append(prefix)
+    return tuple(merged)
 
 
 def get_protected_severities() -> tuple[str, ...]:

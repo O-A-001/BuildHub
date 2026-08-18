@@ -80,7 +80,13 @@ class HasActiveCompany(BasePermission):
 class IsCustomerMembership(HasActiveCompany):
     """Тарафи МУҚОБИЛ: танҳо узвияти муштарӣ — корманд рад мешавад.
 
-    Ҳамаи view-ҳои ``/api/v1/portal/…`` маҳз ҳаминро истифода мебаранд.
+    View-ҳои ``/api/v1/portal/…`` маҳз ҳаминро истифода мебаранд, ба ҷуз СЕ
+    роҳи пеш-аз-узвият, ки ``AllowAny``-анд: ``auth/login/``, ``auth/activate/``
+    ва ``auth/refresh/`` (``PortalRefreshView`` инчунин
+    ``authentication_classes = []`` дорад ва ба ҷои дарвозаи DRF cookie-и
+    refresh + CSRF-и порталро месанҷад). Рӯйхати пурра дар
+    ``apps/portal/urls.py``.
+
     Иҷозатҳои RBAC ин ҷо санҷида НАМЕШАВАНД: муштарӣ ҳеҷ иҷозати дохилӣ
     надорад ва дастрасии ӯ бо ЭГАДОРӢ (ownership-и ``CustomerProfile``) ҳал
     мешавад — ниг. эзоҳи ``ROLE_TEMPLATES["customer"]`` дар
@@ -104,7 +110,25 @@ class IsCustomerMembership(HasActiveCompany):
 
 
 class HasPermission(HasActiveCompany):
-    """Resolve the required permission code from the view and check RBAC."""
+    """Resolve the required permission code from the view and check RBAC.
+
+    *** КОДИ ХОЛӢ = ГЕЙТ ДАР SERVICE, НА «ДАРВОЗАИ КУШОДА» ***
+
+    Вақте ``_required_code`` ``None`` бармегардонад, ин синф иҷозат медиҳад.
+    Ин НАМУНАИ ҚАСДАН аст ва на фолбэки фаромӯшшуда: якчанд endpoint қоидаи
+    худро бо ЯК коди собит ифода карда наметавонанд — масалан
+    ``compliance``-и «маълумоти ХУДАМ» (бе иҷозат) бар зидди «маълумоти
+    ширкат» (бо иҷозат), ё ``crm``-и import/export. Онҳо ошкоро
+    ``get_required_permission`` эълон мекунанд ва гейтро ба қабати service
+    мебаранд, ки он ҷо ҳам scope ва ҳам ЭГАДОРӢ дастрас аст.
+
+    Хатари ин намуна аз он аст, ки ФАРОМӮШИИ содда (viewset бе
+    ``required_permissions``) ҳамон роҳро мегирад ва хомӯшона кушода мемонад.
+    Аз ҳамин сабаб инвариант бо ТЕСТ баста шудааст, на бо ``raise`` ин ҷо:
+    ``tests/test_permission_gate_coverage.py`` тамоми URLconf-ро мегардад ва
+    талаб мекунад, ки ҳар (view, action)-и расидашаванда ё коди ошкор дошта
+    бошад, ё дар allowlist-и ошкори «гейт дар service» номбар шавад.
+    """
 
     def _required_code(self, request, view) -> str | None:
         if hasattr(view, "get_required_permission"):

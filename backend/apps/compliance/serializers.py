@@ -139,9 +139,15 @@ class AccountDeletionRequestCreateSerializer(serializers.Serializer):
 
 
 class DeletionDisclosureSerializer(serializers.Serializer):
-    """Матни ошкори «чӣ мешавад ва чӣ мемонад»."""
+    """Матни ошкори «чӣ мешавад ва чӣ мемонад».
+
+    ``execution_enabled=False`` маънои онро дорад, ки иҷрокунандаи худкор
+    хомӯш аст: дархост қабул НАМЕШАВАД (503) ва ``grace_days`` ``null``
+    мебошад — ҳеҷ санаи мушаххас ваъда дода намешавад.
+    """
 
     effect = serializers.CharField()
-    grace_days = serializers.IntegerField()
+    grace_days = serializers.IntegerField(allow_null=True)
+    execution_enabled = serializers.BooleanField()
     summary = serializers.CharField()
     retained = serializers.DictField(child=serializers.CharField())

@@ -1207,6 +1207,11 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
 class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """Company-scoped + global unit types (company=NULL)."""
 
+    #: Танҳо барои МОДЕЛ: доираи воқеӣ дар ``get_queryset`` гузошта мешавад.
+    #: Бе ин эълон drf-spectacular ``get_queryset()``-и БЕ дархостро даъват
+    #: мекунад ва акнун ба ``CompanyRequired`` меафтад — яъне схема бе огоҳӣ
+    #: тавлид намешуд (ҳамон намунаи ``UnitFeatureDefinitionViewSet``).
+    queryset = UnitType.objects.all()
     permission_classes = [HasPermission]
     required_permissions = {
         "list": "unit.view",
@@ -1223,7 +1228,16 @@ class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         # UnitType isn't a TenantOwnedModel; scope manually to global + company.
+        #
+        # ``company is None`` ошкоро РАД мешавад (ҳамон намунаи
+        # ``UnitFeatureDefinitionViewSet``): бе ин санҷиш шарт ба
+        # ``company_id IS NULL`` фурӯ мерафт ва ``get_queryset`` бе гарди
+        # ``.for_company()``-и mixin мемонд. Ҳоло ``HasPermission`` пештар
+        # ``CompanyRequired`` мепартояд, вале ин ҷо такя ба тартиби
+        # permission_classes нест — ниг. docstring-и ``apps/common/mixins.py``.
         company = getattr(self.request, "company", None)
+        if company is None:
+            raise err.CompanyRequired()
         return UnitType.objects.filter(Q(company__isnull=True) | Q(company=company))
 
     def get_serializer_class(self):

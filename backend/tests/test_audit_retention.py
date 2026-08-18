@@ -118,14 +118,46 @@ def test_critical_severity_is_never_deleted(db):
     AUDIT_PROTECTED_ACTIONS=["auth.*", "permission"],
 )
 def test_protected_prefixes_are_configurable_and_normalized(db):
+    """Settings рӯйхатро ДАРОЗ мекунад — ва ``auth.*``/``permission`` як шакл мешаванд."""
     make_event("auth.login", days_ago=500)
     make_event("permission.granted", days_ago=500)
-    make_event("membership.invited", days_ago=500)  # no longer protected
+    make_event("unit.updated", days_ago=500)  # ҳеҷ префикси муҳофизатшуда
 
     result = cleanup_audit_events()
 
     assert result["deleted"] == 1
     assert actions_left() == {"auth.login", "permission.granted"}
+
+
+@override_settings(
+    AUDIT_RETENTION_ENABLED=True,
+    AUDIT_RETENTION_DAYS=30,
+    AUDIT_PROTECTED_ACTIONS=["auth"],
+)
+def test_settings_cannot_strip_the_default_protected_prefixes(db):
+    """Рӯйхати танг дар settings ҳимояи пешфарзро БАРДОШТА НАМЕТАВОНАД.
+
+    Регрессия: ``get_protected_actions`` пештар ``return prefixes or DEFAULT``
+    мекард, яъне ``AUDIT_PROTECTED_ACTIONS=["auth"]`` ҳимояи ``role.`` ва
+    ``membership.``-ро хомӯшона мебардошт — дар ҳоле ки docstring-и модул
+    онҳоро «ҲЕҶ ГОҲ ҳазф намешаванд» эълон мекунад.
+    """
+    make_event("auth.login", days_ago=500)
+    make_event("role.assigned", days_ago=500)
+    make_event("membership.invited", days_ago=500)
+    make_event("unit.updated", days_ago=500)
+
+    result = cleanup_audit_events()
+
+    assert result["deleted"] == 1
+    assert actions_left() == {"auth.login", "role.assigned", "membership.invited"}
+
+
+@override_settings(AUDIT_PROTECTED_ACTIONS=["auth"])
+def test_get_protected_actions_extends_never_replaces():
+    from apps.audit.retention import DEFAULT_PROTECTED_ACTIONS, get_protected_actions
+
+    assert set(DEFAULT_PROTECTED_ACTIONS) <= set(get_protected_actions())
 
 
 # --- happy path --------------------------------------------------------------

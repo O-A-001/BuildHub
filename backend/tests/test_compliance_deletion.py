@@ -41,14 +41,23 @@ _SEQ = {"res": 0, "unit": 0}
 
 
 # --- ёрирасонҳо ---------------------------------------------------------------
+#: Дархост ТАНҲО ҳангоми фаъол будани иҷрокунанда қабул мешавад — вагарна
+#: ``request_deletion`` 503 медиҳад (ниг. ``test_request_is_refused_when_the
+#: _executor_is_disabled``). Ҳамаи тестҳои давраи ҳаёт маҳз ҳамин ҳолати
+#: «фаъол»-ро тафтиш мекунанд, бинобар ин байрақ дар ёрирасон гузошта мешавад
+#: ва ба settings-и воқеӣ ҳеҷ дахл надорад.
+DELETION_ON = override_settings(COMPLIANCE_DELETION_ENABLED=True)
+
+
 def request_deletion(company, actor, membership, *, scope=DeletionScope.COMPANY, **extra):
-    return services.request_deletion(
-        company=company,
-        actor=actor,
-        scope=scope,
-        has_permission=checker(membership),
-        **extra,
-    )
+    with DELETION_ON:
+        return services.request_deletion(
+            company=company,
+            actor=actor,
+            scope=scope,
+            has_permission=checker(membership),
+            **extra,
+        )
 
 
 def due_now(row: AccountDeletionRequest) -> AccountDeletionRequest:
@@ -91,13 +100,28 @@ def reservation_with_price(company) -> object:
 
 
 # --- ошкорнома ----------------------------------------------------------------
+@override_settings(COMPLIANCE_DELETION_ENABLED=True)
 def test_disclosure_never_promises_full_erasure():
     disclosure = services.effect_disclosure()
 
     assert disclosure["effect"] == AccountDeletionRequest.Effect.ANONYMIZE
+    assert disclosure["execution_enabled"] is True
     assert disclosure["grace_days"] > 0
     assert "нест карда мешавад" in disclosure["summary"]
     # Ошкорнома ҲАТМАН мегӯяд, ки чӣ МЕМОНАД.
+    assert {"financial", "audit", "billing", "files"} <= set(disclosure["retained"])
+
+
+@override_settings(COMPLIANCE_DELETION_ENABLED=False)
+def test_disclosure_does_not_promise_a_date_while_the_executor_is_off():
+    """Ҳангоми хомӯш будани иҷрокунанда ошкорнома санаро ваъда НАМЕДИҲАД."""
+    disclosure = services.effect_disclosure()
+
+    assert disclosure["execution_enabled"] is False
+    # Рақами давраи интизорӣ ваъдаи иҷронашаванда мешуд — ``null``.
+    assert disclosure["grace_days"] is None
+    assert "фаъол НЕСТ" in disclosure["summary"]
+    # Ваъда ҳамоно шартӣ аст, вале матни «чӣ мемонад» тағйир намеёбад.
     assert {"financial", "audit", "billing", "files"} <= set(disclosure["retained"])
 
 
@@ -127,6 +151,45 @@ def test_company_deletion_requires_permission(make_company, make_user):
     assert exc.value.details["required_permission"] == "compliance.request_deletion"
 
 
+@override_settings(COMPLIANCE_DELETION_ENABLED=False)
+def test_request_is_refused_while_the_executor_is_disabled(make_company):
+    """Ваъдаи иҷронашаванда дода намешавад — ҳеҷ сатр, ҳеҷ ``execute_after``.
+
+    Регрессия: endpoint 201 бо ``execute_after = now + 30 days`` бармегардонд,
+    дар ҳоле ки ``process_due_account_deletions`` пушти
+    ``COMPLIANCE_DELETION_ENABLED`` хомӯш аст ва дархост АБАДӢ дар ``pending``
+    мемонд — бе email, бе ``error_note``, бе ҳеҷ сигнал ба корбар.
+    """
+    company, owner, _ = make_company()
+    membership = grant(company, owner, ("compliance.request_deletion",))
+
+    with pytest.raises(err.AppError) as exc:
+        services.request_deletion(
+            company=company,
+            actor=owner,
+            scope=DeletionScope.COMPANY,
+            has_permission=checker(membership),
+        )
+
+    assert exc.value.code == "compliance_deletion_unavailable"
+    assert exc.value.http_status == 503
+    assert not AccountDeletionRequest.all_objects.filter(company=company).exists()
+
+
+@override_settings(ROOT_URLCONF="tests.compliance_urls", COMPLIANCE_DELETION_ENABLED=False)
+def test_http_request_is_503_while_the_executor_is_disabled(make_company, auth_client):
+    company, owner, _ = make_company(name="Gamma", slug="gamma-off")
+    grant(company, owner, ("compliance.request_deletion",))
+
+    response = auth_client(owner, company).post(
+        URL, {"scope": "company", "acknowledge_effect": True}, format="json"
+    )
+
+    assert response.status_code == 503, response.data
+    assert response.data["error"]["code"] == "compliance_deletion_unavailable"
+    assert not AccountDeletionRequest.all_objects.filter(company=company).exists()
+
+
 def test_second_open_request_is_rejected(make_company):
     company, owner, _ = make_company()
     membership = grant(company, owner, ("compliance.request_deletion",))
@@ -151,6 +214,75 @@ def test_cancel_inside_grace_period(make_company):
     assert AuditEvent.objects.filter(
         company=company, action="compliance_deletion.cancelled"
     ).exists()
+
+
+def test_cancel_of_an_admin_request_needs_the_admin_permission(make_company, make_user):
+    """Оинаи гейти сохтан: амри маъмурро танҳо маъмур бекор карда метавонад.
+
+    Регрессия (F5): ``cancel_deletion`` ҳеҷ санҷиши иҷозат надошт. Корманде, ки
+    маъмур несткунии ҳисоби ӯро ба нақша гирифта буд, онро БЕ ҳеҷ иҷозат бекор
+    карда метавонист — танҳо маҳдудияти ``get_queryset`` мемонд, ки маҳз сатри
+    ХУДИ ӯро НИШОН медиҳад.
+    """
+    company, owner, _ = make_company()
+    admin_membership = grant(company, owner, ("compliance.request_deletion",))
+    employee = make_user()
+    employee_membership = grant(company, employee, ())
+    row = request_deletion(
+        company,
+        owner,
+        admin_membership,
+        scope=DeletionScope.USER,
+        subject_user_id=str(employee.pk),
+    )
+
+    with pytest.raises(err.PermissionDenied) as exc:
+        services.cancel_deletion(
+            row=row, actor=employee, has_permission=checker(employee_membership)
+        )
+
+    assert exc.value.details["required_permission"] == "compliance.request_deletion"
+    row.refresh_from_db()
+    assert row.status == AccountDeletionRequest.Status.PENDING
+
+    # Маъмур ҳамон сатрро бекор карда МЕТАВОНАД.
+    cancelled = services.cancel_deletion(
+        row=row, actor=owner, has_permission=checker(admin_membership)
+    )
+    assert cancelled.status == AccountDeletionRequest.Status.CANCELLED
+
+
+def test_self_service_cancel_still_works_without_any_permission(make_company, make_user):
+    """Худхидматӣ вайрон намешавад: дархосткунанда ҳамеша бекор карда метавонад."""
+    company, owner, _ = make_company()
+    grant(company, owner, ("compliance.request_deletion",))
+    employee = make_user()
+    employee_membership = grant(company, employee, ())
+    row = request_deletion(company, employee, employee_membership, scope=DeletionScope.USER)
+
+    cancelled = services.cancel_deletion(
+        row=row, actor=employee, has_permission=checker(employee_membership)
+    )
+
+    assert cancelled.status == AccountDeletionRequest.Status.CANCELLED
+
+
+def test_cancel_without_a_permission_checker_is_fail_closed(make_company, make_user):
+    """Даъваткунандаи фаромӯшкор дарвозаро НАМЕКУШОЯД."""
+    company, owner, _ = make_company()
+    admin_membership = grant(company, owner, ("compliance.request_deletion",))
+    employee = make_user()
+    grant(company, employee, ())
+    row = request_deletion(
+        company,
+        owner,
+        admin_membership,
+        scope=DeletionScope.USER,
+        subject_user_id=str(employee.pk),
+    )
+
+    with pytest.raises(err.PermissionDenied):
+        services.cancel_deletion(row=row, actor=employee)
 
 
 def test_cancel_after_completion_is_rejected(make_company):
@@ -465,7 +597,7 @@ def test_audit_never_stores_the_free_text_reason(make_company):
 
 
 # --- сатҳи HTTP ---------------------------------------------------------------
-@override_settings(ROOT_URLCONF="tests.compliance_urls")
+@override_settings(ROOT_URLCONF="tests.compliance_urls", COMPLIANCE_DELETION_ENABLED=True)
 def test_http_disclosure_and_request_flow(make_company, auth_client):
     company, owner, _ = make_company()
     grant(company, owner, ("compliance.request_deletion",))
@@ -487,7 +619,7 @@ def test_http_disclosure_and_request_flow(make_company, auth_client):
     assert cancelled.data["status"] == AccountDeletionRequest.Status.CANCELLED
 
 
-@override_settings(ROOT_URLCONF="tests.compliance_urls")
+@override_settings(ROOT_URLCONF="tests.compliance_urls", COMPLIANCE_DELETION_ENABLED=True)
 def test_http_request_without_acknowledgement_is_400(make_company, auth_client):
     company, owner, _ = make_company()
     grant(company, owner, ("compliance.request_deletion",))
@@ -510,6 +642,36 @@ def test_http_other_company_request_is_404(make_company, auth_client):
     response = auth_client(owner, company).get(f"{URL}{theirs.pk}/")
 
     assert response.status_code == 404
+
+
+@override_settings(ROOT_URLCONF="tests.compliance_urls", COMPLIANCE_DELETION_ENABLED=True)
+def test_http_cancel_is_gated_and_tenant_isolated(make_company, make_user, auth_client):
+    """Се ҳолат дар як ҷо: камимтиёз → 403, tenant-и дигар → 404, маъмур → 200."""
+    company, owner, _ = make_company(name="Delta", slug="delta-c")
+    other, other_owner, _ = make_company(name="Epsilon", slug="epsilon-c")
+    grant(other, other_owner, ("compliance.request_deletion",))
+    admin_membership = grant(company, owner, ("compliance.request_deletion",))
+    employee = make_user()
+    grant(company, employee, ())
+    row = request_deletion(
+        company,
+        owner,
+        admin_membership,
+        scope=DeletionScope.USER,
+        subject_user_id=str(employee.pk),
+    )
+    path = f"{URL}{row.pk}/cancel/"
+
+    denied = auth_client(employee, company).post(path, {}, format="json")
+    cross = auth_client(other_owner, other).post(path, {}, format="json")
+    allowed = auth_client(owner, company).post(path, {}, format="json")
+
+    assert denied.status_code == 403, denied.data
+    assert denied.data["error"]["code"] == "permission_denied"
+    # Ширкати дигар сатрро УМУМАН намебинад — 404, на 403 (06-api/errors.md §14).
+    assert cross.status_code == 404, cross.data
+    assert allowed.status_code == 200, allowed.data
+    assert allowed.data["status"] == AccountDeletionRequest.Status.CANCELLED
 
 
 def test_user_without_admin_permission_sees_only_own_requests(make_company, make_user):

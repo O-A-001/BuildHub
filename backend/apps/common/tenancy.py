@@ -1,9 +1,13 @@
 """Tenant resolution — the single place that binds a request to a Company.
 
-Resolution order (04-architecture/data-isolation.md, review §5):
+Resolution order (04-architecture/data-isolation.md, review §5) — this list is
+the ACTUAL order of the code below, not an aspirational one:
 1. Authenticated active-company (JWT ``company_id`` claim / selected company).
-2. Subdomain slug (``<slug>.<base-domain>``).
-3. ``X-Company-ID`` header — ONLY when ``TENANT_HEADER_TRUSTED`` (dev/test).
+2. ``X-Company-ID`` header — ONLY when ``TENANT_HEADER_TRUSTED`` (dev/test) and
+   only when the token carried no ``company_id``.
+3. Subdomain slug (``<slug>.<base-domain>``) — reached only when neither the
+   token nor the trusted header produced an id, because an id (from either
+   source) short-circuits the host lookup entirely.
 4. The user's single active membership (convenience when unambiguous).
 
 Because JWT authentication runs inside DRF (after Django middleware), this

@@ -12,9 +12,19 @@
 
 АМНИЯТ: ҲАР view-и ин router бояд ``IsCustomerMembership``-ро истифода барад
 (ниг. ``apps/common/permissions_drf.py``). Корманди оддӣ ба портали муштарӣ
-роҳ НАДОРАД — ин ду тарафи як дарвоза аст. Истиснои ягона роҳҳои
-``auth/login/`` ва ``auth/activate/``-и БЕ auth-анд, ки худашон дарвозаи
-се-зинаро иҷро мекунанд (ниг. ``views_portal_auth``).
+роҳ НАДОРАД — ин ду тарафи як дарвоза аст.
+
+Истиснои ошкор СЕ роҳ аст ва ҳамаи онҳо дар ``views_portal_auth`` ҷойгиранд —
+ҳар секаш ``AllowAny`` мебошанд, зеро ҳанӯз ҳеҷ узвият вуҷуд надорад:
+
+* ``auth/login/`` — ``PortalLoginView``, дарвозаи се-зина дар худи view;
+* ``auth/activate/`` — ``PortalActivateView``, токени даъватнома;
+* ``auth/refresh/`` — ``PortalRefreshView``, ``authentication_classes = []``
+  ва ``AllowAny``; ҷои санҷиш cookie-и refresh + CSRF-и портал аст
+  (``cookies.enforce_portal_csrf``), на дарвозаи DRF.
+
+``auth/logout/`` ва ``me/`` истисно НЕСТАНД — онҳо ``IsCustomerMembership``
+доранд. Ҳар роҳи нави ``AllowAny`` бояд ҳамин рӯйхатро дароз кунад.
 """
 
 from __future__ import annotations

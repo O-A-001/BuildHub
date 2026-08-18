@@ -1,8 +1,24 @@
 """Reusable, value-adding view mixins (no over-abstraction).
 
-``TenantScopedViewSetMixin`` guarantees every queryset is company-scoped, which
-is the single most important isolation control at the API layer
+``TenantScopedViewSetMixin`` scopes the queryset to ``request.company``, which is
+the single most important isolation control at the API layer
 (08-security/tenant-isolation-security.md).
+
+*** КАФОЛАТ ЧӢ ҲАСТ ВА ЧӢ НЕСТ ***
+
+Ин mixin кафолати МУТЛАҚ намедиҳад, ки «ҳар queryset ``.for_company()``
+мегирад»: зерсинф метавонад ``get_queryset``-ро БЕ ``super()`` бознависӣ кунад
+ва он гоҳ на ``.for_company()`` иҷро мешавад, на гарди ``CompanyRequired``.
+Ин дар лоиҳа ҚАСДАН истифода мешавад — барои моделҳое, ки ``TenantOwnedModel``
+НЕСТАНД ва сатри ҶАҲОНИИ муштарак доранд (``company__isnull=True``):
+``UnitTypeViewSet``, ``UnitFeatureDefinitionViewSet``. Онҳо ба ҷои
+``.for_company()`` шарти ошкори ``Q(company__isnull=True) | Q(company=company)``
+мегузоранд ва ``company is None``-ро ХУДАШОН рад мекунанд.
+
+Кафолати воқеӣ ҳамин аст: ҳар зерсинфи ин mixin ё ``super().get_queryset()``-ро
+даъват мекунад, ё дар allowlist-и ошкори ``tests/test_tenant_scope_contract.py``
+номбар аст ва он тест талаб мекунад, ки роҳи алтернативӣ ҳам ба ширкат маҳдуд
+бошад ва ҳам ``company is None``-ро рад кунад.
 """
 
 from __future__ import annotations
@@ -29,6 +45,9 @@ class TenantScopedViewSetMixin(_ViewBase):
     this mixin applies ``.for_company(company)`` on every request. A cross-tenant
     object therefore never appears in the queryset -> lookups return 404
     (06-api/errors.md §14), not 403.
+
+    A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+    this and must enforce the scope itself — see the module docstring.
     """
 
     def get_queryset(self) -> TenantQuerySet:

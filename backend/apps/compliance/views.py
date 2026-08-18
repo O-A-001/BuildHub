@@ -194,9 +194,17 @@ class AccountDeletionRequestViewSet(_ComplianceViewSetBase):
     @extend_schema(tags=["compliance"], request=None, responses=AccountDeletionRequestSerializer)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        """Дархостро дар давраи интизорӣ бекор мекунад."""
+        """Дархостро дар давраи интизорӣ бекор мекунад.
+
+        ``has_permission`` ҲАМОН чизест, ки ба ``create`` дода мешавад — гейт
+        дар service меистад ва оинаи гейти сохтан аст: амри маъмурро танҳо
+        маъмур бекор карда метавонад (ниг. ``services_deletion.cancel_deletion``).
+        """
         row = services_deletion.cancel_deletion(
-            row=self.get_object(), actor=request.user, request=request
+            row=self.get_object(),
+            actor=request.user,
+            has_permission=self._has_permission,
+            request=request,
         )
         return Response(
             AccountDeletionRequestSerializer(row, context=self.get_serializer_context()).data
