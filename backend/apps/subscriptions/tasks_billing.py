@@ -176,6 +176,110 @@ def expire_trials(
     return result
 
 
+# =============================================================================
+# 1b. Иҷрои ВОҚЕИИ бекоркунии «дар охири давра»
+# =============================================================================
+@shared_task(
+    bind=True,
+    name="apps.subscriptions.tasks.expire_subscriptions",
+    queue="maintenance",
+    autoretry_for=RETRYABLE_ERRORS,
+    retry_backoff=True,
+    retry_backoff_max=300,
+    max_retries=3,
+    acks_late=True,
+)
+def expire_subscriptions(
+    self,
+    *,
+    now: dt.datetime | str | None = None,
+    batch_size: int | None = None,
+    tenant_limit: int | None = None,
+) -> dict[str, int]:
+    """Обунаҳои ``cancel_at_period_end``-ро пас аз хотимаи давра хотима медиҳад.
+
+    *** ЧАРО ИН ВАЗИФА УМУМАН ЛОЗИМ ШУД ***
+
+    ``cancel(at_period_end=True)`` роҳи ПЕШФАРЗи бекоркунист ва то ин мавҷ он
+    дар тамоми система ҲЕҶ ИҶРОКУНАНДА надошт. Парчам гузошта мешуд ва баъд
+    ҳеҷ сатри код онро НАМЕХОНД, то обунаро хотима диҳад: ``is_active`` онро
+    умуман намебинад, ҳеҷ як аз 7 вазифаи SaaS-и ``CELERY_BEAT_SCHEDULE`` ба
+    он нигоҳ намекард, ва ягона ҷои истифодаи он — филтри
+    ``generate_recurring_invoices`` — маҳз барои ХОРИҶ кардани чунин обуна буд.
+    Натиҷа ҳалқаи худтақвиятдиҳанда: ҳисобнома бароварда намешуд → ҳисобномаи
+    мӯҳлатгузашта пайдо намешуд → ``process_past_due`` ҳеҷ гоҳ зина
+    намегузошт. Обунаи бо давраи 65 рӯз дар ГУЗАШТА дар stack-и зинда ҳамоно
+    ``active`` бо ҳамаи 14 entitlement-и кушода мемонд.
+
+    *** ЧАРО ДУ МУДОФИА, ВА ЧАРО ҲАРДУ ЛОЗИМАНД ***
+
+    Мудофиаи АВВАЛ ``ends_at``-и худи ``cancel`` аст: он ДАСТРАСИРО дар лаҳзаи
+    дақиқи хотимаи давра мебандад, бе ҳеҷ вазифаи фонӣ. Мудофиаи ДУЮМ ҳамин
+    вазифа аст: он ``status``-ро ба ҳақиқат меорад, то ҳисоботи churn/MRR
+    обунаи мурдаро ҳамчун зинда нашуморад ва то сатрҳои ПЕШ аз ин ислоҳ
+    бекоршуда (онҳо ``ends_at`` надоранд) низ пӯшида шаванд. Якум бе дуюм
+    ҳисоботро дурӯғ мемонад; дуюм бе якум то иҷрои навбатии beat як тирезаи
+    дастрасии ноҳақ мекушояд.
+
+    *** ЧАРО ФИЛТР ФАРОХ АСТ ВА ҚАРОР ДАР ``handle`` ***
+
+    Ҳамон қоидаи ``expire_trials`` (§33): рӯзи маҳаллии ширкат то 26 соат аз
+    рӯзи сервер фарқ мекунад, бинобар ин SQL фарох мегирад ва қарори ҳақиқӣ бо
+    ``company_localdate`` қабул мешавад — муштарӣ рӯзи ОХИРИНи давраи
+    пардохтаашро ПУРРА мегирад.
+
+    ``status__in`` танҳо ``LIVE_STATUSES``: ``past_due``/``grace_period``-и
+    қарздор кори занҷири ``process_past_due`` аст ва ду вазифа набояд як сатрро
+    ба ду самт кашанд. Идемпотентӣ аз ХУДИ ҳолат меояд — сатри ``expired``
+    дигар номзад нест.
+    """
+    moment = resolve_moment(now)
+    size = int(batch_size or DEFAULT_ROW_BATCH)
+    criteria: dict[str, Any] = {
+        "cancel_at_period_end": True,
+        "status__in": tuple(Subscription.LIVE_STATUSES),
+        "current_period_end__isnull": False,
+        "current_period_end__lte": moment + dt.timedelta(days=1),
+    }
+
+    def process(company_id: Any) -> dict[str, int]:
+        company = company_of(company_id)
+        if company is None:
+            return _empty()
+        today = company_localdate(company, moment)
+        row_ids = list(
+            Subscription.objects.filter(company_id=company_id, **criteria)
+            .order_by("current_period_end", "pk")
+            .values_list("pk", flat=True)[:size]
+        )
+
+        def handle(subscription: Subscription) -> int | None:
+            # Каримона: рӯзи ОХИРИН пурра ба муштарӣ тааллуқ дорад.
+            if today <= company_localdate(company, subscription.current_period_end):
+                return None
+            services_subscription.expire(subscription, reason="cancel_at_period_end")
+            return 0
+
+        return run_batch(
+            model=Subscription,
+            company_id=company_id,
+            criteria=criteria,
+            row_ids=row_ids,
+            handle=handle,
+            event="saas.subscription_expired",
+            select_related=("company", "plan"),
+        )
+
+    result = run_for_tenants(
+        scope=Subscription.objects.filter(**criteria),
+        tenant_limit=int(tenant_limit or DEFAULT_TENANT_BATCH),
+        process=process,
+        event="saas.subscription_expired",
+    )
+    _log("saas_subscriptions_expired", result)
+    return result
+
+
 @shared_task(
     bind=True,
     name="apps.subscriptions.tasks.notify_trials_ending",

@@ -461,6 +461,20 @@ def record_payment(
     сатҳи база аст ва он аз ҳар санҷиши пешакӣ дар Python устувортар мебошад:
     ду webhook-и ҳамзамон ҳарду санҷишро мегузаронданд, вале танҳо яке
     метавонад сатр созад.
+
+    *** ЧАРО АСЪОР МАҲЗ ИН ҶО САНҶИДА МЕШАВАД ***
+
+    То ин ҷо асъор ЯГОН ҶО санҷида намешуд: ``SUPPORTED_CURRENCIES`` танҳо дар
+    ``create_invoice`` ва ``upsert_profile`` кор мекард, яъне роҳи ҲУҶҶАТ баста
+    ва роҳи ПУЛ кушода буд. Сатри пардохт бошад маҳз аз ин ҷо мезояд — ҳам аз
+    панели платформа, ҳам аз webhook. Ду дарвоза дар як ҷо:
+
+    * асъори ношинос (``ZZZ``) умуман сатр намесозад — вагарна қимате дар
+      ҷадвал менишаст, ки ҳеҷ ҳисобкунак онро гардонда наметавонад;
+    * асъори НОМУВОФИҚ ба ҳисобнома рад мешавад — ``recalculate_invoice_paid``
+      ``Sum``-и хом мегирад ва ``Decimal`` асъор надорад, бинобар ин
+      ``245.00 USD + 245.00 EUR`` ҳисобномаи ``490.00 TJS``-ро пардохтшуда
+      мекард.
     """
     from apps.audit import services as audit
 
@@ -478,6 +492,23 @@ def record_payment(
 
     resolved_id = (external_id or "").strip() or f"{provider}:{uuid.uuid4()}"
     payment_currency = (currency or getattr(invoice, "currency", "TJS") or "TJS").upper()
+    if payment_currency not in SUPPORTED_CURRENCIES:
+        raise err.BillingCurrencyMismatch(
+            details={
+                "invoice_currency": getattr(invoice, "currency", "") or "",
+                "payment_currency": payment_currency,
+                "supported": list(SUPPORTED_CURRENCIES),
+            }
+        )
+    if invoice is not None and payment_currency != (invoice.currency or "").upper():
+        raise err.BillingCurrencyMismatch(
+            details={
+                "invoice": invoice.number,
+                "invoice_currency": invoice.currency,
+                "payment_currency": payment_currency,
+                "supported": list(SUPPORTED_CURRENCIES),
+            }
+        )
     try:
         with transaction.atomic():
             payment = BillingPayment.objects.create(
@@ -499,6 +530,7 @@ def record_payment(
 
     if invoice is not None:
         recalculate_invoice_paid(invoice, actor=actor, request=request)
+        _revive_subscription_after_payment(invoice, actor=actor)
 
     audit.record(
         "saas.payment_recorded",
@@ -545,6 +577,90 @@ def record_payment(
     return payment
 
 
+def _revive_subscription_after_payment(invoice: BillingInvoice, *, actor=None) -> None:
+    """Обунаи қарздорро пас аз пардохти ПУРРА ба ``active`` бармегардонад.
+
+    *** ЧАРО ИН ҶО, ВА ЧАРО ИН ЯГОНА РОҲ АСТ ***
+
+    Занҷири dunning (``past_due → grace_period → suspended``) обунаро барои
+    НАПАРДОХТАН хомӯш мекунад. То ин ислоҳ роҳи БОЗГАШТ умуман ба пул вобаста
+    набуд: ``POST /subscriptions/reactivate/`` обунаи ``suspended``-ро бо ЯК
+    дархост зинда мекард ва тамоми механизми маҷбуркунии пардохтро бекор менамуд.
+    Акнун ``suspended → active`` танҳо бо ``paid=True`` мегузарад (ниг.
+    ``services_subscription.PAYMENT_ONLY_TRANSITIONS``) ва ягона ҷое, ки ин
+    парчамро гузошта метавонад, ҳамин ҷост — ҷое, ки пул ВОҚЕАН омад.
+
+    Шартҳо қасдан тангед:
+
+    * ҳисобнома бояд воқеан ``paid`` шуда бошад — пардохти ҚИСМАН ҳеҷ чиз
+      барнамегардонад, вагарна 1 сомонӣ ширкати хомӯшшударо мекушод;
+    * ҳисобнома бояд ба обуна пайваст бошад — ҳисобномаи дастии бе обуна ҳеҷ
+      обунаеро ба ҳаракат намеорад;
+    * ҳолати обуна бояд қарзӣ бошад (``past_due``/``grace_period``/``suspended``).
+      Обунаи ``cancelled``/``expired`` даст намехӯрад: онҳо натиҷаи ҚАРОР ва
+      ВАҚТанд, на қарз, ва пардохти ҳисобномаи кӯҳна набояд обунаи бекоршударо
+      худсарона зинда кунад;
+    * ва пас аз ин пардохт ба обуна ҳеҷ ҳисобномаи пардохтнашуда набояд монад.
+
+    *** ЧАРО ШАРТИ ОХИР ҲАТМӢ АСТ (регрессияи маҷмӯаи пурра) ***
+
+    Нусхаи аввали ин функсия ҲАР ҳисобномаро, ки ``paid`` мешуд, ҳамчун сабаби
+    зиндакунӣ мешумурд. Ин ҳамон сӯрохро аз дари паҳлуӣ мекушод, ки мо дар
+    ``reactivate`` баста будем: ширкати боздошта метавонист як ҳисобномаи
+    КӮҲНАи хурдро пардохт кунад ва обунаи худро зинда созад, дар ҳоле ки қарзи
+    аслӣ пардохтнашуда мемонад.
+
+    Шарт ба ҲОЛАТИ ҳисобнома баста НАМЕШАВАД (масалан «бояд ``past_due`` буд»):
+    ҳисобномаи мӯҳлаташ гузашта то иҷрои шабонаи ``process_past_due`` ҳанӯз
+    ``open`` аст, ва чунин шарт барқарорсозиро ба ВАҚТИ иҷрои вазифа вобаста
+    мекард — пардохти ҳамон қарз пеш аз нисфи шаб кор мекард, баъд аз он не.
+
+    Хатои ин ҷо пардохтро БЕКОР НАМЕКУНАД: пул воқеан омад ва сабти он аз
+    ҳолати обуна муҳимтар аст. Барқарорсозии ноком дар лог мемонад ва занҷири
+    dunning онро дар иҷрои навбатӣ ҳамоно мебинад.
+    """
+    from . import services_subscription as lifecycle
+    from .models import Subscription
+
+    invoice.refresh_from_db(fields=["status"])
+    if invoice.status != InvoiceStatus.PAID or invoice.subscription_id is None:
+        return
+
+    subscription = (
+        Subscription.objects.select_related("plan", "company")
+        .filter(pk=invoice.subscription_id)
+        .first()
+    )
+    dunning = (
+        Subscription.Status.PAST_DUE,
+        Subscription.Status.GRACE_PERIOD,
+        Subscription.Status.SUSPENDED,
+    )
+    if subscription is None or subscription.status not in dunning:
+        return
+
+    still_owed = (
+        BillingInvoice.objects.filter(subscription_id=invoice.subscription_id)
+        .filter(status__in=(InvoiceStatus.OPEN, InvoiceStatus.PAST_DUE))
+        .exclude(pk=invoice.pk)
+        .exists()
+    )
+    if still_owed:
+        return
+
+    try:
+        lifecycle.activate(subscription, reason="invoice_paid", actor=actor, paid=True)
+    except err.AppError:  # pragma: no cover — ҳимояи охирин, ниг. docstring
+        log.warning(
+            "saas_revive_after_payment_failed",
+            extra={
+                "event": "saas_revive_after_payment_failed",
+                "subscription_id": str(subscription.pk),
+                "invoice_id": str(invoice.pk),
+            },
+        )
+
+
 @transaction.atomic
 def recalculate_invoice_paid(
     invoice: BillingInvoice, *, refunding: bool = False, actor=None, request=None
@@ -577,8 +693,19 @@ def recalculate_invoice_paid(
     if locked is None:  # pragma: no cover — сатр байни ду қадам нест шуд
         return invoice
 
+    # 【ЧАРО ФИЛТРИ ``currency`` ДАР ``Sum``】``Sum("amount")`` рақами БЕАСЪОР
+    # медиҳад: ``245.00 USD`` ва ``245.00 EUR`` дар он ба ``490.00`` меомезанд
+    # ва ҳисобномаи ``490.00 TJS``-ро «пардохтшуда» мекунанд. ``record_payment``
+    # аллакай асъори номувофиқро рад мекунад, вале ин ҷо ҳимояи ДУЮМ аст: сатри
+    # кӯҳна (то дарвозаи W2-D), воридоти дастӣ ба база ё ислоҳи асъори ҳуҷҷат
+    # набояд ҷамъро вайрон кунад. Пардохти асъори бегона ба ҳисоб НАМЕРАВАД —
+    # он қарзро намепӯшонад ва ҳуҷҷат кушода мемонад, ки ҳақиқат ҳам ҳамин аст.
     paid = (
-        BillingPayment.objects.filter(invoice_id=locked.pk, status=PaymentStatus.SUCCEEDED)
+        BillingPayment.objects.filter(
+            invoice_id=locked.pk,
+            status=PaymentStatus.SUCCEEDED,
+            currency=locked.currency,
+        )
         .aggregate(total=Sum("amount"))
         .get("total")
     )
@@ -1103,13 +1230,33 @@ def process_webhook(
 def _apply_webhook_payment(provider_code: str, normalized: dict[str, Any]) -> dict[str, Any]:
     """Ҳодисаи тасдиқшударо ба амали дурусти биллинг мебарад.
 
-    *** ЧАРО ИН ФУНКСИЯ ҲЕҶ ГОҲ ХАТО НАМЕПАРТОЯД ***
+    *** ЧАРО ИН ФУНКСИЯ БА НАТИҶАИ НОМДОР МЕКӮШАД, НА БА ХАТО ***
 
-    Webhook аллакай имзои дурустро гузаронд. Ҳар ``4xx``-и мо аз ин лаҳза
-    ба provider маънои «нарасид» дорад ва ӯ дархостро АБАДӢ такрор мекунад.
-    Аз ин рӯ ҳар ҳолати ғайримунтазира ҳамчун НАТИҶАИ номдор бармегардад ва
-    дар ``BillingWebhookEvent.result`` менишинад — оператор онро дар журнал
-    мебинад, provider бошад 200-и ором мегирад.
+    Webhook аллакай имзои дурустро гузаронд. Ҳар ``4xx``-и мо аз ин лаҳза ба
+    provider маънои «нарасид» дорад ва ӯ дархостро такрор мекунад. Аз ин рӯ ҳар
+    ҳолати ПЕШБИНИШУДА ҳамчун натиҷаи номдор бармегардад ва дар
+    ``BillingWebhookEvent.result`` менишинад — оператор онро дар журнал мебинад,
+    provider бошад 200-и ором мегирад.
+
+    ҲАМИН ҶУМЛА ПЕШТАР «ҲЕҶ ГОҲ ХАТО НАМЕПАРТОЯД» БУД ВА ИН ДУРӮҒ БУД. Роҳи
+    ``normalized["amount"] → record_payment → to_money`` ҳар қимати вайронро
+    (``"abc"``, ``"1e400"``, ``{"a": 1}``, ``[1]``) ба ``InvalidOperation`` ва
+    аз он ба ``500`` мебурд. Зарар на дар коди статус буд: ``BillingWebhookEvent``
+    дар транзаксияи ХУДАШ ПЕШ аз ин ҷо commit мешавад, бинобар ин расонидани
+    дуюм ``duplicate``-и ором мегирифт — сатр бо ``result=''`` ва
+    ``processed_at=None`` АБАДӢ мемонд, ҳисобнома ``open``, ``external_id``
+    «сӯхта», ҳеҷ огоҳинома. Пул хомӯшона гум мешуд. Ҳоло ҳар қимати
+    ғайримунтазира ``invalid_amount`` мешавад — намоён ва бебозгашт НЕ.
+
+    *** ЧАРО МАБЛАҒ ВА АСЪОР ИН ҶО БО ҲУҶҶАТ МУҚОИСА МЕШАВАНД ***
+
+    ``verify_payment`` НОМАШ фиребанда аст: вай payload-ро танҳо ба шакли ягона
+    меорад ва ҳеҷ пулро тасдиқ намекунад (ниг. ``billing_providers``). Яъне то
+    ин ҷо ``amount`` ва ``currency`` ҲАМОН ЧИЗЕ мемонанд, ки фиристанда навишт.
+    Бе муқоиса ҳодисаи ``{"amount": "999999.00"}`` ҳисобномаи ҳар ширкатро
+    ``paid`` мекард (рақами ҳисобнома ГЛОБАЛӢ аст ва ҳадс задан осон).
+    Муқоиса ба ``amount_due`` меравад, на ба ``total``: ҳисобномаи қисман
+    пардохтшуда бақияи ХУДРО интизор аст.
 
     *** ЧАРО ``kind`` ВА НА ``event_type`` ***
 
@@ -1134,6 +1281,40 @@ def _apply_webhook_payment(provider_code: str, normalized: dict[str, Any]) -> di
         return {"status": "already_paid"}
 
     failed = kind == "failed"
+
+    # ДАРВОЗАИ 1 — рақам. ``to_money`` ин ҷо, НА дар ``record_payment``: он ҷо
+    # ҳар истиснои ``Decimal`` то ``views_billing`` мебарояд ва 500 медиҳад.
+    try:
+        amount = to_money(normalized.get("amount") or invoice.amount_due)
+    except (ArithmeticError, TypeError, ValueError):
+        log.warning(
+            "saas_webhook_invalid_amount",
+            extra={"provider": provider_code, "invoice": invoice.number},
+        )
+        return {"status": "invalid_amount"}
+
+    # ДАРВОЗАИ 2 — асъор. Барои ҳарду навъ (``payment`` ва ``failed``): сатри
+    # пардохт бо асъори бегона ҳатто ҳамчун «ноком» дар ҳисоботи асъорӣ
+    # заҳролуд аст ва ``record_payment`` онро ҳамин тавр рад мекунад — ин ҷо
+    # он ба натиҷаи ОРОМ табдил меёбад, на ба 422-и такроршаванда.
+    payment_currency = str(normalized.get("currency") or invoice.currency or "").upper()
+    if payment_currency != (invoice.currency or "").upper():
+        return {"status": "currency_mismatch"}
+
+    # ДАРВОЗАИ 3 — маблағ. ТАНҲО барои пардохти муваффақ: ҳодисаи ``failed``
+    # ҳеҷ пул намеорад (``Sum`` танҳо ``succeeded`` мехонад) ва рад кардани он
+    # аз рӯи рақам огоҳиномаи «пардохт нашуд»-и муштариро хомӯш мекард.
+    if not failed and amount != invoice.amount_due:
+        log.warning(
+            "saas_webhook_amount_mismatch",
+            extra={"provider": provider_code, "invoice": invoice.number},
+        )
+        return {
+            "status": "amount_mismatch",
+            "expected": str(invoice.amount_due),
+            "received": str(amount),
+        }
+
     try:
         record_payment(
             invoice.company,
@@ -1143,8 +1324,8 @@ def _apply_webhook_payment(provider_code: str, normalized: dict[str, Any]) -> di
             # баргардонидани пул баъдтар бо ҳодисаи ДИГАР меояд ва маҳз аз рӯи
             # ин калид пардохти аслиро меёбад — ниг. ``billing_providers``.
             external_id=normalized.get("payment_id") or normalized["external_id"],
-            amount=normalized.get("amount") or invoice.amount_due,
-            currency=normalized.get("currency") or invoice.currency,
+            amount=amount,
+            currency=payment_currency,
             status=PaymentStatus.FAILED if failed else PaymentStatus.SUCCEEDED,
             reference=normalized.get("reference", ""),
             failure_reason=normalized.get("event_type", "") if failed else "",
@@ -1155,6 +1336,11 @@ def _apply_webhook_payment(provider_code: str, normalized: dict[str, Any]) -> di
         # Ҳуҷҷат ``void``/``refunded`` шуд, вале пул ҳамоно омад. Ин ҳолати
         # ВОҚЕИИ ҳаёт аст ва он бояд намоён бошад, на ба хатои 500 табдил ёбад.
         return {"status": "invoice_not_payable"}
+    except err.BillingCurrencyMismatch:
+        # Ҳимояи ДУЮМ: асъори ҳисобнома худаш аз ``SUPPORTED_CURRENCIES`` берун
+        # аст (маълумоти кӯҳна). Дарвозаи 2 онро намебинад — он танҳо БАРОБАРӢ
+        # месанҷад.
+        return {"status": "currency_mismatch"}
     return {"status": "failed" if failed else "paid"}
 
 

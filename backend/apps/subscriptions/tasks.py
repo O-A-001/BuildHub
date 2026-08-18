@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from .tasks_billing import (
     capture_usage_snapshots,
+    expire_subscriptions,
     expire_trials,
     generate_recurring_invoices,
     notify_invoices_due,
@@ -28,6 +29,7 @@ from .tasks_billing import (
 
 __all__: list[str] = [
     "capture_usage_snapshots",
+    "expire_subscriptions",
     "expire_trials",
     "generate_recurring_invoices",
     "notify_invoices_due",

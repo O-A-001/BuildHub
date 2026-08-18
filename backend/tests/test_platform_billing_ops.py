@@ -137,6 +137,24 @@ def test_the_same_bank_reference_cannot_be_recorded_twice(make_user, make_compan
     assert BillingPayment.objects.filter(external_id="BANK-DUP-1").count() == 1
 
 
+def test_payment_currency_must_be_a_supported_one(make_user, make_company):
+    """``ZZZ`` дар сарҳад мемонад — пештар вай бо ``201`` дар ҷадвал менишаст.
+
+    400, на 422: ин хатои МАЙДОН аст ва оператор рӯйхати иҷозатдодашударо
+    ҳамон ҷо мебинад.
+    """
+    user, _membership = make_platform_user(make_user)
+    company, _owner, _m = make_company()
+
+    response = platform_client(user).post(
+        PAYMENTS_URL,
+        {"company_id": str(company.pk), "amount": "10.00", "currency": "ZZZ"},
+        format="json",
+    )
+    assert response.status_code == 400, response.json()
+    assert BillingPayment.objects.count() == 0
+
+
 def test_payment_amount_must_be_positive(make_user, make_company):
     user, _membership = make_platform_user(make_user)
     company, _owner, _m = make_company()
