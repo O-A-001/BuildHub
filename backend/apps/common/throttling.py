@@ -263,6 +263,16 @@ class ThrottleScope:
     #: Гузоштани пароли нав бо токени истинод — зинаи дуюми ҳамон ҷараён.
     PASSWORD_RESET_CONFIRM = "password_reset_confirm"
 
+    # --- Танзими 2FA (Phase 18) ---
+    #: Оғози танзими TOTP — ``POST /api/v1/auth/2fa/setup/``.
+    #:
+    #: 【ЧАРО ИН SCOPE ПАЙДО ШУД】Endpoint БО auth аст, вале ҳадди он ҳеҷ гоҳ
+    #: набуд. Ҳар дархост як сирри нави крипто месозад, ва пас аз ислоҳи
+    #: Phase 18 он ПАРОЛРО низ месанҷад — яъне бе сатил ба ҳалқаи ройгони
+    #: санҷиши парол дар доираи як access-токен табдил меёфт. Ҳад «одамӣ»
+    #: аст: касе дар як дақиқа даҳ бор authenticator-и нав насб намекунад.
+    TOTP_SETUP = "totp_setup"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -399,6 +409,14 @@ MESSAGING_SCOPES: tuple[str, ...] = (
 #: `LoginView`-ро аз назари санҷиш дур монда буд.
 FIELD_SCOPES: tuple[str, ...] = (ThrottleScope.FIELD_TODAY,)
 
+#: Scope-ҳои ҷараёни аутентификатсия, ки ошкоро талаб карда мешаванд (Phase 18).
+#:
+#: 【ЧАРО ОШКОРО】``TOTPSetupView`` throttle-и ҲАМИН модулро эълон мекунад ва
+#: ``routed_throttle_scopes()`` онро мебинад — вале ҳамон дарси
+#: ``FIELD_SCOPES``: вобастагӣ ба тарзи навиштани як view хеле нозук аст.
+#: Ин ҷо scope новобаста аз URLconf талаб карда мешавад.
+AUTH_SCOPES: tuple[str, ...] = (ThrottleScope.TOTP_SETUP,)
+
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
 #:
 #: Онро қабати view пас аз ҳалли воқеии tenant мегузорад (ниг.
@@ -527,6 +545,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
         | set(DOCUMENT_SCOPES)
         | set(MESSAGING_SCOPES)
         | set(FIELD_SCOPES)
+        | set(AUTH_SCOPES)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:

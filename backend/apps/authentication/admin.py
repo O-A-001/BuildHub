@@ -34,4 +34,11 @@ class TOTPDeviceAdmin(admin.ModelAdmin):
     search_fields = ["user__email"]
     raw_id_fields = ["user"]
     # Never expose the encrypted secret or recovery hashes.
-    readonly_fields = ["id", "secret_encrypted", "recovery_code_hashes", "created_at", "updated_at"]
+    readonly_fields = [
+        "id",
+        "secret_encrypted",
+        "pending_secret_encrypted",
+        "recovery_code_hashes",
+        "created_at",
+        "updated_at",
+    ]

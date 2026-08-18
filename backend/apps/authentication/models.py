@@ -97,10 +97,35 @@ class OTPChallenge(UUIDModel, TimeStampedModel):
 
 
 class TOTPDevice(UUIDModel, TimeStampedModel):
+    """Дастгоҳи TOTP-и корбар — ЯК сатр барои ҳар корбар (``OneToOne``).
+
+    *** ЧАРО ДУ МАЙДОНИ СИРР ***
+
+    ``secret_encrypted`` сирри ФАЪОЛ аст: маҳз он ҳангоми вуруд санҷида
+    мешавад. ``pending_secret_encrypted`` сирри ҲАНӮЗ ТАСДИҚНАШУДА мебошад —
+    он аз ``setup`` то ``confirm`` зиндагӣ мекунад ва ба вуруд ҳеҷ таъсир
+    надорад.
+
+    Пештар як майдон буд ва ``setup_totp`` онро ҶОЙ БА ҶОЙ менавишт. Оқибат:
+    як ``POST /auth/2fa/setup/`` (танҳо бо access-токен, БЕ парол) дастгоҳи
+    ТАСДИҚШУДАРО ба ``confirmed=False`` бармегардонд ва рамзҳои
+    барқарорсозиро нест мекард — яъне 2FA бо ЯК дархост хомӯш мешуд ва вуруди
+    навбатӣ дигар ``mfa_required`` намедод. Ҳатто бе ният: корбаре, ки setup-ро
+    оғоз кард ва саҳифаро баст, 2FA-и худро гум мекард.
+
+    Бо ҷудокунӣ сатри ФАЪОЛ ҳеҷ гоҳ дар мобайни ҷараён тағйир намеёбад:
+    ``confirm_totp`` танҳо пас аз санҷиши МУВАФФАҚИ рамз сирри pending-ро ба
+    ҷои фаъол мегузорад. Роҳи «майдони pending» на «сатри дуюм» интихоб шуд,
+    зеро ``user`` ин ҷо ``OneToOneField`` аст ва сатри дуюм тағйири навъи
+    алоқа + ислоҳи ҳамаи ``user.totp_device``-ҳоро талаб мекард.
+    """
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="totp_device"
     )
-    secret_encrypted = models.TextField()  # Fernet ciphertext; plaintext never stored
+    secret_encrypted = models.TextField(blank=True)  # Fernet ciphertext; plaintext never stored
+    #: Сирри тасдиқнашуда (Fernet). Холӣ = ҳеҷ setup-и нотамом нест.
+    pending_secret_encrypted = models.TextField(blank=True, default="")
     confirmed = models.BooleanField(default=False)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     recovery_code_hashes = models.JSONField(default=list, blank=True)
@@ -112,3 +137,7 @@ class TOTPDevice(UUIDModel, TimeStampedModel):
     @property
     def is_active(self) -> bool:
         return self.confirmed
+
+    @property
+    def has_pending_secret(self) -> bool:
+        return bool(self.pending_secret_encrypted)

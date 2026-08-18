@@ -236,9 +236,61 @@ def rotate_refresh(raw_refresh: str, *, request=None) -> tuple[str, str]:
 
 
 # --- company selection ------------------------------------------------------
-def select_company(user, company_id, *, session_id=None, request=None) -> tuple[str, Company]:
+def _token_claims(request, claims=None):
+    """Claim-ҳои токени ҶОРӢ — аз аргумент ё аз ``request.auth``."""
+    if claims is not None:
+        return claims
+    return getattr(request, "auth", None)
+
+
+def is_support_session_token(claims) -> bool:
+    """Оё токен ба сессияи дастгирӣ (impersonation) тааллуқ дорад?"""
+    if not claims:
+        return False
+    getter = getattr(claims, "get", None)
+    if getter is None:
+        return False
+    return bool(getter("impersonated") or getter("support_session_id"))
+
+
+def select_company(
+    user, company_id, *, session_id=None, claims=None, request=None
+) -> tuple[str, Company]:
+    """Токени НАВи access бо ``company_id``-и интихобшуда медиҳад.
+
+    *** ЧАРО ТОКЕНИ СЕССИЯИ ДАСТГИРӢ ИН ҶО РАД МЕШАВАД ***
+
+    Ин ҷо токени НАВ бо ``AccessToken.for_user(user)`` сохта мешуд ва танҳо
+    ``company_id``/``session_id``/``family_id`` кӯчонида мешуданд. Claim-ҳои
+    ``IMPERSONATION_CARRIED_CLAIMS`` (``impersonated``, ``act_sub``,
+    ``support_session_id``) мепариданд — яъне як ``POST /auth/select-company/``
+    токени сессияи дастгириро ба токени ОДДИИ корбари ҳадаф табдил медод.
+    Пас аз он ҳамаи қулфҳо хомӯш буданд: ҳам ``enforce_impersonation_guard``,
+    ҳам ``BlocksImpersonatedWrites`` маҳз аз claim-и ``impersonated`` оғоз
+    мешаванд. Оператори дастгирӣ метавонист 2FA гузорад, парол иваз кунад ва
+    ҳамаи сессияҳоро бандад — ва ҳеҷ як сабти аудит дигар тамғаи
+    ``impersonation`` намегирифт.
+
+    Танҳо КӮЧОНИДАНИ claim-ҳо (ҳамон тавре ки ``rotate_refresh`` мекунад)
+    камбудии дуюмро мекушода мемонд: сессияи дастгирӣ ба ЯК ширкат баста
+    мешавад (``SupportSession.company``) ва бо кӯчонидани claim оператор
+    ҳамоно метавонист ба ширкати ДИГАРи ҳамон корбар гузарад — берун аз
+    доираи иҷозатдодашуда ва берун аз он чи дар аудит навишта шудааст. Аз ин
+    рӯ ин ҷо РАД мешавад: сессияи дастгирӣ ширкат иваз намекунад. Токени он
+    аллакай ``company_id``-и ҳадафро дорад (``services_support`` онро ҳангоми
+    оғоз мегузорад), бинобар ин ҳеҷ ҷараёни кории impersonation ба ин
+    endpoint ниёз надорад.
+
+    Ҷараёни МУҚАРРАРИИ корбари оддӣ (бе claim-и ``impersonated``) тамоман даст
+    нахӯрдааст.
+    """
     from apps.companies.models import Company
     from apps.memberships.models import Membership
+
+    if is_support_session_token(_token_claims(request, claims)):
+        raise err.SupportSessionRestricted(
+            details={"reason": "restricted_action", "action": "select_company"}
+        )
 
     company = Company.objects.filter(pk=company_id).first()
     if company is None or not company.is_active:
@@ -703,6 +755,18 @@ def confirm_password_reset(challenge_id, token: str, new_password: str, *, reque
     UserSession.objects.filter(user=user, revoked_at__isnull=True).update(
         revoked_at=now, revoke_reason="password_reset"
     )
+    # *** ЧАРО SETUP-и НОТАМОМИ 2FA ИН ҶО ТОЗА МЕШАВАД ***
+    #
+    # Барқарорсозии парол роҳи ОХИРИНи корбар аст. Сатри ``TOTPDevice``-и
+    # ``confirmed=False`` (ё сирри pending-и оғозкардаи каси дигар) метавонад
+    # маҳз ҳамин роҳро банд кунад: пас аз гузоштани пароли нав корбар боз ба
+    # ҳамон ҷараёни нимкора мерасид. Дастгоҳи ТАСДИҚШУДА қасдан даст нарасида
+    # мемонад — вагарна як истиноди почта 2FA-ро хомӯш мекард ва тамоми
+    # маънои омили дуюм гум мешуд.
+    TOTPDevice.objects.filter(user=user, confirmed=False).delete()
+    TOTPDevice.objects.filter(user=user, confirmed=True).exclude(
+        pending_secret_encrypted=""
+    ).update(pending_secret_encrypted="", updated_at=now)
     audit.record(
         "auth.password_reset_completed",
         actor=user,
@@ -869,42 +933,101 @@ def verify_otp(
 
 
 # --- TOTP -------------------------------------------------------------------
-def setup_totp(user, *, request=None) -> tuple[str, str]:
+def setup_totp(user, *, password: str | None = None, request=None) -> tuple[str, str]:
+    """Ҷараёни танзими TOTP-ро оғоз мекунад ва сирри НАВи ТАСДИҚНАШУДА медиҳад.
+
+    *** ЧАРО ИН ҶО ПАРОЛ ТАЛАБ МЕШАВАД ***
+
+    Нусхаи пештара сатри дастгоҳро ҶОЙ БА ҶОЙ менавишт
+    (``update_or_create(confirmed=False, recovery_code_hashes=[])``). Барои
+    корбари бе 2FA ин дуруст буд, вале барои корбари ТАСДИҚШУДА ин як роҳи
+    пурраи ХОМӮШ КАРДАНИ 2FA бе ҳеҷ эътимоднома буд: як ``POST`` бо танҳо
+    access-токен (ҳатто токени КӮҲНА, ки то фаъол шудани 2FA гирифта шуда буд)
+    ``confirmed``-ро ба ``False`` мебурд, ``confirmed_at``-ро тоза мекард ва
+    ҳашт рамзи барқарорсозиро нест мекард — вуруди навбатӣ дигар
+    ``mfa_required`` намедод.
+
+    Ҳоло иваз кардани дастгоҳи ФАЪОЛ ҳамон эътимодномаеро мехоҳад, ки
+    ``disable_totp`` талаб мекунад — паролро. Ин қасдан симметрия аст: ҳарду
+    амал натиҷаи амниятии ЯКХЕЛА доранд (дастгоҳи кӯҳна дигар кор намекунад),
+    бинобар ин нархи онҳо низ бояд якхела бошад.
+
+    *** ЧАРО СИРР БА ``pending_secret_encrypted`` МЕРАВАД ***
+
+    Танҳо талаби парол кофӣ нест: setup-и НИМКОРА (парол дуруст, вале корбар
+    ``confirm``-ро иҷро накард — саҳифа баста шуд, телефон гум шуд) ҳамоно 2FA-и
+    кориро мекушт. Сирри нав то ``confirm_totp``-и МУВАФФАҚ дар майдони pending
+    мехобад ва дастгоҳи фаъол даст нарасида мемонад.
+    """
+    device = getattr(user, "totp_device", None)
+    replacing = device is not None and device.confirmed
+    if replacing and not user.check_password(password or ""):
+        raise err.InvalidCredentials("Парол нодуруст.")
+
     secret = pyotp.random_base32()
-    TOTPDevice.objects.update_or_create(
-        user=user,
-        defaults={
-            "secret_encrypted": encrypt_secret(secret),
-            "confirmed": False,
-            "recovery_code_hashes": [],
-            "confirmed_at": None,
-        },
-    )
+    if device is None:
+        device = TOTPDevice.objects.create(
+            user=user,
+            secret_encrypted="",
+            pending_secret_encrypted=encrypt_secret(secret),
+        )
+    else:
+        device.pending_secret_encrypted = encrypt_secret(secret)
+        device.save(update_fields=["pending_secret_encrypted", "updated_at"])
     uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=settings.TOTP_ISSUER)
     audit.record(
-        "auth.2fa_setup_started", actor=user, entity_type="user", entity_id=user.pk, request=request
+        "auth.2fa_setup_started",
+        actor=user,
+        entity_type="user",
+        entity_id=user.pk,
+        # Иваз кардани дастгоҳи ТАСДИҚШУДА пастшавии эҳтимолии амният аст —
+        # он бо ҳамон вазни ``auth.2fa_disabled`` сабт мешавад, на ҳамчун
+        # амали муқаррарии «корбар 2FA-ро насб карда истодааст».
+        severity="warning" if replacing else "info",
+        request=request,
     )
     return secret, uri
 
 
 def confirm_totp(user, code: str, *, request=None) -> list[str]:
+    """Рамзро месанҷад ва ТАНҲО пас аз он сирри pending-ро фаъол мекунад."""
     device = getattr(user, "totp_device", None)
     if device is None:
         raise err.AppError("Аввал 2FA-ро оғоз кунед.", code="mfa_required", http_status=400)
-    secret = decrypt_secret(device.secret_encrypted)
+    # Фолбэк ба сирри фаъол қасдан аст: сатрҳое, ки пеш аз ин ислоҳ ё аз
+    # ҷараёни seed сохта шудаанд, ``pending``-и худро надоранд ва бояд ҳамоно
+    # тасдиқ шаванд.
+    pending = device.pending_secret_encrypted or ""
+    source = pending or device.secret_encrypted
+    if not source:
+        raise err.AppError("Аввал 2FA-ро оғоз кунед.", code="mfa_required", http_status=400)
+    secret = decrypt_secret(source)
     if not pyotp.TOTP(secret).verify(code, valid_window=1):
         raise err.AppError("Рамз нодуруст.", code="otp_invalid", http_status=401)
     recovery = [generate_numeric_code(10) for _ in range(8)]
+    was_confirmed = device.confirmed
+    device.secret_encrypted = source
+    device.pending_secret_encrypted = ""
     device.confirmed = True
     device.confirmed_at = timezone.now()
     device.recovery_code_hashes = [hash_token(c) for c in recovery]
-    device.save(update_fields=["confirmed", "confirmed_at", "recovery_code_hashes", "updated_at"])
+    device.save(
+        update_fields=[
+            "secret_encrypted",
+            "pending_secret_encrypted",
+            "confirmed",
+            "confirmed_at",
+            "recovery_code_hashes",
+            "updated_at",
+        ]
+    )
     audit.record(
         "auth.2fa_enabled",
         actor=user,
         entity_type="user",
         entity_id=user.pk,
-        severity="notice",
+        # Иваз кардани дастгоҳи аллакай фаъол — ҳодисаи баландтари амниятӣ.
+        severity="warning" if was_confirmed and pending else "notice",
         request=request,
     )
     return recovery
