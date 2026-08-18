@@ -223,7 +223,7 @@ def test_export_filters_by_kind_module_and_owner(make_company, make_user, auth_c
     assert len(data_rows(by_kind)) == 2
     assert [row["title"] for row in data_rows(by_module)] == ["Модули дигар"]
     assert [row["url"] for row in data_rows(by_owner)] == [
-        f"/inventory/units/{owner_id}?doc={wanted.object_id}"
+        f"/units/{owner_id}/documents?doc={wanted.object_id}"
     ]
 
 

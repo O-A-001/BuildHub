@@ -246,6 +246,140 @@ def test_every_kind_url_template_renders():
 
 
 # =============================================================================
+# 2.5. ``url_template`` бояд ба роҳи ВОҚЕИИ Next.js расад
+# =============================================================================
+# *** ЧАРО ИН ТЕСТ ҲАСТ ***
+#
+# ``test_every_kind_url_template_renders`` танҳо месанҷад, ки шаблон ба САТР
+# табдил меёбад, ва ``test_registry_metadata_is_consistent`` танҳо месанҷад, ки
+# он бо «/» сар мешавад. Ҳарду тест «сабз» буданд, дар ҳоле ки 16 навъ аз 27 ба
+# роҳе мебурданд, ки дар `app/(protected)/` УМУМАН ВУҶУД НАДОШТ — корбар дар
+# маркази ҳуҷҷат танҳо саҳифаи 404-и Next.js-ро мегирифт.
+#
+# Ин тест реестрро бо сохтори ФАЙЛИИ router-и Next.js муқоиса мекунад: барои ҳар
+# ``url_template`` бояд ФАЙЛИ ``page.tsx``-и мувофиқ бошад.
+#
+# *** ЧАРО СЕГМЕНТИ СТАТИКӢ БА СЕГМЕНТИ ДИНАМИКӢ МУВОФИҚ НАМЕШАВАД ***
+#
+# Next.js роҳи `/customers/requests`-ро ба route-и `/customers/[customerId]`
+# мувофиқ мекунад ва 200 бармегардонад — яъне саҳифаи муштарии ДУРӮҒИН кушода
+# мешавад, бе ҳеҷ хато. Танҳо `curl` бо коди 200 ин хатогиро ҳеҷ гоҳ намебинад.
+# Бинобар ин қоидаи мувофиқат САХТ аст: матн танҳо ба матн, `{...}` танҳо ба
+# `[...]`. Маҳз ҳамин қоида ҳамон «200-и нодуруст»-ро сурх мекунад.
+_NEXT_APP_DIR = "frontend/apps/dashboard/app/(protected)"
+
+
+def _next_app_dir():
+    """Каталоги route-и dashboard-ро меёбад — на аз ``cwd``, на аз роҳи собит.
+
+    Тест аз ``backend/``, аз реши repo ва дар контейнери ``buildhub-backend:test``
+    (``BASE_DIR=/app``) давонда мешавад. Ҷустуҷӯ аз ҲАМИН ФАЙЛ ва аз ``BASE_DIR``
+    боло меравад — ҳамон намунаи ``tests/test_deployment.py::_repo_file``.
+
+    ``docker-compose.test.yml`` ин каталогро танҳо-барои-хониш васл мекунад, то
+    санҷиш дар CI ВОҚЕАН иҷро шавад, на хомӯшона skip гардад.
+    """
+    from pathlib import Path
+
+    from django.conf import settings
+
+    starts = [Path(__file__).resolve(), Path(settings.BASE_DIR).resolve()]
+    for start in starts:
+        for parent in start.parents:
+            candidate = parent / _NEXT_APP_DIR
+            if candidate.is_dir():
+                return candidate
+    pytest.skip(
+        f"«{_NEXT_APP_DIR}» дастрас нест — ин санҷиш аз host ё аз stack-и "
+        "docker-compose.test.yml (ки ин каталогро васл мекунад) иҷро шавад"
+    )
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _next_route_segments():
+    """Ҳар ``page.tsx``-и ``app/(protected)`` → tuple-и сегментҳои роҳ.
+
+    Гурӯҳҳои route (``(protected)``, ``(field)``) сегменти URL НЕСТАНД ва
+    партофта мешаванд — маҳз ҳамон коре, ки худи Next.js мекунад.
+    """
+    app_dir = _next_app_dir()
+    routes = set()
+    for page in app_dir.rglob("page.tsx"):
+        relative = page.relative_to(app_dir).parent
+        segments = tuple(
+            part for part in relative.parts if not (part.startswith("(") and part.endswith(")"))
+        )
+        routes.add(segments)
+    assert routes, f"дар {app_dir} ягон page.tsx нест — тест маънои худро гум кард"
+    return routes
+
+
+def _template_segments(url_template: str) -> tuple[str, ...]:
+    """Роҳи шаблон бе query-string → сегментҳо (``?doc={id}`` сарф намешавад)."""
+    path = url_template.split("?", 1)[0].split("#", 1)[0]
+    return tuple(part for part in path.split("/") if part)
+
+
+def _route_matches(template: tuple[str, ...], route: tuple[str, ...]) -> bool:
+    if len(template) != len(route):
+        return False
+    for want, have in zip(template, route):
+        is_placeholder = want.startswith("{") and want.endswith("}")
+        is_dynamic = have.startswith("[") and have.endswith("]")
+        if is_placeholder != is_dynamic:
+            # `{owner_id}` бояд ба `[unitId]` афтад ва матни собит — ба матни
+            # собит. Ҳар омехта ё 404 аст, ё саҳифаи НОДУРУСТи хомӯш.
+            return False
+        if not is_placeholder and want != have:
+            return False
+    return True
+
+
+def test_every_kind_url_template_points_at_a_real_next_route():
+    """Ҳар ``url_template`` бояд ``page.tsx``-и ВОҚЕӢ дошта бошад."""
+    routes = _next_route_segments()
+    broken = []
+    for code, kind in DOCUMENT_KINDS.items():
+        segments = _template_segments(kind.url_template)
+        if not any(_route_matches(segments, route) for route in routes):
+            broken.append(f"{code} → {kind.url_template}")
+    assert broken == [], (
+        "Ин навъҳо ба роҳе мебаранд, ки дар frontend/apps/dashboard/app/(protected) "
+        "ВУҶУД НАДОРАД (корбар 404 ё саҳифаи нодуруст мегирад):\n  " + "\n  ".join(broken)
+    )
+
+
+def test_url_template_placeholders_are_only_id_and_owner_id():
+    """``entry_url`` танҳо ``id``/``owner_id``/``kind``-ро медиҳад.
+
+    Ҳар калиди дигар ``KeyError`` мешавад ва ``entry_url`` сатри ХОЛӢ
+    бармегардонад — яъне истиноди «мурда» дар UI, бе ҳеҷ хатои сервер.
+    """
+    import re
+
+    allowed = {"id", "owner_id", "kind"}
+    for code, kind in DOCUMENT_KINDS.items():
+        used = set(re.findall(r"\{([a-z_]+)\}", kind.url_template))
+        assert (
+            used <= allowed
+        ), f"«{code}» калиди ношиносро истифода мебарад: {sorted(used - allowed)}"
+
+
+def test_kinds_without_owner_field_never_use_owner_id_in_the_url():
+    """Навъи бе ``owner_field`` ҳеҷ гоҳ ``{owner_id}``-ро дар роҳ нагирад.
+
+    ``entry_url`` ``owner_id``-и холиро ба сатри холӣ табдил медиҳад, яъне
+    `/a/{owner_id}/b` ба `/a//b` мубаддал мешуд — 404-и хомӯш.
+    """
+    for code, kind in DOCUMENT_KINDS.items():
+        if kind.owner_field is None:
+            assert "{owner_id}" not in kind.url_template, (
+                f"«{code}» ``owner_field`` надорад, вале роҳи он ба ``{{owner_id}}`` "
+                f"такя мекунад: {kind.url_template}"
+            )
+
+
+# =============================================================================
 # 3. Иҷозат — сатри навъи иҷозатнадошта УМУМАН нест
 # =============================================================================
 def test_kinds_for_permissions_drops_kinds_without_view_permission():

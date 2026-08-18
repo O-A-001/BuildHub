@@ -121,6 +121,16 @@ class DocumentKind:
     confidential_values: tuple[str, ...]
     #: Роҳи frontend. Ҳамон қарордоди ``executive.services_inbox``:
     #: ЯК ҷадвал, на сатрҳои пароканда дар се сервис.
+    #:
+    #: *** ШАБЛОН БОЯД БА ROUTE-И ВОҚЕИИ NEXT.JS РАСАД ***
+    #: Ин ҷадвал ба frontend ТАВСИЯ нест — маҳз ҳамин сатр ба
+    #: ``<Link href={row.url}>`` меафтад (``serializers.entry_url`` →
+    #: ``registry-view.tsx``/``search-view.tsx``/``approvals-view.tsx``).
+    #: Frontend роҳро ХУДАШ намесозад ва ҳеҷ `rewrite`/`middleware` вуҷуд
+    #: надорад, бинобар ин шаблони «мантиқан зебо», вале бе ``page.tsx``-и
+    #: мувофиқ, ба 404-и оддии корбар табдил мешавад. Тести
+    #: ``test_every_kind_url_template_points_at_a_real_next_route`` ҳар
+    #: шаблонро бо сохтори ФАЙЛИИ ``app/(protected)/`` муқоиса мекунад.
     url_template: str
     #: Оё навъ занҷири тасдиқ дорад (мавҷи 1 — васл ба муҳаррики тасдиқ).
     has_approval: bool
@@ -282,6 +292,14 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ``QualityCertificate`` майдони ``title`` НАДОРАД. Матни намоишии он
     # ``issuer`` аст (кӣ додааст) — маҳз ҳамон чизе, ки корбар дар рӯйхат
     # меҷӯяд; рақам дар ``number`` алоҳида меравад.
+    #
+    # 【ЧАРО РОҲ БА РӮЙХАТИ САНҶИШҲО МЕБАРАД, НА БА САҲИФАИ СЕРТИФИКАТ】
+    # `/construction/certificates/{id}` ҲЕҶ ГОҲ вуҷуд надошт — 14 сатри демо
+    # ҳамагӣ ба 404 мебурданд. Дар frontend ягона коде, ки сертификатро render
+    # мекунад, `useInspectionCertificates` дар модули сифат аст ва саҳифаи
+    # ҷудогонаи сертификат нест. Сохтани он feature-и НАВ мебуд, бинобар ин роҳ
+    # ба рӯйхати ЗИНДАи ҳамон модул меравад. `{owner_id}` (лоиҳа) кор намекунад:
+    # `/construction/projects/{id}` сертификат намедиҳад.
     _kind(
         "quality_certificate",
         model_path="apps.construction.models_inspection.QualityCertificate",
@@ -293,7 +311,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         owner_field="project",
         date_field="issue_date",
         status_field="status",
-        url_template="/construction/certificates/{id}",
+        url_template="/construction/inspections?certificate={id}",
     ),
     _kind(
         "progress_evidence",
@@ -304,7 +322,10 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         title_field="caption",
         owner_field="project",
         date_field="captured_at",
-        url_template="/construction/progress?doc={id}",
+        # Пешрафт ҳамеша БА ЛОИҲА баста аст ва route-и он низ:
+        # `app/(protected)/construction/projects/[projectId]/progress`.
+        # `/construction/progress`-и кӯҳна ҳеҷ гоҳ вуҷуд надошт.
+        url_template="/construction/projects/{owner_id}/progress?doc={id}",
     ),
     # --- Инвентари объект (Phase 2/4) -----------------------------------------
     # ``BuildingDocument`` ҚАСДАН ҳамон ``project_document.*``-ро мегирад:
@@ -312,6 +333,12 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ``DOCUMENT_PERMISSIONS``-ро барои ҳар ду модел истифода мебарад. Коди
     # ``building_document.view`` дар лоиҳа умуман вуҷуд НАДОРАД ва реестр
     # набояд онро ихтироъ кунад.
+    #
+    # 【ЧАРО ПРЕФИКСИ `/inventory/` РАФТ】Дар router-и dashboard ҳеҷ
+    # `/inventory/projects`, `/inventory/buildings`, `/inventory/units` нест:
+    # `/inventory` танҳо саҳифаи ягонаи назорат аст, ва ҳуҷҷатҳо дар
+    # `app/(protected)/{projects,buildings,units}/[id]/documents` зиндагӣ
+    # мекунанд. Реестр 5 сол «мантиқи URL»-и худро дошт, на роҳи ВОҚЕИРО.
     _kind(
         "project_document",
         model_path="apps.properties.attachment_models.ProjectDocument",
@@ -322,7 +349,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         file_field="file",
         title_field="title",
         owner_field="project",
-        url_template="/inventory/projects/{owner_id}?doc={id}",
+        url_template="/projects/{owner_id}/documents?doc={id}",
     ),
     _kind(
         "building_document",
@@ -334,7 +361,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         file_field="file",
         title_field="title",
         owner_field="building",
-        url_template="/inventory/buildings/{owner_id}?doc={id}",
+        url_template="/buildings/{owner_id}/documents?doc={id}",
     ),
     _kind(
         "unit_document",
@@ -346,12 +373,24 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         file_field="file",
         title_field="title",
         owner_field="unit",
-        url_template="/inventory/units/{owner_id}?doc={id}",
+        url_template="/units/{owner_id}/documents?doc={id}",
     ),
     # Ҳуҷҷатҳои ОММАВӢ — ``is_public`` пешфарз ``False`` аст, вале он «махфият»
     # НЕСТ, балки ҳолати НАШР аст. Бинобар ин ``confidential_permission`` нест:
     # ҳуҷҷати нанашршуда ҳамоно ба ҳар кас бо ``*.public_view_config`` намоён
     # аст — ҳамон рафтори саҳифаи идораи вебсайт.
+    #
+    # 【ЧАРО ``owner_field`` АЗ ``profile`` БА ``profile.project`` ГУЗАШТ】
+    # ``ProjectPublicProfile.project`` ``OneToOneField``-и ОДДӢ аст (на
+    # ``primary_key``), яъне ``profile.pk`` ба ``project.pk`` БАРОБАР НЕСТ.
+    # Route-и ягонаи мавҷуд — `app/(protected)/projects/[projectId]/public` —
+    # маҳз ID-и ЛОИҲАРО мехоҳад. Бо ID-и профил он ҳатто 404 намедиҳад: Next.js
+    # саҳифаро мекушояд ва он лоиҳаи мавҷуднабударо талаб мекунад — хатои
+    # ХОМӮШ, ки аз 404 бадтар аст, зеро касе онро гузориш намедиҳад.
+    # Ҳамзамон ``owner_label`` акнун номи ЛОИҲА мешавад, на сатри техникии
+    # профил — ҷустуҷӯи маркази ҳуҷҷат низ фоида мебинад.
+    # ДИҚҚАТ: сатрҳои КӮҲНАи индекс ``owner_id``-и профилро нигоҳ доранд;
+    # пас аз деплой ``manage.py rebuild_document_index`` ҳатмист.
     _kind(
         "project_public_document",
         model_path="apps.projects.models.ProjectPublicDocument",
@@ -359,9 +398,9 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         view_permission="projects.public_view_config",
         file_field="file",
         title_field="title_tg",
-        owner_field="profile",
+        owner_field="profile.project",
         date_field="published_at",
-        url_template="/inventory/projects/{owner_id}/public?doc={id}",
+        url_template="/projects/{owner_id}/public?doc={id}",
     ),
     _kind(
         "building_public_document",
@@ -370,9 +409,10 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         view_permission="buildings.public_view_config",
         file_field="file",
         title_field="title_tg",
-        owner_field="profile",
+        # Ҳамон сабаби ``project_public_document``-и боло.
+        owner_field="profile.building",
         date_field="published_at",
-        url_template="/inventory/buildings/{owner_id}/public?doc={id}",
+        url_template="/buildings/{owner_id}/public?doc={id}",
     ),
     # --- Портали муштарӣ (Phase 9) --------------------------------------------
     # 【ЧАРО ``visibility`` МАХФИЯТ АСТ ВА ``internal`` МАҲЗ ҚИМАТИ МАХФӢ НЕСТ】
@@ -381,6 +421,15 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # барои корманд маҳз ҳуҷҷати ба муштарӣ додашуда «оддӣ» аст ва ҳуҷҷати
     # дохилӣ ҳассос. Бинобар ин ``internal`` ҳамчун махфӣ ишора мешавад ва
     # ``customers.view_sensitive`` талаб мекунад.
+    #
+    # 【ЧАРО ҲАМАИ ЧОР НАВЪИ ПОРТАЛ БА ЯК ROUTE БО ``?tab=`` МЕРАВАНД】
+    # Дар router-и dashboard ягона мизи кории муштарӣ
+    # `app/(protected)/customers/[customerId]` аст ва ҳамаи бахшҳо — шартнома,
+    # ҳуҷҷат, пардохт, дархост, супоридан — ТАБИ ҲАМОН САҲИФА мебошанд
+    # (``customer-detail-view.tsx``: `useQueryState({tab})`, ``TAB_IDS``).
+    # `/customers/{id}/documents`, `/customers/handovers/{id}`,
+    # `/customers/warranty/{id}` ҳеҷ гоҳ вуҷуд надоштанд. Аз ин рӯ роҳ ҳамеша
+    # ба ҳамон route меравад ва таби ДУРУСТро дар query мегузорад.
     _kind(
         "customer_contract_document",
         model_path="apps.portal.models_contract.CustomerContractDocument",
@@ -393,9 +442,16 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         title_field="title",
         owner_field="customer",
         date_field="issued_at",
-        url_template="/customers/{owner_id}/documents?doc={id}",
+        url_template="/customers/{owner_id}?tab=documents&doc={id}",
         has_approval=True,
     ),
+    # 【ЧАРО ``owner_field`` АЗ ``handover`` БА ``handover.customer`` ГУЗАШТ】
+    # Барои `PropertyHandover` ҲЕҶ саҳифаи ҷудогона нест ва сохтани он feature-и
+    # НАВ мебуд. Таби `handover`-и мизи кории муштарӣ бошад ҳаст ва он маҳз бо
+    # `customer` филтр мешавад (`staff.handovers.list({customer})`). Бинобар ин
+    # соҳиби МАЪНОДОР дар ин ҷо муштарӣ аст, на сатри супоридан — ҳам барои URL,
+    # ҳам барои ``owner_label``, ки акнун ба ҷои рақами дохилии санад номи
+    # муштариро нишон медиҳад.
     _kind(
         "handover_document",
         model_path="apps.portal.models_handover.HandoverDocument",
@@ -406,8 +462,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         confidential_values=("internal",),
         file_field="file",
         title_field="title",
-        owner_field="handover",
-        url_template="/customers/handovers/{owner_id}?doc={id}",
+        owner_field="handover.customer",
+        url_template="/customers/{owner_id}?tab=handover&doc={id}",
     ),
     # ``PaymentProof`` матни ном надорад — намоиши он ``review_note`` аст
     # (эзоҳи баррасии корманд). Маблағ ва санаи даъвошуда ба индекс НАМЕРАВАНД:
@@ -423,8 +479,18 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         owner_field="customer",
         date_field="paid_at_claimed",
         status_field="status",
-        url_template="/customers/{owner_id}/payments?proof={id}",
+        url_template="/customers/{owner_id}?tab=payments&proof={id}",
     ),
+    # 【ЧАРО ИН НАВЪ ХАТАРНОКТАРИН БУД】
+    # `/customers/requests` 404 НАМЕДОД — Next.js онро ба route-и
+    # `customers/[customerId]` мувофиқ мекард ва «requests»-ро ҳамчун ID-и
+    # муштарӣ мехонд. Яъне ҳар санҷиши коди ҳолат 200 мегирифт, дар ҳоле ки
+    # корбар мизи кории муштарии ДУРӮҒИНро мекушод. Маҳз барои ҳамин тести
+    # муҳофизатӣ сегменти СТАТИКИРО ба сегменти ДИНАМИКӢ мувофиқ намекунад.
+    #
+    # ``owner_field`` аз ``message`` ба ``message.request.customer`` гузашт:
+    # ``CustomerRequestMessage`` саҳифа надорад, вале таби `requests`-и мизи
+    # кории муштарӣ ҳаст ва он бо `customer` филтр мешавад.
     _kind(
         "customer_request_attachment",
         model_path="apps.portal.models_request.CustomerRequestAttachment",
@@ -432,9 +498,15 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         view_permission="customers.manage_requests",
         file_field="file",
         title_field="caption",
-        owner_field="message",
-        url_template="/customers/requests?attachment={id}",
+        owner_field="message.request.customer",
+        url_template="/customers/{owner_id}?tab=requests&attachment={id}",
     ),
+    # 【ЧАРО КАФОЛАТ БА ТАБИ `requests` МЕРАВАД】
+    # Экрани ҷудогонаи кафолат дар лоиҳа умуман нест ва сохтани он feature-и НАВ
+    # мебуд. Худи ``customer-detail-view.tsx`` ин қарзро ошкоро сабт мекунад:
+    # «дархостҳои кафолатӣ дар `customerPortal.requests` низ дида мешаванд».
+    # Ҳамон ҷо мебарем. ``owner_field`` низ ба муштарӣ мегузарад, зеро
+    # `WarrantyRequest` саҳифаи худро надорад.
     _kind(
         "warranty_request_evidence",
         model_path="apps.portal.models_warranty.WarrantyRequestEvidence",
@@ -442,8 +514,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         view_permission="customers.manage_warranty",
         file_field="file",
         title_field="caption",
-        owner_field="request",
-        url_template="/customers/warranty/{owner_id}?doc={id}",
+        owner_field="request.customer",
+        url_template="/customers/{owner_id}?tab=requests&doc={id}",
     ),
     # --- Таъминот (Phase 6) ---------------------------------------------------
     _kind(
@@ -460,6 +532,12 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ``SupplierContract`` майдони ``title`` надорад — рақами шартнома ҳам номи
     # намоишии он аст ва ҳам рақами он. Такрор ҚАСДАН аст: ихтироъ кардани
     # «ном»-и сунъӣ дар индекс ҷустуҷӯро бадтар мекард.
+    #
+    # Роҳ ``{owner_id}``-ро (таъминкунанда) НАМЕГИРАД: шартнома route-и ХУДРО
+    # дорад — `app/(protected)/procurement/supplier-contracts/[contractId]` —
+    # ва ``{id}`` маҳз ҳамон ID-и шартнома аст, зеро модели ҳамин навъ худи
+    # ``SupplierContract`` мебошад. Роҳи кӯҳнаи дуқабата
+    # `/procurement/suppliers/{owner_id}/contracts/{id}` ҳеҷ гоҳ вуҷуд надошт.
     _kind(
         "supplier_contract",
         model_path="apps.procurement.models_suppliers.SupplierContract",
@@ -471,7 +549,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         owner_field="supplier",
         date_field="start_date",
         status_field="status",
-        url_template="/procurement/suppliers/{owner_id}/contracts/{id}",
+        url_template="/procurement/supplier-contracts/{id}",
     ),
     # --- Молия (Phase 7) ------------------------------------------------------
     _kind(
@@ -540,7 +618,10 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         file_field="file",
         title_field="caption",
         owner_field="downtime",
-        url_template="/equipment/downtimes/{owner_id}?doc={id}",
+        # Барои як сатри шикаст саҳифаи ҷудогона нест — рӯйхати ЗИНДАи
+        # `app/(protected)/equipment/downtime` ҳаст. Ҷамъ («downtimes») ва
+        # `{owner_id}` ҳарду хато буданд.
+        url_template="/equipment/downtime?doc={id}",
     ),
     _kind(
         "goods_receipt_attachment",
@@ -561,6 +642,15 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # иҷозат ин сатрҳоро умуман намебинад ва рақами ҳуҷҷат ба ҳеҷ ҷавоб
     # намеафтад. Ин қоидаи ``apps/workforce/events.py``-ро такрор мекунад, ки
     # ``certificate_number``-ро ба payload роҳ намедиҳад.
+    #
+    # 【РОҲ: ПАРВАНДАИ КОРМАНД, НА РӮЙХАТИ УМУМӢ】
+    # `/workforce/workers/{id}/documents` ва `.../certifications` route НЕСТАНД.
+    # Route-и ВОҚЕӢ `app/(protected)/workforce/workers/[workerId]` аст ва ҳарду
+    # бахш таби ҳамон саҳифа мебошанд (``worker-detail-view.tsx``: ``TAB_IDS``
+    # → `certifications`, `documents`). Рӯйхатҳои ҳамвори
+    # `/workforce/documents` ва `/workforce/certifications` низ мавҷуданд, вале
+    # онҳо КОРМАНДи мушаххасро намекушоянд — истиноди ҳуҷҷат бояд маҳз ба
+    # парвандаи соҳиби он барад.
     _kind(
         "worker_document",
         model_path="apps.workforce.models_safety.WorkerDocument",
@@ -573,7 +663,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         owner_field="worker",
         date_field="issued_date",
         status_field="status",
-        url_template="/workforce/workers/{owner_id}/documents?doc={id}",
+        url_template="/workforce/workers/{owner_id}?tab=documents&doc={id}",
     ),
     _kind(
         "worker_certification",
@@ -586,13 +676,24 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         number_field="certificate_number",
         owner_field="worker",
         date_field="issued_date",
-        url_template="/workforce/workers/{owner_id}/certifications?doc={id}",
+        url_template="/workforce/workers/{owner_id}?tab=certifications&doc={id}",
     ),
     # --- CRM (Phase 3) --------------------------------------------------------
     # ``owner_field`` НЕСТ ва ин хато нест: ``CRMAttachment`` шаш пайванди
     # имконпазир дорад (contact/lead/opportunity/activity/showing/reservation)
     # ва DB CHECK маҳз ЯКеро талаб мекунад. Интихоби «яке аз шаш» дар қабати
-    # индекс мантиқи домен мешуд; ба ҷои он URL ба худи замима меравад.
+    # индекс мантиқи домен мешуд.
+    #
+    # 【ЧАРО РОҲ БА РӮЙХАТИ КОНТАКТҲО МЕРАВАД】
+    # `/crm/attachments/{id}` саҳифа НЕСТ ва ҳеҷ гоҳ набуд — ин 60 сатри
+    # маълумоти демо, яъне БУЗУРГТАРИН манбаи 404-и маркази ҳуҷҷат буд. Ягона
+    # ҷое, ки замимаи CRM ВОҚЕАН render мешавад,
+    # `app/(protected)/crm/contacts/[contactId]/files` аст (``CrmAttachmentPanel``),
+    # вале бе ``owner_field`` реестр ҳеҷ ID-и волидайн надорад, ки ба он гузорад
+    # — ва ихтироъ кардани он маънои такрори мантиқи DB CHECK-и «яке аз шаш»-ро
+    # дар қабати индекс медошт. Бинобар ин роҳ ба нуқтаи вуруди ЗИНДАи ҳамон
+    # модул меравад: рӯйхати контактҳо. Ин на «идеалӣ», балки ҳадди ақали
+    # ростқавлона аст — саҳифаи корӣ ба ҷои 404.
     _kind(
         "crm_attachment",
         model_path="apps.crm.attachment_models.CRMAttachment",
@@ -602,7 +703,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
         confidential_field="is_confidential",
         file_field="file",
         title_field="title",
-        url_template="/crm/attachments/{id}",
+        url_template="/crm/contacts?attachment={id}",
     ),
 )
 
