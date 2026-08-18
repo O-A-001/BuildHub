@@ -872,6 +872,54 @@ describe("ApiClient resilience (audit fixes)", () => {
     expect(refreshCalls).toBe(1);
   });
 
+  it("single-flights a page-load refreshSession together with a 401 retry", async () => {
+    // *** КАМБУДИЕ, КИ ИН ТЕСТ ОНРО МЕБАНДАД (QA-и зинда, Phase 18) ***
+    //
+    // Посбони single-flight ТАНҲО дар роҳи 401 буд; `refreshSession()` —
+    // ҳамон чизе, ки shell ҳангоми боркунии саҳифа даъват мекунад — дархости
+    // ХОМИ худро мефиристод. Дар боркунии аввал ҳарду якбора кор мекунанд ва
+    // ду POST бо ҲАМОН cookie мераванд. Сервер дуюмиро дуруст ҳамчун
+    // `token_refresh_reuse` мешиносад ва тамоми оилаи токенро бекор мекунад —
+    // корбар ТАСОДУФӢ аз система мебарояд (~5–7% боркуниҳо дар Field PWA).
+    let refreshCalls = 0;
+    let unauthorized = true;
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes("/auth/refresh/")) {
+        refreshCalls += 1;
+        // Дархостро дар парвоз нигоҳ медорем, то ҳарду даъваткунанда воқеан
+        // ҲАМЗАМОН бошанд — вагарна тест мусобиқаро умуман намесозад.
+        await refreshGate;
+        unauthorized = false;
+        return new Response(JSON.stringify({ access: "new", csrf_token: "c1" }), { status: 200 });
+      }
+      if (unauthorized) return new Response(JSON.stringify({}), { status: 401 });
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    let tokens = { access: "old", refresh: "r1" };
+    const client = new ApiClient({
+      getTokens: () => tokens,
+      setTokens: (t) => {
+        tokens = t as typeof tokens;
+      },
+    });
+
+    const shell = client.refreshSession();
+    const data = client.projects();
+    await Promise.resolve();
+    releaseRefresh();
+    const [session] = await Promise.all([shell, data]);
+
+    expect(refreshCalls).toBe(1);
+    expect(session.access).toBe("new");
+    expect(session.csrf_token).toBe("c1");
+  });
+
   it("wraps a non-JSON error body in ApiClientError instead of SyntaxError", async () => {
     global.fetch = vi.fn(
       async () => new Response("<html>502 Bad Gateway</html>", { status: 502 }),

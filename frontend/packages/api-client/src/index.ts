@@ -584,11 +584,27 @@ export class ApiClient {
   }
 
   /**
-   * In-flight refresh, shared by every concurrent 401. The backend rotates and
-   * blacklists refresh tokens, so parallel refreshes would invalidate each
+   * In-flight refresh, shared by every concurrent caller. The backend rotates
+   * and blacklists refresh tokens, so parallel refreshes would invalidate each
    * other and log the user out spuriously.
+   *
+   * *** ЧАРО `refreshSession` НИЗ АЗ ҲАМИН ҶО МЕГУЗАРАД (QA-и зинда, Phase 18) ***
+   *
+   * Посбон пештар ТАНҲО дар `tryRefresh` буд, ва `refreshSession` дархости
+   * хоми худро мефиристод. Дар боркунии АВВАЛИ саҳифа ҳарду роҳ якбора кор
+   * мекунанд: shell сессияро аз cookie барқарор мекунад, ва ҳамзамон аввалин
+   * дархости маълумот 401 гирифта, худаш refresh-ро оғоз мекунад. Ду POST-и
+   * мувозӣ бо ҲАМОН cookie-и refresh мераванд; сервер дуюмиро дуруст ҳамчун
+   * `token_refresh_reuse` мешиносад ва ТАМОМИ оилаи токенро бекор мекунад.
+   *
+   * Барои корбар ин баромади ТАСОДУФӢ буд — QA-и зинда онро дар ~5–7% аз
+   * боркуниҳои Field PWA чен кард, ҳар бор дар саҳифаи дигар. Маҳз тасодуфӣ
+   * буданаш сабаби ноаён монданаш буд.
+   *
+   * Ҳоло ҳар ду роҳ ҳамон як ваъдаро мубодила мекунанд, пас дар як лаҳза
+   * ҳамеша ЯК дархости refresh дар парвоз аст.
    */
-  private refreshInFlight: Promise<boolean> | null = null;
+  private refreshInFlight: Promise<{ access: string; csrf_token?: string }> | null = null;
 
   private async raw(path: string, init: RequestInit, retry = true): Promise<Response> {
     const { access } = this.opts.getTokens();
@@ -613,51 +629,49 @@ export class ApiClient {
     return res;
   }
 
-  private tryRefresh(): Promise<boolean> {
-    // Single-flight: concurrent callers await the same refresh.
+  /** Ягона ҷои дархости refresh — ҳарду роҳи оммавӣ аз ҳамин мегузаранд. */
+  private sharedRefresh(): Promise<{ access: string; csrf_token?: string }> {
     if (this.refreshInFlight) return this.refreshInFlight;
-    this.refreshInFlight = this.doRefresh().finally(() => {
-      this.refreshInFlight = null;
-    });
-    return this.refreshInFlight;
-  }
-
-  private async doRefresh(): Promise<boolean> {
-    // Токени refresh дар cookie-и HttpOnly аст — онро браузер мефиристад,
-    // бинобар ин дар бадан ҳеҷ чиз лозим нест.
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const csrf = this.opts.csrfToken?.();
     if (csrf) headers["X-CSRF-Token"] = csrf;
-
-    const res = await fetch(`${BASE}${this.opts.refreshPath ?? DEFAULT_REFRESH_PATH}`, {
+    // Токени refresh дар cookie-и HttpOnly аст — онро браузер мефиристад,
+    // бинобар ин дар бадан ҳеҷ чиз лозим нест.
+    this.refreshInFlight = fetch(`${BASE}${this.opts.refreshPath ?? DEFAULT_REFRESH_PATH}`, {
       method: "POST",
       headers,
       credentials: "include",
       body: JSON.stringify({}),
-    });
-    if (!res.ok) {
-      this.opts.setTokens({ access: null, refresh: null });
-      return false;
-    }
-    const data = (await res.json()) as { access: string };
-    this.opts.setTokens({ access: data.access, refresh: null });
-    return true;
+    })
+      .then((res) => this.parse<{ access: string; csrf_token?: string }>(res))
+      .finally(() => {
+        this.refreshInFlight = null;
+      });
+    return this.refreshInFlight;
+  }
+
+  private tryRefresh(): Promise<boolean> {
+    return this.sharedRefresh().then(
+      (data) => {
+        this.opts.setTokens({ access: data.access, refresh: null });
+        return true;
+      },
+      () => {
+        this.opts.setTokens({ access: null, refresh: null });
+        return false;
+      }
+    );
   }
 
   /**
    * Сессияро аз cookie-и refresh барқарор мекунад (ҳангоми боркунии саҳифа).
    * Токени нави дастрасӣ ва қимати CSRF-ро бармегардонад.
+   *
+   * Хато ҳамчун истисно мебарояд (ҳамон рафтори пештара) — даъваткунанда
+   * фарқи «сессия нест» ва «шабака афтод»-ро худаш ҳал мекунад.
    */
   refreshSession(): Promise<{ access: string; csrf_token?: string }> {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    const csrf = this.opts.csrfToken?.();
-    if (csrf) headers["X-CSRF-Token"] = csrf;
-    return fetch(`${BASE}${this.opts.refreshPath ?? DEFAULT_REFRESH_PATH}`, {
-      method: "POST",
-      headers,
-      credentials: "include",
-      body: JSON.stringify({}),
-    }).then((res) => this.parse<{ access: string; csrf_token?: string }>(res));
+    return this.sharedRefresh();
   }
 
   private async parse<T>(res: Response): Promise<T> {
