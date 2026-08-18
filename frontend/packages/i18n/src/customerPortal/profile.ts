@@ -27,6 +27,8 @@ export const profile: CustomerPortalNamespace = {
     "customerPortal.profile.notifications.inApp": "Дар худи кабинет",
     "customerPortal.profile.notifications.email": "Ба почтаи электронӣ",
     "customerPortal.profile.notifications.sms": "Бо SMS",
+    "customerPortal.profile.notifications.inAppOffHint":
+      "«Дар худи кабинет» хомӯш аст: ин хабарҳо дар ин саҳифа пайдо намешаванд ва танҳо ба каналҳои интихобкардаи шумо мераванд.",
     "customerPortal.profile.save": "Нигоҳ доштан",
     "customerPortal.profile.saving": "Нигоҳ дошта истодааст…",
     "customerPortal.profile.saved": "Танзимот нигоҳ дошта шуд.",
@@ -49,6 +51,8 @@ export const profile: CustomerPortalNamespace = {
     "customerPortal.profile.notifications.inApp": "В самом кабинете",
     "customerPortal.profile.notifications.email": "На электронную почту",
     "customerPortal.profile.notifications.sms": "По SMS",
+    "customerPortal.profile.notifications.inAppOffHint":
+      "«В самом кабинете» выключено: эти сообщения не появятся на этой странице и придут только по выбранным каналам.",
     "customerPortal.profile.save": "Сохранить",
     "customerPortal.profile.saving": "Сохраняем…",
     "customerPortal.profile.saved": "Настройки сохранены.",
@@ -71,6 +75,8 @@ export const profile: CustomerPortalNamespace = {
     "customerPortal.profile.notifications.inApp": "In the portal",
     "customerPortal.profile.notifications.email": "By email",
     "customerPortal.profile.notifications.sms": "By SMS",
+    "customerPortal.profile.notifications.inAppOffHint":
+      "“In the portal” is off: these messages will not appear on this page and will only be sent to the channels you picked.",
     "customerPortal.profile.save": "Save",
     "customerPortal.profile.saving": "Saving…",
     "customerPortal.profile.saved": "Settings saved.",

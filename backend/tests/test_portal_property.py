@@ -10,15 +10,19 @@
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.common import exceptions as err
 from apps.crm.models import CRMContact
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
-from apps.portal import services_customer, services_property
+from apps.portal import services_contract, services_customer, services_property
+from apps.portal.models_contract import CustomerContractStatus, CustomerContractType
 from apps.portal.models_property import CustomerProperty, PropertyLinkStatus, PropertyRole
 from apps.projects.models import Project
 from apps.properties.models import Building, Floor, Unit
@@ -122,6 +126,38 @@ def _link(company, customer, unit, actor, **extra):
     return services_property.link_property(
         company=company, customer=customer, unit=unit, actor=actor, **extra
     )
+
+
+def _contract(company, customer, link, actor, **extra):
+    """Шартномаи ``draft`` — ҳанӯз БАРОИ МУШТАРӢ вуҷуд надорад."""
+    return services_contract.create_contract(
+        company=company,
+        customer=customer,
+        property=link,
+        contract_value=extra.pop("contract_value", Decimal("500000.00")),
+        internal_note=extra.pop("internal_note", "маржаи дохилӣ 12%"),
+        actor=actor,
+        **extra,
+    )
+
+
+def _send_to_customer(contract, actor):
+    """``draft -> prepared -> sent_to_customer`` — ҳолати аввалини НАМОЁН."""
+    for status in (
+        CustomerContractStatus.PREPARED,
+        CustomerContractStatus.SENT_TO_CUSTOMER,
+    ):
+        contract = services_contract.transition_contract(
+            contract=contract,
+            to_status=status,
+            expected_version=contract.row_version,
+            actor=actor,
+        )
+    return contract
+
+
+def _visible_contract(company, customer, link, actor, **extra):
+    return _send_to_customer(_contract(company, customer, link, actor, **extra), actor)
 
 
 # =============================================================================
@@ -392,7 +428,9 @@ def test_portal_property_payload_is_an_allowlist(api, make_company):
     assert detail["building"]["name"] == "Бинои A"
     assert detail["floor"]["number"] == 3
     assert detail["project"]["name"] == "Лоиҳа"
-    # Ҷойҳои мавҷҳои оянда ҳоло холианд, вале дар сохтор ҲАСТАНД.
+    # ``contract`` ин ҷо ``None`` аст на аз рӯи placeholder, балки аз рӯи
+    # ВОҚЕИЯТ: ба ин объект ҳеҷ шартнома баста нашудааст. Боқимонда ҷойҳои
+    # ҳифзшудаанд — endpoint-и ҷудогона доранд.
     for key in ("contract", "installment_plan", "balance", "construction_progress", "handover"):
         assert key in detail
         assert detail[key] is None
@@ -412,7 +450,307 @@ def test_portal_properties_are_read_only(api, make_company):
 
 
 # =============================================================================
-# 5. Мизи кории корманд
+# 5. Шартнома дар тафсилоти объект (Phase 16 — бартарафи placeholder)
+# =============================================================================
+#
+# ЧАРО ИН БАХШ ВУҶУД ДОРАД: то Phase 16 ``customer_property_detail``
+# ``"contract": None``-и қатъӣ мегузошт ва UI онро «ҳанӯз дастрас нест»
+# мехонд — дар ҳоле ки саҳифаи ``/customer/contracts`` ҲАМОН шартномаро
+# нишон медод. Ин ваъдаи дурӯғи БАРЪАКС буд: маълумот буд, экран онро инкор
+# мекард. Тестҳои поён маҳз ҳамон ду ҳолатро аз ҳам ҷудо мекунанд:
+# «шартнома нест» ва «шартнома ҳаст».
+def _detail(client, link):
+    resp = client.get(f"{PORTAL_PROPERTIES}{link.id}/")
+    assert resp.status_code == 200, resp.content
+    return resp.json()
+
+
+def test_property_detail_carries_the_real_contract(api, make_company):
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    link = _link(company, alice, _unit(company), owner)
+    contract = _visible_contract(company, alice, link, owner)
+
+    detail = _detail(_portal_client(company, alice), link)
+    block = detail["contract"]
+    assert block is not None
+    assert block["id"] == str(contract.id)
+    assert block["contract_number"] == contract.contract_number
+    assert block["status"] == CustomerContractStatus.SENT_TO_CUSTOMER
+    assert block["contract_type"] == CustomerContractType.SALE_CONTRACT
+    # Пул САТР аст, на ``float`` (§42) — маҳз ин сатр ``JSONField``-ро рад
+    # мекунад: он ``Decimal``-ро ба ``float`` табдил медод.
+    assert block["contract_value"] == "500000.00"
+    assert block["currency"] == "TJS"
+    assert block["version"] == 1
+    # Ҳамон майдонҳое, ки саҳифаи `/contracts` мебинад — на камтар, на зиёдтар.
+    assert set(block) == {
+        "id",
+        "contract_number",
+        "external_number",
+        "contract_type",
+        "status",
+        "currency",
+        "contract_value",
+        "signed_date",
+        "effective_date",
+        "version",
+        "unit_number",
+        "project_name",
+    }
+
+
+def test_property_contract_never_carries_an_internal_field(api, make_company):
+    """§81 ошкоро: ёддошти дохилӣ ва таърихи дохилӣ аз ин бахш НАМЕБАРОЯНД."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    link = _link(company, alice, _unit(company), owner)
+    _visible_contract(company, alice, link, owner, internal_note="маржа 18%, харидор шубҳанок")
+
+    block = _detail(_portal_client(company, alice), link)["contract"]
+    forbidden = {
+        "internal_note",
+        "supersedes",
+        "supersedes_id",
+        "approvals",
+        "versions",
+        "snapshot",
+        "created_by",
+        "updated_by",
+        "customer",
+        "customer_id",
+        "company",
+        "company_id",
+        "property",
+        "property_id",
+        "row_version",
+        "deleted_at",
+        "archived_at",
+    }
+    assert not forbidden & set(block)
+    # Матни ёддошт дар ҲЕҶ ҷои ҷавоб набошад — на дар калид, на дар қимат.
+    assert "маржа" not in json.dumps(block, ensure_ascii=False)
+
+
+def test_property_without_a_contract_keeps_contract_null(api, make_company):
+    """Объекти танҳо БАНД: ``null``, на дурӯғи «дастрас нест»."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    link = _link(company, alice, _unit(company), owner)
+    assert _detail(_portal_client(company, alice), link)["contract"] is None
+
+
+def test_property_contract_hides_a_contract_that_is_still_internal(api, make_company):
+    """``draft``/``prepared`` барои муштарӣ УМУМАН вуҷуд надоранд.
+
+    Ҳамон дарвозаи ``customer_visible_contracts``, ки ба саҳифаи
+    ``/contracts`` 404 медиҳад — ду сарҳад, як қарор.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    link = _link(company, alice, _unit(company), owner)
+    draft = _contract(company, alice, link, owner)
+
+    client = _portal_client(company, alice)
+    assert _detail(client, link)["contract"] is None
+    assert client.get(f"/api/v1/portal/contracts/{draft.id}/").status_code == 404
+
+    # Пас аз фиристодан ҳамон сатр дар ҳарду ҷо пайдо мешавад.
+    sent = _send_to_customer(draft, owner)
+    assert _detail(client, link)["contract"]["id"] == str(sent.id)
+    assert client.get(f"/api/v1/portal/contracts/{sent.id}/").status_code == 200
+
+
+def test_property_contract_shows_the_newest_visible_version(api, make_company):
+    """Версияи нав сатри кӯҳнаро мепӯшонад — тартиб ТАСОДУФӢ нест."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    link = _link(company, alice, _unit(company), owner)
+    first = _visible_contract(company, alice, link, owner)
+    fresh = services_contract.create_version(
+        contract=first,
+        reason="маблағ бо созишномаи тарафайн тағйир ёфт",
+        changes={"contract_value": Decimal("540000.00")},
+        expected_version=first.row_version,
+        actor=owner,
+    )
+    fresh = _send_to_customer(fresh, owner)
+
+    block = _detail(_portal_client(company, alice), link)["contract"]
+    # Сатри кӯҳна ``superseded`` шуд — он на дар ин бахш, на дар `/contracts`.
+    assert block["id"] == str(fresh.id)
+    assert block["version"] == 2
+    assert block["contract_value"] == "540000.00"
+
+
+def test_property_contract_agrees_with_the_contracts_list(api, make_company):
+    """ДУ НАВЪи ҳуҷҷат дар ЯК объект: ҳарду экран ҳамон сатрро якум мегузоранд.
+
+    【ЧАРО МАҲЗ ИН ҲОЛАТ】то ин ҷо танҳо ЯК занҷир санҷида мешуд
+    (``test_property_contract_shows_the_newest_visible_version``) ва он бо
+    ҳар тартибе сабз мемонд. Ҳолати воқеии дуто-навъа дигар аст: созишномаи
+    банд кардан як бор версиягузорӣ мешавад (``version=2``), баъд шартномаи
+    хариду фурӯш сохта мешавад (``version=1``). Тартиби кӯҳнаи ``-version``
+    занҷири ДАРОЗТАРро якум мегузошт, яъне ин бахш ПЕШПАРДОХТро ҳамчун
+    «маблағи шартнома» менавишт, дар ҳоле ки ``GET /portal/contracts/``
+    шартномаи ФУРӮШро якум мегузошт — як кабинет, ду рақами гуногун.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    link = _link(company, alice, _unit(company), owner)
+
+    # (а) созишномаи банд кардан — занҷири ДАРОЗ (v1 -> v2), вале КӮҲНАТАР.
+    reservation = _visible_contract(
+        company,
+        alice,
+        link,
+        owner,
+        contract_type=CustomerContractType.RESERVATION_AGREEMENT,
+        contract_value=Decimal("60000.00"),
+    )
+    reservation = _send_to_customer(
+        services_contract.create_version(
+            contract=reservation,
+            reason="мӯҳлати банд кардан дароз карда шуд",
+            expected_version=reservation.row_version,
+            actor=owner,
+        ),
+        owner,
+    )
+    assert reservation.version == 2
+
+    # (б) шартномаи хариду фурӯш — занҷири КӮТОҲ, вале НАВТАРИН ҳуҷҷат.
+    sale = _visible_contract(
+        company,
+        alice,
+        link,
+        owner,
+        contract_type=CustomerContractType.SALE_CONTRACT,
+        contract_value=Decimal("500000.00"),
+    )
+    assert sale.version == 1
+
+    client = _portal_client(company, alice)
+    listing = client.get("/api/v1/portal/contracts/")
+    assert listing.status_code == 200, listing.content
+    first_row = listing.json()["results"][0]
+    block = _detail(client, link)["contract"]
+
+    # Ҳамон ҳуҷҷат, ҳамон маблағ — на «шартнома» дар як экран ва
+    # «пешпардохт» дар дигараш.
+    assert block["id"] == first_row["id"] == str(sale.id)
+    assert block["contract_value"] == first_row["contract_value"] == "500000.00"
+    assert block["contract_type"] == CustomerContractType.SALE_CONTRACT
+    # Ҳарду ҳуҷҷат ҳанӯз намоёнанд — интихоб аз тартиб омад, на аз филтр.
+    assert {row["id"] for row in listing.json()["results"]} == {
+        str(sale.id),
+        str(reservation.id),
+    }
+
+
+def test_property_contract_order_shares_the_axis_of_the_contracts_list():
+    """Ду сарҳад — ЯК меҳвар. Агар viewset тартибро иваз кунад, ин ҷо сурх шавад.
+
+    Ин тести «ҳамоҳангии дастӣ» аст: ду ҷои гуногун ҳамон саволро («кадом
+    шартномаи ин муштарӣ асосӣ аст») ҷавоб медиҳанд ва ягона роҳи фаромӯш
+    накардани ҳамоҳангӣ ҳамин сатр аст.
+    """
+    from apps.portal.views_portal_billing import PortalContractViewSet
+
+    assert services_property.CONTRACT_ORDER[0] == PortalContractViewSet.ordering[0]
+
+
+def test_property_contract_of_another_customer_never_leaks(api, make_company):
+    """Изолятсия: ҳамсоя объекти худро дорад — ва он 404 аст, на 403."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    bob = _activate(
+        api, company, _customer(company, owner, email="b@example.com", phone="992446006162"), owner
+    )
+    link_a = _link(company, alice, _unit(company, number="10"), owner)
+    link_b = _link(company, bob, _unit(company, number="20"), owner)
+    _visible_contract(company, bob, link_b, owner)
+
+    client = _portal_client(company, alice)
+    # Объекти ҳамсоя УМУМАН нест.
+    assert client.get(f"{PORTAL_PROPERTIES}{link_b.id}/").status_code == 404
+    # Ва дар объекти ХУДИ ӯ шартномаи ҳамсоя пайдо намешавад.
+    assert _detail(client, link_a)["contract"] is None
+
+
+def test_cross_tenant_property_contract_is_unreachable(api, make_company):
+    first, owner_a, _ = make_company("Acme", slug="acme")
+    second, owner_b, _ = make_company("Beta", slug="beta")
+
+    alice = _activate(
+        api, first, _customer(first, owner_a, email="a@example.com", phone="992446006161"), owner_a
+    )
+    foreign = _customer(second, owner_b, email="c@example.com", phone="992446006163")
+    foreign_link = _link(second, foreign, _unit(second, number="30"), owner_b)
+    _visible_contract(second, foreign, foreign_link, owner_b)
+
+    client = _portal_client(first, alice)
+    assert client.get(f"{PORTAL_PROPERTIES}{foreign_link.id}/").status_code == 404
+
+
+def test_property_contract_costs_no_query_beyond_its_own_lookup(api, make_company):
+    """Буҷети МУТЛАҚ: бахши шартнома ба саҳифа ҳеҷ дархости иловагӣ намеорад.
+
+    【ЧАРО ТЕСТИ ПЕШИНА ҲЕҶ ЧИЗРО НАМЕСАНҶИД】он меҳвари «шумораи объектҳои
+    муштарӣ»-ро мегирифт ва ду ҷавоби ЯК endpoint-и якобъектаро муқоиса
+    мекард. Вале ``retrieve`` ҳамеша МАҲЗ ЯК ``CustomerProperty`` ва МАҲЗ ЯК
+    ``CustomerContract`` мехонад — миқёс ба он умуман дахл надорад. Бинобар
+    ин шарти ``len(many) == len(one)`` ҳам БО оптимизатсия ва ҳам БЕ он рост
+    мебаромад (12 == 12) ва бардоштани сатри ``contract.property = link``
+    тестро сурх намекард.
+
+    Меҳвари ВОҚЕӢ дигар аст: объекти БЕ шартнома ↔ объекти БО шартнома.
+    ``customer_property_contract`` дар ҳарду ҳолат АЙНАН як дархост мезанад
+    (яке сатр меёбад, дигаре ``None`` бармегардонад), пас буҷети ду саҳифа
+    бояд ЯКХЕЛА бошад. Бе ҷойгузории ``contract.property = link``
+    ``build_contract_row`` се дархости иловагӣ мезанад
+    (``property`` → ``unit`` → ``project``) ва ҳамин баробарӣ мешиканад.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    alice = _activate(
+        api, company, _customer(company, owner, email="a@example.com", phone="992446006161"), owner
+    )
+    bare = _link(company, alice, _unit(company, number="1"), owner)
+    with_contract = _link(company, alice, _unit(company, number="2"), owner)
+    _visible_contract(company, alice, with_contract, owner)
+
+    client = _portal_client(company, alice)
+    # Гармкунӣ: кэши профил/иҷозат ба ҳисоби ҳеҷ яке аз ду ченак наравад.
+    _detail(client, bare)
+    _detail(client, with_contract)
+
+    with CaptureQueriesContext(connection) as without_contract_queries:
+        assert _detail(client, bare)["contract"] is None
+
+    with CaptureQueriesContext(connection) as with_contract_queries:
+        assert _detail(client, with_contract)["contract"] is not None
+
+    assert len(with_contract_queries) == len(without_contract_queries), [
+        query["sql"] for query in with_contract_queries
+    ]
+
+
+# =============================================================================
+# 6. Мизи кории корманд
 # =============================================================================
 def test_staff_can_link_and_transition_a_property(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")

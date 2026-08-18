@@ -34,6 +34,7 @@ import { NOTIFICATION_STATUSES } from "@buildhub/types";
 import { useLocale } from "../../../locale";
 import { REALTIME_NOTIFICATION_PREFIX, useRealtimeEvent } from "../../realtime";
 import {
+  NOTIFICATION_PERMISSIONS,
   NOTIFICATION_STATUS_TONES,
   NOTIFICATION_TARGET_KEYS,
   NotificationBadge,
@@ -115,7 +116,7 @@ export function applyLocalFilter(
 }
 
 export function NotificationListView() {
-  const { client } = useAuth();
+  const { client, hasPermission } = useAuth();
   const { locale, t } = useLocale();
   const errors = useNotificationError();
 
@@ -208,6 +209,19 @@ export function NotificationListView() {
             <Link href={notificationRoutes.settings} className="bhm-focusable">
               {t("notifications.nav.settings")}
             </Link>
+            {/*
+              *** ЭЪЛОН БА ХАРИДОРОН (Phase 16) ***
+              Истинод ТАНҲО бо `message.send_bulk` пайдо мешавад — ҳамон коде,
+              ки `views_bulk` талаб мекунад. Менюи болоии барнома банди партия
+              надорад, бинобар ин ин ҷо ягона роҳи НАМОЁНИ вуруд аст: бе он
+              саҳифа сохта мешуд ва ҳеҷ кас онро намедид — маҳз ҳамон «коди
+              мурда», ки ин мавҷ мебандад.
+            */}
+            {hasPermission(NOTIFICATION_PERMISSIONS.sendBulk) ? (
+              <Link href={notificationRoutes.announcement} className="bhm-focusable">
+                {t("notifications.nav.announcement")}
+              </Link>
+            ) : null}
             <button
               type="button"
               className="bhm-focusable"

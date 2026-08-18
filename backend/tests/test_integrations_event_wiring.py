@@ -927,8 +927,6 @@ def test_every_domain_has_a_wiring_point():
     """
     covered = {domain for domain, _code, _emit in WIRING_POINTS}
     expected = {
-        definition.domain
-        for code, definition in EVENT_CATALOG.items()
-        if code not in NOT_YET_WIRED
+        definition.domain for code, definition in EVENT_CATALOG.items() if code not in NOT_YET_WIRED
     }
     assert covered == expected

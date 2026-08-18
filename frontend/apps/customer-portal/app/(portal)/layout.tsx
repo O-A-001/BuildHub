@@ -10,10 +10,11 @@
 // `/login` мепарид, зеро access-token танҳо дар хотира аст ва барқарорсозӣ
 // (refresh -> me) вақт мегирад.
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LOCALES, type Locale } from "@buildhub/i18n";
+import type { PortalBranding } from "@buildhub/types";
 import { useCustomerAuth } from "../auth";
 import { setUnreadCount, useUnreadCount } from "../components/unreadNotifications";
 import { useLocale } from "../locale";
@@ -48,16 +49,159 @@ const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
   { href: "/profile", labelKey: "customerPortal.nav.profile" },
 ];
 
+// =============================================================================
+// БРЕНДИНГ: ду посбон пеш аз он ки қимати сервер ба DOM равад
+// =============================================================================
+//
+// Ҳарду майдон аз база меоянд ва база бо дасти ОДАМ (маъмури ширкат) пур
+// мешавад. Backend ҳангоми НАВИШТАН ҳарду шаклро месанҷад
+// (`validate_hex_color`, `_resolve_file`), вале мизоҷ набояд ба он такя кунад:
+// сатре, ки ба атрибути `style` меафтад, метавонад қоидаи CSS-и бегона биёрад,
+// ва `src`-и схемаи ношинос — роҳи навбатии `javascript:`. Ду функсияи софи
+// поён ҳамон ҳимояи дуюманд ва тестҳо онҳоро мустақим санҷида метавонанд.
+
+/** Танҳо `#RRGGBB` — ҳамон шакле, ки `validate_hex_color` иҷозат медиҳад. */
+function safeColor(value: string | null | undefined): string | null {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : null;
+}
+
+// =============================================================================
+// КОНТРАСТ: шакли дурусти ранг ҳанӯз ранги ХОНДАШАВАНДА нест
+// =============================================================================
+//
+// *** НУҚСИ ВОҚЕӢ, КИ ИН БАХШ ОНРО МЕБАНДАД ***
+// `safeColor` танҳо ШАКЛро месанҷад. Маъмури ширкат метавонад комилан қонунӣ
+// `#FFFFFF` (ё ҳар ранги равшани дигар) гузорад — ҳам `validate_hex_color`-и
+// backend, ҳам `safeColor` онро қабул мекунанд. То ин ислоҳ ҳамон қимат ба
+// `--accent` мерафт, вале `--accent-fg` дар `globals.css` СОБИТИ `#ffffff` буд:
+// тугмаи асосӣ ва нишони огоҳинома сафед-дар-сафед мешуданд ва харидор тугмаи
+// «Пардохт»-ро умуман намедид. Ҳамин мушкил ба матни `color: var(--accent)` дар
+// заминаи сафеди корт низ дахл дорад.
+//
+// Аз ин рӯ мизоҷ ду тағйирёбандаи ҳосилавӣ мегузорад ва ҳарду аз ҳисоби
+// ДУРАХШОНӢ меоянд, на аз фарзия:
+//   * `--accent-fg`  — матн/нишона ДАР БОЛОИ ранги ширкат;
+//   * `--accent-text` — ранги ширкат ҳамчун МАТН/канор дар заминаи равшани саҳифа.
+
+type Rgb = readonly [number, number, number];
+
+/** Дурахшонии нисбӣ, WCAG 2.1 §1.4.3 — ягона ченаки объективии «равшанӣ». */
+function luminance([red, green, blue]: Rgb): number {
+  const channel = (value: number): number => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
+}
+
+/** Таносуби контрасти WCAG байни ду дурахшонӣ (1:1 то 21:1). */
+function contrast(first: number, second: number): number {
+  const high = Math.max(first, second);
+  const low = Math.min(first, second);
+  return (high + 0.05) / (low + 0.05);
+}
+
+function toRgb(hex: string): Rgb {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+function toHex([red, green, blue]: Rgb): string {
+  return `#${[red, green, blue].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Сиёҳ ё сафед — кадоме, ки дар болои `color` беҳтар хонда мешавад.
+ *
+ * Интихоб на аз рӯи «ранг равшан ба назар мерасад», балки аз рӯи ҳисоби
+ * контраст меравад: маҳз ҳамин фарқ ранги миёна (масалан `#F59E0B`)-ро дуруст
+ * ҳал мекунад, ки чашми одам онро «на равшан, на торик» мешуморад.
+ */
+function foregroundFor(color: string): string {
+  const lum = luminance(toRgb(color));
+  return contrast(lum, 0) >= contrast(lum, 1) ? "#000000" : "#ffffff";
+}
+
+//: Заминаи САХТТАРИН, ки ранг ба он меафтад. `--surface` сафед аст ва `--bg`
+//: (`#f4f6f8`) аз он камтар равшан, бинобар ин ҳисоб бо сафед ҳарду ҳолатро
+//: мепӯшонад.
+const SURFACE_LUMINANCE = 1;
+
+//: Ҳадди WCAG AA барои матни оддӣ. Матни accent дар портал андозаи оддӣ дорад
+//: (истинод дар корт, банди фаъоли навигатсия), бинобар ин 3:1-и матни КАЛОН
+//: кофӣ нест.
+const MIN_TEXT_CONTRAST = 4.5;
+
+/**
+ * Ҳамон ранг, вале то ҳадди хондашавандагӣ ТОРИК карда шудааст.
+ *
+ * Торик кардан ҳамоҳангии зарбӣ аст, на иваз кардани ранг: тобиш нигоҳ дошта
+ * мешавад ва харидор ҳамоно ранги ширкати худро мебинад — танҳо чунон торик,
+ * ки матнро хонда тавонад. Агар ранг аллакай кофӣ бошад, сатри АСЛӢ бе тағйир
+ * бармегардад (аз ҷумла бо ҳамон ҳарфи регистр).
+ */
+function readableTextColor(color: string): string {
+  let current = toRgb(color);
+  // 0.85^24 ≈ 0.02 — ҳалқа барои ҳар ранги воридотӣ ҳатман хотима меёбад ва
+  // ҳеҷ гоҳ беохир намешавад.
+  let steps = 0;
+  while (steps < 24 && contrast(luminance(current), SURFACE_LUMINANCE) < MIN_TEXT_CONTRAST) {
+    current = [
+      Math.round(current[0] * 0.85),
+      Math.round(current[1] * 0.85),
+      Math.round(current[2] * 0.85),
+    ];
+    steps += 1;
+  }
+  return steps === 0 ? color : toHex(current);
+}
+
+/**
+ * Танҳо `https:`/`http:` ё роҳи origin-нисбӣ (`/…`).
+ *
+ * `data:`/`blob:`/`javascript:` рад мешаванд: ҳатто агар `<img src>` онҳоро
+ * иҷро накунад, қабули схемаи номаълум ба ин ҷо роҳи ғайричашмдошт мекушояд.
+ */
+function safeImageUrl(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || value === "") return null;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  return /^https?:\/\//i.test(value) ? value : null;
+}
+
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const { me, loading, logout, client } = useCustomerAuth();
   const { locale, setLocale, t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const unread = useUnreadCount();
+  const [branding, setBranding] = useState<PortalBranding | null>(null);
 
   useEffect(() => {
     if (!loading && me === null) router.replace("/login");
   }, [loading, me, router]);
+
+  // *** БРЕНДИНГИ ШИРКАТ: ЯК БОР, БЕ ГЕЙТ ***
+  // Кабинет то ин мавҷ номи СОБИТи «Кабинети харидор»-ро нишон медод — яъне
+  // харидори ҳар ширкат айнан як сарлавҳаро мебинад ва аз он намефаҳмад, ки
+  // кабинети КИ кушода аст. Ҳол он ки сайти оммавии ҳамон ширкат (Phase 4)
+  // логотип ва рангро аллакай дорад.
+  //
+  // Дархост ГЕЙТ НЕСТ: `client.customerPortal.branding.get()` ҳеҷ гоҳ
+  // намепартояд ва дар нокомӣ `null` медиҳад. Он гоҳ сарлавҳа ҳамон номи
+  // ҷории i18n мемонад — фароварди ОРОМОНА, на экрани холӣ.
+  useEffect(() => {
+    if (loading || me === null) return;
+    let cancelled = false;
+    void client.customerPortal.branding.get().then((value) => {
+      if (!cancelled) setBranding(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, loading, me]);
 
   // *** ШУМОРАИ ОГОҲИНОМА: ЯК БОР, БЕ POLLING ***
   // Кабинет аз телефон кушода мешавад ва пурсиши даврӣ трафику батареяро
@@ -101,10 +245,57 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     );
   }
 
+  // *** ФАРОВАРДИ ОРОМОНА ***
+  // Ном ё аз сервер меояд, ё ҳамон номи i18n-и пештара мемонад. Матни холии
+  // сервер («   ») ба номи ҷорӣ мефарояд — сарлавҳаи БЕНОМ аз номи умумӣ
+  // бадтар аст.
+  const brandName =
+    (branding?.company_name ?? "").trim() || t("customerPortal.common.appName");
+  const logoUrl = safeImageUrl(branding?.logo_url);
+  const accent = safeColor(branding?.primary_color);
+
   return (
-    <div className="shell">
+    <div
+      className="shell"
+      // Ранги ширкат тағйирёбандаҳои МАВҶУДАИ палитраро иваз мекунад — ҳеҷ
+      // синфи нав ва ҳеҷ палитраи дуюм. Style-и inline аст, на CSS:
+      // `globals.css` палитраи СОБИТ дорад ва қимати tenant-ро танҳо дар вақти
+      // иҷро гирифтан мумкин аст.
+      //
+      // Ҳар се якҷоя мераванд: гузоштани `--accent` бе ду ҳосилаи он маҳз ҳамон
+      // нуқси сафед-дар-сафед мебуд, ки ин ҳисоб онро мебандад.
+      style={
+        accent === null
+          ? undefined
+          : ({
+              "--accent": accent,
+              "--accent-fg": foregroundFor(accent),
+              "--accent-text": readableTextColor(accent),
+            } as React.CSSProperties)
+      }
+    >
       <header className="topbar">
-        <span className="brand">{t("customerPortal.common.appName")}</span>
+        <span className="brand">
+          {logoUrl === null ? null : (
+            // `alt=""` ҚАСДАН: логотип ин ҷо ТАКРОРИ номест, ки дарҳол дар
+            // ҳамон сатр меистад. Матни `alt`-и такрорӣ ба screen-reader ду
+            // маротиба ҳамон номро мехонд (§95).
+            //
+            // `next/image` низ ҚАСДАН нест — ҳамон қарори саҳифаи нақшаи
+            // ошёна: сарчашма URL-и ИМЗОШУДАИ S3-и tenant аст ва домени он
+            // дар `next.config.js` пешакӣ маълум нест.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt=""
+              data-testid="portal-brand-logo"
+              // Андоза inline аст: `globals.css` дар ин мавҷ ба агенти дигар
+              // тааллуқ дорад ва синфи нав ҷои эълони худро надорад.
+              style={{ height: "24px", width: "auto", marginInlineEnd: "8px" }}
+            />
+          )}
+          {brandName}
+        </span>
         <div className="tools">
           {/*
             Нишони огоҳинома. Рақам ҳамеша бо МАТН ҳамроҳ меравад

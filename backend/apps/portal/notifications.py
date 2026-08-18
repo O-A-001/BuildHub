@@ -30,12 +30,43 @@
 муштарӣ) маънои онро дошт, ки ҳар қоидаи нав (соатҳои хомӯшӣ, категорияи
 ҳатмӣ) бояд ду бор навишта шавад — ва дар амал ҳамеша яктояш фаромӯш мешуд.
 
-**ВАЪДАИ ҲАНӮЗ ИҶРОНАШУДА.** Ин ислоҳ танҳо ДАРВОЗАро дуруст мекунад. Канали
-email ба муштарӣ ҳанӯз УМУМАН васл нашудааст (``notify_customer`` танҳо сатри
-in-app месозад), бинобар ин чекбокси ``channel_email`` дар UI то васли воқеии
-канал (мавҷи 1) ҳамоно ваъдаи иҷронашуда мемонад. Фарқи муҳим: ҳоло вай
-ваъдаи иҷронашудаи САБТШУДА аст, на дурӯғи хомӯш — рӯзи васл шудани канал
-дарвоза аллакай кор мекунад ва ҳеҷ кас онро аз нав навиштан лозим намеояд.
+*** ВАЪДА ИҶРО ШУД (Phase 16, §W1) ***
+
+Нусхаи пешинаи ҳамин docstring эътироф мекард, ки чекбокси ``channel_email``
+«ваъдаи иҷронашуда» аст: дарвоза қарор мегирифт, вале ҳеҷ канали воқеӣ вуҷуд
+надошт ва ``notify_customer`` танҳо сатри in-app месохт. Ҳоло қарори дарвоза ба
+ҚАБАТИ ТАҲВИЛи Phase 14 меравад (``apps.notifications.services.queue_delivery``
+→ ``tasks.send_notification`` → ``services_delivery.deliver``), яъне ҳар канали
+иҷозатдодашуда сатри ``DeliveryAttempt``-и ХУДРО мегирад.
+
+Агар канали почта дар ин насб НАМОИШӢ бошад (консол/locmem), сатр
+``skipped_demo`` мешавад — на ``sent``. Ин НУҚС нест, балки маҳз ҳамон қоидаи
+Phase 14: «фиристода шуд»-и дурӯғ навишта намешавад.
+
+*** ҚАРЗИ ЭЪЛОНШУДА ПАРДОХТА ШУД (Phase 16, §W1-B) ***
+
+Нусхаи пешинаи ҳамин ҷо эътироф мекард: агар муштарӣ ``channel_in_app``-ро
+ХОМӮШ ва ``channel_email``-ро ФАЪОЛ гузорад, почта ҳамоно намеравад — зеро
+``DeliveryAttempt`` ба ``Notification`` ``ForeignKey`` дорад ва ҳамон сатр дар
+айни замон бандаки рӯйхати in-app буд. То ин мавҷ он қарз БЕЗАРАР буд: қуттии
+почта дар UI ``disabled`` менишаст ва ин ҷуфтро сохтан умуман имконнопазир буд.
+
+Ҳоло не. ``ProfileSettings`` ҳолати ҳар каналро аз реестри ЗИНДА мегирад ва бо
+SMTP-и воқеӣ ``email`` ``available`` мешавад, дар ҳоле ки ``in_app`` ҳамеша
+``available`` аст. Яъне харидор ин ҷуфтро бо ду клик месозад, «Танзимот нигоҳ
+дошта шуд»-ро мегирад — ва дигар ҳеҷ гоҳ ҳеҷ чиз намегирад. Ҳамон ваъдаи
+иҷронашуда аз дари дигар баргашт.
+
+Ҳалли сохторӣ: ``Notification.hidden_in_app``. Сатр ҲАМЕША сохта мешавад, то
+таҳвили берунӣ лангари худро дошта бошад, вале ҳангоми хомӯш будани in-app он
+``hidden_in_app=True`` мегирад ва ``PortalNotificationViewSet`` онро
+намебарорад (на дар рӯйхат, на дар ``unread-count``, на дар ``read-all``).
+Пахши realtime низ намеравад — ниг. ``services.notify``.
+
+Ҳолати «ҳеҷ канал» бетағйир мемонад: агар на in-app иҷозат дошта бошад ва на
+ягон канали берунӣ, ҳеҷ сатр сохта намешавад. Сатри пинҳонии бе ҳеҷ таҳвил
+маънои надошт — вай на ба муштарӣ мерасид, на ба ҷое сабт мешуд, ва танҳо
+ҷадвалро мешукуфонд.
 
 *** ЧАРО ``body`` ҲАМЕША ХОЛИСТ ***
 
@@ -59,10 +90,12 @@ from typing import Any, Final
 
 from django.db import transaction
 
-from apps.notifications.services import DEDUPE_FIELD, dedupe_exists
+from apps.notifications.services import DEDUPE_FIELD, dedupe_exists, queue_delivery
 from apps.notifications.services_gate import (
+    ALL_CHANNELS,
     Channel,
     ChannelPreference,
+    DeliveryDecision,
     NotificationCategory,
     decide_channels,
     is_allowed,
@@ -144,38 +177,55 @@ def customer_channel_preference(customer) -> ChannelPreference:
     )
 
 
-def customer_wants(customer, event: str, channel: str = Channel.IN_APP) -> bool:
-    """Оё муштарӣ ин навъи огоҳиномаро дар ҳамин канал мехоҳад.
-
-    ``channel`` аргументи ИХТИЁРӢ бо пешфарзи ``in_app`` аст — ҳамаи
-    даъваткунандагони мавҷуда (``notify_customer``, ``tasks_reminders``) бе
-    тағйир ҳамон рафтори пештараро мегиранд.
+def customer_decisions(
+    customer, event: str, channels: tuple[str, ...] = ALL_CHANNELS
+) -> tuple[DeliveryDecision, ...]:
+    """Қарори дарвоза барои ҲАМАИ каналҳои муштарӣ — бо ЯК даъват.
 
     Ду санҷиш ҷудоянд ва тартиби онҳо маъно дорад:
 
     1. **Навъи рӯйдод** — ``event_types``-и муштарӣ. Ин филтри МАЗМУН аст ва
        ба ҳеҷ канал вобаста нест: агар муштарӣ «пешрафти сохтмон»-ро нахоҳад,
-       он на бо email меояд, на бо in-app.
+       он на бо email меояд, на бо in-app. Радди ин зина ``()``-и ХОЛӢ медиҳад
+       — яъне ҳеҷ канал, на «канали радшуда»: ин фарқ барои даъваткунанда
+       муҳим аст, зеро ``is_allowed`` ҳарду ҳолатро ``False`` мебинад ва ҳеҷ
+       ҷои код набояд рӯйдоди филтршударо ҳамчун «канали хомӯш» сабт кунад.
     2. **Канал** — аз ``services_gate``. Ин филтри РОҲ аст.
 
     Категория ин ҷо ``TRANSACTIONAL`` аст: ҳамаи рӯйдодҳои портал натиҷаи
     амали воқеӣ дар шартнома/пардохт/ҳуҷҷати ҳамин муштариянд. Онҳо ба
     ``MANDATORY_CATEGORIES`` дохил НЕСТАНД — муштарӣ ҳақ дорад онҳоро хомӯш
     кунад.
+
+    【ЧАРО ЯК ДАЪВАТ, НА СЕ】``notify_customer`` акнун ба ду савол ҷавоб мехоҳад
+    («сатр созам?» ва «мактуб фиристам?»). Се даъвати ҷудои ``customer_wants``
+    се маротиба ҳамон танзимотро мехонд ва — муҳимтараш — ҳар кадом лаҳзаи
+    ХУДРО (``timezone.now()`` дар дарвоза) мегирифт. Дар сарҳади тирезаи
+    соатҳои хомӯшӣ ин ду қарори ба ҳам зидро медод.
     """
     preference = getattr(customer, "preference", None)
     if preference is not None:
         selected = preference.event_types or []
         if selected and event not in selected:
-            return False
-    decisions = decide_channels(
+            return ()
+    return decide_channels(
         company=getattr(customer, "company", None),
         preference=customer_channel_preference(customer),
         category=NotificationCategory.TRANSACTIONAL,
         recipient=getattr(customer, "user", None),
-        channels=(channel,),
+        channels=channels,
     )
-    return is_allowed(decisions, channel)
+
+
+def customer_wants(customer, event: str, channel: str = Channel.IN_APP) -> bool:
+    """Оё муштарӣ ин навъи огоҳиномаро дар ҳамин канал мехоҳад.
+
+    ``channel`` аргументи ИХТИЁРӢ бо пешфарзи ``in_app`` аст — ҳамаи
+    даъваткунандагони мавҷуда (``tasks_reminders``) бе тағйир ҳамон рафтори
+    пештараро мегиранд. Худи қарор аз ``customer_decisions`` меояд, то мантиқ
+    ЯК нусха монад.
+    """
+    return is_allowed(customer_decisions(customer, event, channels=(channel,)), channel)
 
 
 def notify_customer(
@@ -185,17 +235,45 @@ def notify_customer(
     data: Mapping[str, Any] | None = None,
     dedupe_key: str = "",
 ) -> None:
-    """Огоҳиномаи in-app ба худи муштарӣ — пас аз commit, best-effort.
+    """Огоҳиномаи муштарӣ — сатри in-app ПЛЮС каналҳои беруна, пас аз commit.
 
     Се дарвозаи docstring-и модул ин ҷо татбиқ мешаванд. Ҳар нокомии қабати
     огоҳинома фурӯ бурда мешавад: амали кории корманд набояд аз он афтад.
+
+    *** ЧАРО ҚАРОР ЯК БОР, ПЕШ АЗ ``on_commit`` ГИРИФТА МЕШАВАД ***
+
+    Танзимоти муштарӣ ва ҳолати портали ӯ дар ҳамон транзаксия хонда мешаванд,
+    ки амали кориро иҷро мекунад. ``on_commit`` бошад баъдтар кор мекунад ва
+    объекти ``customer`` то он лаҳза метавонад кӯҳна шавад. Қарори дар лаҳзаи
+    ҳодиса гирифташуда ҳамон чизест, ки корбар интизор аст.
+
+    *** ЧАРО ТАҲВИЛ АЗ ДАРУНИ ``_send`` ПАРТОФТА МЕШАВАД ***
+
+    ``queue_delivery`` ба ``notification.pk`` ниёз дорад — яъне сатр бояд
+    аллакай навишта шуда бошад. Илова бар ин, worker метавонад task-ро ФАВРАН
+    гирад: партофтани он пеш аз commit маънои ``Notification.DoesNotExist``-и
+    мусобиқавиро дошт (``send_notification`` ``missing`` бармегардонд ва паём
+    хомӯшона гум мешуд).
     """
     if customer is None or customer.user_id is None:
         return
     if not customer.is_portal_active:
         return
-    if not customer_wants(customer, event):
+
+    decisions = customer_decisions(customer, event)
+    external = tuple(
+        decision.channel
+        for decision in decisions
+        if decision.allowed and decision.channel != Channel.IN_APP
+    )
+    # Сатри ``Notification`` ду вазифа дорад: бандаки рӯйхати in-app ВА ягона
+    # лангари ``DeliveryAttempt``. ``hidden_in_app`` маҳз ҳамин дуро аз ҳам
+    # ҷудо мекунад — ниг. бахши «ҚАРЗИ ЭЪЛОНШУДА ПАРДОХТА ШУД».
+    wants_in_app = is_allowed(decisions, Channel.IN_APP)
+    if not wants_in_app and not external:
+        # Ҳеҷ канал — ҳеҷ сатр. Лангари бе таҳвил ба ҳеҷ кас намерасид.
         return
+    hidden_in_app = not wants_in_app
 
     payload = dict(events.scrub_payload(data))
     payload["event"] = event
@@ -220,7 +298,7 @@ def notify_customer(
         ):
             return
         try:
-            notify(
+            notification = notify(
                 company=customer.company,
                 recipient=customer.user,
                 type=event,
@@ -228,11 +306,133 @@ def notify_customer(
                 # ``body`` ҚАСДАН холист — ниг. docstring-и модул.
                 body="",
                 data=payload,
+                hidden_in_app=hidden_in_app,
             )
         except Exception:  # pragma: no cover — қабати огоҳинома
             log.debug("portal_notify_failed", extra={"portal_event": event})
+            return
+        if external:
+            queue_delivery(notification, external)
 
     transaction.on_commit(_send)
+
+
+# =============================================================================
+# Мактуби ДАЪВАТ — ягона роҳи расидани токен ба муштарӣ
+# =============================================================================
+#: Матни мактуби даъват.
+#:
+#: *** ЧАРО ИН ҶО, НА ДАР ``apps/notifications/templates.py`` ***
+#:
+#: Реестри ЯГОНАи қолаб (Phase 14) ҳашт қолаби БИЛЛИНГ дорад ва ин ҳашт бо
+#: ном дар ду тести муҳофизатӣ баста шудаанд
+#: (``test_notifications_channels.test_the_eight_billing_templates_still_work_after_the_move``
+#: ва ``test_saas_billing``): ҳарду ``set(KNOWN_TEMPLATES)``-ро бо рӯйхати
+#: ДАҚИҚ муқоиса мекунанд. Илова кардани қолаби нӯҳум ҳарду тестро мешиканад
+#: ва — муҳимтараш — қолаби даъватро ба рӯйхати интихоби ПАЁМИ ОММАВӢ мебарорад
+#: (``services_bulk._resolve_template`` маҳз аз ҳамон реестр мехонад), яъне
+#: корманд метавонист «даъватнома»-ро ба ҳазор нафар ҳамчун кампания фиристад.
+#:
+#: Реестри ДУЮМ низ сохта НАШУД — ин ду сатри константа аст, на луғати қолаб.
+#: Ҳамон қарори ``tasks.send_invitation_email``-и даъвати КОРМАНД, ки матни
+#: худро низ дар ҷои даъват нигоҳ медорад. Ниг. «Қарзи ошкор» дар ҳисобот.
+INVITE_EMAIL_SUBJECT: Final = "BuildHub — даъват ба кабинети муштарӣ ({company_name})"
+INVITE_EMAIL_BODY: Final = (
+    "Салом!\n\n"
+    "Ширкати «{company_name}» барои шумо кабинети муштариро дар BuildHub кушод.\n"
+    "Барои гузоштани парол ва фаъол кардани дастрасӣ ин истинодро кушоед:\n\n"
+    "{activation_url}\n\n"
+    "Истинод то {expires_at} эътибор дорад ва ЯК БОР кор мекунад.\n"
+    "Агар шумо ин даъватро интизор набудед, ин мактубро нодида гиред.\n"
+)
+
+
+def _local_stamp(company: Any, moment: Any) -> str:
+    """Лаҳзаи aware → сатри хондашаванда дар минтақаи вақти ШИРКАТ.
+
+    ``isoformat()`` (роҳи даъвати корманд) ба муштарии беруна ``2026-08-14T
+    19:00:00+00:00`` мефиристод — вақти UTC, ки бо соати девори ӯ мувофиқ
+    намеояд. Манбаи минтақа ҳамон ``apps/common/company_time.py`` аст, ки
+    биллинг ва дарвозаи соатҳои хомӯшӣ аз он мехонанд.
+    """
+    from apps.common.company_time import company_timezone
+
+    try:
+        return moment.astimezone(company_timezone(company)).strftime("%d.%m.%Y %H:%M")
+    except Exception:  # pragma: no cover — лаҳзаи вайрон набояд мактубро кушад
+        return str(moment)
+
+
+def _deliver_invitation_email(invitation_id: str, recipient: str, subject: str, body: str) -> bool:
+    """Худи фиристодан. Ба ЛОГ танҳо ``invitation_id`` ва натиҷа мераванд.
+
+    *** ҚОИДАИ ҚАТЪӢ ***
+
+    ``subject``, ``body`` ва ``recipient`` ба ``log`` ҲЕҶ ГОҲ намераванд: матн
+    токени ХОМи фаъолсозиро дар бар мегирад ва суроға маълумоти шахсист (§PII).
+    Журнали хидматӣ аксар вақт ба системаи беруна интиқол дода мешавад — маҳз
+    ҳамон далели ``services_delivery._log``.
+    """
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    try:
+        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
+    except Exception:
+        # ``str(exc)``-и ``SMTPRecipientsRefused`` суроғаро айнан такрор мекунад
+        # — бинобар ин истисно НАВИШТА НАМЕШАВАД, танҳо коди устувор.
+        log.warning("portal_invite_email_failed", extra={"invitation_id": invitation_id})
+        return False
+    log.info("portal_invite_email_sent", extra={"invitation_id": invitation_id})
+    return True
+
+
+def send_customer_invitation_email(*, invitation: Any, activation_url: str) -> None:
+    """Мактуби даъватро пас аз commit мефиристад — best-effort.
+
+    *** ЧАРО ДАРВОЗАИ ``CustomerPreference`` ИН ҶО ТАТБИҚ НАМЕШАВАД ***
+
+    Даъватнома паёми категорияи ``AUTH`` аст — қисми ХУДИ вуруд, на хабар дар
+    бораи он. Дар лаҳзаи фиристодан муштарӣ ҳанӯз ҳисоби корбар надорад ва ба
+    ҳеҷ чекбокс даст расонда наметавонист; «розигӣ»-и ӯ маънои мантиқӣ надорад.
+    Ҳамин сабаб дар ``services_gate.MANDATORY_CATEGORIES`` ошкоро навишта
+    шудааст: рамзи вуруд ҳатто соати 03:00 бояд расад.
+
+    *** ЧАРО ``on_commit`` ***
+
+    Даъватнома дар транзаксия сохта мешавад. Мактуби пеш аз commit фиристодашуда
+    баргардонида намешавад: rollback сатрро нест мекард, вале муштарӣ линки
+    кориро аллакай дар даст дошт — яъне токени ба ҳеҷ сатр набаста.
+    """
+    company = getattr(invitation, "company", None)
+    context = {
+        "company_name": str(getattr(company, "name", "") or "BuildHub"),
+        "activation_url": activation_url,
+        "expires_at": _local_stamp(company, invitation.expires_at),
+    }
+    subject = INVITE_EMAIL_SUBJECT.format(**context)
+    body = INVITE_EMAIL_BODY.format(**context)
+    recipient = str(invitation.target_normalized or "")
+    invitation_id = str(invitation.pk)
+    if not recipient:  # pragma: no cover — ``invite_customer`` пештар месанҷад
+        return
+
+    # Канали намоишӣ мактубро ба консол/хотира менависад ва ҳеҷ гоҳ намефиристад.
+    # Ин даъватро БОЗ НАМЕДОРАД (dev бо Mailpit маҳз ҳамин тавр кор мекунад),
+    # вале хомӯш ҳам намемонад: бе ин сатр саволи «чаро муштарӣ мактуб
+    # нагирифт?» дар production ҳеҷ ҷавоб надошт.
+    from apps.notifications.channels import ChannelCode, get_channel
+
+    definition = get_channel(ChannelCode.EMAIL)
+    if definition is not None and definition.is_demo:
+        log.warning(
+            "portal_invite_email_demo_channel",
+            extra={"invitation_id": invitation_id, "provider": definition.provider_hint},
+        )
+
+    transaction.on_commit(
+        lambda: _deliver_invitation_email(invitation_id, recipient, subject, body)
+    )
 
 
 def broadcast_after_commit(company_id: Any, event: str, payload: Mapping[str, Any]) -> None:
@@ -273,10 +473,14 @@ def publish_webhook(company_id: Any, event: str, payload: Mapping[str, Any]) -> 
 __all__ = [
     "DEDUPE_FIELD",
     "EVENT_TITLES",
+    "INVITE_EMAIL_BODY",
+    "INVITE_EMAIL_SUBJECT",
     "TITLE_MAX_LENGTH",
     "broadcast_after_commit",
     "customer_channel_preference",
+    "customer_decisions",
     "customer_wants",
     "notify_customer",
     "publish_webhook",
+    "send_customer_invitation_email",
 ]

@@ -151,3 +151,113 @@ class WsTicketSerializer(serializers.Serializer):
 
     ticket = serializers.CharField(read_only=True)
     expires_in = serializers.IntegerField(read_only=True)
+
+
+# =============================================================================
+# Фиристодани ОММАВӢ (Phase 16) — ниг. ``views_bulk.py``
+# =============================================================================
+class MessageBulkPlanRequestSerializer(serializers.Serializer):
+    """Бадани ``POST /messages/bulk/plan/`` — қолаб + ДОИРА.
+
+    *** ЧАРО ҲАР СЕ МАЙДОНИ ДОИРА ИХТИЁРӢ, ВАЛЕ ЯКЕ ҲАТМИСТ ***
+
+    Доира се дараҷа дорад (лоиҳа → бино → объект) ва даъваткунанда метавонад
+    онҳоро якҷоя гузорад («бинои B дар лоиҳаи A»). Вале дархости БЕ ҳеҷ доира
+    маънои «ба ҳамаи харидорони ширкат» дошт — маҳз ҳамон хатои «филтрро
+    фаромӯш кардам», ки ``services_bulk`` онро хатари бебозгашти рақами як
+    меномад. ``validate`` онро дар сарҳади HTTP мебандад ва
+    ``customer_recipients`` ҳамон санҷишро барои даъваткунандаи ғайри-HTTP
+    такрор мекунад.
+
+    *** ЧАРО ``roles``/``link_statuses`` ИН ҶО ``ChoiceField`` НЕСТАНД ***
+
+    ``ChoiceField(choices=PropertyRole.choices)`` схемаро зеботар мекард, вале
+    он ``apps.portal.models_property``-ро дар вақти БОР ШУДАНИ модул талаб
+    мекунад. ``apps.notifications`` қабати ИРТИБОТ аст ва ҳамаи 12 домен онро
+    даъват мекунанд — вобастагии сахт ба портал ҳамон камбудӣ мебуд, ки
+    ``templates.py`` дар docstring-и худ (вобастагӣ ба биллинг) манъ мекунад.
+    Ҷои ягонаи валидатсия ``services_bulk._validated_choice_list`` аст ва он
+    рӯйхати иҷозатдодашударо дар ``details``-и хато мебарорад.
+    """
+
+    template_code = serializers.CharField(max_length=80, trim_whitespace=True)
+    project = serializers.UUIDField(required=False, allow_null=True)
+    building = serializers.UUIDField(required=False, allow_null=True)
+    unit = serializers.UUIDField(required=False, allow_null=True)
+    roles = serializers.ListField(
+        child=serializers.CharField(max_length=32), required=False, allow_empty=True
+    )
+    link_statuses = serializers.ListField(
+        child=serializers.CharField(max_length=32), required=False, allow_empty=True
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        if not any(attrs.get(key) for key in ("project", "building", "unit")):
+            raise serializers.ValidationError(
+                {"project": "Лоиҳа, бино ё объектро нишон диҳед: эълони бе доира манъ аст."}
+            )
+        return attrs
+
+
+class MessageBulkDecisionSerializer(serializers.Serializer):
+    """Як сатри намунаи пешнамоиш — БЕ ҳеҷ PII.
+
+    ``recipient_id`` идентификатор аст, на суроға: ҳамон қарордоди
+    ``RecipientDecision.as_payload``. Мактуб ва телефон ба ҷавоби API
+    намераванд — пешнамоиш ба саволи «чанд нафар ва чаро» ҷавоб медиҳад, на ба
+    саволи «рӯйхатро ба ман деҳ».
+    """
+
+    recipient_id = serializers.CharField(read_only=True)
+    outcome = serializers.CharField(read_only=True)
+    reason = serializers.CharField(read_only=True, allow_blank=True)
+
+
+class MessageBulkPlanSerializer(serializers.Serializer):
+    """Ҷавоби ``/plan/`` — маҳз ҳамон рақамҳое, ки UI пеш аз тугма нишон медиҳад.
+
+    ``targets``-и ``BulkPlan.as_payload()`` ин ҷо ҚАСДАН нест: он e-mail ва
+    телефони ҳар гирандаро дар бар мегирад ва ҳеҷ сабабе нест, ки рӯйхати
+    пурраи PII аз ин сарҳад барояд. Serializer майдони эълоннашударо худ ба худ
+    намебарорад — яъне майдони нави план ин ҷавобро ХОМӮШОНА васеъ намекунад.
+    """
+
+    plan_id = serializers.CharField(read_only=True)
+    template_code = serializers.CharField(read_only=True)
+    notification_type = serializers.CharField(read_only=True)
+    total = serializers.IntegerField(read_only=True)
+    allowed = serializers.IntegerField(read_only=True)
+    blocked_by_consent = serializers.IntegerField(read_only=True)
+    blocked_by_preference = serializers.IntegerField(read_only=True)
+    deferred = serializers.IntegerField(read_only=True)
+    #: ``allowed + deferred`` — ниг. ``BulkPlan.will_send``.
+    will_send = serializers.IntegerField(read_only=True)
+    expires_in = serializers.IntegerField(read_only=True)
+    sample = MessageBulkDecisionSerializer(many=True, read_only=True)
+
+
+class MessageBulkExecuteRequestSerializer(serializers.Serializer):
+    """Бадани ``POST /messages/bulk/execute/`` — ТАНҲО ``plan_id``.
+
+    Ҳеҷ рӯйхати гиранда ва ҳеҷ коди қолаб қабул намешавад: фиристодан бе
+    пешнамоиш имконнопазир мемонад — ҳамон таваққуфе, ки хатои кликро мегирад.
+    """
+
+    plan_id = serializers.CharField(max_length=64, trim_whitespace=True)
+
+
+class MessageBulkResultSerializer(serializers.Serializer):
+    """Ҷавоби ``/execute/`` — рақами ВОҚЕӢ, на пешгӯии план.
+
+    ``already_executed`` барои мизоҷ муҳим аст: такрори ҳамон план хато
+    НАМЕДИҲАД (ин идемпотентӣ аст), вале UI бояд «аллакай фиристода шуд»
+    гӯяд, на «боз 1 240 нафар гирифтанд».
+    """
+
+    plan_id = serializers.CharField(read_only=True)
+    created = serializers.IntegerField(read_only=True)
+    blocked_by_consent = serializers.IntegerField(read_only=True)
+    blocked_by_preference = serializers.IntegerField(read_only=True)
+    not_eligible = serializers.IntegerField(read_only=True)
+    duplicates = serializers.IntegerField(read_only=True)
+    already_executed = serializers.BooleanField(read_only=True)

@@ -1,17 +1,20 @@
 """Authentication services: staff login, JWT rotation (with reuse detection),
-company selection, password change, OTP and TOTP."""
+company selection, password change/reset, OTP and TOTP."""
 
 from __future__ import annotations
 
 import hashlib
+import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
+from urllib.parse import urlencode
 
 import pyotp
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
@@ -20,9 +23,11 @@ from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.utils import (
     client_ip,
+    generate_token,
     hash_token,
     normalize_email,
     normalize_phone,
+    verify_token,
 )
 from apps.common.utils.security import generate_numeric_code
 
@@ -33,6 +38,8 @@ if TYPE_CHECKING:
     from apps.companies.models import Company
 
 User = get_user_model()
+
+log = logging.getLogger("buildhub.auth")
 
 #: Claim-ҳое, ки ҳангоми ротатсияи refresh ҲАТМАН нигоҳ дошта мешаванд.
 #:
@@ -282,6 +289,432 @@ def change_password(user, old_password: str, new_password: str, *, request=None)
     )
 
 
+# --- password reset (Phase 16) ----------------------------------------------
+#
+# 【ЧАРО ``OTPChallenge``, НА ҶАДВАЛИ НАВИ «ТОКЕНИ БАРҚАРОРСОЗӢ»】
+# Ҳамон қароре, ки ``Purpose.EMAIL_VERIFICATION`` дар Phase 11.2 гирифт
+# (ниг. шарҳи он дар ``models.py``): ин ҷадвал АЛЛАКАЙ ҳар чизи лозимро
+# дорад — hash-и сирр (матни хом ҳеҷ гоҳ нигоҳ дошта намешавад), мӯҳлат,
+# ҳисоби кӯшишҳо, cooldown-и такрорфиристӣ ва канал. ``Purpose.PASSWORD_RESET``
+# аз рӯзи migration-и 0001 эълон шуда буд ва то ин мавҷ ҳеҷ ҷо истифода
+# намешуд — ин ҷо он ниҳоят соҳиб мегирад.
+#
+# 【ЧАРО СИРР ТОКЕНИ 32-БАЙТӢ АСТ, НА КОДИ 6-РАҚАМА】``request_otp``-и умумӣ
+# коди рақамӣ месозад, зеро одам онро аз SMS кӯчонида менависад. Ин ҷо сирр
+# дар ИСТИНОДИ почта меравад ва касе онро дастӣ намедарорад, бинобар ин
+# энтропия ройгон аст. Фарқ амалӣ мешавад дар ҳамон ҷое, ки ``challenge_id``
+# аз истинод меояд: бо коди 6-рақама ҳатто ҳадди панҷ кӯшиш ҳам таносуби
+# нохуш медод, бо 256 бит бошад ҳадс тамоман маъно надорад.
+#
+# 【ЧАРО ҲАМ ``challenge_id``, ҲАМ ТОКЕН ДАР ИСТИНОД】Ҷустуҷӯ бо ID меравад,
+# на бо «охирин challenge-и ин почта»: бо ID ҳисоби кӯшишҳо ба сатри ДУРУСТ
+# мечаспад, вагарна ҳар кӯшиши нодуруст ба challenge-и бегона навишта мешуд.
+# ``challenge_id`` худаш сирр нест, вале он ТАНҲО дар почта пайдо мешавад:
+# ҷавоби дархост онро ҳеҷ гоҳ бармегардонад (ниг. ``request_password_reset``).
+#
+# 【ЧАРО САТРИ БАРҚАРОРСОЗӢ АЗ САТРИ ``/auth/otp/request/`` ҶУДО АСТ】
+# Ин ҷудоӣ ҳамон чизест, ки дар нусхаи аввал НАБУД ва се камбудии ҷиддӣ дод.
+# Endpoint-и оммавии ``/auth/otp/request/`` (``AllowAny``) метавонист бо
+# ``purpose=password_reset`` сатр созад ва:
+#   1. cooldown-и ҲАМОН почта ба он сатр мечаспид — ҳамла бо як дархост дар
+#      ҳар 60 сония барқарорсозии қурбониро АБАДӢ мекушт (қурбонӣ «нома
+#      фиристода шуд»-ро мебинад ва ҳеҷ нома намеояд);
+#   2. ҳамон cooldown барои почтаи МАВҶУДА 429 ва барои мавҷуднабуда 200
+#      медод — оракли пурраи «ҳаст/нест»;
+#   3. code_hash-и он сатр hash-и коди 6-РАҚАМА буд, вале
+#      ``/password/reset/confirm/`` онро қабул мекард — яъне ҳимояи 256-бита
+#      амалан ба 10^6 бо панҷ кӯшиш меафтод.
+# Аз ин рӯ ``Purpose.PASSWORD_RESET`` акнун ХУСУСӢ аст: онро танҳо
+# ``request_password_reset`` месозад (ниг. ``PRIVATE_OTP_PURPOSES``), ва
+# ``confirm_password_reset`` илова бар ин дарозии токенро низ месанҷад — то
+# ҳатто сатри бо роҳи дигар пайдошуда бо коди кӯтоҳ кушода нашавад.
+
+#: Purpose-ҳое, ки сарҳади ОММАВИИ ``/auth/otp/**`` ба онҳо ҳақ надорад.
+#:
+#: 【ЧАРО ИН ҶО, НА ТАНҲО ДАР SERIALIZER】Serializer қабати HTTP аст ва фардо
+#: як view-и нав метавонад ҳамон ``request_otp``-ро бе он даъват кунад. Худи
+#: сервис инвариантро нигоҳ медорад: сатре, ки ҳамлагар бе auth сохта
+#: метавонад, ҳеҷ гоҳ набояд challenge-и барқарорсозии парол шавад.
+PRIVATE_OTP_PURPOSES: frozenset[str] = frozenset({OTPChallenge.Purpose.PASSWORD_RESET})
+
+#: Пешфарзҳои КОДӢ — тӯри эҳтиётӣ, на манбаи ҳақиқат.
+#:
+#: Қиматҳои амалкунанда аз ``config/settings`` меоянд
+#: (``PASSWORD_RESET_TTL_SECONDS`` ва ғ.), то ops онҳоро бе deploy-и код
+#: танзим карда тавонад. Ин рақамҳо танҳо вақте кор мекунанд, ки калид
+#: тамоман набошад ё қимати бемаънӣ (сифр, матн) гирад.
+#:
+#: Мӯҳлат нисбат ба Django (3 шабонарӯз) кӯтоҳ аст: истинод дар қуттии почта
+#: мемонад ва ҳар соати иловагӣ тирезаи истифодаи почтаи рабудашударо васеъ
+#: мекунад. 30 дақиқа барои кушодани нома аз телефон бас аст.
+PASSWORD_RESET_TTL_SECONDS_DEFAULT = 1800
+#: Фосилаи ҳатмӣ байни ду фиристодан ба ҲАМОН почта.
+#:
+#: Ин қабат аз throttle-и HTTP ҶУДОСТ ва ҳадафи дигар дорад: throttle сатили
+#: IP аст ва ботнет онро давр зада метавонад, вале ин ҷо калид худи ГИРАНДА
+#: аст — яъне қуттии почтаи як одам ҳатто аз ҳазор IP бомбборон намешавад.
+PASSWORD_RESET_COOLDOWN_SECONDS_DEFAULT = 60
+#: Ҳадди кӯшиши токен барои ЯК challenge.
+PASSWORD_RESET_MAX_ATTEMPTS_DEFAULT = 5
+
+#: Ҳадди ақали дарозии токени барқарорсозӣ.
+#:
+#: 【ЧАРО ИН САНҶИШ ЛОЗИМ АСТ, АГАР ТОКЕНРО ХУДИ МО МЕСОЗЕМ】``generate_token(32)``
+#: ҳамеша 43 аломат медиҳад, бинобар ин барои истиноди ҳақиқӣ ин шарт ҳеҷ гоҳ
+#: кор намекунад. Вазифаи он дигар аст: он қабати ОХИРИН аст, ки challenge-и
+#: бо КОДИ 6-РАҚАМА сохташударо (аз кадом роҳе ки бошад — migration-и кӯҳна,
+#: fixture, хатои коди оянда) ҳамчун истиноди барқарорсозӣ қабул намекунад.
+#: Санҷиш маҳз дар ҷои муқоисаи токен меистад, то кӯшиш ба ҳисоб гирифта
+#: шавад ва рафтори «токени нодуруст» айнан як хел бошад.
+PASSWORD_RESET_TOKEN_MIN_LENGTH = 32
+
+#: Ҷавоби ЯГОНАИ дархост — новобаста аз он ки чунин корбар ҳаст ё не.
+PASSWORD_RESET_REQUEST_MESSAGE = (
+    "Агар ин e-mail дар система бошад, дастури барқарорсозии парол фиристода шуд."
+)
+
+
+def _password_reset_setting(name: str, default: int) -> int:
+    """Танзими бутунсон аз settings бо тӯри эҳтиётии КОДӢ.
+
+    ``getattr`` (на ``settings.NAME``) қасдан аст: агар калид дар як муҳити
+    кӯҳна набошад, ҷараён бояд кор кунад, на бо ``AttributeError`` афтад.
+    Қимати ғайримантиқӣ (0, манфӣ, матн) низ ба пешфарз бармегардад — «TTL=0»
+    маънои истиноди фавран мурда дошт ва ҳеҷ гоҳ нияти оператор нест.
+    """
+    value = getattr(settings, name, None)
+    try:
+        parsed = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else default
+
+
+def mask_email_for_audit(email: str) -> str:
+    """``ahmad@example.com`` -> ``a***@example.com``.
+
+    Аудити барқарорсозӣ бояд ба саволи «кӣ ва кай» ҷавоб диҳад, вале худи
+    рӯйхати почтаҳоро НЕ: журнали аудитро доираи васеътари кормандон
+    мехонанд, назар ба онҳое, ки ҳақи дидани маълумоти тамос доранд.
+    """
+    email = (email or "").strip()
+    local, _, domain = email.partition("@")
+    if not domain:
+        return "***"
+    return f"{local[:1]}***@{domain}"
+
+
+def password_reset_url_base() -> str:
+    """Асоси истиноди барқарорсозӣ — ТАНҲО аз ``PASSWORD_RESET_URL_BASE``.
+
+    *** ЧАРО ДАРХОСТ ДАР ИН ҶО УМУМАН ИШТИРОК НАМЕКУНАД ***
+
+    Нусхаи пешин ҳангоми набудани танзимот ба ``request.build_absolute_uri("/")``
+    мефаромад ва даъво мекард, ки ``ALLOWED_HOSTS`` кофист. Ин ДУРУСТ НЕСТ:
+    ``.env.example`` барои зерсоҳаҳои tenant wildcard-и ``.localhost`` дорад ва
+    ҳамин гуна wildcard дар production низ ҳатмист. Яъне дархост бо
+    ``Host: attacker-tenant.example.com`` аз ``ALLOWED_HOSTS`` мегузашт ва
+    қурбонӣ номаи бо токени ҲАҚИҚӢ, вале бо host-и ҲАМЛАГАР мегирифт — як
+    клик ва ҳисоб дасти каси дигар. Host сарлавҳаи клиент аст ва ҳеҷ гоҳ
+    манбаи истиноди сирдор шуда наметавонад.
+
+    Пас аз ин, ягона манбаи асос — танзимот аст: dev пешфарзи кориро мегирад
+    (``base.py``), production бошад набудани калидро дар вақти ОҒОЗ мебандад
+    (``production.py``, ҳамон намунаи ``PORTAL_ACTIVATION_URL_BASE``).
+    """
+    return str(getattr(settings, "PASSWORD_RESET_URL_BASE", "") or "").strip().rstrip("/")
+
+
+def _password_reset_link(challenge: OTPChallenge, raw_token: str) -> str:
+    """``<base>?cid=…&token=…`` ё сатри холӣ, агар асос танзим нашуда бошад.
+
+    ``urlencode`` муҳофизати иловагист: токен аллакай ``token_urlsafe`` аст,
+    вале ин ягона ҷои сохтани URL мемонад ва набояд ба шакли манбаъ такя кунад
+    (ҳамон қарори ``portal.services_customer.build_activation_url``).
+    """
+    base = password_reset_url_base()
+    if not base:
+        return ""
+    separator = "&" if "?" in base else "?"
+    query = urlencode({"cid": str(challenge.pk), "token": raw_token})
+    return f"{base}{separator}{query}"
+
+
+def _deliver_password_reset(challenge: OTPChallenge, raw_token: str) -> None:
+    """Номаи барқарорсозиро ПАС АЗ commit мефиристад — ҳеҷ гоҳ истисно намепартояд.
+
+    *** ЧАРО ``on_commit`` ***
+
+    Ду сабаб, ва ҳарду ҷиддӣ. Якум — дурустӣ: мактуб ФАКТи анҷомёфтаро эълон
+    мекунад ва баргардонида намешавад, бинобар ин он набояд дохили транзаксия
+    равад (ҳамон далели ``notifications.templates.send_email_after_commit``);
+    rollback-и баъдӣ challenge-ро нест мекард, вале нома аллакай рафта буд.
+    Дуюм — оракли ВАҚТ: SMTP-и синхронӣ дар дохили транзаксия роҳи «почта
+    ҳаст»-ро аз роҳи «нест» бо садҳо миллисония ҷудо мекард ва ҳамлагар
+    мавҷудияти ҳисобро на аз матни ҷавоб, балки аз соат мехонд.
+
+    *** ЧАРО НАБУДАНИ АСОС ХАТО НАМЕПАРТОЯД ***
+
+    ``portal.services_customer.activation_url_base`` дар ҳамин ҳолат 503
+    мепартояд — он ҷо ин дуруст аст, зеро корманди даъваткунанда бояд хабар
+    гирад. Ин ҷо айнан баръакс: истисно ТАНҲО дар роҳи «корбар вуҷуд дорад»
+    рух медод, яъне 503 барои почтаи мавҷуда ва 200 барои мавҷуднабуда —
+    оракли комил. Аз ин рӯ ин ҷо танҳо ``log.error`` мемонад: онро оператор
+    мебинад, ҳамлагар не.
+    """
+    link = _password_reset_link(challenge, raw_token)
+    if not link:
+        log.error(
+            "password_reset_url_base_missing",
+            extra={
+                "event": "password_reset_url_base_missing",
+                "setting": "PASSWORD_RESET_URL_BASE",
+                "challenge_id": str(challenge.pk),
+            },
+        )
+        return
+
+    minutes = max(int((challenge.expires_at - timezone.now()).total_seconds()) // 60, 1)
+    body = (
+        "Салом!\n\n"
+        "Барои ҳисоби BuildHub дархости барқарорсозии парол қабул шуд.\n"
+        "Барои гузоштани пароли нав ба ин истинод гузаред:\n\n"
+        f"{link}\n\n"
+        f"Истинод {minutes} дақиқа эътибор дорад ва ТАНҲО ЯК БОР кор мекунад.\n"
+        "Агар шумо дархост накарда бошед, ин номаро нодида гиред — "
+        "пароли шумо бетағйир мемонад.\n"
+    )
+    recipient = challenge.target_normalized
+    transaction.on_commit(lambda: _send_password_reset_mail(recipient, body))
+
+
+def _send_password_reset_mail(recipient: str, body: str) -> None:
+    """Худи фиристодан — ҳеҷ гоҳ истисно намепартояд.
+
+    Хатои SMTP набояд ба клиент бирасад: ҷавоби «ноком» барои почтаи мавҷуда
+    ва ҷавоби «хуб» барои почтаи мавҷуднабуда маҳз ҳамон фарқест, ки формаро
+    ба абзори санҷиши мавҷудияти корбар табдил медиҳад. Дар ``on_commit``
+    истисно ба ҳар ҳол ба клиент намерасад, вале log-и возеҳ мемонад.
+    """
+    from django.core.mail import send_mail
+
+    try:
+        send_mail(
+            "BuildHub — барқарорсозии парол",
+            body,
+            settings.DEFAULT_FROM_EMAIL,
+            [recipient],
+            fail_silently=True,
+        )
+    except Exception:  # pragma: no cover - таҳвил ҳамеша best effort аст
+        log.warning("password_reset_mail_failed", extra={"event": "password_reset_mail_failed"})
+
+
+def request_password_reset(email: str, *, request=None) -> None:
+    """Истиноди барқарорсозиро мефиристад — БЕ ҳеҷ аломати мавҷудияти корбар.
+
+    *** ҚОИДАИ ЯКУМ: ҲАМАИ РОҲҲО ЯК ХЕЛ ТАМОМ МЕШАВАНД ***
+
+    Функсия ҳамеша ``None`` бармегардонад ва ҳеҷ гоҳ истисно намепартояд —
+    на барои почтаи ношинос, на барои ҳисоби хомӯшшуда, на ҳангоми cooldown.
+    Маҳз cooldown ҷои хатарноктарин буд: агар он ``RateLimited`` мепартофт,
+    дархости дуюм барои почтаи МАВҶУДА 429 медод ва барои почтаи МАВҶУДНАБУДА
+    200 — яъне форма бо ду клик рӯйхати муштариёни ширкатро ошкор мекард.
+
+    *** ҚОИДАИ ДУЮМ: ИСТИНОДҲОИ ПЕШИН МЕМИРАНД ***
+
+    Ҳамон қоидаи ``invite_customer``: challenge-и қаблии ҳамон почта масраф
+    карда мешавад, то дар як вақт ЯК истиноди зинда бошад.
+
+    *** ҚОИДАИ СЕЮМ: АУДИТ ҲАМ ОРАКЛ НАШАВАД ***
+
+    Пештар ду action-и ҷудогона навишта мешуд
+    (``…_requested`` бо ``actor``/``entity_id`` ва ``…_requested_unknown`` бе
+    онҳо). Фарқи ҳамин ду сатр барои ҳар хонандаи журнали аудит кофӣ буд, ки
+    рӯйхати почтаҳои МАВҶУДАро ҷудо кунад — яъне ҳамон ҳисобкунӣ, танҳо аз
+    дари дигар. Акнун ҳарду роҳ ЯК action бо ҳадафи ниқобшуда менависанд ва
+    ``actor``/``entity_id`` умуман истифода намешаванд.
+    """
+    target = normalize_email(email or "")
+    if not target:
+        return
+
+    now = timezone.now()
+    ttl = _password_reset_setting("PASSWORD_RESET_TTL_SECONDS", PASSWORD_RESET_TTL_SECONDS_DEFAULT)
+    cooldown = _password_reset_setting(
+        "PASSWORD_RESET_COOLDOWN_SECONDS", PASSWORD_RESET_COOLDOWN_SECONDS_DEFAULT
+    )
+    max_attempts = _password_reset_setting(
+        "PASSWORD_RESET_MAX_ATTEMPTS", PASSWORD_RESET_MAX_ATTEMPTS_DEFAULT
+    )
+
+    # 【ЧАРО ТОКЕН ПЕШ АЗ ҲАР ШОХА СОХТА МЕШАВАД】Ин ягона кори ҳисоббари роҳи
+    # «почта ҳаст» буд, ки роҳи «нест» онро надошт. Фарқ хурд менамояд, вале
+    # маҳз чунин фарқҳо оракли ВАҚТ месозанд; ҳоло ҳарду роҳ айнан ҳамон
+    # ``token_urlsafe`` + ``sha256``-ро иҷро мекунанд ва натиҷаи истифоданашуда
+    # партофта мешавад.
+    raw_token = generate_token(32)
+    code_hash = hash_token(raw_token)
+
+    outstanding = OTPChallenge.objects.filter(
+        target_normalized=target,
+        purpose=OTPChallenge.Purpose.PASSWORD_RESET,
+    ).order_by("-created_at")
+
+    last = outstanding.first()
+    if last is not None and last.resend_after and last.resend_after > now:
+        # Cooldown — барои клиент хомӯшона (ҳеҷ нома, ҳеҷ хато, ҳамон 200),
+        # вале НА барои оператор: бе ин сатр дастгирӣ ҳеҷ роҳи фаҳмидани
+        # «чаро нома наомад»-ро надошт. PII нест — на почта, на токен;
+        # ``challenge_id`` бо log ҳамон сатрро ёфтан мумкин аст.
+        log.info(
+            "password_reset_cooldown",
+            extra={
+                "event": "password_reset_cooldown",
+                "challenge_id": str(last.pk),
+                "retry_after_seconds": int((last.resend_after - now).total_seconds()),
+            },
+        )
+        return
+
+    # Аудит ПЕШ аз шоха ва бо ҳамон майдонҳо — ниг. «ҚОИДАИ СЕЮМ» дар боло.
+    audit.record(
+        "auth.password_reset_requested",
+        entity_type="user",
+        # На токен, на почтаи пурра — ниг. ``mask_email_for_audit``.
+        entity_label=mask_email_for_audit(target),
+        severity="notice",
+        request=request,
+    )
+
+    user = User.objects.filter(email=target, is_active=True).first()
+    if user is None:
+        # Ҳисоб нест ё хомӯш аст. Ҳеҷ challenge, ҳеҷ нома — ва ҳамон ҷавоб.
+        return
+
+    with transaction.atomic():
+        outstanding.filter(consumed_at__isnull=True).update(consumed_at=now, updated_at=now)
+        challenge = OTPChallenge.objects.create(
+            purpose=OTPChallenge.Purpose.PASSWORD_RESET,
+            channel=OTPChallenge.Channel.EMAIL,
+            target_normalized=target,
+            code_hash=code_hash,
+            expires_at=now + timedelta(seconds=ttl),
+            max_attempts=max_attempts,
+            resend_after=now + timedelta(seconds=cooldown),
+            ip=_client_ip(request),
+        )
+        _deliver_password_reset(challenge, raw_token)
+
+
+def _load_reset_challenge(challenge_id) -> OTPChallenge:
+    """Challenge-и барқарорсозиро меёбад ё хатои ЯКХЕЛА мепартояд."""
+    challenge = OTPChallenge.objects.filter(
+        pk=challenge_id,
+        purpose=OTPChallenge.Purpose.PASSWORD_RESET,
+        channel=OTPChallenge.Channel.EMAIL,
+    ).first()
+    if challenge is None:
+        raise err.AppError("Истинод нодуруст аст.", code="otp_invalid", http_status=401)
+    if challenge.is_blocked:
+        raise err.AppError(
+            "Кӯшишҳо аз ҳад зиёд; истинод баста шуд.", code="otp_blocked", http_status=429
+        )
+    if challenge.is_consumed:
+        # Истифодашуда ва «умуман набуда» ЯК хато медиҳанд: фарқи онҳо ба
+        # ҳамла хабар медод, ки ин challenge воқеан вуҷуд дошт.
+        raise err.AppError("Истинод нодуруст аст.", code="otp_invalid", http_status=401)
+    if challenge.is_expired:
+        raise err.AppError("Мӯҳлати истинод гузашт.", code="otp_expired", http_status=401)
+    return challenge
+
+
+def confirm_password_reset(challenge_id, token: str, new_password: str, *, request=None):
+    """Токенро масраф мекунад, пароли навро мегузорад ва сессияҳоро мебандад.
+
+    *** ЧАРО МАСРАФ БО ``UPDATE ... WHERE consumed_at IS NULL`` ***
+
+    Якдафъаинагӣ бо ``if challenge.is_consumed`` кафолат дода намешавад: ду
+    дархости ҳамзамон (ду клик рӯи ҳамон истинод) ҳарду шартро гузашта,
+    ҳарду паролро мегузоштанд. Дар ин ҷо ҷумлаи шартии базавӣ қулф аст — маҳз
+    ЯК дархост ``updated == 1`` мегирад ва боқимонда хатои оддии «истинод
+    нодуруст» мебинанд.
+
+    *** ЧАРО ПАРОЛИ СУСТ ТОКЕНРО НАМЕСӮЗОНАД ***
+
+    Тасдиқи парол ПЕШ аз масраф меравад. Вагарна корбаре, ки «12345»-ро
+    навишт, истиноди худро гум мекард ва маҷбур мешуд аз нав аз почта оғоз
+    кунад — ҷазо барои хатои беозор.
+    """
+    challenge = _load_reset_challenge(challenge_id)
+
+    # Токени кӯтоҳ ҳатто ҳисоб карда намешавад — ниг.
+    # ``PASSWORD_RESET_TOKEN_MIN_LENGTH``. Санҷиш дар ҲАМИН ҷо (дохили шарти
+    # муқоиса) аст, то рафтор бо «токени нодуруст» комилан як хел бошад:
+    # ҳамон 401, ҳамон ``attempt_count += 1``, ҳамон бастани сатр пас аз
+    # ``max_attempts``. Ҷои дигар (масалан serializer) 400 медод ва шакли
+    # ҷавобро аз рӯи мазмуни токен фарқ мекард.
+    if len(token or "") < PASSWORD_RESET_TOKEN_MIN_LENGTH or not verify_token(
+        token or "", challenge.code_hash
+    ):
+        challenge.attempt_count += 1
+        challenge.save(update_fields=["attempt_count", "updated_at"])
+        audit.record(
+            "auth.password_reset_failed",
+            entity_type="otp",
+            entity_id=challenge.pk,
+            entity_label=mask_email_for_audit(challenge.target_normalized),
+            severity="warning",
+            request=request,
+        )
+        if challenge.is_blocked:
+            raise err.AppError(
+                "Кӯшишҳо аз ҳад зиёд; истинод баста шуд.", code="otp_blocked", http_status=429
+            )
+        raise err.AppError("Истинод нодуруст аст.", code="otp_invalid", http_status=401)
+
+    user = User.objects.filter(email=challenge.target_normalized, is_active=True).first()
+    if user is None:
+        # Ҳисоб пас аз фиристодани нома хомӯш шуд ё почтаро иваз кард.
+        raise err.AppError("Истинод нодуруст аст.", code="otp_invalid", http_status=401)
+
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as exc:
+        raise err.ValidationError(
+            "Пароли нав талаботро қонеъ намекунад.",
+            details=[
+                {"field": "new_password", "code": "invalid", "message": m} for m in exc.messages
+            ],
+        ) from exc
+
+    now = timezone.now()
+    consumed = OTPChallenge.objects.filter(pk=challenge.pk, consumed_at__isnull=True).update(
+        consumed_at=now, updated_at=now
+    )
+    if not consumed:  # pragma: no cover — танҳо мусобиқаи ҳамзамон
+        raise err.AppError("Истинод нодуруст аст.", code="otp_invalid", http_status=401)
+
+    user.set_password(new_password)
+    user.save(update_fields=["password"])
+    # Ҳамон сиёсати ``change_password``: пароли нав маънои «дастгоҳҳои кӯҳна
+    # берун» дорад. Ин ҷо он ҳатто муҳимтар аст — сабаби маъмулии
+    # барқарорсозӣ маҳз он аст, ки касе ба ҳисоб дастрасӣ гирифтааст.
+    UserSession.objects.filter(user=user, revoked_at__isnull=True).update(
+        revoked_at=now, revoke_reason="password_reset"
+    )
+    audit.record(
+        "auth.password_reset_completed",
+        actor=user,
+        entity_type="user",
+        entity_id=user.pk,
+        entity_label=mask_email_for_audit(user.email),
+        severity="warning",
+        request=request,
+    )
+    return user
+
+
 def logout(session_id, *, user, request=None) -> None:
     session = UserSession.objects.filter(id=session_id, user=user).first()
     if session and session.revoked_at is None:
@@ -307,7 +740,32 @@ def logout_all(user, *, request=None) -> int:
 
 
 # --- OTP --------------------------------------------------------------------
+def _reject_private_purpose(purpose: str) -> None:
+    """Purpose-и ХУСУСӢ аз ҷараёни умумии OTP берун аст.
+
+    ``request_otp`` ва ``verify_otp`` ҳарду сарҳади ``AllowAny`` доранд ва
+    ҳарду бо ҷуфти ``target + purpose`` кор мекунанд. Барои
+    ``password_reset`` ин маънои дастрасии пурраи бегона ба сатрҳои
+    барқарорсозии ҳар почтаро дошт:
+
+    * ``request_otp`` сатри «худӣ»-и қурбониро месохт ва cooldown-и ӯро
+      мебаст (DoS-и абадӣ) ва бо 429/200 мавҷудияти ҳисобро ошкор мекард;
+    * ``verify_otp`` challenge-и ҲАҚИҚИИ қурбониро меёфт ва бо панҷ рамзи
+      тасодуфӣ онро ``otp_blocked`` мекард — яъне истиноди воқеии почтаи ӯ
+      пеш аз кушодани нома мемурд.
+
+    Хато ба ҳадаф вобаста НЕСТ (танҳо ба худи ``purpose``), бинобар ин он
+    ягон аломати мавҷудияти корбар намедиҳад.
+    """
+    if purpose in PRIVATE_OTP_PURPOSES:
+        raise err.ValidationError(
+            "Ин намуди рамз аз ин ҷо дастрас нест.",
+            details=[{"field": "purpose", "code": "invalid", "message": "Purpose дастнорас аст."}],
+        )
+
+
 def request_otp(purpose: str, channel: str, target: str, *, request=None):
+    _reject_private_purpose(purpose)
     target_norm = (
         normalize_phone(target) if channel == OTPChallenge.Channel.SMS else normalize_email(target)
     )
@@ -370,6 +828,7 @@ def _deliver_otp(challenge: OTPChallenge, code: str) -> None:
 def verify_otp(
     purpose: str, target: str, code: str, *, channel: str = OTPChallenge.Channel.SMS, request=None
 ) -> OTPChallenge:
+    _reject_private_purpose(purpose)
     target_norm = (
         normalize_phone(target) if channel == OTPChallenge.Channel.SMS else normalize_email(target)
     )

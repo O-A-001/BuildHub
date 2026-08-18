@@ -141,6 +141,34 @@ describe("ApiClient domain registry", () => {
     expect(missing).toEqual([]);
   });
 
+  // *** ЧАРО ЗЕРФАЗОҲО ГЕЙТИ ХУДРО ДОРАНД ***
+  //
+  // `REQUIRED_DOMAINS` танҳо мепурсад, ки `client.notifications` объект аст.
+  // Партияи Phase 16 бошад дар ДАРУНИ ҳамон объект зиндагӣ мекунад
+  // (`client.notifications.bulk`) ва сатри васли фаромӯшшуда ҳамон домени
+  // сабзро мемонд: саҳифаи «Эълон ба харидорон» хомӯшона
+  // `undefined.plan(...)` мехонд ва танҳо дар браузер мешикаст — маҳз ҳамон
+  // камбудии `public-content.ts`, вале як зина поёнтар. Рӯйхат ДАСТӢ аст.
+  const REQUIRED_SUBSPACES: Array<[string, string, readonly string[]]> = [
+    ["notifications", "bulk", ["plan", "execute", "discoverChoices"]],
+  ];
+
+  it("exposes every required domain subspace with its methods", () => {
+    const missing: string[] = [];
+    for (const [domain, subspace, methods] of REQUIRED_SUBSPACES) {
+      const root = (client as unknown as Record<string, Record<string, unknown>>)[domain];
+      const nested = root?.[subspace] as Record<string, unknown> | undefined;
+      if (typeof nested !== "object" || nested === null) {
+        missing.push(`${domain}.${subspace}`);
+        continue;
+      }
+      for (const method of methods) {
+        if (typeof nested[method] !== "function") missing.push(`${domain}.${subspace}.${method}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
   it("leaves no API module factory unwired", () => {
     const modules = import.meta.glob("./*.ts", { eager: true }) as Record<
       string,

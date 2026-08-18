@@ -28,6 +28,14 @@ export {
   PORTAL_STATUSES,
 } from "./common";
 
+// --- 16: брендинги ширкат ----------------------------------------------------
+// Реестри канал ин ҷо ТИПИ ХУДРО НАДОРАД: он аллакай ҳамчун
+// `NotificationChannel`/`NotificationChannelRegistry` дар `../notifications`
+// эълон шудааст ва ҳарду сарҳад (кормандӣ ва портал) айнан ҳамон
+// `channel_catalog_payload()`-и як реестри Python-ро медиҳанд. Типи дуюм ду
+// шакли мустақил месохт, ки рӯзе аз ҳам ҷудо мешуданд.
+export type { PortalBranding } from "./branding";
+
 export type {
   CustomerPropertyDetail,
   CustomerPropertyFilters,

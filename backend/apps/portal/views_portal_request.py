@@ -318,6 +318,20 @@ class PortalNotificationViewSet(
     намешавад. ``company`` ҳамоно ҳатмист: як корбар метавонад дар ду ширкат
     муштарӣ бошад ва огоҳиномаи ширкати дигар набояд дар ин кабинет пайдо
     шавад.
+
+    *** ЧАРО ``hidden_in_app`` ФИЛТР МЕШАВАД (Phase 16, §W1-B) ***
+
+    Муштарӣ метавонад «дар худи кабинет»-ро хомӯш ва «ба почтаи электронӣ»-ро
+    фаъол гузорад. То ин мавҷ чунин ҷуфт ҲЕҶ ЧИЗ намедод — ``notify_customer``
+    сатрро умуман намесохт ва мактуб ҳамроҳи он мемурд. Ҳоло сатр сохта
+    мешавад, зеро ``DeliveryAttempt`` ба он ``ForeignKey`` дорад ва бе он ҳеҷ
+    таҳвили берунӣ лангар надорад — вале он ``hidden_in_app=True`` мегирад.
+
+    Филтр дар ``get_queryset`` аст, на дар ``list``: ҳамин як ҷо ``list``,
+    ``unread-count``, ``read-all`` ва ``read``-и як сатрро якбора мепӯшонад.
+    Гузоштани он танҳо дар ``list`` маънои онро дошт, ки зангӯла сатри
+    ноаёнро мешуморад ва муштарӣ рақами «1»-ро мебинад, ки ҳеҷ гоҳ хонда
+    намешавад.
     """
 
     queryset = Notification.objects.all()
@@ -335,7 +349,9 @@ class PortalNotificationViewSet(
         # Профилро ҳамоно ҳал мекунем: он дарвозаи «портали фаъол»-ро иҷро
         # мекунад (муштарии басташуда огоҳиномаи худро низ намебинад).
         self.get_customer_profile()
-        return Notification.objects.for_company(company).filter(recipient=self.request.user)
+        return Notification.objects.for_company(company).filter(
+            recipient=self.request.user, hidden_in_app=False
+        )
 
     @extend_schema(
         tags=[PORTAL_NOTIFICATIONS_TAG],

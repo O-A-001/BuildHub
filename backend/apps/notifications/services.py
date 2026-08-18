@@ -31,6 +31,7 @@ from django.conf import settings
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
+from .channels import CHANNEL_CODES, ChannelCode
 from .models import Notification
 
 log = logging.getLogger("buildhub.notifications")
@@ -90,8 +91,17 @@ def notify(
     body: str = "",
     data: dict | None = None,
     push_realtime: bool = True,
+    hidden_in_app: bool = False,
 ) -> Notification:
-    """Create an in-app notification and (best-effort) push it over WebSocket."""
+    """Create an in-app notification and (best-effort) push it over WebSocket.
+
+    ``hidden_in_app`` сатрро ҳамчун ЛАНГАРИ ТАҲВИЛ месозад: он дар рӯйхати
+    in-app пайдо намешавад ва пахши realtime намегирад — ниг.
+    ``Notification.hidden_in_app`` ва ``apps/portal/notifications.py``.
+    Пахши realtime барои чунин сатр ХОМӮШ мешавад бе ягон шарти иловагӣ аз
+    даъваткунанда: toast-и «огоҳиномаи нав» барои сатре, ки худи корбар онро
+    дар кабинет дидан НАХОСТ, ҳамон ваъдаи вайрон мебуд, танҳо аз дари дигар.
+    """
     notification = Notification.objects.create(
         company=company,
         recipient=recipient,
@@ -99,8 +109,9 @@ def notify(
         title=title,
         body=body,
         data=data or {},
+        hidden_in_app=hidden_in_app,
     )
-    if push_realtime:
+    if push_realtime and not hidden_in_app:
         _push_realtime(notification)
     return notification
 
@@ -226,3 +237,68 @@ def queue_email_invitation(invitation, raw_token: str) -> None:
     from .tasks import send_invitation_email
 
     send_invitation_email.delay(str(invitation.id), raw_token)
+
+
+#: Каналҳое, ки ``queue_delivery`` умуман ба навбат гузошта метавонад.
+#:
+#: Кодҳо аз реестри ЯГОНАи канал гирифта мешаванд, на такрор навишта — вагарна
+#: канали чоруми оянда ин ҷоро фаромӯш мекард ва хомӯшона партофта мешуд.
+#:
+#: ``in_app`` ҚАСДАН НЕСТ: сатри ``Notification`` ва пахши WebSocket аллакай дар
+#: ``notify()`` рафтаанд, ва партофтани task-и дуюм танҳо як сатри
+#: ``DeliveryAttempt(in_app)``-и такрорӣ месохт, бе ягон паёми нав.
+EXTERNAL_CHANNELS: Final[tuple[str, ...]] = tuple(
+    code for code in CHANNEL_CODES if code != ChannelCode.IN_APP
+)
+
+
+def queue_delivery(notification, channels: tuple[str, ...] | list[str]) -> tuple[str, ...]:
+    """Кӯшиши таҳвили ВОҚЕИРО ба навбат мегузорад; каналҳои партофташуда.
+
+    *** ЧАРО ИН ФУНКСИЯ ПАЙДО ШУД (Phase 16, §W1) ***
+
+    То ин мавҷ ҳалқа БАСТА буд ва аудит онро чунин сабт кард: ``notify()`` сатр
+    месозад ва WebSocket мезанад — ва ҳамин; ``tasks.send_notification`` бошад
+    ҳамаи қабати таҳвили Phase 14-ро (реестри канал, дарвоза, ``DeliveryAttempt``,
+    ҷадвали такрор) омода нигоҳ медошт ва **ҳеҷ ҷои код онро ``.delay()``
+    намекард**. Ду нимаи тайёр вуҷуд доштанд ва байни онҳо ягон сим набуд.
+
+    Ин функсия маҳз ҳамон сим аст — ва ҳамагӣ сим: ҳеҷ қарори нав ин ҷо гирифта
+    намешавад. Реестри канал, дарвозаи розигӣ, идемпотентӣ ва такрор ҳамон
+    ҷойҳои Phase 14 мемонанд.
+
+    *** ЧАРО ``notify()`` ОНРО ХУДКОР ДАЪВАТ НАМЕКУНАД ***
+
+    ``notify()`` аз ШАШ домен (finance, construction, equipment, executive,
+    portal, platform_admin) ва аз вазифаҳои даврӣ даъват мешавад. Партофтани
+    таҳвили ҳатмӣ дар он ҷо маънои онро дошт, ки ҳар огоҳиномаи кории мавҷуда
+    якбора ба мактуб табдил меёбад — тағйири рафтори НАМОЁНи ҳазорон паём бе
+    ягон қарори ошкор. Аз ин рӯ васлшавӣ даъваткунандаи ОШКОР талаб мекунад ва
+    ҳар домен онро дар вақти худ мегирад.
+
+    *** ЧАРО НОКОМИИ БРОКЕР ФУРӮ БУРДА МЕШАВАД ***
+
+    Ҳамон далели ``tasks._enqueue_retry``: сатри ``Notification`` аллакай дар
+    база аст ва паём дар кабинет намоён. Афтидани Redis набояд амали кории
+    корманд (тасдиқи пардохт, нашри ҳуҷҷат) -ро rollback кунад.
+    """
+    from .tasks import send_notification
+
+    queued: list[str] = []
+    for channel in channels:
+        if channel not in EXTERNAL_CHANNELS:
+            continue
+        try:
+            send_notification.delay(str(notification.pk), channel)
+        except Exception:  # pragma: no cover — брокер дастнорас
+            log.warning(
+                "notification_delivery_enqueue_failed",
+                extra={
+                    "event": "notification_delivery_enqueue_failed",
+                    "notification_id": str(getattr(notification, "pk", "")),
+                    "channel": channel,
+                },
+            )
+            continue
+        queued.append(channel)
+    return tuple(queued)

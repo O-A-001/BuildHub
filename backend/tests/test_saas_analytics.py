@@ -360,9 +360,7 @@ def _api_counter(company) -> int:
 
 
 @pytest.mark.django_db
-def test_dashboard_traffic_is_not_counted_against_the_api_quota(
-    make_company, auth_client, api
-):
+def test_dashboard_traffic_is_not_counted_against_the_api_quota(make_company, auth_client, api):
     """Мизи корӣ ҳудуди ФУРӮХТАШУДАи интегратсияро НАМЕХӮРАД (тасҳеҳи Phase 12).
 
     Дар Phase 11 ин ҳисобкунак ба ``/api/v1/`` васл буд, зеро сарҳади дигаре

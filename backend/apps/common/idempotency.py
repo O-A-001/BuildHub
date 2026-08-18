@@ -17,6 +17,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.response import Response
+from rest_framework.utils.encoders import JSONEncoder
 
 from . import exceptions as err
 from .models import IdempotencyRecord
@@ -90,9 +91,47 @@ def idempotent(scope: str, *, required: bool = True):
                 return Response(existing.response_body, status=existing.response_code)
 
             # First time for this key: run the real handler and store the result.
-            response = func(self, request, *args, **kwargs)
+            #
+            # *** ЧАРО `try/except` ***
+            #
+            # Сабт бо ҳолати `in_progress` ПЕШ аз даъвати handler сохта мешавад —
+            # маҳз ин ду дархости ҳамзамонро аз ҳам ҷудо мекунад. Вале агар
+            # handler хато партояд (400/409/422 — валидатсия, версияи кӯҳна,
+            # қоидаи домен), сабт то `IDEMPOTENCY_TTL_SECONDS` (24 соат) дар
+            # ҳамон ҳолат мемонад, ва ҳар такрори ҳамон калид `409
+            # idempotency_in_progress` мегирад.
+            #
+            # Барои телефони саҳроии Phase 15 ин фалокат аст: мизоҷ калидро дар
+            # навбат нигоҳ медорад ва ҳамон амалро такрор мефиристад. Як хатои
+            # муваққатии валидатсия дастгоҳро як ШАБОНАРӮЗ мебаст — ва корбар
+            # ҳеҷ роҳи фаҳмидани сабабро надошт.
+            #
+            # Сабти нимкора ҳеҷ арзиш надорад: ҷавоби нигоҳдошташуда нест, пас
+            # такрор бояд ба handler бирасад. Онро мебарорем ва хаторо ҳамон
+            # тавре мегузаронем, ки буд.
+            try:
+                response = func(self, request, *args, **kwargs)
+            except Exception:
+                IdempotencyRecord.objects.filter(pk=record.pk).delete()
+                raise
+
             record.response_code = response.status_code
-            record.response_body = response.data
+            # *** ЧАРО НОРМАЛИЗАТСИЯ ИН ҶО, НА ДАР ҲАР VIEW ***
+            #
+            # `response.data`-и DRF объектҳои хоми Python дорад — `UUID`,
+            # `Decimal`, `datetime`. `JSONField` онҳоро қабул НАМЕКУНАД ва
+            # `save()` бо `TypeError` меафтад. Натиҷа хеле нофаҳмо аст: худи
+            # амал МУВАФФАҚ мешавад, вале дархост 500 медиҳад — ва танҳо
+            # ҳангоми ТАКРОР, яъне дар роҳи идемпотентӣ.
+            #
+            # Ин доми якхела се фаза паиҳам такрор шуд (Phase 13 — ҳуҷҷат,
+            # Phase 14 — қарори тасдиқ, Phase 15 — санҷиш), ва ҳар бор дар
+            # VIEW ислоҳ мешуд. Ҷои дурусти ислоҳ ҳамин ҷост.
+            #
+            # `JSONEncoder`-и худи DRF истифода мешавад, на `default=str`: он
+            # маҳз ҳамон қоидаҳоеро дорад, ки renderer-и API — яъне ҷавоби
+            # такроршуда бо ҷавоби аслӣ АЙНАН як мешавад.
+            record.response_body = json.loads(json.dumps(response.data, cls=JSONEncoder))
             record.status = IdempotencyRecord.Status.COMPLETED
             record.completed_at = timezone.now()
             record.save(

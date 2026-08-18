@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MESSAGE_BULK_OUTCOMES,
   NOTIFICATION_CHANNEL_CODES,
   NOTIFICATION_ERROR_CODES,
   notificationChannelLabelKey,
@@ -31,7 +32,7 @@ import {
 import type { NotificationsNamespace } from "../types";
 
 /** Тартиби namespace-ҳо — тағйири он бояд ошкор бошад. */
-const NAMESPACE_NAMES = ["common", "errors", "channels", "list", "settings"];
+const NAMESPACE_NAMES = ["common", "errors", "channels", "list", "settings", "bulk"];
 
 /**
  * Кадом namespace кадом префиксро СОҲИБӢ мекунад.
@@ -49,6 +50,7 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
   channels: ["notifications.channel.", "notifications.channels."],
   list: ["notifications.list."],
   settings: ["notifications.settings.", "notifications.quietHours."],
+  bulk: ["notifications.bulk."],
 };
 
 /** Кодҳои умумии транспорт, ки саҳифаҳои модул ҳар рӯз мебинанд. */
@@ -259,6 +261,61 @@ describe("луғати огоҳинома · хатоҳо", () => {
       expect(notificationsErrorMessage(locale, "message_channel_unavailable")).not.toBe(
         notificationsErrorMessage(locale, "message_consent_required")
       );
+    }
+  });
+});
+
+// =============================================================================
+// 4. Эълони ОММАВӢ — ваъдаи дурӯғ дар МАТН низ манъ аст
+// =============================================================================
+
+describe("луғати огоҳинома · эълони оммавӣ", () => {
+  it("ҳар чор натиҷаи `Outcome` матни ҶУДО дорад ва «номаълум» алоҳида аст", () => {
+    // Коди нави backend саҳифаро намешиканад: он ба `outcome.unknown` меафтад.
+    // Вале ҳамон матн ба яке аз чор ҳолати ШИНОХТА расида наметавонад, вагарна
+    // корбар «баста шуд»-ро аз «намедонем» фарқ карда наметавонист.
+    for (const locale of LOCALES) {
+      const known = MESSAGE_BULK_OUTCOMES.map(
+        (code) => notificationsMessages[locale][`notifications.bulk.outcome.${code}`]
+      );
+      expect(known.filter((value) => value === undefined)).toEqual([]);
+      expect(new Set(known).size).toBe(known.length);
+      expect(known).not.toContain(
+        notificationsMessages[locale]["notifications.bulk.outcome.unknown"]
+      );
+    }
+  });
+
+  it("сатри «сатр сохта шуд» ва сатри «расид» ҲАРГИЗ як матн нестанд", () => {
+    // Ҳастаи ин мавҷ: партия сатр месозад, на кафолати таҳвил. Агар ин ду матн
+    // як шаванд, саҳифа маҳз ҳамон ваъдаи дурӯғро медиҳад, ки backend онро дар
+    // docstring-и `services_bulk` манъ мекунад.
+    for (const locale of LOCALES) {
+      expect(notificationsMessages[locale]["notifications.bulk.preview.willSend"]).not.toBe(
+        notificationsMessages[locale]["notifications.bulk.delivery.noGuarantee"]
+      );
+      expect(notificationsMessages[locale]["notifications.bulk.preview.willSendHint"]).not.toBe("");
+      expect(notificationsMessages[locale]["notifications.bulk.delivery.noGuarantee"]).not.toBe("");
+    }
+  });
+
+  it("СЕ ҳолати канал дар ин саҳифа низ матни ҶУДО доранд", () => {
+    // Ҳамон қоидаи саҳифаи танзимот: `demo` (провайдер васл нашуд),
+    // `unavailable` (муҳит) ва `unknown` (мо намедонем) се роҳи ҳалли гуногун
+    // доранд ва матни умумӣ корбарро гумроҳ мекард.
+    for (const locale of LOCALES) {
+      const demo = notificationsMessages[locale]["notifications.bulk.delivery.demo"];
+      const unavailable = notificationsMessages[locale]["notifications.bulk.delivery.unavailable"];
+      const unknown = notificationsMessages[locale]["notifications.bulk.delivery.unknown"];
+      expect(new Set([demo, unavailable, unknown]).size).toBe(3);
+    }
+  });
+
+  it("банди навигатсия матн дорад ва он аз банди рӯйхат фарқ мекунад", () => {
+    for (const locale of LOCALES) {
+      const announcement = notificationsMessages[locale]["notifications.nav.announcement"];
+      expect(announcement).not.toBeUndefined();
+      expect(announcement).not.toBe(notificationsMessages[locale]["notifications.nav.list"]);
     }
   });
 });

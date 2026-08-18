@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.accounts.serializers import UserSerializer
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
+from apps.common.throttling import PublicScopedRateThrottle, ThrottleScope
 from apps.permissions.services import authz
 
 from . import cookies, services
@@ -25,6 +26,8 @@ from .serializers import (
     OTPRequestResponseSerializer,
     OTPRequestSerializer,
     OTPVerifySerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RefreshSerializer,
     SelectCompanyResponseSerializer,
     SelectCompanySerializer,
@@ -34,6 +37,28 @@ from .serializers import (
     TOTPDisableSerializer,
     TOTPSetupResponseSerializer,
 )
+
+# =============================================================================
+# Throttle-и барқарорсозии парол (Phase 16)
+# =============================================================================
+# *** ЧАРО SCOPE ДАР ``view.throttle_scope`` АСТ, НА ДАР СИНФИ THROTTLE ***
+#
+# Нусхаи аввал ду синфи худсохт бо ``get_scope()``-и override-шуда ва
+# пешфарзи КОДии rate дошт. Ин як чизи муҳимро мешикаст:
+# ``apps.common.throttling._view_declared_scopes`` scope-ро маҳз аз
+# ``view.throttle_scope`` мехонад, бинобар ин ``check_throttle_scopes``
+# (``manage.py check``) ин ду scope-ро ҲЕҶ ГОҲ намедид. Натиҷа — ҳимоя ба
+# назар «сахт» менамуд, вале аз санҷиши худи лоиҳа ПИНҲОН буд ва ҳадҳо
+# аз ``DEFAULT_THROTTLE_RATES`` умуман хонда намешуданд: ops наметавонист
+# пас аз ҳодиса ҳадро танг кунад.
+#
+# Ҳоло ҳарду scope ҳамон роҳи ҳамаи scope-ҳои дигари системаро мераванд:
+# ном дар ``ThrottleScope``, rate дар ``config/settings/base.py``, ва
+# ``routed_throttle_scopes()`` онҳоро худ ба худ дар URLconf меёбад.
+#: Номи scope-и дархости истинод (алиас барои мутобиқати import-ҳо).
+PASSWORD_RESET_SCOPE = ThrottleScope.PASSWORD_RESET
+#: Номи scope-и гузоштани пароли нав.
+PASSWORD_RESET_CONFIRM_SCOPE = ThrottleScope.PASSWORD_RESET_CONFIRM
 
 
 def _companies_payload(user):
@@ -229,6 +254,75 @@ class ChangePasswordView(APIView):
             request=request,
         )
         return Response({"detail": "Парол иваз шуд. Сессияҳо баста шуданд."})
+
+
+class PasswordResetRequestView(APIView):
+    """``POST /api/v1/auth/password/reset/`` — дархости истиноди барқарорсозӣ.
+
+    *** ЧАРО ҶАВОБ ЯГОНА АСТ ВА ҲЕҶ ГОҲ ШОХА НАМЕГИРАД ***
+
+    View қасдан ҳеҷ натиҷаро аз service намегирад ва ҳеҷ шарт надорад: ягона
+    роҳи вайрон кардани кафолати «ҳисобкунии корбар манъ» маҳз ``if``-и
+    тасодуфӣ дар ҳамин ҷо мебуд. ``request_password_reset`` низ ҳеҷ гоҳ
+    истисно намепартояд — ҳатто cooldown хомӯш аст.
+
+    *** ЧАРО ``debug_code``-и ``OTPRequestView`` ИН ҶО НЕСТ ***
+
+    Он endpoint дар dev рамзро дар ҷавоб бармегардонад (``OTP_EXPOSE_CODE``).
+    Ин ҷо чунин чиз мумкин нест ҳатто дар dev: challenge танҳо барои корбари
+    МАВҶУДА сохта мешавад, бинобар ин ҳар майдони иловагӣ дар ҷавоб худи
+    ҳамон «ҳаст/нест»-е мешуд, ки эълон пинҳон мекунад. Тестҳо токенро аз
+    ``mail.outbox`` мегиранд — ҳамон роҳи корбари ҳақиқӣ.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicScopedRateThrottle]
+    throttle_scope = PASSWORD_RESET_SCOPE
+
+    @extend_schema(
+        tags=["auth"],
+        summary="Дархости барқарорсозии парол (ҷавоб ҳамеша якхела)",
+        request=PasswordResetRequestSerializer,
+        responses={200: DetailResponseSerializer},
+    )
+    def post(self, request):
+        data = PasswordResetRequestSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.request_password_reset(data.validated_data["email"], request=request)
+        return Response({"detail": services.PASSWORD_RESET_REQUEST_MESSAGE})
+
+
+class PasswordResetConfirmView(APIView):
+    """``POST /api/v1/auth/password/reset/confirm/`` — гузоштани пароли нав.
+
+    Пас аз муваффақият ҳеҷ токени сессия дода НАМЕШАВАД: корбар аз нав ворид
+    мешавад. Ин қасдан аст — вагарна як истиноди почта ҳам паролро иваз
+    мекард, ҳам дарҳол сессияи фаъол медод, ва арзиши рабудани як нома ба
+    арзиши рабудани худи ҳисоб баробар мешуд.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicScopedRateThrottle]
+    throttle_scope = PASSWORD_RESET_CONFIRM_SCOPE
+
+    @extend_schema(
+        tags=["auth"],
+        summary="Гузоштани пароли нав бо истиноди барқарорсозӣ",
+        request=PasswordResetConfirmSerializer,
+        responses={200: DetailResponseSerializer},
+    )
+    def post(self, request):
+        data = PasswordResetConfirmSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.confirm_password_reset(
+            data.validated_data["challenge_id"],
+            data.validated_data["token"],
+            data.validated_data["new_password"],
+            request=request,
+        )
+        return Response({"detail": "Парол иваз шуд. Ҳамаи сессияҳо баста шуданд."})
 
 
 class TOTPSetupView(APIView):

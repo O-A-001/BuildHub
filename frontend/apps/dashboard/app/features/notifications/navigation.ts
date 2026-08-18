@@ -59,6 +59,22 @@ export const NOTIFICATION_NAV_ITEMS: readonly NotificationNavItem[] = [
     labelKey: "notifications.nav.settings",
     permission: NOTIFICATION_PERMISSIONS.view,
   },
+  // *** ЭЪЛОН БА ХАРИДОРОН (Phase 16) — банди СЕЮМ бо иҷозати ДИГАР ***
+  //
+  // Ин ягона банди реестр аст, ки `notification.view`-ро ТАЛАБ НАМЕКУНАД: он
+  // амали маркетолог аст, на «огоҳиномаҳои ман». Аз ин рӯ
+  // `hasAnyNotificationPermission` акнун бо `message.send_bulk` низ `true`
+  // мешавад — ва ин дуруст аст: корбари бе `notification.view`, вале бо
+  // ҳуқуқи партия, бояд роҳи вуруд дошта бошад.
+  //
+  // ЗАНГӮЛА бошад ҳамоно танҳо ба `notification.view` ҷавоб медиҳад
+  // (`showNotificationsBell`) — вагарна маркетолог дар ҳар саҳифаи барнома як
+  // дархости 403-мегирифта мефиристод.
+  {
+    href: notificationRoutes.announcement,
+    labelKey: "notifications.nav.announcement",
+    permission: NOTIFICATION_PERMISSIONS.sendBulk,
+  },
 ];
 
 /** Функсияи санҷиши иҷозат (`useAuth().hasPermission`). */

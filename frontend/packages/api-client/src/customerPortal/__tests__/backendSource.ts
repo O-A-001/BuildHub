@@ -45,6 +45,24 @@ export const TYPES_SRC = join(
   "customerPortal"
 );
 
+/**
+ * `packages/types/src/notifications` — сарчашмаи `NotificationChannel` (16).
+ *
+ * Реестри каналҳо ба портал ТИПИ ХУДРО наовард: ҳарду сарҳад
+ * (`/notifications/channels/`-и кормандӣ ва `/portal/channels/`) айнан
+ * ҳамон `channel_catalog_payload()`-и як реестри Python-ро медиҳанд. Барои
+ * муқоисаи қарордод манбаи он тип низ лозим аст ва вай берун аз пӯшаи
+ * `customerPortal` меистад.
+ */
+export const NOTIFICATIONS_TYPES_SRC = join(
+  REPO_ROOT,
+  "frontend",
+  "packages",
+  "types",
+  "src",
+  "notifications"
+);
+
 export function backendFile(name: string): string {
   return readSource(join(PORTAL_APP, name));
 }
@@ -59,4 +77,9 @@ export function notificationsFile(name: string): string {
 
 export function typesFile(name: string): string {
   return readSource(join(TYPES_SRC, name));
+}
+
+/** Файли типҳои домени огоҳинома (берун аз пӯшаи `customerPortal`). */
+export function notificationsTypesFile(name: string): string {
+  return readSource(join(NOTIFICATIONS_TYPES_SRC, name));
 }

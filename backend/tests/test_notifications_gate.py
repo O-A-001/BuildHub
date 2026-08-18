@@ -334,9 +334,7 @@ def test_wildcard_row_also_supplies_the_channel_switches(make_company):
     company, owner, _membership = make_company()
     _preference(company, owner, event_type="*", email_enabled=False)
 
-    decisions = resolve_channels(
-        company=company, recipient=owner, notification_type=EVENT
-    )
+    decisions = resolve_channels(company=company, recipient=owner, notification_type=EVENT)
     assert is_allowed(decisions, Channel.EMAIL) is False
     assert is_allowed(decisions, Channel.IN_APP) is True
 
@@ -347,9 +345,7 @@ def test_event_row_overrides_the_wildcard_channel_switch(make_company):
     _preference(company, owner, event_type="*", email_enabled=False)
     _preference(company, owner, event_type=EVENT, email_enabled=True)
 
-    decisions = resolve_channels(
-        company=company, recipient=owner, notification_type=EVENT
-    )
+    decisions = resolve_channels(company=company, recipient=owner, notification_type=EVENT)
     assert is_allowed(decisions, Channel.EMAIL) is True
 
 

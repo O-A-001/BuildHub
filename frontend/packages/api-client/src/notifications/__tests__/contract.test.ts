@@ -8,6 +8,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE,
+  MESSAGE_BULK_OUTCOMES,
+  MESSAGE_BULK_SCOPE_FIELDS,
+  MESSAGE_BULK_TYPE_PREFIX,
   NOTIFICATION_CHANNEL_CODES,
   NOTIFICATION_DELIVERY_REASONS,
   NOTIFICATION_ERROR_CODES,
@@ -18,13 +22,19 @@ import {
 } from "@buildhub/types";
 
 import {
+  MESSAGE_BULK_EXECUTE_PATH,
+  MESSAGE_BULK_PERMISSION,
+  MESSAGE_BULK_PLAN_PATH,
+  MessageBulkKeyRequiredError,
   NOTIFICATIONS_ROOT,
   NOTIFICATION_CHANNELS_ROOT,
   NOTIFICATION_PREFERENCES_ROOT,
   createNotificationsApi,
   notificationDetailPath,
   notificationReadPath,
+  readAllowedChoices,
 } from "../index";
+import type { NotificationsHttp } from "../http";
 import { FALLBACK_CHANNELS, probeParams, readProbe, readProbeError } from "../capability";
 import { ApiClientError } from "../../index";
 import {
@@ -423,5 +433,246 @@ describe("рафтори API", () => {
       "/notification-preferences/": { results: [{ id: "p-1", event_type: "*" }] },
     });
     expect(await api.preferences.list()).toHaveLength(1);
+  });
+});
+
+// =============================================================================
+// 8. Эълони ОММАВӢ (Phase 16)
+// =============================================================================
+//
+// Ҳамон сабаби бахшҳои боло: рӯйхатҳои TypeScript ДАСТӢ навишта шудаанд ва ин
+// тест ягона ҷоест, ки онҳоро бо `views_bulk.py`/`services_bulk.py` мебандад.
+// Сарҳадҳо НАВ буданд ва ҳеҷ мизоҷ онҳоро даъват намекард — ҳимояи навишташуда,
+// вале васл нашуда, аз набудани ҳимоя бадтар аст.
+
+const viewsBulkPy = withoutPythonComments(backendFile("views_bulk.py"));
+const servicesBulkPy = backendFile("services_bulk.py");
+const templatesPy = backendFile("templates.py");
+const bulkTs = typesFile("bulk.ts");
+
+describe("эълони оммавӣ · роҳҳо ва иҷозат", () => {
+  it("ҳарду роҳ АЙНАН ҳамон `path()`-и `urls.py` мебошанд", () => {
+    const declared = declaredPaths(urlsPy);
+    expect(declared).toContain("messages/bulk/plan/");
+    expect(declared).toContain("messages/bulk/execute/");
+    expect(MESSAGE_BULK_PLAN_PATH).toBe("/messages/bulk/plan/");
+    expect(MESSAGE_BULK_EXECUTE_PATH).toBe("/messages/bulk/execute/");
+  });
+
+  it("префикси `messages/` аст, на `notifications/` — ду захираи ҶУДО", () => {
+    // `notifications/` бо `recipient=request.user` баста шудааст; партия амали
+    // маркетолог бар рӯи ҳазор гиранда бо иҷозати ҶУДОст.
+    expect(MESSAGE_BULK_PLAN_PATH.startsWith(NOTIFICATIONS_ROOT)).toBe(false);
+    expect(MESSAGE_BULK_EXECUTE_PATH.startsWith(NOTIFICATIONS_ROOT)).toBe(false);
+  });
+
+  it("коди иҷозат ҳамон `BULK_PERMISSION`-и view ва реестри Phase 2 аст", () => {
+    const match = /BULK_PERMISSION:\s*Final\s*=\s*"([^"]*)"/.exec(viewsBulkPy);
+    expect(match?.[1]).toBe(MESSAGE_BULK_PERMISSION);
+    // Код бояд дар реестри марказӣ низ бошад, вагарна `HasPermission` онро ба
+    // ҳеҷ нақш намедиҳад ва саҳифа ба 403-и абадӣ мерасид.
+    expect(permissionsFile("constants.py")).toContain(`"${MESSAGE_BULK_PERMISSION}"`);
+  });
+
+  it("ҳарду роҳ бо слэш тамом мешаванд (Django `APPEND_SLASH`)", () => {
+    const paths = [MESSAGE_BULK_PLAN_PATH, MESSAGE_BULK_EXECUTE_PATH];
+    expect(paths.filter((path) => !path.endsWith("/"))).toEqual([]);
+  });
+});
+
+describe("эълони оммавӣ · майдонҳо", () => {
+  it("бадани `/plan/` ҳамон майдонҳои `MessageBulkPlanRequestSerializer`-ро дорад", () => {
+    expect(interfaceKeys(bulkTs, "MessageBulkPlanRequest").sort()).toEqual(
+      serializerFields(serializersPy, "MessageBulkPlanRequestSerializer").sort()
+    );
+  });
+
+  it("ҷавоби `/plan/` ҳамон майдонҳои `MessageBulkPlanSerializer`-ро дорад", () => {
+    expect(interfaceKeys(bulkTs, "MessageBulkPlan").sort()).toEqual(
+      serializerFields(serializersPy, "MessageBulkPlanSerializer").sort()
+    );
+  });
+
+  it("сатри намуна ҳамон майдонҳои `MessageBulkDecisionSerializer`-ро дорад", () => {
+    expect(interfaceKeys(bulkTs, "MessageBulkDecision").sort()).toEqual(
+      serializerFields(serializersPy, "MessageBulkDecisionSerializer").sort()
+    );
+  });
+
+  it("бадани `/execute/` ТАНҲО `plan_id` аст", () => {
+    expect(serializerFields(serializersPy, "MessageBulkExecuteRequestSerializer")).toEqual([
+      "plan_id",
+    ]);
+    expect(interfaceKeys(bulkTs, "MessageBulkExecuteRequest")).toEqual(["plan_id"]);
+  });
+
+  it("ҷавоби `/execute/` ҳамон майдонҳои `MessageBulkResultSerializer`-ро дорад", () => {
+    expect(interfaceKeys(bulkTs, "MessageBulkResult").sort()).toEqual(
+      serializerFields(serializersPy, "MessageBulkResultSerializer").sort()
+    );
+  });
+
+  it("`targets` (PII) дар ҷавоби план НЕСТ — на дар Python, на дар тип", () => {
+    // `_plan_payload` онро ошкоро мебарорад ва serializer майдони эълоннашударо
+    // намегузаронад. Агар рӯзе яке аз ин ду ҳимоя барояд, ин тест сурх мешавад.
+    expect(viewsBulkPy).toContain('payload.pop("targets", None)');
+    expect(interfaceKeys(bulkTs, "MessageBulkPlan")).not.toContain("targets");
+  });
+});
+
+describe("эълони оммавӣ · рӯйхатҳо", () => {
+  it("кодҳои натиҷа айнан аз `services_bulk.Outcome` меоянд", () => {
+    const fromPython = pythonClassConstants(servicesBulkPy, "Outcome");
+    expect([...MESSAGE_BULK_OUTCOMES].sort()).toEqual(fromPython.sort());
+    expect(tsConstArray(bulkTs, "MESSAGE_BULK_OUTCOMES").sort()).toEqual(fromPython.sort());
+  });
+
+  it("майдонҳои доира айнан калидҳои `views_bulk._SCOPE_MODELS` мебошанд", () => {
+    const block = viewsBulkPy.slice(
+      viewsBulkPy.indexOf("_SCOPE_MODELS"),
+      viewsBulkPy.indexOf("def _resolve_scope")
+    );
+    const fromPython = Array.from(block.matchAll(/^\s{4}"([a-z_]+)":/gm)).map(
+      (match) => match[1] ?? ""
+    );
+    expect([...MESSAGE_BULK_SCOPE_FIELDS]).toEqual(fromPython);
+  });
+
+  it("коди қолаб айнан `MessageTemplate.PORTAL_ANNOUNCEMENT` ва он МАРКЕТИНГӢ аст", () => {
+    const match = /PORTAL_ANNOUNCEMENT:\s*Final\s*=\s*"([^"]*)"/.exec(templatesPy);
+    expect(match?.[1]).toBe(MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE);
+    // `plan_announcement` қолаби ғайримаркетингиро рад мекунад — агар категория
+    // иваз шавад, саҳифа ҳар бор 400 мегирифт ва ҳеҷ гейт инро намедид.
+    const definition = templatesPy.slice(
+      templatesPy.indexOf("MessageTemplate.PORTAL_ANNOUNCEMENT: TemplateDefinition(")
+    );
+    expect(definition.slice(0, definition.indexOf("\n    ),"))).toContain(
+      "category=TemplateCategory.MARKETING"
+    );
+  });
+
+  it("префикси навъи огоҳинома ҳамон `BULK_TYPE_PREFIX` аст", () => {
+    const match = /BULK_TYPE_PREFIX:\s*Final\s*=\s*"([^"]*)"/.exec(servicesBulkPy);
+    expect(match?.[1]).toBe(MESSAGE_BULK_TYPE_PREFIX);
+  });
+});
+
+describe("эълони оммавӣ · рафтори мизоҷ", () => {
+  const scope = { template_code: MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE, project: "prj-1" };
+
+  function bulkHttp(post: NotificationsHttp["post"]) {
+    return createNotificationsApi({
+      get: async <T>(): Promise<T> => ({}) as T,
+      getList: async <T>() => ({ count: 0, next: null, previous: null, results: [] as T[] }),
+      post,
+      patch: async <T>(): Promise<T> => ({}) as T,
+      del: async (): Promise<void> => undefined,
+    });
+  }
+
+  it("майдони холии доира УМУМАН фиристода намешавад", async () => {
+    // `project: ""` ба `UUIDField` мерасид ва хатои тамоман дигар медод
+    // («идентификатори нодуруст» ба ҷои «доираро нишон надодед»).
+    const { calls, api } = stubHttp();
+    await api.bulk.plan({ ...scope, unit: "" });
+    expect(calls[0]?.body).toEqual({
+      template_code: MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE,
+      project: "prj-1",
+    });
+  });
+
+  it("`roles: []` ва набудани `roles` ду дархости ГУНОГУН месозанд", async () => {
+    // Ин фарқ механизми кашфро имконпазир мекунад: рӯйхати холӣ ошкоро рад
+    // мешавад ва `details.allowed`-ро меорад; набудани майдон пешфарзи
+    // backend-ро мемонад.
+    const { calls, api } = stubHttp();
+    await api.bulk.plan(scope);
+    await api.bulk.plan({ ...scope, roles: [] });
+    expect(calls[0]?.body).not.toHaveProperty("roles");
+    expect(calls[1]?.body).toHaveProperty("roles", []);
+  });
+
+  it("`execute` бе `Idempotency-Key` ҲЕҶ дархост намефиристад", async () => {
+    // Сарҳад `@idempotent(..., required=True)` дорад; вале ин камбудии КОДИ
+    // мизоҷ аст ва он бояд дар ҷои даъват намоён шавад, на ҳамчун 400-и сервер.
+    const { calls, api } = stubHttp();
+    await expect(api.bulk.execute("plan-1", "  ")).rejects.toBeInstanceOf(
+      MessageBulkKeyRequiredError
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it("`execute` калидро ба худи даъвати HTTP медиҳад", async () => {
+    const keys: Array<string | undefined> = [];
+    const api = bulkHttp(async <T>(_path: string, _body?: unknown, key?: string): Promise<T> => {
+      keys.push(key);
+      return {} as T;
+    });
+    await api.bulk.execute("plan-1", "key-1");
+    expect(keys).toEqual(["key-1"]);
+  });
+
+  it("`readAllowedChoices` танҳо шакли ДАҚИҚи хатои серверро мехонад", () => {
+    const raise = (details: unknown): ApiClientError =>
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "x",
+        details: details as ApiClientError["details"],
+        request_id: "req-1",
+      });
+    expect(
+      readAllowedChoices(raise({ field: "roles", allowed: ["buyer", "co_buyer"] }), "roles")
+    ).toEqual(["buyer", "co_buyer"]);
+    // Майдони ДИГАР, шакли рӯйхатӣ, массиви холӣ ва хатои ғайри-API — ҳама
+    // `null`. Ҳар яке аз онҳо метавонист ба матритсаи ХАЁЛӢ табдил ёбад.
+    expect(
+      readAllowedChoices(raise({ field: "link_statuses", allowed: ["a"] }), "roles")
+    ).toBeNull();
+    expect(
+      readAllowedChoices(raise([{ field: "roles", code: "x", message: "y" }]), "roles")
+    ).toBeNull();
+    expect(readAllowedChoices(raise({ field: "roles", allowed: [] }), "roles")).toBeNull();
+    expect(readAllowedChoices(new TypeError("network"), "roles")).toBeNull();
+  });
+
+  it("кашф рӯйхатро аз ХАТОИ сервер мегирад", async () => {
+    const raised: unknown[] = [
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "x",
+        details: { field: "roles", allowed: ["buyer", "co_buyer"] },
+        request_id: "r1",
+      }),
+      new ApiClientError(400, {
+        code: "validation_error",
+        message: "x",
+        details: { field: "link_statuses", allowed: ["active", "signed"] },
+        request_id: "r2",
+      }),
+    ];
+    const bodies: unknown[] = [];
+    const api = bulkHttp(async <T>(_path: string, requestBody?: unknown): Promise<T> => {
+      bodies.push(requestBody);
+      throw raised.shift();
+    });
+    expect(await api.bulk.discoverChoices(scope)).toEqual({
+      roles: ["buyer", "co_buyer"],
+      link_statuses: ["active", "signed"],
+    });
+    // Дархости ДУЮМ нақшҳои кашфшударо мебарад — вагарна он боз ба ҳамон
+    // дарвозаи `roles` мерасид ва `link_statuses`-ро ҳеҷ гоҳ намесанҷид.
+    expect(bodies[1]).toMatchObject({ roles: ["buyer", "co_buyer"], link_statuses: [] });
+  });
+
+  it("агар сервер рӯйхатро надиҳад, кашф ХОЛӢ мемонад — ҳеҷ тахмин", async () => {
+    const api = bulkHttp(async <T>(): Promise<T> => {
+      throw new ApiClientError(403, {
+        code: "permission_denied",
+        message: "x",
+        details: null,
+        request_id: "r1",
+      });
+    });
+    expect(await api.bulk.discoverChoices(scope)).toEqual({ roles: [], link_statuses: [] });
   });
 });

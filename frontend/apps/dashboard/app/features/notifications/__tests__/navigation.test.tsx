@@ -66,6 +66,7 @@ describe("навигатсия · реестр", () => {
     expect(NOTIFICATION_NAV_ITEMS.map((item) => item.href)).toEqual([
       notificationRoutes.list,
       notificationRoutes.settings,
+      notificationRoutes.announcement,
     ]);
   });
 
@@ -74,10 +75,29 @@ describe("навигатсия · реестр", () => {
     expect(hasAnyNotificationPermission(() => false)).toBe(false);
   });
 
-  it("бо `notification.view` ҳарду банд намоёнанд", () => {
+  it("бо `notification.view` ду банди огоҳинома намоёнанд, вале партия НЕ", () => {
+    // Банди сеюм иҷозати ОИЛАИ дигар дорад (`message.send_bulk`). Агар он бо
+    // ҳамон `notification.view` кушода мешуд, ҳар корманд тугмаи «Эълон ба
+    // харидорон»-ро медид ва он танҳо ба 403 мебурд.
     const has = allow(NOTIFICATION_PERMISSIONS.view);
-    expect(visibleNotificationNavItems(has)).toHaveLength(2);
+    expect(visibleNotificationNavItems(has).map((item) => item.href)).toEqual([
+      notificationRoutes.list,
+      notificationRoutes.settings,
+    ]);
     expect(showNotificationSettings(has)).toBe(true);
+  });
+
+  it("бо `message.send_bulk` ТАНҲО банди эълон намоён аст", () => {
+    // Маркетологи бе `notification.view` ҳам бояд роҳи вуруд дошта бошад:
+    // саҳифаи партия ба «огоҳиномаҳои ман» вобаста нест.
+    const has = allow(NOTIFICATION_PERMISSIONS.sendBulk);
+    expect(visibleNotificationNavItems(has).map((item) => item.href)).toEqual([
+      notificationRoutes.announcement,
+    ]);
+    expect(hasAnyNotificationPermission(has)).toBe(true);
+    // Вале зангӯла НЕ: он `notification.view`-и ХУДРО талаб мекунад ва дар ҳар
+    // саҳифаи барнома дархост мефиристад.
+    expect(showNotificationsBell(has)).toBe(false);
   });
 });
 

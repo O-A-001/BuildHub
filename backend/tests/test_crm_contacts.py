@@ -182,9 +182,7 @@ def test_existing_consent_date_is_never_overwritten(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     original = timezone.now() - dt.timedelta(days=400)
     contact = _contact(company)
-    CRMContact.objects.filter(pk=contact.pk).update(
-        marketing_consent=True, consent_at=original
-    )
+    CRMContact.objects.filter(pk=contact.pk).update(marketing_consent=True, consent_at=original)
     client = auth_client(owner, company)
 
     resp = client.patch(

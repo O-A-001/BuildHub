@@ -306,6 +306,10 @@ export function makeDowntime(overrides: Partial<EquipmentDowntime> = {}): Equipm
     severity: "high",
     maintenance: null,
     status: "open",
+    // Сервер ин рӯйхатро ҲАМЕША медиҳад (холӣ, агар замима набошад), бинобар
+    // ин навъ онро ҳатмӣ мешуморад. Фикстура бояд ҳамон қарордодро такрор
+    // кунад, вагарна тест ҳолатеро месанҷад, ки API ҳеҷ гоҳ намедиҳад.
+    attachments: [],
     created_at: "2026-07-25T07:30:00Z",
     updated_at: "2026-07-25T07:30:00Z",
     row_version: 1,

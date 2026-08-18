@@ -76,3 +76,40 @@ if OTP_EXPOSE_CODE:
 # Токени даъвати муштарӣ ҳеҷ гоҳ дар ҷавоби API-и production намебарояд
 # (ҳамон намунаи боло; ниг. ``PORTAL_EXPOSE_INVITE_TOKEN`` дар ``base.py``).
 PORTAL_EXPOSE_INVITE_TOKEN = False
+
+# Акнун, ки токен АЗ ҶАВОБ бароварда шуд, ягона роҳи расидани он ба муштарӣ
+# мактуб аст — ва мактуб бе асоси линк бемаъно мешавад. Пешфарзи ``base.py``
+# ба ``localhost`` ишора мекунад: он барои dev дуруст ва барои production
+# ХАТОГИИ ХОМӮШ аст (муштарӣ линкеро мегирад, ки ҳеҷ гоҳ кушода намешавад).
+# Аз ин рӯ калид ҳамчун СИРРИ ҲАТМӢ санҷида мешавад — ҳамон намунаи
+# ``_REQUIRED``-и боло: беҳтар аст, ки насб оғоз нашавад, назар ба он ки
+# ҳазор даъвати мурда фиристода шавад.
+_ACTIVATION_BASE = str(env("PORTAL_ACTIVATION_URL_BASE", default="") or "").strip()
+if not _ACTIVATION_BASE:
+    raise RuntimeError(
+        "Production startup blocked: PORTAL_ACTIVATION_URL_BASE must be set "
+        "(customer invitations carry the activation link and nothing else)."
+    )
+if "localhost" in _ACTIVATION_BASE or "127.0.0.1" in _ACTIVATION_BASE:
+    raise RuntimeError(
+        "Production startup blocked: PORTAL_ACTIVATION_URL_BASE still points at localhost."
+    )
+PORTAL_ACTIVATION_URL_BASE = _ACTIVATION_BASE
+
+# Линки барқарорсозии парол — АЙНАН ҳамон намуна ва ҳамон сабаб, вале хатари
+# он аз даъват БАЛАНДТАР аст. Даъвати мурда танҳо озор медиҳад; линки
+# барқарорсозии аз Host-и дархост сохташуда бошад токени ҲАҚИҚИИ қурбониро ба
+# соҳаи ҲАМЛАГАР мебарад (ниг. шарҳи `PASSWORD_RESET_URL_BASE` дар `base.py`).
+# Аз ин рӯ пешфарзи dev-и `localhost` дар production набояд «хомӯшона» гузарад:
+# насб оғоз намешавад, то ҳеҷ мактуби барқарорсозӣ бо асоси нодуруст наравад.
+_PASSWORD_RESET_BASE = str(env("PASSWORD_RESET_URL_BASE", default="") or "").strip()
+if not _PASSWORD_RESET_BASE:
+    raise RuntimeError(
+        "Production startup blocked: PASSWORD_RESET_URL_BASE must be set "
+        "(the reset link must never be derived from the request Host header)."
+    )
+if "localhost" in _PASSWORD_RESET_BASE or "127.0.0.1" in _PASSWORD_RESET_BASE:
+    raise RuntimeError(
+        "Production startup blocked: PASSWORD_RESET_URL_BASE still points at localhost."
+    )
+PASSWORD_RESET_URL_BASE = _PASSWORD_RESET_BASE

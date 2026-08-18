@@ -9,11 +9,17 @@
 // на барои намоиш. Тести `app/components/__tests__/propertyDetail.test.tsx`
 // маҳз ҳаминро месанҷад: ҳеҷ UUID дар DOM набошад.
 //
-// *** БАХШҲОИ ХОЛӢ ***
-// `contract`/`balance`/`construction_progress`/`handover` дар мавҷи ҷорӣ
-// ҳамеша `null`-анд. Онҳо ҳамчун бахши ошкоро бо матни «ҳанӯз дастрас нест»
-// нишон дода мешаванд, на пинҳон — харидор бояд бидонад, ки ин маълумот
-// меояд, вале ҳоло нест.
+// *** БАХШИ «ҲАНӮЗ ДАСТРАС НЕСТ» ДИГАР НЕСТ (Phase 16) ***
+// Охирин placeholder — «Шартнома» — бартараф шуд. Он ваъдаи дурӯғи БАРЪАКС
+// буд: `GET /portal/contracts/` ҲАМОН шартномаро аллакай медод ва саҳифаи
+// `/contracts` онро нишон медод, вале ин экран мегуфт «дастрас нест». Акнун
+// маълумот аз худи `GET /portal/properties/{id}/` меояд (майдони `contract`)
+// ва СЕ ҳолат ошкоро ҷудо шудаанд:
+//   * шартнома ҲАСТ    -> майдонҳои воқеӣ + истинод ба худи шартнома;
+//   * шартнома НЕСТ    -> ҷумлаи ҲАМИН квартира («барои ин квартира ҳанӯз
+//     шартнома нест»), на ҷумлаи ГЛОБАЛии саҳифаи `/contracts`;
+//   * шакл НОФАҲМО    -> ХАТОи ошкор. Хомӯш «шартнома нест» гуфтан ҳамон
+//     ваъдаи дурӯғро аз backend ба клиент мекӯчонд (ниг. `readContract`).
 //
 // ҲЕҶ export-и иловагӣ дар ин файл набошад (дарси Phase 8).
 
@@ -26,12 +32,14 @@ import type {
   CustomerHandoverListItem,
   CustomerProgressPublicationListItem,
   CustomerPropertyDetail,
+  PortalPendingSection,
 } from "@buildhub/types";
 import { useCustomerAuth } from "../../../auth";
 import { PortalBadge } from "../../../components/PortalBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
 import {
   areaOrNone,
+  contractTone,
   dateOrNone,
   dateTimeOrNone,
   enumText,
@@ -49,14 +57,104 @@ import { portalErrorKey } from "../../../errors";
 import { useLocale } from "../../../locale";
 
 /**
- * Бахшҳое, ки backend ҳоло `null` медиҳад — тартиби намоиш.
+ * Бахши `contract`-и `PortalPropertyDetailSerializer`.
  *
- * «Молия» аз ин рӯйхат БАРОМАД: аз мавҷи 9.4/9.5 он маълумоти ВОҚЕиро аз
- * `GET /portal/balance/` мегирад. «Рафти сохтмон» низ БАРОМАД: аз мавҷи 9.6
- * он навсозии ВОҚЕиро аз `GET /portal/progress/` мегирад. «Қабул» дар мавҷи
- * 9.8 БАРОМАД: он раванди ВОҚЕиро аз `GET /portal/handover/` мегирад.
+ * *** ЧАРО ТИПИ МАҲАЛЛӢ ***
+ * Дар `@buildhub/types` майдон ҳанӯз `PortalPendingSection`
+ * (`Record<string, unknown> | null`) аст — қарордоди мавҷи 9.2, вақте ки
+ * backend ҳамеша `null` медод. Ҳамин саҳифа соҳиби он бастаи тип нест,
+ * бинобар ин шакл ин ҷо МАҲАЛЛӢ эълон мешавад. Backend майдонҳои
+ * `unit_number`/`project_name`-ро низ медиҳад (serializer бо саҳифаи
+ * `/contracts` муштарак аст), вале ин экран онҳоро аллакай дар боло дорад
+ * ва такрор намекунад.
  */
-const PENDING_SECTIONS = ["customerPortal.properties.section.contract"];
+type PropertyContract = {
+  id: string;
+  contract_number: string;
+  contract_type: string;
+  status: string;
+  currency: string;
+  contract_value: string;
+  signed_date: string | null;
+  effective_date: string | null;
+};
+
+/**
+ * Натиҷаи хондани бахши `contract` — СЕ ҳолати ҶУДО.
+ *
+ * *** ЧАРО СЕТО, НА ДУТО ***
+ * Пеш аз ин ҳар номувофиқати шакл `null` мешуд ва экран «ҳоло ягон шартнома
+ * кушода нашудааст» менавишт — яъне ҳамон синфи ваъдаи дурӯғ, ки ин кор
+ * мехост бартараф кунад, аз backend ба клиент кӯчид. «Шартнома НЕСТ» ҷавоби
+ * ДОМЕН аст (объект танҳо банд аст), «шаклро нафаҳмидам» нуқсони СИСТЕМА —
+ * ва харидор набояд дуюмиро ҳамчун аввалӣ бихонад.
+ */
+type ContractRead =
+  | { kind: "none" }
+  | { kind: "invalid" }
+  | { kind: "ready"; contract: PropertyContract };
+
+/**
+ * Маблағ ба САТРи Decimal — БЕ ҳеҷ ҳисоби float.
+ *
+ * *** ЧАРО РАҚАМ НИЗ ҚАБУЛ МЕШАВАД ***
+ * `PortalContractListSerializer.contract_value` `DecimalField` аст ва он
+ * сатр ё рақам баровардани худро аз танзими ГЛОБАЛии DRF
+ * `COERCE_DECIMAL_TO_STRING` мегирад. Он дар `REST_FRAMEWORK`-и лоиҳа умуман
+ * эълон нашудааст, яъне ба пешфарзи худи DRF такя мекунад — як сатри
+ * танзимот дар оянда кофист, ки ин майдон рақами JSON шавад. То ҳол ҳамон
+ * сатр бахши шартномаро ба «шартнома нест» табдил медод, дар ҳоле ки саҳифаи
+ * `/contracts` ҳамон шартномаро нишон медод.
+ *
+ * `Number(...)`/`parseFloat` ин ҷо низ МАМНӮЪ: рақам аллакай аз `JSON.parse`
+ * омадааст ва ягона кори бехатар аз он сохтани САТР аст, бе ҳисоб. Шакли
+ * экспоненсиалӣ (`1e+21`) рад мешавад — `formatMoney` бо BigInt кор мекунад
+ * ва чунин сатр ба он қимати бемаъно медиҳад.
+ */
+function readMoney(value: unknown): string | null {
+  if (typeof value === "string") return value.trim() === "" ? null : value;
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const text = String(value);
+  return /^-?\d+(\.\d+)?$/.test(text) ? text : null;
+}
+
+/**
+ * `contract`-и ҷавобро мехонад — бо санҷиши RUNTIME, на бо `as`.
+ *
+ * `as` дурӯғи дуюмро месохт: агар сервер рӯзе шакли дигар диҳад, экран бо
+ * `undefined` дар нимаи ҷадвал мешикаст. Ин ҷо ҷавоби ғайричашмдошт ба
+ * ҳолати ХАТО меравад (ниг. `ContractRead`), на ба «шартнома нест».
+ */
+function readContract(value: PortalPendingSection): ContractRead {
+  if (value === null) return { kind: "none" };
+  const { id, contract_number, contract_type, status, currency } = value;
+  const contractValue = readMoney(value.contract_value);
+  if (
+    typeof id !== "string" ||
+    typeof contract_number !== "string" ||
+    typeof contract_type !== "string" ||
+    typeof status !== "string" ||
+    typeof currency !== "string" ||
+    contractValue === null
+  ) {
+    return { kind: "invalid" };
+  }
+  const signed = value.signed_date;
+  const effective = value.effective_date;
+  return {
+    kind: "ready",
+    contract: {
+      id,
+      contract_number,
+      contract_type,
+      status,
+      currency,
+      contract_value: contractValue,
+      signed_date: typeof signed === "string" ? signed : null,
+      effective_date: typeof effective === "string" ? effective : null,
+    },
+  };
+}
 
 export default function PropertyDetailPage() {
   const { locale, t } = useLocale();
@@ -172,6 +270,8 @@ export default function PropertyDetailPage() {
     );
   }
 
+  const contract = readContract(item.contract);
+
   // Ошёна: рақам ва номи он метавонанд ҳарду холӣ бошанд.
   const floorText =
     item.floor.number === null
@@ -245,6 +345,76 @@ export default function PropertyDetailPage() {
             alt={t("customerPortal.properties.plan.alt")}
           />
         )}
+      </section>
+
+      {/* --- ШАРТНОМА: маълумоти ВОҚЕӢ аз худи ҷавоби объект (Phase 16) --- */}
+      <section className="card">
+        <h2>{t("customerPortal.properties.section.contract")}</h2>
+        {contract.kind === "none" ? (
+          // «Ҳанӯз шартнома нест» — матни ҲАМИН квартира, на ҷумлаи ГЛОБАЛии
+          // саҳифаи `/contracts` («ягон шартнома надоред»). Харидор метавонад
+          // барои квартираи дигар шартнома дошта бошад ва ҷумлаи умумӣ ин ҷо
+          // дурӯғ мебуд. Ин ҳолати ВОҚЕиест (объект танҳо банд аст), на
+          // нуқсони система.
+          <p className="k">{t("customerPortal.properties.contract.empty")}</p>
+        ) : contract.kind === "invalid" ? (
+          // Шакли ҷавобро нафаҳмидем. Хомӯш «шартнома нест» гуфтан ҳамон
+          // ваъдаи дурӯғе мебуд, ки ин кор барояш вуҷуд дорад — бинобар ин
+          // ошкоро хато нишон дода мешавад ва роҳи `/contracts` мемонад.
+          <p className="error" role="alert">
+            {t("customerPortal.properties.contract.error")}
+          </p>
+        ) : (
+          <>
+            <p>
+              <PortalBadge
+                tone={contractTone(contract.contract.status)}
+                label={enumText(
+                  locale,
+                  t,
+                  "customerPortal.contracts.status.",
+                  contract.contract.status
+                )}
+              />
+            </p>
+            <dl className="pairs">
+              <dt>{t("customerPortal.contracts.field.number")}</dt>
+              <dd>{textOrNone(t, contract.contract.contract_number)}</dd>
+
+              <dt>{t("customerPortal.contracts.field.type")}</dt>
+              <dd>
+                {enumText(
+                  locale,
+                  t,
+                  "customerPortal.contracts.type.",
+                  contract.contract.contract_type
+                )}
+              </dd>
+
+              <dt>{t("customerPortal.contracts.field.value")}</dt>
+              <dd>
+                {moneyOrNone(
+                  locale,
+                  t,
+                  contract.contract.contract_value,
+                  contract.contract.currency
+                )}
+              </dd>
+
+              <dt>{t("customerPortal.contracts.field.signedDate")}</dt>
+              <dd>{dateOrNone(locale, t, contract.contract.signed_date)}</dd>
+
+              <dt>{t("customerPortal.contracts.field.effectiveDate")}</dt>
+              <dd>{dateOrNone(locale, t, contract.contract.effective_date)}</dd>
+            </dl>
+            <Link className="row-link" href={`/contracts/${contract.contract.id}`}>
+              {t("customerPortal.contracts.open")}
+            </Link>
+          </>
+        )}
+        <Link className="row-link" href="/contracts">
+          {t("customerPortal.contracts.title")}
+        </Link>
       </section>
 
       {/* --- МОЛИЯ: маълумоти ВОҚЕӢ аз `GET /portal/balance/` (§42) -------- */}
@@ -391,13 +561,6 @@ export default function PropertyDetailPage() {
           {t("customerPortal.handover.title")}
         </Link>
       </section>
-
-      {PENDING_SECTIONS.map((key) => (
-        <section className="card" key={key}>
-          <h2>{t(key)}</h2>
-          <p className="k">{t("customerPortal.properties.section.pending")}</p>
-        </section>
-      ))}
 
       <Link className="row-link" href="/properties">
         {t("customerPortal.common.action.back")}

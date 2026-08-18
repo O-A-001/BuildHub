@@ -16,8 +16,26 @@
   --fg: #10233a;
   --muted: #5b6b7f;
   --border: #dbe3ec;
+  /*
+   * СЕ НАҚШИ ҶУДО, НА ЯК РАНГ.
+   *
+   * Ранги ширкат аз база меояд ва мизоҷ ҳар серо дар вақти иҷро аз нав ҳисоб
+   * мекунад (`app/(portal)/layout.tsx`). Пештара танҳо `--accent` иваз мешуд ва
+   * `--accent-fg` СОБИТИ сафед буд: ширкат бо ранги равшан (`#FFFFFF` низ
+   * шакли қонунист) тугмаи асосиро сафед-дар-сафед мекард.
+   *
+   *   --accent      — ПУРКУНӢ (заминаи тугма, нишони шумора);
+   *   --accent-fg   — матн ДАР БОЛОИ он пуркунӣ;
+   *   --accent-text — ҳамон ранг ҳамчун МАТН/канор дар заминаи равшани саҳифа;
+   *                   агар ранги ширкат барои хониш равшан бошад, мизоҷ онро
+   *                   то ҳадди WCAG AA торик мекунад.
+   *
+   * Пешфарзи поён контрасти 4.9:1-ро дар заминаи сафед медиҳад, бинобар ин
+   * `--accent-text` бо `--accent` баробар аст.
+   */
   --accent: #1d6fd6;
   --accent-fg: #ffffff;
+  --accent-text: #1d6fd6;
   --danger: #b91c1c;
   --radius: 14px;
   /* Баландии навигатсияи поён + минтақаи бехатари iOS. */
@@ -58,7 +76,8 @@ p {
 }
 
 a {
-  color: var(--accent);
+  /* Матн дар заминаи равшан — нақши `--accent-text`, на пуркунӣ. */
+  color: var(--accent-text);
   text-decoration: none;
 }
 
@@ -140,7 +159,7 @@ a {
 
 .bottom-nav a[aria-current="page"] {
   background: #e8f1fd;
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -386,7 +405,10 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid var(--accent);
+  /* `outline-offset` халқаро БЕРУНИ элемент мегузорад, яъне он ба заминаи
+     саҳифа меафтад — ҳамон нақши `--accent-text`. Халқаи нонамоён фокусро
+     барои корбари клавиатура гум мекард (§95). */
+  outline: 3px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -687,7 +709,7 @@ textarea {
 }
 
 textarea:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--accent-text);
   outline-offset: 2px;
 }
 
@@ -711,7 +733,7 @@ textarea:focus-visible {
 .thread .msg--mine {
   justify-self: end;
   background: var(--surface-2, var(--surface));
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 .thread .msg--theirs {
@@ -730,7 +752,7 @@ textarea:focus-visible {
 /* Корти огоҳиномаи ХОНДАНАШУДА — канори чап. Матни «Нахондашуда» дар канори
    он ҳатмист. */
 .card--unread {
-  border-left: 4px solid var(--accent);
+  border-left: 4px solid var(--accent-text);
 }
 
 /* Рӯйхати ҳамвор (рӯйхати санҷиш, нуқсҳо, ҳуҷҷатҳо, давраҳои кафолат,
@@ -766,7 +788,7 @@ textarea:focus-visible {
 .ok {
   margin: 12px 0 0;
   padding: 10px 12px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-text);
   border-radius: var(--radius);
   font-size: 15px;
 }

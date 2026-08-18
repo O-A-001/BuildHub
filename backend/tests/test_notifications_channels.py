@@ -44,9 +44,11 @@ from apps.notifications.channels import (
 )
 from apps.notifications.models import DeliveryAttempt, Notification
 from apps.notifications.templates import (
+    BILLING_TEMPLATES,
     KNOWN_TEMPLATES,
     TEMPLATE_REGISTRY,
     EmailTemplate,
+    MessageTemplate,
     TemplateCategory,
 )
 from apps.permissions.constants import ALL_CODES, PERMISSIONS
@@ -152,10 +154,26 @@ def test_registry_shape_and_lookup_helpers():
 # 2. Реестри қолаб — ЯГОНА
 # =============================================================================
 def test_the_eight_billing_templates_still_work_after_the_move():
-    """Тести РЕГРЕССИЯ: реестр ҷои худро иваз кард, қарордод — не."""
+    """Тести РЕГРЕССИЯ: реестр ҷои худро иваз кард, қарордод — не.
+
+    *** ЧАРО ИН РӮЙХАТ АЗ ``KNOWN_TEMPLATES`` БА ``BILLING_TEMPLATES`` КӮЧИД ***
+
+    Ин ТАҒЙИРИ ҚАСДОНАИ рафтор аст, на «сабз кардани тест». Нусхаи пешина
+    ``set(KNOWN_TEMPLATES)``-ро бо ҳашт код ба таври ДАҚИҚ баробар мекард ва
+    аз ин рӯ ҳар қолаби нави ғайрибиллингӣ онро мешикаст. Дар амал он реестрро
+    ҳамчун «ҷадвали мактубҳои биллинг» қулф мекард — ва маҳз ҳамин қулф сабаб
+    шуд, ки то Phase 16 ҲЕҶ қолаби маркетингӣ дар маҳсулот вуҷуд надошт,
+    дарвозаи розигӣ ҳеҷ гоҳ кор намекард ва ҳамаи тестҳои он реестрро
+    ``monkeypatch`` мекарданд.
+
+    Даъвои АСЛИИ ин тест — «ҳашти биллинг ҷои худро гум накарданд ва ҳамоно
+    render мешаванд» — пурра нигоҳ дошта шуд, вале акнун бо рӯйхати ҶУДОи
+    ``BILLING_TEMPLATES`` ифода мешавад. Он рӯйхат маҳз ба ҳамин мақсад
+    ҳаст ва қолаби нави корӣ дигар ба он даст намерасонад.
+    """
     from apps.subscriptions import services_email
 
-    assert set(services_email.KNOWN_TEMPLATES) == {
+    assert set(BILLING_TEMPLATES) == {
         "welcome",
         "verify_email",
         "invoice_issued",
@@ -165,6 +183,8 @@ def test_the_eight_billing_templates_still_work_after_the_move():
         "subscription_cancelled",
         "company_suspended",
     }
+    # Ҳашт коди биллинг ҳамоно аз ``services_email`` дастрасанд.
+    assert set(BILLING_TEMPLATES) <= set(services_email.KNOWN_TEMPLATES)
     for code in services_email.KNOWN_TEMPLATES:
         subject, body = services_email.render_email(code, {})
         assert subject and body
@@ -204,12 +224,39 @@ def test_all_billing_templates_are_transactional():
     """Ҳашт мактуби биллинг ба ҳодисаи молиявӣ посух медиҳанд, на ба фурӯш.
 
     Агар яке аз онҳо тасодуфан ``marketing`` мешуд, дарвозаи розигӣ онро
-    мебаст ва муштарӣ дар бораи ҳисобномаи худ умуман намешунид.
+    мебаст ва муштарӣ дар бораи ҳисобномаи худ умуман намешунид. Ҳалқа акнун
+    аз рӯи ``BILLING_TEMPLATES`` меравад, на аз рӯи тамоми реестр — вагарна
+    ҳар қолаби нави маркетингӣ ин даъворо ба дурӯғ табдил медод, дар ҳоле ки
+    худи даъво маҳз дар бораи ҲАШТИ биллинг аст.
     """
-    for code in KNOWN_TEMPLATES:
+    for code in BILLING_TEMPLATES:
         assert TEMPLATE_REGISTRY[code].category == TemplateCategory.TRANSACTIONAL
         assert TEMPLATE_REGISTRY[code].channels == (ChannelCode.EMAIL,)
     assert EmailTemplate.INVOICE_ISSUED in KNOWN_TEMPLATES
+
+
+def test_the_portal_announcement_is_a_real_marketing_template():
+    """Дарвозаи розигӣ дар МАҲСУЛОТ роҳи иҷрошаванда дорад (Phase 16).
+
+    То ин мавҷ реестр ҳатто ЯК қолаби ``marketing`` надошт. Оқибати он ноаён
+    буд: ``services_bulk._consent_denial`` барои ҳар қолаби ғайримаркетингӣ
+    фавран ``""`` бармегардонад — яъне ``marketing_consent``-и ҷамъовардаи
+    ``CustomerRecipient`` ҲЕҶ ҶО санҷида намешуд ва ҳамаи харидорон паём
+    мегирифтанд. Даъвои «розигӣ дур зада намешавад» танҳо дар бораи қолаби
+    ``monkeypatch``-и тест рост меомад.
+
+    Ин тест маҳз ҳамон холигоҳро мебандад: қолаби воқеӣ ҳаст ва категорияи он
+    ``marketing`` мебошад.
+    """
+    definition = TEMPLATE_REGISTRY[MessageTemplate.PORTAL_ANNOUNCEMENT]
+    assert definition.category == TemplateCategory.MARKETING
+    assert MessageTemplate.PORTAL_ANNOUNCEMENT not in BILLING_TEMPLATES
+    # ``in_app`` ҳатмист: сатри огоҳиномаи кабинет ХУДИ таҳвили in-app аст.
+    assert set(definition.channels) == {ChannelCode.IN_APP, ChannelCode.EMAIL}
+    # Реестри маркетингӣ дигар холӣ нест — вуруди дарвозаи розигӣ.
+    from apps.notifications.templates import templates_for_category
+
+    assert MessageTemplate.PORTAL_ANNOUNCEMENT in templates_for_category(TemplateCategory.MARKETING)
 
 
 def test_unknown_template_code_falls_back_instead_of_raising():

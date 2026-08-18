@@ -22,6 +22,7 @@ import {
   createPortalPaymentProofsApi,
   createPortalPaymentsApi,
 } from "./billing";
+import { createPortalBrandingApi, createPortalChannelsApi } from "./branding";
 import { createPortalDashboardApi } from "./dashboard";
 import { createPortalHandoverApi } from "./handover";
 import { PORTAL_ROOT, type CustomerPortalHttp } from "./http";
@@ -112,6 +113,22 @@ export function createCustomerPortalApi(http: CustomerPortalHttp) {
      */
     dashboard: createPortalDashboardApi(http),
 
+    /**
+     * `GET /portal/branding/` — ном, логотип ва ранги ХУДИ ширкат (16).
+     *
+     * Ҳеҷ гоҳ намепартояд: нокомӣ `null` медиҳад ва сарлавҳа ба номи ҷории
+     * i18n мефарояд — ниг. `./branding.ts`.
+     */
+    branding: createPortalBrandingApi(http),
+
+    /**
+     * `GET /portal/channels/` — ҳолати ВОҚЕИИ каналҳои таҳвил (16).
+     *
+     * Экрани «Профил» то ин мавҷ рӯйхати СОБИТ дошт ва матни «ҳанӯз васл
+     * нашудааст» рӯзи васли канали воқеӣ ба дурӯғ табдил меёфт.
+     */
+    channels: createPortalChannelsApi(http),
+
     /** Мизи кории корманд — `/customers/…`. */
     staff: createStaffCustomerPortalApi(http),
   };
@@ -159,6 +176,14 @@ export { createPortalUploadsApi, type PortalUploadsApi } from "./uploads";
 export { createPortalHandoverApi, type PortalHandoverApi } from "./handover";
 export { createPortalWarrantyApi, type PortalWarrantyApi } from "./warranty";
 export { createPortalDashboardApi, type PortalDashboardApi } from "./dashboard";
+export {
+  createPortalBrandingApi,
+  createPortalChannelsApi,
+  PORTAL_BRANDING_PATH,
+  PORTAL_CHANNELS_PATH,
+  type PortalBrandingApi,
+  type PortalChannelsApi,
+} from "./branding";
 export { createStaffHandoversApi, type StaffHandoversApi } from "./staffHandover";
 export {
   createStaffWarrantyPeriodsApi,
