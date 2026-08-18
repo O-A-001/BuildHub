@@ -995,7 +995,11 @@ AWS_S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", default="http://localhost:9000")
 AWS_S3_PUBLIC_ENDPOINT_URL = env("S3_PUBLIC_ENDPOINT_URL", default=AWS_S3_ENDPOINT_URL)
 AWS_S3_REGION_NAME = env("S3_REGION", default="us-east-1")
 AWS_S3_USE_SSL = env.bool("S3_USE_SSL", default=False)
-FILE_SIGNED_URL_TTL = env.int("FILE_SIGNED_URL_TTL", default=300)  # seconds
+# Умри URL-и имзошуда. Он бояд аз `PUBLIC_SITE_CACHE_TTL` ХЕЛЕ дарозтар
+# бошад — сабаб дар шарҳи ҳамон танзимот (ҷавоби кэшшуда набояд имзои
+# мурдаро дар бар гирад). 900с ҳам ISR-и Next (60с) ва ҳам кэши сайти
+# оммавӣ (120с) -ро бо захираи калон мепӯшонад.
+FILE_SIGNED_URL_TTL = env.int("FILE_SIGNED_URL_TTL", default=900)  # seconds
 FILE_MAX_UPLOAD_BYTES = env.int("FILE_MAX_UPLOAD_BYTES", default=26_214_400)  # 25 MiB
 FILE_ALLOWED_CONTENT_TYPES = env.list(
     "FILE_ALLOWED_CONTENT_TYPES",
@@ -1592,7 +1596,26 @@ TENANT_BASE_DOMAIN = env("TENANT_BASE_DOMAIN", default="localhost")
 # CSV; dev: `localhost` (масалан company-a.localhost).
 PUBLIC_BASE_DOMAINS = env.list("PUBLIC_BASE_DOMAINS", default=["localhost"])
 #: TTL-и cache-и resolve ва bootstrap-и сайти оммавӣ, сония.
-PUBLIC_SITE_CACHE_TTL = env.int("PUBLIC_SITE_CACHE_TTL", default=300)
+#
+# *** ЧАРО ИН РАҚАМ БО `FILE_SIGNED_URL_TTL` БАЙНИ ХУД БАСТА АСТ ***
+#
+# Bootstrap-и сайти оммавӣ URL-ҳои presigned-и MinIO дорад (логотип, расми
+# лоиҳа). Ҳарду TTL 300 сония буданд ва ин ҳисоб намешуд: ҷавоб дар лаҳзаи
+# 0 кэш мешавад ва то лаҳзаи 300 дода мешавад, вале имзои дарунаш низ дар
+# лаҳзаи 300 мемирад. Илова бар ин ISR-и Next `revalidate=60` як қабати
+# дигари кэш мегузорад.
+#
+# Натиҷа — тирезаи мунтазами ~40–60 сония дар ҳар давр, ки МЕҲМОН ба ҷои
+# расм 403 мегирад. QA-и зинда инро бо полли 20-намунагӣ гирифт: намунаи №8
+# боқимондаи имзо −14с, логотип 403; №9 −34с, 403; боқӣ ҳама 200.
+#
+# Ҳал: кэши сайти оммавӣ бояд аз умри имзо КӮТОҲТАР бошад, то ҳар ҷавоби
+# додашуда имзои ҳанӯз зинда дошта бошад. Ин ҷо кэш 120с ва имзо 900с аст —
+# захираи 780-сонияӣ ҳам ISR ва ҳам кэши байнироҳиро мепӯшонад.
+#
+# Ҳангоми тағйири ҳар ду рақам ин нобаробарӣ бояд нигоҳ дошта шавад;
+# `tests/test_public_media_urls.py` онро иҷрошаванда мекунад.
+PUBLIC_SITE_CACHE_TTL = env.int("PUBLIC_SITE_CACHE_TTL", default=120)
 # Fallback-и dev: агар ҳеҷ қоида tenant-ро наёбад, ҳамин slug истифода
 # мешавад — ТАНҲО вақте DEBUG=True (дар resolution.py санҷида мешавад).
 PUBLIC_SITE_DEV_TENANT = env("PUBLIC_SITE_DEV_TENANT", default="")
