@@ -204,6 +204,53 @@ def test_localhost_origin_blocks_startup(key):
     _assert_blocked({key: "http://localhost:3000"}, mentions=key)
 
 
+def test_wildcard_allowed_hosts_blocks_startup():
+    """`*` аз санҷиши ҲУЗУР озодона мегузашт — ва `manage.py check` хомӯш буд.
+
+    `ALLOWED_HOSTS` ЯГОНА дарвозаи `Host` аст: nginx-и мо
+    `listen 80 default_server; server_name _;` дорад ва ҳар Host-и номаълумро
+    ба ҳамин app мефиристад. Бо `*` `apps/common/pagination.py` (DRF,
+    `request.build_absolute_uri`) Host-и ҳамлагарро дар линкҳои
+    `next`/`previous` инъикос мекунад.
+    """
+    _assert_blocked({"DJANGO_ALLOWED_HOSTS": "*"}, mentions="DJANGO_ALLOWED_HOSTS")
+
+
+def test_wildcard_hidden_in_a_longer_host_list_blocks_startup():
+    """`*` дар мобайни рӯйхат ҳамон қадар кушода аст — Django онро ҷудо мебинад."""
+    _assert_blocked(
+        {"DJANGO_ALLOWED_HOSTS": "app.buildhub.tj,*,api.buildhub.tj"},
+        mentions="DJANGO_ALLOWED_HOSTS",
+    )
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1"])
+def test_dev_allowed_hosts_block_startup(host):
+    """Пешфарзи `base.py` маҳз ҳамин ҷуфт аст — дар истеҳсол он маънои
+    «касе ин калидро нагузоштааст»-ро дорад (ҳамон мантиқи
+    `CORS_ALLOWED_ORIGINS`-и боло)."""
+    _assert_blocked(
+        {"DJANGO_ALLOWED_HOSTS": f"app.buildhub.tj,{host}"},
+        mentions="DJANGO_ALLOWED_HOSTS",
+    )
+
+
+def test_real_domain_list_boots_and_is_applied():
+    """Рӯйхати ВОҚЕӢ бояд бе шикоят гузарад — вагарна муҳофиз хизматро мебаст.
+
+    Wildcard-и зерсоҳа (`.buildhub.tj`) низ иҷозат дорад: он БАСТА аст ба як
+    домен, бар хилофи `*`.
+    """
+    result = _boot(
+        {"DJANGO_ALLOWED_HOSTS": "app.buildhub.tj,api.buildhub.tj,.buildhub.tj"},
+        show="ALLOWED_HOSTS",
+    )
+    assert result.returncode == 0, result.stderr[-3000:]
+    assert (
+        "SETTING=['app.buildhub.tj', 'api.buildhub.tj', '.buildhub.tj']" in result.stdout
+    ), result.stdout
+
+
 @pytest.mark.parametrize("key", ["CORS_ALLOWED_ORIGINS", "CSRF_TRUSTED_ORIGINS"])
 def test_empty_origin_list_blocks_startup(key):
     _assert_blocked({key: ""}, mentions=key)
@@ -327,17 +374,39 @@ def test_ordinary_user_cannot_read_the_schema(api, make_user):
 # --- Масъалаи 6: танзимоти хурд ---------------------------------------------
 
 
-def test_connection_health_checks_accompany_persistent_connections():
-    """`CONN_MAX_AGE > 0` бе санҷиши саломатӣ пайвасти МУРДАро ба корбар медиҳад.
+def test_persistent_connections_are_off_by_default():
+    """Пешфарз бояд `CONN_MAX_AGE=0` бошад (қарори Phase 18, валидатсияи ниҳоӣ).
+
+    Лоиҳа ASGI-ро иҷро мекунад ва дар ASGI Django пайвастро танҳо дар сарҳади
+    дархост ва танҳо дар ҳамон thread мебандад. Бо `CONN_MAX_AGE=60` thread-и
+    бекор пайвасти худро абадӣ нигоҳ медошт: дар ченкунии воқеӣ 62 пайвасти
+    бекор ҳадди 100-и PostgreSQL-ро тамом кард ва login `too many clients`
+    дод. Асос дар `config/settings/base.py` (шарҳи `CONN_MAX_AGE`) аст.
 
     Тавассути зерпротсесс санҷида мешавад, зеро `config/settings/test.py`
     `DATABASES`-ро ПУРРА иваз мекунад (SQLite ё `DATABASE_URL`-и тоза) ва
     қиматҳои `base.py` дар муҳити тест умуман намемонанд.
     """
-    conn_max_age = _boot(show="DATABASES")
-    assert conn_max_age.returncode == 0, conn_max_age.stderr[-3000:]
-    assert "'CONN_MAX_AGE': 60" in conn_max_age.stdout, conn_max_age.stdout
-    assert "'CONN_HEALTH_CHECKS': True" in conn_max_age.stdout, conn_max_age.stdout
+    booted = _boot(show="DATABASES")
+    assert booted.returncode == 0, booted.stderr[-3000:]
+    assert "'CONN_MAX_AGE': 0" in booted.stdout, booted.stdout
+
+
+def test_connection_health_checks_accompany_persistent_connections():
+    """`CONN_MAX_AGE > 0` бе санҷиши саломатӣ пайвасти МУРДАро ба корбар медиҳад.
+
+    Пайваст метавонад аз тарафи дигар мурда бошад (pgbouncer онро партофт,
+    Postgres restart шуд). Бе `CONN_HEALTH_CHECKS` Django пайвасти мурдаро ба
+    дархости навбатӣ медиҳад ва корбар 500 мегирад — маҳз пас аз restart-и
+    база, яъне дар лаҳзае, ки система бояд худ ба худ барқарор мешуд.
+
+    Инвариант санҷида мешавад, на рақами собит: насбе, ки pooling-ро фаъол
+    мекунад (`DB_CONN_MAX_AGE`), бояд санҷиши саломатиро ҳамроҳ дошта бошад.
+    """
+    booted = _boot({"DB_CONN_MAX_AGE": "60"}, show="DATABASES")
+    assert booted.returncode == 0, booted.stderr[-3000:]
+    assert "'CONN_MAX_AGE': 60" in booted.stdout, booted.stdout
+    assert "'CONN_HEALTH_CHECKS': True" in booted.stdout, booted.stdout
 
 
 def test_cookie_samesite_is_declared_explicitly():

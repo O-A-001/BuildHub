@@ -283,6 +283,34 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL", default=REDIS_URL)
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=REDIS_URL)
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
+
+# *** ЧАРО `visibility_timeout` ОШКОРО ЭЪЛОН МЕШАВАД ***
+#
+# Redis дар Celery навбати ҲАҚИҚӢ нест: паём ба worker дода мешавад ва дар
+# ZSET-и `unacked` мемонад, то ки `ack` ояд. Агар дар давоми
+# `visibility_timeout` (пешфарзи kombu — **3600с**) `ack` наояд, kombu паёмро
+# «гумшуда» ҳисоб мекунад ва онро аз нав НАМОЁН мегардонад — яъне НУСХАИ
+# ДУЮМИ ҳамон вазифа ба worker меравад.
+#
+# Бо `task_acks_late = True`-и боло `ack` танҳо ПАС АЗ иҷро меояд. Ва вазифаи
+# бо `countdown`/`eta` таъхиршуда дар ҳамон лаҳза ба worker дода мешавад ва то
+# фаро расидани вақташ дар ХОТИРАИ ӯ мехобад — тамоми ин муддат паём `unacked`
+# аст. Ҷадвалҳои backoff-и мо аз 3600 ДАРОЗТАРанд:
+#   * `apps/integrations/tasks_webhook.py::BACKOFF_SCHEDULE` → то 21600с (6 соат)
+#   * `apps/notifications/services_delivery.py::BACKOFF_SCHEDULE` → то 7200с
+# Яъне ҳар кӯшиши такрории `deliver_webhook`-и бо таъхири >1 соат ҲАТМАН ду
+# маротиба иҷро мешуд. Ин фарзия нест: дар логи стеки зинда 33 UUID-и
+# `deliver_webhook` бо фарқи маҳз 3600–3700с такрор шуда буданд.
+#
+# Idempotency ин ҷо ҳимояи охирин аст (`_lock()` бо `select_for_update`), вале
+# дархости HTTP-и берунӣ БЕРУН аз транзаксия меравад — яъне такрор метавонад
+# ба POST-и дукаратаи endpoint-и мизоҷ табдил ёбад. Ҳалли дуруст — набояд
+# умуман такрор шавад.
+#
+# Қимат бояд аз БУЗУРГТАРИН таъхири мумкин зиёд бошад (24 соат ⋙ 6 соат).
+# Ҳангоми илова кардани backoff-и дарозтар тести
+# `tests/test_celery_visibility_timeout.py` СУРХ мешавад.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 86_400}
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_TASK_DEFAULT_QUEUE = "default"
@@ -596,6 +624,18 @@ CELERY_BEAT_SCHEDULE = {
     "saas-expire-trials": {
         "task": "apps.subscriptions.tasks.expire_trials",
         "schedule": crontab(minute="5", hour="*/1"),
+        "options": {"queue": "maintenance"},
+    },
+    # *** ЧАРО САТИ 15 ДАҚИҚА, ЯЪНЕ ПЕШ АЗ ``saas-generate-recurring-invoices``
+    # (35) ***
+    # Обунаи «дар охири давра бекор» набояд ҳисобномаи давраи НАВро гирад.
+    # Филтри ҳисобномадиҳӣ аллакай ``cancel_at_period_end=False`` дорад, вале
+    # тартиб ҳимояи дуюм аст: агар рӯзе он филтр иваз шавад, обунаи мурда то
+    # ҳисобномадиҳӣ аллакай ``expired`` мешавад ва ба ҳар ҳол ҳисобнома
+    # намегирад. Ҳамон мулоҳизаи «ҳисобномаи даврӣ ПЕШ аз занҷири қарз».
+    "saas-expire-subscriptions": {
+        "task": "apps.subscriptions.tasks.expire_subscriptions",
+        "schedule": crontab(minute="15", hour="*/1"),
         "options": {"queue": "maintenance"},
     },
     "saas-notify-trials-ending": {
@@ -1093,6 +1133,14 @@ REST_FRAMEWORK = {
         # токен + `max_attempts`-и худи challenge аст, на ин сатил.
         "password_reset": env("THROTTLE_PASSWORD_RESET", default="5/min"),
         "password_reset_confirm": env("THROTTLE_PASSWORD_RESET_CONFIRM", default="10/min"),
+        # --- Танзими 2FA (Phase 18) ---
+        # `POST /auth/2fa/setup/` БО auth аст, вале то ҳол ҳеҷ ҳад надошт. Ҳар
+        # дархост сирри нави крипто месозад ва (пас аз ислоҳи Phase 18) пароли
+        # ҷориро месанҷад, агар дастгоҳи фаъол мавҷуд бошад — яъне бе сатил он
+        # ҳам ҳалқаи ройгони санҷиши парол мешуд, ҳам роҳи ифлос кардани
+        # ҷадвали дастгоҳҳо. 10/дақ аз кори ВОҚЕИИ корбар (як насб дар чанд
+        # моҳ) ба маротиб фарохтар аст ва танҳо такрори мошиниро мебандад.
+        "totp_setup": env("THROTTLE_TOTP_SETUP", default="10/min"),
         "invitation": env("THROTTLE_INVITATION", default="20/min"),
         "default_write": env("THROTTLE_WRITE", default="120/min"),
         # --- CRM ва банди объект (Phase 3) ---

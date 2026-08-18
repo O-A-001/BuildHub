@@ -18,6 +18,35 @@ if _missing:
 if SECRET_KEY == "dev-insecure-change-me-in-production":
     raise RuntimeError("Production startup blocked: DJANGO_SECRET_KEY is the dev default.")
 
+# *** ЧАРО `DJANGO_ALLOWED_HOSTS` ДУ БОР САНҶИДА МЕШАВАД ***
+#
+# Дар `_REQUIRED`-и боло танҳо ҲУЗУРИ калид санҷида мешавад, на МАЗМУНИ он.
+# `DJANGO_ALLOWED_HOSTS=*` холӣ нест, пас он санҷишро озодона мегузарад — ва
+# `manage.py check` низ ҳеҷ шикоят намекунад. Яъне роҳи осонтарини «то кор
+# кунад» (`*`) хомӯшона ба истеҳсол мерафт.
+#
+# 【ЧАРО ИН МУҲИМ АСТ】`ALLOWED_HOSTS` ЯГОНА дарвозаи санҷиши `Host` аст.
+# nginx-и мо ҳимоя НАМЕКУНАД: `infrastructure/nginx/nginx.conf` бо
+# `listen 80 default_server; server_name _;` кор мекунад ва ҲАР Host-и
+# номаълумро ба ҳамин app мефиристад (ҳеҷ `return 444` нест). Бо `*`:
+#   * `apps/common/pagination.py` аз DRF мерос гирифтааст ва линкҳои
+#     `next`/`previous`-ро бо `request.build_absolute_uri()` месозад — яъне
+#     Host-и ҲАМЛАГАР дар ҳар ҷавоби саҳифабандӣ инъикос мешавад;
+#   * ҳар коди ояндае, ки ба `get_host()` такя мекунад, фавран осебпазир
+#     мешавад — бе ҳеҷ огоҳӣ.
+#
+# `localhost`/`127.0.0.1` бо ҳамон сабаби `CORS_ALLOWED_ORIGINS`-и поён рад
+# мешаванд: ин пешфарзи `base.py` аст ва дар истеҳсол маънои «касе ин калидро
+# умуман нагузоштааст»-ро дорад.
+_BAD_HOSTS = [h for h in ALLOWED_HOSTS if h.strip() in ("*", "localhost", "127.0.0.1")]
+if _BAD_HOSTS:
+    raise RuntimeError(
+        "Production startup blocked: DJANGO_ALLOWED_HOSTS contains "
+        f"{', '.join(_BAD_HOSTS)}. It is the only Host-header gate we have (nginx is a "
+        "catch-all default_server), and a wildcard lets any attacker Host be reflected "
+        "into paginated response links. List the real domains explicitly."
+    )
+
 # Every signing/encryption secret must be a real, non-placeholder value. The
 # repo ships dev defaults for these (base.py) — booting production with them
 # would make tokens forgeable / TOTP seeds decryptable.

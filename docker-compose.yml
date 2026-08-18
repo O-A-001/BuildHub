@@ -237,11 +237,20 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BUILDHUB_NGINX_PORT:-8081}/api/v1}
+        # ҚАСДАН нисбӣ — айнан мисли се app-и дигари поён. Ин қимат дар лаҳзаи
+        # BUILD ба bundle дарун пухта мешавад, пас origin-и мутлақи
+        # `localhost:8081` тасвиреро месохт, ки дар ҳар насби ғайри-маҳаллӣ
+        # браузери корбарро ба мошини ХУДИ Ӯ мефиристод (ва
+        # `docker-compose.prod.yml` барои dashboard ҳеҷ `build.args` надорад,
+        # яъне роҳи расмии истеҳсол маҳз ҳамон тасвирро мегирифт).
+        # Dashboard дар ҳамон origin-и nginx хизмат мешавад ва nginx
+        # `location /api/` дорад — роҳи нисбӣ ҳамеша дуруст аст ва бо CSP-и
+        # `connect-src 'self'` мувофиқ меояд.
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
     image: buildhub-frontend:local
     environment:
       NODE_ENV: production
-      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:${BUILDHUB_NGINX_PORT:-8081}/api/v1}
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null 2>&1 || exit 1"]
