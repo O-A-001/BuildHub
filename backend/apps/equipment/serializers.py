@@ -28,6 +28,7 @@ from .models_equipment import (
     EquipmentCategory,
     EquipmentDocument,
     EquipmentDowntime,
+    EquipmentDowntimeAttachment,
     EquipmentMaintenancePlan,
     EquipmentMaintenanceRecord,
     EquipmentUsageLog,
@@ -324,7 +325,51 @@ class MaintenanceCompleteSerializer(ActionSerializer):
 # =============================================================================
 # Корношоямӣ
 # =============================================================================
+class EquipmentDowntimeAttachmentSerializer(serializers.ModelSerializer):
+    """Акси шикаст БЕ `object_key`/`bucket` ва БЕ id-и худи файл.
+
+    *** ЧАРО FK-ҳо БО `pk_field=UUIDField` ***
+
+    Ҷавоби presign дар `@idempotent` ба JSONField нигоҳ дошта мешавад ва
+    `json.dumps` объекти `UUID`-и хомро НАМЕПАЗИРАД — такрори дархост бо
+    ҳамон калид дар лаҳзаи сабт мешикаст. `pk_field` ҳамон id-ро сатр
+    мекунад (ҳамон дарси `warehouse._StringPrimaryKeyField`).
+
+    Id-и `file` қасдан дар ҷавоб нест: `/api/v1/files/{id}/download-url/`-и
+    умумӣ танҳо `file.view` талаб мекунад ва боркаширо аз паҳлуи дарвозаи
+    таҷҳизот мекушод.
+    """
+
+    downtime: serializers.PrimaryKeyRelatedField = serializers.PrimaryKeyRelatedField(
+        read_only=True, pk_field=serializers.UUIDField(format="hex_verbose")
+    )
+    file_name = serializers.CharField(source="file.original_filename", read_only=True, default="")
+    file_status = serializers.CharField(source="file.status", read_only=True, default="")
+    content_type = serializers.CharField(source="file.content_type", read_only=True, default="")
+    size = serializers.IntegerField(source="file.size", read_only=True, default=0)
+
+    class Meta:
+        model = EquipmentDowntimeAttachment
+        fields = [
+            "id",
+            "downtime",
+            "photo_kind",
+            "caption",
+            "captured_at",
+            "file_name",
+            "file_status",
+            "content_type",
+            "size",
+            "created_at",
+            "updated_at",
+            "row_version",
+        ]
+        read_only_fields = fields
+
+
 class EquipmentDowntimeSerializer(serializers.ModelSerializer):
+    attachments = EquipmentDowntimeAttachmentSerializer(many=True, read_only=True)
+
     class Meta:
         model = EquipmentDowntime
         fields = [
@@ -336,6 +381,7 @@ class EquipmentDowntimeSerializer(serializers.ModelSerializer):
             "severity",
             "maintenance",
             "status",
+            "attachments",
             "created_at",
             "updated_at",
             "row_version",
@@ -360,6 +406,37 @@ class EquipmentDowntimeSerializer(serializers.ModelSerializer):
 
 class DowntimeResolveSerializer(ActionSerializer):
     ended_at = serializers.DateTimeField(required=False, allow_null=True)
+
+
+class DowntimeAttachmentUploadSerializer(serializers.Serializer):
+    """Дархости presign. Навъи MIME ва ҳаҷм дар `files.initiate_upload`
+    санҷида мешаванд — рӯйхати ягонаи иҷозат дар танзимот аст, на ин ҷо."""
+
+    filename = serializers.CharField(max_length=255, allow_blank=False)
+    content_type = serializers.CharField(max_length=128, allow_blank=False)
+    size = serializers.IntegerField(min_value=1)
+    photo_kind = serializers.ChoiceField(
+        choices=EquipmentDowntimeAttachment.Kind.choices,
+        required=False,
+        default=EquipmentDowntimeAttachment.Kind.BREAKDOWN,
+    )
+    caption = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class DowntimeAttachmentCompleteSerializer(ActionSerializer):
+    """Тасдиқи анҷоми боркунӣ — version-и ХУДИ замима, на шикаст."""
+
+    checksum = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
+
+
+class DowntimeAttachmentUploadResponseSerializer(serializers.Serializer):
+    attachment = EquipmentDowntimeAttachmentSerializer(read_only=True)
+    upload = serializers.DictField(read_only=True)
+
+
+class DowntimeAttachmentDownloadUrlSerializer(serializers.Serializer):
+    url = serializers.CharField(read_only=True)
+    expires_in = serializers.IntegerField(read_only=True)
 
 
 # =============================================================================

@@ -24,12 +24,15 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_daily as services
+from .api_json import jsonable
+from .filters_field import DailySiteReportFieldFilter
 from .models_daily import DailyReportAttachment, DailySiteReport
 from .serializers_daily import (
     DailyReportAttachmentCompleteSerializer,
@@ -49,6 +52,15 @@ from .serializers_daily import (
 
 #: Коллексияҳои сатрҳо — ҳамон калидҳои ``services.CHILD_MODELS``.
 _COLLECTION_KEYS: tuple[str, ...] = tuple(services.CHILD_MODELS)
+
+#: Scope-и ЯГОНАи идемпотентии оилаи ҳисоботи рӯзона (Phase 15) — ниг.
+#: ``views_task._MUTATE_SCOPE``: як калид = як навишт, дар кадом роҳе, ки
+#: набошад.
+#:
+#: ``create`` ин ҷо НЕСТ, зеро он аллакай дарвозаи худро дорад: маҳдудияти
+#: ягонагии ``(project, report_date, shift)`` дархости такрориро дар сатҳи база
+#: рад мекунад, на ду ҳисоботи ҳамсон месозад.
+_MUTATE_SCOPE = "construction_daily_report_mutate"
 
 
 class DailySiteReportViewSet(
@@ -82,7 +94,9 @@ class DailySiteReportViewSet(
     }
     # ``delete``/``put`` умуман нестанд — DELETE 405 медиҳад.
     http_method_names = ["get", "post", "patch", "head", "options"]
-    filterset_fields = ["project", "status", "shift", "report_date", "author"]
+    # Ҳамон майдонҳои кӯҳна + тирезаи ``report_date__gte/lte`` барои экрани
+    # саҳроӣ (ниг. ``filters_field``).
+    filterset_class = DailySiteReportFieldFilter
     ordering_fields = ["report_date", "created_at", "status"]
     ordering = ["-report_date"]
 
@@ -119,10 +133,19 @@ class DailySiteReportViewSet(
         return authz.has_permission(self.request.membership, code)
 
     def _render(self, report: DailySiteReport, *, status_code: int = 200) -> Response:
-        """Ҳисоботро аз нав мехонад, то сатрҳои навишташуда ҷавобро пур кунанд."""
+        """Ҳисоботро аз нав мехонад, то сатрҳои навишташуда ҷавобро пур кунанд.
+
+        Натиҷа аз ``jsonable`` мегузарад: ``@idempotent`` ҳамин баданро ба
+        ``JSONField`` менависад ва ``UUID``-и хом он ҷо 500 медод (ниг.
+        ``api_json``).
+        """
         fresh = self.get_queryset().filter(pk=report.pk).first()
         return Response(
-            DailySiteReportSerializer(fresh or report, context=self.get_serializer_context()).data,
+            jsonable(
+                DailySiteReportSerializer(
+                    fresh or report, context=self.get_serializer_context()
+                ).data
+            ),
             status=status_code,
         )
 
@@ -205,6 +228,7 @@ class DailySiteReportViewSet(
         responses=DailySiteReportSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def submit(self, request, pk=None):
         """Ҳисоботро месупорад — сатр қулф мешавад."""
         return self._transition(request, services.Status.SUBMITTED)
@@ -215,6 +239,7 @@ class DailySiteReportViewSet(
         responses=DailySiteReportSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def approve(self, request, pk=None):
         """Тасдиқ — муаллиф ҳисоботи ХУДРО тасдиқ карда наметавонад."""
         return self._transition(request, services.Status.APPROVED)
@@ -225,6 +250,7 @@ class DailySiteReportViewSet(
         responses=DailySiteReportSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def reject(self, request, pk=None):
         """Рад — сабаб ҲАТМист."""
         return self._transition(request, services.Status.REJECTED)
@@ -235,6 +261,7 @@ class DailySiteReportViewSet(
         responses=DailySiteReportSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def reopen(self, request, pk=None):
         """Кушодани ҳисобот барои таҳрир — сабаб ва иҷозати тасдиқ ҳатмист."""
         return self._transition(request, services.Status.REOPENED)
@@ -308,6 +335,7 @@ class DailySiteReportViewSet(
         responses=DailyReportAttachmentSerializer,
     )
     @action(detail=True, methods=["post"], url_path="attachments-complete")
+    @idempotent(_MUTATE_SCOPE, required=False)
     def complete_attachment(self, request, pk=None):
         """Боркуниро анҷом медиҳад (idempotent) — файл ``ready`` мешавад."""
         report = self.get_object()
@@ -322,7 +350,9 @@ class DailySiteReportViewSet(
             request=request,
         )
         return Response(
-            DailyReportAttachmentSerializer(updated, context=self.get_serializer_context()).data
+            jsonable(
+                DailyReportAttachmentSerializer(updated, context=self.get_serializer_context()).data
+            )
         )
 
     @extend_schema(

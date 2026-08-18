@@ -29,6 +29,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
@@ -37,6 +38,8 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_task
+from .api_json import jsonable
+from .filters_field import ConstructionTaskFieldFilter
 from .models_task import (
     ConstructionTask,
     ConstructionTaskAttachment,
@@ -74,6 +77,16 @@ else:
     _ViewBase = object
 
 TAGS = ["construction-tasks"]
+
+#: Scope-и ЯГОНАи идемпотентии оилаи вазифа (Phase 15).
+#:
+#: Як scope барои ҳамаи mutation-ҳо, на як барои ҳар роҳ: навбати офлайни
+#: телефон ҳамон ``Idempotency-Key``-ро такрор мефиристад ва бо scope-ҳои
+#: ҷудогона ҳамон калид дар ду роҳ ду навишти ЗИДДИРО мегузаронд (масалан
+#: ``transition`` ва ``assign``). Ҳоло калиди такрорӣ бо роҳи дигар ``409
+#: idempotency_key_conflict`` мегирад — зеро hash-и дархост ``path``-ро низ
+#: дар бар мегирад.
+_MUTATE_SCOPE = "construction_task_mutate"
 
 #: Action-ҳое, ки ҳам ``GET`` ва ҳам ``POST`` доранд: иҷозати онҳо аз рӯи метод
 #: ҳисоб мешавад, на аз рӯи ном.
@@ -141,7 +154,9 @@ class ConstructionTaskViewSet(
         # метод ҳисоб мешаванд — ниг. ``get_required_permission``.
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
-    filterset_fields = ["project", "wbs_node", "location", "status", "priority", "responsible_user"]
+    # Филтрҳо аз ``filters_field`` меоянд: ба ғайр аз майдонҳои кӯҳна он
+    # «аз они ман», бригада, тирезаи сана ва ``overdue``-ро низ медиҳад.
+    filterset_class = ConstructionTaskFieldFilter
     search_fields = ["title", "description"]
     ordering_fields = [
         "created_at",
@@ -196,8 +211,13 @@ class ConstructionTaskViewSet(
         return ConstructionTaskSerializer
 
     def _render(self, task: ConstructionTask, *, status_code: int = 200) -> Response:
+        """Ҷавоби вазифа — ҲАМЕША аз ``jsonable`` мегузарад (ниг. ``api_json``).
+
+        ``@idempotent`` ҳамин ``response.data``-ро ба ``JSONField`` менависад ва
+        ``UUID``-и хоми FK он ҷо ``TypeError`` (500) медод.
+        """
         return Response(
-            ConstructionTaskSerializer(task, context=self.get_serializer_context()).data,
+            jsonable(ConstructionTaskSerializer(task, context=self.get_serializer_context()).data),
             status=status_code,
         )
 
@@ -273,6 +293,7 @@ class ConstructionTaskViewSet(
         tags=TAGS, request=TaskTransitionSerializer, responses=ConstructionTaskSerializer
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def transition(self, request, pk=None):
         """Гузариши ҳолат — матритса, сабаб ва иҷозат дар қабати service."""
         task = self.get_object()
@@ -294,6 +315,7 @@ class ConstructionTaskViewSet(
 
     @extend_schema(tags=TAGS, request=TaskAssignSerializer, responses=ConstructionTaskSerializer)
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def assign(self, request, pk=None):
         """Таъини масъул ва бригада — ҳарду рӯйхат ошкоро ИВАЗ мешаванд."""
         task = self.get_object()
@@ -348,6 +370,7 @@ class ConstructionTaskViewSet(
         methods=["post"],
         url_path=r"checklist/(?P<item_id>[^/.]+)/complete",
     )
+    @idempotent(_MUTATE_SCOPE, required=False)
     def complete_checklist_item(self, request, pk=None, item_id=None):
         """Пур кардани банди рӯйхат — далели иҷро ихтиёрӣ, вале ҳатман private."""
         task = self.get_object()
@@ -366,7 +389,7 @@ class ConstructionTaskViewSet(
             note=data.get("note", ""),
             request=request,
         )
-        return Response(TaskChecklistItemSerializer(item).data)
+        return Response(jsonable(TaskChecklistItemSerializer(item).data))
 
     # --- шарҳҳо --------------------------------------------------------------
     @extend_schema(tags=TAGS, responses=TaskCommentSerializer(many=True))
@@ -440,6 +463,7 @@ class ConstructionTaskViewSet(
         methods=["post"],
         url_path=r"attachments/(?P<attachment_id>[^/.]+)/complete",
     )
+    @idempotent(_MUTATE_SCOPE, required=False)
     def complete_attachment(self, request, pk=None, attachment_id=None):
         """Анҷоми боркунӣ — файл ``ready`` мешавад (идемпотент)."""
         task = self.get_object()
@@ -453,7 +477,7 @@ class ConstructionTaskViewSet(
             request=request,
         )
         attachment.refresh_from_db()
-        return Response(TaskAttachmentSerializer(attachment).data)
+        return Response(jsonable(TaskAttachmentSerializer(attachment).data))
 
     @extend_schema(
         tags=TAGS,

@@ -15,8 +15,11 @@
 
 from __future__ import annotations
 
+import uuid
+
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework import status as http_status
 from rest_framework.decorators import action
@@ -30,24 +33,30 @@ from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
-from . import services_equipment
+from . import services_downtime_attachments, services_equipment
 from .models_equipment import (
     Equipment,
     EquipmentAssignment,
     EquipmentCategory,
     EquipmentDocument,
     EquipmentDowntime,
+    EquipmentDowntimeAttachment,
     EquipmentMaintenancePlan,
     EquipmentMaintenanceRecord,
     EquipmentUsageLog,
 )
 from .serializers import (
     ActionSerializer,
+    DowntimeAttachmentCompleteSerializer,
+    DowntimeAttachmentDownloadUrlSerializer,
+    DowntimeAttachmentUploadResponseSerializer,
+    DowntimeAttachmentUploadSerializer,
     DowntimeResolveSerializer,
     EquipmentAssignmentSerializer,
     EquipmentAssignSerializer,
     EquipmentCategorySerializer,
     EquipmentDocumentSerializer,
+    EquipmentDowntimeAttachmentSerializer,
     EquipmentDowntimeSerializer,
     EquipmentMaintenancePlanSerializer,
     EquipmentMaintenanceRecordSerializer,
@@ -450,7 +459,11 @@ class EquipmentDowntimeViewSet(
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = EquipmentDowntime.objects.select_related("equipment", "maintenance").all()
+    queryset = (
+        EquipmentDowntime.objects.select_related("equipment", "maintenance")
+        .prefetch_related("attachments__file")
+        .all()
+    )
     serializer_class = EquipmentDowntimeSerializer
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.EQUIPMENT
@@ -459,6 +472,11 @@ class EquipmentDowntimeViewSet(
         "retrieve": VIEW_PERMISSION,
         "create": MANAGE_PERMISSION,
         "resolve": MANAGE_PERMISSION,
+        # Акси шикаст ҳамон амали идораи корношоямист — `warehouse.manage`;
+        # боркашии он хониш аст — `warehouse.view`.
+        "attachments": MANAGE_PERMISSION,
+        "complete_attachment": MANAGE_PERMISSION,
+        "attachment_download_url": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
     http_method_names = ["get", "post", "head", "options"]
@@ -505,6 +523,110 @@ class EquipmentDowntimeViewSet(
             request=request,
         )
         return Response(self._render(result))
+
+    # --- аксҳои шикаст (Phase 15) --------------------------------------------
+    # Ҳамон қарордоди домении мавҷуд: presign -> PUT-и мустақим -> complete.
+    @extend_schema(
+        tags=["equipment"],
+        request=DowntimeAttachmentUploadSerializer,
+        responses=DowntimeAttachmentUploadResponseSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    @idempotent("equipment_downtime_attachment_upload", required=False)
+    def attachments(self, request, pk=None):
+        """Presign барои акси шикаст — файл ҳамеша ПРИВАТ."""
+        downtime = self.get_object()
+        payload = DowntimeAttachmentUploadSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        attachment, presign = services_downtime_attachments.request_attachment_upload(
+            downtime,
+            actor=request.user,
+            filename=data["filename"],
+            content_type=data["content_type"],
+            size=data["size"],
+            photo_kind=data["photo_kind"],
+            caption=data.get("caption", ""),
+            request=request,
+        )
+        body = {"attachment": self._attachment_payload(attachment), "upload": presign}
+        return Response(body, status=http_status.HTTP_201_CREATED)
+
+    @extend_schema(
+        tags=["equipment"],
+        request=DowntimeAttachmentCompleteSerializer,
+        responses=EquipmentDowntimeAttachmentSerializer,
+        parameters=[OpenApiParameter("attachment_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"attachments/(?P<attachment_id>[^/.]+)/complete",
+        url_name="complete-attachment",
+    )
+    @idempotent("equipment_downtime_attachment_complete", required=False)
+    def complete_attachment(self, request, pk=None, attachment_id=None):
+        """Тасдиқи анҷоми боркунӣ — `expected_version`-и ХУДИ замима."""
+        downtime = self.get_object()
+        attachment = self._attachment_or_404(downtime, attachment_id)
+        payload = DowntimeAttachmentCompleteSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        attachment = services_downtime_attachments.complete_attachment_upload(
+            attachment,
+            actor=request.user,
+            expected_version=data["expected_version"],
+            checksum=data.get("checksum", ""),
+            request=request,
+        )
+        attachment.refresh_from_db()
+        return Response(self._attachment_payload(attachment))
+
+    @extend_schema(
+        tags=["equipment"],
+        request=None,
+        responses=DowntimeAttachmentDownloadUrlSerializer,
+        parameters=[OpenApiParameter("attachment_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"attachments/(?P<attachment_id>[^/.]+)/download-url",
+        url_name="attachment-download-url",
+    )
+    def attachment_download_url(self, request, pk=None, attachment_id=None):
+        """URL-и имзошудаи кӯтоҳумр — ҳар боркашӣ audit мешавад."""
+        downtime = self.get_object()
+        attachment = self._attachment_or_404(downtime, attachment_id)
+        url, expires_in = services_downtime_attachments.attachment_download_url(
+            attachment, actor=request.user, request=request
+        )
+        return Response({"url": url, "expires_in": expires_in})
+
+    def _attachment_payload(self, attachment: EquipmentDowntimeAttachment) -> dict:
+        return dict(
+            EquipmentDowntimeAttachmentSerializer(
+                attachment, context=self.get_serializer_context()
+            ).data
+        )
+
+    def _attachment_or_404(
+        self, downtime: EquipmentDowntime, attachment_id
+    ) -> EquipmentDowntimeAttachment:
+        """Замимаро дар доираи ҲАМОН шикаст ва ҲАМОН ширкат меёбад."""
+        try:
+            pk = uuid.UUID(str(attachment_id))
+        except (TypeError, ValueError) as exc:
+            raise err.NotFound() from exc
+        attachment = (
+            EquipmentDowntimeAttachment.objects.for_company(self.request.company)
+            .select_related("file")
+            .filter(downtime=downtime, pk=pk)
+            .first()
+        )
+        if attachment is None:
+            raise err.NotFound()
+        return attachment
 
 
 # =============================================================================

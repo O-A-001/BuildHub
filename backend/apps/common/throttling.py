@@ -220,6 +220,19 @@ class ThrottleScope:
     #: бе сатил ба роҳи арзони бор кардани сервер табдил меёфт.
     TEMPLATE_PREVIEW = "template_preview"
 
+    # --- BuildHub Field (Phase 15) ---
+    #: Ҷамъбасти «рӯзи ман» — ``GET /api/v1/field/today/``.
+    #:
+    #: 【ЧАРО SCOPE-и ҶУДО АЗ ХОНИШИ ОДДӢ】Як дархост ҳашт бахшро якбора
+    #: месозад: ҳар бахш як ``aggregate`` + як пешнамоиш, ва сабади тасдиқ рӯи
+    #: нӯҳ навъ федератсия мешавад. Яъне як ``GET`` ба ҷои 8–10 дархости
+    #: алоҳида кор мекунад ва мувофиқан аз ҳар кадоми онҳо гаронтар аст.
+    #: Илова бар ин фиристандаи он PWA аст, ки ҷамъбастро ҳангоми ҲАР бозгашт
+    #: ба экран нав мекунад — маҳз ҳамон намунаи такрори зуд, ки сатили ҷудо
+    #: мехоҳад. Бо scope-и умумии хониш як телефони дар ҷайб мондаи прораб
+    #: метавонист буҷаи ҳамаи endpoint-ҳои дигари ҳамон корбарро масраф кунад.
+    FIELD_TODAY = "field_today"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -340,6 +353,17 @@ MESSAGING_SCOPES: tuple[str, ...] = (
     ThrottleScope.MESSAGE_SEND_BULK,
     ThrottleScope.TEMPLATE_PREVIEW,
 )
+
+#: Scope-ҳои BuildHub Field (Phase 15) — ҲАТМАН дар танзимот бошанд.
+#:
+#: 【ЧАРО TUPLE-и ҶУДО ВА ЧАРО ОШКОРО ДАР `check_throttle_scopes`】Ҳамон дарси
+#: `PLATFORM_SCOPES`/`DOCUMENT_SCOPES`/`MESSAGING_SCOPES`:
+#: `routed_throttle_scopes()` танҳо view-ҳоеро мебинад, ки `throttle_classes`-и
+#: ҲАМИН модулро ЭЪЛОН мекунанд ва танҳо он вақт, ки URL-и онҳо аллакай васл
+#: шудааст. `FieldTodayView` ҳарду шартро иҷро мекунад, вале ба рӯйхат ОШКОРО
+#: илова мешавад: вобастагӣ ба тарзи навиштани view маҳз ҳамон чизест, ки
+#: `LoginView`-ро аз назари санҷиш дур монда буд.
+FIELD_SCOPES: tuple[str, ...] = (ThrottleScope.FIELD_TODAY,)
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
 #:
@@ -468,6 +492,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
         | set(API_SCOPES_THROTTLE)
         | set(DOCUMENT_SCOPES)
         | set(MESSAGING_SCOPES)
+        | set(FIELD_SCOPES)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:

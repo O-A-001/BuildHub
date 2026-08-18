@@ -308,6 +308,50 @@ def _ensure_active_assignment(worker: WorkerProfile, project) -> None:
         )
 
 
+def _lock_worker_for_attendance(worker: WorkerProfile) -> None:
+    """Сатри worker-ро қулф мекунад — дарвозаи ЯГОНАи check-in-и ҲАМЗАМОН.
+
+    Чаро ``select_for_update``-и сатрҳои ҳозирӣ дар поён кифоя НЕСТ: он сатри
+    ҳанӯз НАБУДАРО қулф карда наметавонад. Ду дархости ҳамзамони телефон
+    (дар шабакаи объект такрори дархост муқаррарист) ҳарду рӯйхати холиро
+    медиданд ва ҳарду сатр месохтанд — ду check-in барои як рӯз.
+
+    Индекси ягона низ ин ҷо дарвозаи охирин шуда наметавонад:
+    ``uq_wf_attendance_worker_date_shift`` ``shift``-ро дар бар мегирад ва дар
+    PostgreSQL ду ``NULL`` фарқкунандаанд — маҳз check-in-и БЕ баст (роҳи
+    асосии PWA-и саҳроӣ) тамоман бе ҳимоя мемонд.
+
+    Қулфи сатри волидайн ҳамон намунаи мавҷудаи лоиҳа аст
+    (``_lock_project_numbering``-и ``apps/construction/services_document.py``):
+    дархостҳо пай дар пай мешаванд ва дуюмаш сатри аввалро МЕБИНАД. Дар SQLite
+    ``select_for_update`` no-op аст (қарордоди ``apps/common/versioning.py``),
+    дар PostgreSQL қулфи воқеии сатр.
+    """
+    WorkerProfile.objects.select_for_update().filter(pk=worker.pk).first()
+
+
+def _duplicate_check_in(company, *, worker, day, shift) -> err.AttendanceAlreadyCheckedIn:
+    """Хатои ЯГОНАи такрори check-in — ҳам аз пеш-санҷиш, ҳам аз ``IntegrityError``.
+
+    Ҳарду роҳ бояд АЙНАН ҳамон бадана диҳанд (ҳамон қоидаи
+    ``_duplicate_document_number``): вагарна клиент вобаста ба он ки рақобат
+    буд ё не, ду ҷавоби гуногун мегирифт ва retry-и шабакавӣ ба хатои
+    тасодуфӣ мубаддал мешуд.
+    """
+    winner = (
+        AttendanceRecord.objects.for_company(company)
+        .filter(worker=worker, date=day, shift=shift)
+        .order_by("pk")
+        .first()
+    )
+    return err.AttendanceAlreadyCheckedIn(
+        details={
+            "record_id": str(winner.pk) if winner is not None else None,
+            "date": day.isoformat(),
+        }
+    )
+
+
 def check_in(
     worker: WorkerProfile,
     project,
@@ -339,6 +383,9 @@ def check_in(
 
     day = shift.date if shift is not None else timezone.localdate(moment)
     with transaction.atomic():
+        # ЯКУМ қулфи сатри worker — ниг. ``_lock_worker_for_attendance``: бе он
+        # ду дархости ҳамзамони БЕ ``Idempotency-Key`` ду сатр месохтанд.
+        _lock_worker_for_attendance(worker)
         _ensure_active_assignment(worker, project)
         # Қулфи детерминистӣ (сорт pk) — ду check-in-и ҳамзамон якдигарро мебинанд.
         existing = list(
@@ -349,9 +396,7 @@ def check_in(
         )
         record = existing[0] if existing else None
         if record is not None and record.check_in is not None:
-            raise err.AttendanceAlreadyCheckedIn(
-                details={"record_id": str(record.pk), "date": day.isoformat()}
-            )
+            raise _duplicate_check_in(company, worker=worker, day=day, shift=shift)
 
         late = 0
         break_minutes = 0
@@ -362,20 +407,28 @@ def check_in(
         status = AttendanceStatus.LATE if late > 0 else AttendanceStatus.PRESENT
 
         if record is None:
-            record = AttendanceRecord.objects.create(
-                company=company,
-                worker=worker,
-                project=project,
-                shift=shift,
-                date=day,
-                check_in=moment,
-                late_minutes=late,
-                break_minutes=break_minutes,
-                status=status,
-                source=source,
-                created_by=membership.user,
-                updated_by=membership.user,
-            )
+            try:
+                # ``atomic``-и дохилӣ = savepoint: ҳангоми бархӯрд бо индекси
+                # ягона танҳо ҳамин INSERT бекор мешавад ва transaction-и
+                # берунӣ кор мекунад — бинобар ин ғолибро ёфта ҲАМОН 409-ро
+                # дода метавонем, на 500-и ``IntegrityError``.
+                with transaction.atomic():
+                    record = AttendanceRecord.objects.create(
+                        company=company,
+                        worker=worker,
+                        project=project,
+                        shift=shift,
+                        date=day,
+                        check_in=moment,
+                        late_minutes=late,
+                        break_minutes=break_minutes,
+                        status=status,
+                        source=source,
+                        created_by=membership.user,
+                        updated_by=membership.user,
+                    )
+            except IntegrityError:
+                raise _duplicate_check_in(company, worker=worker, day=day, shift=shift) from None
         else:
             record.check_in = moment
             record.late_minutes = late

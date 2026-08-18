@@ -24,6 +24,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
+from apps.common.idempotency import idempotent
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import LockedVersionMixin
@@ -31,6 +32,8 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_inspection as services
+from .api_json import jsonable
+from .filters_field import InspectionFieldFilter
 from .models_inspection import (
     Inspection,
     InspectionEvidence,
@@ -68,6 +71,10 @@ from .serializers_inspection import (
 
 #: Қиматҳои «ҳа»-и query param.
 _TRUTHY = ("1", "true", "True", "yes")
+
+#: Scope-и ЯГОНАи идемпотентии оилаи санҷиш (Phase 15) — ниг.
+#: ``views_task._MUTATE_SCOPE``.
+_MUTATE_SCOPE = "construction_inspection_mutate"
 
 
 class InspectionTemplateViewSet(
@@ -209,7 +216,8 @@ class InspectionViewSet(
         "reopen": services.APPROVE_PERMISSION,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
-    filterset_fields = ["project", "status", "inspection_type", "inspector", "location"]
+    # Ҳамон майдонҳои кӯҳна + ``scheduled_at__gte/lte`` («санҷишҳои имрӯза»).
+    filterset_class = InspectionFieldFilter
     search_fields = ["title"]
     ordering_fields = ["scheduled_at", "created_at", "status", "completed_at"]
     ordering = ["-scheduled_at", "-created_at"]
@@ -237,6 +245,12 @@ class InspectionViewSet(
 
         Хониши такрорӣ қасдан аст: service метавонад даҳҳо сатри натиҷаро
         иваз карда бошад ва объекти дар хотира буда кӯҳна аст.
+
+        Натиҷа аз ``jsonable`` мегузарад — ``@idempotent`` ҳамин баданро ба
+        ``JSONField`` менависад ва ``UUID``-и хом он ҷо 500 медод. Маҳз ин ҷо
+        ``safe_json`` кор НАМЕКУНАД: ``template_snapshot`` калиди воқеии
+        ``code`` дорад ва ниқобпӯшии аудит онро ба ``***`` табдил медод (ниг.
+        ``api_json``).
         """
         loaded = (
             Inspection.objects.select_related("project", "location", "template")
@@ -245,7 +259,9 @@ class InspectionViewSet(
             .first()
             or inspection
         )
-        return dict(InspectionSerializer(loaded, context=self.get_serializer_context()).data)
+        return dict(
+            jsonable(InspectionSerializer(loaded, context=self.get_serializer_context()).data)
+        )
 
     def _render(self, inspection: Inspection, *, status_code: int = 200) -> Response:
         return Response(self._payload(inspection), status=status_code)
@@ -326,6 +342,7 @@ class InspectionViewSet(
         responses=InspectionSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def start(self, request, pk=None):
         """Санҷишро оғоз мекунад ва бандҳои snapshot-ро моддӣ мегардонад."""
         inspection = self.get_object()
@@ -345,6 +362,7 @@ class InspectionViewSet(
         responses=InspectionSerializer,
     )
     @action(detail=True, methods=["post"], url_path="submit-results")
+    @idempotent(_MUTATE_SCOPE, required=False)
     def submit_results(self, request, pk=None):
         """Натиҷаҳоро сабт мекунад ва санҷишро ҷамъбаст мекунад."""
         inspection = self.get_object()
@@ -369,6 +387,7 @@ class InspectionViewSet(
         responses=InspectionApproveResponseSerializer,
     )
     @action(detail=True, methods=["post"])
+    @idempotent(_MUTATE_SCOPE, required=False)
     def approve(self, request, pk=None):
         """Тасдиқ ё радди санҷиш — ҳатман аз ҷониби шахси дигар."""
         inspection = self.get_object()
@@ -386,9 +405,11 @@ class InspectionViewSet(
         return Response(
             {
                 "inspection": self._payload(inspection),
-                "approval": InspectionApprovalSerializer(
-                    approval, context=self.get_serializer_context()
-                ).data,
+                "approval": jsonable(
+                    InspectionApprovalSerializer(
+                        approval, context=self.get_serializer_context()
+                    ).data
+                ),
             }
         )
 
@@ -472,6 +493,7 @@ class InspectionViewSet(
         methods=["post"],
         url_path=r"evidence/(?P<evidence_id>[^/.]+)/complete",
     )
+    @idempotent(_MUTATE_SCOPE, required=False)
     def complete_evidence_upload(self, request, pk=None, evidence_id=None):
         """Боркунии далелро анҷом медиҳад — файл ``ready`` мешавад."""
         inspection = self.get_object()
@@ -487,7 +509,9 @@ class InspectionViewSet(
             request=request,
         )
         return Response(
-            InspectionEvidenceSerializer(evidence, context=self.get_serializer_context()).data
+            jsonable(
+                InspectionEvidenceSerializer(evidence, context=self.get_serializer_context()).data
+            )
         )
 
     @extend_schema(

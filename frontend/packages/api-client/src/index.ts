@@ -391,7 +391,11 @@ export class ApiClient {
     this.construction = createConstructionApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
-      post: (p, b) => this.post(p, b),
+      // `postWithKey`, на `post` — Phase 15. Backend ҳамаи mutation-ҳои
+      // саҳроиро бо `@idempotent(..., required=False)` пӯшонд, вале бе ин
+      // сатр калиди навбати офлайн ба `fetch` НАМЕРАСИД: навбат онро месохт,
+      // адаптер онро мепартофт, ва ҳимояи серверӣ хомӯшона беэътибор мемонд.
+      post: (p, b, k) => this.postWithKey(p, b, k),
       patch: (p, b) => this.patch(p, b),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),

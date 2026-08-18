@@ -75,6 +75,14 @@ import { documentsMessages } from "./documents";
 // намешавад — портал ба муштарии БЕРУНӢ гап мезанад, ин домен ба корманди
 // ДОХИЛӢ, ва як матн барои ду шунаванда ҳеҷ гоҳ дуруст намешуд.
 import { notificationsMessages } from "./notifications";
+// Луғати BUILDHUB FIELD (Phase 15) — `field.*`. Ин домен сарҳади нави backend
+// НАДОРАД: `/field` ҳамон API-и мавҷударо аз телефон даъват мекунад. Аз ин рӯ
+// ин ҷо ҳеҷ реестри backend такрор намешавад — танҳо матни ХУДИ барномаи
+// мобилӣ (навигатсияи поёнӣ, ҳолати офлайн, навсозии PWA, шаш экран). Ҳеҷ
+// калиди `construction.*`, `workforce.*` ё `notifications.*` такрор намешавад:
+// экрани майдонӣ номи ҳолатро аз луғати ҲАМОН домен мегирад, вагарна ду матн
+// барои як чиз пайдо мешуд ва рӯзе аз ҳам ҷудо мешуданд.
+import { fieldMessages } from "./field";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -121,6 +129,9 @@ export {
   notificationsErrorMessage,
   notificationsMessages,
 } from "./notifications";
+// Ёварони BUILDHUB FIELD — ҳамон сабаб: `apps/dashboard` наметавонад
+// `@buildhub/i18n/field`-ро ворид кунад (пакет `exports`-и зерроҳ надорад).
+export { fieldErrorMessage, fieldMessages } from "./field";
 
 type Dict = Record<string, string>;
 
@@ -1582,6 +1593,11 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   // дорад). Тартиб ҳамоно муҳим аст: `mergeDomains` луғати охиринро болои
   // қаблӣ мегузорад ва домени нав ҳеҷ гоҳ калиди домени кӯҳнаро напӯшонад.
   ["notifications", notificationsMessages],
+  // Phase 15 — ОХИРИН: BuildHub Field префикси `field.`-и худро дорад ва бо
+  // ҳеҷ домени боло бархӯрд намекунад. Тартиб ҳамоно муҳим аст: `mergeDomains`
+  // луғати охиринро болои қаблӣ мегузорад ва домени нав ҳеҷ гоҳ калиди домени
+  // кӯҳнаро напӯшонад.
+  ["field", fieldMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

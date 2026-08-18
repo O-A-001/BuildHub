@@ -238,8 +238,33 @@ export interface Inspection extends InspectionListItem {
   item_results: InspectionItemResult[];
   evidence: InspectionEvidence[];
   approvals: InspectionApproval[];
-  /** Рӯйхати СОДДАи ҳолатҳо — `services_inspection.allowed_transitions`. */
+  /**
+   * Рӯйхати СОДДАи ҳолатҳо — `services_inspection.allowed_transitions`.
+   *
+   * @deprecated Phase 15: `allowed_actions`-ро истифода баред. Ин майдон
+   * барои мизоҷони мавҷуд нигоҳ дошта шуд ва танҳо номи ҳолатро медиҳад —
+   * UI аз он намедонад, кадом амал САБАБ талаб мекунад ё кадом ИҶОЗАТ
+   * мехоҳад, ва маҷбур мешавад матритсаро худаш такрор кунад.
+   */
   allowed_transitions: InspectionStatus[];
+  /**
+   * Гузаришҳои имконпазир БО контекст — `services_inspection.allowed_actions_detail`.
+   *
+   * Ҳамон қарордоди вазифа, нуқс, ҳисоботи рӯзона ва пешрафт. Маҳз ин
+   * майдон имкон медиҳад, ки UI матритсаро ҲАРГИЗ hardcode накунад.
+   */
+  allowed_actions: InspectionAllowedAction[];
+}
+
+/**
+ * Як гузариши имконпазири санҷиш — `services_inspection.allowed_actions_detail`.
+ */
+export interface InspectionAllowedAction {
+  to_status: InspectionStatus;
+  /** Оё сервер сабабро ҲАТМӢ мешуморад (UI бояд майдонро талаб кунад). */
+  requires_reason: boolean;
+  /** Коди иҷозат; сатри холӣ = «иҷозати махсус лозим нест». */
+  required_permission: string;
 }
 
 /** `serializers_inspection.InspectionCreateSerializer`. */
@@ -348,6 +373,15 @@ export type InspectionFilters = ConstructionListParams & {
   inspection_type?: InspectionType;
   inspector?: UUID;
   location?: UUID;
+  /**
+   * Тирезаи санаи нақшавӣ (Phase 15).
+   *
+   * Бе онҳо «санҷишҳои имрӯза»-и экрани саҳроӣ имконнопазир буд: филтр танҳо
+   * дар мизоҷ мешуд, яъне тамоми саҳифа кашида мешуд ва `count`-и сервер
+   * рақами дигарро мегуфт.
+   */
+  scheduled_at__gte?: ISODateTime;
+  scheduled_at__lte?: ISODateTime;
 };
 
 // --- Сертификатҳо ------------------------------------------------------------

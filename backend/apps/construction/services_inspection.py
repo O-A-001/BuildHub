@@ -144,6 +144,74 @@ def allowed_transitions(current: str) -> list[str]:
     return sorted(TRANSITIONS.get(current, frozenset()))
 
 
+#: Амали API-и ҳар ҷуфти гузариш — ``(аз, ба) → url_path``.
+#:
+#: *** ЧАРО ҶУФТ, НА ФАҚАТ ҲАДАФ (фарқ аз ``services_defect``) ***
+#:
+#: Дар нуқс ҳар ҳолати ҳадаф ЯК амал дорад, бинобар ин он ҷо ``TARGET_ACTIONS``
+#: кофист. Дар санҷиш ``in_progress`` аз ДУ роҳи тамоман гуногун меояд:
+#: ``scheduled → in_progress`` ин ``start``-и оддист, вале
+#: ``passed → in_progress`` ``reopen``-и бо сабаб ва бо иҷозати тасдиқ аст.
+#: Харитаи танҳо аз рӯи ҳадаф ба UI мегуфт, ки «оғоз» сабаб талаб мекунад — ё
+#: бадтараш, ки «бозкушоӣ» иҷозати оддии ``manage`` кофист.
+TRANSITION_ACTIONS: dict[tuple[str, str], str] = {
+    (InspectionStatus.DRAFT, InspectionStatus.SCHEDULED): "schedule",
+    (InspectionStatus.DRAFT, InspectionStatus.CANCELLED): "cancel",
+    (InspectionStatus.SCHEDULED, InspectionStatus.IN_PROGRESS): "start",
+    (InspectionStatus.SCHEDULED, InspectionStatus.CANCELLED): "cancel",
+    (InspectionStatus.IN_PROGRESS, InspectionStatus.PASSED): "submit-results",
+    (InspectionStatus.IN_PROGRESS, InspectionStatus.FAILED): "submit-results",
+    (InspectionStatus.IN_PROGRESS, InspectionStatus.CONDITIONAL): "submit-results",
+    (InspectionStatus.IN_PROGRESS, InspectionStatus.CANCELLED): "cancel",
+    (InspectionStatus.PASSED, InspectionStatus.IN_PROGRESS): "reopen",
+    (InspectionStatus.FAILED, InspectionStatus.IN_PROGRESS): "reopen",
+    (InspectionStatus.CONDITIONAL, InspectionStatus.IN_PROGRESS): "reopen",
+}
+
+#: Гузаришҳое, ки САБАБИ ҳатмӣ мехоҳанд — маҳз ҳамонҳое, ки view-и онҳо
+#: ``ReasonSerializer``-ро истифода мебарад (``cancel`` ва ``reopen``).
+REASON_REQUIRED_TRANSITIONS: frozenset[tuple[str, str]] = frozenset(
+    pair for pair, action in TRANSITION_ACTIONS.items() if action in ("cancel", "reopen")
+)
+
+#: Иҷозати ҳар гузариш. Пешфарз ``construction.manage``; истиснои ошкор танҳо
+#: ду то — ҳамон харитаи ``InspectionViewSet.required_permissions``:
+#: ба нақша гузоштан кори диспетчер аст, бозкушоӣ бошад қарори ҚАБУЛКУНАНДА.
+TRANSITION_PERMISSION: dict[tuple[str, str], str] = {
+    pair: (
+        ASSIGN_PERMISSION
+        if action == "schedule"
+        else APPROVE_PERMISSION
+        if action == "reopen"
+        else MANAGE_PERMISSION
+    )
+    for pair, action in TRANSITION_ACTIONS.items()
+}
+
+
+def allowed_actions_detail(current: str) -> list[dict[str, Any]]:
+    """Барои API: ҳар гузариши имконпазир бо амал, сабаб ва иҷозати он.
+
+    Шакли сатр АЙНАН ҳамон қарордоди ``services_defect.allowed_actions_detail``
+    аст (``action``/``to_status``/``requires_reason``/``required_permission``),
+    то мизоҷи мобилӣ барои ҳар домен коди ҷудогона нанависад.
+    """
+    return sorted(
+        (
+            {
+                "action": TRANSITION_ACTIONS.get((current, target), ""),
+                "to_status": target,
+                "requires_reason": (current, target) in REASON_REQUIRED_TRANSITIONS,
+                "required_permission": TRANSITION_PERMISSION.get(
+                    (current, target), MANAGE_PERMISSION
+                ),
+            }
+            for target in TRANSITIONS.get(current, frozenset())
+        ),
+        key=lambda item: str(item["to_status"]),
+    )
+
+
 def _record_history(
     *,
     entity_type: str,

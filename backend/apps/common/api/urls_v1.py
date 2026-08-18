@@ -66,4 +66,9 @@ urlpatterns = [
     # кор мекунад ва ҳар сатр аз рӯи иҷозати навъи ХУДАШ филтр мешавад —
     # ниг. `apps/documents/registry.py`.
     path("documents/", include("apps.documents.urls")),
+    # Phase 15 — BuildHub Field (PWA-и объект). Ҳамон қарордоди Phase 5–13:
+    # префикс ин ҷо, реестри роҳҳо дар `apps/field/urls.py`. Апп қабати нави
+    # домен НЕСТ ва модел надорад: он ҷамъбасти сатҳи КОРБАР рӯи queryset-ҳои
+    # мавҷуда аст — ниг. `apps/field/services_today.py`.
+    path("field/", include("apps.field.urls")),
 ]

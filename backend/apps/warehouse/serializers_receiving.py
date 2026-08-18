@@ -18,6 +18,7 @@ from apps.procurement.models_suppliers import Supplier
 from .models_catalog import Material
 from .models_receiving import (
     GoodsReceipt,
+    GoodsReceiptAttachment,
     GoodsReceiptLine,
     ReceivingInspection,
     ReceivingInspectionLine,
@@ -29,7 +30,12 @@ from .serializers_catalog import _check_tenant
 from .serializers_stock import MovementActionSerializer
 
 __all__ = [
+    "GoodsReceiptAttachmentCompleteSerializer",
+    "GoodsReceiptAttachmentSerializer",
+    "GoodsReceiptAttachmentUploadResponseSerializer",
+    "GoodsReceiptAttachmentUploadSerializer",
     "GoodsReceiptCreateSerializer",
+    "GoodsReceiptDownloadUrlSerializer",
     "GoodsReceiptSerializer",
     "InspectReceiptSerializer",
     "ReceiptReverseSerializer",
@@ -80,8 +86,47 @@ class GoodsReceiptLineSerializer(_ReadSerializer):
         read_only_fields = fields
 
 
+class GoodsReceiptAttachmentSerializer(_ReadSerializer):
+    """Замимаи қабул БЕ `object_key`/`bucket` ва БЕ id-и худи файл.
+
+    *** ЧАРО ҲАТТО `file` ДАР ҶАВОБ НЕСТ ***
+
+    `/api/v1/files/{id}/download-url/`-и умумӣ танҳо `file.view`-ро талаб
+    мекунад. Додани id-и файл ҳамон боркаширо аз ПАҲЛУИ дарвозаи анбор
+    мекушод — ва audit-и он «файл гирифта шуд» мебуд, на «акси қабули GRN
+    фалон гирифта шуд». Мизоҷ файлро танҳо аз
+    `…/attachments/{id}/download-url/` мегирад; метадоннаи барои UI лозим
+    (ном, навъ, ҳаҷм, ҳолат) ҳамин ҷо ҳаст.
+    """
+
+    file_name = serializers.CharField(source="file.original_filename", read_only=True, default="")
+    file_status = serializers.CharField(source="file.status", read_only=True, default="")
+    content_type = serializers.CharField(source="file.content_type", read_only=True, default="")
+    size = serializers.IntegerField(source="file.size", read_only=True, default=0)
+
+    class Meta:
+        model = GoodsReceiptAttachment
+        fields = [
+            "id",
+            "receipt",
+            "line",
+            "attachment_kind",
+            "caption",
+            "captured_at",
+            "file_name",
+            "file_status",
+            "content_type",
+            "size",
+            "created_at",
+            "updated_at",
+            "row_version",
+        ]
+        read_only_fields = fields
+
+
 class GoodsReceiptSerializer(_ReadSerializer):
     lines = GoodsReceiptLineSerializer(many=True, read_only=True)
+    attachments = GoodsReceiptAttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = GoodsReceipt
@@ -97,6 +142,7 @@ class GoodsReceiptSerializer(_ReadSerializer):
             "posted_at",
             "movement",
             "lines",
+            "attachments",
             "created_at",
             "updated_at",
             "row_version",
@@ -275,3 +321,44 @@ class SupplierReturnCreateSerializer(serializers.Serializer):
     def validate(self, attrs: dict) -> dict:
         _check_tenant(self, "receipt", attrs.get("receipt"))
         return attrs
+
+
+# =============================================================================
+# Замимаҳои акс (Phase 15)
+# =============================================================================
+class GoodsReceiptAttachmentUploadSerializer(serializers.Serializer):
+    """Дархости presign. Навъи MIME ва ҳаҷм дар `files.initiate_upload`
+    санҷида мешаванд — рӯйхати ягонаи иҷозат дар танзимот аст, на ин ҷо."""
+
+    filename = serializers.CharField(max_length=255, allow_blank=False)
+    content_type = serializers.CharField(max_length=128, allow_blank=False)
+    size = serializers.IntegerField(min_value=1)
+    attachment_kind = serializers.ChoiceField(
+        choices=GoodsReceiptAttachment.Kind.choices,
+        required=False,
+        default=GoodsReceiptAttachment.Kind.GOODS,
+    )
+    line = serializers.PrimaryKeyRelatedField(
+        queryset=GoodsReceiptLine.objects.all(), required=False, allow_null=True
+    )
+    caption = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs: dict) -> dict:
+        _check_tenant(self, "line", attrs.get("line"))
+        return attrs
+
+
+class GoodsReceiptAttachmentCompleteSerializer(MovementActionSerializer):
+    """Тасдиқи анҷоми боркунӣ — version-и ХУДИ замима, на ҳуҷҷат."""
+
+    checksum = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
+
+
+class GoodsReceiptAttachmentUploadResponseSerializer(serializers.Serializer):
+    attachment = GoodsReceiptAttachmentSerializer(read_only=True)
+    upload = serializers.DictField(read_only=True)
+
+
+class GoodsReceiptDownloadUrlSerializer(serializers.Serializer):
+    url = serializers.CharField(read_only=True)
+    expires_in = serializers.IntegerField(read_only=True)

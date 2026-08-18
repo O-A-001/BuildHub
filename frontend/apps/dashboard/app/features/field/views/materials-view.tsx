@@ -1,0 +1,644 @@
+"use client";
+
+// Экрани «Мавод» — `/field/materials`.
+//
+// =============================================================================
+// *** ЧАРО ИН ЭКРАН ҲУҶҶАТИ ҚАБУЛРО НАМЕСОЗАД ***
+// =============================================================================
+// `POST /warehouse/goods-receipts/` `warehouse` ва рӯйхати `lines[].material`-ро
+// талаб мекунад, яъне ду интихобкунандаи каталог. Ду сабаби ҷудо онро аз ин
+// экран берун мекунанд:
+//
+//   1. ИҶОЗАТ. Сохтан `warehouse.receive` мехоҳад. Нақшҳое, ки барномаи
+//      майдониро истифода мебаранд (`foreman`, `engineer`), танҳо
+//      `warehouse.view` доранд (`_ENGINEERING` -> `_WAREHOUSE_VIEW`). Экрани
+//      сохтан барои онҳо саҳифаи мурда мебуд.
+//   2. МАЪЛУМОТ. `GoodsReceiptLineSerializer` номи маводро НАМЕДИҲАД (танҳо
+//      `material`-и UUID), ва `MaterialFilters` филтри `id__in` надорад. Яъне
+//      барои се сатр каталоги пурраи мавод кашида мешуд — дар телефон ин
+//      садҳо килобайт барои се ном аст.
+//
+// Аз ин рӯ экран ҳуҷҷатҳои МАВҶУДАРО пеш мебарад: `receive` -> `inspect` ->
+// `post`. Ҳамон сабаби дуюм боиси он шуд, ки сатр «Рамзи мавод» ном дорад, на
+// «Мавод»: нишон додани UUID зери сарлавҳаи «Мавод» ба корбар мефаҳмонд, ки
+// ном гум шудааст.
+//
+// =============================================================================
+// *** ГРАНИТИ ВАЛИДАТСИЯ: ҶАМЪ <= ОМАДА ***
+// =============================================================================
+// `services_receiving.inspect_receipt` (сатри ~360) ошкоро мегӯяд:
+//     passed + failed + damaged > line.quantity_received -> ValidationError
+// Ҳамин санҷиш дар МИЗОҶ низ ҳаст ва дархост УМУМАН намеравад. Сабаб на
+// «сарфаи трафик» аст, балки ҳолати корӣ: анбордор дар назди мошин истода,
+// рақамҳоро аз коғаз мехонад. Ҷавоби сервер дар шабакаи заиф 10–20 сония
+// меояд ва дар ин муддат ӯ аллакай ба сатри дигар гузаштааст. Хатои ФАВРИИ
+// зери ҳамон сатр ӯро дар ҷои хато нигоҳ медорад.
+//
+// =============================================================================
+// *** АКСИ ҚАБУЛ ***
+// =============================================================================
+// Backend замимаро ДОРАД (`GoodsReceiptAttachment` + action-ҳои `attachments`/
+// `complete_attachment`), вале `packages/api-client/src/warehouse/receiving.ts`
+// онҳоро ҳанӯз содир намекунад. Тугмаи акс, ки ҳеҷ ҷо намефиристад, аз набудани
+// тугма БАДТАР аст: анбордор аксро мегирифт, «фиристода шуд»-ро мехонд ва мол
+// бе далел қабул мешуд. Аз ин рӯ ба ҷои тугма матни ошкор ҳаст.
+
+import { useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { useAuth } from "@buildhub/auth";
+import { translate } from "@buildhub/i18n";
+import type {
+  DeliverySchedule,
+  GoodsReceipt,
+  GoodsReceiptLine,
+  Paginated,
+  ReceivingInspectionLineWriteBody,
+  SupplierDelivery,
+} from "@buildhub/types";
+
+import { useLocale } from "../../../locale";
+import {
+  FieldBadge,
+  FieldBanner,
+  FieldEmptyState,
+  FieldErrorState,
+  FieldLoadingState,
+  FieldPageHeader,
+  fieldCardStyle,
+  fieldColors,
+  useFieldSharedStyles,
+  type FieldTone,
+} from "../shared";
+import {
+  fieldDate,
+  fieldNumber,
+  fieldQuantity,
+  fieldShortId,
+  useFieldAction,
+  useFieldError,
+  useFieldLoad,
+} from "./_data";
+
+/**
+ * Гейти ХОНИШ ва гейти НАВИШТ — ҳамон кодҳои `views_receiving.py`.
+ *
+ * *** ЧАРО ИН ҶО, НА ДАР `shared/constants.ts` ***
+ * `FIELD_PERMISSIONS`-и пойдевор танҳо се банди навори поёниро дорад ва он
+ * файл ба мавҷи ПОЙДЕВОР тааллуқ дорад. Экранҳое, ки берун аз навор мемонанд,
+ * коди худро дар паҳлуи худи экран эълон мекунанд — ҳамин тавр хонанда дарҳол
+ * мебинад, ки ин экран кадом сарҳадро мекушояд.
+ */
+export const MATERIALS_VIEW_PERMISSION = "warehouse.view";
+export const MATERIALS_RECEIVE_PERMISSION = "warehouse.receive";
+
+const RECEIPT_TONES: Readonly<Record<string, FieldTone>> = {
+  draft: "neutral",
+  received: "info",
+  inspection_pending: "warning",
+  accepted: "success",
+  partially_accepted: "warning",
+  rejected: "danger",
+  posted: "success",
+  reversed: "neutral",
+};
+
+/**
+ * Ҳолатҳое, ки амали додашударо ҚАБУЛ мекунанд — АЙНАН аз
+ * `services_receiving.py` гирифта шудаанд.
+ *
+ * *** ЧАРО ИН ҶАДВАЛ ДАР МИЗОҶ АСТ ***
+ * `GoodsReceipt` майдони `allowed_actions` НАДОРАД (он танҳо дар домени CRM
+ * ҳаст). Яъне мизоҷ роҳи дигаре надорад ҷуз такрори ҷадвал. Ин ҚАРЗИ ошкор
+ * аст: ҳамин ки сарҳади анбор `allowed_actions`-ро содир кунад, ин се рӯйхат
+ * бояд НЕСТ шаванд, на нав карда шаванд.
+ */
+const RECEIVE_FROM = new Set(["draft"]);
+const INSPECT_FROM = new Set(["received", "inspection_pending"]);
+const POST_FROM = new Set(["received", "accepted", "partially_accepted"]);
+
+/** Як сатри формаи санҷиш (ҳамаашон САТР — майдони рақамии холӣ лозим аст). */
+export interface InspectDraftLine {
+  accepted: string;
+  rejected: string;
+  damaged: string;
+}
+
+export type InspectDraft = Record<string, InspectDraftLine>;
+
+/**
+ * Хатои сатр ё `null`. ФУНКСИЯИ СОФ — тест онро мустақим даъват мекунад.
+ *
+ * `"tooBig"` ва `"negative"` калидҳои i18n-и ҳамин экранро номбар мекунанд,
+ * на матн: тарҷума кори қабати намоиш аст.
+ */
+export function inspectLineError(
+  line: Pick<GoodsReceiptLine, "quantity_received">,
+  draft: InspectDraftLine
+): "negative" | "tooBig" | null {
+  const parts = [draft.accepted, draft.rejected, draft.damaged].map((value) =>
+    value.trim() === "" ? 0 : Number(value)
+  );
+  // Матни номаълум (`"аз"`) ҳамчун МАНФӢ ҳисоб мешавад, на ҳамчун сифр: сифр
+  // хомӯшона қабул мешуд ва анбордор фикр мекард, ки рақами ӯ рафт.
+  if (parts.some((value) => !Number.isFinite(value) || value < 0)) return "negative";
+  const received = fieldNumber(line.quantity_received);
+  if (received === null) return null;
+  const sum = parts.reduce((total, value) => total + value, 0);
+  return sum > received ? "tooBig" : null;
+}
+
+/** Аввалин хатои ҳуҷҷат ё `null` — ҳамин ҷавоб тугмаро мебандад. */
+export function inspectDraftError(
+  lines: readonly GoodsReceiptLine[],
+  draft: InspectDraft
+): "negative" | "tooBig" | null {
+  for (const line of lines) {
+    const entry = draft[line.id];
+    if (entry === undefined) continue;
+    const error = inspectLineError(line, entry);
+    if (error !== null) return error;
+  }
+  return null;
+}
+
+/** Формаи санҷишро ба баданаи сарҳад табдил медиҳад. */
+export function inspectBody(
+  lines: readonly GoodsReceiptLine[],
+  draft: InspectDraft
+): ReceivingInspectionLineWriteBody[] {
+  return lines.map((line) => {
+    const entry = draft[line.id] ?? { accepted: "", rejected: "", damaged: "" };
+    return {
+      receipt_line_id: line.id,
+      quantity_passed: entry.accepted.trim() === "" ? "0" : entry.accepted.trim(),
+      quantity_failed: entry.rejected.trim() === "" ? "0" : entry.rejected.trim(),
+      quantity_damaged: entry.damaged.trim() === "" ? "0" : entry.damaged.trim(),
+    };
+  });
+}
+
+export function FieldMaterialsView() {
+  const { t, locale } = useLocale();
+  const { client, hasPermission } = useAuth();
+  const errors = useFieldError();
+  useFieldSharedStyles();
+
+  const canReceive = hasPermission(MATERIALS_RECEIVE_PERMISSION);
+
+  const [openReceipt, setOpenReceipt] = useState("");
+  const [draft, setDraft] = useState<InspectDraft>({});
+  const [conflict, setConflict] = useState(false);
+
+  const schedules = useFieldLoad<Paginated<DeliverySchedule>>(
+    () => client.procurement.deliverySchedules.list({ ordering: "expected_date", page_size: 10 }),
+    { deps: [] }
+  );
+
+  const deliveries = useFieldLoad<Paginated<SupplierDelivery>>(
+    () => client.procurement.supplierDeliveries.list({ ordering: "-arrived_at", page_size: 10 }),
+    { deps: [] }
+  );
+
+  const receipts = useFieldLoad<Paginated<GoodsReceipt>>(
+    () => client.warehouse.goodsReceipts.list({ ordering: "-created_at", page_size: 20 }),
+    { deps: [] }
+  );
+
+  const receive = useFieldAction(async (receipt: GoodsReceipt, requireInspection: boolean) =>
+    client.warehouse.goodsReceipts.receive(
+      receipt.id,
+      { require_inspection: requireInspection },
+      receipt.row_version
+    )
+  );
+
+  const inspect = useFieldAction(
+    async (receipt: GoodsReceipt, lines: ReceivingInspectionLineWriteBody[]) =>
+      client.warehouse.goodsReceipts.inspect(receipt.id, { lines }, receipt.row_version)
+  );
+
+  const postReceipt = useFieldAction(async (receipt: GoodsReceipt) =>
+    client.warehouse.goodsReceipts.post(receipt.id, receipt.row_version)
+  );
+
+  const busy = receive.loading || inspect.loading || postReceipt.loading;
+  const actionError = receive.error ?? inspect.error ?? postReceipt.error;
+
+  const finish = useCallback(
+    (outcome: { status: string; error?: unknown }) => {
+      if (outcome.status === "failed" && errors.isConflict(outcome.error)) setConflict(true);
+      if (outcome.status === "done") {
+        setOpenReceipt("");
+        receipts.reload();
+      }
+    },
+    [errors, receipts]
+  );
+
+  const onReceive = useCallback(
+    async (receipt: GoodsReceipt, requireInspection: boolean) => {
+      finish(await receive.run(receipt, requireInspection));
+    },
+    [finish, receive]
+  );
+
+  const onPost = useCallback(
+    async (receipt: GoodsReceipt) => {
+      finish(await postReceipt.run(receipt));
+    },
+    [finish, postReceipt]
+  );
+
+  const onInspect = useCallback(
+    async (receipt: GoodsReceipt) => {
+      // Посбони ДУЮМ. Тугма аллакай баста аст, вале агар рӯзе касе шарти
+      // `disabled`-ро иваз кунад, дархости нодуруст ҳамоно наравад.
+      if (inspectDraftError(receipt.lines, draft) !== null) return;
+      finish(await inspect.run(receipt, inspectBody(receipt.lines, draft)));
+    },
+    [draft, finish, inspect]
+  );
+
+  const setLine = useCallback(
+    (lineId: string, patch: Partial<InspectDraftLine>) => {
+      setDraft((previous) => ({
+        ...previous,
+        [lineId]: {
+          accepted: "",
+          rejected: "",
+          damaged: "",
+          ...previous[lineId],
+          ...patch,
+        },
+      }));
+    },
+    []
+  );
+
+  return (
+    <>
+      <FieldPageHeader title={t("field.materials.title")} />
+
+      {conflict ? (
+        <FieldBanner
+          role="alert"
+          tone="warning"
+          testId="field-materials-conflict"
+          title={t("field.materials.conflict")}
+          message={translate(locale, "field.errors.stale_version")}
+          action={
+            <button
+              type="button"
+              className="bhfl-btn"
+              onClick={() => {
+                setConflict(false);
+                receipts.reload();
+              }}
+            >
+              {t("field.common.action.refresh")}
+            </button>
+          }
+        />
+      ) : null}
+
+      {!canReceive ? (
+        <div
+          data-testid="field-materials-read-only"
+          style={{ ...fieldCardStyle, marginTop: 16, display: "grid", gap: 6 }}
+        >
+          <strong style={{ fontSize: 15 }}>{t("field.materials.readOnly")}</strong>
+          <span style={{ fontSize: 14, color: fieldColors.textMuted }}>
+            {t("field.materials.readOnlyHint")}
+          </span>
+          <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+            {t("field.common.requiredPermission")}:{" "}
+            <code style={{ userSelect: "all" }}>{MATERIALS_RECEIVE_PERMISSION}</code>
+          </span>
+        </div>
+      ) : null}
+
+      <div
+        data-testid="field-materials-no-photo"
+        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
+      >
+        <strong style={{ fontSize: 14 }}>{t("field.materials.noPhoto")}</strong>
+        <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+          {t("field.materials.noPhotoHint")}
+        </span>
+      </div>
+
+      {actionError ? (
+        <FieldErrorState
+          message={errors.message(actionError)}
+          requestId={errors.requestId(actionError) || null}
+          requiredPermission={errors.requiredPermission(actionError) || null}
+          style={{ padding: "16px 4px" }}
+        />
+      ) : null}
+
+      {/* --- расониданиҳои банақшагирифта --- */}
+      <Section title={t("field.materials.expected")}>
+        {schedules.loading ? <FieldLoadingState /> : null}
+        {schedules.error ? (
+          <FieldErrorState
+            message={errors.message(schedules.error)}
+            requestId={errors.requestId(schedules.error) || null}
+            onRetry={schedules.reload}
+          />
+        ) : null}
+        {!schedules.loading && !schedules.error && (schedules.data?.results.length ?? 0) === 0 ? (
+          <FieldEmptyState title={t("field.materials.expectedEmpty")} hint="" />
+        ) : null}
+        <ul style={listStyle} data-testid="field-materials-schedules">
+          {(schedules.data?.results ?? []).map((schedule) => (
+            <li key={schedule.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
+              <strong style={{ fontSize: 15 }}>
+                {t("field.materials.expectedDate")}: {fieldDate(schedule.expected_date)}
+              </strong>
+              {schedule.note ? <span style={{ fontSize: 13 }}>{schedule.note}</span> : null}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* --- расониданиҳои омада --- */}
+      <Section title={t("field.materials.arrived")}>
+        {deliveries.loading ? <FieldLoadingState /> : null}
+        {deliveries.error ? (
+          <FieldErrorState
+            message={errors.message(deliveries.error)}
+            requestId={errors.requestId(deliveries.error) || null}
+            onRetry={deliveries.reload}
+          />
+        ) : null}
+        {!deliveries.loading && !deliveries.error && (deliveries.data?.results.length ?? 0) === 0 ? (
+          <FieldEmptyState title={t("field.materials.arrivedEmpty")} hint="" />
+        ) : null}
+        <ul style={listStyle} data-testid="field-materials-deliveries">
+          {(deliveries.data?.results ?? []).map((delivery) => (
+            <li key={delivery.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
+              <strong style={{ fontSize: 15 }}>
+                {t("field.materials.reference")}: {delivery.delivery_reference}
+              </strong>
+              <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                {t("field.materials.arrivedAt")}: {fieldDate(delivery.arrived_at)}
+              </span>
+              {delivery.vehicle ? (
+                <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+                  {t("field.materials.vehicle")}: {delivery.vehicle}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* --- қабулҳои анбор --- */}
+      <Section title={t("field.materials.receipts")}>
+        {receipts.loading ? <FieldLoadingState /> : null}
+        {receipts.error ? (
+          <FieldErrorState
+            message={errors.message(receipts.error)}
+            requestId={errors.requestId(receipts.error) || null}
+            onRetry={receipts.reload}
+          />
+        ) : null}
+        {!receipts.loading && !receipts.error && (receipts.data?.results.length ?? 0) === 0 ? (
+          <FieldEmptyState
+            title={t("field.materials.empty")}
+            hint={t("field.materials.emptyHint")}
+          />
+        ) : null}
+
+        <ul style={listStyle} data-testid="field-materials-receipts">
+          {(receipts.data?.results ?? []).map((receipt) => (
+            <ReceiptCard
+              key={receipt.id}
+              receipt={receipt}
+              canReceive={canReceive}
+              busy={busy}
+              open={openReceipt === receipt.id}
+              draft={draft}
+              onToggle={() =>
+                setOpenReceipt((current) => (current === receipt.id ? "" : receipt.id))
+              }
+              onLineChange={setLine}
+              onReceive={onReceive}
+              onInspect={onInspect}
+              onPost={onPost}
+            />
+          ))}
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+// =============================================================================
+// Ҷузъҳои дохилӣ
+// =============================================================================
+
+const listStyle = { listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 12 };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section style={{ marginTop: 24 }}>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+interface ReceiptCardProps {
+  receipt: GoodsReceipt;
+  canReceive: boolean;
+  busy: boolean;
+  open: boolean;
+  draft: InspectDraft;
+  onToggle: () => void;
+  onLineChange: (lineId: string, patch: Partial<InspectDraftLine>) => void;
+  onReceive: (receipt: GoodsReceipt, requireInspection: boolean) => void;
+  onInspect: (receipt: GoodsReceipt) => void;
+  onPost: (receipt: GoodsReceipt) => void;
+}
+
+function ReceiptCard({
+  receipt,
+  canReceive,
+  busy,
+  open,
+  draft,
+  onToggle,
+  onLineChange,
+  onReceive,
+  onInspect,
+  onPost,
+}: ReceiptCardProps) {
+  const { t, locale } = useLocale();
+  const [requireInspection, setRequireInspection] = useState(true);
+
+  const draftError = useMemo(
+    () => inspectDraftError(receipt.lines, draft),
+    [draft, receipt.lines]
+  );
+
+  const showReceive = canReceive && RECEIVE_FROM.has(receipt.status);
+  const showInspect = canReceive && INSPECT_FROM.has(receipt.status);
+  const showPost = canReceive && POST_FROM.has(receipt.status);
+
+  return (
+    <li style={{ ...fieldCardStyle, display: "grid", gap: 8 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <strong style={{ fontSize: 15 }}>{receipt.number}</strong>
+        <FieldBadge
+          tone={RECEIPT_TONES[receipt.status] ?? "neutral"}
+          label={translate(locale, `warehouse.receiptStatus.${receipt.status}`)}
+        />
+      </div>
+
+      <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+        {t("field.materials.lines")}: {receipt.lines.length}
+      </span>
+
+      {showReceive ? (
+        <>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+            <input
+              type="checkbox"
+              className="bhfl-touch"
+              checked={requireInspection}
+              onChange={(event) => setRequireInspection(event.target.checked)}
+            />
+            {t("field.materials.requireInspection")}
+          </label>
+          <button
+            type="button"
+            className="bhfl-btn bhfl-btn-primary"
+            disabled={busy}
+            onClick={() => onReceive(receipt, requireInspection)}
+          >
+            {t("field.materials.actionReceive")}
+          </button>
+        </>
+      ) : null}
+
+      {showInspect ? (
+        <button type="button" className="bhfl-btn" onClick={onToggle}>
+          {t("field.materials.actionInspect")}
+        </button>
+      ) : null}
+
+      {showInspect && open ? (
+        <div style={{ display: "grid", gap: 12 }} data-testid="field-materials-inspect">
+          <p style={{ margin: 0, fontSize: 13, color: fieldColors.textMuted }}>
+            {t("field.materials.inspectIntro")}
+          </p>
+          <p style={{ margin: 0, fontSize: 12, color: fieldColors.textMuted }}>
+            {t("field.materials.materialUnnamed")}
+          </p>
+
+          {receipt.lines.map((line) => {
+            const entry = draft[line.id] ?? { accepted: "", rejected: "", damaged: "" };
+            const lineError = inspectLineError(line, entry);
+            return (
+              <fieldset
+                key={line.id}
+                style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 6 }}
+              >
+                <legend style={{ fontSize: 13, fontWeight: 600, padding: 0 }}>
+                  {t("field.materials.material")}: {fieldShortId(line.material)} ·{" "}
+                  {t("field.materials.received")}: {fieldQuantity(line.quantity_received)}
+                </legend>
+
+                <NumberField
+                  label={t("field.materials.accepted")}
+                  value={entry.accepted}
+                  onChange={(value) => onLineChange(line.id, { accepted: value })}
+                />
+                <NumberField
+                  label={t("field.materials.rejected")}
+                  value={entry.rejected}
+                  onChange={(value) => onLineChange(line.id, { rejected: value })}
+                />
+                <NumberField
+                  label={t("field.materials.damaged")}
+                  value={entry.damaged}
+                  onChange={(value) => onLineChange(line.id, { damaged: value })}
+                />
+
+                {lineError !== null ? (
+                  <p
+                    role="alert"
+                    style={{ margin: 0, fontSize: 13, color: fieldColors.danger }}
+                  >
+                    {t(
+                      lineError === "tooBig"
+                        ? "field.materials.sumTooBig"
+                        : "field.materials.negative"
+                    )}
+                  </p>
+                ) : null}
+              </fieldset>
+            );
+          })}
+
+          <button
+            type="button"
+            className="bhfl-btn bhfl-btn-primary"
+            data-testid="field-materials-inspect-submit"
+            disabled={busy || draftError !== null}
+            onClick={() => onInspect(receipt)}
+          >
+            {t("field.materials.actionInspect")}
+          </button>
+        </div>
+      ) : null}
+
+      {showPost ? (
+        <button
+          type="button"
+          className="bhfl-btn"
+          disabled={busy}
+          onClick={() => onPost(receipt)}
+        >
+          {t("field.materials.actionPost")}
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+interface NumberFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/**
+ * Майдони рақамӣ бо клавиатураи ДАҲӢ.
+ *
+ * `inputMode="decimal"` дар телефон клавиатураи рақамиро мекушояд, вале худи
+ * `type` матнӣ мемонад: `type="number"` дар Android ҳарфи «,»-ро (маҳз ҳамон
+ * ҷудокунандаи даҳии маҳаллӣ) хомӯшона мепартояд ва майдон холӣ мешавад.
+ */
+function NumberField({ label, value, onChange }: NumberFieldProps) {
+  return (
+    <label style={{ display: "grid", gap: 4 }}>
+      <span style={{ fontSize: 13 }}>{label}</span>
+      <input
+        className="bhfl-input"
+        type="text"
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
