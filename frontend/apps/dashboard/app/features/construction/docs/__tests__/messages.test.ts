@@ -59,12 +59,48 @@ function sourceFiles(root: string): string[] {
   return result;
 }
 
+/**
+ * Калимаҳое, ки дар ЯК калима ҳарфи кириллӣ ва лотиниро омехта мекунанд.
+ *
+ * `"Ҳамаи marraҳо"` -> `["marraҳо"]`; `"Экспорт в CSV"` -> `[]`.
+ */
+function mixedScriptWords(text: string): string[] {
+  const CYRILLIC = /[Ѐ-ӿԀ-ԯ]/;
+  const LATIN = /[A-Za-z]/;
+  return (text.match(/[\p{L}]+/gu) ?? []).filter(
+    (word) => CYRILLIC.test(word) && LATIN.test(word)
+  );
+}
+
 /** Ҳамаи калидҳое, ки код тавассути `dt("…")` талаб мекунад. */
 function usedKeys(): Set<string> {
   const keys = new Set<string>();
   for (const file of [...sourceFiles(FEATURE_DIR), ...sourceFiles(ROUTES_DIR)]) {
     const source = readFileSync(file, "utf8");
     for (const match of source.matchAll(/\bdt\("([^"]+)"\)/g)) {
+      const key = match[1];
+      if (key !== undefined) keys.add(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Ҳамаи калидҳои `construction.*`, ки код тавассути `t("…")`-и ГЛОБАЛӢ мехонад.
+ *
+ * *** ЧАРО ТӮРИ ДУЮМ ***
+ * Тӯри болоӣ танҳо `dt("…")`-ро мегирифт. Барчаспи филтр
+ * `t("construction.severity")` менавишт — калиде, ки ҳеҷ гоҳ вуҷуд надошт
+ * (домен танҳо `construction.severity.low` ва ҳамсояҳои онро дорад) — ва
+ * `translate()` ХУДИ КАЛИДРО ба экран мебаровард. Ҳеҷ гейт инро надид.
+ *
+ * `\bt\(` дохили `dt(` наметобад: байни `d` ва `t` сарҳади калима нест.
+ */
+function globalConstructionKeys(): Set<string> {
+  const keys = new Set<string>();
+  for (const file of [...sourceFiles(FEATURE_DIR), ...sourceFiles(ROUTES_DIR)]) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/\bt\("(construction\.[^"${}]+)"\)/g)) {
       const key = match[1];
       if (key !== undefined) keys.add(key);
     }
@@ -146,6 +182,23 @@ describe("луғати маҳаллӣ", () => {
     }
   });
 
+  it("ҳеҷ калима алифбои ОМЕХТА надорад", () => {
+    // ЧАРО: `"Ҳамаи marraҳо"` дар экран менишаст — калимаи тоҷикӣ бо ҳарфи
+    // лотинӣ навишта шуда буд. Хато на дар тарҷума, балки дар КЛАВИАТУРА аст
+    // ва ҳеҷ санҷиши баробарии калидҳо онро намебинад.
+    //
+    // Қоида ба ҳамаи забонҳо ва ба ҳарду тараф кор мекунад: калимаи ЯГОНА
+    // набояд ҳамзамон ҳарфи кириллӣ ва лотинӣ дошта бошад. Калимаи алоҳидаи
+    // лотинӣ дар матни русӣ иҷозат аст ва қасдан («CSV», «checksum»).
+    for (const locale of LOCALES) {
+      for (const [key, value] of Object.entries(DOCS_MESSAGES[locale])) {
+        for (const word of mixedScriptWords(value)) {
+          expect(word, `${locale}:${key} → ${value}`).toBe("");
+        }
+      }
+    }
+  });
+
   it("`docsText` матни ГЛОБАЛИРО афзалият медиҳад, агар он бошад", () => {
     // Калиди аллакай мавҷуди пакет (берун аз домени сохтмон).
     expect(hasTranslation("tg", "common.save")).toBe(true);
@@ -163,6 +216,16 @@ describe("ҳеҷ калиди хом ба экран намерасад", () => 
     for (const key of keys) {
       for (const locale of LOCALES) {
         expect(resolve(locale, key), `${locale}:${key}`).not.toBe(key);
+      }
+    }
+  });
+
+  it("ҳар `t(\"construction.…\")`-и код дар ҳар се забон ҳал мешавад", () => {
+    const keys = globalConstructionKeys();
+    expect(keys.size).toBeGreaterThan(20);
+    for (const key of keys) {
+      for (const locale of LOCALES) {
+        expect(hasTranslation(locale, key), `${locale}:${key}`).toBe(true);
       }
     }
   });

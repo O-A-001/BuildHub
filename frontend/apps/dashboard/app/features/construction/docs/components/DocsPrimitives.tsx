@@ -23,7 +23,7 @@ import {
   useConstructionSharedStyles,
 } from "../../shared";
 import { useDocsText } from "../messages";
-import type { MetricGroup, MetricRow } from "../analyticsMetrics";
+import { metricDisplayValue, type MetricGroup, type MetricRow } from "../analyticsMetrics";
 
 // =============================================================================
 // Ҷадвали ҷавобгӯ
@@ -330,9 +330,12 @@ export function CodeSelect({
  * Воҳид ба сатри ҶУДО меравад ва ба худи рақам намечаспад: дар CSV рақам бояд
  * РАҚАМ монад, вагарна Excel сутунро ҳамчун матн мехонад ва ҷамъбаст ғайриимкон
  * мешавад.
+ *
+ * `percent` ва `ratio` ҳамон воҳиди `%`-ро мегиранд — фарқи онҳо дар МИҚЁС аст,
+ * на дар воҳид, ва он дар `metricDisplayValue` ҳал мешавад.
  */
 export function metricUnitKey(kind: MetricRow["kind"]): string | null {
-  if (kind === "percent") return "construction.analytics.unit.percent";
+  if (kind === "percent" || kind === "ratio") return "construction.analytics.unit.percent";
   if (kind === "days") return "construction.analytics.unit.days";
   if (kind === "hours") return "construction.analytics.unit.hours";
   return null;
@@ -351,20 +354,23 @@ export function MetricList({ rows }: { rows: readonly MetricRow[] }) {
     >
       {rows.map((row) => {
         const unitKey = metricUnitKey(row.kind);
+        // Рақами намоиш аз МАНБАЪ меояд, на аз ин ҷо: ин компонент муштарак аст
+        // ва мантиқи миқёсро бояд ба ҳар истеъмолкунанда такрор накунад.
+        const shown = metricDisplayValue(row);
         return (
           <div key={row.key} style={{ ...panelStyle, padding: 12 }}>
             <dt style={{ fontSize: 12, color: constructionColors.textMuted }}>
               {dt(row.labelKey)}
             </dt>
             <dd style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
-              {row.value === null ? (
+              {shown === null ? (
                 // «Миёна бе сатр» -> ҳисоб маъно надорад. `0` дурӯғ мебуд.
                 <span style={{ fontSize: 13, fontWeight: 400, color: constructionColors.textMuted }}>
                   {dt("construction.analytics.dashboard.noValue")}
                 </span>
               ) : (
                 <>
-                  {row.value}
+                  {shown}
                   {unitKey ? (
                     <span style={{ fontSize: 13, fontWeight: 400 }}> {dt(unitKey)}</span>
                   ) : null}

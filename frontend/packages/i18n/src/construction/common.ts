@@ -153,8 +153,14 @@ export const common: ConstructionNamespace = {
     "construction.common.notes": "Эзоҳҳо",
     "construction.common.comment": "Шарҳ",
     "construction.common.location": "Ҷойгиршавӣ",
+    "construction.common.building": "Бино",
     "construction.common.wbsNode": "Гиреҳи WBS",
     "construction.common.responsible": "Масъул",
+    // Барчаспи МАЙДОН («вазнинӣ»), на қимати он: қиматҳо дар
+    // `construction.severity.*` мебошанд. То ин ҷо саҳифаи таҳлил
+    // `t("construction.severity")`-и НОМАВҶУДРО мехонд ва калиди хом ба экран
+    // мерасид.
+    "construction.common.severity": "Вазнинӣ",
     "construction.common.assignedTo": "Иҷрокунанда",
     "construction.common.createdAt": "Санаи сохт",
     "construction.common.updatedAt": "Санаи тағйир",
@@ -338,8 +344,10 @@ export const common: ConstructionNamespace = {
     "construction.common.notes": "Заметки",
     "construction.common.comment": "Комментарий",
     "construction.common.location": "Локация",
+    "construction.common.building": "Здание",
     "construction.common.wbsNode": "Узел WBS",
     "construction.common.responsible": "Ответственный",
+    "construction.common.severity": "Критичность",
     "construction.common.assignedTo": "Исполнитель",
     "construction.common.createdAt": "Дата создания",
     "construction.common.updatedAt": "Дата изменения",
@@ -521,8 +529,10 @@ export const common: ConstructionNamespace = {
     "construction.common.notes": "Notes",
     "construction.common.comment": "Comment",
     "construction.common.location": "Location",
+    "construction.common.building": "Building",
     "construction.common.wbsNode": "WBS node",
     "construction.common.responsible": "Responsible",
+    "construction.common.severity": "Severity",
     "construction.common.assignedTo": "Assigned to",
     "construction.common.createdAt": "Created",
     "construction.common.updatedAt": "Updated",
