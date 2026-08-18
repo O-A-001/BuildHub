@@ -32,9 +32,24 @@ WORKDIR /app
 ARG APP=dashboard
 ENV NEXT_TELEMETRY_DISABLED=1
 # NEXT_PUBLIC_* is inlined at build time -> pass the browser-facing API URL here.
-# Барои public-site қимати НИСБӢ (`/api/v1`) диҳед: сайт дар зерсоҳа/масир кор
-# мекунад ва fetch-и браузер бояд same-origin монад (CSP: connect-src 'self').
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8081/api/v1
+#
+# *** ПЕШФАРЗ ҲАТМАН НИСБӢ АСТ ***
+# Ин қимат дар лаҳзаи `npm run build` ба bundle ДАРУН ПУХТА мешавад — на дар
+# лаҳзаи оғози контейнер. Пешфарзи пештара `http://localhost:8081/api/v1` буд,
+# яъне тасвире, ки `docker-compose.prod.yml` месохт (он барои dashboard ҳеҷ
+# `build.args` надорад), браузери ҳар корбарро ба МОШИНИ ХУДИ Ӯ мефиристод.
+# Ҳеҷ хатогӣ дар build дида намешуд ва оператор бояд «дар хотир медошт», ки
+# бояд build-arg диҳад.
+#
+# Роҳи НИСБӢ ин синфи хаторо аз реша мебарад: ҳамаи чор app дар ҳамон origin-и
+# nginx хизмат мешаванд ва `infrastructure/nginx/nginx.conf` `location /api/`
+# дорад, пас `/api/v1` ҳамеша дуруст аст — ҳам дар dev (`localhost:8081`), ҳам
+# дар staging, ҳам дар истеҳсол. Ғайр аз ин CSP-и мо `connect-src 'self'` аст:
+# ҳар origin-и МУТЛАҚ (зерсоҳаи tenant, домени истеҳсол) дархостро мебаст.
+#
+# `public-site`, `customer-portal` ва `super-admin` аллакай дар
+# `docker-compose.yml` маҳз `/api/v1` мегиранд — акнун dashboard истисно нест.
+ARG NEXT_PUBLIC_API_BASE_URL=/api/v1
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 # *** `PUBLIC_SITE_ASSET_PREFIX` БАРТАРАФ ШУД (аудити 4.15) ***
 # Он ба `assetPrefix`-и public-site мерафт. Next 15/16 `assetPrefix`-и шакли
@@ -70,6 +85,18 @@ COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/.next/static ./apps/$
 COPY --from=builder --chown=nextjs:nodejs /app/apps/${APP}/public ./apps/${APP}/public
 USER nextjs
 EXPOSE 3000
-# outputFileTracingRoot=frontend root => server entry lives here (shell form:
-# $APP аз ENV-и боло меояд; exec form ARG/ENV-ро васеъ намекунад).
-CMD node apps/${APP}/server.js
+# outputFileTracingRoot=frontend root => server entry lives here.
+#
+# *** ЧАРО `sh -c "exec node ..."`, НА `node apps/${APP}/server.js` ***
+# Шакли SHELL-и `CMD` -ро Docker ба `/bin/sh -c "..."` мепечонад ва он гоҳ
+# PID 1 маҳз `sh` мешавад. `sh` сигналро ба фарзанд НАМЕГУЗАРОНАД: ҳангоми
+# `docker stop` node SIGTERM-ро умуман намегирифт, Docker 10 сония интизор
+# мешуд ва баъд ба ҲАМА SIGKILL мезад. Дар ҳар чор контейнери frontend ҳар
+# deploy маҳз ҳамин буд.
+#
+# Шакли exec-и оддӣ (`CMD ["node", "apps/${APP}/server.js"]`) кор НАМЕКУНАД:
+# он ҳеҷ тағйирёбандаро васеъ намекунад ва роҳ айнан бо `${APP}` мемонд.
+# Ҳалли ин ҷо ҳарду шартро мебандад: `sh` стартро мекунад ва васеъкуниро
+# медиҳад, вале `exec` худи ӯро бо process-и node ИВАЗ мекунад — яъне node
+# PID 1 мешавад ва SIGTERM-ро бевосита мегирад.
+CMD ["sh", "-c", "exec node apps/$APP/server.js"]

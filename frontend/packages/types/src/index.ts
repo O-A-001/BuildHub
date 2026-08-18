@@ -1314,3 +1314,15 @@ export * from "./documents";
 // мешавад (`PortalNotification`), зеро сарҳадҳо ҷудоянд — `/portal/…` ба
 // муштарии берунӣ ва `/notifications/…` ба корманди дохилӣ.
 export * from "./notifications";
+
+// Phase 17 — МАРКАЗИ РИОЯИ ҚОНУН (`./compliance/`, `/api/v1/compliance/**`).
+//
+// ОХИРИН меистад — ҳамон сабаби Phase 12–14: `compliance/common.ts`,
+// `compliance/export.ts` ва `compliance/deletion.ts` типҳои базавии ҳамин
+// файлро (`UUID`, `ISODateTime`) `import type` мекунанд ва тартиби дигар
+// `TS2303: Circular definition of import alias` медод.
+//
+// Бархӯрди ном НЕСТ: домени содироти CRM типҳои худро бо `CRMExport…` эълон
+// мекунад, ин ҷо бошад ҳама чиз аз `DataExport…`/`AccountDeletion…` сар
+// мешавад — фарқ қасдан аст, зеро ин ду содирот ду сарҳади тамоман ҷудоанд.
+export * from "./compliance";

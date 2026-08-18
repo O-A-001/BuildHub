@@ -50,6 +50,8 @@ export const kinds: DocumentsNamespace = {
     "documents.kinds.project_contract.label": "Шартномаи лоиҳа",
     // --- таҷҳизот ---
     "documents.kinds.equipment_document.label": "Ҳуҷҷати таҷҳизот",
+    "documents.kinds.equipment_downtime_attachment.label": "Замимаи корношоямии таҷҳизот",
+    "documents.kinds.goods_receipt_attachment.label": "Замимаи қабули мол",
     // --- кадрҳо ---
     "documents.kinds.worker_document.label": "Ҳуҷҷати корманд",
     "documents.kinds.worker_certification.label": "Сертификати тахассуси корманд",
@@ -80,6 +82,8 @@ export const kinds: DocumentsNamespace = {
     "documents.kinds.invoice_attachment.label": "Вложение счёта",
     "documents.kinds.project_contract.label": "Договор проекта",
     "documents.kinds.equipment_document.label": "Документ оборудования",
+    "documents.kinds.equipment_downtime_attachment.label": "Вложение простоя оборудования",
+    "documents.kinds.goods_receipt_attachment.label": "Вложение приёмки товара",
     "documents.kinds.worker_document.label": "Документ сотрудника",
     "documents.kinds.worker_certification.label": "Сертификат квалификации сотрудника",
     "documents.kinds.crm_attachment.label": "Вложение CRM",
@@ -108,6 +112,8 @@ export const kinds: DocumentsNamespace = {
     "documents.kinds.invoice_attachment.label": "Invoice attachment",
     "documents.kinds.project_contract.label": "Project contract",
     "documents.kinds.equipment_document.label": "Equipment document",
+    "documents.kinds.equipment_downtime_attachment.label": "Equipment downtime attachment",
+    "documents.kinds.goods_receipt_attachment.label": "Goods receipt attachment",
     "documents.kinds.worker_document.label": "Worker document",
     "documents.kinds.worker_certification.label": "Worker certification",
     "documents.kinds.crm_attachment.label": "CRM attachment",

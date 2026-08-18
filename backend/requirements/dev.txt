@@ -8,5 +8,8 @@ factory-boy==3.3.1
 coverage==7.6.9
 ruff==0.8.6
 mypy==1.14.1
-django-stubs==5.1.1
-djangorestframework-stubs==3.15.2
+# Stub-ҳо бояд бо версияи ВОҚЕИИ Django баробар бошанд: онҳо имзоҳои худи
+# framework-ро такрор мекунанд ва stub-и 5.1 дар зери Django 5.2 хатоҳои
+# бардурӯғ (ё бадтар — хомӯшии бардурӯғ) медиҳад.
+django-stubs==5.2.9
+djangorestframework-stubs==3.16.1

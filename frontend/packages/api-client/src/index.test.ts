@@ -112,6 +112,17 @@ describe("ApiClient domain registry", () => {
     // `undefined.unreadCount()` мехонд — яъне ҳар саҳифаи барнома дар қадами
     // аввал мешикаст, зеро зангӯла дар қабати УМУМИСТ.
     "notifications",
+    // Phase 17 — МАРКАЗИ РИОЯИ ҚОНУН (`/api/v1/compliance/**`). Набудани ин
+    // калид маънои онро дорад, ки constructor wiring-и `createComplianceApi`-ро
+    // гум кардааст ва саҳифаи `/settings/company/compliance` хомӯшона
+    // `undefined.exports.list()` мехонд.
+    //
+    // Ин домен маҳз ҳамон камбудиро СОҲИБ буд, ки ин гейт барои он сохта
+    // шудааст, вале як зина болотар: backend-и он пурра тайёр буд (2803 сатр,
+    // роҳи васлшуда, 39 dataset), ҳол он ки дар `packages/api-client` ҲЕҶ
+    // домен вуҷуд надошт. Ҳеҷ тест инро надид, зеро гейти поён танҳо
+    // доменҳои НОМБАРШУДАро месанҷад ва номи набуда ҳеҷ гоҳ намерасад.
+    "compliance",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар
@@ -859,6 +870,54 @@ describe("ApiClient resilience (audit fixes)", () => {
     // otherwise rotation+blacklist would invalidate the others.
     await Promise.all([client.projects(), client.buildings(), client.units()]);
     expect(refreshCalls).toBe(1);
+  });
+
+  it("single-flights a page-load refreshSession together with a 401 retry", async () => {
+    // *** КАМБУДИЕ, КИ ИН ТЕСТ ОНРО МЕБАНДАД (QA-и зинда, Phase 18) ***
+    //
+    // Посбони single-flight ТАНҲО дар роҳи 401 буд; `refreshSession()` —
+    // ҳамон чизе, ки shell ҳангоми боркунии саҳифа даъват мекунад — дархости
+    // ХОМИ худро мефиристод. Дар боркунии аввал ҳарду якбора кор мекунанд ва
+    // ду POST бо ҲАМОН cookie мераванд. Сервер дуюмиро дуруст ҳамчун
+    // `token_refresh_reuse` мешиносад ва тамоми оилаи токенро бекор мекунад —
+    // корбар ТАСОДУФӢ аз система мебарояд (~5–7% боркуниҳо дар Field PWA).
+    let refreshCalls = 0;
+    let unauthorized = true;
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes("/auth/refresh/")) {
+        refreshCalls += 1;
+        // Дархостро дар парвоз нигоҳ медорем, то ҳарду даъваткунанда воқеан
+        // ҲАМЗАМОН бошанд — вагарна тест мусобиқаро умуман намесозад.
+        await refreshGate;
+        unauthorized = false;
+        return new Response(JSON.stringify({ access: "new", csrf_token: "c1" }), { status: 200 });
+      }
+      if (unauthorized) return new Response(JSON.stringify({}), { status: 401 });
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    let tokens = { access: "old", refresh: "r1" };
+    const client = new ApiClient({
+      getTokens: () => tokens,
+      setTokens: (t) => {
+        tokens = t as typeof tokens;
+      },
+    });
+
+    const shell = client.refreshSession();
+    const data = client.projects();
+    await Promise.resolve();
+    releaseRefresh();
+    const [session] = await Promise.all([shell, data]);
+
+    expect(refreshCalls).toBe(1);
+    expect(session.access).toBe("new");
+    expect(session.csrf_token).toBe("c1");
   });
 
   it("wraps a non-JSON error body in ApiClientError instead of SyntaxError", async () => {

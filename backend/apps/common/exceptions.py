@@ -2207,3 +2207,81 @@ class BillingProviderCurrencyUnsupported(AppError):
     code = ErrorCode.BILLING_PROVIDER_CURRENCY_UNSUPPORTED
     http_status = 422
     default_message = "Ин асъор аз ҷониби хидмати пардохт дастгирӣ намешавад."
+
+
+# --- W2-B: ҳимояи давраи ҳаёти файл ------------------------------------------
+class FileInUse(AppError):
+    """409 — файл ҳанӯз аз ҷониби объекти домен истифода мешавад.
+
+    ``FileObject`` ҳеҷ гоҳ ҶИСМОНӢ ҳазф намешавад — ``delete_file`` танҳо
+    ``soft_delete`` мекунад ва БАЙТро аз анбор мебарорад. Аз ин рӯ ``PROTECT``
+    ҳеҷ гоҳ шӯр намезанад ва ``SET_NULL`` ҳеҷ гоҳ кор намекунад: FK зинда
+    мемонад ва ба байти НЕСТ ишора мекунад. Ин ягона дарвозаест, ки чунин
+    пайванди овезонро пеш аз сохта шудан манъ мекунад.
+
+    ``details``: ``{"references": ["app.Model.field", ...]}`` — то корбар
+    бидонад, ки маҳз КАДОМ ҷойро аввал бояд тоза кунад.
+    """
+
+    code = ErrorCode.FILE_IN_USE
+    http_status = 409
+    default_message = "Файл ҳанӯз истифода мешавад — аввал пайванди онро бардоред."
+
+
+# --- W2-D: дарвозаи асъори пардохт -------------------------------------------
+class BillingCurrencyMismatch(AppError):
+    """422 — асъори пардохт ба асъори ҳисобнома баробар нест.
+
+    ``recalculate_invoice_paid`` ``Sum("amount")``-и хом мегирад ва рақами
+    ``Decimal`` асъор НАДОРАД: пардохти ``245.00 USD`` ва ``245.00 EUR`` дар он
+    ҷамъ ба ``490.00`` табдил мешуданд ва ҳисобномаи ``490.00 TJS``-ро
+    ПАРДОХТШУДА эълон мекарданд. Сарҳади ягонае, ки ин ҳолатро пеш аз навиштани
+    сатр мегирад, ҳамин ҷост — ``create_invoice`` ва ``upsert_profile`` танҳо
+    роҳи ҲУҶҶАТро мебанданд, на роҳи ПАРДОХТро.
+
+    ``details``: ``{"invoice_currency": ..., "payment_currency": ...,
+    "supported": [...]}`` — ҳамон қарордоди ``billing_payment_provider_unknown``:
+    рӯйхати эътирофшуда ҳамроҳи хато меояд.
+    """
+
+    code = ErrorCode.BILLING_CURRENCY_MISMATCH
+    http_status = 422
+    default_message = "Асъори пардохт ба асъори ҳисобнома мувофиқ нест."
+
+
+# --- W2-C: дарвозаи пардохти давраи ҳаёти обуна ------------------------------
+class SubscriptionUnpaidInvoices(AppError):
+    """409 — барқарорсозӣ бо ҳисобномаи пардохтнашуда манъ аст.
+
+    *** ЧАРО ИН ДАРВОЗА ЛОЗИМ ШУД ***
+
+    ``reactivate`` то ин ислоҳ давраи ҳисобро аз НАВ мебаст
+    (``now``/``now + 30d``). Ҳалқаи ``cancel`` → ``reactivate``, ки ҳар 29 рӯз
+    такрор мешуд, ``current_period_end``-ро ҲАМЕША дар оянда нигоҳ медошт —
+    яъне ``generate_recurring_invoices`` ҳеҷ гоҳ ба шарти худ намерасид ва
+    муштарӣ АБАДӢ ройгон кор мекард. Дарвозаи ҳисобномаи кушода ҳамин ҳалқаро
+    дар қадами аввал мебандад.
+
+    ``details``: ``{"count": N, "invoices": ["BINV-…", …], "status": "…"}``.
+    """
+
+    code = ErrorCode.SUBSCRIPTION_UNPAID_INVOICES
+    http_status = 409
+    default_message = "Аввал ҳисобномаҳои пардохтнашударо пардохт кунед."
+
+
+class SubscriptionPaymentRequired(AppError):
+    """409 — ``suspended`` → ``active`` танҳо аз роҳи пардохти ВОҚЕӢ мегузарад.
+
+    Ширкате, ки барои напардохтан тавассути занҷири ``past_due →
+    grace_period → suspended`` хомӯш шудааст, набояд бо ЯК даъвати
+    ``reactivate`` худашро барқарор кунад — вагарна тамоми механизми
+    маҷбуркунии пардохт бемаъно мешавад. Роҳи ягона
+    ``services_billing.record_payment`` аст, ки ҳисобномаро воқеан мепӯшад.
+
+    ``details``: ``{"status": "suspended"}``.
+    """
+
+    code = ErrorCode.SUBSCRIPTION_PAYMENT_REQUIRED
+    http_status = 409
+    default_message = "Обунаи боздошташуда танҳо пас аз пардохти воқеӣ барқарор мешавад."

@@ -49,8 +49,12 @@ class RoleViewSet(
         if getattr(self, "swagger_fake_view", False):
             return Role.objects.none()
         company = self.request.company
+        # ``role_permissions__permission``, на танҳо ``role_permissions``:
+        # serializer коди худи ИҶОЗАТро мехонад, бинобар ин бе сатҳи дуюм
+        # ҳар сатри пайванд боз як ``SELECT`` ба ``permissions_permission``
+        # мезад — N+1 танҳо як зина поёнтар мерафт.
         return Role.objects.filter(Q(company=company) | Q(company__isnull=True)).prefetch_related(
-            "role_permissions"
+            "role_permissions__permission"
         )
 
     def _set_permissions(self, role, codes):

@@ -625,6 +625,7 @@ def test_new_error_codes_exist_in_all_three_places():
         ErrorCode.BILLING_WEBHOOK_SIGNATURE_INVALID: (400, err.BillingWebhookSignatureInvalid),
         ErrorCode.SUPPORT_SESSION_REASON_REQUIRED: (422, err.SupportSessionReasonRequired),
         ErrorCode.SUPPORT_SESSION_TTL_INVALID: (422, err.SupportSessionTtlInvalid),
+        ErrorCode.BILLING_CURRENCY_MISMATCH: (422, err.BillingCurrencyMismatch),
     }
     for code, (status, cls) in expected.items():
         assert DEFAULT_HTTP_STATUS[code] == status, code
@@ -698,6 +699,233 @@ def test_duplicate_external_id_is_rejected_at_the_service_layer(seeded_plans, ma
         services_billing.record_payment(
             company, invoice=invoice, external_id="dup-1", amount="10.00"
         )
+
+
+# =============================================================================
+# 10. W2-D — ДАРВОЗАИ ПУЛ ДАР РОҲИ WEBHOOK
+#
+# Се сӯрохи, ки ҳамаашон ба ЯК ҷумла мерасанд: то ин мавҷ ``verify_payment``
+# ба ``amount``/``currency``-и ФИРИСТАНДА комилан бовар мекард. Ҳодисаи
+# имзошуда бо ``{"amount": "999999.00"}`` ҳисобномаи ҳар ширкатро ``paid``
+# мекард, асъори ``EUR`` ва ``USD`` дар ``Sum``-и ягона меомехтанд, ва
+# ``{"amount": "abc"}`` ба ``500`` мебаромад — сатри ҳодиса бо ``result=''``
+# АБАДӢ коркарднашуда мемонд ва пул хомӯшона гум мешуд.
+# =============================================================================
+@override_settings(BILLING_WEBHOOK_SECRET=WEBHOOK_SECRET)
+@pytest.mark.django_db
+def test_webhook_with_a_wrong_amount_records_no_payment(seeded_plans, make_company, api):
+    """``amount != amount_due`` → ҳеҷ пардохт, натиҷаи НОМДОР дар журнал."""
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+
+    response = signed_post(
+        api,
+        {
+            "external_id": "evt-amount-mismatch",
+            "invoice_number": invoice.number,
+            "amount": "999999.00",
+            "currency": invoice.currency,
+        },
+    )
+
+    # 200-и ором: provider ҳар 4xx-ро АБАДӢ такрор мекунад.
+    assert response.status_code == 200
+    assert response.json()["status"] == "amount_mismatch"
+    assert BillingPayment.objects.count() == 0
+    invoice.refresh_from_db()
+    assert invoice.status == InvoiceStatus.OPEN
+    assert invoice.amount_paid == Decimal("0.00")
+    # Оператор сабабро дар журнал мебинад — ҳодиса КОРКАРДШУДА ҳисоб мешавад.
+    event = BillingWebhookEvent.objects.get(external_id="evt-amount-mismatch")
+    assert event.result == "amount_mismatch"
+    assert event.processed_at is not None
+
+
+@override_settings(BILLING_WEBHOOK_SECRET=WEBHOOK_SECRET)
+@pytest.mark.django_db
+def test_webhook_with_a_foreign_currency_records_no_payment(seeded_plans, make_company, api):
+    """``1490.00 USD`` ба ҳисобномаи ``TJS`` — рақам якхела, пул НЕ."""
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+    assert invoice.currency == "TJS"
+
+    response = signed_post(
+        api,
+        {
+            "external_id": "evt-currency-mismatch",
+            "invoice_number": invoice.number,
+            "amount": str(invoice.amount_due),
+            "currency": "USD",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "currency_mismatch"
+    assert BillingPayment.objects.count() == 0
+    invoice.refresh_from_db()
+    assert invoice.status == InvoiceStatus.OPEN
+
+
+@override_settings(BILLING_WEBHOOK_SECRET=WEBHOOK_SECRET)
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("label", "amount"),
+    [
+        ("text", "abc"),
+        ("overflow", "1e400"),
+        ("dict", {"a": 1}),
+        ("list", [1]),
+        # ``NaN`` аз ``Decimal`` МЕГУЗАШТ ва танҳо дар қабати база меафтод.
+        ("nan", "NaN"),
+        # ``1e-400`` хомӯшона ``0.00`` мешавад — ин ҳам пардохти воқеӣ НЕСТ.
+        ("underflow", "1e-400"),
+    ],
+)
+def test_webhook_with_a_broken_amount_is_never_500(seeded_plans, make_company, api, label, amount):
+    """Ҳеҷ қимати вайрон набояд 500 диҳад ва ҳеҷ пул набояд гум шавад."""
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+    external_id = f"evt-broken-{label}"
+
+    response = signed_post(
+        api,
+        {
+            "external_id": external_id,
+            "invoice_number": invoice.number,
+            "amount": amount,
+            "currency": invoice.currency,
+        },
+    )
+
+    assert response.status_code == 200, response.content
+    assert response.json()["status"] in ("invalid_amount", "amount_mismatch")
+    assert BillingPayment.objects.count() == 0
+    invoice.refresh_from_db()
+    assert invoice.status == InvoiceStatus.OPEN
+    # Доми аслӣ: ҳодиса бе ``result``/``processed_at`` абадӣ овезон мемонд.
+    event = BillingWebhookEvent.objects.get(external_id=external_id)
+    assert event.result != ""
+    assert event.processed_at is not None
+
+
+@override_settings(BILLING_WEBHOOK_SECRET=WEBHOOK_SECRET)
+@pytest.mark.django_db
+def test_webhook_pays_the_remaining_balance_not_the_total(seeded_plans, make_company, api):
+    """Роҳи МУВАФФАҚ: муқоиса ба ``amount_due`` меравад, на ба ``total``."""
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+    services_billing.record_payment(
+        company, invoice=invoice, external_id="part-1", amount="90.00", currency="TJS"
+    )
+    invoice.refresh_from_db()
+    assert invoice.amount_due == Decimal("500.00")
+
+    response = signed_post(
+        api,
+        {
+            "external_id": "evt-remainder",
+            "invoice_number": invoice.number,
+            "amount": "500.00",
+            "currency": "TJS",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "paid"
+    invoice.refresh_from_db()
+    assert invoice.status == InvoiceStatus.PAID
+    assert invoice.amount_paid == Decimal("590.00")
+
+
+@pytest.mark.parametrize("value", ["NaN", "sNaN", "Infinity", "-Infinity"])
+def test_to_money_rejects_non_finite_values(value):
+    """``NaN`` пештар ХОМӮШОНА бармегашт ва ҳар муқоисаро дурӯғ мекард."""
+    from apps.common.utils.money import to_money
+
+    with pytest.raises((ArithmeticError, ValueError)):
+        to_money(value)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("1490", Decimal("1490.00")), ("0.005", Decimal("0.01")), (Decimal("-3.14159"), None)],
+)
+def test_to_money_still_quantizes_normal_values(raw, expected):
+    """Регрессия: дарвозаи нав роҳи ОДДИРО тағйир намедиҳад."""
+    from apps.common.utils.money import to_money
+
+    result = to_money(raw)
+    assert result == (expected if expected is not None else Decimal("-3.14"))
+    assert result.as_tuple().exponent == -2
+
+
+@pytest.mark.django_db
+def test_record_payment_rejects_a_currency_that_does_not_match_the_invoice(
+    seeded_plans, make_company
+):
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+
+    with pytest.raises(err.BillingCurrencyMismatch) as caught:
+        services_billing.record_payment(
+            company, invoice=invoice, external_id="cur-1", amount=invoice.total, currency="USD"
+        )
+    assert caught.value.http_status == 422
+    assert BillingPayment.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_record_payment_rejects_an_unknown_currency(seeded_plans, make_company):
+    """``ZZZ`` ҳатто бе ҳисобнома сатр намесозад."""
+    company, _owner, _m = make_company()
+
+    with pytest.raises(err.BillingCurrencyMismatch):
+        services_billing.record_payment(
+            company, invoice=None, external_id="cur-2", amount="10.00", currency="ZZZ"
+        )
+    assert BillingPayment.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_recalculate_does_not_sum_payments_of_another_currency(seeded_plans, make_company):
+    """Ҳимояи ДУЮМ: сатри асъори бегона (маълумоти кӯҳна) ба ҷамъ намеравад."""
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+
+    # Ин сатрҳо аз паси сервис сохта мешаванд — маҳз ҳамон ҳолати «то дарвоза».
+    for index, currency in enumerate(("USD", "EUR")):
+        BillingPayment.objects.create(
+            company=company,
+            invoice=invoice,
+            provider="manual",
+            external_id=f"legacy-{index}",
+            amount=Decimal("295.00"),
+            currency=currency,
+            status=PaymentStatus.SUCCEEDED,
+            received_at=timezone.now(),
+        )
+
+    services_billing.recalculate_invoice_paid(invoice)
+    invoice.refresh_from_db()
+    assert invoice.amount_paid == Decimal("0.00")
+    assert invoice.status == InvoiceStatus.OPEN
+
+
+@pytest.mark.django_db
+def test_customer_declaration_still_works(seeded_plans, make_company):
+    """Регрессия: роҳи МУШТАРӢ асъорро аз ҳисобнома мегирад ва бояд гузарад."""
+    company, _owner, _m = make_company()
+    invoice = make_invoice(company)
+
+    payment = services_billing.declare_payment(
+        company, invoice=invoice, amount="590.00", reference="боҷ-№1"
+    )
+    assert payment.status == PaymentStatus.PENDING
+    assert payment.currency == invoice.currency
+
+    services_billing.confirm_payment(payment)
+    invoice.refresh_from_db()
+    assert invoice.status == InvoiceStatus.PAID
 
 
 @pytest.mark.django_db

@@ -143,3 +143,84 @@ def referenced_file_ids(file_ids) -> set[Any]:
 def is_referenced(file_id) -> bool:
     """Ихтисори ``referenced_file_ids`` барои як файл."""
     return bool(referenced_file_ids([file_id]))
+
+
+# =============================================================================
+# Пайвандҳои ``SET_NULL``-и мазмуни ЗИНДА (W2-B)
+# =============================================================================
+#
+# *** ЧАРО ИН САНҶИШ АЗ ``referenced_file_ids`` ҶУДОСТ ***
+#
+# ``referenced_file_ids`` ба саволи «оё ҳазфи ҶИСМОНӢ бехатар аст?» ҷавоб
+# медиҳад ва барои ҳамин ҳар пайвандро — ҳам ``PROTECT``, ҳам сатри
+# soft-delete-шуда — ба ҳисоб мегирад. Барои ``purge_deleted_files`` ҳамон
+# ҷавоб НОДУРУСТ мебуд: ``CRMExportJob.result_file`` ва
+# ``DataExportJob.result_file`` ``PROTECT``-анд ва пас аз ``expired`` шудани
+# job АБАДӢ ба файл ишора мекунанд. Ин пайванди овезон ҚАРОРДОДИ ТАРҲРЕЗИШУДА
+# аст (сатри job таърих аст, байт не), пас санҷиши содда retention-ро барои
+# ҳамаи job-ҳои мӯҳлатгузашта абадӣ мебаст ва байтҳо ҳеҷ гоҳ намерафтанд —
+# яъне ислоҳ худи ҳамон мушкилро месохт, ки бояд ҳал мекард.
+#
+# Хатари ВОҚЕӢ танҳо як шакл дорад: майдони ``SET_NULL`` дар сатри ЗИНДА
+# (``UnitPublicProfile.cover_image``, ``BuildingPublicProfile.hero_image` …).
+# Он на ҳимоя мекунад ва на хато медиҳад — UI ба FK-и мурда ишора мекунад.
+# Маҳз ҳамин шакл ин ҷо ҷудо карда мешавад.
+
+
+def _has_soft_delete(model: type[models.Model]) -> bool:
+    """Оё модел сутуни ``deleted_at`` дорад (яъне ``SoftDeleteModel`` аст)?"""
+    return any(field.name == "deleted_at" for field in model._meta.fields)
+
+
+def live_nullable_references(file_ids) -> dict[Any, tuple[str, ...]]:
+    """ID-и файл -> ярлиқи пайвандҳои ``SET_NULL``-и сатри ЗИНДА.
+
+    Танҳо ID-ҳое бармегарданд, ки чунин пайванд доранд. Сатри soft-delete-шуда
+    ба ҳисоб НАМЕРАВАД: он аллакай аз UI рафтааст ва майдони расми он ба ҳеҷ
+    кас нишон дода намешавад.
+    """
+    remaining = list(dict.fromkeys(file_ids))
+    if not remaining:
+        return {}
+
+    found: dict[Any, list[str]] = {}
+    for ref in incoming_file_relations():
+        if ref.on_delete != "SET_NULL":
+            continue
+        # ``_base_manager`` — ҳамон сабаби ``referenced_file_ids``: manager-и
+        # пешфарзи домен сатри soft-delete-шударо пинҳон мекунад, вале ин ҷо
+        # филтри «зинда» бояд ОШКОР бошад, на тасодуфӣ.
+        queryset = ref.model._base_manager.filter(**{f"{ref.field_name}__in": remaining})
+        if _has_soft_delete(ref.model):
+            queryset = queryset.filter(deleted_at__isnull=True)
+        for value in queryset.values_list(ref.value_expr, flat=True).distinct():
+            if value is not None:
+                found.setdefault(value, []).append(ref.label)
+    return {key: tuple(sorted(labels)) for key, labels in found.items()}
+
+
+def clear_live_nullable_references(file_id) -> tuple[str, ...]:
+    """Ҳар майдони ``SET_NULL``-и сатри ЗИНДАРО, ки ба ин файл ишора мекунад, ``NULL`` мекунад.
+
+    *** ЧАРО ИН ҶО, НА ДАР ``SoftDeleteModel.soft_delete`` ***
+
+    ``soft_delete`` ба 100+ модели лоиҳа тааллуқ дорад ва ҳеҷ чиз дар бораи
+    файлҳо намедонад. Илова кардани ин мантиқ ба он ҳар ҳазфи нармро ба
+    сканкунии реестри пайвандҳо табдил медод. Ин ҷо бошад доира дақиқ як
+    модел аст — ``FileObject``.
+
+    Бармегардонад: ярлиқи майдонҳои тозашуда (барои audit/лог).
+    """
+    cleared: list[str] = []
+    for ref in incoming_file_relations():
+        if ref.on_delete != "SET_NULL":
+            continue
+        queryset = ref.model._base_manager.filter(**{ref.field_name: file_id})
+        if _has_soft_delete(ref.model):
+            queryset = queryset.filter(deleted_at__isnull=True)
+        # ``update`` — на ``save()``: ``save`` сигнал/версия/``updated_at``-и
+        # домениро ба ҳаракат меовард ва ҳазфи файл ба таърихи объекти бегона
+        # менавишт.
+        if queryset.update(**{ref.field_name: None}):
+            cleared.append(ref.label)
+    return tuple(sorted(cleared))

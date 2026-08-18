@@ -26,6 +26,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.common.utils.money import SUPPORTED_CURRENCIES
 from apps.subscriptions.models_billing import PaymentStatus
 
 __all__ = [
@@ -215,11 +216,22 @@ class PlatformPaymentCreateSerializer(serializers.Serializer):
     ``external_id`` (рақами амалиёти бонкӣ) ихтиёрист, вале ТАВСИЯ мешавад:
     ҷуфти ``(provider, external_id)`` дар база ЯГОНА аст ва маҳз он такрори
     ҳамон варақаро дар сатҳи база мебандад.
+
+    *** ЧАРО ``currency`` ``ChoiceField`` АСТ, НА ``CharField(max_length=3)`` ***
+
+    ``CharField`` ҳар се ҳарфро мегузаронд ва ``ZZZ`` бо ``201`` дар ҷадвал
+    менишаст: на модел (``CharField(max_length=3)`` бе ``choices``), на
+    ``record_payment``-и он вақта асъорро намесанҷиданд. ``choices`` дарвозаро
+    ба сарҳади БЕРУНӢ мебарорад — оператор ба ҷои ``422``-и домен ``400``-и
+    майдонӣ бо рӯйхати иҷозатдодашуда мегирад ва схемаи OpenAPI ҳамон рӯйхатро
+    ба клиент мебарад.
     """
 
     company_id = serializers.UUIDField()
     amount = serializers.DecimalField(max_digits=16, decimal_places=2, min_value=Decimal("0.01"))
-    currency = serializers.CharField(max_length=3, required=False, default="TJS")
+    currency = serializers.ChoiceField(
+        choices=[(code, code) for code in SUPPORTED_CURRENCIES], required=False, default="TJS"
+    )
     invoice_id = serializers.UUIDField(required=False, allow_null=True)
     external_id = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""

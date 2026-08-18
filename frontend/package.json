@@ -15,6 +15,7 @@
     "test": "npm run test --workspaces --if-present",
     "test:components": "npm run test:components --workspaces --if-present",
     "test:e2e": "playwright test",
+    "test:e2e:manual": "playwright test --config=playwright.manual.config.ts",
     "test:e2e:ui": "playwright test --ui"
   },
   "devDependencies": {

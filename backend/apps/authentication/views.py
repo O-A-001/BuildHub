@@ -11,7 +11,11 @@ from rest_framework.views import APIView
 from apps.accounts.serializers import UserSerializer
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
-from apps.common.throttling import PublicScopedRateThrottle, ThrottleScope
+from apps.common.throttling import (
+    PublicScopedRateThrottle,
+    ThrottleScope,
+    UserScopedRateThrottle,
+)
 from apps.permissions.services import authz
 
 from . import cookies, services
@@ -36,6 +40,7 @@ from .serializers import (
     TOTPConfirmSerializer,
     TOTPDisableSerializer,
     TOTPSetupResponseSerializer,
+    TOTPSetupSerializer,
 )
 
 # =============================================================================
@@ -326,16 +331,35 @@ class PasswordResetConfirmView(APIView):
 
 
 class TOTPSetupView(APIView):
+    """``POST /api/v1/auth/2fa/setup/`` — оғози танзими 2FA.
+
+    *** ЧАРО ИН ҶО THROTTLE ЛОЗИМ АСТ ***
+
+    Endpoint то ин ҷо ҳеҷ ҳадде надошт, гарчанде ҳар дархост як сирри нави
+    крипто месозад ва (то ислоҳи ``setup_totp``) ҳолати 2FA-и корбарро аз нав
+    менавишт. Ҳоло он паролро низ месанҷад — яъне бе ҳад ба як ҳалқаи
+    ройгони санҷиши парол табдил меёфт. Калиди сатил корбар аст
+    (``UserScopedRateThrottle``): танзими 2FA ба ширкат вобаста нест.
+    """
+
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UserScopedRateThrottle]
+    throttle_scope = ThrottleScope.TOTP_SETUP
 
     @extend_schema(
         tags=["auth"],
         summary="Оғози танзими 2FA (TOTP)",
-        request=None,
+        request=TOTPSetupSerializer,
         responses={200: TOTPSetupResponseSerializer},
     )
     def post(self, request):
-        secret, uri = services.setup_totp(request.user, request=request)
+        data = TOTPSetupSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        secret, uri = services.setup_totp(
+            request.user,
+            password=data.validated_data.get("password") or None,
+            request=request,
+        )
         return Response({"secret": secret, "provisioning_uri": uri})
 
 

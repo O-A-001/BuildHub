@@ -116,12 +116,26 @@ class ThrottleScope:
     PORTAL_REQUEST = "portal_request"
     #: Боркунии файл аз ПОРТАЛ (Phase 9.8).
     #:
-    #: 【ЧАРО SCOPE-и ҶУДОГОНА】Endpoint-и кормандии ``/api/v1/files/**`` умуман
-    #: throttle надорад ва ба муштарӣ баста аст. Портал сарҳади ХУДРО мегирад:
-    #: муштарӣ корбари беруна аст ва presign-и бемаҳдудият маънои сохтани
-    #: ҳазорҳо сатри ``pending`` ва калиди S3-ро дошт. Аз ``portal_request``
-    #: ҷудост, зеро ба ҳар дархост чанд замима рост меояд.
+    #: 【ЧАРО SCOPE-и ҶУДОГОНА】Портал сарҳади ХУДРО мегирад: муштарӣ корбари
+    #: беруна аст ва presign-и бемаҳдудият маънои сохтани ҳазорҳо сатри
+    #: ``pending`` ва калиди S3-ро дошт. Аз ``portal_request`` ҷудост, зеро ба
+    #: ҳар дархост чанд замима рост меояд.
     PORTAL_UPLOAD = "portal_upload"
+    #: Навиштан дар сарҳади УМУМИИ файл — ``/api/v1/files/**`` (Phase 18.7).
+    #:
+    #: 【ЧАРО ИН ЛОЗИМ ШУД】То Phase 18 ин сарҳад ҚАСДАН бе throttle буд ва
+    #: шарҳи ``PORTAL_UPLOAD`` ҳамин ҷо инро сабт мекард: «корманд корбари
+    #: боварибахш аст». Probe-и зинда ин фарзияро рад кард — 150 дархости
+    #: ҳамзамон пули пайвасти Postgres-ро тамом кард («too many clients
+    #: already») ва ТАМОМИ backend ба 500 афтод. Ягон `429` набаромад.
+    #:
+    #: Ҳар `presign` як сатри `FileObject(pending)` ва як калиди S3 месозад,
+    #: яъне ин ҳам DoS аст, ҳам анбори партов. Боварӣ ба корманд ҳимоя нест:
+    #: як скрипти хатогӣ ё як ҳисоби дуздидашуда кофист.
+    #:
+    #: Ҳадди он аз ``PORTAL_UPLOAD`` баландтар аст — корманд воқеан партияи
+    #: файл бор мекунад — вале ҳатман МАҲДУД.
+    FILE_WRITE = "file_write"
 
     # --- Платформаи SaaS (Phase 11) ---
     #: Каталоги планҳо — сарҳади БЕ auth (саҳифаи `/signup` онро мехонад).
@@ -249,6 +263,16 @@ class ThrottleScope:
     #: Гузоштани пароли нав бо токени истинод — зинаи дуюми ҳамон ҷараён.
     PASSWORD_RESET_CONFIRM = "password_reset_confirm"
 
+    # --- Танзими 2FA (Phase 18) ---
+    #: Оғози танзими TOTP — ``POST /api/v1/auth/2fa/setup/``.
+    #:
+    #: 【ЧАРО ИН SCOPE ПАЙДО ШУД】Endpoint БО auth аст, вале ҳадди он ҳеҷ гоҳ
+    #: набуд. Ҳар дархост як сирри нави крипто месозад, ва пас аз ислоҳи
+    #: Phase 18 он ПАРОЛРО низ месанҷад — яъне бе сатил ба ҳалқаи ройгони
+    #: санҷиши парол дар доираи як access-токен табдил меёфт. Ҳад «одамӣ»
+    #: аст: касе дар як дақиқа даҳ бор authenticator-и нав насб намекунад.
+    TOTP_SETUP = "totp_setup"
+
 
 #: Ҳамаи scope-ҳое, ки ин модул интизор аст (барои санҷиши танзимот).
 INVENTORY_SCOPES: tuple[str, ...] = (
@@ -263,6 +287,10 @@ INVENTORY_SCOPES: tuple[str, ...] = (
     ThrottleScope.IMPORT_CONFIRM,
     ThrottleScope.MEDIA_PRESIGN,
     ThrottleScope.DOCUMENT_UPLOAD,
+    # Phase 18.7 — сарҳади умумии файл. Ин ҷо, на дар гурӯҳи нав: он ҳамон
+    # оилаи «навиштан ба анбор» аст ва `check_throttle_scopes` ҳамаи гурӯҳро
+    # якҷоя месанҷад.
+    ThrottleScope.FILE_WRITE,
 )
 
 #: Scope-ҳои CRM ва банди объект (Phase 3).
@@ -380,6 +408,14 @@ MESSAGING_SCOPES: tuple[str, ...] = (
 #: илова мешавад: вобастагӣ ба тарзи навиштани view маҳз ҳамон чизест, ки
 #: `LoginView`-ро аз назари санҷиш дур монда буд.
 FIELD_SCOPES: tuple[str, ...] = (ThrottleScope.FIELD_TODAY,)
+
+#: Scope-ҳои ҷараёни аутентификатсия, ки ошкоро талаб карда мешаванд (Phase 18).
+#:
+#: 【ЧАРО ОШКОРО】``TOTPSetupView`` throttle-и ҲАМИН модулро эълон мекунад ва
+#: ``routed_throttle_scopes()`` онро мебинад — вале ҳамон дарси
+#: ``FIELD_SCOPES``: вобастагӣ ба тарзи навиштани як view хеле нозук аст.
+#: Ин ҷо scope новобаста аз URLconf талаб карда мешавад.
+AUTH_SCOPES: tuple[str, ...] = (ThrottleScope.TOTP_SETUP,)
 
 #: Атрибути дархост бо идентификатори tenant-и ТАСДИҚШУДА.
 #:
@@ -509,6 +545,7 @@ def check_throttle_scopes(app_configs: Any = None, **kwargs: Any) -> list[Error]
         | set(DOCUMENT_SCOPES)
         | set(MESSAGING_SCOPES)
         | set(FIELD_SCOPES)
+        | set(AUTH_SCOPES)
     )
     missing = sorted(scope for scope in declared if not rates.get(scope))
     if not missing:

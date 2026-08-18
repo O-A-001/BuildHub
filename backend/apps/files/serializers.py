@@ -26,7 +26,10 @@ class FileObjectSerializer(serializers.ModelSerializer):
 class PresignUploadSerializer(serializers.Serializer):
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(max_length=120)
-    size = serializers.IntegerField(min_value=0)
+    # ``min_value=1``, на ``0``: ``size=0`` ҳадди ҳаҷм ва квотаро якбора
+    # мепарид (ниг. ``services.initiate_upload``). Ҳамаи serializer-ҳои домен
+    # аллакай ``min_value=1`` доранд — ин ягона истиснои боқимонда буд.
+    size = serializers.IntegerField(min_value=1)
     category = serializers.CharField(max_length=50, required=False, default="general")
     is_private = serializers.BooleanField(required=False, default=True)
 

@@ -312,10 +312,24 @@ def purge_deleted_files(
 
     ``purged_at`` танҳо пас аз ҷавоби МУВАФФАҚИ анбор гузошта мешавад: агар
     анбор хато диҳад, сатр номзад мемонад ва иҷрои оянда онро аз нав мегирад.
+
+    *** ЧАРО САНҶИШИ ИШОРА ИН ҶО АЗ ``cleanup_pending_uploads`` ФАРҚ МЕКУНАД ***
+
+    Нусхабардории соддалавҳонаи ``referenced_file_ids`` ин ҷо нуқси НАВ месохт:
+    ``CRMExportJob.result_file`` ва ``DataExportJob.result_file`` ``PROTECT``-анд
+    ва пас аз ``expired`` шудани job АБАДӢ ба файл ишора мекунанд. Санҷиши
+    умумӣ retention-ро барои ҳамаи чунин job-ҳо абадӣ мебаст ва байтҳо ҳеҷ гоҳ
+    намерафтанд — яъне ислоҳ маҳз ҳамон мушкилро месохт, ки бояд ҳал мекард.
+
+    Хатари ВОҚЕӢ як шакл дорад: майдони ``SET_NULL`` дар сатри ЗИНДА
+    (``UnitPublicProfile.cover_image`` …). Он на ҳимоя мекунад ва на хато
+    медиҳад — UI хомӯшона ба FK-и мурда ишора мекунад. Маҳз ҳамин шакл ин ҷо
+    санҷида мешавад (``live_nullable_references``), на ҳар пайванд.
     """
     from apps.audit import services as audit
 
     from .models import FileObject
+    from .references import live_nullable_references
     from .storage import get_storage
 
     moment = resolve_moment(now)
@@ -333,6 +347,7 @@ def purge_deleted_files(
         "scanned": 0,
         "purged": 0,
         "would_purge": 0,
+        "referenced": 0,
         "skipped": 0,
         "failed": 0,
         "cutoff": None,
@@ -360,14 +375,20 @@ def purge_deleted_files(
     )
     result["scanned"] = len(candidate_ids)
 
+    # Як пурсиш ба ҳар пайванди ``SET_NULL`` барои ТАМОМИ батч — ҳамон намунаи
+    # ``cleanup_pending_uploads``, на пурсиш ба ҳар сатр.
+    protected_ids = set(live_nullable_references(candidate_ids))
+    purgeable_ids = [row_id for row_id in candidate_ids if row_id not in protected_ids]
+    result["referenced"] = len(candidate_ids) - len(purgeable_ids)
+
     if not enabled:
         result["reason"] = "disabled"
-        result["would_purge"] = len(candidate_ids)
+        result["would_purge"] = len(purgeable_ids)
         log.info("file_retention_disabled", extra={"event": "file.retention", **result})
         return result
 
     storage = get_storage()
-    for row_id in candidate_ids:
+    for row_id in purgeable_ids:
         try:
             with transaction.atomic():
                 locked = (
@@ -377,6 +398,11 @@ def purge_deleted_files(
                 )
                 if locked is None:
                     result["skipped"] += 1
+                    continue
+                # Санҷиши ТАКРОРӢ дар дохили қулф: байни скан ва қулф домен
+                # метавонист сатри худро ба ҳамин файл васл кунад.
+                if live_nullable_references([row_id]):
+                    result["referenced"] += 1
                     continue
                 # Аввал анбор, баъд тамға: агар анбор ноком шавад, истисно
                 # транзаксияро бекор мекунад ва сатр номзад мемонад.

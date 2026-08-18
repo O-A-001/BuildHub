@@ -447,7 +447,14 @@ def usage(node: CostCode) -> dict[str, int]:
         # мепаронд ва «коди истифодашуда ҳазф нашавад» ҳеҷ гоҳ кор намекард.
         if not (relation.one_to_many or relation.one_to_one):
             continue
+        # `related_model` дар қарордоди typing метавонад сатри `"self"` бошад
+        # (истинод ба ХУДИ модел, ки ҳанӯз ҳал нашудааст). Дар runtime Django
+        # онро пеш аз расидан ба ин ҷо ҳал мекунад, вале stub-ҳои `django-stubs`
+        # 5.2 ин ҳолатро ошкоро эълон мекунанд — ва танҳо гузаштани он маънои
+        # хатои воқеиро дошт: `"self"._meta` мавҷуд нест.
         model = relation.related_model
+        if isinstance(model, str):  # pragma: no cover — Django онро ҳал мекунад
+            continue
         manager = getattr(model, "objects", None)
         if manager is None:  # pragma: no cover — ҳар модели Django manager дорад
             continue

@@ -63,6 +63,16 @@ export const errors: PlatformNamespace = {
       "Ин пардохт аллакай сабт шудааст (ҳамон рақами амалиёт). Такрор пули дукарата намесозад.",
     "platform.errors.billing_invoice_already_paid":
       "Ҳисобнома аллакай пардохт шудааст ва тағйир намеёбад.",
+    // Ҳамон сабаб: инҳо низ аз домени обуна меоянд. Пас аз сахттар шудани
+    // қоидаҳои dunning (Phase 18) консол ҳар дуро ВОҚЕАН мебинад — бе ин ду
+    // сатр `platformErrorKey()` ба `platform.common.error` мегузашт ва
+    // оператор ба ҷои сабаби аниқ «Хатогӣ рӯй дод»-и умумӣ медид.
+    "platform.errors.subscription_payment_required":
+      "Обунаи боздошташуда танҳо пас аз пардохти воқеӣ барқарор мешавад. Пардохтро сабт кунед — обуна худ ба худ фаъол мегардад.",
+    "platform.errors.subscription_unpaid_invoices":
+      "Ҳисобномаи пардохтнашуда мавҷуд аст. Аввал онро пӯшед, баъд обунаро барқарор кунед.",
+    "platform.errors.subscription_not_live":
+      "Плани обунаи бекоршуда ё мӯҳлаташ гузашта иваз намешавад. Аввал обунаро барқарор кунед.",
 
     // --- ҳолатҳои дарвоза ---
     "platform.errors.accessDenied404":
@@ -121,6 +131,12 @@ export const errors: PlatformNamespace = {
       "Этот платёж уже записан (тот же номер операции). Повтор не создаёт двойного списания.",
     "platform.errors.billing_invoice_already_paid":
       "Счёт уже оплачен и не может быть изменён.",
+    "platform.errors.subscription_payment_required":
+      "Приостановленная подписка восстанавливается только после реального платежа. Запишите платёж — подписка активируется сама.",
+    "platform.errors.subscription_unpaid_invoices":
+      "Есть неоплаченный счёт. Сначала закройте его, затем восстанавливайте подписку.",
+    "platform.errors.subscription_not_live":
+      "План отменённой или истёкшей подписки не меняется. Сначала восстановите подписку.",
 
     "platform.errors.accessDenied404":
       "У вас нет доступа к консоли платформы. Это не сбой системы.",
@@ -176,6 +192,12 @@ export const errors: PlatformNamespace = {
       "This payment was already recorded (same transaction id). A retry does not create a double charge.",
     "platform.errors.billing_invoice_already_paid":
       "The invoice is already paid and cannot be changed.",
+    "platform.errors.subscription_payment_required":
+      "A suspended subscription comes back only after a real payment. Record the payment and it reactivates on its own.",
+    "platform.errors.subscription_unpaid_invoices":
+      "An unpaid invoice is outstanding. Settle it first, then reactivate the subscription.",
+    "platform.errors.subscription_not_live":
+      "The plan of a cancelled or expired subscription cannot be changed. Reactivate it first.",
 
     "platform.errors.accessDenied404":
       "You do not have access to the platform console. This is not a system failure.",

@@ -123,6 +123,8 @@ export interface ContractorWorkerLink extends WorkforceAuditFields {
   id: UUID;
   contractor: UUID;
   worker: UUID;
+  /** `worker.display_name` — сутуни «корманд» номро нишон медиҳад, на UUID. */
+  worker_display: string;
   started_at: ISODate;
   ended_at: ISODate | null;
   created_by: UUID | null;

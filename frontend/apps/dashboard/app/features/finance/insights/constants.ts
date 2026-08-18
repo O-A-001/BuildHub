@@ -59,7 +59,10 @@ export const financeRoutes = {
 
   // саҳифаҳои соҳибони дигар — танҳо ҳамчун ҲАДАФИ истинод
   project: (projectId: string): string => `/finance/projects/${projectId}`,
-  budgets: "/finance/budgets",
+  // `budgets: "/finance/budgets"` бардошта шуд (Phase 18): чунин саҳифа ҳеҷ
+  // гоҳ вуҷуд надошт. Буҷет ҳамеша ба ЛОИҲА тааллуқ дорад ва дар
+  // `/finance/projects/{projectId}/budget` кушода мешавад — рӯйхати умумии
+  // буҷетҳо экрани мустақил надорад.
   contracts: "/finance/contracts",
   contract: (id: string): string => `/finance/contracts/${id}`,
   commitments: "/finance/commitments",

@@ -17,6 +17,7 @@ import-и ошкоро дар ``tasks.py`` ба registry-и worker НАМЕРА�
 from __future__ import annotations
 
 import importlib
+from pathlib import Path
 
 import pytest
 
@@ -82,6 +83,10 @@ EXPECTED_TASKS = [
     # phase 13 — маркази ҳуҷҷат (tasks.py barrel рӯи tasks_index)
     "apps.documents.tasks.rebuild_document_index",
     "apps.subscriptions.tasks.expire_trials",
+    # W2-C — иҷрокунандаи бекоркунии «дар охири давра». То ин мавҷ
+    # `cancel_at_period_end` дар тамоми система ҲЕҶ хонандае надошт, ки обунаро
+    # хотима диҳад: парчам гузошта мешуд ва обуна абадӣ фаъол мемонд.
+    "apps.subscriptions.tasks.expire_subscriptions",
     "apps.subscriptions.tasks.notify_trials_ending",
     "apps.subscriptions.tasks.generate_recurring_invoices",
     "apps.subscriptions.tasks.notify_invoices_due",
@@ -138,6 +143,34 @@ EXPECTED_TASKS = [
     "apps.compliance.tasks.run_data_export_job",
     "apps.compliance.tasks.cleanup_expired_data_exports",
     "apps.compliance.tasks.process_due_account_deletions",
+    # phase 18.2 — ҷадвали `token_blacklist`-и SimpleJWT.
+    #
+    # 【ЧАРО ИН ҶО】Ин ягона ҷадвали беназорати боқимонда буд: ҳар вуруд як
+    # `OutstandingToken` месозад, ҳар баромад як `BlacklistedToken`, ва ҳеҷ чиз
+    # онҳоро намебардошт (10 057 сатр дар базаи dev, чени 2026-08-16).
+    # SimpleJWT танҳо фармони
+    # management-и `flushexpiredtokens` дорад — фармон task НЕСТ, бинобар ин
+    # `test_every_declared_task_is_reachable` онро дида НАМЕТАВОНИСТ. Ҳоло
+    # тозакунӣ task аст ва ҳамон посбон онро мебинад.
+    "apps.authentication.tasks.cleanup_expired_refresh_tokens",
+    # --- тозакунии хидматӣ: ҳар се дар `CELERY_BEAT_SCHEDULE` буданд, вале дар
+    # ҳамин рӯйхат НЕ.
+    #
+    # 【ЧАРО ИН МУҲИМ АСТ】Ин ҳолат маҳз доми `process_crm_import` аст, танҳо аз
+    # тарафи дигар: beat номро сар медиҳад, ва агар task ба registry-и worker
+    # нарасад, worker онро бо `KeyError` рад мекунад — бе ҳеҷ хатои намоён,
+    # зеро beat танҳо паём мефиристад ва ҷавоб намепурсад. Натиҷа: OTP-ҳои
+    # кӯҳна, даъватномаҳои мӯҳлаташ гузашта ва сабтҳои idempotency АБАДӢ
+    # мемонданд ва ҷадвалҳо беохир меафзуданд.
+    #
+    # `test_every_beat_entry_points_to_a_registered_task` инро гирифта
+    # НАМЕТАВОНИСТ: он аз ҷадвал ба registry менигарад ва ҳар се ҳозир сабт
+    # мешаванд. Вале он ба ҳамин рӯйхати ДАСТӢ такя намекунад, бинобар ин
+    # набудани онҳо ин ҷо хомӯш мемонд — ва ҳамин рӯйхат ба «ҳуҷҷати нопурра»
+    # табдил меёфт, ки ба он бовар кардан мумкин нест.
+    "apps.authentication.tasks.cleanup_expired_otp",
+    "apps.memberships.tasks.cleanup_expired_invitations",
+    "apps.common.tasks.cleanup_idempotency_records",
 ]
 
 #: Task-ҳое, ки ҚАСДАН дар ҳеҷ ҷадвали beat нестанд — онҳо аз код бо ``.delay()``
@@ -148,26 +181,97 @@ EXPECTED_TASKS = [
 #: маҷбурияти ошкор ягона чизест, ки task-и фаромӯшшударо намоён мекунад.
 _TASKS_THAT_RUN_ON_DEMAND = frozenset(
     {
-        # Аз API/сервис бо `.delay()` партофта мешаванд. Ҷои даъват дар қавс —
-        # он далели ин рӯйхат аст; бе он «бо дархост» даъвои санҷиданашаванда
-        # мебуд ва ҳамин рӯйхат ба ҷои пинҳонгоҳи task-и мурда табдил меёфт.
+        # Аз API/сервис бо `.delay()`/`.apply_async()` партофта мешаванд. Ҷои
+        # даъват дар қавс — он далели ин рӯйхат аст; бе он «бо дархост» даъвои
+        # санҷиданашаванда мебуд ва ҳамин рӯйхат ба ҷои пинҳонгоҳи task-и мурда
+        # табдил меёфт.
+        #
+        # 【ШАРҲҲО ДИГАР ЯГОНА ДАЛЕЛ НЕСТАНД】То ин мавҷ ин ваъда бо ДАСТ нигоҳ
+        # дошта мешуд ва мисли ҳар ваъдаи дастӣ дарз гирифт: 5 аз 10 вуруд
+        # умуман шарҳи ҷои даъват надоштанд, ва аз шарҳҳои мавҷуда ДУТО ба ҷои
+        # НОДУРУСТ ишора мекарданд. Ҳоло
+        # `test_on_demand_tasks_have_a_real_dispatch_site` худи файлҳоро
+        # мекобад — шарҳ акнун барои хонанда аст, на кафолат.
+        # `crm/services_imports.py:789` — пас аз қулф кардани кори воридот.
         "apps.crm.tasks_imports.process_crm_import",
+        # `crm/views_exports.py:120` — ҳангоми сохтани кори содироти CRM.
         "apps.crm.tasks_exports.run_export_job",
+        # `files/services.py:297` (`on_commit`) ва `files/tasks.py:261`
+        # (тозакунии retention) — нест кардани байтҳои бесоҳиб дар анбор.
         "apps.files.tasks.delete_orphaned_object",
+        # СЕ ҷои даъват: `notifications/services.py:315` (`.delay`, роҳи ягона),
+        # `notifications/services_bulk.py:1301` (`.apply_async`, фиристодани
+        # оммавӣ) ва `notifications/tasks.py:171` (`.apply_async`, баровардан
+        # аз тирезаи соатҳои хомӯшӣ).
+        #
+        # 【ШАРҲИ КӮҲНА ҒАЛАТ БУД】Пештар навишта шуда буд, ки ин «ИСТИСНОи
+        # ошкор» аст ва «ҳеҷ ҷои код ҳанӯз онро `.delay()` намекунад». Ин дар
+        # мавҷи W1 бекор шуд — дарвозаи розигӣ васл шуд ва даъваткунандаҳо
+        # пайдо шуданд. Шарҳ вале ҳамон тавр монд ва хонандаро бовар мекунонд,
+        # ки роҳи таҳвил ҳанӯз васл нашудааст.
         "apps.notifications.tasks.send_notification",
+        # `notifications/tasks.py:189` (бо `eta` — роҳи асосӣ) ва `:370`
+        # (фавран, аз флеши `flush_deferred_deliveries`).
         "apps.notifications.tasks.release_deferred_delivery",
-        # `integrations/services_webhook.py:439` — ҳангоми ҳар рӯйдоди домен.
+        # `integrations/services_webhook.py:439` — ҳангоми ҳар рӯйдоди домен;
+        # `integrations/tasks_webhook.py:298` — кӯшиши такрорӣ бо `countdown`.
         "apps.integrations.tasks_webhook.deliver_webhook",
-        # `memberships/services.py:239` — ҳангоми сохтани даъватнома.
+        # `notifications/services.py:262` (`on_commit`) — ҳангоми сохтани
+        # даъватнома.
+        #
+        # 【ШАРҲИ КӮҲНА ҒАЛАТ БУД】Пештар ин ҷо `memberships/services.py:239`
+        # навишта шуда буд. Дар он файл чунин даъват НЕСТ — фиристодани почта
+        # ба `apps/notifications` кӯчонида шудааст. Хонанда ба файли нодуруст
+        # мерафт ва «нест»-ро ҳамчун «task мурдааст» мефаҳмид.
         "apps.notifications.tasks.send_invitation_email",
-        # `properties/views.py:1471` — оғози кори воридоти квартираҳо.
+        # `properties/views.py:1480` — оғози кори воридоти квартираҳо.
+        # (шарҳи кӯҳна ба сатри 1471 ишора мекард — файл аз он вақт калон шуд.)
         "apps.properties.tasks.import_units_from_job",
-        # `compliance/services_export.py` — ҳангоми сохтани кори содирот.
+        # `compliance/views.py:124` — ҳангоми сохтани кори содироти маълумот.
+        #
+        # 【ШАРҲИ КӮҲНА ҒАЛАТ БУД】Пештар `compliance/services_export.py`
+        # навишта шуда буд. Он модул ҳеҷ гоҳ task намепартояд — вай танҳо
+        # мантиқи радкунӣ дорад ва даъват дар қабати view аст.
         "apps.compliance.tasks.run_data_export_job",
-        # Ping-и саломатӣ — на beat, на `.delay()`; аз `/platform/…/health/`.
+        # Ping-и саломатӣ. МУРДА — ниг. `_TASKS_WITHOUT_ANY_CALLER` дар поён.
         "apps.common.tasks.health_check_task",
     }
 )
+
+#: Вурудҳои `_TASKS_THAT_RUN_ON_DEMAND`, ки ҶОИ ДАЪВАТ НАДОРАНД — бо сабаб.
+#:
+#: 【ЧАРО ИН РӮЙХАТИ ДУЮМ ЛОЗИМ АСТ】Бе он
+#: `test_on_demand_tasks_have_a_real_dispatch_site` ду интихоби бад медод: ё
+#: доимо сурх мондан, ё умуман навишта нашудан. Ин ҷо истиснои НОМБАРШУДА бо
+#: сабаби хонданӣ гузошта мешавад.
+#:
+#: 【ЧАРО ИН ПИНҲОНГОҲИ НАВ НЕСТ】Худи ҳамин рӯйхат БАРЪАКС санҷида мешавад:
+#: `test_tasks_without_a_caller_really_have_none` талаб мекунад, ки вуруди ин ҷо
+#: воқеан СИФР ҷои даъват дошта бошад. Яъне рӯзе, ки касе даъваткунанда илова
+#: мекунад, тест СУРХ мешавад ва маҷбур мекунад номро аз ин ҷо бардоранд.
+#: Истисно худаш кӯҳна шуда наметавонад.
+_TASKS_WITHOUT_ANY_CALLER = {
+    # Дар `config/celery.py:20` эълон шудааст ва дар ТАМОМИ repo сифр
+    # даъваткунанда дорад: на `.delay()`, на `.apply_async()`, на beat, на
+    # ҳуҷҷат, на скрипти ops (тафтиш: `grep -rn health_check_task` танҳо
+    # таъриф, як шарҳ ва ҳамин файлро медиҳад).
+    #
+    # Шарҳи пештараи ин ҷо («ping-и саломатӣ … аз `/platform/…/health/`»)
+    # ҒАЛАТ буд. Endpoint-и `platform_admin/views_operations.py:214`
+    # `health_checks.deep_status()`-ро мехонад, ки дар навбати худ
+    # `apps/health/checks.py::ping_workers` — яъне `app.control.ping`-ро
+    # истифода мебарад. Худи ҳамон файл дар сатри 166 ОШКОРО менависад, ки
+    # «`health_check_task`-и мавҷуда барои ин кор НАМЕШАВАД» (он ба навбат
+    # мондан ва хондани result backend талаб мекунад — probe метавонист
+    # дақиқаҳо биистад ва ҳар даъват як сатри партови навбат месохт).
+    #
+    # 【ЧАРО ҲАНӮЗ НЕСТ КАРДА НАШУД】Ҳазфи он `config/celery.py`-ро тағйир
+    # медиҳад — модуле, ки берун аз доираи ин кор аст ва ҳозир агентҳои дигар
+    # низ ба ҳамон шоха менависанд. Ҳазф ҳамчун қадами ҶУДОГОНА тавсия
+    # мешавад; ин ҷо ҳадди ақал дурӯғ бартараф шуд — ном ҳамчун МУРДА қайд
+    # шудааст, на ҳамчун «бо дархост даъват мешавад».
+    "apps.common.tasks.health_check_task",
+}
 
 
 @pytest.fixture(scope="module")
@@ -346,6 +450,103 @@ def test_every_declared_task_is_reachable(discovered_registry):
         f"{unreachable} — ё онро ба `CELERY_BEAT_SCHEDULE` илова кунед, ё "
         "дар `_TASKS_THAT_RUN_ON_DEMAND` ошкоро эълон кунед, ки он бо "
         "`.delay()` даъват мешавад."
+    )
+
+
+#: Ҷузвдонҳое, ки дар онҳо ҷои даъват ҶУСТУҶӮ мешавад — коди МАҲСУЛОТ.
+#:
+#: `tests/` ҚАСДАН берун аст: тест метавонад ҳар task-ро `.delay()` кунад ва
+#: ҳамин як сатр «исбот» месохт, ки вазифа зинда аст. Маҳз ҳамин навъи далели
+#: худсохт доме буд, ки ин файл барои гирифтани он навишта шудааст.
+_PRODUCTION_CODE_ROOTS = ("apps", "config")
+
+
+def _dispatch_sites(task_name: str) -> list[str]:
+    """Ҳамаи ҷойҳои коди маҳсулот, ки ин task-ро ба навбат мепартоянд.
+
+    Се шакли партофтани Celery ҷустуҷӯ мешавад — ``.delay(``, ``.apply_async(``
+    ва ``send_task("<номи пурра>")``. Ҷустуҷӯ матнист, на AST: он бояд ҳамон
+    чизеро бинад, ки ОДАМ ҳангоми `grep` мебинад, ва ҳеҷ гоҳ аз сабаби
+    import-и ғайримустақим ё alias «зиндагӣ»-и хаёлӣ насозад.
+    """
+    from django.conf import settings
+
+    short = task_name.rsplit(".", 1)[-1]
+    needles = (f"{short}.delay(", f"{short}.apply_async(")
+    sites: list[str] = []
+
+    for root in _PRODUCTION_CODE_ROOTS:
+        base = Path(settings.BASE_DIR) / root
+        if not base.is_dir():
+            continue
+        for module in sorted(base.rglob("*.py")):
+            # Файлҳо ва ҷузвдонҳои тестӣ дар дохили app-ҳо низ ҳисоб намешаванд.
+            if module.name.startswith("test_") or "tests" in module.parts:
+                continue
+            text = module.read_text(encoding="utf-8")
+            if not any(needle in text for needle in needles) and task_name not in text:
+                continue
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                hit = any(needle in line for needle in needles) or (
+                    "send_task(" in line and task_name in line
+                )
+                if hit:
+                    sites.append(f"{module.relative_to(settings.BASE_DIR).as_posix()}:{lineno}")
+    return sites
+
+
+@pytest.mark.parametrize("task_name", sorted(_TASKS_THAT_RUN_ON_DEMAND - _TASKS_WITHOUT_ANY_CALLER))
+def test_on_demand_tasks_have_a_real_dispatch_site(task_name):
+    """«Бо дархост даъват мешавад» бояд ҶОИ ДАЪВАТИ воқеӣ дошта бошад.
+
+    *** НУҚСИ ВОҚЕӢ, КИ ИН ТЕСТРО ТАВЛИД КАРД ***
+
+    Docstring-и ``_TASKS_THAT_RUN_ON_DEMAND`` ваъда медиҳад: «Ҷои даъват дар
+    қавс — он далели ин рӯйхат аст». Ин ваъда бо ДАСТ нигоҳ дошта мешуд ва
+    ҳангоми аудит маълум шуд, ки вай дарз гирифтааст:
+
+    * 5 аз 10 вуруд умуман ҳеҷ шарҳи ҷои даъват НАДОШТАНД;
+    * ``send_invitation_email`` ба ``memberships/services.py:239`` ишора мекард,
+      дар ҳоле ки даъвати воқеӣ дар ``notifications/services.py:262`` аст;
+    * ``run_data_export_job`` ба ``compliance/services_export.py`` ишора мекард,
+      ки умуман ҳеҷ task намепартояд.
+
+    Яъне рӯйхат маҳз ба он чизе табдил ёфта буд, ки docstring-аш манъ мекард —
+    «пинҳонгоҳи task-и мурда». ``test_every_declared_task_is_reachable`` инро
+    дида НАМЕТАВОНАД: барои он ҳар номи ин ҷо буда худ ба худ «расида» ҳисоб
+    мешавад, новобаста аз он ки даъваткунанда вуҷуд дорад ё не.
+
+    Ин тест самти ЧОРУМро мебандад: аз рӯйхат ба КОДИ ВОҚЕӢ.
+    """
+    sites = _dispatch_sites(task_name)
+    assert sites, (
+        f"{task_name} ҳамчун «бо дархост даъватшаванда» эълон шудааст, вале дар "
+        f"{list(_PRODUCTION_CODE_ROOTS)} ҳеҷ ҷои `.delay()`/`.apply_async()`/"
+        "`send_task()` нест. Ё даъваткунандаи воқеиро ёбед, ё task мурда аст: "
+        "онро ба `_TASKS_WITHOUT_ANY_CALLER` бо сабаб гузоред ё аз registry "
+        "бардоред."
+    )
+
+
+@pytest.mark.parametrize("task_name", sorted(_TASKS_WITHOUT_ANY_CALLER))
+def test_tasks_without_a_caller_really_have_none(task_name):
+    """Истиснои «даъваткунанда надорад» набояд кӯҳна шавад.
+
+    Бе ин санҷиш ``_TASKS_WITHOUT_ANY_CALLER`` худаш ҳамон пинҳонгоҳе мешуд, ки
+    барои бартараф кардани он сохта шудааст: task-и мурда даъваткунанда пайдо
+    мекард, ба ҳаёт бармегашт ва номаш абадӣ дар рӯйхати «мурда» мемонд.
+
+    Ҳоло истисно ЯКТАРАФА аст: он танҳо то замоне мемонад, ки воқеан ҳеҷ
+    даъваткунанда набошад.
+    """
+    assert task_name in _TASKS_THAT_RUN_ON_DEMAND, (
+        f"{task_name} дар `_TASKS_WITHOUT_ANY_CALLER` аст, вале дар "
+        "`_TASKS_THAT_RUN_ON_DEMAND` не — рӯйхати истисно бояд ЗЕРМАҶМӮА бошад."
+    )
+    sites = _dispatch_sites(task_name)
+    assert not sites, (
+        f"{task_name} ҳамчун МУРДА қайд шудааст, вале акнун даъваткунанда дорад: "
+        f"{sites}. Номро аз `_TASKS_WITHOUT_ANY_CALLER` бардоред — вазифа зинда шуд."
     )
 
 

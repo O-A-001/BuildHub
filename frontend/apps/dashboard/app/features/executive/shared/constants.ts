@@ -49,27 +49,30 @@ export type ExecutivePermission =
 // Ҳеҷ саҳифа сатри роҳро дастӣ намесозад: тағйири суроға дар ЯК ҷо мешавад ва
 // drill-down-и `KPICard.href` ҳамеша ба ҳамон бахши иҷозатдодашуда меравад.
 
+// *** ЧАРО `company`, `financial` ВА `operations` ИН ҶО НЕСТАНД (Phase 18) ***
+// Ҳар се номҳои мавҷи W1 буданд ва саҳифаи мувофиқ ҳеҷ гоҳ сохта нашуд
+// (`/executive/company`, `/executive/financial`, `/executive/operations` →
+// 404). Ҳеҷ компонент онҳоро render намекард, вале ҳар кас, ки «роҳ аллакай
+// ҳаст» гуфта, онҳоро ба `KPICard.href` мегузошт, истиноди мурда месохт.
+// Ҷонишинони ВОҚЕӢ дар поён истодаанд: `finance`, `construction`,
+// `procurement`, `warehouse`, `quality` — номҳо аз
+// `services_sections.SECTION_PERMISSIONS`-и backend.
 export const executiveRoutes = {
   home: "/executive",
   overview: "/executive",
-  company: "/executive/company",
 
   portfolio: "/executive/portfolio",
   portfolioProject: (id: string): string => `/executive/portfolio/${id}`,
 
   sales: "/executive/sales",
-  financial: "/executive/financial",
-  operations: "/executive/operations",
   workforce: "/executive/workforce",
   customers: "/executive/customers",
 
   // --- бахшҳои аналитикии 10.7/10.8 (§95, §122) ---
   //
-  // *** ЧАРО `finance` ДАР ПАҲЛӮИ `financial` МЕИСТАД ***
-  // `financial` номи мавҷи W1 буд ва ҳанӯз саҳифа надорад. Роҳи ВОҚЕӢ аз
-  // коди БАХШИ backend меояд (`services_sections.SECTION_PERMISSIONS`), ки
-  // `finance` аст. Ҳамон қоида барои `construction`/`procurement`/
-  // `warehouse`/`quality`: як ном дар ду ҷо — як манбаи ҳақиқат.
+  // Ном АЙНАН аз коди БАХШИ backend меояд
+  // (`services_sections.SECTION_PERMISSIONS`): `finance`, на `financial`.
+  // Як ном дар ду ҷо — як манбаи ҳақиқат.
   finance: "/executive/finance",
   construction: "/executive/construction",
   procurement: "/executive/procurement",
@@ -96,7 +99,9 @@ export const executiveRoutes = {
   riskMatrix: "/executive/risk-matrix",
 
   alerts: "/executive/alerts",
-  alert: (id: string): string => `/executive/alerts/${id}`,
+  // `alert: (id) => /executive/alerts/{id}` бардошта шуд (Phase 18): саҳифаи
+  // ТАФСИЛОТИ огоҳинома вуҷуд надорад — огоҳӣ дар худи ҷадвали `/alerts` ва
+  // дар `/inbox` кушода мешавад. Ҳеҷ ҷо истифода намешуд.
   /** `/executive/alerts/rules` — конструктори қоида (§111). */
   alertRules: "/executive/alerts/rules",
 
@@ -121,14 +126,21 @@ export const executiveRoutes = {
 // ба 404 мерафт ва фикр мекард, ки объект нест шудааст. `null` ба UI имкон
 // медиҳад тугмаро ғайрифаъол кунад ва сабабро бигӯяд.
 
+// *** КАДОМ НАВЪҲО ҚАСДАН ИН ҶО НЕСТАНД (Phase 18) ***
+// `alert` (`/executive/alerts/{id}`) ва `project_budget`
+// (`/finance/budgets/{id}`) саҳифаи мувофиқ НАДОРАНД. Мувофиқи ҳамон §132-и
+// боло, набудани сатр дуруст аст: `executiveSourceHref` `null` бармегардонад
+// ва `alerts-view` тугмаи ғайрифаъол бо сабаб нишон медиҳад — на истинод ба
+// 404. (Буҷети лоиҳа умуман бо ID-и БУҶЕТ кушода намешавад: экрани воқеӣ
+// `/finance/projects/{projectId}/budget` аст ва ID-и дигар мехоҳад.)
 export const EXECUTIVE_SOURCE_ROUTES: Readonly<Record<string, (id: string) => string>> = {
   project: (id) => `/executive/projects/${id}`,
   portfolio: (id) => `/executive/portfolio/${id}`,
   risk: (id) => `/executive/risks/${id}`,
-  alert: (id) => `/executive/alerts/${id}`,
   purchase_request: (id) => `/procurement/requests/${id}`,
-  purchase_order: (id) => `/procurement/orders/${id}`,
-  project_budget: (id) => `/finance/budgets/${id}`,
+  // `/procurement/orders/{id}` вуҷуд надорад — папкаи воқеӣ `purchase-orders`
+  // аст (ҳамон роҳе, ки `financeRoutes.purchaseOrder` месозад).
+  purchase_order: (id) => `/procurement/purchase-orders/${id}`,
   estimate: (id) => `/finance/estimates/${id}`,
   project_contract: (id) => `/finance/contracts/${id}`,
   vendor_invoice: (id) => `/finance/invoices/${id}`,

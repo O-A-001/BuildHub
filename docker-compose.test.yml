@@ -5,6 +5,40 @@ name: buildhub-test
 # Usage:
 #   docker compose -f docker-compose.test.yml up --build --abort-on-container-exit \
 #     --exit-code-from backend-test
+#
+# ############################################################################
+# ⚠   БЕ `--build` НАТИҶАИ ИН STACK БЕЭЪТИБОР АСТ
+# ############################################################################
+#
+# `backend-test` ба образи НОМДОРИ `buildhub-backend:test` баста аст ва коди
+# `apps/`, `config/`, `tests/` ДАРУНИ он образ нусхабардорӣ мешавад (bind mount
+# барои коди Python вуҷуд НЕСТ — васлҳои поён танҳо файлҳои деплой ва router-и
+# Next мебошанд). Агар образ аллакай мавҷуд бошад, Docker онро ҲАМОН ТАВР
+# истифода мебарад ва тағйироти working tree-ро НАМЕБИНАД.
+#
+# *** ИН ГИПОТЕЗА НЕСТ — ЧЕНИ ВОҚЕӢ ***
+#
+# 2026-08-17 санҷида шуд: образ соати 17:08 сохта шуда буд ва
+# `tests/test_production_settings.py::test_connection_health_checks_accompany_persistent_connections`
+# дар он САБЗ мешуд, дар ҳоле ки `config/settings/base.py`-и working tree
+# аллакай қимати дигар дошт. Яъне гейт коди КӮҲНАРО месанҷид ва «сабз» медод —
+# маҳз ҳамон эътимоди бардурӯғ, ки `test:e2e`-и бе `E2E_MANUAL` медод.
+#
+# Роҳи ДУРУСТ (ҳамеша аз нав месозад):
+#   make test-docker
+#   # ё: docker compose -f docker-compose.test.yml run --rm --build backend-test pytest -q
+#
+# Барои давраи ТЕЗИ маҳаллӣ (бе rebuild) коди working tree-ро ошкоро васл
+# кунед — он гоҳ натиҷа ба ҳақиқат мувофиқ мешавад:
+#   docker compose -f docker-compose.test.yml run --rm \
+#     -v "$PWD/backend/apps:/app/apps:ro" \
+#     -v "$PWD/backend/config:/app/config:ro" \
+#     -v "$PWD/backend/tests:/app/tests:ro" \
+#     backend-test pytest tests/<файл> -q
+#
+# Васлҳо ҚАСДАН доимӣ карда НАШУДАНД: CI бояд маҳз ҳамон образи худкифоеро
+# санҷад, ки деплой мешавад — вагарна гейт коди дигарро аз коди фиристодашуда
+# месанҷид.
 services:
   postgres-test:
     image: postgres:16-alpine
@@ -16,6 +50,24 @@ services:
       - /var/lib/postgresql/data   # ephemeral — never touches real data volumes
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U buildhub -d buildhub_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [test]
+
+  # *** ЧАРО REDIS ДАР STACK-И ТЕСТ ЛОЗИМ АСТ ***
+  # Пештар ин ҷо ҳеҷ Redis набуд ва `REDIS_URL` ҳамчун «истифоданашаванда»
+  # эълон шуда буд (Celery дар режими eager, кэш locmem). Ин фарзия КӮҲНА
+  # шуд: `/api/v1/health/ready/` брокерро ҳамчун probe-и ҲАТМӢ месанҷад ва
+  # ба Redis ВОҚЕАН пайваст мешавад. Дар натиҷа `tests/test_health_checks.py`
+  # дар ин stack ҳамеша бо 503 меафтод — тест на аз сабаби нуқси код, балки
+  # аз сабаби набудани сервис «сурх» буд.
+  redis-test:
+    image: redis:7-alpine
+    # Бе доимӣ: маълумоти тест набояд байни иҷроҳо зинда монад.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -33,7 +85,9 @@ services:
       # CI-и runner ба контейнер худкор намегузарад; онро ошкоро pass-through
       # мекунем, то тестҳои performance буҷети вақти CI-ро истифода баранд.
       CI: ${CI:-}
-      REDIS_URL: redis://localhost:6379/0   # unused (eager Celery, locmem cache)
+      # Celery ҳанӯз eager аст ва кэш locmem; ин суроға МАҲЗ барои probe-и
+      # брокери `/health/ready/` лозим аст (ниг. эзоҳи `redis-test` боло).
+      REDIS_URL: redis://redis-test:6379/0
       DJANGO_SECRET_KEY: test-secret
     command:
       - sh
@@ -44,8 +98,27 @@ services:
         ruff format --check .
         python manage.py makemigrations --check --dry-run
         pytest --cov=apps --cov-report=term-missing
+    # *** ЧАРО ФАЙЛҲОИ ДЕПЛОЙ ИН ҶО ВАСЛ МЕШАВАНД ***
+    # Контексти build танҳо `backend/` аст, бинобар ин дар образ ҳеҷ
+    # `docker-compose.yml` ва ҳеҷ `frontend/Dockerfile` нест.
+    # `tests/test_deployment.py` маҳз ҳамин файлҳоро месанҷад ва бе онҳо
+    # худро ошкоро skip мекунад — яъне муҳофизони муҳимтарин дар CI ҲЕҶ ГОҲ
+    # кор намекарданд. Роҳҳо ҳамонанд, ки `_repo_file()` ҷустуҷӯ мекунад:
+    # аз волидони `BASE_DIR` (`/app`), яъне аз реша.
+    # Танҳо барои хондан — тест ҳеҷ гоҳ ба онҳо наменависад.
+    volumes:
+      - ./docker-compose.yml:/docker-compose.yml:ro
+      - ./backend/Dockerfile:/backend/Dockerfile:ro
+      - ./backend/docker-entrypoint.sh:/backend/docker-entrypoint.sh:ro
+      - ./frontend/Dockerfile:/frontend/Dockerfile:ro
+      # `tests/test_documents_registry.py::test_every_kind_url_template_points_at_a_real_next_route`
+      # реестри ҳуҷҷатро бо router-и ФАЙЛИИ Next.js муқоиса мекунад. Бе ин васл
+      # он худро skip мекард — яъне маҳз ҳамон хатои «муҳофиз дар CI ҳеҷ гоҳ кор
+      # намекунад», ки боло тавсиф шудааст. Танҳо барои хондан.
+      - ./frontend/apps/dashboard/app:/frontend/apps/dashboard/app:ro
     depends_on:
       postgres-test: {condition: service_healthy}
+      redis-test: {condition: service_healthy}
     networks: [test]
 
 networks:

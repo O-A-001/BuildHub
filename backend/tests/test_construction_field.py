@@ -32,6 +32,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.common.models import IdempotencyRecord
 from apps.construction import services_defect, services_inspection, services_task
 from apps.construction.models import (
     ConstructionLocation,
@@ -41,7 +42,12 @@ from apps.construction.models import (
 from apps.construction.models_defect import ConstructionDefect
 from apps.construction.models_inspection import Inspection, InspectionStatus
 from apps.construction.models_progress import ProgressUpdate
-from apps.construction.models_task import ConstructionTask
+from apps.construction.models_task import (
+    ConstructionTask,
+    ConstructionTaskAttachment,
+    ConstructionTaskChecklistItem,
+    ConstructionTaskComment,
+)
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
@@ -263,6 +269,200 @@ def test_task_key_is_shared_by_the_whole_family(world, auth_client):
     assert _error(clash)["code"] == "idempotency_key_conflict"
     task.refresh_from_db()
     assert task.responsible_user_id is None
+
+
+# =============================================================================
+# 1b. Идемпотентӣ — навиштҳое, ки то аудити Phase 18 БЕ декоратор монда буданд
+# =============================================================================
+#
+# Аудит нишон дод: аз 10 навишти ``views_task.py`` танҳо 4-тоаш
+# ``@idempotent`` дошт. Тестҳои зерин ҳар шаш роҳи кушодамондаро мебанданд.
+# Онҳо ҚАСДАН шумораи САТРҲО-ро (на танҳо коди ҷавобро) месанҷанд: ҷавоби
+# 201-и такрорӣ ҳам «дуруст» менамояд, вале сатри дуюм дар лента мемонад.
+
+
+def test_task_comment_replay_creates_one_row(world, auth_client):
+    """БАДТАРИН ҳолати аудит: шарҳ ``expected_version`` НАДОРАД.
+
+    Яъне ин ягона mutation-и оила буд, ки НА қулфи optimistic ва НА идемпотентӣ
+    дошт — ду дархости пайдарпай бо ҳамон калид ду сатри шарҳ месохтанд ва
+    прораб як эзоҳро ду бор медид.
+    """
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    url = _route("construction-task", "comments", pk=str(task.pk))
+    body = {"body": "Бетон рехта шуд, қолиб дар ҷояш."}
+
+    first = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="comment-1")
+    second = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="comment-1")
+
+    assert first.status_code == 201, first.json()
+    assert second.status_code == 201, second.json()
+    assert second.json() == first.json()
+    assert ConstructionTaskComment.objects.filter(task=task).count() == 1
+    assert IdempotencyRecord.objects.filter(company=company, key="comment-1").count() == 1
+
+
+def test_task_comment_read_is_not_captured_by_the_key(world, auth_client):
+    """``GET`` бо ҳамон калид на сабт месозад, на ҷавоби кӯҳнаро кэш мекунад.
+
+    ``comments`` як роҳ бо ДУ метод аст. Навбати офлайн калиди худро дар ҳар
+    дархост мегузорад; агар ``@idempotent`` хониш-ро низ мегирифт, рӯйхати
+    шарҳҳо то 24 соат ях мекард ва шарҳи нав дар экран ПАЙДО НАМЕШУД.
+    """
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    url = _route("construction-task", "comments", pk=str(task.pk))
+
+    empty = client.get(url, HTTP_IDEMPOTENCY_KEY="comment-read")
+    assert empty.status_code == 200, empty.json()
+    assert _rows(empty) == []
+    assert IdempotencyRecord.objects.filter(key="comment-read").count() == 0
+
+    client.post(url, {"body": "Эзоҳи нав"}, format="json")
+    again = client.get(url, HTTP_IDEMPOTENCY_KEY="comment-read")
+
+    # Ҷавоби кэшшуда ин ҷо холӣ мемонд — яъне шарҳ «гум» мешуд.
+    assert len(_rows(again)) == 1
+
+
+def test_task_partial_update_replay_returns_the_same_response(world, auth_client):
+    """Такрори ``PATCH`` бояд replay бошад, на ``stale_version``.
+
+    Ин камбудӣ аз ҳама зиёд ба чашми корбар мезад: навишти якум
+    ``row_version``-ро сарф мекунад, пас такрори ДАҚИҚАН ҳамон дархост 409
+    мегирифт ва ``task-detail-view.tsx`` banner-и хатарро бо талаби
+    Reload/Discard нишон медод — барои коре, ки аллакай сабт шуда буд.
+    """
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    url = reverse("construction-task-detail", kwargs={"pk": str(task.pk)})
+    body = {"expected_version": task.row_version, "progress_percent": "40.00"}
+
+    first = client.patch(url, body, format="json", HTTP_IDEMPOTENCY_KEY="patch-1")
+    second = client.patch(url, body, format="json", HTTP_IDEMPOTENCY_KEY="patch-1")
+
+    assert first.status_code == 200, first.json()
+    assert second.status_code == 200, second.json()
+    assert second.json() == first.json()
+    task.refresh_from_db()
+    # Як навишт, на ду: ``row_version`` ЯК қадам пеш рафт.
+    assert task.row_version == first.json()["row_version"]
+    assert task.progress_percent == Decimal("40.00")
+
+
+def test_task_checklist_add_replay_creates_one_item(world, auth_client):
+    """Такрори ``POST /checklist/`` банди ДУЮМ намесозад."""
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    url = _route("construction-task", "checklist", pk=str(task.pk))
+    body = {"expected_version": task.row_version, "text": "Армабандиро санҷед"}
+
+    first = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="check-1")
+    second = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="check-1")
+
+    assert first.status_code == 201, first.json()
+    assert second.status_code == 201, second.json()
+    assert second.json() == first.json()
+    assert ConstructionTaskChecklistItem.objects.filter(task=task).count() == 1
+
+
+def test_task_attachment_request_replay_creates_one_row(world, auth_client):
+    """Такрори оғози боркунӣ сатри ятими дуюм ва ``FileObject``-и дуюм намесозад."""
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    url = _route("construction-task", "attachments", pk=str(task.pk))
+    body = {"kind": "photo", "filename": "armatura.jpg", "content_type": "image/jpeg", "size": 2048}
+
+    first = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="upload-1")
+    second = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="upload-1")
+
+    assert first.status_code == 201, first.json()
+    assert second.status_code == 201, second.json()
+    # Ҳамон замима ва ҳамон presign — на боркунии дуюми ним-корӣ.
+    assert second.json()["attachment"]["id"] == first.json()["attachment"]["id"]
+    assert ConstructionTaskAttachment.objects.filter(task=task).count() == 1
+
+
+def test_task_archive_replay_returns_the_same_response(world, auth_client):
+    """Такрори ``archive`` ҳамон ҷавобро медиҳад, на ``stale_version``."""
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    url = _route("construction-task", "archive", pk=str(task.pk))
+    body = {"expected_version": task.row_version, "reason": "Лоиҳа бекор шуд"}
+
+    first = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="archive-1")
+    second = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="archive-1")
+
+    assert first.status_code == 200, first.json()
+    assert second.status_code == 200, second.json()
+    assert second.json() == first.json()
+
+
+def test_task_restore_replay_returns_the_same_response(world, auth_client):
+    """Такрори ``restore`` низ — ҳамон роҳ, ҳамон кафолат."""
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+    archived = client.post(
+        _route("construction-task", "archive", pk=str(task.pk)),
+        {"expected_version": task.row_version},
+        format="json",
+    )
+    assert archived.status_code == 200, archived.json()
+
+    task.refresh_from_db()
+    url = _route("construction-task", "restore", pk=str(task.pk))
+    body = {"expected_version": task.row_version}
+
+    first = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="restore-1")
+    second = client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY="restore-1")
+
+    assert first.status_code == 200, first.json()
+    assert second.status_code == 200, second.json()
+    assert second.json() == first.json()
+
+
+def test_task_create_replay_creates_one_task(world, auth_client):
+    """Такрори сохтани вазифа вазифаи ДУЮМ намесозад."""
+    company, owner, project = world
+    client = auth_client(owner, company)
+    body = {"project": str(project.id), "title": "Бетонрезии панели 12"}
+
+    first = client.post(TASKS_URL, body, format="json", HTTP_IDEMPOTENCY_KEY="create-1")
+    second = client.post(TASKS_URL, body, format="json", HTTP_IDEMPOTENCY_KEY="create-1")
+
+    assert first.status_code == 201, first.json()
+    assert second.status_code == 201, second.json()
+    assert second.json()["id"] == first.json()["id"]
+    assert ConstructionTask.objects.filter(project=project, title=body["title"]).count() == 1
+
+
+def test_task_writes_without_a_key_still_work(world, auth_client):
+    """``required=False`` барои навиштҳои НАВ низ — мизоҷи кӯҳна намешиканад."""
+    company, owner, project = world
+    client = auth_client(owner, company)
+    task = _task(company, project)
+
+    comment = client.post(
+        _route("construction-task", "comments", pk=str(task.pk)),
+        {"body": "Бе сарлавҳа"},
+        format="json",
+    )
+    assert comment.status_code == 201, comment.json()
+
+    patched = client.patch(
+        reverse("construction-task-detail", kwargs={"pk": str(task.pk)}),
+        {"expected_version": task.row_version, "progress_percent": "10.00"},
+        format="json",
+    )
+    assert patched.status_code == 200, patched.json()
 
 
 # =============================================================================

@@ -233,10 +233,33 @@ def mark_read(notification: Notification) -> Notification:
 
 
 def queue_email_invitation(invitation, raw_token: str) -> None:
-    """Enqueue the invitation email delivery (async)."""
+    """Даъватро ПАС АЗ COMMIT ба навбат мегузорад.
+
+    *** ЧАРО `on_commit`, НА `.delay()`-и рост ***
+
+    `.delay()` паёмро ФАВРАН ба брокер мефиристад — ҳатто агар транзаксияи
+    даъваткунанда ҳанӯз commit нашуда бошад. Worker онро дар чанд миллисония
+    мегирад, сатри `Invitation`-ро ҲАНӮЗ намебинад ва `send_invitation_email`
+    хомӯшона `"skipped"` бармегардонад.
+
+    Оқибат ниҳоят бад аст: API `201` медиҳад, Celery «муваффақ» сабт мекунад,
+    вале мактуб ҲЕҶ ГОҲ намеравад ва даъватшуда абадӣ интизор мемонад. Ҳеҷ
+    хато, ҳеҷ сигнал.
+
+    Ва он ТАСОДУФӢ аст — маҳз он чи ташхисро душвор мекунад: агар commit
+    тасодуфан пештар расад, мактуб меравад. Дар маҷмӯаи E2E ҳамин дида шуд:
+    як даъват расид, дуи дигар не.
+
+    `transaction.on_commit` паёмро танҳо пас аз навишта шудани сатр мефиристад.
+    Ҳамон қарордоди `templates.send_email_after_commit` ва
+    `hooks.publish_domain_event_after_commit`.
+    """
+    from django.db import transaction
+
     from .tasks import send_invitation_email
 
-    send_invitation_email.delay(str(invitation.id), raw_token)
+    invitation_id = str(invitation.id)
+    transaction.on_commit(lambda: send_invitation_email.delay(invitation_id, raw_token))
 
 
 #: Каналҳое, ки ``queue_delivery`` умуман ба навбат гузошта метавонад.

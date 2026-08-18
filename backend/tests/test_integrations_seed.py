@@ -57,7 +57,24 @@ def _public_dns(monkeypatch):
     дигар дарвозаи ВОҚЕИИ SSRF-ро намесанҷид.
     """
 
+    _real_getaddrinfo = socket.getaddrinfo
+
     def _fake(host, port, *args, **kwargs):
+        # *** ЧАРО HOST-И БЕГОНА БА RESOLVER-И ВОҚЕӢ МЕГУЗАРАД ***
+        #
+        # Ин fixture ``autouse`` аст, яъне то ҳол ҲАР ҳалли DNS-и модул иваз
+        # мешуд — аз ҷумла ҳалли номи PostgreSQL. Одатан ин ноаён буд: пайвасти
+        # база аллакай кушода аст ва DNS дигар пурсида намешавад.
+        #
+        # Вале пас аз тести ``transaction=True``, ки пайвастҳоро мебандад,
+        # пайвасти НАВ ҳалли НАВи DNS талаб мекунад — ва ``postgres-test`` ба
+        # ``93.184.216.34`` меафтод. Оқибат хеле нофаҳмо буд: ``Q.check()``-и
+        # Django ҳангоми санҷиши constraint-и дорои ``Exists()`` хатои базаро
+        # мебубад ва ``True`` бармегардонад, яъне хатои ПАЙВАСТ ба
+        # «Constraint "uq_user_phone_normalized" is violated» табдил меёфт —
+        # дар тести комилан дигар ва танҳо дар PostgreSQL.
+        if "example.com" not in str(host):
+            return _real_getaddrinfo(host, port, *args, **kwargs)
         return [
             (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", port))
         ]

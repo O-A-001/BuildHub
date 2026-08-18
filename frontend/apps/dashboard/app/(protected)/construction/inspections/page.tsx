@@ -122,21 +122,16 @@ function InspectionsContent() {
           { label: t("construction.common.moduleTitle") },
           { label: t("construction.inspections.title") },
         ]}
+        // *** ТУГМАИ «ШАБЛОНҲОИ САНҶИШ» БАРДОШТА ШУД (Phase 18) ***
+        // Он ба `/construction/inspection-templates` мебурд — саҳифае, ки ҳеҷ
+        // гоҳ сохта нашудааст, ва корбар 404-и хомӯш мегирифт. Шаблон дар ин
+        // модул экрани мустақил надорад: он ҳамчун МАЪЛУМОТ дар формаи
+        // санҷиши нав интихоб мешавад (`/construction/inspections/new`), ва
+        // маҳз ҳамон роҳи воқеӣ дар паҳлӯ истодааст. Ҳадафи дигаре, ки маънои
+        // «феҳристи шаблон»-ро дошта бошад, вуҷуд надорад
+        // (`/construction/templates` шаблони WBS аст, на санҷиш).
         actions={
           <div className="bhq-actions">
-            <Link
-              href={qualityRoutes.inspectionTemplates}
-              className="bhc-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                border: `1px solid ${constructionColors.borderStrong}`,
-                textDecoration: "none",
-                color: constructionColors.text,
-              }}
-            >
-              {t("construction.inspections.template.title")}
-            </Link>
             {canCreate ? (
               <Link
                 href={qualityRoutes.inspectionNew}

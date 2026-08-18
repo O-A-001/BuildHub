@@ -72,7 +72,7 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
       header: t("workforce.common.field.worker"),
       render: (row) => (
         <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhw-focusable">
-          {row.worker.slice(0, 8)}
+          {row.worker_display === "" ? row.worker.slice(0, 8) : row.worker_display}
         </Link>
       ),
     },

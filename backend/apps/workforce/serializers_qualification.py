@@ -117,6 +117,9 @@ class WorkerSkillSerializer(serializers.ModelSerializer):
 
     worker = TenantPrimaryKeyRelatedField(WorkerProfile)
     skill = TenantPrimaryKeyRelatedField(Skill)
+    # Ҷадвали малакаҳо номи малакаро нишон медиҳад, на UUID-и хом.
+    # `select_related("skill")`-и viewset N+1-ро мебандад.
+    skill_name = serializers.CharField(source="skill.name", read_only=True)
 
     class Meta:
         model = WorkerSkill
@@ -124,6 +127,7 @@ class WorkerSkillSerializer(serializers.ModelSerializer):
             "id",
             "worker",
             "skill",
+            "skill_name",
             "level",
             "verified",
             "verified_by",
@@ -157,16 +161,24 @@ class WorkerSkillSerializer(serializers.ModelSerializer):
 # Сертификати корманд
 # =============================================================================
 class WorkerCertificationSerializer(serializers.ModelSerializer):
-    """Намоиш: рақами сертификат мувофиқи ``pii_visible`` маск, статус деривативӣ."""
+    """Намоиш: рақами сертификат мувофиқи ``pii_visible`` маск, статус деривативӣ.
+
+    ``worker_display`` — ҳамон намунаи ``WorkTeamMemberSerializer``/
+    ``WorkerAssignmentSerializer``: реестр сутуни «корманд» дорад, бинобар ин
+    ном ҳамроҳи UUID меояд ва UI маҷбур намешавад порчаи UUID нишон диҳад.
+    Дархости иловагӣ намезанад — viewset ``select_related("worker")`` дорад.
+    """
 
     certificate_number = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
+    worker_display = serializers.CharField(source="worker.display_name", read_only=True)
 
     class Meta:
         model = WorkerCertification
         fields = [
             "id",
             "worker",
+            "worker_display",
             "certification_type",
             "certificate_number",
             "issued_by",

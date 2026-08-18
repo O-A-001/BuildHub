@@ -396,7 +396,8 @@ export function WorkerDetailView({ workerId }: { workerId: string }) {
             {
               key: "project",
               header: t("workforce.common.field.project"),
-              render: (row) => row.project,
+              render: (row) =>
+                row.project_name === "" ? row.project.slice(0, 8) : row.project_name,
             },
             {
               key: "start_date",
@@ -520,7 +521,7 @@ export function WorkerDetailView({ workerId }: { workerId: string }) {
             {
               key: "skill",
               header: t("workforce.skills.singular"),
-              render: (row) => row.skill,
+              render: (row) => (row.skill_name === "" ? row.skill.slice(0, 8) : row.skill_name),
             },
             {
               key: "level",

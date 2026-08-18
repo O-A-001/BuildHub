@@ -41,7 +41,20 @@ export const workforceRoutes = {
 
   // саҳифаҳои соҳибони дигар — танҳо ҳамчун ҲАДАФИ истинод
   workers: "/workforce/workers",
-  qualifications: "/workforce/qualifications",
+  /**
+   * Кортҳои МУТОБИҚАТ (сертификат) ба ин ҷо мераванд.
+   *
+   * *** ЧАРО НОМИ КАЛИД `qualifications`, ВАЛЕ РОҲ `certifications` ***
+   * Ном аз namespace-и i18n меояд (`workforce.qualifications.*`) ва дар
+   * саҳифаҳо истифода мешавад, вале САҲИФАИ `/workforce/qualifications` ҳеҷ
+   * гоҳ сохта нашуд — феҳристи воқеӣ `/workforce/certifications` аст. То
+   * Phase 18 ин ҷо роҳи номавҷуд навишта буд ва ҳар 5 корти бахши
+   * «Мутобиқат» корбарро ба 404-и ХОМӮШ мебурданд (ниг.
+   * `features/__tests__/route-constants.test.ts` — гейте, ки инро мегирад).
+   */
+  qualifications: "/workforce/certifications",
+  /** Танҳо сертификатҳои ба анҷом наздик (`?expiring_within=30`-и сервер). */
+  qualificationsExpiring: "/workforce/certifications/expiring",
   contractors: "/workforce/contractors",
   teams: "/workforce/teams",
   assignments: "/workforce/assignments",

@@ -13,16 +13,18 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { ApiClientError } from "@buildhub/api-client";
+import { ApiClient, ApiClientError } from "@buildhub/api-client";
 
 import {
   OFFLINE_SAFE_ACTIONS,
+  OUTBOX_ACTIONS,
   OUTBOX_MAX_ATTEMPTS,
   OUTBOX_STORAGE_KEY,
   OUTBOX_TTL_MS,
   OfflineActionBlockedError,
   applyOutboxFailure,
   classifyOutboxFailure,
+  createFieldTaskSenders,
   isOfflineSafeAction,
   outboxBackoffMs,
   pruneOutbox,
@@ -31,6 +33,7 @@ import {
   runOutbox,
   useFieldOutbox,
   writeOutbox,
+  type OutboxAction,
   type OutboxEntry,
   type OutboxSendInput,
   type OutboxSenderMap,
@@ -303,6 +306,94 @@ describe("навбати офлайн · идемпотентӣ", () => {
 
     const ids = new Set(result.current.entries.map((row) => row.id));
     expect(ids.size).toBe(2);
+  });
+});
+
+// =============================================================================
+// 4b. Қарордоди САРЛАВҲА — аз `entry.id` то худи `fetch`
+// =============================================================================
+
+describe("навбати офлайн · қарордоди сарлавҳа", () => {
+  // *** ЧАРО ИН ТЕСТ ҶУДО АСТ ВА ЧАРО ӮРО РАД КАРДАН МУМКИН НЕСТ ***
+  //
+  // Бахши § 4-и боло фиристандаи СОХТА мегирад: он танҳо месанҷад, ки `runOutbox`
+  // `idempotencyKey`-ро ба фиристанда МЕДИҲАД. Ин ҳам он гоҳ сабз мемонад, ки
+  // `createFieldTaskSenders`-и ВОҚЕӢ калидро дар ҳамон сатр партояд — маҳз ҳамин
+  // дар аудити Phase 18 рӯй дод: `task.progress` `entry.id`-ро умуман
+  // намефиристод ва `tasks.update()` параметри калид НАДОШТ.
+  //
+  // Ин ҷо занҷири ПУРРА санҷида мешавад: `createFieldTaskSenders` -> методи
+  // `client.construction.tasks.*` -> адаптери `ApiClient` -> `fetch`. Ягона
+  // ҷои дидани сарлавҳа худи `RequestInit` аст.
+  interface Sent {
+    url: string;
+    method: string;
+    key: string | undefined;
+  }
+
+  function captureFetch(sent: Sent[]): void {
+    global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      sent.push({
+        url: String(url),
+        method: String(init?.method ?? "GET"),
+        key: headers.get("Idempotency-Key") ?? undefined,
+      });
+      return new Response(JSON.stringify({ id: "srv-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+  }
+
+  function client(): ApiClient {
+    return new ApiClient({
+      getTokens: () => ({ access: "tok", refresh: null }),
+      setTokens: () => undefined,
+      companyId: () => "c1",
+    });
+  }
+
+  /** Пуркунии payload барои ҳар чор амал — ҳар фиристанда майдони худро мехонад. */
+  const PAYLOADS: Record<OutboxAction, Record<string, string>> = {
+    "task.comment": { body: "Девор рехта шуд" },
+    "task.checklistComplete": { item: "item-1", note: "тайёр" },
+    "task.progress": { progress_percent: "40.00" },
+    "task.transition": { to_status: "completed", reason: "" },
+  };
+
+  it.each(OUTBOX_ACTIONS)("`%s` сарлавҳаи `Idempotency-Key`-ро то `fetch` мебарад", async (
+    action
+  ) => {
+    const sent: Sent[] = [];
+    captureFetch(sent);
+    const senders = createFieldTaskSenders(client());
+
+    const queued = entry({ id: `op-${action}`, action, payload: PAYLOADS[action] });
+    const after = await runOutbox([queued], senders);
+
+    // Агар фиристанда набошад, сабт `queued` мемонад ва ҳеҷ дархост намеравад —
+    // ин ҳам камбудист, на «гузашт».
+    expect(after[0]?.status).toBe("synced");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.key, `${action}: сарлавҳа то \`fetch\` нарасид`).toBe(`op-${action}`);
+  });
+
+  it("`task.progress` маҳз `PATCH` мефиристад — на `POST`-и хомӯшона", async () => {
+    // `patchWithKey` нусхаи `postWithKey` аст ва хатои нусхабардорӣ (метод
+    // иваз нашуда) ҳеҷ ҷои дигар дида намешуд: сервер 405 медод, вале танҳо
+    // дар браузер.
+    const sent: Sent[] = [];
+    captureFetch(sent);
+    const senders = createFieldTaskSenders(client());
+
+    await runOutbox(
+      [entry({ id: "op-patch", action: "task.progress", payload: PAYLOADS["task.progress"] })],
+      senders
+    );
+
+    expect(sent[0]?.method).toBe("PATCH");
+    expect(sent[0]?.url).toContain("/construction/tasks/task-1/");
   });
 });
 

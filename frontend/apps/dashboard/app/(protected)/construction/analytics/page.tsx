@@ -119,6 +119,34 @@ const PAGE_DEFAULTS = {
   tpage: 1,
 };
 
+/**
+ * Номи МАЙДОНИ эхо -> калиди матни он.
+ *
+ * *** ЧАРО ХАРИТАИ ДАСТӢ, НА `key` ***
+ * `filters_echo()`-и backend калидҳои snake_case-и англисӣ медиҳад
+ * (`work_package`, `manager`). Онҳо рост ба экран мерафтанд ва корбари тоҷик
+ * дар блоки «Филтрҳои татбиқшуда» сатри `work_package: —`-ро медид. Матни
+ * майдонҳо АЙНАН ҳамон аст, ки дар худи филтрҳо истифода мешавад — вагарна як
+ * майдон дар ду ҷои саҳифа ду ном мегирифт.
+ *
+ * Калиди НОШИНОС (майдони нави сервер) ҳамчун худи ном мемонад: пинҳон кардани
+ * он бадтар аст — он гоҳ филтри татбиқшуда умуман нонамоён мешуд.
+ */
+const FILTER_ECHO_LABEL_KEYS: Record<string, string> = {
+  project: "construction.common.project",
+  building: "construction.common.building",
+  phase: "construction.nodeType.phase",
+  work_package: "construction.nodeType.work_package",
+  manager: "construction.common.responsible",
+  status: "construction.common.status",
+  severity: "construction.common.severity",
+};
+
+function filterLabel(key: string, translate: (key: string) => string): string {
+  const labelKey = FILTER_ECHO_LABEL_KEYS[key];
+  return labelKey === undefined ? key : translate(labelKey);
+}
+
 export default function ConstructionAnalyticsPage() {
   const { client, hasPermission } = useAuth();
   const { locale, t } = useLocale();
@@ -485,7 +513,10 @@ export default function ConstructionAnalyticsPage() {
             />
           )}
         </ConstructionField>
-        <ConstructionField label={t("construction.severity")} htmlFor="analytics-severity">
+        {/* `construction.severity` НЕСТ — он namespace-и ҚИМАТҲО аст
+            (`construction.severity.low` ва ғ.). Барчаспи майдон калиди ҷудо
+            дорад, вагарна `translate()` худи калидро ба экран мебарорад. */}
+        <ConstructionField label={t("construction.common.severity")} htmlFor="analytics-severity">
           {({ describedBy }) => (
             <input
               id="analytics-severity"
@@ -511,7 +542,8 @@ export default function ConstructionAnalyticsPage() {
           <ul className="row" style={{ listStyle: "none", margin: 0, padding: 0, gap: 12, flexWrap: "wrap", fontSize: 12 }}>
             {Object.entries(envelope.filters).map(([key, value]) => (
               <li key={key}>
-                <span className="muted">{key}</span>: {value === null || value === "" ? "—" : value}
+                <span className="muted">{filterLabel(key, t)}</span>:{" "}
+                {value === null || value === "" ? "—" : value}
               </li>
             ))}
           </ul>

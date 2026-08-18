@@ -112,9 +112,11 @@ from .models import Plan, Subscription, SubscriptionEvent
 
 __all__ = [
     "ALLOWED_TRANSITIONS",
+    "CHANGEABLE_STATUSES",
     "DIRECTION_DOWNGRADE",
     "DIRECTION_LATERAL",
     "DIRECTION_UPGRADE",
+    "PAYMENT_ONLY_TRANSITIONS",
     "activate",
     "cancel",
     "change_plan",
@@ -127,6 +129,7 @@ __all__ = [
     "start_grace",
     "start_trial",
     "suspend",
+    "unpaid_invoice_numbers",
 ]
 
 S = Subscription.Status
@@ -151,6 +154,34 @@ ALLOWED_TRANSITIONS: dict[str, tuple[str, ...]] = {
     S.CANCELLED: (S.ACTIVE,),
     S.EXPIRED: (S.ACTIVE,),
 }
+
+#: Гузаришҳое, ки ҷадвал онҳоро раво мешуморад, вале ТАНҲО пардохти ВОҚЕӢ
+#: онҳоро мекушояд.
+#:
+#: 【ЧАРО ҶАДВАЛИ ДУЮМ, НА БАРДОШТАНИ САТР АЗ ``ALLOWED_TRANSITIONS``】
+#: ``suspended → active`` гузариши ДУРУСТ ва ЛОЗИМ аст: маҳз ҳамин роҳ ширкати
+#: пулдодаро зинда мекунад. Бардоштани он аз ҷадвал роҳи барқарорсозиро УМУМАН
+#: мебаст ва ``record_payment`` ба бунбаст меафтод. Масъала на дар ХУДИ гузариш,
+#: балки дар ДАЪВАТКУНАНДАИ он аст: ``reactivate`` (як дархости HTTP аз ҳамон
+#: соҳибе, ки бояд пул диҳад) набояд онро дошта бошад, ``record_payment`` бошад
+#: бояд. Ҷадвали дуюм маҳз ҳамин фарқро сабт мекунад ва ҳар даъваткунандаи
+#: ОЯНДАРО низ маҷбур мекунад ошкоро бигӯяд «ин ҷо пул воқеан омад».
+#:
+#: 【ЧАРО ИН МУДОФИАИ ДУЮМ АСТ】``reactivate`` худаш ҳам ``suspended``-ро рад
+#: мекунад (ҷавоби ошкортар бо ``details``). Ин ҷадвал ҳимояи ҳар роҳи ДИГАР
+#: аст — ҳар коде, ки фардо ``_transition(..., to_status=ACTIVE)``-ро бе фикри
+#: пардохт менависад, ин ҷо меистад.
+PAYMENT_ONLY_TRANSITIONS: frozenset[tuple[str, str]] = frozenset({(S.SUSPENDED, S.ACTIVE)})
+
+#: Ҳолатҳое, ки ивази планро қабул мекунанд.
+#:
+#: 【ЧАРО ``LIVE_STATUSES``-и модел КОФӢ НЕСТ】``past_due`` дар он рӯйхат нест
+#: (дастрасӣ ҳанӯз ҳаст, вале обуна дар қарз аст), вале ивази план маҳз он ҷо
+#: бояд кор кунад: пасткунӣ ба плани арзонтар роҳи ВОҚЕИИ баромадан аз қарз аст.
+#: Он чи манъ мешавад, обунаи МУРДА аст: ``cancelled``/``expired``/``suspended``.
+#: Бе ин дарвоза занҷири ``cancel`` → ``change-plan(professional)`` →
+#: ``reactivate`` дар СЕ дархост ва БЕ ЯГОН пардохт ба плани гаронтар мебурд.
+CHANGEABLE_STATUSES: tuple[str, ...] = (S.TRIAL, S.ACTIVE, S.PAST_DUE, S.GRACE_PERIOD)
 
 
 # =============================================================================
@@ -285,12 +316,18 @@ def _transition(
     actor=None,
     metadata: dict[str, Any] | None = None,
     extra_fields: dict[str, Any] | None = None,
+    paid: bool = False,
 ) -> Subscription:
     """ЯГОНА роҳи навиштани ``Subscription.status``.
 
     Гузариши берун аз ҷадвал ``INVALID_PLAN_CHANGE`` (422) мегирад — ҳамон
     коде, ки «ин амал бо ҳолати ҷорӣ мувофиқ нест»-ро мегӯяд. Гузариш ба
     ҲАМОН ҳолат no-op аст ва ҳеҷ ҳодиса намесозад (идемпотентӣ барои задача).
+
+    ``paid=True`` танҳо аз роҳи ПАРДОХТИ ВОҚЕӢ меояд (ниг.
+    ``PAYMENT_ONLY_TRANSITIONS``). Он парчами «ин ҷо пул омад» аст ва
+    даъваткунанда бояд онро ОШКОРО бигузорад — пешфарзи ``False`` кафолат
+    медиҳад, ки коди фаромӯшкор дарвозаро хомӯшона нагузарад.
     """
     current = subscription.status
     if current == to_status:
@@ -301,6 +338,8 @@ def _transition(
             "Гузариши ҳолати обуна иҷозат дода намешавад.",
             details={"from": current, "to": to_status, "allowed": list(allowed)},
         )
+    if not paid and (current, to_status) in PAYMENT_ONLY_TRANSITIONS:
+        raise err.SubscriptionPaymentRequired(details={"from": current, "to": to_status})
 
     subscription.status = to_status
     fields = ["status", "row_version", "updated_at"]
@@ -326,6 +365,67 @@ def _transition(
 def _period_end(plan: Plan | None, start) -> Any:
     days = PERIOD_DAYS.get(str(getattr(plan, "billing_period", "monthly")), 30)
     return start + dt.timedelta(days=days)
+
+
+def _access_until(subscription: Subscription, now) -> Any:
+    """То кай обунаи «дар охири давра бекоршуда» ҳанӯз кор мекунад.
+
+    *** ЧАРО ЗАНҶИРИ БОЗГАШТ, НА ЯК МАЙДОН ***
+
+    Ҷавоби асосӣ ``current_period_end`` аст — маҳз ҳамон давра, ки муштарӣ
+    пардохт кардааст. Вале он метавонад ``NULL`` бошад: ``provision_company``
+    обунаро БЕ давраи ҳисоб месозад ва ҳисобномаи аввал онро танҳо баъдтар
+    мегузорад. Дар ин ҳолат:
+
+    * ``now`` ҷавоби ҒАЛАТ аст — он дастрасиро дар ҳамон сония мебурд, дар
+      ҳоле ки маҳз маънои ``at_period_end=True`` «то охири давра кор кун»
+      мебошад. Ин ба муштарӣ ҷазои бекоркунӣ медод;
+    * ``NULL`` гузоштан бадтар аст — он маҳз ҳамон сӯрохии «абадӣ фаъол»-ро
+      бармегардонад, ки ин тамоми ислоҳ барои бастани он навишта шудааст.
+
+    Ҷавоби рост ҳамон давраест, ки обуна МЕДОШТ: trial (``trial_ends_at``) ё
+    давраи муқаррарии план аз ``starts_at``. Агар он аллакай гузашта бошад,
+    натиҷа дар гузашта мемонад ва дастрасӣ дарҳол пӯшида мешавад — ин дуруст
+    аст, зеро он давра воқеан тамом шудааст.
+    """
+    if subscription.current_period_end:
+        return subscription.current_period_end
+    if subscription.status == S.TRIAL and subscription.trial_ends_at:
+        return subscription.trial_ends_at
+    return _period_end(subscription.plan, subscription.starts_at or now)
+
+
+def _lock(subscription: Subscription) -> Subscription:
+    """Сатри ҳамин обунаро ҚУЛФ карда, нусхаи ТОЗАи онро бармегардонад.
+
+    *** ЧАРО ``cancel``/``reactivate`` ҳам АКНУН қулф мегиранд ***
+
+    То ин ислоҳ танҳо ``change_plan`` қулф дошт ва ин норасоии воқеӣ буд: ду
+    даъвати ҳамзамони ``reactivate`` ҳарду санҷиши «ҳисобномаи пардохтнашуда
+    ҳаст?»-ро дар як лаҳза мегузарониданд ва ҳарду ба навиштан мерасиданд.
+    Санҷиш бе қулф маънои «дар лаҳзаи хондан рост буд» дорад, на «дар лаҳзаи
+    навиштан рост аст» — маҳз ҳамон фарқе, ки ҳар дарвозаи молиявиро сӯрох
+    мекунад.
+
+    ``of=("self",)`` — ҳамон сабаби ``change_plan``: ``Subscription.plan``
+    FK-и NULL-шаванда аст ва ``select_related`` ба ``LEFT OUTER JOIN`` меорад,
+    ки PostgreSQL ба он ``FOR UPDATE`` намедиҳад.
+
+    ``expected_version`` ин ҷо ТАЛАБ НАМЕШАВАД (фарқ аз ``change_plan``): он
+    қарордоди API-ро иваз мекунад ва ҳар мизоҷи мавҷударо мешиканад. Қулф
+    навиштани дукаратаро мебандад; тартиби ду дархости пайдарпай ин ҷо аҳамият
+    надорад, зеро ҳарду амал идемпотентанд.
+    """
+    locked = (
+        Subscription.objects.select_for_update(of=("self",))
+        .order_by()
+        .select_related("plan", "company")
+        .filter(pk=subscription.pk)
+        .first()
+    )
+    if locked is None:  # pragma: no cover — сатр байни ду қадам нест шуд
+        raise err.SubscriptionNotFound()
+    return locked
 
 
 def _provider_for(subscription: Subscription) -> BillingProvider:
@@ -393,12 +493,26 @@ def start_trial(company, plan: Plan, *, actor=None) -> Subscription:
 
 
 @transaction.atomic
-def activate(subscription: Subscription, *, reason: str = "payment", actor=None) -> Subscription:
+def activate(
+    subscription: Subscription, *, reason: str = "payment", actor=None, paid: bool = False
+) -> Subscription:
     """Обунаро ба ``active`` мебарад ва давраи навро мекушояд.
 
-    Ҳамаи майдонҳои «қарз» тоза мешаванд (``grace_until``): ҳолати нав бояд
-    ҳеҷ пасмондаи ҳолати кӯҳнаро нагузорад, вагарна ``is_active`` баъдтар аз
-    рӯи ``grace_until``-и кӯҳна хулосаи ғалат мебаровард.
+    Ҳамаи майдонҳои «қарз» ва «бекоркунӣ» тоза мешаванд: ҳолати нав бояд ҳеҷ
+    пасмондаи ҳолати кӯҳнаро нагузорад, вагарна ``is_active`` баъдтар аз рӯи
+    ``grace_until``/``ends_at``-и кӯҳна хулосаи ғалат мебаровард.
+
+    *** ЧАРО ``cancel_at_period_end``/``ends_at`` ИН ҶО ТОЗА МЕШАВАНД ***
+
+    ``activate`` давраи НАВро аз ``now`` мекушояд. Парчами «дар охири давра
+    бекор кун» ба давраи КӮҲНА тааллуқ дошт ва он давра маҳз ҳозир пӯшида шуд;
+    нигоҳ доштани он маънои онро дошт, ки давраи нави ПАРДОХТШУДА фавран бо
+    ``ends_at``-и дар ГУЗАШТА буда тамғагузорӣ мешавад ва ``is_active``
+    дарҳол ``False`` медиҳад — яъне муштарӣ пул медод ва дастрасӣ намегирифт.
+
+    ``paid=True`` — «пул ВОҚЕАН омад». Танҳо бо он ``suspended → active``
+    мегузарад (ниг. ``PAYMENT_ONLY_TRANSITIONS``); даъваткунандаи ягона
+    ``services_billing.record_payment`` аст.
     """
     now = timezone.now()
     return _transition(
@@ -407,12 +521,42 @@ def activate(subscription: Subscription, *, reason: str = "payment", actor=None)
         event_type=SubscriptionEvent.EventType.ACTIVATED,
         reason=reason,
         actor=actor,
+        paid=paid,
         extra_fields={
             "grace_until": None,
+            "ends_at": None,
+            "cancel_at_period_end": False,
+            "cancelled_at": None,
             "current_period_start": now,
             "current_period_end": _period_end(subscription.plan, now),
             "changed_at": now,
         },
+    )
+
+
+def unpaid_invoice_numbers(subscription: Subscription, *, limit: int = 20) -> list[str]:
+    """Рақами ҳисобномаҳои ПАРДОХТНАШУДАи ҳамин ширкат (``open``/``past_due``).
+
+    *** ЧАРО СКОПИ ШИРКАТ, НА СКОПИ ОБУНА ***
+
+    ``BillingInvoice.subscription`` майдони NULL-шаванда аст: ҳисобномаи дастӣ
+    (роҳи ``platform_admin``) метавонад ба обуна умуман пайваст набошад. Скопи
+    обуна маҳз ҳамон ҳисобномаро НАМЕДИД ва дарвоза сӯрохи мегирифт. Ширкат як
+    обунаи фаъол дорад (``uq_subscription_one_per_company``), бинобар ин ин ду
+    скоп дар амал ҳамонанд — вале скопи ширкат ҳолати ноаёнро низ мебандад.
+
+    Import-и дохилӣ: ``models_billing`` ба ин модул вобаста нест ва набояд
+    даври import созад.
+    """
+    from .models_billing import BillingInvoice, InvoiceStatus
+
+    return list(
+        BillingInvoice.objects.filter(
+            company_id=subscription.company_id,
+            status__in=(InvoiceStatus.OPEN, InvoiceStatus.PAST_DUE),
+        )
+        .order_by("number")
+        .values_list("number", flat=True)[:limit]
     )
 
 
@@ -526,32 +670,59 @@ def cancel(
     Ҳарду роҳ ба provider ХАБАР медиҳанд ва маҳз бо ҳамон фарқият (ниг.
     docstring-и модул, бахши занҷири provider). Даъват ПАС аз санҷиши
     идемпотентӣ меистад: бекоркунии такрорӣ ҳеҷ дархости шабака намесозад.
+
+    *** ЧАРО ``at_period_end=True`` АКНУН ``ends_at``-РО ҲАМ МЕГУЗОРАД ***
+
+    То ин ислоҳ ин роҳ ТАНҲО парчам мегузошт ва дар тамоми код ҳеҷ сатре
+    набуд, ки он парчамро хонда обунаро хотима диҳад: ``is_active``
+    (``models.Subscription``) парчамро УМУМАН намебинад, ва ягона ҷои дигар —
+    филтри ``generate_recurring_invoices`` — онро танҳо барои ХОРИҶ кардан
+    истифода мебарад. Натиҷа ҳалқаи худтақвиятдиҳанда буд: ҳисобнома бароварда
+    намешуд → ҳисобномаи мӯҳлатгузашта пайдо намешуд → ``process_past_due``
+    ҳеҷ гоҳ зина намегузошт → обуна АБАДӢ фаъол мемонд ва ҳамаи entitlement-ҳо
+    кушода буданд. Обунаи бо ``current_period_end``-и 65 рӯз дар гузашта дар
+    stack-и зинда маҳз ҳамин рафторро нишон дод.
+
+    ``ends_at = current_period_end`` мудофиаи АВВАЛ аст ва он ҳеҷ вазифаи фонӣ
+    талаб намекунад: ``is_active`` ҳамин майдонро аллакай мехонад
+    (``models.Subscription.is_active``), яъне дастрасӣ маҳз дар лаҳзаи дуруст
+    худаш пӯшида мешавад. Мудофиаи ДУЮМ вазифаи ``expire_subscriptions`` аст,
+    ки ҳолати ``status``-ро ҳам ба ҳақиқат меорад. Ҳарду лозиманд: якум
+    дастрасиро дар вақт мебандад, дуюм ҳисоботи churn-ро рост мекунад.
     """
     now = timezone.now()
+    locked = _lock(subscription)
     if at_period_end:
-        if subscription.cancel_at_period_end:
-            return subscription
-        _provider_for(subscription).cancel_subscription(subscription, at_period_end=True)
-        subscription.cancel_at_period_end = True
-        subscription.cancelled_at = now
-        subscription.bump_version()
-        subscription.save(
-            update_fields=["cancel_at_period_end", "cancelled_at", "row_version", "updated_at"]
+        if locked.cancel_at_period_end:
+            return locked
+        _provider_for(locked).cancel_subscription(locked, at_period_end=True)
+        locked.cancel_at_period_end = True
+        locked.cancelled_at = now
+        locked.ends_at = _access_until(locked, now)
+        locked.bump_version()
+        locked.save(
+            update_fields=[
+                "cancel_at_period_end",
+                "cancelled_at",
+                "ends_at",
+                "row_version",
+                "updated_at",
+            ]
         )
         _record_event(
-            subscription,
+            locked,
             event_type=SubscriptionEvent.EventType.CANCELLED,
-            from_status=subscription.status,
-            to_status=subscription.status,
-            to_plan_code=subscription.plan_code,
+            from_status=locked.status,
+            to_status=locked.status,
+            to_plan_code=locked.plan_code,
             reason=reason or "cancel_at_period_end",
             actor=actor,
-            metadata={"at_period_end": True},
+            metadata={"at_period_end": True, "ends_at": locked.ends_at.isoformat()},
         )
-    elif subscription.status != S.CANCELLED:
-        _provider_for(subscription).cancel_subscription(subscription, at_period_end=False)
+    elif locked.status != S.CANCELLED:
+        _provider_for(locked).cancel_subscription(locked, at_period_end=False)
         _transition(
-            subscription,
+            locked,
             to_status=S.CANCELLED,
             event_type=SubscriptionEvent.EventType.CANCELLED,
             reason=reason or "cancel_now",
@@ -574,17 +745,17 @@ def cancel(
 
     emails.send_email_after_commit(
         template_code=emails.EmailTemplate.SUBSCRIPTION_CANCELLED,
-        to=_billing_email(subscription.company),
+        to=_billing_email(locked.company),
         context={
-            "company_name": subscription.company.name,
+            "company_name": locked.company.name,
             "access_until": (
-                subscription.current_period_end.date().isoformat()
-                if at_period_end and subscription.current_period_end
+                locked.current_period_end.date().isoformat()
+                if at_period_end and locked.current_period_end
                 else now.date().isoformat()
             ),
         },
     )
-    return subscription
+    return locked
 
 
 @transaction.atomic
@@ -594,57 +765,119 @@ def reactivate(subscription: Subscription, *, actor=None, reason: str = "") -> S
     Ду ҳолати гуногун:
 
     * обуна ҲОЛО зинда аст ва танҳо ``cancel_at_period_end`` дорад → парчам
-      бардошта мешавад, ҳолат даст намехӯрад. Обунаи provider ҲАНӮЗ ЗИНДА
-      аст, бинобар ин ``resume_subscription`` даъват мешавад — бе он парчами
-      бекоркунӣ дар тарафи provider мемонд ва хидмат дар охири давра ҳамоно
-      қатъ мешуд, дар ҳоле ки дар мизи кории муштарӣ обуна фаъол менамуд;
-    * обуна ``cancelled``/``expired``/``suspended`` аст → ``active``. Ин ҷо
-      ҳеҷ даъвати provider НЕСТ ва ин қасдан: обунаи ``cancelled`` дар тарафи
-      provider аллакай нест шудааст (ниг. ``cancel``) ва барқарор намешавад.
-      Роҳи дурусти бозгашти пул — checkout-и нав.
+      (ва ``ends_at``-и ҳамроҳи он) бардошта мешавад, ҳолат даст намехӯрад.
+      Обунаи provider ҲАНӮЗ ЗИНДА аст, бинобар ин ``resume_subscription``
+      даъват мешавад — бе он парчами бекоркунӣ дар тарафи provider мемонд ва
+      хидмат дар охири давра ҳамоно қатъ мешуд, дар ҳоле ки дар мизи кории
+      муштарӣ обуна фаъол менамуд;
+    * обуна ``cancelled``/``expired`` аст → ``active``. Ин ҷо ҳеҷ даъвати
+      provider НЕСТ ва ин қасдан: обунаи ``cancelled`` дар тарафи provider
+      аллакай нест шудааст (ниг. ``cancel``) ва барқарор намешавад. Роҳи
+      дурусти бозгашти пул — checkout-и нав.
+
+    *** ЧАРО ДАВРАИ ҲИСОБ ДИГАР АЗ НАВ СОХТА НАМЕШАВАД ***
+
+    То ин ислоҳ роҳи дуюм ``current_period_start``/``current_period_end``-ро
+    аз ``now`` АЗ НАВ мебаст, яъне ҳар барқарорсозӣ 30 рӯзи ройгон медод.
+    Ҳалқаи ``cancel(at_period_end=False)`` → ``reactivate``, ки ҳар 29 рӯз
+    такрор мешуд, ``current_period_end``-ро ҲАМЕША дар оянда нигоҳ медошт —
+    ва шарти ``current_period_end__lte`` дар ``generate_recurring_invoices``
+    ҳеҷ гоҳ иҷро намешуд. Обуна абадӣ ройгон кор мекард, бе ягон ҳисобнома.
+    Шаш даъвати пайдарпай дар 250 мс ҳамааш 200 бармегардонданд.
+
+    Акнун давра ДАВОМ мекунад: ``reactivate`` онро ДАСТ НАМЕЗАНАД. Агар давра
+    аллакай гузашта бошад, обуна ба ҳисобномадиҳии МУҚАРРАРӢ бармегардад —
+    ``generate_recurring_invoices`` дар иҷрои навбатии худ ҳисобномаи давраи
+    навро мебарорад. Ягона истисно давраи КОМИЛАН холӣ аст (``NULL``): он ҷо
+    чизе барои давом додан нест ва бе оғози давра обуна аз ҳисобномадиҳӣ БЕРУН
+    мемонд (филтри вазифа ``current_period_end__isnull=False`` дорад), яъне
+    ҳамон сӯрохии «ройгон» аз дари дигар бармегашт. Ҷои оғоз ``now`` нест,
+    балки ``current_period_start``/``starts_at``-и АСЛӢ — вагарна ин истисно
+    худаш ба тӯли давра табдил меёфт.
+
+    *** ЧАРО ДУ ДАРВОЗА ***
+
+    1. **ҳисобномаи пардохтнашуда** (``open``/``past_due``) → рад. Бе он
+       ширкат метавонист бо ``cancel`` → ``reactivate`` қарзи худро аз назари
+       занҷири dunning пинҳон кунад;
+    2. **``suspended``** → рад. Ширкате, ки маҳз барои НАПАРДОХТАН тавассути
+       ``past_due → grace_period → suspended`` хомӯш шудааст, набояд бо ЯК
+       дархост худашро зинда кунад — вагарна тамоми механизми маҷбуркунии
+       пардохт бекор мешавад. Ин дар ширкати ВОҚЕИИ demo (`Иншооти Рашт`, як
+       ҳисобномаи пардохтнашуда) зинда исбот шуд. Роҳи ягона
+       ``services_billing.record_payment`` аст (ниг. ``PAYMENT_ONLY_TRANSITIONS``).
+
+    Дарвозаи ҳисобнома танҳо ба роҳи ЗИНДАКУНӢ тааллуқ дорад, на ба бардоштани
+    парчами ``cancel_at_period_end``: обунаи фаъол ҳама вақт ҳисобномаи
+    ``open``-и мӯҳлаташ ҳанӯз нарасида дорад ва манъи «бекориро бекор кун»
+    барои он корбарро дар дом мемонд, дар ҳоле ки он роҳ ҳеҷ давра ва ҳеҷ
+    дастрасии иловагӣ намедиҳад.
     """
-    now = timezone.now()
-    if subscription.cancel_at_period_end and subscription.status in Subscription.LIVE_STATUSES:
-        _provider_for(subscription).resume_subscription(subscription)
-        subscription.cancel_at_period_end = False
-        subscription.cancelled_at = None
-        subscription.bump_version()
-        subscription.save(
-            update_fields=["cancel_at_period_end", "cancelled_at", "row_version", "updated_at"]
+    locked = _lock(subscription)
+    if locked.cancel_at_period_end and locked.status in Subscription.LIVE_STATUSES:
+        _provider_for(locked).resume_subscription(locked)
+        locked.cancel_at_period_end = False
+        locked.cancelled_at = None
+        # ``cancel(at_period_end=True)`` ``ends_at``-ро гузошт — бе тоза кардани
+        # он обуна дар охири ҳамон давра ҳамоно хомӯш мешуд ва «барқарорсозӣ»
+        # танҳо як парчами намоишӣ мебуд.
+        locked.ends_at = None
+        locked.bump_version()
+        locked.save(
+            update_fields=[
+                "cancel_at_period_end",
+                "cancelled_at",
+                "ends_at",
+                "row_version",
+                "updated_at",
+            ]
         )
         _record_event(
-            subscription,
+            locked,
             event_type=SubscriptionEvent.EventType.REACTIVATED,
-            from_status=subscription.status,
-            to_status=subscription.status,
-            to_plan_code=subscription.plan_code,
+            from_status=locked.status,
+            to_status=locked.status,
+            to_plan_code=locked.plan_code,
             reason=reason or "reactivate",
             actor=actor,
             metadata={"cleared_cancel_at_period_end": True},
         )
-        return subscription
+        return locked
+
+    if locked.status == S.SUSPENDED:
+        raise err.SubscriptionPaymentRequired(details={"status": str(locked.status)})
+
+    unpaid = unpaid_invoice_numbers(locked)
+    if unpaid:
+        raise err.SubscriptionUnpaidInvoices(
+            details={"count": len(unpaid), "invoices": unpaid, "status": str(locked.status)}
+        )
+
+    extra_fields: dict[str, Any] = {
+        "cancel_at_period_end": False,
+        "cancelled_at": None,
+        "grace_until": None,
+        "ends_at": None,
+        "changed_at": timezone.now(),
+    }
+    if locked.current_period_end is None:
+        anchor = locked.current_period_start or locked.starts_at or timezone.now()
+        extra_fields["current_period_start"] = anchor
+        extra_fields["current_period_end"] = _period_end(locked.plan, anchor)
 
     result = _transition(
-        subscription,
+        locked,
         to_status=S.ACTIVE,
         event_type=SubscriptionEvent.EventType.REACTIVATED,
         reason=reason or "reactivate",
         actor=actor,
-        extra_fields={
-            "cancel_at_period_end": False,
-            "cancelled_at": None,
-            "grace_until": None,
-            "ends_at": None,
-            "current_period_start": now,
-            "current_period_end": _period_end(subscription.plan, now),
-            "changed_at": now,
-        },
+        extra_fields=extra_fields,
     )
     saas_notify.notify_company(
-        company=subscription.company,
+        company=locked.company,
         event=saas_notify.COMPANY_REACTIVATED,
-        data={"subscription_id": str(subscription.pk)},
-        dedupe_key=f"{saas_notify.COMPANY_REACTIVATED}:{subscription.pk}:{result.row_version}",
+        data={"subscription_id": str(locked.pk)},
+        dedupe_key=f"{saas_notify.COMPANY_REACTIVATED}:{locked.pk}:{result.row_version}",
     )
     return result
 
@@ -703,6 +936,21 @@ def change_plan(
     if locked.row_version != int(expected_version):
         raise err.SaasStaleVersion(
             details={"expected": int(expected_version), "actual": locked.row_version}
+        )
+    # *** ЧАРО ҲОЛАТ ИН ҶО САНҶИДА МЕШАВАД ***
+    # То ин ислоҳ байни қулф ва навиштан ТАНҲО ``row_version``, ``archived_at``
+    # ва «ҳамон план» санҷида мешуданд — ҳеҷ санҷиши ``status`` набуд. Дар
+    # stack-и зинда обунаи ``cancelled`` (ва ``suspended``, ва ``expired``)
+    # планро бемонеа иваз мекард ва занҷири
+    # ``cancel`` → ``change-plan(professional)`` → ``reactivate`` дар СЕ дархост
+    # ва БЕ ЯГОН пардохт ба «фаъол + плани гаронтар» мебурд.
+    if locked.status not in CHANGEABLE_STATUSES:
+        raise err.InvalidPlanChange(
+            details={
+                "reason": "subscription_not_live",
+                "status": str(locked.status),
+                "allowed": [str(item) for item in CHANGEABLE_STATUSES],
+            }
         )
     if new_plan.archived_at is not None or not new_plan.is_active:
         raise err.InvalidPlanChange(details={"plan_code": new_plan.code, "reason": "archived"})

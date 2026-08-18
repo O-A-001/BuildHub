@@ -34,9 +34,12 @@ export interface ConstructionHttp {
    *
    * *** ЧАРО ПАРАМЕТРИ СЕЮМ (Phase 15) ***
    *
-   * Backend ҳамаи mutation-ҳои саҳроиро бо `@idempotent(..., required=False)`
-   * пӯшонд — маҳз барои навбати офлайни телефон: дар объект шабака ноустувор
-   * аст ва мизоҷ ҳамон дархостро дубора мефиристад.
+   * Дар `apps/construction/views_task.py` ҳар навишт бо `@_idempotent_write`
+   * (яъне `@idempotent("construction_task_mutate", required=False)`) пӯшида
+   * шудааст — ба истиснои ошкори `followers`/`unfollow`, ки дедупликатсияи
+   * худро дар қабати service доранд. Ин маҳз барои навбати офлайни телефон
+   * аст: дар объект шабака ноустувор буда, мизоҷ ҳамон дархостро дубора
+   * мефиристад.
    *
    * Бе ин параметр калид ҳеҷ гоҳ ба `fetch` намерасид ва тамоми ҳимоя
    * хомӯшона беэътибор мемонд: сервер омода, мизоҷ калид дорад, вале он дар
@@ -45,8 +48,15 @@ export interface ConstructionHttp {
    * Ихтиёрӣ аст — ҳамаи даъватҳои мавҷуд бе тағйир кор мекунанд.
    */
   post<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T>;
-  /** `PATCH` — навсозии қисман. `PUT` дар backend қасдан вуҷуд надорад. */
-  patch<T>(path: string, body: unknown): Promise<T>;
+  /**
+   * `PATCH` — навсозии қисман. `PUT` дар backend қасдан вуҷуд надорад.
+   *
+   * `idempotencyKey` ҳамон сабаби `post`-ро дорад ва як сабаби ИЛОВАГӢ:
+   * `PATCH`-и versioned такрорро бо 409 `stale_version` ҷавоб медиҳад, зеро
+   * навишти якум `row_version`-ро сарф кардааст. Яъне бе калид корбар хатои
+   * БАРДУРӮҒи конфликт мебинад, дар ҳоле ки кори ӯ аллакай сабт шудааст.
+   */
+  patch<T>(path: string, body: unknown, idempotencyKey?: string): Promise<T>;
   /**
    * `DELETE` бо БАДАН — ҷавоби 204.
    *

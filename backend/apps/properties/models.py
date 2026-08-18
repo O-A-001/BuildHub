@@ -937,6 +937,12 @@ class BuildingPublicProfile(TenantOwnedModel, VersionedModel):
             models.Index(fields=["company", "is_featured", "publication_status"]),
         ]
 
+    def __str__(self) -> str:
+        # ``public_slug`` ягона матни ХОНДАШАВАНДАи худи профил аст; номи бино
+        # ``self.building.name`` мебуд, вале он дархости иловагӣ дар ҳар ``str()``
+        # мехост — дар ҳалқаи индексатсия ва дар admin ин N+1 мешуд.
+        return f"public:{self.public_slug} [{self.publication_status}]"
+
 
 class BuildingPublicTranslation(UUIDModel, TimeStampedModel):
     profile = models.ForeignKey(
@@ -1061,6 +1067,9 @@ class BuildingPublicDocument(TenantOwnedModel):
                 name="uq_building_public_document_file",
             )
         ]
+
+    def __str__(self) -> str:
+        return f"{self.title_tg} [{self.document_type}]"
 
 
 class FloorPublicProfile(TenantOwnedModel, VersionedModel):

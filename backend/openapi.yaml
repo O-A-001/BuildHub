@@ -1282,52 +1282,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExtEmployee'
           description: ''
-  /api/health/live/:
-    get:
-      operationId: api_health_live_retrieve
-      tags:
-      - health
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
-  /api/health/ready/:
-    get:
-      operationId: api_health_ready_retrieve
-      description: |-
-        ``GET /api/v1/health/ready/`` — база + кэш + broker.
-
-        Шакли ``checks`` (``{ном: bool}``) қарордоди устувор аст ва тағйир
-        наёфт; ``details``/``advisory``/``required`` калидҳои ИЛОВАГӢ мебошанд.
-
-        ``advisory`` (ҳозир танҳо анбор) ба статус ТАЪСИР НАМЕКУНАД — сабаб дар
-        docstring-и ``checks``: афтидани MinIO набояд ҳамаи pod-ҳои web-ро аз
-        ротация барорад.
-      tags:
-      - health
-      security:
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
-        '503':
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: {}
-          description: ''
   /api/public/v1/apartments/:
     get:
       operationId: public_apartments_catalog
@@ -2444,9 +2398,30 @@ paths:
   /api/v1/auth/2fa/setup/:
     post:
       operationId: auth_2fa_setup_create
+      description: |-
+        ``POST /api/v1/auth/2fa/setup/`` — оғози танзими 2FA.
+
+        *** ЧАРО ИН ҶО THROTTLE ЛОЗИМ АСТ ***
+
+        Endpoint то ин ҷо ҳеҷ ҳадде надошт, гарчанде ҳар дархост як сирри нави
+        крипто месозад ва (то ислоҳи ``setup_totp``) ҳолати 2FA-и корбарро аз нав
+        менавишт. Ҳоло он паролро низ месанҷад — яъне бе ҳад ба як ҳалқаи
+        ройгони санҷиши парол табдил меёфт. Калиди сатил корбар аст
+        (``UserScopedRateThrottle``): танзими 2FA ба ширкат вобаста нест.
       summary: Оғози танзими 2FA (TOTP)
       tags:
       - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TOTPSetupRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TOTPSetupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TOTPSetupRequest'
       security:
       - jwtAuth: []
       - apiKeyAuth: []
@@ -3461,6 +3436,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - name: ordering
         required: false
@@ -3507,6 +3485,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       tags:
       - branches
       requestBody:
@@ -3541,6 +3522,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -3570,6 +3554,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -3610,6 +3597,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -4732,7 +4722,12 @@ paths:
   /api/v1/compliance/deletion-requests/{id}/cancel/:
     post:
       operationId: compliance_deletion_requests_cancel_create
-      description: Дархостро дар давраи интизорӣ бекор мекунад.
+      description: |-
+        Дархостро дар давраи интизорӣ бекор мекунад.
+
+        ``has_permission`` ҲАМОН чизест, ки ба ``create`` дода мешавад — гейт
+        дар service меистад ва оинаи гейти сохтан аст: амри маъмурро танҳо
+        маъмур бекор карда метавонад (ниг. ``services_deletion.cancel_deletion``).
       parameters:
       - in: path
         name: id
@@ -13578,7 +13573,12 @@ paths:
           description: ''
     post:
       operationId: construction_tasks_create
-      description: Вазифаи нав — ҳамеша дар ҳолати ``draft``.
+      description: |-
+        Вазифаи нав — ҳамеша дар ҳолати ``draft``.
+
+        ``create`` дар ин ViewSet ошкоро навишта шудааст (``CreateModelMixin``
+        нест), бинобар ин декоратор ҳамин ҷо мешинад — ҳамон тавре ки
+        ``views_defect.create`` кор мекунад.
       tags:
       - construction-tasks
       requestBody:
@@ -13630,7 +13630,13 @@ paths:
           description: ''
     patch:
       operationId: construction_tasks_partial_update
-      description: '``PATCH``-и майдонҳои маълумотӣ — ``status`` дар payload НЕСТ.'
+      description: |-
+        ``PATCH``-и майдонҳои маълумотӣ — ``status`` дар payload НЕСТ.
+
+        Бе декоратор такрори ДАҚИҚАН ҳамон ``PATCH`` (навбати офлайн пас аз
+        ҷавоби гумшуда) 409 ``stale_version`` мегирифт: навишти якум
+        ``row_version``-ро сарф карда буд ва корбар хатои БАРДУРӮҒи «касе
+        онро иваз кард» медид.
       parameters:
       - in: path
         name: id
@@ -14597,7 +14603,16 @@ paths:
   /api/v1/construction/tasks/{id}/comments/:
     get:
       operationId: construction_tasks_comments_list
-      description: '``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).'
+      description: |-
+        ``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).
+
+        *** ЧАРО МАҲЗ ИН ҶО ДЕКОРАТОР МУҲИМТАРИН АСТ ***
+
+        Шарҳ ``expected_version`` НАДОРАД (ду шарҳи ҳамзамон ихтилоф надоранд),
+        яъне қулфи optimistic ин ҷо умуман кор намекунад. Бе ``@idempotent``
+        ин ягона mutation-и оила буд, ки НА қулф ва НА идемпотентӣ дошт: ҳар
+        такрори навбати офлайн сатри НАВ месохт ва прораб як эзоҳро панҷ бор
+        дар лента медид.
       parameters:
       - in: query
         name: assigned_to_me
@@ -14771,7 +14786,16 @@ paths:
           description: ''
     post:
       operationId: construction_tasks_comments_create
-      description: '``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).'
+      description: |-
+        ``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).
+
+        *** ЧАРО МАҲЗ ИН ҶО ДЕКОРАТОР МУҲИМТАРИН АСТ ***
+
+        Шарҳ ``expected_version`` НАДОРАД (ду шарҳи ҳамзамон ихтилоф надоранд),
+        яъне қулфи optimistic ин ҷо умуман кор намекунад. Бе ``@idempotent``
+        ин ягона mutation-и оила буд, ки НА қулф ва НА идемпотентӣ дошт: ҳар
+        такрори навбати офлайн сатри НАВ месохт ва прораб як эзоҳро панҷ бор
+        дар лента медид.
       parameters:
       - in: query
         name: assigned_to_me
@@ -32776,6 +32800,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - name: ordering
         required: false
@@ -32823,6 +32850,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -32852,6 +32882,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -32878,6 +32911,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -32908,6 +32944,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       tags:
       - files
       requestBody:
@@ -32942,6 +32981,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       tags:
       - files
       requestBody:
@@ -40883,6 +40925,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - name: ordering
         required: false
@@ -40930,6 +40975,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -40960,6 +41008,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -40990,6 +41041,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -41020,6 +41074,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -41050,6 +41107,9 @@ paths:
         this mixin applies ``.for_company(company)`` on every request. A cross-tenant
         object therefore never appears in the queryset -> lookups return 404
         (06-api/errors.md §14), not 403.
+
+        A subclass that overrides ``get_queryset`` without ``super()`` opts out of
+        this and must enforce the scope itself — see the module docstring.
       parameters:
       - in: path
         name: id
@@ -74278,7 +74338,6 @@ components:
         code:
           type: string
           readOnly: true
-          default: ''
         name:
           type: string
           readOnly: true
@@ -74670,7 +74729,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -74751,7 +74809,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -74815,7 +74872,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -76703,6 +76759,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        worker_display:
+          type: string
+          readOnly: true
         started_at:
           type: string
           format: date
@@ -76750,6 +76809,7 @@ components:
       - updated_at
       - updated_by
       - worker
+      - worker_display
     ContractorWorkerLinkCreateRequest:
       type: object
       description: Сохтани пайванд — аз service мегузарад (дарвозаи blocked + дубликат).
@@ -77752,6 +77812,14 @@ components:
         * `import` - Import
         * `manual` - Manual
         * `other` - Other
+    CurrencyEnum:
+      enum:
+      - TJS
+      - USD
+      type: string
+      description: |-
+        * `TJS` - TJS
+        * `USD` - USD
     Customer:
       type: object
       description: Намоиши муштарӣ барои корманд; PII мувофиқи ``pii_visible``.
@@ -78875,6 +78943,15 @@ components:
           nullable: true
         messages_count:
           type: integer
+          description: |-
+            Аз аннотатсия, агар бошад; вагарна аз худи алоқа.
+
+            Рӯйхат аннотатсияи ``messages_count``-ро мегирад (ниг.
+            ``CustomerRequestViewSet.get_queryset``) ва он ҷо ``obj.messages.count()``
+            як query ба ҲАР сатр мешуд. Барои як объект (ҷавоби ``create``,
+            ``assign``, ``transition``…) аннотатсия нест ва як ``COUNT`` арзон аст,
+            бинобар ин роҳи кӯҳна ҳамчун фолбэк мемонад — ва serializer берун аз
+            viewset низ кор мекунад.
           readOnly: true
         archived_at:
           type: string
@@ -79724,7 +79801,6 @@ components:
           allOf:
           - $ref: '#/components/schemas/ShiftEnum'
           readOnly: true
-          default: day
         status:
           allOf:
           - $ref: '#/components/schemas/ConstructionDailyReportStatusEnum'
@@ -79938,7 +80014,6 @@ components:
           allOf:
           - $ref: '#/components/schemas/ShiftEnum'
           readOnly: true
-          default: day
         status:
           allOf:
           - $ref: '#/components/schemas/ConstructionDailyReportStatusEnum'
@@ -81247,7 +81322,6 @@ components:
         attempt:
           type: integer
           readOnly: true
-          default: 1
       required:
       - attempt
       - defect
@@ -81275,12 +81349,20 @@ components:
       - expected_version
     DeletionDisclosure:
       type: object
-      description: Матни ошкори «чӣ мешавад ва чӣ мемонад».
+      description: |-
+        Матни ошкори «чӣ мешавад ва чӣ мемонад».
+
+        ``execution_enabled=False`` маънои онро дорад, ки иҷрокунандаи худкор
+        хомӯш аст: дархост қабул НАМЕШАВАД (503) ва ``grace_days`` ``null``
+        мебошад — ҳеҷ санаи мушаххас ваъда дода намешавад.
       properties:
         effect:
           type: string
         grace_days:
           type: integer
+          nullable: true
+        execution_enabled:
+          type: boolean
         summary:
           type: string
         retained:
@@ -81289,6 +81371,7 @@ components:
             type: string
       required:
       - effect
+      - execution_enabled
       - grace_days
       - retained
       - summary
@@ -87972,10 +88055,8 @@ components:
           type: integer
           readOnly: true
       required:
-      - block
       - building
       - created_at
-      - entrance
       - id
       - number
       - row_version
@@ -103123,7 +103204,6 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
-          default: 1
         planned_start_date:
           type: string
           format: date
@@ -108491,6 +108571,15 @@ components:
         ``external_id`` (рақами амалиёти бонкӣ) ихтиёрист, вале ТАВСИЯ мешавад:
         ҷуфти ``(provider, external_id)`` дар база ЯГОНА аст ва маҳз он такрори
         ҳамон варақаро дар сатҳи база мебандад.
+
+        *** ЧАРО ``currency`` ``ChoiceField`` АСТ, НА ``CharField(max_length=3)`` ***
+
+        ``CharField`` ҳар се ҳарфро мегузаронд ва ``ZZZ`` бо ``201`` дар ҷадвал
+        менишаст: на модел (``CharField(max_length=3)`` бе ``choices``), на
+        ``record_payment``-и он вақта асъорро намесанҷиданд. ``choices`` дарвозаро
+        ба сарҳади БЕРУНӢ мебарорад — оператор ба ҷои ``422``-и домен ``400``-и
+        майдонӣ бо рӯйхати иҷозатдодашуда мегирад ва схемаи OpenAPI ҳамон рӯйхатро
+        ба клиент мебарад.
       properties:
         company_id:
           type: string
@@ -108500,10 +108589,9 @@ components:
           format: decimal
           pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
         currency:
-          type: string
-          minLength: 1
+          allOf:
+          - $ref: '#/components/schemas/CurrencyEnum'
           default: TJS
-          maxLength: 3
         invoice_id:
           type: string
           format: uuid
@@ -111213,7 +111301,7 @@ components:
           maxLength: 120
         size:
           type: integer
-          minimum: 0
+          minimum: 1
         category:
           type: string
           minLength: 1
@@ -126073,6 +126161,19 @@ components:
           minLength: 1
       required:
       - password
+    TOTPSetupRequest:
+      type: object
+      description: |-
+        Оғози танзими 2FA.
+
+        ``password`` ТАНҲО он вақт ҳатмист, ки корбар аллакай дастгоҳи ТАСДИҚШУДА
+        дорад — иваз кардани он ҳамон эътимодномаеро мехоҳад, ки хомӯш кардан
+        (``TOTPDisableSerializer``) мехоҳад. Барои насби АВВАЛИН майдон холӣ
+        мемонад ва ҷараёни муқаррарӣ тағйир намеёбад.
+      properties:
+        password:
+          type: string
+          description: Пароли ҷорӣ — ҳатмӣ танҳо ҳангоми иваз кардани дастгоҳи фаъол
     TOTPSetupResponse:
       type: object
       description: Маълумоти оғози танзими 2FA (TOTP).
@@ -132897,6 +132998,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        project_name:
+          type: string
+          readOnly: true
         building:
           type: string
           format: uuid
@@ -132984,6 +133088,7 @@ components:
       - id
       - location
       - project
+      - project_name
       - row_version
       - start_date
       - status
@@ -133099,8 +133204,13 @@ components:
       - worker
     WorkerCertification:
       type: object
-      description: 'Намоиш: рақами сертификат мувофиқи ``pii_visible`` маск, статус
-        деривативӣ.'
+      description: |-
+        Намоиш: рақами сертификат мувофиқи ``pii_visible`` маск, статус деривативӣ.
+
+        ``worker_display`` — ҳамон намунаи ``WorkTeamMemberSerializer``/
+        ``WorkerAssignmentSerializer``: реестр сутуни «корманд» дорад, бинобар ин
+        ном ҳамроҳи UUID меояд ва UI маҷбур намешавад порчаи UUID нишон диҳад.
+        Дархости иловагӣ намезанад — viewset ``select_related("worker")`` дорад.
       properties:
         id:
           type: string
@@ -133109,6 +133219,9 @@ components:
         worker:
           type: string
           format: uuid
+          readOnly: true
+        worker_display:
+          type: string
           readOnly: true
         certification_type:
           type: string
@@ -133199,6 +133312,7 @@ components:
       - verified_at
       - verified_by
       - worker
+      - worker_display
     WorkerCertificationWrite:
       type: object
       description: Сохтан/навсозӣ; verify танҳо аз action-и ``verify`` меравад.
@@ -133281,6 +133395,9 @@ components:
         worker:
           type: string
           format: uuid
+          readOnly: true
+        worker_display:
+          type: string
           readOnly: true
         document_type:
           type: string
@@ -133368,6 +133485,7 @@ components:
       - verified_at
       - verified_by
       - worker
+      - worker_display
     WorkerDocumentStatusEnum:
       enum:
       - pending
@@ -133623,6 +133741,9 @@ components:
         skill:
           type: string
           format: uuid
+        skill_name:
+          type: string
+          readOnly: true
         level:
           $ref: '#/components/schemas/WorkerSkillLevelEnum'
         verified:
@@ -133661,6 +133782,7 @@ components:
       - id
       - row_version
       - skill
+      - skill_name
       - updated_at
       - verified_at
       - verified_by

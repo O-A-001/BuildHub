@@ -17,3 +17,18 @@ class CommonConfig(AppConfig):
         `crm_contact_merge` метавонистанд моҳҳо бе ҳадди суръат бимонанд.
         """
         from apps.common import throttling  # noqa: F401 — сабти system check
+
+        # Phase 18.5 — пайгирии хатоҳо.
+        #
+        # 【ЧАРО ДАР `ready()`, НА ДАР `config/settings`】Ҷои КАНОНИИ Sentry
+        # `settings` аст (он ҷо ҳатто хатои импорти оғозро мегирад), вале он
+        # файл дар ин мавҷ соҳиби агенти дигар дорад. `ready()` ҳам дар web,
+        # ҳам дар worker, ҳам дар `manage.py` иҷро мешавад — яъне ҳеҷ ҷараён
+        # бе пайгирӣ намемонад. Даъват идемпотент аст (`is_initialized`),
+        # бинобар ин интегратор метавонад онро бе хатари ду оғозкунӣ ба
+        # `settings` кӯчонад.
+        #
+        # Бе `SENTRY_DSN` ин сатр ҳеҷ кор намекунад ва `False` бармегардонад.
+        from apps.common.observability import init_sentry
+
+        init_sentry()

@@ -463,8 +463,20 @@ class Command(BaseCommand):
         self._invite_teammates(company, spec, owner, password)
         self._branding(company, owner)
         self._projects(company, spec, owner)
-        subscription = self._apply_scenario(company, spec, subscription, owner)
+        # *** ЧАРО ТАЪРИХИ БИЛЛИНГ ПЕШ АЗ ҲОЛАТИ ОБУНА ***
+        # Тартиб пештар баръакс буд ва он ғайрисабабӣ буд: обуна аввал
+        # `past_due` мешуд ва ТАНҲО баъд ҳисобномаҳо пайдо мешуданд. Дар
+        # ҳаёти воқеӣ баръакс аст — обуна маҳз АЗ САБАБИ ҳисобномаи
+        # пардохтнашуда қарзӣ мешавад.
+        #
+        # Ин тартиби баръакс як нуқсони воқеиро пинҳон мекард ва баъд онро
+        # ошкор кард: `services_billing._revive_subscription_after_payment`
+        # ҳангоми пардохти ҲАР ҳисобнома обунаи қарздорро зинда мекард, пас
+        # пардохти ҳисобномаи ДУ МОҲ пеш сенарияи `d`-ро хомӯшона аз
+        # `past_due` ба `active` мебурд. Ҳоло он функсия боқимондаи қарзро
+        # месанҷад, ва seed низ ҳолатро ҳамчун НАТИҶАИ таърих мегузорад.
         self._invoices(company, spec, subscription, owner)
+        subscription = self._apply_scenario(company, spec, subscription, owner)
         self._usage_history(company)
         self._onboarding(company, spec, owner)
         if spec.scenario == "suspended":

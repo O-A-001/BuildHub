@@ -529,7 +529,10 @@ def cleanup_orphan_uploads(
                 # мебандад, soft-delete озод аст.
                 locked.soft_delete()
                 if file_object is not None and file_object.deleted_at is None:
-                    file_services.delete_file(file_object)
+                    # ``force=True``: замима ҳамин лаҳза soft-delete шуд,
+                    # вале сатраш зинда аст ва FK-и ``PROTECT``-и он то
+                    # ҳол ба файл ишора мекунад.
+                    file_services.delete_file(file_object, force=True)
                 audit.record(
                     "crm_attachment.orphan_cleaned",
                     company=locked.company,

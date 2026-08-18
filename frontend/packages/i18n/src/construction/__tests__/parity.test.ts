@@ -660,6 +660,27 @@ describe("construction i18n parity", () => {
     }
     expect(suspicious).toEqual([]);
   });
+
+  it("mixes no alphabet inside a single word", () => {
+    // Хатои ҲАМСОЯ ба тести болоӣ ва барои он нонамоён: матн кириллӣ аст,
+    // вале ЯК калима бо ҳарфи лотинӣ навишта шудааст («Ҳамаи marraҳо» дар
+    // луғати маҳаллии dashboard). Тести «пурра лотинӣ» онро намебинад, зеро
+    // сатр ҳарфи кириллӣ дорад.
+    //
+    // Калимаи алоҳидаи лотинӣ («CSV», «WBS», «HVAC») иҷозат аст — санҷиш маҳз
+    // ба сатҳи КАЛИМА мераваду халос.
+    const mixed: string[] = [];
+    for (const locale of LOCALES) {
+      for (const [key, value] of Object.entries(constructionMessages[locale])) {
+        for (const word of value.match(/\p{L}+/gu) ?? []) {
+          if (/[Ѐ-ӿ]/.test(word) && /[A-Za-z]/.test(word)) {
+            mixed.push(`${locale}: ${key} = "${value}" -> "${word}"`);
+          }
+        }
+      }
+    }
+    expect(mixed).toEqual([]);
+  });
 });
 
 describe("construction i18n merge", () => {

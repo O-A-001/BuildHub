@@ -63,6 +63,16 @@ DELETION_PERMISSION = "compliance.request_deletion"
 ANONYMIZED_EMAIL_DOMAIN = "deleted.invalid"
 
 
+def execution_enabled() -> bool:
+    """Оё иҷрокунандаи несткунӣ воқеан кор мекунад (``COMPLIANCE_DELETION_ENABLED``)?
+
+    ``process_due_account_deletions`` пушти ҳамин байрақ аст. То он хомӯш аст,
+    ҳеҷ дархост ИҶРО намешавад — ва маҳз аз ҳамин сабаб дархост ҳам қабул
+    намешавад: ниг. ``request_deletion``.
+    """
+    return bool(getattr(settings, "COMPLIANCE_DELETION_ENABLED", False))
+
+
 def _grace_days() -> int:
     """Давраи интизорӣ бо рӯз (пешфарз 30).
 
@@ -130,7 +140,26 @@ def request_deletion(
     has_permission: Callable[[str], bool],
     request=None,
 ) -> AccountDeletionRequest:
-    """Дархости несткуниро месозад ва давраи интизориро оғоз мекунад."""
+    """Дархости несткуниро месозад ва давраи интизориро оғоз мекунад.
+
+    *** ЧАРО ҲАНГОМИ ХОМӮШ БУДАН ДАРХОСТ РАД МЕШАВАД ***
+
+    ``execute_after`` санаи ДАҚИҚИ мошинхон аст ва ``disclosure`` матни возеҳи
+    «чӣ нест мешавад» медиҳад — вале иҷрокунанда
+    (``process_due_account_deletions``) пушти ``COMPLIANCE_DELETION_ENABLED``
+    аст. Ҳангоми хомӯш будани байрақ дархост АБАДӢ дар ``pending`` мемонд: ҳеҷ
+    email, ҳеҷ ``error_note``, ҳеҷ сигнал. Ин ваъдаи иҷронашаванда буд.
+    Хатои возеҳи 503 аз ваъдаи дурӯғи 201 БЕҲТАР аст — корбар ҳадди ақал
+    мефаҳмад, ки бояд ба маъмур муроҷиат кунад.
+    """
+    if not execution_enabled():
+        raise err.AppError(
+            "Несткунии худкори ҳисоб дар ин насб фаъол нест. "
+            "Барои несткунӣ ба маъмури система муроҷиат кунед.",
+            code="compliance_deletion_unavailable",
+            http_status=503,
+            details={"setting": "COMPLIANCE_DELETION_ENABLED"},
+        )
     if scope not in DeletionScope.values:
         raise err.ValidationError(
             "Доираи несткунӣ нодуруст аст.",
@@ -190,14 +219,37 @@ def request_deletion(
     return row
 
 
-def cancel_deletion(*, row: AccountDeletionRequest, actor, request=None) -> AccountDeletionRequest:
+def cancel_deletion(
+    *,
+    row: AccountDeletionRequest,
+    actor,
+    has_permission: Callable[[str], bool] | None = None,
+    request=None,
+) -> AccountDeletionRequest:
     """Дархостро дар давраи интизорӣ бекор мекунад.
 
     Танҳо аз ҳолати ``pending``. Пас аз оғози иҷро (``processing``) ё баъди
     хотима бекоркунӣ маъно надорад ва бо коди возеҳ рад мешавад.
+
+    *** ГЕЙТ — ОИНАИ ``_resolve_subject`` ***
+
+    Сохтани дархост барои каси ДИГАР ``compliance.request_deletion`` талаб
+    мекунад; бекор кардани он низ бояд ҳамин талабро дошта бошад, вагарна
+    занҷир якто-як нест. Бе ин гейт корманде, ки маъмур несткунии ӯро ба нақша
+    гирифта буд, амри маъмурро БЕ ҳеҷ иҷозат бекор карда метавонист (танҳо
+    маҳдудияти ``get_queryset`` мемонд, ки сатри ХУДИ ӯро мебинад).
+
+    ``has_permission=None`` маънои «фақат дархосткунандаи ХУДАШ» дорад — қоидаи
+    «пешфарз рад кун», то даъваткунандаи фаромӯшкор дарвозаро накушояд.
+    Худхидматӣ вайрон намешавад: касе, ки худаш дархост додааст
+    (``requested_by == actor``), ҳамеша бекор карда метавонад.
     """
     with transaction.atomic():
         locked = AccountDeletionRequest.objects.select_for_update().get(pk=row.pk)
+        if locked.requested_by_id != getattr(actor, "pk", None) and not (
+            has_permission and has_permission(DELETION_PERMISSION)
+        ):
+            raise err.PermissionDenied(details={"required_permission": DELETION_PERMISSION})
         if locked.status != AccountDeletionRequest.Status.PENDING:
             raise err.AppError(
                 "Ин дархост дигар бекор карда намешавад.",
@@ -522,14 +574,31 @@ def effect_disclosure() -> dict[str, Any]:
 
     Он аз ҳамон реестре меояд, ки амалро иҷро мекунад — яъне қарордод ва рафтор
     аз як манбаъанд ва аз ҳам ҷудо шуда наметавонанд.
+
+    ``execution_enabled`` ҳолати ВОҚЕИИ иҷрокунандаро нишон медиҳад. Агар он
+    ``False`` бошад, ҳеҷ дархост қабул намешавад (``request_deletion`` 503
+    медиҳад) ва UI бояд ҳамин ҳолатро нишон диҳад, на тугмаи фаъол.
     """
+    enabled = execution_enabled()
+    effect_text = (
+        "маълумоти шахсӣ (ном, телефон, почта, суроға, рақами ҳуҷҷат, "
+        "маълумоти бонкӣ) нест карда мешавад ва дастрасӣ баста мегардад. "
+        "Ин ҳазфи ПУРРАИ ҳама чиз НЕСТ."
+    )
+    if enabled:
+        summary = effect_text[0].upper() + effect_text[1:]
+    else:
+        # Замони ШАРТӢ: то байрақ фаъол нашавад, ҳеҷ сана ва ҳеҷ давраи
+        # интизории воқеӣ вуҷуд надорад — ва ``grace_days`` низ набояд рақами
+        # мушаххасро ваъда диҳад.
+        summary = (
+            "Несткунии ХУДКОРи ҳисоб дар ин насб фаъол НЕСТ ва дархост қабул "
+            f"карда намешавад. Ҳангоми фаъол шудани он {effect_text}"
+        )
     return {
         "effect": AccountDeletionRequest.Effect.ANONYMIZE.value,
-        "grace_days": _grace_days(),
-        "summary": (
-            "Маълумоти шахсӣ (ном, телефон, почта, суроға, рақами ҳуҷҷат, "
-            "маълумоти бонкӣ) нест карда мешавад ва дастрасӣ баста мегардад. "
-            "Ин ҳазфи ПУРРАИ ҳама чиз НЕСТ."
-        ),
+        "grace_days": _grace_days() if enabled else None,
+        "execution_enabled": enabled,
+        "summary": summary,
         "retained": RETAINED_NOTES,
     }

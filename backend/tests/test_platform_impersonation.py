@@ -331,3 +331,71 @@ def test_refresh_rotation_keeps_impersonation_claims(make_user, make_company):
     response = bearer(new_access).post(TENANT_WRITE_URL, {}, format="json")
     assert response.status_code == 403
     assert fx.error_code(response) == "impersonation_read_only"
+
+
+# =============================================================================
+# 5. `select-company` набояд роҳи гурез аз сессияи дастгирӣ бошад (Phase 18)
+# =============================================================================
+# Камбудӣ: ``select_company`` токени НАВро бо ``AccessToken.for_user(user)``
+# месохт ва танҳо ``company_id``/``session_id``/``family_id``-ро мекӯчонд.
+# Claim-ҳои ``impersonated``/``act_sub``/``support_session_id`` мепариданд —
+# яъне як дархост токени сессияи дастгириро ба токени ОДДИИ корбари ҳадаф
+# табдил медод ва пас аз он ҳам ``enforce_impersonation_guard``, ҳам
+# ``BlocksImpersonatedWrites`` хомӯш мешуданд (ҳарду аз ҳамон claim оғоз
+# мешаванд). Ҳамла танҳо аз сессияи НАВИШТАНӢ кор мекард: дар сессияи
+# read-only худи ``POST /auth/select-company/`` аллакай баста аст.
+SELECT_COMPANY_URL = "/api/v1/auth/select-company/"
+TOTP_SETUP_URL = "/api/v1/auth/2fa/setup/"
+
+
+@pytest.mark.security
+@pytest.mark.django_db
+def test_write_session_cannot_swap_its_token_via_select_company(make_user, make_company):
+    admin, _m = fx.make_platform_user(make_user)
+    company, owner, _membership = make_company(name="Theta2 LLC", slug="theta2-llc")
+    access = open_session(admin, company, owner, read_only=False).json()["access"]
+
+    # A — то ҳамла амали маҳдуд баста аст.
+    blocked = bearer(access).post(TOTP_SETUP_URL, {}, format="json")
+    assert blocked.status_code == 403
+    assert fx.error_code(blocked) == "support_session_restricted"
+
+    # B — маҳз ин ҷо токени «тоза» гирифта мешуд.
+    swap = bearer(access).post(SELECT_COMPANY_URL, {"company_id": str(company.pk)}, format="json")
+    assert swap.status_code == 403
+    assert fx.error_code(swap) == "support_session_restricted"
+    assert "access" not in swap.json()
+
+    # C — токени аввала ҳамоно маҳдуд аст (ҳеҷ токени нав пайдо нашуд).
+    still_blocked = bearer(access).post(TOTP_SETUP_URL, {}, format="json")
+    assert still_blocked.status_code == 403
+    assert fx.error_code(still_blocked) == "support_session_restricted"
+
+
+@pytest.mark.security
+@pytest.mark.django_db
+def test_read_only_session_still_fails_before_the_new_check(make_user, make_company):
+    """Регрессия: сессияи read-only ҳамон коди пештараи худро мегирад."""
+    admin, _m = fx.make_platform_user(make_user)
+    company, owner, _membership = make_company(name="Iota2 LLC", slug="iota2-llc")
+    access = open_session(admin, company, owner).json()["access"]
+
+    response = bearer(access).post(
+        SELECT_COMPANY_URL, {"company_id": str(company.pk)}, format="json"
+    )
+    assert response.status_code == 403
+    assert fx.error_code(response) == "impersonation_read_only"
+
+
+@pytest.mark.django_db
+def test_ordinary_user_select_company_is_untouched(make_user, make_company, auth_client):
+    """Ҷараёни МУҚАРРАРӢ бе impersonation набояд шиканад."""
+    company, owner, _membership = make_company(name="Kappa2 LLC", slug="kappa2-llc")
+
+    response = auth_client(owner).post(
+        SELECT_COMPANY_URL, {"company_id": str(company.pk)}, format="json"
+    )
+    assert response.status_code == 200, response.json()
+    token = AccessToken(response.json()["access"])
+    assert str(token["company_id"]) == str(company.pk)
+    assert CLAIM_IMPERSONATED not in token.payload

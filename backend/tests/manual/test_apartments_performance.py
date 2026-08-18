@@ -56,7 +56,7 @@ from tests.perf_apartments import (
     published_catalog_queryset,
 )
 
-pytestmark = [pytest.mark.django_db, pytest.mark.slow]
+pytestmark = [pytest.mark.django_db, pytest.mark.slow, pytest.mark.perf]
 
 #: Буҷети вақти як query дар dataset-и калон (сония).
 #: Ҳамон намунаи Phase 3: runner-и дуядрагии CI ҳамон корро сусттар мекунад,

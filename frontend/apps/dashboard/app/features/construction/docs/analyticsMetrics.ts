@@ -16,6 +16,22 @@
 // `kind` ба UI мегӯяд, ки пас аз рақам чӣ гузорад (`%`, «рӯз», «соат»).
 // Худи UI матни воҳидро аз i18n мегирад, бинобар ин ин файл ба забон вобаста
 // НЕСТ ва бе `LocaleProvider` санҷида мешавад.
+//
+// *** ЧАРО ДУ `kind` БАРОИ ФОИЗ: `percent` ВА `ratio` ***
+// Backend ДУ миқёси гуногун медиҳад ва ҳарду `Decimal`-и ба сатр табдилшуда
+// мебошанд, яъне аз рӯи намуд фарқ карда намешаванд:
+//
+//   * `services_analytics._amount()` -> фоизи ТАЙЁРи 0..100 бо ДУ рақам
+//     (`"38.84"`). Сарчашма — майдонҳои модел `planned_progress`,
+//     `actual_progress`, `progress_percent` (`max_digits=5, decimal_places=2`).
+//   * `services_analytics._rate()` -> ҳиссаи 0..1 бо ЧОР рақам (`"0.5000"`).
+//     Сарчашма — ҳар майдони `*_rate`/`completion_rate` (тақсими ду шумора).
+//
+// Ҳарду `kind: "percent"` буданд ва UI ба ҳарду `%` мечаспонд: дар ЯК саҳифа
+// «Нақша 38.84 %» ДУРУСТ буд, вале «Ҳиссаи иҷро 1.0000 %» дар асл 100% буд —
+// хатои 100-каратаи бесадо. Ҳалли «ҳама ҷо ×100» нимаи дурустро вайрон мекард,
+// бинобар ин МАНБАЪ ошкор карда шуд: ҳар майдони `_rate` акнун `ratio` аст ва
+// ТАНҲО ӯ ба фоиз кӯчонида мешавад.
 
 import type {
   ConstructionDailyReportAnalytics,
@@ -28,8 +44,14 @@ import type {
   ConstructionTaskAnalytics,
 } from "@buildhub/types";
 
-/** Навъи қимат — танҳо барои воҳиди намоиш, ҳеҷ мантиқи домен надорад. */
-export type MetricKind = "count" | "percent" | "days" | "hours" | "decimal";
+/**
+ * Навъи қимат — миқёс + воҳиди намоиш.
+ *
+ * `percent` — рақам АЛЛАКАЙ 0..100 (`_amount`); `ratio` — ҳиссаи 0..1
+ * (`_rate`), ки барои намоиш ба фоиз кӯчонида мешавад. Ҳарду бо `%` намоиш
+ * меёбанд, вале ТАНҲО `ratio` табдил мехоҳад.
+ */
+export type MetricKind = "count" | "percent" | "ratio" | "days" | "hours" | "decimal";
 
 export interface MetricRow {
   /** Калиди устувор барои `key`-и React ва сутуни аввали CSV. */
@@ -68,6 +90,45 @@ function decimal(
   return { key, labelKey, value: value === null || value === "" ? null : value, kind };
 }
 
+// =============================================================================
+// Миқёс: ҳисса (0..1) -> фоиз (0..100)
+// =============================================================================
+/**
+ * `"0.1479"` -> `"14.79"`, `"1.0000"` -> `"100.00"`.
+ *
+ * *** ЧАРО НУҚТА КӮЧОНИДА МЕШАВАД, НА ЗАРБ ***
+ * `Number("0.1479") * 100` дар JS `14.789999999999999` медиҳад ва ҳамон дарси
+ * сарлавҳаи ин файл такрор мешуд: рақами экран аз рақами сервер фарқ мекард.
+ * Кӯчонидани нуқта ба ду хона АЙНАН зарб ба 100 аст ва ҳеҷ бити `float`-ро
+ * даст намезанад — сатр ба сатр.
+ *
+ * Сатри ғайрирақамӣ бетағйир бармегардад: беҳтар аст, ки қимати ғайричашмдошти
+ * сервер ХОМ дида шавад, назар ба он ки хомӯшона ба `NaN` табдил ёбад.
+ */
+export function ratioToPercent(value: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(value.trim());
+  if (match === null) return value;
+  const sign = match[1] ?? "";
+  const whole = match[2] ?? "0";
+  // Ду хонаи касрӣ КАМ бошад — бо сифр пур мешавад: `"0.5"` -> `"50"`.
+  const fraction = (match[3] ?? "").padEnd(2, "0");
+  const shifted = `${whole}${fraction.slice(0, 2)}`.replace(/^0+(?=\d)/, "");
+  const rest = fraction.slice(2);
+  return `${sign}${shifted}${rest === "" ? "" : `.${rest}`}`;
+}
+
+/**
+ * Қимати ба намоиш ТАЙЁР: ҳамон сатри сервер, ба ғайр аз `ratio`.
+ *
+ * Ҳам экран (`MetricList`) ва ҳам CSV маҳз ҳаминро мегиранд — вагарна файли
+ * содирот ва экран ду рақами гуногун нишон медоданд, дар ҳоле ки худи саҳифа
+ * «файл маҳз ҳамон рақамҳоро дар бар мегирад» мегӯяд.
+ */
+export function metricDisplayValue(row: MetricRow): string | null {
+  if (row.value === null) return null;
+  return row.kind === "ratio" ? ratioToPercent(row.value) : row.value;
+}
+
 const L = "construction.analytics.metric";
 
 // =============================================================================
@@ -104,7 +165,7 @@ export function summaryGroups(data: ConstructionSummary): MetricGroup[] {
           `${L}.completionRate`,
           `${L}.completionRate`,
           data.schedule.completion_rate,
-          "percent"
+          "ratio"
         ),
       ],
     },
@@ -121,7 +182,7 @@ export function summaryGroups(data: ConstructionSummary): MetricGroup[] {
           `${L}.taskCompletionRate`,
           `${L}.completionRate`,
           data.tasks.completion_rate,
-          "percent"
+          "ratio"
         ),
       ],
     },
@@ -142,7 +203,7 @@ export function summaryGroups(data: ConstructionSummary): MetricGroup[] {
         count(`${L}.inspectionsTotal`, "construction.common.total", data.inspections.total),
         count(`${L}.passed`, `${L}.passed`, data.inspections.passed),
         count(`${L}.failed`, `${L}.failed`, data.inspections.failed),
-        decimal(`${L}.passRate`, `${L}.passRate`, data.inspections.pass_rate, "percent"),
+        decimal(`${L}.passRate`, `${L}.passRate`, data.inspections.pass_rate, "ratio"),
       ],
     },
     {
@@ -196,7 +257,7 @@ export function progressRows(data: ConstructionProgressAnalytics): MetricRow[] {
 }
 
 // =============================================================================
-// SCHEDULE — ду гурӯҳи ҷудогона (сатрҳо ва marraҳо)
+// SCHEDULE — ду гурӯҳи ҷудогона (сатрҳо ва марраҳо)
 // =============================================================================
 export function scheduleGroups(data: ConstructionScheduleAnalytics): MetricGroup[] {
   const entries = data.entries;
@@ -214,7 +275,7 @@ export function scheduleGroups(data: ConstructionScheduleAnalytics): MetricGroup
         count(`${L}.finishedLate`, `${L}.finishedLate`, entries.finished_late),
         count(`${L}.overdue`, "construction.common.overdue", entries.overdue),
         count(`${L}.atRisk`, `${L}.atRisk`, entries.at_risk),
-        decimal(`${L}.onTimeRate`, `${L}.onTimeRate`, entries.on_time_rate, "percent"),
+        decimal(`${L}.onTimeRate`, `${L}.onTimeRate`, entries.on_time_rate, "ratio"),
         decimal(
           `${L}.averageFinishDelayDays`,
           `${L}.averageFinishDelayDays`,
@@ -250,9 +311,9 @@ export function scheduleGroups(data: ConstructionScheduleAnalytics): MetricGroup
           `${L}.completionRate`,
           `${L}.completionRate`,
           milestones.completion_rate,
-          "percent"
+          "ratio"
         ),
-        decimal(`${L}.onTimeRate`, `${L}.onTimeRate`, milestones.on_time_rate, "percent"),
+        decimal(`${L}.onTimeRate`, `${L}.onTimeRate`, milestones.on_time_rate, "ratio"),
         decimal(
           `${L}.averageDelayDays`,
           `${L}.averageDelayDays`,
@@ -274,7 +335,8 @@ export function taskRows(data: ConstructionTaskAnalytics): MetricRow[] {
     count(`${L}.overdue`, "construction.common.overdue", data.overdue),
     count(`${L}.blocked`, `${L}.blocked`, data.blocked),
     count(`${L}.unassigned`, `${L}.unassigned`, data.unassigned),
-    decimal(`${L}.completionRate`, `${L}.completionRate`, data.completion_rate, "percent"),
+    decimal(`${L}.completionRate`, `${L}.completionRate`, data.completion_rate, "ratio"),
+    // `Avg("progress_percent")` -> `_amount()`: АЛЛАКАЙ 0..100, на ҳисса.
     decimal(
       `${L}.averageOpenProgress`,
       `${L}.averageOpenProgress`,
@@ -321,8 +383,8 @@ export function dailyReportRows(data: ConstructionDailyReportAnalytics): MetricR
     count(`${L}.total`, "construction.common.total", data.total),
     count(`${L}.submitted`, `${L}.submitted`, data.submitted),
     count(`${L}.approved`, `${L}.approved`, data.approved),
-    decimal(`${L}.submissionRate`, `${L}.submissionRate`, data.submission_rate, "percent"),
-    decimal(`${L}.approvalRate`, `${L}.approvalRate`, data.approval_rate, "percent"),
+    decimal(`${L}.submissionRate`, `${L}.submissionRate`, data.submission_rate, "ratio"),
+    decimal(`${L}.approvalRate`, `${L}.approvalRate`, data.approval_rate, "ratio"),
     decimal(
       `${L}.averageApprovalHours`,
       `${L}.averageApprovalHours`,
@@ -359,11 +421,11 @@ export function inspectionRows(data: ConstructionInspectionAnalytics): MetricRow
     count(`${L}.total`, "construction.common.total", data.total),
     // Махраҷи `pass_rate` — маҳз ҳамин, на `total`.
     count(`${L}.decided`, `${L}.decided`, data.decided),
-    decimal(`${L}.passRate`, `${L}.passRate`, data.pass_rate, "percent"),
-    decimal(`${L}.failRate`, `${L}.failRate`, data.fail_rate, "percent"),
-    decimal(`${L}.conditionalRate`, `${L}.conditionalRate`, data.conditional_rate, "percent"),
+    decimal(`${L}.passRate`, `${L}.passRate`, data.pass_rate, "ratio"),
+    decimal(`${L}.failRate`, `${L}.failRate`, data.fail_rate, "ratio"),
+    decimal(`${L}.conditionalRate`, `${L}.conditionalRate`, data.conditional_rate, "ratio"),
     count(`${L}.repeatCount`, `${L}.repeatCount`, data.repeat_count),
-    decimal(`${L}.repeatRate`, `${L}.repeatRate`, data.repeat_rate, "percent"),
+    decimal(`${L}.repeatRate`, `${L}.repeatRate`, data.repeat_rate, "ratio"),
     decimal(`${L}.averageReopened`, `${L}.averageReopened`, data.average_reopened, "decimal"),
     count(`${L}.overdueConditions`, `${L}.overdueConditions`, data.overdue_conditions),
     decimal(
@@ -374,7 +436,7 @@ export function inspectionRows(data: ConstructionInspectionAnalytics): MetricRow
     ),
     count(`${L}.itemsChecked`, `${L}.itemsChecked`, data.items_checked),
     count(`${L}.itemsFailed`, `${L}.itemsFailed`, data.items_failed),
-    decimal(`${L}.itemFailRate`, `${L}.itemFailRate`, data.item_fail_rate, "percent"),
+    decimal(`${L}.itemFailRate`, `${L}.itemFailRate`, data.item_fail_rate, "ratio"),
     count(`${L}.criticalFailures`, `${L}.criticalFailures`, data.critical_failures),
     count(
       `${L}.inspectionsWithCriticalFailure`,
@@ -415,7 +477,7 @@ export function defectRows(data: ConstructionDefectAnalytics): MetricRow[] {
     count(`${L}.criticalOpen`, `${L}.criticalOpen`, data.critical_open),
     count(`${L}.unassigned`, `${L}.unassigned`, data.unassigned),
     count(`${L}.reopenedCount`, `${L}.reopenedCount`, data.reopened_count),
-    decimal(`${L}.reopenRate`, `${L}.reopenRate`, data.reopen_rate, "percent"),
+    decimal(`${L}.reopenRate`, `${L}.reopenRate`, data.reopen_rate, "ratio"),
     decimal(
       `${L}.averageResolutionHours`,
       `${L}.averageResolutionHours`,
@@ -480,7 +542,7 @@ export function documentDistributionRows(
       `${L}.acknowledgementRate`,
       `${L}.acknowledgementRate`,
       data.acknowledgement_rate,
-      "percent"
+      "ratio"
     ),
     decimal(
       `${L}.averageAcknowledgementHours`,
@@ -497,14 +559,22 @@ export function documentDistributionRows(
 /**
  * Сатрҳои метрикаро ба ҷадвали CSV табдил медиҳад.
  *
- * `translate` матни маҳаллисозишударо медиҳад; қимат ХОМ мемонад (бе `%` ва бе
- * ҷудокунандаи ҳазорҳо), то дар Excel ҳамчун РАҚАМ хонда шавад. Воҳид дар
+ * `translate` матни маҳаллисозишударо медиҳад; қимат БЕ аломат мемонад (бе `%`
+ * ва бе ҷудокунандаи ҳазорҳо), то дар Excel ҳамчун РАҚАМ хонда шавад. Воҳид дар
  * сутуни алоҳида меравад — «12.5 рӯз» дар як катак рақамро ба матн табдил
  * медод ва ҳисоби минбаъда имконнопазир мешуд.
+ *
+ * Миқёс ҳамон миқёси ЭКРАН аст (`metricDisplayValue`): саҳифа ошкоро ваъда
+ * медиҳад, ки «файл маҳз ҳамон рақамҳоро дар бар мегирад, ки ҳоло дар экранед»
+ * — `0.1479` дар файл ва `14.79 %` дар экран ҳамон ваъдаро мешикаст.
  */
 export function metricsToCsvRows(
   rows: readonly MetricRow[],
   translate: (key: string) => string
 ): (readonly unknown[])[] {
-  return rows.map((row) => [translate(row.labelKey), row.value ?? "", row.kind]);
+  return rows.map((row) => [
+    translate(row.labelKey),
+    metricDisplayValue(row) ?? "",
+    row.kind,
+  ]);
 }

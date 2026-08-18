@@ -148,7 +148,10 @@ def cleanup_expired_exports(
                 locked.status = CRMExportJob.Status.EXPIRED
                 locked.save(update_fields=["status", "updated_at"])
                 if file_object is not None and file_object.deleted_at is None:
-                    file_services.delete_file(file_object)
+                    # ``force=True``: ҳамон қарордоди ``expired`` —
+                    # ``CRMExportJob.result_file`` (``PROTECT``) қасдан
+                    # ба файли рафта ишора карда мемонад.
+                    file_services.delete_file(file_object, force=True)
                 audit.record(
                     f"{ENTITY}.expired",
                     company=locked.company,

@@ -1342,7 +1342,10 @@ test("J. обунаҳои платформа: сутунҳо ва мондани
   ]) {
     await expect(page.getByRole("columnheader", { name: column, exact: true })).toBeVisible();
   }
-  await expect(page.locator("p.notice")).toContainText("ТАНҲО ХОНИШ");
+  // Phase 17 ин саҳифаро аз ТАНҲО ХОНИШ ба амалкунанда табдил дод. Тасдиқ
+  // БАРЪАКС шуд — огоҳӣ бояд ошкоро гӯяд, ки амалҳо ВОҚЕИАНД. Ҳамон қарор дар
+  // тестҳои компоненти `super-admin` низ гирифта шудааст.
+  await expect(page.locator("p.notice")).toContainText("ВОҚЕИАНД");
   await shot(page, "J1-subscriptions");
 
   // --- ACTION: филтри «танҳо қарздор» ---
@@ -1426,12 +1429,16 @@ test("K. ҳисобномаҳои платформа: сутунҳо, филтр
   await shot(page, "K2-invoices-filtered");
   await page.getByRole("button", { name: "Тоза кардан" }).click();
 
-  // --- EXPECTED: ҳеҷ тугмаи мутатсия ---
+  // --- EXPECTED: амалҳои биллинг ВОҚЕАН ҳастанд (Phase 17) ---
+  //
+  // То Phase 17 ин ҷо баръакс тасдиқ мешуд: «ҳеҷ тугмаи мутатсия». Он замон
+  // сарҳади платформа мутатсия НАДОШТ ва худи UI инро дар эзоҳ эътироф мекард.
+  // Phase 17 сарҳадҳоро сохт, бинобар ин тасдиқ БАРЪАКС шуд — вагарна ақибгардӣ
+  // хомӯшона мегузашт.
   const buttons = await page.locator("button").allInnerTexts();
-  const allowed = ["Тоза кардан", "Қаблӣ", "Баъдӣ", "Баромад", ""];
-  const unexpected = buttons.filter((label) => !allowed.includes(label.trim()));
-  console.log("[K] тугмаҳои саҳифа:", JSON.stringify(buttons));
-  expect(unexpected, "саҳифа бояд танҳо хониш бошад").toEqual([]);
+  const labels = buttons.map((label) => label.trim()).filter(Boolean);
+  console.log("[K] тугмаҳои саҳифа:", JSON.stringify(labels));
+  expect(labels.length, "саҳифа бояд амали биллинг дошта бошад").toBeGreaterThan(3);
 
   assertClean(probe, "K");
   await page.close();
@@ -1503,10 +1510,20 @@ test("M. истифодаи платформа: наворҳо бо aria-* ва 
   await expect(first).toHaveAttribute("aria-valuemax", /\d+/);
   await expect(first).toHaveAttribute("aria-valuetext", /\d+\s+аз\s+\d+/);
 
-  // --- EXPECTED: storage ҳамеша «—», на рақами сохта ---
+  // --- EXPECTED: storage акнун ЧЕН карда мешавад (Phase 17) ---
+  //
+  // То Phase 17 ин сутун ҳамеша «—» медод ва тест маҳз ҳаминро мустаҳкам
+  // мекард — он замон рӯйхати платформа `storage_bytes` УМУМАН надошт ва
+  // рақами сохта нишон додан дурӯғ мебуд.
+  //
+  // Phase 17 майдонро ба сарҳади рӯйхат илова кард, бинобар ин тасдиқ
+  // БАРЪАКС шуд: ҳуҷайра бояд қимати ВОҚЕИИ форматшуда бошад («0 Б», «12 МБ»),
+  // на маркери «ченнашуда». Вагарна бозгашти он хомӯшона мегузашт.
   const storageCells = await page.locator('td[data-label="Захира"]').allInnerTexts();
   expect(storageCells.length).toBeGreaterThan(0);
-  for (const cell of storageCells) expect(cell.trim()).toBe("—");
+  for (const cell of storageCells) {
+    expect(cell.trim(), "storage бояд ченшуда бошад, на «—»").toMatch(/^[\d.,]+\s*\S+$/);
+  }
 
   // --- EXPECTED: «аз ҳад гузашт» ҳангоми аз ҳад гузаштан ---
   const cells = await page.locator(".usage-cell").allInnerTexts();

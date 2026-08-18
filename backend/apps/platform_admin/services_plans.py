@@ -64,6 +64,10 @@ from apps.subscriptions.models import BillingPeriod, Plan, Subscription
 
 from .services_platform import AUDIT_SOURCE_PLATFORM
 
+#: Чанд коди план дар тамғаи аудити `plans_reordered` ошкор нишон дода шавад.
+#: Каталоги воқеӣ метавонад даҳҳо план дошта бошад ва ҳадди сутун 255 аст.
+_AUDIT_LABEL_CODES = 5
+
 __all__ = [
     "PLAN_WRITABLE_FIELDS",
     "archive_plan",
@@ -477,11 +481,17 @@ def reorder_plans(items: list[dict], *, actor, request=None) -> list[Plan]:
         updated.append(plan)
 
     if updated:
+        # Тамға бояд ХОНДАНӢ монад: `audit.record` сатри аз ҳад дарозро мебурад,
+        # вале буридани кӯр коди охиринро дар мобайн нимкора мемонд. Барои
+        # ҳамин ин ҷо аз рӯи КОДҲОИ пурра бурида мешавад. Рӯйхати пурра дар
+        # `new_values` (JSON, бе ҳад) мемонад — ҳеҷ маълумот гум намешавад.
+        shown = [plan.code for plan in updated[:_AUDIT_LABEL_CODES]]
+        rest = len(updated) - len(shown)
         audit.record(
             "platform.plans_reordered",
             actor=actor,
             entity_type="plan",
-            entity_label=",".join(plan.code for plan in updated),
+            entity_label=",".join(shown) + (f" …ва боз {rest}" if rest else ""),
             new_values={plan.code: plan.sort_order for plan in updated},
             severity="warning",
             source=AUDIT_SOURCE_PLATFORM,

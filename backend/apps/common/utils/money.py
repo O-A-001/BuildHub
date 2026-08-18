@@ -18,8 +18,26 @@ _CENTS = Decimal("0.01")
 
 
 def to_money(value: Number) -> Decimal:
-    """Quantize a value to 2 decimal places using bankers-safe HALF_UP."""
-    return Decimal(str(value)).quantize(_CENTS, rounding=ROUND_HALF_UP)
+    """Quantize a value to 2 decimal places using bankers-safe HALF_UP.
+
+    *** ЧАРО ``NaN``/``Infinity`` ОШКОРО РАД МЕШАВАНД ***
+
+    ``Decimal("Infinity").quantize(...)`` худаш ``InvalidOperation`` мепартояд,
+    вале ``Decimal("NaN").quantize(...)`` ХОМӮШОНА ``NaN`` бармегардонад. Дар
+    роҳи webhook маҳз ҳамин фарқ хатарнок буд: ``{"amount": "NaN"}`` аз ҳамаи
+    санҷишҳои Python мегузашт (``NaN`` бо ҳеҷ чиз муқоиса намешавад — ҳар
+    ``>=``/``!=`` натиҷаи «нодуруст» медиҳад) ва танҳо дар қабати БАЗА
+    меафтод, яъне ҳисоби пул аллакай бо қимати маънонадошта иҷро шуда буд.
+
+    Аз ин рӯ ``NaN``/``sNaN``/``±Infinity`` ин ҷо ба ``ValueError`` табдил
+    меёбанд — ҳамон синфи хатое, ки даъваткунандагони мавҷуда аллакай
+    мегиранд (``ArithmeticError, TypeError, ValueError``). Ҳеҷ роҳи дигар
+    тағйир намеёбад: қимати воқеии молиявӣ ҳамеша маҳдуд аст.
+    """
+    result = Decimal(str(value))
+    if not result.is_finite():
+        raise ValueError(f"Non-finite money value: {value!r}")
+    return result.quantize(_CENTS, rounding=ROUND_HALF_UP)
 
 
 @dataclass(frozen=True)

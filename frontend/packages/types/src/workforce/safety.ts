@@ -129,6 +129,8 @@ export type WorkerDocumentTypeFilters = WorkforceListParams & {
 export interface WorkerDocument extends WorkforceAuditFields {
   id: UUID;
   worker: UUID;
+  /** `worker.display_name` — сутуни «корманд» номро нишон медиҳад, на UUID. */
+  worker_display: string;
   document_type: UUID;
   /** PII-и сабук — маскшуда бе `view_sensitive`. */
   document_number: MaskableString;

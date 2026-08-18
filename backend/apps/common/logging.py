@@ -13,7 +13,25 @@ import logging
 
 from .context import get_current_context
 
-_SAFE_EXTRA_KEYS = ("event", "company_id", "user_id", "task_id", "retries", "duration_ms")
+#: Рӯйхати САФЕДи майдонҳои `extra`. Ҳар калиди дигар умуман serialize
+#: НАМЕШАВАД — ин аз ниқобкунӣ қавитар аст, зеро калиди НАВи номаълум бе
+#: тағйири ҳамин сатр ҳеҷ гоҳ ба лог намебарояд.
+#:
+#: Чор калиди охир (Phase 18.5) барои сатри ДАСТРАСӢ илова шуданд, ки
+#: `RequestIDMiddleware` месозад. Ҳамаашон камкардинал ва бе PII мебошанд:
+#: `route` ҚОЛАБи URL аст (`api/v1/companies/<uuid:pk>/`), на роҳи хом бо
+#: идентификатор ва query — маҳз барои ҳамин он ҷои `path`-ро гирифт.
+_SAFE_EXTRA_KEYS = (
+    "event",
+    "company_id",
+    "user_id",
+    "task_id",
+    "retries",
+    "duration_ms",
+    "method",
+    "route",
+    "status_code",
+)
 
 
 class RequestContextFilter(logging.Filter):

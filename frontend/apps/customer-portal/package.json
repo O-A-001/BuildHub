@@ -8,6 +8,7 @@
     "start": "next start -p 3002",
     "lint": "next lint --max-warnings 0",
     "typecheck": "tsc --noEmit",
+    "test": "npm run test:components",
     "test:components": "vitest run"
   },
   "dependencies": {

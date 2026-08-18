@@ -279,7 +279,11 @@ function ComplianceSection({ query }: { query: AnalyticsQuery }) {
                   label={t("workforce.certificationStatus.expiring_soon")}
                   value={countText(data.certifications.by_status.expiring_soon ?? 0)}
                   tone={(data.certifications.by_status.expiring_soon ?? 0) > 0 ? "warning" : undefined}
-                  href={workforceRoutes.qualifications}
+                  // Ин корт ҳамон буришро мекушояд, ки худаш мешуморад:
+                  // саҳифаи `expiring` филтри серверии `expiring_within=30`-ро
+                  // дорад, вагарна корбар аз рақами «3» ба рӯйхати ПУРРА
+                  // мерафт ва бояд дастӣ филтр мекард.
+                  href={workforceRoutes.qualificationsExpiring}
                 />
                 <WorkforceStatCard
                   label={t("workforce.certificationStatus.expired")}

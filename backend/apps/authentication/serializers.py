@@ -79,6 +79,23 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     new_password = serializers.CharField(trim_whitespace=False, help_text="Пароли нав")
 
 
+class TOTPSetupSerializer(serializers.Serializer):
+    """Оғози танзими 2FA.
+
+    ``password`` ТАНҲО он вақт ҳатмист, ки корбар аллакай дастгоҳи ТАСДИҚШУДА
+    дорад — иваз кардани он ҳамон эътимодномаеро мехоҳад, ки хомӯш кардан
+    (``TOTPDisableSerializer``) мехоҳад. Барои насби АВВАЛИН майдон холӣ
+    мемонад ва ҷараёни муқаррарӣ тағйир намеёбад.
+    """
+
+    password = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text="Пароли ҷорӣ — ҳатмӣ танҳо ҳангоми иваз кардани дастгоҳи фаъол",
+    )
+
+
 class TOTPConfirmSerializer(serializers.Serializer):
     code = serializers.CharField()
 

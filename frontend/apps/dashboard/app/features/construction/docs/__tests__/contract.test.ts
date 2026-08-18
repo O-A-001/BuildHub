@@ -25,7 +25,13 @@ import {
 } from "../constants";
 import { documentQuery, transmittalQuery, analyticsQuery, timelineQuery } from "../hooks";
 import { documentApprovalRecord, documentHistoryRow } from "../adapters";
-import { summaryGroups, documentDistributionRows } from "../analyticsMetrics";
+import {
+  summaryGroups,
+  documentDistributionRows,
+  metricDisplayValue,
+  ratioToPercent,
+  type MetricRow,
+} from "../analyticsMetrics";
 import { ACTIONS_BY_STATUS, ACTION_PERMISSIONS } from "../components/DocumentWorkflow";
 
 /** Рӯйхати сатрҳои Python: `name = ["a", "b"]` -> `["a", "b"]`. */
@@ -287,11 +293,12 @@ describe("метрикаҳо: рақами `Decimal` САТР мемонад", (
         achieved: 4,
         missed: 1,
         at_risk: 2,
-        completion_rate: "40.00",
+        // `services_analytics._rate()` -> ҳиссаи 0..1 бо ЧОР рақам.
+        completion_rate: "0.4000",
       },
-      tasks: { total: 1, open: 1, overdue: 0, blocked: 0, completed: 0, completion_rate: "0.00" },
+      tasks: { total: 1, open: 1, overdue: 0, blocked: 0, completed: 0, completion_rate: "0.0000" },
       daily_reports: { total: 0, submitted: 0, approved: 0, draft: 0 },
-      inspections: { total: 0, passed: 0, failed: 0, pass_rate: "0.00" },
+      inspections: { total: 0, passed: 0, failed: 0, pass_rate: "0.0000" },
       defects: { total: 0, open: 0, overdue: 0, critical_open: 0 },
       documents: {
         total: 0,
@@ -310,6 +317,43 @@ describe("метрикаҳо: рақами `Decimal` САТР мемонад", (
     expect(planned?.value).toBe("33.33");
     expect(typeof planned?.value).toBe("string");
     expect(planned?.kind).toBe("percent");
+
+    // *** ДУ МИҚЁСИ ГУНОГУН — ДУ `kind`-и ГУНОГУН ***
+    // `_amount()` фоизи ТАЙЁРи 0..100 медиҳад (`planned`), `_rate()` бошад
+    // ҳиссаи 0..1 (`completion_rate`). Ҳарду `kind: "percent"` буданд ва
+    // саҳифа «Ҳиссаи иҷро 0.4000 %» менавишт — 100 маротиба хато.
+    const schedule = groups.find((group) => group.key === "schedule");
+    const rate = schedule?.rows.find((row) => row.key.endsWith(".completionRate"));
+    expect(rate?.value).toBe("0.4000");
+    expect(rate?.kind).toBe("ratio");
+  });
+
+  it("`ratio` ба фоиз бо кӯчонидани нуқта табдил меёбад — ҳеҷ `float`", () => {
+    // ×100 ҳамчун ҲИСОБ мамнӯъ аст: `0.1479 * 100` дар JS
+    // `14.789999999999999`-ро медиҳад. Нуқта КӮЧОНИДА мешавад — натиҷа айнан
+    // ҳамон рақами сервер аст, танҳо дар миқёси дигар.
+    expect(ratioToPercent("0.1479")).toBe("14.79");
+    expect(ratioToPercent("1.0000")).toBe("100.00");
+    expect(ratioToPercent("0.5000")).toBe("50.00");
+    expect(ratioToPercent("0.0000")).toBe("0.00");
+    expect(ratioToPercent("-0.0500")).toBe("-5.00");
+    expect(ratioToPercent("0.6667")).toBe("66.67");
+    // Рақами бе қисми касрӣ ва рақами кӯтоҳ низ дуруст мекӯчанд.
+    expect(ratioToPercent("1")).toBe("100");
+    expect(ratioToPercent("0.5")).toBe("50");
+  });
+
+  it("`metricDisplayValue` танҳо `ratio`-ро мекӯчонад", () => {
+    const shown = (kind: MetricRow["kind"], value: string | null): string | null =>
+      metricDisplayValue({ key: "k", labelKey: "l", value, kind });
+
+    // Фоизи ТАЙЁР даст нахӯрда мемонад — маҳз ҳамин рақами дурусти экран аст.
+    expect(shown("percent", "38.84")).toBe("38.84");
+    expect(shown("ratio", "0.1479")).toBe("14.79");
+    expect(shown("days", "2.50")).toBe("2.50");
+    expect(shown("count", "15")).toBe("15");
+    // «Ҳисоб маъно надорад» ҳамоно `null` мемонад.
+    expect(shown("ratio", null)).toBeNull();
   });
 
   it("`null`-и миёна ҳамчун `null` мемонад, на ҳамчун «0»", () => {
@@ -319,13 +363,16 @@ describe("метрикаҳо: рақами `Decimal` САТР мемонад", (
       acknowledged: 0,
       unacknowledged: 4,
       overdue_acknowledgement: 1,
-      acknowledgement_rate: "0.00",
+      acknowledgement_rate: "0.0000",
       average_acknowledgement_hours: null,
     });
     const average = rows.find((row) => row.key.endsWith(".averageAcknowledgementHours"));
     expect(average?.value).toBeNull();
     const rate = rows.find((row) => row.key.endsWith(".acknowledgementRate"));
-    expect(rate?.value).toBe("0.00");
+    expect(rate?.value).toBe("0.0000");
+    expect(rate?.kind).toBe("ratio");
+    // `"0.0000"` сифри ҲАҚИҚӢ аст, на «нест» — бояд `0.00 %` шавад.
+    expect(metricDisplayValue(rate!)).toBe("0.00");
   });
 });
 

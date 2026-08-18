@@ -224,6 +224,17 @@ class ManualProvider:
         ``payment_id`` ҳамон ``external_id`` аст ва ин барои роҳи дастӣ дуруст
         аст: дар ин ҷо ҳеҷ «объекти пардохти provider» вуҷуд надорад, ки аз
         ҳодиса ҷудо бошад.
+
+        *** ``amount``/``currency`` ИН ҶО ХОМ МЕМОНАНД — ВА ИН ҚАСДАН АСТ ***
+
+        Вазифаи ``verify_payment`` шакл аст, на ҳақиқат. Ҳар қиматро фиристанда
+        навиштааст ва ҳеҷ кадоми онҳо то ҳол бо ҳуҷҷат муқоиса нашудааст. Маҳз
+        аз ин рӯ ``_apply_webhook_payment`` (``services_billing``) ПЕШ аз
+        ``record_payment`` се дарвоза дорад: рақами дуруст (``invalid_amount``),
+        асъори баробар (``currency_mismatch``) ва маблағи баробари ``amount_due``
+        (``amount_mismatch``). Гузоштани ин санҷишҳо дар ин ҷо ҳар provider-и
+        навро маҷбур мекард онҳоро НУСХА кунад — ва аввалин нусхаи фаромӯшшуда
+        роҳи бепул кушода мемонд.
         """
         data = payload or {}
         external_id = str(data.get("external_id") or f"{self.code}:{uuid.uuid4()}")

@@ -81,6 +81,58 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
         "default": _PERMISSION_DENY_ALL,
     }
 
+    def get_queryset(self):  # type: ignore[override]
+        """Рӯйхат ҳисоби паёмҳоро БО ЯК query мегирад, на бо як query ба ҳар сатр.
+
+        *** ЧАРО ТАНҲО БАРОИ ``list`` ***
+
+        ``messages_count`` пештар дар serializer ``obj.messages.count()`` буд —
+        як ``SELECT COUNT(*)``-и алоҳида ба ҳар сатри саҳифа. Аннотатсия онро
+        ба як ``LEFT JOIN``-и ҷамъбастӣ табдил медиҳад.
+
+        Вале аннотатсия ба ҲАМАИ action-ҳо гузошта намешавад: роҳҳои mutation
+        ҳамин queryset-ро барои ``get_object()`` мегиранд ва баъд сатрро қулф
+        мекунанд; queryset-и ҷамъбастӣ он ҷо кори иловагӣ аст ва ба ҳеҷ ваҷҳ
+        лозим нест. Барои як объект serializer ҳамон роҳи кӯҳнаро мегирад ва
+        рақам дуруст мемонад (ниг. ``get_messages_count``).
+
+        *** ЧАРО SUBQUERY, НА ``Count("messages")`` ***
+
+        ``.annotate(Count("messages"))`` ба query-и берунӣ ``GROUP BY`` илова
+        мекунад, ва ин queryset ``select_related``-и панҷҷадвала дорад — яъне
+        ``GROUP BY`` тамоми сутунҳои ҳар панҷ ҷадвалро дар бар мегирифт ва
+        гурӯҳбандӣ ПЕШ аз ``LIMIT`` рӯи ҳамаи сатрҳои филтршуда мерафт. Барои
+        як саҳифаи 25-сатра ин метавонист аз худи N+1 гаронтар барояд.
+
+        Subquery-и коррелятсионӣ бошад дар рӯйхати ``SELECT`` мемонад: ҳеҷ
+        ``GROUP BY``-и берунӣ нест ва он танҳо барои сатрҳои ВОҚЕАН
+        баргардонидашуда ҳисоб мешавад.
+
+        ``CustomerRequestMessage.objects`` менеджери ЗИНДА аст (``AliveManager``
+        сатрҳои нарм-ҳазфшударо мебарорад) — маҳз ҳамон менеджере, ки
+        ``obj.messages`` истифода мебарад. Бинобар ин рақам бе ягон филтри
+        дастӣ дақиқ ҳамон мемонад; такрори дастии ``deleted_at__isnull=True``
+        хатари аз ҳам ҷудо шудани ду мантиқро меовард.
+        """
+        queryset = super().get_queryset()
+        if self.action != "list":
+            return queryset
+        from django.db.models import Count, IntegerField, OuterRef, Subquery
+        from django.db.models.functions import Coalesce
+
+        per_request = (
+            CustomerRequestMessage.objects.filter(request=OuterRef("pk"))
+            .order_by()
+            .values("request")
+            .annotate(total=Count("pk"))
+            .values("total")
+        )
+        # ``Coalesce``: дархости бе паём аз subquery ``NULL`` медиҳад, вале
+        # қарордоди майдон адад аст — ``0``, на ``null``.
+        return queryset.annotate(
+            messages_count=Coalesce(Subquery(per_request, output_field=IntegerField()), 0)
+        )
+
     def get_serializer_class(self):  # type: ignore[override]
         if self.action == "create":
             return CustomerRequestCreateSerializer

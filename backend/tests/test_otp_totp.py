@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pyotp
 import pytest
+from django.core.cache import cache as django_cache
 
 from apps.authentication import services
 from apps.authentication.models import TOTPDevice
@@ -12,6 +13,22 @@ pytestmark = [pytest.mark.django_db, pytest.mark.security]
 
 OTP_REQ = "/api/v1/auth/otp/request/"
 OTP_VERIFY = "/api/v1/auth/otp/verify/"
+
+#: Пароли нав дар тестҳои барқарорсозӣ.
+RESET_PASSWORD = "N3w-Str0ng-Passw0rd!"
+
+
+@pytest.fixture(autouse=True)
+def _clean_throttle_buckets():
+    """Сатилҳои throttle дар cache-и муштараки locmem байни тестҳо мемонанд.
+
+    ``totp_setup`` ҳадди 10/дақ дорад ва бе тозакунӣ тестҳои поёнӣ ба ҷои
+    натиҷаи интизорӣ 429 мегирифтанд — ҳамон дарси
+    ``tests/test_auth_password_reset.py``.
+    """
+    django_cache.clear()
+    yield
+    django_cache.clear()
 
 
 def test_otp_request_and_verify(api):
@@ -63,3 +80,189 @@ def test_totp_secret_encrypted_at_rest(make_user):
     secret, _ = services.setup_totp(user)
     device = TOTPDevice.objects.get(user=user)
     assert secret not in device.secret_encrypted  # stored encrypted, not plaintext
+    assert secret not in device.pending_secret_encrypted
+
+
+# =============================================================================
+# Phase 18 — `setup` набояд 2FA-и ТАСДИҚШУДАРО хомӯш кунад
+# =============================================================================
+# Камбудии аслӣ: ``setup_totp`` сатри дастгоҳро ҶОЙ БА ҶОЙ менавишт
+# (``confirmed=False``, ``recovery_code_hashes=[]``). Як ``POST /auth/2fa/setup/``
+# бо танҳо access-токен (ҳатто токени пеш аз фаъол шудани 2FA гирифташуда)
+# 2FA-ро комилан хомӯш мекард ва вуруди навбатӣ дигар ``mfa_required`` намедод.
+SETUP_URL = "/api/v1/auth/2fa/setup/"
+CONFIRM_URL = "/api/v1/auth/2fa/confirm/"
+LOGIN_URL = "/api/v1/auth/login/"
+
+
+def _enable_totp(user) -> str:
+    secret, _uri = services.setup_totp(user)
+    services.confirm_totp(user, pyotp.TOTP(secret).now())
+    user.refresh_from_db()
+    return secret
+
+
+@pytest.mark.django_db
+def test_setup_without_password_cannot_disarm_confirmed_device(make_user, auth_client, password):
+    """Ҳамлаи асосӣ: setup бе парол рӯи дастгоҳи ТАСДИҚШУДА."""
+    user = make_user("victim@example.com")
+    secret = _enable_totp(user)
+    device = TOTPDevice.objects.get(user=user)
+    before = {
+        "secret": device.secret_encrypted,
+        "confirmed_at": device.confirmed_at,
+        "recovery": list(device.recovery_code_hashes),
+    }
+    assert len(before["recovery"]) == 8
+
+    response = auth_client(user).post(SETUP_URL, {}, format="json")
+
+    assert response.status_code in (401, 403), response.json()
+    device.refresh_from_db()
+    assert device.confirmed is True
+    assert device.confirmed_at == before["confirmed_at"]
+    assert device.recovery_code_hashes == before["recovery"]
+    assert device.secret_encrypted == before["secret"]
+    assert device.pending_secret_encrypted == ""
+    # Сирри кӯҳна ҳанӯз кор мекунад — яъне ҳисоб қулф нашуд.
+    assert services.verify_totp(user, pyotp.TOTP(secret).now()) is True
+
+
+@pytest.mark.django_db
+def test_setup_with_password_keeps_active_device_until_confirm(make_user, auth_client, password):
+    """Бо пароли дуруст setup иҷозат аст, вале дастгоҳи ФАЪОЛ то confirm намемирад."""
+    user = make_user("rotate@example.com")
+    old_secret = _enable_totp(user)
+
+    response = auth_client(user).post(SETUP_URL, {"password": password}, format="json")
+    assert response.status_code == 200
+    new_secret = response.json()["secret"]
+    assert new_secret != old_secret
+
+    device = TOTPDevice.objects.get(user=user)
+    assert device.confirmed is True
+    assert len(device.recovery_code_hashes) == 8
+    assert device.has_pending_secret is True
+    # То тасдиқ ФАҚАТ сирри кӯҳна кор мекунад.
+    assert services.verify_totp(user, pyotp.TOTP(old_secret).now()) is True
+
+    user.refresh_from_db()
+    services.confirm_totp(user, pyotp.TOTP(new_secret).now())
+    device.refresh_from_db()
+    assert device.pending_secret_encrypted == ""
+    assert services.verify_totp(user, pyotp.TOTP(new_secret).now()) is True
+
+
+@pytest.mark.django_db
+def test_half_finished_setup_does_not_break_login(make_user, api, password):
+    """Setup бе confirm — вуруд ҳамоно ``mfa_required`` талаб мекунад."""
+    user = make_user("halfway@example.com")
+    secret = _enable_totp(user)
+
+    services.setup_totp(user, password=password)  # оғоз шуд, вале тасдиқ НАШУД
+
+    denied = api.post(LOGIN_URL, {"identifier": user.email, "password": password}, format="json")
+    assert denied.status_code == 401
+    assert denied.json()["error"]["code"] == "mfa_required"
+
+    allowed = api.post(
+        LOGIN_URL,
+        {
+            "identifier": user.email,
+            "password": password,
+            "totp_code": pyotp.TOTP(secret).now(),
+        },
+        format="json",
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["access"]
+
+
+@pytest.mark.django_db
+def test_first_time_setup_flow_is_untouched(make_user, api, auth_client, password):
+    """Ҷараёни МУҚАРРАРӢ: корбари бе 2FA → setup → confirm → вуруд бо рамз."""
+    user = make_user("newbie@example.com")
+    client = auth_client(user)
+
+    setup = client.post(SETUP_URL, {}, format="json")
+    assert setup.status_code == 200, setup.json()
+    secret = setup.json()["secret"]
+    assert setup.json()["provisioning_uri"].startswith("otpauth://")
+
+    # То тасдиқ вуруд ҳанӯз рамз талаб НАМЕКУНАД.
+    assert (
+        api.post(
+            LOGIN_URL, {"identifier": user.email, "password": password}, format="json"
+        ).status_code
+        == 200
+    )
+
+    confirmed = client.post(CONFIRM_URL, {"code": pyotp.TOTP(secret).now()}, format="json")
+    assert confirmed.status_code == 200
+    assert len(confirmed.json()["recovery_codes"]) == 8
+
+    denied = api.post(LOGIN_URL, {"identifier": user.email, "password": password}, format="json")
+    assert denied.status_code == 401
+    assert denied.json()["error"]["code"] == "mfa_required"
+
+    ok = api.post(
+        LOGIN_URL,
+        {
+            "identifier": user.email,
+            "password": password,
+            "totp_code": pyotp.TOTP(secret).now(),
+        },
+        format="json",
+    )
+    assert ok.status_code == 200
+
+
+def _complete_password_reset(api, email: str) -> None:
+    """Ҷараёни ПУРРАи барқарорсозӣ аз рӯи истиноди воқеии нома."""
+    from tests.test_auth_password_reset import CONFIRM, issued_link
+
+    cid, token = issued_link(api, email)
+    response = api.post(
+        CONFIRM,
+        {"challenge_id": cid, "token": token, "new_password": RESET_PASSWORD},
+        format="json",
+    )
+    assert response.status_code == 200, response.json()
+
+
+@pytest.mark.django_db
+def test_password_reset_clears_pending_totp_device(make_user, api):
+    """Setup-и нотамом набояд роҳи барқарорсозиро банд кунад."""
+    user = make_user("reset2fa@example.com")
+    services.setup_totp(user)  # дастгоҳи pending, ҳанӯз тасдиқнашуда
+    assert TOTPDevice.objects.filter(user=user, confirmed=False).exists()
+
+    _complete_password_reset(api, "reset2fa@example.com")
+
+    assert TOTPDevice.objects.filter(user=user).exists() is False
+
+
+@pytest.mark.django_db
+def test_password_reset_keeps_confirmed_device_but_drops_pending_secret(make_user, api, password):
+    """Дастгоҳи ТАСДИҚШУДА бо истиноди почта хомӯш НАМЕШАВАД."""
+    user = make_user("reset2fa2@example.com")
+    secret = _enable_totp(user)
+    services.setup_totp(user, password=password)
+
+    _complete_password_reset(api, "reset2fa2@example.com")
+
+    device = TOTPDevice.objects.get(user=user)
+    assert device.confirmed is True
+    assert device.pending_secret_encrypted == ""
+    user.refresh_from_db()
+    assert services.verify_totp(user, pyotp.TOTP(secret).now()) is True
+
+
+@pytest.mark.django_db
+def test_totp_setup_declares_a_configured_throttle_scope():
+    from apps.common.throttling import AUTH_SCOPES, missing_throttle_scopes, routed_throttle_scopes
+
+    from apps.authentication.views import TOTPSetupView  # isort: skip
+
+    assert TOTPSetupView.throttle_scope in routed_throttle_scopes()
+    assert missing_throttle_scopes(AUTH_SCOPES) == ()

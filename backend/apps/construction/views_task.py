@@ -15,10 +15,17 @@
    ҳам навишт бошад (``checklist``, ``comments``, ``attachments``); харитаи
    якхела барои ҳарду маънои онро дошт, ки хониш ҳамон иҷозати навиштро талаб
    мекунад ё баръакс.
+5. **Ҳар навишт бо ``@_idempotent_write`` пӯшида мешавад.** Аудити Phase 18
+   нишон дод, ки декоратор танҳо дар 4 action аз 10 буд ва маҳз онҳое, ки
+   навбати офлайни телефон истифода мебарад (``comments``, ``partial_update``),
+   бе он монда буданд. Ягона истиснои ошкор ``followers``/``unfollow`` аст:
+   онҳо дар қабати ``services_task`` дедупликатсия доранд (сатри дуюм умуман
+   сохта намешавад), пас сабти идемпотентӣ он ҷо кори бекора мебуд.
 """
 
 from __future__ import annotations
 
+import functools
 from typing import TYPE_CHECKING
 
 from django.db.models import Prefetch
@@ -96,6 +103,34 @@ _READ_WRITE_ACTIONS: dict[str, tuple[str, str]] = {
     "attachments": (services_task.VIEW_PERMISSION, services_task.MANAGE_PERMISSION),
     "followers": (services_task.VIEW_PERMISSION, services_task.MANAGE_PERMISSION),
 }
+
+#: Методҳое, ки ҳеҷ чиз тағйир намедиҳанд — барои онҳо идемпотентӣ маъно надорад.
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _idempotent_write(func):
+    """``@idempotent(_MUTATE_SCOPE, required=False)``, вале ТАНҲО барои навишт.
+
+    *** ЧАРО ГЕЙТИ МЕТОД, ВА НА ХУДИ ``@idempotent`` ***
+
+    Се action-и ин ViewSet як роҳ бо ДУ метод доранд (``checklist``,
+    ``comments``, ``attachments`` — ниг. қоидаи 4-и docstring-и модул). Худи
+    ``idempotent`` метод намебинад: агар ``GET`` бо сарлавҳаи ``Idempotency-Key``
+    ояд (навбати офлайн ҳамон калидро дар ҳар дархости худ мегузорад), он
+    ``IdempotencyRecord`` месозад ва — бадтараш — ҷавоби РӮЙХАТро 24 соат кэш
+    мекунад: хониши дуюм рӯйхати кӯҳнаро мегирад ва шарҳи навро НАМЕБИНАД.
+
+    ``required=False`` инро НАМЕБАНДАД: он танҳо дархости БЕ калидро мегузаронад.
+    """
+    wrapped = idempotent(_MUTATE_SCOPE, required=False)(func)
+
+    @functools.wraps(func)
+    def dispatch(self, request, *args, **kwargs):
+        if request.method in _SAFE_METHODS:
+            return func(self, request, *args, **kwargs)
+        return wrapped(self, request, *args, **kwargs)
+
+    return dispatch
 
 
 class _TaskActorMixin(_ViewBase):
@@ -227,8 +262,14 @@ class ConstructionTaskViewSet(
         request=ConstructionTaskCreateSerializer,
         responses=ConstructionTaskSerializer,
     )
+    @_idempotent_write
     def create(self, request, *args, **kwargs):
-        """Вазифаи нав — ҳамеша дар ҳолати ``draft``."""
+        """Вазифаи нав — ҳамеша дар ҳолати ``draft``.
+
+        ``create`` дар ин ViewSet ошкоро навишта шудааст (``CreateModelMixin``
+        нест), бинобар ин декоратор ҳамин ҷо мешинад — ҳамон тавре ки
+        ``views_defect.create`` кор мекунад.
+        """
         payload = ConstructionTaskCreateSerializer(
             data=request.data, context=self.get_serializer_context()
         )
@@ -257,8 +298,15 @@ class ConstructionTaskViewSet(
         request=ConstructionTaskUpdateSerializer,
         responses=ConstructionTaskSerializer,
     )
+    @_idempotent_write
     def partial_update(self, request, *args, **kwargs):
-        """``PATCH``-и майдонҳои маълумотӣ — ``status`` дар payload НЕСТ."""
+        """``PATCH``-и майдонҳои маълумотӣ — ``status`` дар payload НЕСТ.
+
+        Бе декоратор такрори ДАҚИҚАН ҳамон ``PATCH`` (навбати офлайн пас аз
+        ҷавоби гумшуда) 409 ``stale_version`` мегирифт: навишти якум
+        ``row_version``-ро сарф карда буд ва корбар хатои БАРДУРӮҒи «касе
+        онро иваз кард» медид.
+        """
         task = self.get_object()
         expected = self._expected_version()
         payload = ConstructionTaskUpdateSerializer(
@@ -293,7 +341,7 @@ class ConstructionTaskViewSet(
         tags=TAGS, request=TaskTransitionSerializer, responses=ConstructionTaskSerializer
     )
     @action(detail=True, methods=["post"])
-    @idempotent(_MUTATE_SCOPE, required=False)
+    @_idempotent_write
     def transition(self, request, pk=None):
         """Гузариши ҳолат — матритса, сабаб ва иҷозат дар қабати service."""
         task = self.get_object()
@@ -315,7 +363,7 @@ class ConstructionTaskViewSet(
 
     @extend_schema(tags=TAGS, request=TaskAssignSerializer, responses=ConstructionTaskSerializer)
     @action(detail=True, methods=["post"])
-    @idempotent(_MUTATE_SCOPE, required=False)
+    @_idempotent_write
     def assign(self, request, pk=None):
         """Таъини масъул ва бригада — ҳарду рӯйхат ошкоро ИВАЗ мешаванд."""
         task = self.get_object()
@@ -338,6 +386,7 @@ class ConstructionTaskViewSet(
     # --- рӯйхати санҷиш ------------------------------------------------------
     @extend_schema(tags=TAGS, responses=TaskChecklistItemSerializer(many=True))
     @action(detail=True, methods=["get", "post"])
+    @_idempotent_write
     def checklist(self, request, pk=None):
         """``GET`` — рӯйхат; ``POST`` — банди нав (version-и ВАЗИФА ҳатмист)."""
         task = self.get_object()
@@ -370,7 +419,7 @@ class ConstructionTaskViewSet(
         methods=["post"],
         url_path=r"checklist/(?P<item_id>[^/.]+)/complete",
     )
-    @idempotent(_MUTATE_SCOPE, required=False)
+    @_idempotent_write
     def complete_checklist_item(self, request, pk=None, item_id=None):
         """Пур кардани банди рӯйхат — далели иҷро ихтиёрӣ, вале ҳатман private."""
         task = self.get_object()
@@ -394,8 +443,18 @@ class ConstructionTaskViewSet(
     # --- шарҳҳо --------------------------------------------------------------
     @extend_schema(tags=TAGS, responses=TaskCommentSerializer(many=True))
     @action(detail=True, methods=["get", "post"])
+    @_idempotent_write
     def comments(self, request, pk=None):
-        """``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад)."""
+        """``GET`` — шарҳҳо; ``POST`` — шарҳи нав (матн тоза мешавад).
+
+        *** ЧАРО МАҲЗ ИН ҶО ДЕКОРАТОР МУҲИМТАРИН АСТ ***
+
+        Шарҳ ``expected_version`` НАДОРАД (ду шарҳи ҳамзамон ихтилоф надоранд),
+        яъне қулфи optimistic ин ҷо умуман кор намекунад. Бе ``@idempotent``
+        ин ягона mutation-и оила буд, ки НА қулф ва НА идемпотентӣ дошт: ҳар
+        такрори навбати офлайн сатри НАВ месохт ва прораб як эзоҳро панҷ бор
+        дар лента медид.
+        """
         task = self.get_object()
         if request.method == "GET":
             rows = task.comments.select_related("author").all()
@@ -416,6 +475,7 @@ class ConstructionTaskViewSet(
     # --- замимаҳо ------------------------------------------------------------
     @extend_schema(tags=TAGS, responses=TaskAttachmentUploadSerializer)
     @action(detail=True, methods=["get", "post"])
+    @_idempotent_write
     def attachments(self, request, pk=None):
         """``GET`` — рӯйхат; ``POST`` — оғози боркунӣ (presigned PUT)."""
         task = self.get_object()
@@ -463,7 +523,7 @@ class ConstructionTaskViewSet(
         methods=["post"],
         url_path=r"attachments/(?P<attachment_id>[^/.]+)/complete",
     )
-    @idempotent(_MUTATE_SCOPE, required=False)
+    @_idempotent_write
     def complete_attachment(self, request, pk=None, attachment_id=None):
         """Анҷоми боркунӣ — файл ``ready`` мешавад (идемпотент)."""
         task = self.get_object()
@@ -529,6 +589,7 @@ class ConstructionTaskViewSet(
     # --- бойгонӣ, таърих -----------------------------------------------------
     @extend_schema(tags=TAGS, request=TaskArchiveSerializer, responses=ConstructionTaskSerializer)
     @action(detail=True, methods=["post"])
+    @_idempotent_write
     def archive(self, request, pk=None):
         """Вазифаро ба бойгонӣ мебарад — ҳазфи ҷисмонӣ вуҷуд надорад."""
         task = self.get_object()
@@ -546,6 +607,7 @@ class ConstructionTaskViewSet(
 
     @extend_schema(tags=TAGS, request=TaskArchiveSerializer, responses=ConstructionTaskSerializer)
     @action(detail=True, methods=["post"])
+    @_idempotent_write
     def restore(self, request, pk=None):
         """Вазифаи бойгонишударо бармегардонад."""
         task = self.get_object()

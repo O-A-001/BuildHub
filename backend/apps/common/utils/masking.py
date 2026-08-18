@@ -1,8 +1,16 @@
 """PII / secret masking for audit payloads and logs.
 
-Never persist raw passwords, OTP codes, tokens, TOTP secrets or recovery codes.
-``mask_sensitive`` redacts known-sensitive keys (recursively) before a payload
-is written to the audit log.
+Never persist raw passwords, OTP codes, tokens, TOTP secrets, API keys, webhook
+signatures or recovery codes. ``mask_sensitive`` redacts known-sensitive keys
+(recursively) before a payload is written to the audit log.
+
+*** ИН РӮЙХАТ МАРКАЗӢ АСТ ***
+
+``safe_json`` дар ҳар ``audit.record`` иҷро мешавад (``apps/audit/services.py``),
+бинобар ин ҳар калиди сирре, ки ин ҷо НЕСТ, дар журнали append-only ба таври
+ХОМ менишинад ва дигар аз он бароварда намешавад. Аз ҳамин сабаб рӯйхат
+маҷмӯи маҳаллии ``apps/subscriptions/services_billing._SECRET_KEYS``-ро ПУРРА
+дар бар мегирад — то ҳеҷ модул маҷбур нашавад маҷмӯи ХУДРО эълон кунад.
 """
 
 from __future__ import annotations
@@ -31,6 +39,20 @@ SENSITIVE_KEYS = frozenset(
         "recovery_code",
         "recovery_codes",
         "secret_encrypted",
+        "pending_secret_encrypted",
+        # --- калидҳо, имзоҳо ва сарлавҳаҳои иҷозат (webhook / API-и берунӣ) ---
+        # Ҳамон маҷмӯае, ки ``services_billing._SECRET_KEYS`` маҷбур шуда буд
+        # ҷудогона эълон кунад: ``signature`` имзои HMAC-и webhook аст ва бо он
+        # ҳар payload-и қалбакӣ сохта мешавад; ``api_key``/``authorization``
+        # худи маълумоти вуруданд.
+        "signature",
+        "api_key",
+        "apikey",
+        "authorization",
+        "client_secret",
+        "secret_key",
+        "private_key",
+        "webhook_secret",
     }
 )
 

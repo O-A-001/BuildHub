@@ -34,7 +34,7 @@ from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
 from apps.common.api.errors import ErrorCode
 from apps.common.throttling import ThrottleScope
-from apps.documents import services_export, services_inbox
+from apps.documents import services_export, services_inbox, services_index
 from apps.documents.models_index import DocumentIndexEntry
 from apps.documents.registry import DOCUMENT_KINDS
 from apps.memberships.models import Membership
@@ -223,14 +223,34 @@ def test_export_filters_by_kind_module_and_owner(make_company, make_user, auth_c
     assert len(data_rows(by_kind)) == 2
     assert [row["title"] for row in data_rows(by_module)] == ["Модули дигар"]
     assert [row["url"] for row in data_rows(by_owner)] == [
-        f"/inventory/units/{owner_id}?doc={wanted.object_id}"
+        f"/units/{owner_id}/documents?doc={wanted.object_id}"
     ]
 
 
 def test_export_filters_by_text_query(exporter):
+    """Ҷустуҷӯи матнӣ дар ҲАРДУ backend — PostgreSQL ва SQLite.
+
+    *** ЧАРО ВЕКТОР ОШКОРО ПУР КАРДА МЕШАВАД ***
+
+    Ёрирасони `entry()` сатри индексро МУСТАҚИМ месозад ва `reindex_document`-ро
+    даъват намекунад — яъне `search_vector` `NULL` мемонад.
+
+    Дар SQLite ин ноаён буд: он `tsvector` надорад ва ҷустуҷӯ ба `icontains`
+    бармегардад, пас тест сабз мешуд. Дар PostgreSQL бошад шарти
+    `search_vector=search_query` бо вектори холӣ ҳеҷ чиз намеёбад — ва тест
+    маҳз дар валидатсияи ниҳоӣ афтод.
+
+    Яъне то ин ҷо ин тест дар PostgreSQL ҳеҷ чизро исбот намекард. Ҳамон
+    намунаи `test_documents_registry.test_search_finds_rows_on_the_current_backend`
+    татбиқ мешавад — вектор пеш аз ҷустуҷӯ ҳисоб карда мешавад.
+    """
     company = exporter["company"]
     entry(company, "unit_document", title="Шартномаи хариду фурӯш", number="DOC-42")
     entry(company, "unit_document", title="Санади қабул", number="ACT-7")
+    if services_index.supports_full_text_search():
+        services_index._apply_search_vector(
+            list(DocumentIndexEntry.objects.filter(company=company).values_list("pk", flat=True))
+        )
 
     response = exporter["client"].get(EXPORT_URL, {"q": "DOC-42"})
 

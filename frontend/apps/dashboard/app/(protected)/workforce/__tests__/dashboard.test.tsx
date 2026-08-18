@@ -131,7 +131,17 @@ describe("рақамҳои dashboard", () => {
     const expired = await screen.findAllByRole("link", {
       name: new RegExp(t("workforce.certificationStatus.expired")),
     });
-    expect(expired[0]).toHaveAttribute("href", "/workforce/qualifications");
+    // Роҳ АЙНАН навишта шудааст, на аз `workforceRoutes` хонда мешавад: агар
+    // тест ҳамон доимиро мехонд, вай тавтология мешуд ва тағйири нодурусти
+    // доимӣ сабз мемонд. Худи МАВҶУДИЯТИ саҳифа дар
+    // `features/__tests__/route-constants.test.ts` санҷида мешавад.
+    expect(expired[0]).toHaveAttribute("href", "/workforce/certifications");
+
+    // Корти «ба қарибӣ мегузарад» буриши ХУДРО мекушояд, на рӯйхати пурра.
+    const expiring = await screen.findAllByRole("link", {
+      name: new RegExp(t("workforce.certificationStatus.expiring_soon")),
+    });
+    expect(expiring[0]).toHaveAttribute("href", "/workforce/certifications/expiring");
   });
 
   it("рухсатиҳои дар интизори тасдиқ ба /workforce/leave пайванд доранд", async () => {

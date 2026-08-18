@@ -31,15 +31,38 @@ COPY --from=builder /opt/venv /opt/venv
 COPY . /app
 
 # Non-root user owning the app.
+#
+# `staticfiles/` ҳатман ИН ҶО сохта мешавад, на аз ҷониби `collectstatic`.
+# Сабаб: дар compose ба ҳамин роҳ volume-и номӣ васл мешавад, ва Docker
+# volume-и НАВро аз каталоги образ бо ҳамон соҳиб пур мекунад. Агар каталог
+# дар образ НАБОШАД, Docker онро аз номи root месозад — ва `collectstatic`
+# аз номи `appuser` бо «Permission denied» меафтод.
 RUN useradd -m -u 10001 appuser \
     && chmod +x /app/docker-entrypoint.sh \
+    && mkdir -p /app/staticfiles \
     && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000
 
 ENTRYPOINT ["bash", "/app/docker-entrypoint.sh"]
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "config.asgi:application"]
+# Сервери пешфарз — gunicorn бо коргари uvicorn (ASGI: HTTP + WebSocket).
+#
+# `WEB_CONCURRENCY` тағйирёбандаи ХУДИ gunicorn аст: агар он дар муҳит бошад,
+# gunicorn шумораи worker-ро аз он мегирад ва ҳеҷ парчами `-w` лозим нест.
+# Барои ҳамин ин ҷо `-w` НАДОРАД — рақам аз конфигуратсия меояд, на аз образ
+# (docker-compose онро мегузорад; пешфарзи gunicorn 1 аст).
+#
+# `--preload` ҚАСДАН НЕСТ: он app-ро ПЕШ аз fork бор мекунад ва он гоҳ пули
+# пайвастҳои Redis-и channel layer байни process-ҳо тақсим мешуд — маҳз он
+# чи WebSocket-ро ба тарзи ғайримунтазам мешиканад.
+CMD ["gunicorn", "config.asgi:application", \
+     "--worker-class", "uvicorn_worker.UvicornWorker", \
+     "--bind", "0.0.0.0:8000", \
+     "--max-requests", "2000", \
+     "--max-requests-jitter", "200", \
+     "--timeout", "60", \
+     "--graceful-timeout", "30"]
 
 # ---- test: runtime + dev/test tooling (used by docker-compose.test.yml) ----
 FROM runtime AS test
