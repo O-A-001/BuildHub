@@ -38,6 +38,9 @@ _AUDIT_FIELDS = ["archived_at", "created_at", "updated_at", "row_version"]
 class WorkerAssignmentSerializer(serializers.ModelSerializer):
     worker_display = serializers.CharField(source="worker.display_name", read_only=True)
     worker_number = serializers.CharField(source="worker.worker_number", read_only=True)
+    # `project` ҳатмист (бе null) — ҷадвали таъинот номи лоиҳаро нишон медиҳад,
+    # на UUID. `select_related("project")`-и viewset N+1-ро мебандад.
+    project_name = serializers.CharField(source="project.name", read_only=True)
     trade_code = serializers.SerializerMethodField()
 
     class Meta:
@@ -48,6 +51,7 @@ class WorkerAssignmentSerializer(serializers.ModelSerializer):
             "worker_display",
             "worker_number",
             "project",
+            "project_name",
             "building",
             "wbs_node",
             "task",

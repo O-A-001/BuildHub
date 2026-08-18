@@ -127,6 +127,8 @@ export interface WorkerSkill extends WorkforceAuditFields {
   id: UUID;
   worker: UUID;
   skill: UUID;
+  /** `skill.name` — ҷадвал номи малакаро нишон медиҳад, на UUID. */
+  skill_name: string;
   level: SkillLevel;
   verified: boolean;
   verified_by: UUID | null;
@@ -159,6 +161,8 @@ export interface WorkerSkillCreateBody extends WorkerSkillWriteBody {
 export interface WorkerCertification extends WorkforceAuditFields {
   id: UUID;
   worker: UUID;
+  /** `worker.display_name` — сутуни «корманд» номро нишон медиҳад, на UUID. */
+  worker_display: string;
   certification_type: UUID;
   /** PII-и сабук — маскшуда бе `view_sensitive`. */
   certificate_number: MaskableString;

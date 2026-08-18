@@ -793,3 +793,32 @@ def test_destroy_soft_deletes_and_unsyncs(make_company, make_user, auth_client):
     assert not WorkerAssignment.objects.filter(pk=assignment.pk).exists()
     assert WorkerAssignment.all_objects.filter(pk=assignment.pk).exists()
     assert not ConstructionTaskAssignee.objects.filter(task=task, user=user).exists()
+
+
+# =============================================================================
+# Номи лоиҳа дар ҷадвали таъинот (регрессия: UI UUID-и ХОМ чоп мекард)
+# =============================================================================
+def test_assignment_list_returns_project_name(make_company, auth_client):
+    company, owner, membership = make_company()
+    project = _project(company)
+    # `_project` номро аз тег месозад — номи хондашаванда мегузорем.
+    Project.objects.filter(pk=project.pk).update(name="Бинои Сомониён")
+    _assignment(company, membership, _worker(company), project)
+    rows = auth_client(owner, company).get(ASSIGNMENTS_URL).json()["results"]
+    assert rows[0]["project_name"] == "Бинои Сомониён"
+    assert rows[0]["project"] == str(project.id)
+
+
+def test_assignment_project_name_has_no_n_plus_one(make_company, django_assert_num_queries):
+    """Queryset-и ВОҚЕИИ viewset аллакай ``select_related("project")`` дорад."""
+    from apps.workforce.serializers_assignment import WorkerAssignmentSerializer
+    from apps.workforce.views_assignment import WorkerAssignmentViewSet
+
+    company, _, membership = make_company()
+    for _index in range(5):
+        _assignment(company, membership, _worker(company), _project(company))
+
+    queryset = WorkerAssignmentViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = WorkerAssignmentSerializer(queryset, many=True).data
+        assert len({row["project_name"] for row in rows}) == 5

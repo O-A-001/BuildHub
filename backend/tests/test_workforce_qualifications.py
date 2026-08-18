@@ -681,3 +681,80 @@ def test_expiring_within_rejects_non_integer(make_company, auth_client):
     company, owner, _ = make_company()
     resp = auth_client(owner, company).get(f"{CERTS_URL}?expiring_within=abc")
     assert resp.status_code == 400
+
+
+# =============================================================================
+# Номи корманд дар реестр (регрессия: UI порчаи UUID нишон медод)
+# =============================================================================
+#
+# Реестри сертификатҳо сутуни «корманд» дорад, вале serializer ТАНҲО `worker`
+# (UUID) медод — UI маҷбур буд `worker.slice(0, 8)` нишон диҳад. Ҳамон намунаи
+# аллакай мавҷуди модул (`WorkTeamMemberSerializer.worker_display`) ин ҷо низ
+# татбиқ мешавад.
+def test_certification_list_returns_worker_display_name(make_company, auth_client):
+    company, owner, _ = make_company()
+    worker = _worker(company, first_name="Фаррух", last_name="Раҳимов")
+    _cert(company, worker, _cert_type(company), expiry=None)
+    rows = auth_client(owner, company).get(CERTS_URL).json()["results"]
+    assert rows[0]["worker_display"] == "Фаррух Раҳимов"
+    assert rows[0]["worker_display"] == worker.display_name
+
+
+def test_expiring_view_also_returns_worker_display_name(make_company, auth_client):
+    """Намуди `?expiring_within=` ҳамон serializer аст — ном бояд бошад."""
+    company, owner, _ = make_company()
+    worker = _worker(company, first_name="Зарина", last_name="Салимова")
+    _cert(
+        company,
+        worker,
+        _cert_type(company),
+        expiry=timezone.localdate() + dt.timedelta(days=10),
+    )
+    rows = auth_client(owner, company).get(f"{CERTS_URL}?expiring_within=30").json()["results"]
+    assert [row["worker_display"] for row in rows] == ["Зарина Салимова"]
+
+
+def test_certification_worker_display_has_no_n_plus_one(make_company, django_assert_num_queries):
+    """Queryset-и ВОҚЕИИ viewset бо ``select_related("worker")`` аст —
+    номи корманд барои ҳар сатр дархости иловагӣ намезанад."""
+    from apps.workforce.serializers_qualification import WorkerCertificationSerializer
+    from apps.workforce.views_qualification import WorkerCertificationViewSet
+
+    company, _, _ = make_company()
+    cert_type = _cert_type(company)
+    for index in range(5):
+        _cert(company, _worker(company, first_name=f"Корманд{index}"), cert_type, expiry=None)
+
+    queryset = WorkerCertificationViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = WorkerCertificationSerializer(queryset, many=True).data
+        assert len({row["worker_display"] for row in rows}) == 5
+
+
+# =============================================================================
+# Номи малака дар ҷадвали малакаҳо (регрессия: UI UUID-и ХОМ чоп мекард)
+# =============================================================================
+def test_worker_skill_list_returns_skill_name(make_company, auth_client):
+    company, owner, _ = make_company()
+    worker = _worker(company)
+    skill = _skill(company, name="Кафшергарӣ")
+    WorkerSkill.objects.create(company=company, worker=worker, skill=skill)
+    rows = auth_client(owner, company).get(WORKER_SKILLS_URL).json()["results"]
+    assert rows[0]["skill_name"] == "Кафшергарӣ"
+
+
+def test_worker_skill_name_has_no_n_plus_one(make_company, django_assert_num_queries):
+    """Queryset-и ВОҚЕИИ viewset аллакай ``select_related("skill")`` дорад."""
+    from apps.workforce.serializers_qualification import WorkerSkillSerializer
+    from apps.workforce.views_qualification import WorkerSkillViewSet
+
+    company, _, _ = make_company()
+    worker = _worker(company)
+    for index in range(5):
+        skill = _skill(company, code=f"SK{index}", name=f"Малакаи {index}")
+        WorkerSkill.objects.create(company=company, worker=worker, skill=skill)
+
+    queryset = WorkerSkillViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = WorkerSkillSerializer(queryset, many=True).data
+        assert len({row["skill_name"] for row in rows}) == 5

@@ -127,12 +127,17 @@ class ContractorTransitionSerializer(serializers.Serializer):
 # Пайванди корманд ба пудратчӣ
 # =============================================================================
 class ContractorWorkerLinkSerializer(serializers.ModelSerializer):
+    # Ҳамон намунаи `WorkTeamMemberSerializer`: ҷадвали пайвандҳо сутуни
+    # «корманд» дорад. `select_related("worker")`-и viewset N+1-ро мебандад.
+    worker_display = serializers.CharField(source="worker.display_name", read_only=True)
+
     class Meta:
         model = ContractorWorkerLink
         fields = [
             "id",
             "contractor",
             "worker",
+            "worker_display",
             "started_at",
             "ended_at",
             "created_by",

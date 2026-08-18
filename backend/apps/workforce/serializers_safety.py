@@ -90,12 +90,16 @@ class WorkerDocumentSerializer(serializers.ModelSerializer):
 
     document_number = serializers.SerializerMethodField()
     derived_status = serializers.CharField(read_only=True)
+    # Ҳамон намунаи `worker_display`-и модул — реестр сутуни «корманд» дорад.
+    # Бе дархости иловагӣ: viewset `select_related("worker")` дорад.
+    worker_display = serializers.CharField(source="worker.display_name", read_only=True)
 
     class Meta:
         model = WorkerDocument
         fields = [
             "id",
             "worker",
+            "worker_display",
             "document_type",
             "document_number",
             "issued_date",

@@ -163,6 +163,7 @@ export function makeWorkerAssignment(
     worker_display: "Далер Раҳимов",
     worker_number: "WRK-000001",
     project: "prj-1",
+    project_name: "Бинои Сомониён",
     building: null,
     wbs_node: null,
     task: null,
