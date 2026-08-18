@@ -54,16 +54,23 @@ export const QUALITY_PERMISSIONS = {
  * ЧАРО функсия ва на сатри хом дар ҳар компонент: як хатои имло
  * (`/construction/defect/…` ба ҷои `/defects/…`) саҳифаи 404-и ХОМӮШ медиҳад,
  * ки ҳеҷ гейт онро намебинад — ҳамон камбудии `filter-options`-и Phase 4.
+ *
+ * *** ЧАРО `progressUpdates`, `progressUpdate` ВА `inspectionTemplates` ИН ҶО
+ * НЕСТАНД (Phase 18) ***
+ * Ҳар се ба саҳифае ишора мекарданд, ки вуҷуд НАДОРАД:
+ * `/construction/progress-updates{,/…}` ва `/construction/inspection-templates`.
+ * Пешрафт дар `/construction/projects/{id}/progress` зиндагӣ мекунад, ва
+ * шаблони санҷиш танҳо ҳамчун МАЪЛУМОТ (интихоб дар формаи санҷиши нав) кор
+ * мебарад — экрани ҷудо надорад. Ду доимии аввал ҳеҷ ҷо render намешуданд,
+ * сеюмаш тугмаи 404-и ЗИНДА дар `/construction/inspections` буд. Ҳоло гейти
+ * `features/__tests__/route-constants.test.ts` бозгашти онҳоро намемонад.
  */
 export const qualityRoutes = {
   projectProgress: (projectId: string): string =>
     `/construction/projects/${projectId}/progress`,
-  progressUpdates: "/construction/progress-updates",
-  progressUpdate: (id: string): string => `/construction/progress-updates/${id}`,
   inspections: "/construction/inspections",
   inspectionNew: "/construction/inspections/new",
   inspection: (id: string): string => `/construction/inspections/${id}`,
-  inspectionTemplates: "/construction/inspection-templates",
   defects: "/construction/defects",
   defectNew: "/construction/defects/new",
   defect: (id: string): string => `/construction/defects/${id}`,
