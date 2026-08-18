@@ -270,6 +270,77 @@ def test_reorder_changes_catalog_order(make_user):
 
 
 @pytest.mark.django_db
+def test_reorder_of_a_large_catalog_does_not_blow_up_on_the_audit_label(make_user):
+    """Каталоги калон набояд `plans/reorder/`-ро бо 500 кушад.
+
+    Регрессия аз маҷмӯаи manual-и Phase 18: `reorder_plans` ҳамаи кодҳоро бо
+    вергул мепайваст ва `AuditEvent.entity_label` (`max_length=255`) дар
+    каталоги 19-планӣ 284 аломат мегирифт → `DataError: value too long` →
+    ТАМОМИ транзаксия меафтод ва оператор ба ҷои тартиби нав 500 медид.
+
+    Ин ҷо 30 плани дарозкод (30×~30 аломат ≈ 900) фиристода мешавад: агар
+    буриш набошад, дархост 500 медиҳад. Рӯйхати ПУРРА бояд дар `new_values`
+    боқӣ монад — буриш набояд маълумотро гум кунад.
+    """
+    user, _membership = make_platform_user(make_user)
+    codes = [f"plan-with-a-deliberately-long-code-{index:02d}" for index in range(30)]
+    plans = [make_plan(code, sort_order=index) for index, code in enumerate(codes)]
+
+    # `+ 1000` кафолат медиҳад, ки ҲАР сатр воқеан навишта шавад: `reorder_plans`
+    # планеро, ки `sort_order`-и он аллакай рост аст, мепарад — ва он гоҳ тест
+    # аз рӯи рақами тасодуфан камшуда ҳисоб мекард.
+    response = platform_client(user).post(
+        REORDER_URL,
+        {
+            "items": [
+                {"id": str(plan.pk), "sort_order": 1000 + len(plans) - index}
+                for index, plan in enumerate(plans)
+            ]
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200, response.json()
+    assert [row["code"] for row in response.json()] == list(reversed(codes))
+
+    event = AuditEvent.objects.get(action="platform.plans_reordered")
+    label_limit = AuditEvent._meta.get_field("entity_label").max_length
+    assert len(event.entity_label) <= label_limit
+    assert event.entity_label.endswith(f"…ва боз {len(codes) - 5}")
+    # Тамға бурида шуд, вале ҳеҷ маълумот гум нашуд.
+    assert set(event.new_values) == set(codes)
+    assert event.metadata["count"] == len(codes)
+
+
+@pytest.mark.django_db
+def test_audit_record_truncates_every_bounded_text_field(make_user):
+    """`audit.record` набояд ҳеҷ гоҳ сабаби нокомии амали корбар шавад.
+
+    Дарозии тамға аз МАЪЛУМОТ меояд, пас ҳеҷ даъваткунанда онро кафолат дода
+    наметавонад. Ҳадҳо аз ХУДИ модел гирифта мешаванд, то тест ҳангоми
+    тағйири миграция кӯҳна нашавад.
+    """
+    from apps.audit import services as audit
+
+    bounded = ("action", "category", "entity_type", "entity_id", "entity_label")
+    limits = {name: AuditEvent._meta.get_field(name).max_length for name in bounded}
+
+    event = audit.record(
+        "x" * (limits["action"] + 50),
+        entity_type="y" * (limits["entity_type"] + 50),
+        entity_id="z" * (limits["entity_id"] + 50),
+        entity_label="w" * (limits["entity_label"] + 50),
+        category="c" * (limits["category"] + 50),
+    )
+
+    event.refresh_from_db()
+    for name, limit in limits.items():
+        value = getattr(event, name)
+        assert len(value) == limit, name
+        assert value.endswith("…"), name
+
+
+@pytest.mark.django_db
 def test_reorder_with_unknown_id_changes_nothing(make_user):
     """ID-и ношинос ТАМОМИ амалро рад мекунад — ҷавоби қисман иҷрошуда нест."""
     user, _membership = make_platform_user(make_user)
