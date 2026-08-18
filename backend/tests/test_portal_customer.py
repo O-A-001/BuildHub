@@ -369,7 +369,46 @@ def test_portal_cookies_have_their_own_name_and_path(api, make_company):
     refresh_cookie = resp.cookies[PORTAL_REFRESH_COOKIE]
     assert refresh_cookie["path"] == "/api/v1/portal/auth/"
     assert refresh_cookie["httponly"] is True
-    assert resp.cookies[PORTAL_CSRF_COOKIE]["path"] == "/api/v1/portal/"
+
+
+def test_the_portal_csrf_cookie_is_readable_from_the_portal_pages(api, make_company):
+    """Cookie-и CSRF бояд аз саҳифаи ``/customer/*`` ХОНДА шавад.
+
+    *** КАМБУДИЕ, КИ ИН ТЕСТ ОНРО МЕБАНДАД (QA-и зинда, Phase 18) ***
+
+    Роҳи ин cookie ``/api/v1/portal/`` буд ва тести пешина маҳз ҳамон қиматро
+    талаб мекард — яъне гейт хатогиро ҲИМОЯ мекард. Вале double-submit танҳо
+    он вақт кор мекунад, ки JS қиматро хонда тавонад: браузер cookie-ро ба
+    саҳифаи ``/customer/dashboard`` намедод, ``document.cookie`` холӣ буд,
+    ``X-CSRF-Token`` фиристода намешуд ва ҳар refresh ``csrf_token_mismatch``
+    мегирифт.
+
+    Барои муштарӣ ин маънои маргро дар ҳар боркунии ПУРРАИ саҳифа дошт: F5,
+    истиноди мустақим, bookmark, табаки нав. Навигатсияи дохилии SPA кор
+    мекард, бинобар ин камбудӣ дар клики муқаррарӣ ноаён монд.
+
+    Санҷиш ба сатри ``"/"`` баста НАМЕШАВАД, балки ба ҲАМОН чизе, ки муҳим
+    аст: роҳи cookie бояд саҳифаи порталро фаро гирад ва cookie бояд барои JS
+    хондашаванда бошад.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    customer = _activate(api, company, _customer(company, owner), owner)
+    resp = _login(api, company, customer.contact.email)
+
+    csrf_cookie = resp.cookies[PORTAL_CSRF_COOKIE]
+    assert csrf_cookie["httponly"] == "", "JS бояд қиматро хонда тавонад"
+
+    portal_page = "/customer/dashboard"
+    cookie_path = csrf_cookie["path"]
+    assert portal_page.startswith(cookie_path.rstrip("/") or "/"), (
+        f"cookie бо роҳи {cookie_path!r} ба саҳифаи {portal_page!r} намерасад — "
+        "double-submit дар ҳар боркунии пурраи саҳифа мешиканад"
+    )
+
+    # Ҷудоии сарҳад ба cookie-и REFRESH такя мекунад, на ба CSRF: он ҳамоно
+    # HttpOnly ва бо роҳи танги худ мемонад (санҷиши боло). Пас фарох кардани
+    # роҳи CSRF марзи корманд/муштариро суст НАМЕКУНАД.
+    assert resp.cookies[PORTAL_REFRESH_COOKIE]["path"] == "/api/v1/portal/auth/"
 
 
 def test_staff_session_survives_a_customer_login(api, make_company, make_user):
