@@ -1,14 +1,30 @@
-# BuildHub developer commands. On Windows use scripts/dev.ps1 (same targets).
+# BuildHub developer commands.
+#
+# *** ИН ФАЙЛ ТАНҲО БАРОИ POSIX АСТ (Linux/macOS/WSL) ***
+#
+# Ҳар ҳадаф ба `backend/.venv/bin/…` муроҷиат мекунад. Дар Windows муҳити
+# виртуалӣ сохтори ДИГАР дорад — `backend/.venv/Scripts/….exe` — бинобар ин ин
+# ҳадафҳо он ҷо кор НАМЕКУНАНД. Илова бар ин, дар мошини кории ҳозира худи
+# `make` умуман насб нашудааст.
+#
+# Дар Windows ба ҷои ин: infrastructure/scripts/dev.ps1 (ҳамон ҳадафҳо).
+# ДИҚҚАТ: сарлавҳаи пештара ба `scripts/dev.ps1` ишора мекард — чунин файл
+# вуҷуд НАДОРАД ва хонанда «ҳатто дар Windows роҳи расмӣ ҳаст» гумон карда,
+# ба роҳи нобуд мерафт.
+#
+# (`scripts/security-audit.sh`-и ҳадафи `audit` баръакс ДУРУСТ аст — он воқеан
+# дар `scripts/` ҷойгир аст, на дар `infrastructure/scripts/`.)
 BACKEND=backend
-PY=$(BACKEND)/.venv/bin/python
-PIP=$(BACKEND)/.venv/bin/pip
+VENV_BIN=$(BACKEND)/.venv/bin
+PY=$(VENV_BIN)/python
+PIP=$(VENV_BIN)/pip
 
-.PHONY: help venv install migrate seed superuser test lint format typecheck openapi \
+.PHONY: help venv install migrate seed superuser test test-docker lint format typecheck openapi \
         up down logs build compose-config runserver worker beat \
         backup backup-verify audit
 
 help:
-	@echo "Targets: install migrate seed superuser test lint format typecheck openapi up down logs build compose-config backup backup-verify audit"
+	@echo "Targets: install migrate seed superuser test test-docker lint format typecheck openapi up down logs build compose-config backup backup-verify audit"
 
 venv:
 	cd $(BACKEND) && python -m venv .venv
@@ -35,7 +51,19 @@ beat:
 	cd $(BACKEND) && .venv/bin/celery -A config beat -l info
 
 test:
-	cd $(BACKEND) && .venv/bin/pytest --cov=apps --cov-report=term-missing
+	cd $(BACKEND) && $(VENV_BIN)/pytest --cov=apps --cov-report=term-missing
+
+# *** ЧАРО `--build` ИН ҶО ҲАРГИЗ ИХТИЁРӢ НЕСТ ***
+#
+# `backend-test` ба образи номдори `buildhub-backend:test` баста аст ва коди
+# Python ДАРУНИ он нусхабардорӣ мешавад. Бе `--build` Docker образи кӯҳнаро
+# бармегардонад ва гейт коди ФИРИСТОДАНАШУДАРО месанҷад — 2026-08-17 маҳз
+# ҳамин ҳолат ошкор шуд (ниг. эзоҳи муфассал дар `docker-compose.test.yml`).
+#
+# Ҳадаф маҳз барои ҳамин вуҷуд дорад: то касе `--build`-ро фаромӯш карда
+# натавонад.
+test-docker:
+	docker compose -f docker-compose.test.yml run --rm --build backend-test
 
 lint:
 	cd $(BACKEND) && .venv/bin/ruff check .

@@ -39,6 +39,24 @@ Thumbs.db
 
 # --- Logs / scratch ---
 *.log
+*.tmp
+*.bak
+
+# --- Натиҷаҳои Playwright ---
+#
+# `frontend/e2e/.artifacts/` ва `.report/` аллакай дар `frontend/e2e/.gitignore`
+# ҳастанд. Ин ҷо такрор шуданашон қасдан аст: `docs/LOCAL_DEVELOPMENT_TJ.md`
+# (§7) ҳамин рӯйхатро ҳамчун рӯйхати ЯГОНАИ файлҳои худкор нишон медиҳад, ва
+# набудани онҳо дар ҳамин файл ҳуҷҷатро дурӯғ мебаровард. Илова бар ин, агар
+# касе файли лонашударо бардорад, ҳимоя ин ҷо мемонад.
+#
+# `playwright-report/` ва `test-results/` номҳои ПЕШФАРЗИ Playwright мебошанд.
+# Ин repo онҳоро ба `e2e/.report`/`e2e/.artifacts` иваз кардааст, вале ҳар
+# иҷрои бе конфигуратсия (масалан `npx playwright test` аз ҷузвдони дигар)
+# маҳз ҳамин ду ҷузвдонро месозад — ва онҳо метавонистанд ба commit афтанд.
+frontend/e2e/.artifacts/
+playwright-report/
+test-results/
 
 # --- Backups (local DB recovery points; never committed) ---
 backups/*
