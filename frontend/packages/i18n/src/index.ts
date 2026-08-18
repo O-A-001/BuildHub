@@ -83,6 +83,19 @@ import { notificationsMessages } from "./notifications";
 // экрани майдонӣ номи ҳолатро аз луғати ҲАМОН домен мегирад, вагарна ду матн
 // барои як чиз пайдо мешуд ва рӯзе аз ҳам ҷудо мешуданд.
 import { fieldMessages } from "./field";
+// Луғати МАРКАЗИ РИОЯИ ҚОНУН (Phase 17) — `compliance.*`. Он ҳафт коди хатои
+// `apps/compliance/*.py`-ро мебандад ва ду реестри ҳолати моделро
+// (`DataExportJob.Status`, `AccountDeletionRequest.Status`). Ҳеҷ калиди
+// `documents.*` ин ҷо такрор намешавад: маркази ҳуҷҷат файли КОРИИ ширкатро
+// идора мекунад, ин домен бошад нусхаи ПУРРАИ маълумот ва бастани ҳисобро —
+// ду мавзӯи тамоман ҷудо.
+//
+// *** МАТНИ ОШКОРНОМАИ НЕСТКУНӢ ИН ҶО НЕСТ ***
+// `disclosure.summary` ва `disclosure.retained` аз СЕРВЕР меоянд, зеро онҳо
+// аз ҳамон реестре сохта мешаванд, ки амалро иҷро мекунад
+// (`registry_anonymize`). Нусхаи тарҷумашудаи он дар ин ҷо рӯзи тағйири
+// реестр ба ваъдаи дурӯғ табдил меёфт.
+import { complianceMessages } from "./compliance";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -132,6 +145,17 @@ export {
 // Ёварони BUILDHUB FIELD — ҳамон сабаб: `apps/dashboard` наметавонад
 // `@buildhub/i18n/field`-ро ворид кунад (пакет `exports`-и зерроҳ надорад).
 export { fieldErrorMessage, fieldMessages } from "./field";
+// Ёварони МАРКАЗИ РИОЯИ ҚОНУН — ҳамон сабаб: `apps/dashboard` наметавонад
+// `@buildhub/i18n/compliance`-ро ворид кунад (пакет `exports`-и зерроҳ
+// надорад).
+export {
+  complianceErrorMessage,
+  complianceMessages,
+  complianceScopeLabel,
+  deletionEffectLabel,
+  deletionStatusLabel,
+  exportStatusLabel,
+} from "./compliance";
 
 type Dict = Record<string, string>;
 
@@ -1598,6 +1622,11 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   // луғати охиринро болои қаблӣ мегузорад ва домени нав ҳеҷ гоҳ калиди домени
   // кӯҳнаро напӯшонад.
   ["field", fieldMessages],
+  // Phase 17 — ОХИРИН: маркази риояи қонун префикси `compliance.`-и худро
+  // дорад ва бо ҳеҷ домени боло бархӯрд намекунад. Тартиб ҳамоно муҳим аст:
+  // `mergeDomains` луғати охиринро болои қаблӣ мегузорад ва домени нав ҳеҷ
+  // гоҳ калиди домени кӯҳнаро напӯшонад.
+  ["compliance", complianceMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {
