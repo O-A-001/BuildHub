@@ -138,6 +138,14 @@ const BILLING_ERROR_CODES = [
   "downgrade_usage_exceeded",
   "billing_payment_already_processed",
   "billing_invoice_already_paid",
+  // Phase 18: занҷири dunning сахттар шуд ва се РАДи нав пайдо кард. QA-и
+  // зинда маҳз ин холигиро гирифт — `reactivate` рӯи обунаи боздошташуда
+  // воқеан 409 `subscription_payment_required` бо матни возеҳ бармегардонд,
+  // вале консол ба ҷои он «Хатогӣ рӯй дод»-и умумиро нишон медод, зеро калид
+  // набуд ва `platformErrorKey()` ба `platform.common.error` мегузашт.
+  "subscription_payment_required",
+  "subscription_unpaid_invoices",
+  "subscription_not_live",
 ];
 
 /** Кодҳои умумии транспорт, ки консол ҳар рӯз мебинад. */
