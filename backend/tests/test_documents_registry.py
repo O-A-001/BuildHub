@@ -360,9 +360,9 @@ def test_url_template_placeholders_are_only_id_and_owner_id():
     allowed = {"id", "owner_id", "kind"}
     for code, kind in DOCUMENT_KINDS.items():
         used = set(re.findall(r"\{([a-z_]+)\}", kind.url_template))
-        assert (
-            used <= allowed
-        ), f"«{code}» калиди ношиносро истифода мебарад: {sorted(used - allowed)}"
+        assert used <= allowed, (
+            f"«{code}» калиди ношиносро истифода мебарад: {sorted(used - allowed)}"
+        )
 
 
 def test_kinds_without_owner_field_never_use_owner_id_in_the_url():
@@ -715,9 +715,9 @@ def test_delegate_for_others_is_in_no_role_template():
     for role_code, (_name, codes) in ROLE_TEMPLATES.items():
         if codes == "*":
             continue
-        assert (
-            "approval.delegate_for_others" not in codes
-        ), f"нақши «{role_code}» ҳуқуқи делегатсия барои каси дигарро гирифт"
+        assert "approval.delegate_for_others" not in codes, (
+            f"нақши «{role_code}» ҳуқуқи делегатсия барои каси дигарро гирифт"
+        )
 
 
 def test_documents_event_payload_drops_free_text():
@@ -821,3 +821,286 @@ def test_rebuild_task_is_registered_under_its_stable_name():
 
     importlib.import_module("apps.documents.tasks")
     assert "apps.documents.tasks.rebuild_document_index" in current_app.tasks
+
+
+# =============================================================================
+# 10. ``owner_id``/``owner_label`` — сутуни «СОҲИБ» ва истиноди он
+# =============================================================================
+# *** ЧАРО ИН ЧОР ТЕСТ ҲАСТ ***
+#
+# QA-и браузерӣ дар `/documents`-и зинда ду сатрро ёфт, ки ду камбудиро ЯКҶОЯ
+# нишон медоданд:
+#
+#   СОҲИБ: «BuildingPublicProfile object (3fb107db-…)»
+#   «Кушодан дар модул» → /buildings/3fb107db-…/public → «Ёфт нашуд.»
+#
+# Ҳарду камбудӣ ЯК реша доранд: ``owner_field`` ба объекти НОДУРУСТ мебурд
+# (профили оммавӣ ба ҷои худи бино), ва ҳамон объект ҳам ``owner_id``-и роҳро
+# медод, ҳам матни ``owner_label``-ро. Роҳ ба ID-и профил мерафт — саҳифаи
+# `/buildings/[buildingId]` онро бо ID-и БИНО мехонад ва 404 мегирад; тамға
+# бошад ба ``__str__``-и ПЕШФАРЗи Django меафтод, зеро профил ``__str__``-и
+# худро надошт.
+#
+# Ҳеҷ яке аз тестҳои мавҷуда инро гирифта наметавонист:
+# ``test_every_kind_url_template_points_at_a_real_next_route`` танҳо мепурсид,
+# оё ``page.tsx`` вуҷуд дорад (вуҷуд дошт!), ва ҳеҷ тест умуман намепурсид, оё
+# ``{owner_id}`` объекти ҲАМОН НАВЪеро медиҳад, ки ҳамон саҳифа бор мекунад.
+#
+# Аз ин рӯ чор кафолати ҶУДОГОНА:
+#
+#   A. ҳеҷ модели реестр ``__str__``-и пешфарзи Django надорад — тамға ҳеҷ гоҳ
+#      «X object (uuid)» шуда наметавонад;
+#   B. модели ``owner_field`` ба сегменти статикии роҳ МУВОФИҚ аст — ``owner_id``
+#      ҳамон чизест, ки саҳифаи мақсад мехонад;
+#   C. барои ду навъи «public» сатри индекс ба худи БИНО/ЛОИҲА ишора мекунад,
+#      на ба профили он (тести маълумотии банди A ва B якҷоя);
+#   D. ``reindex_kind`` сатри КӮҲНАи индексро дар ҷояш ислоҳ мекунад — маҳз ин
+#      роҳи барқарорсозист, зеро худи бозёфти QA на нуқсони код, балки индекси
+#      пас аз тағйири ``owner_field`` аз нав НАСОХТАШУДА буд.
+
+
+def _owner_model(kind: DocumentKind):
+    """``owner_field``-и нуқтадорро тавассути майдонҳои ORM то модели СОҲИБ мебарад.
+
+    ``resolve_path`` рӯи ОБЪЕКТ кор мекунад ва фикстура талаб мекунад; ин ҷо
+    роҳ рӯи МЕТАДАННЫЕ гузашта мешавад, бинобар ин ҳар 27 навъ бе ягон сатри
+    база санҷида мешаванд.
+    """
+    model = services_index.load_model(kind)
+    for part in kind.owner_field.split("."):
+        model = model._meta.get_field(part).related_model
+    return model
+
+
+def _label_complaint(label: str) -> str | None:
+    """Чаро ин тамға ба корбар нишон дода намешавад; ``None`` — тамға хуб аст.
+
+    Ду шакли манъшуда:
+
+    * ``"X object (uuid)"`` — ``__str__``-и пешфарзи Django: матни англисии
+      debug плюс UUID-и дохилӣ дар сутуни корбар;
+    * тамғаи танҳо-UUID — техникӣ дуруст, вале барои одам ҳамон қадар бемаънӣ.
+    """
+    text = (label or "").strip()
+    if " object (" in text:
+        return "``__str__``-и ПЕШФАРЗи Django (матни debug + UUID)"
+    try:
+        uuid.UUID(text)
+    except (ValueError, AttributeError, TypeError):
+        return None
+    return "танҳо UUID-и дохилӣ, бе ҳеҷ матни хондашаванда"
+
+
+def test_every_registry_model_has_a_human_readable_str():
+    """ҲАР модели реестр — ҳам ҳуҷҷат, ҳам соҳиб — ``__str__``-и худро дорад.
+
+    Санҷиш ДУҚАБАТА аст ва ин қасдан:
+
+    1. ``cls.__str__ is not models.Model.__str__`` — санҷиши СТАТИКӢ, ки
+       имконияти «X object (…)»-ро аз реша мебандад;
+    2. ``str(Model())`` рӯи объекти НАМУНАВИИ ҳар модел — санҷиши ВОҚЕӢ, ки
+       ҳамон матнро месозад. Объект дар ХОТИРА сохта мешавад, бе ``save()``:
+       ҳамаи ин ``__str__``-ҳо танҳо майдонҳои худи сатр ва ``*_id``-ро мехонанд,
+       яъне базаро намезананд. Агар касе ``__str__``-е нависад, ки FK-ро
+       dereference кунад, тест ҳамин ҷо меафтад — ва ин ХУБ аст: чунин
+       ``__str__`` дар ҳалқаи индексатсия N+1 месохт.
+    """
+    from django.db import models as django_models
+
+    broken = []
+    for code, kind in DOCUMENT_KINDS.items():
+        targets = {"ҳуҷҷат": services_index.load_model(kind)}
+        if kind.owner_field:
+            targets["соҳиб"] = _owner_model(kind)
+        for role, model in targets.items():
+            name = f"{model._meta.app_label}.{model.__name__}"
+            if model.__str__ is django_models.Model.__str__:
+                broken.append(f"{code} · {role} · {name}: ``__str__`` эълон нашудааст")
+                continue
+            complaint = _label_complaint(str(model()))
+            if complaint:
+                broken.append(f"{code} · {role} · {name}: {complaint}")
+    assert broken == [], (
+        "Ин моделҳо дар сутуни «СОҲИБ»-и маркази ҳуҷҷат (ва дар ҳар лог, "
+        "audit ва саҳифаи admin) матни debug-и Django нишон медиҳанд:\n  " + "\n  ".join(broken)
+    )
+
+
+# Сегменти СТАТИКИИ роҳ, ки пеш аз ``{owner_id}`` меистад → модели ВОҚЕӢ, ки
+# саҳифаи ҳамон роҳ бо ҳамон ID бор мекунад. ЯК ҷадвал, на 27 санҷиши пароканда
+# — ҳамон қарори худи ``url_template``.
+_OWNER_ROUTE_MODELS: dict[str, str] = {
+    "construction/daily-reports": "construction.DailySiteReport",
+    "construction/tasks": "construction.ConstructionTask",
+    "construction/defects": "construction.ConstructionDefect",
+    "construction/inspections": "construction.Inspection",
+    "construction/projects": "projects.Project",
+    "projects": "projects.Project",
+    "buildings": "properties.Building",
+    "units": "properties.Unit",
+    "customers": "portal.CustomerProfile",
+    "procurement/suppliers": "procurement.Supplier",
+    "finance/invoices": "finance.VendorInvoice",
+    "equipment": "equipment.Equipment",
+    "warehouse/receipts": "warehouse.GoodsReceipt",
+    "workforce/workers": "workforce.WorkerProfile",
+}
+
+
+def _owner_route_prefix(url_template: str) -> str | None:
+    """Сегментҳои то ``{owner_id}``; ``None`` — навъ ``{owner_id}`` намебарад."""
+    segments = _template_segments(url_template)
+    if "{owner_id}" not in segments:
+        return None
+    return "/".join(segments[: segments.index("{owner_id}")])
+
+
+def test_owner_id_points_at_the_model_the_target_page_loads():
+    """``{owner_id}`` бояд ID-и ҲАМОН навъе бошад, ки саҳифаи мақсад мехонад.
+
+    Ин ягона тестест, ки истиноди «кӯчаи мурда»-ро ПЕШ аз браузер мегирад.
+    ``page.tsx`` вуҷуд доштанаш кофӣ НЕСТ: `/buildings/[buildingId]/public`
+    бо ID-и ``BuildingPublicProfile`` саҳифаро мекушояд ва ҳамон саҳифа
+    `GET /api/v1/buildings/<id>/public-profile/` → 404 мегирад. Барои корбар ин
+    «Ёфт нашуд.»-и холист, барои мониторинг — 200-и тоза.
+    """
+    covered = {
+        prefix
+        for kind in DOCUMENT_KINDS.values()
+        if (prefix := _owner_route_prefix(kind.url_template)) is not None
+    }
+    assert covered == set(_OWNER_ROUTE_MODELS), (
+        "``_OWNER_ROUTE_MODELS`` бо реестр мувофиқ нест — навъи нав бе интизор "
+        f"мемонад.\n  дар реестр, вале дар ҷадвал не: {sorted(covered - set(_OWNER_ROUTE_MODELS))}"
+        f"\n  дар ҷадвал, вале дар реестр не: {sorted(set(_OWNER_ROUTE_MODELS) - covered)}"
+    )
+
+    broken = []
+    for code, kind in DOCUMENT_KINDS.items():
+        prefix = _owner_route_prefix(kind.url_template)
+        if prefix is None:
+            continue
+        model = _owner_model(kind)
+        actual = f"{model._meta.app_label}.{model.__name__}"
+        expected = _OWNER_ROUTE_MODELS[prefix]
+        if actual != expected:
+            broken.append(
+                f"{code}: роҳ `/{prefix}/{{owner_id}}` объекти «{expected}» мехоҳад, вале "
+                f"``owner_field={kind.owner_field!r}`` «{actual}» медиҳад"
+            )
+    assert broken == [], "Ин навъҳо корбарро ба саҳифаи холӣ мебаранд:\n  " + "\n  ".join(broken)
+
+
+@pytest.fixture
+def public_document_fixtures(make_company):
+    """Ду ҳуҷҷати «оммавӣ» бо занҷири ПУРРАИ домен: лоиҳа → бино → профил → ҳуҷҷат."""
+    from apps.files.models import FileObject
+    from apps.projects.models import Project, ProjectPublicDocument, ProjectPublicProfile
+    from apps.properties.models import Building, BuildingPublicDocument, BuildingPublicProfile
+
+    company, owner, _ = make_company("Acme", slug="acme-doc-public-owner")
+    project = Project.objects.create(company=company, name="Боғи Ирам", code="IRAM")
+    building = Building.objects.create(company=company, project=project, name="Блоки А", code="A1")
+
+    def _file(name):
+        return FileObject.objects.create(
+            company=company,
+            original_filename=name,
+            object_key=f"companies/{company.pk}/documents/{uuid.uuid4()}",
+            bucket="test",
+            content_type="application/pdf",
+            uploaded_by=owner,
+        )
+
+    building_profile = BuildingPublicProfile.objects.create(
+        company=company, building=building, public_slug="bloki-a"
+    )
+    project_profile = ProjectPublicProfile.objects.create(
+        company=company, project=project, public_slug="boghi-iram"
+    )
+    return {
+        "company": company,
+        "building": building,
+        "project": project,
+        "building_profile": building_profile,
+        "project_profile": project_profile,
+        "building_document": BuildingPublicDocument.objects.create(
+            company=company,
+            profile=building_profile,
+            file=_file("brochure.pdf"),
+            title_tg="Брошюраи бино",
+        ),
+        "project_document": ProjectPublicDocument.objects.create(
+            company=company,
+            profile=project_profile,
+            file=_file("plan.pdf"),
+            title_tg="Брошюраи лоиҳа",
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind_code", "document_key", "owner_key", "profile_key"),
+    [
+        ("building_public_document", "building_document", "building", "building_profile"),
+        ("project_public_document", "project_document", "project", "project_profile"),
+    ],
+)
+def test_public_document_rows_point_at_the_object_itself_not_its_profile(
+    public_document_fixtures, kind_code, document_key, owner_key, profile_key
+):
+    """Сатри индекси ҳуҷҷати оммавӣ = ID ва НОМИ худи бино/лоиҳа.
+
+    ``*PublicProfile.<owner>`` ``OneToOneField``-и ОДДӢ аст (на ``primary_key``),
+    яъне ``profile.pk != owner.pk`` — маҳз ҳамин фарқ ду ID-ро дар QA-и зинда
+    ҷудо кард.
+    """
+    fixtures = public_document_fixtures
+    owner_obj = fixtures[owner_key]
+    profile = fixtures[profile_key]
+    assert profile.pk != owner_obj.pk, "фикстура маънои тестро гум кард"
+
+    fields = services_index.build_entry_fields(DOCUMENT_KINDS[kind_code], fixtures[document_key])
+
+    assert fields["owner_id"] == owner_obj.pk, "``owner_id`` ба профил ишора мекунад, на ба объект"
+    assert fields["owner_label"] == str(owner_obj)
+    assert _label_complaint(fields["owner_label"]) is None, fields["owner_label"]
+    # Ва матн воқеан номи объектро дорад, на танҳо коди техникиро.
+    assert owner_obj.name in fields["owner_label"]
+
+
+def test_reindex_repairs_a_stale_row_in_place(public_document_fixtures):
+    """``rebuild_document_index`` сатри КӮҲНАро ислоҳ мекунад, на дубора месозад.
+
+    Маҳз ин роҳи барқарорсозии бозёфти QA буд: коди ``owner_field`` аллакай
+    дуруст буд, вале сатрҳои индекс аз ПЕШ аз тағйир монда буданд ва ID-и
+    ПРОФИЛро нигоҳ медоштанд. Бе кафолати «дар ҷояш иваз мешавад» reindex ё
+    сатри дубора месохт (ҳуҷҷат ду бор дар рӯйхат), ё сатри кӯҳнаро мегузошт
+    (истиноди мурда абадӣ мешуд).
+    """
+    fixtures = public_document_fixtures
+    company = fixtures["company"]
+    document = fixtures["building_document"]
+    profile = fixtures["building_profile"]
+    building = fixtures["building"]
+
+    stale = DocumentIndexEntry.objects.create(
+        company=company,
+        kind="building_public_document",
+        object_id=document.pk,
+        module="properties",
+        title="Брошюраи бино",
+        owner_id=profile.pk,
+        owner_label=f"BuildingPublicProfile object ({profile.pk})",
+    )
+    assert _label_complaint(stale.owner_label) is not None, "фикстура сатри «кӯҳна» насохт"
+
+    assert services_index.reindex_kind(company, "building_public_document") == 1
+
+    entries = DocumentIndexEntry.objects.filter(company=company, kind="building_public_document")
+    assert entries.count() == 1, "reindex сатри ДУБОРА сохт"
+    refreshed = entries.get()
+    assert refreshed.pk == stale.pk, "сатр дар ҷояш иваз нашуд"
+    assert refreshed.owner_id == building.pk
+    assert refreshed.owner_label == str(building)
+    assert _label_complaint(refreshed.owner_label) is None

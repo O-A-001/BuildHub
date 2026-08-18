@@ -194,6 +194,11 @@ class ProjectPublicProfile(TenantOwnedModel, VersionedModel):
             models.Index(fields=["company", "is_featured", "publication_status"]),
         ]
 
+    def __str__(self) -> str:
+        # Ҳамон сабаби ``BuildingPublicProfile.__str__``: ``self.project.name``
+        # дархости иловагӣ дар ҳар ``str()`` мехост.
+        return f"public:{self.public_slug} [{self.publication_status}]"
+
 
 class ProjectPublicTranslation(UUIDModel, TimeStampedModel):
     profile = models.ForeignKey(
@@ -307,3 +312,6 @@ class ProjectPublicDocument(TenantOwnedModel):
                 fields=["profile", "file"], name="uq_project_public_document_file"
             )
         ]
+
+    def __str__(self) -> str:
+        return f"{self.title_tg} [{self.document_type}]"
