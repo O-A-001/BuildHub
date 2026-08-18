@@ -77,3 +77,40 @@ export interface PlatformPaymentFilters {
   page?: number;
   page_size?: number;
 }
+
+// =============================================================================
+// Бадани мутатсия (Phase 17.2)
+// =============================================================================
+//
+// Сарлавҳаи ин файл «ТАНҲО ХОНИШ» мегӯяд ва он то Phase 17.2 рост буд.
+// `PlatformPaymentListView.post` ҳоло вуҷуд дорад ва он сӯрохии амалии №1-ро
+// мебандад: пардохти ДАСТӢ (боҷи бонкӣ) ягона модели пардохти ВОҚЕИИ система
+// аст ва то ин мавҷ оператор ҳеҷ роҳи сабти он надошт — пул ба ҳисоб меомад
+// ва ҳисобномаи муштарӣ то абад `open` мемонад.
+
+/**
+ * `POST /platform/payments/` — сабти боҷи бонкии ВОҚЕӢ.
+ *
+ * *** `external_id` ТАВСИЯ МЕШАВАД, ГАРЧАНДЕ ИХТИЁРИСТ ***
+ * Ҷуфти `(provider, external_id)` дар база ЯГОНА аст, яъне ду бор
+ * фиристодани ҳамон варақаи бонкӣ 409 `billing_payment_already_processed`
+ * мегирад — на пардохти дукарата. Агар он холӣ монад, сервер UUID месозад ва
+ * ягона ҳимоя сарлавҳаи `Idempotency-Key` мемонад.
+ *
+ * `amount` САТРИ `Decimal` аст. `number` дар роҳи `JSON.stringify` 0.1+0.2-и
+ * машҳурро меовард ва он ба ҳисоби муштарӣ мерафт.
+ *
+ * `invoice_id` метавонад набошад: пешпардохти бе ҳисобнома ҳолати воқеист.
+ * `status: "failed"` низ иҷозат аст — боҷи баргардонидашуда огоҳиномаи
+ * `payment_failed`-и муштариро ба кор меандозад.
+ */
+export interface PlatformPaymentCreateBody {
+  company_id: UUID;
+  amount: DecimalString;
+  currency?: string;
+  invoice_id?: UUID | null;
+  external_id?: string;
+  reference?: string;
+  status?: Extract<PlatformPaymentStatus, "pending" | "succeeded" | "failed">;
+  failure_reason?: string;
+}

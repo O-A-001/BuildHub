@@ -17,11 +17,13 @@
 // аст, на ҳисоби клиентӣ: ҳеҷ рақам дар мизоҷ ҳисоб намешавад, танҳо ду
 // ҷавоби сервер бо калид ба ҳам мепайванданд.
 //
-// `storage_bytes` дар рӯйхати ширкатҳо УМУМАН нест ва аз рӯи план ҳисоб
-// кардан мумкин нест — сутуни он дар ҷадвал «—» мемонад ва истиноди
-// «Тафсилот» ба `/platform/companies/{id}` мебарад, ки он ҷо бахши `usage`
-// рақами ҳақиқиро дорад. Ин қарзи ОШКОР аст: пас аз пайдо шудани
-// `GET /platform/usage/` сатр бе тағйири UI пур мешавад.
+// *** ЧИ ТАҒЙИР ЁФТ ДАР Phase 17 ***
+// `storage_bytes` акнун ДАР сатри рӯйхат ҳаст (`company_rows`) — эзоҳи
+// кӯҳнаи «он умуман нест ва сутун "—" мемонад» бартараф шуд. Вале он
+// `PlatformUsageMetricCell` НАШУД ва ин қасдан: муқоисаи ҷамъи КЭШШУДА бо
+// `limits.storage_bytes` рақами «истифода/ҳад»-и қариб дурустро месохт, дар
+// ҳоле ки санҷиши ҳақиқии ҳад аз resolver мегузарад. Рақами оддӣ ҳақиқат
+// мегӯяд; ҷуфти «истифода/ҳад» ваъдаи нодуруст медод.
 
 import type { UUID } from "../index";
 import type { PlatformSubscriptionStatus } from "./common";
@@ -61,4 +63,12 @@ export interface PlatformUsageRow {
   subscription_status: PlatformSubscriptionStatus | "";
   users: PlatformUsageMetricCell;
   projects: PlatformUsageMetricCell;
+  /**
+   * Ҷамъи файлҳои ширкат (байт) — рақами ОДДӢ, БЕ ҳудуд.
+   *
+   * `PlatformUsageMetricCell` НЕСТ: ниг. сарлавҳаи файл. Сифр маънои «ҳеҷ
+   * файл нест» ё «ширкат аз филтри ҷамъбаст берун монд»-ро дорад, на
+   * «номаълум» — ва маҳз аз ин рӯ он `number` аст, на `number | undefined`.
+   */
+  storage_bytes: number;
 }

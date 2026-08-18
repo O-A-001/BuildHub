@@ -303,6 +303,9 @@ class BillingPayment(TenantOwnedModel):
         MANUAL = "manual", "Дастӣ"
         #: Provider-и НАМОИШӢ барои dev/demo. Ҳеҷ гоҳ пули воқеӣ намегирад.
         DEMO = "demo", "Намоишӣ"
+        #: Provider-и ВОҚЕӢ (Phase 17.1). Дар реестр танҳо бо калиди
+        #: танзимшуда пайдо мешавад — ниг. ``billing_providers``.
+        STRIPE = "stripe", "Stripe"
 
     invoice = models.ForeignKey(
         BillingInvoice,
@@ -323,6 +326,16 @@ class BillingPayment(TenantOwnedModel):
     received_at = models.DateTimeField(null=True, blank=True)
     reference = models.CharField(max_length=255, blank=True, default="")
     failure_reason = models.CharField(max_length=255, blank=True, default="")
+
+    # --- Phase 17.1: изи баргардонидани пул ----------------------------------
+    #: 【ЧАРО ``amount`` ҲАНГОМИ RETURN ДАСТ НАМЕХӮРАД】``amount`` маблағи
+    #: ВОҚЕАН ҳаракаткарда аст ва бо дафтари бонк муқоиса мешавад. Кам кардани
+    #: он ҳангоми баргардонидан ин муқоисаро абадӣ вайрон мекард: дар дафтар ду
+    #: сатр (омад ва рафт) мемонд, дар мо — як сатри тағйирёфта. Аз ин рӯ
+    #: баргардонидан ``status``-ро ба ``refunded`` мебарад ва ду майдони зерин
+    #: «кай ва чаро»-ро сабт мекунанд.
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    refund_reason = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         db_table = "subscriptions_billing_payment"

@@ -234,10 +234,10 @@ class PublicSiteSettings(UUIDModel, TimeStampedModel, VersionedModel):
 class CompanyDomain(TenantOwnedModel):
     """Домейни сайти оммавии ширкат бо давраи ҳаёти verification.
 
-    ``verification_token`` бо ``secrets`` сохта мешавад ва танҳо дар қабати
-    дохилӣ (Django admin/DB) дида мешавад — ҳеҷ serializer ва ҳеҷ log онро
-    намебарорад. Тасдиқ қадами ДАСТӢ тавассути manage API аст (муқоисаи token),
-    бе ягон DNS-и қалбакӣ.
+    ``verification_token`` бо ``secrets`` сохта мешавад ва ба соҳиби худи
+    домен (иҷозати ``public_site.manage_domain``, доираи tenant) ОШКОРО дода
+    мешавад — маҳз ӯ бояд онро дар сабти DNS TXT гузорад. Тасдиқ дар
+    ``dns_check`` бо хондани ҲАМОН сабт аз берун мегузарад.
     """
 
     class DomainType(models.TextChoices):
@@ -246,6 +246,25 @@ class CompanyDomain(TenantOwnedModel):
         CUSTOM = "custom", "Custom"
 
     class Status(models.TextChoices):
+        """Давраи ҳаёти домен — ҳар ҳолат маънои ДАҚИҚ ва санҷидашаванда дорад.
+
+        * ``pending`` — сабт сохта шуд, токен ҳаст, вале DNS ҳанӯз санҷида
+          нашудааст (ё санҷиш ҳанӯз натиҷаи мусбат надодааст).
+        * ``verified`` — сабти TXT дар зонаи домен ЁФТ ШУД ва бо токен рост
+          омад. Ин исботи моликияти домен аст ва БАС: сайт ҳанӯз аз ин ном
+          хизмат намерасонад, зеро платформа nginx/TLS-ро худкор танзим
+          намекунад. Маҳз барои ҳамин ин ҳолат зинда аст — пеш он қимати
+          МУРДА буд, чунки тасдиқ мустақим ба ``active`` мегузашт ва
+          «домен фаъол аст»-и дурӯғ нишон медод.
+        * ``active`` — оператор конфигуратсияи хизматрасониро (``server_name``
+          + сертификат) ВОҚЕАН насб кардааст ва домен онлайн аст. Танҳо
+          ҳамин ҳолат дар ``resolution.py`` ба tenant ҳал мешавад. Гузариш
+          ба он қадами ДАСТИИ инсон аст (PATCH ``status=active``), зеро
+          танҳо инсон медонад, ки nginx танзим шудааст ё не.
+        * ``failed`` — охирин санҷиш ноком шуд; сабаб дар ``failure_reason``.
+        * ``disabled`` — соҳиб домейнро худаш хомӯш кардааст.
+        """
+
         PENDING = "pending", "Pending"
         VERIFIED = "verified", "Verified"
         ACTIVE = "active", "Active"
@@ -260,6 +279,23 @@ class CompanyDomain(TenantOwnedModel):
     verification_token = models.CharField(max_length=64, blank=True, default="", editable=False)
     verified_at = models.DateTimeField(null=True, blank=True)
     is_primary = models.BooleanField(default=False)
+
+    # --- Натиҷаи санҷиши DNS/TLS (Phase 17.4) ---------------------------------
+    #: Сабаби мошинхонии охирин нокомӣ (``dns_check.FailureReason``). Бе он
+    #: корбар танҳо «Ноком»-ро медид ва намедонист, ки сабт умуман нест ё
+    #: токен рост намеояд.
+    failure_reason = models.CharField(max_length=32, blank=True, default="")
+    #: Вақти охирин санҷиш — новобаста аз натиҷа.
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+    #: Шумораи кӯшишҳои пайдарпайи НОКОМ. Task-и даврӣ пас аз ҳадди
+    #: ``AUTO_RECHECK_MAX_ATTEMPTS`` сатрро сарфи назар мекунад, то домени
+    #: партофташуда абадӣ пурсиши DNS тавлид накунад.
+    check_attempts = models.PositiveIntegerField(default=0)
+    #: Ҳолати ВОҚЕИИ сертификат (``dns_check.TlsStatus``) — натиҷаи handshake,
+    #: на ният. Платформа ACME надорад, бинобар ин ин майдон ҳеҷ гоҳ ваъда
+    #: намедиҳад, танҳо мушоҳидаро сабт мекунад.
+    tls_status = models.CharField(max_length=16, blank=True, default="unknown")
+    tls_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "public_site_company_domain"
@@ -276,7 +312,13 @@ class CompanyDomain(TenantOwnedModel):
                 name="uq_public_domain_primary_per_company",
             ),
         ]
-        indexes = [models.Index(fields=["company", "status"])]
+        indexes = [
+            models.Index(fields=["company", "status"]),
+            # Task-и даврӣ сатрҳоро БАРОИ ҲАМАИ ширкатҳо аз рӯи ҳолат интихоб
+            # мекунад ва аз рӯи «кайҳо санҷида шуд» тартиб медиҳад — бе ин
+            # индекс он ҳар 15 дақиқа тамоми ҷадвалро мехонд.
+            models.Index(fields=["status", "last_checked_at"], name="ix_domain_recheck"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.domain} ({self.status})"

@@ -2149,3 +2149,61 @@ class AutomationInvalidTrigger(AppError):
     code = ErrorCode.AUTOMATION_INVALID_TRIGGER
     http_status = 422
     default_message = "Триггери автоматизатсия эътироф намешавад."
+
+
+# --- Phase 17: provider-и воқеии пардохт ------------------------------------
+#
+# 【ЧАРО ҲЕҶ ЯКЕ АЗ ИНҲО ТАФСИЛОТИ PROVIDER-РО НАМЕБАРАД】
+# `billing_providers` қоидаро ошкоро мегузорад: ҳеҷ сирр ва ҳеҷ сохтори берунӣ
+# ба ҷавоб намеравад. Коди хатои Stripe, паёми он ва ID-и дохилӣ дар журнали
+# сервер мемонанд; мизоҷ танҳо ҚАРОРи худро мегирад.
+
+
+class BillingProviderUnavailable(AppError):
+    """503 — ягона ҳолати биллинг, ки такрор дар он МАЪНО дорад.
+
+    Provider ҷавоб надод ё timeout дод. Дархост дуруст буд ва ҳолати ҳисоб
+    тағйир НАЁФТ, бинобар ин мизоҷ метавонад бехатар такрор кунад. Маҳз барои
+    ҳамин он аз `BillingProviderRejected` ҷудост.
+    """
+
+    code = ErrorCode.BILLING_PROVIDER_UNAVAILABLE
+    http_status = 503
+    default_message = "Хидмати пардохт ҳоло дастрас нест. Каме баъдтар такрор кунед."
+
+
+class BillingProviderRejected(AppError):
+    """409 — provider амалро ОШКОРО рад кард.
+
+    Такрори ҳамон дархост ҳамон ҷавобро медиҳад, пас 503 дурӯғ мебуд: корбар
+    бояд чизеро ИВАЗ кунад (корти дигар, маблағи дигар).
+    """
+
+    code = ErrorCode.BILLING_PROVIDER_REJECTED
+    http_status = 409
+    default_message = "Хидмати пардохт ин амалро рад кард."
+
+
+class BillingPaymentNotRefundable(AppError):
+    """422 — ҳолати пардохт баргардониданро намегузорад.
+
+    Масалан пардохти аллакай баргардонидашуда ё ҳанӯз тасдиқнашуда. UI бояд
+    тугмаро умуман нишон надиҳад; ин код ҳимояи дуюм аст.
+    """
+
+    code = ErrorCode.BILLING_PAYMENT_NOT_REFUNDABLE
+    http_status = 422
+    default_message = "Ин пардохт баргардонида намешавад."
+
+
+class BillingProviderCurrencyUnsupported(AppError):
+    """422 — асъори ҳисобнома дар ин provider вуҷуд надорад.
+
+    ``details``: ``{"currency": "...", "supported": [...]}`` — ҳамон қарордоди
+    ``billing_payment_provider_unknown``: рӯйхати эътирофшуда ҳамроҳи хато
+    меояд, то мизоҷ онро аз ҳуҷҷат ҷустуҷӯ накунад.
+    """
+
+    code = ErrorCode.BILLING_PROVIDER_CURRENCY_UNSUPPORTED
+    http_status = 422
+    default_message = "Ин асъор аз ҷониби хидмати пардохт дастгирӣ намешавад."

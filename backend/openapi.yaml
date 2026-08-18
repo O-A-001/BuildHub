@@ -1300,6 +1300,15 @@ paths:
   /api/health/ready/:
     get:
       operationId: api_health_ready_retrieve
+      description: |-
+        ``GET /api/v1/health/ready/`` — база + кэш + broker.
+
+        Шакли ``checks`` (``{ном: bool}``) қарордоди устувор аст ва тағйир
+        наёфт; ``details``/``advisory``/``required`` калидҳои ИЛОВАГӢ мебошанд.
+
+        ``advisory`` (ҳозир танҳо анбор) ба статус ТАЪСИР НАМЕКУНАД — сабаб дар
+        docstring-и ``checks``: афтидани MinIO набояд ҳамаи pod-ҳои web-ро аз
+        ротация барорад.
       tags:
       - health
       security:
@@ -2760,12 +2769,28 @@ paths:
     get:
       operationId: billing_invoices_list
       description: |-
-        ``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+        ``/api/v1/billing/invoices/`` — ҲУҶҶАТ танҳо хониш.
 
         Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
         Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
-        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
-        ҳеҷ action-и навиштан умуман вуҷуд надорад.
+        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet``.
+
+        *** ЧАРО ДУ ACTION-И ``POST`` ИН ҚОИДАРО НАМЕШИКАНАНД (17.1/17.2) ***
+
+        ``checkout`` ва ``declare-payment`` ҲАР ДУ ба ҳисобнома ҳеҷ чиз
+        наменависанд:
+
+        * ``checkout`` умуман ҳеҷ сатри маҳаллӣ намесозад — вай саҳифаи пардохти
+          provider-ро мекушояд (ниг. ``services_billing.create_checkout``);
+        * ``declare-payment`` сатри ``BillingPayment``-и ``pending`` месозад ва
+          ``pending`` ба ``amount_paid`` ва ба ``status``-и ҳисобнома ДАХЛ
+          НАДОРАД. Инварианти «муштарӣ ҳуҷҷати моро тағйир намедиҳад» пурра
+          нигоҳ дошта мешавад — маҳз аз ин рӯ эъломия ва тасдиқ ду амали ҷудоянд.
+
+        ``issue``/``void``-и ҳисобнома ин ҷо ҚАСДАН НЕСТАНД: ``void``-и дастраси
+        муштарӣ ба ӯ имкони пок кардани қарзи ХУДРО медод, ``issue`` бошад аз
+        нигоҳи ӯ маъно надорад. Ҳарду дар ``services_billing`` тайёранд ва ба
+        панели платформа (``apps/platform_admin``) тааллуқ доранд.
       parameters:
       - in: query
         name: currency
@@ -2833,12 +2858,28 @@ paths:
     get:
       operationId: billing_invoices_retrieve
       description: |-
-        ``/api/v1/billing/invoices/`` — ТАНҲО ХОНИШ.
+        ``/api/v1/billing/invoices/`` — ҲУҶҶАТ танҳо хониш.
 
         Ҳисобномаро муштарӣ намесозад ва тағйир намедиҳад: он ҳуҷҷати МО аст.
         Сохтан аз ``tasks_billing.generate_recurring_invoices`` ва аз панели
-        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet`` —
-        ҳеҷ action-и навиштан умуман вуҷуд надорад.
+        платформа меояд. Аз ин рӯ ``ReadOnlyModelViewSet``, на ``ModelViewSet``.
+
+        *** ЧАРО ДУ ACTION-И ``POST`` ИН ҚОИДАРО НАМЕШИКАНАНД (17.1/17.2) ***
+
+        ``checkout`` ва ``declare-payment`` ҲАР ДУ ба ҳисобнома ҳеҷ чиз
+        наменависанд:
+
+        * ``checkout`` умуман ҳеҷ сатри маҳаллӣ намесозад — вай саҳифаи пардохти
+          provider-ро мекушояд (ниг. ``services_billing.create_checkout``);
+        * ``declare-payment`` сатри ``BillingPayment``-и ``pending`` месозад ва
+          ``pending`` ба ``amount_paid`` ва ба ``status``-и ҳисобнома ДАХЛ
+          НАДОРАД. Инварианти «муштарӣ ҳуҷҷати моро тағйир намедиҳад» пурра
+          нигоҳ дошта мешавад — маҳз аз ин рӯ эъломия ва тасдиқ ду амали ҷудоянд.
+
+        ``issue``/``void``-и ҳисобнома ин ҷо ҚАСДАН НЕСТАНД: ``void``-и дастраси
+        муштарӣ ба ӯ имкони пок кардани қарзи ХУДРО медод, ``issue`` бошад аз
+        нигоҳи ӯ маъно надорад. Ҳарду дар ``services_billing`` тайёранд ва ба
+        панели платформа (``apps/platform_admin``) тааллуқ доранд.
       parameters:
       - in: path
         name: id
@@ -2858,6 +2899,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BillingInvoiceDetail'
+          description: ''
+  /api/v1/billing/invoices/{id}/checkout/:
+    post:
+      operationId: billing_invoices_checkout_create
+      description: |-
+        ``POST /billing/invoices/{id}/checkout/`` — оғози пардохт.
+
+        ``get_object()`` изолятсияи tenant-ро медиҳад: ҳисобномаи ширкати
+        дигар 404 мегирад ва ҳеҷ гоҳ 403 — рақами ҳисобнома пайдарпайи
+        ГЛОБАЛӢ аст ва 403 мавҷудияти онро тасдиқ мекард.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing invoice.
+        required: true
+      tags:
+      - billing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingCheckoutRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillingCheckoutRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillingCheckoutRequestRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingCheckout'
+          description: ''
+  /api/v1/billing/invoices/{id}/declare-payment/:
+    post:
+      operationId: billing_invoices_declare_payment_create
+      description: |-
+        ``POST /billing/invoices/{id}/declare-payment/`` — эъломияи боҷи бонкӣ.
+
+        Ин ЭЪЛОМИЯ аст, на тасдиқ (ниг. ``services_billing.declare_payment``).
+        Ҷавоб ҳамеша ``status="pending"`` дорад ва ҳисобнома кушода мемонад.
+
+        ``@idempotent`` ҳамон қарори ``change-plan`` аст: зеркунии дукаратаи
+        тугма набояд ду эъломияи ҳамон боҷро созад. Қабати ДУЮМИ ҳимоя дар
+        база аст — ``external_id`` детерминистӣ (ҳисобнома + рақами боҷ), яъне
+        эъломияи такрорӣ ҳатто бо калиди дигар 409 мегирад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this billing invoice.
+        required: true
+      tags:
+      - billing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillingPaymentDeclareRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillingPaymentDeclareRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillingPaymentDeclareRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPayment'
           description: ''
   /api/v1/billing/invoices/{id}/download/:
     get:
@@ -2920,9 +3046,11 @@ paths:
           enum:
           - demo
           - manual
+          - stripe
         description: |-
           * `manual` - Дастӣ
           * `demo` - Намоишӣ
+          * `stripe` - Stripe
       - name: search
         required: false
         in: query
@@ -3025,9 +3153,11 @@ paths:
           enum:
           - demo
           - manual
+          - stripe
         description: |-
           * `manual` - Дастӣ
           * `demo` - Намоишӣ
+          * `stripe` - Stripe
       - name: search
         required: false
         in: query
@@ -4480,6 +4610,311 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Company'
+          description: ''
+  /api/v1/compliance/deletion-requests/:
+    get:
+      operationId: compliance_deletion_requests_list
+      description: 'Дархости несткунии ҳисоб: сохтан, дидан, бекор кардан + ошкорнома.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - user
+        description: |-
+          * `company` - Company account
+          * `user` - User account
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - failed
+          - pending
+          - processing
+        description: |-
+          * `pending` - Pending (grace period)
+          * `cancelled` - Cancelled
+          * `processing` - Processing
+          * `completed` - Completed
+          * `failed` - Failed
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAccountDeletionRequestList'
+          description: ''
+    post:
+      operationId: compliance_deletion_requests_create
+      description: Дархости несткуниро месозад ва давраи интизориро оғоз мекунад.
+      tags:
+      - compliance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequestCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequest'
+          description: ''
+  /api/v1/compliance/deletion-requests/{id}/:
+    get:
+      operationId: compliance_deletion_requests_retrieve
+      description: 'Дархости несткунии ҳисоб: сохтан, дидан, бекор кардан + ошкорнома.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this account deletion request.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequest'
+          description: ''
+  /api/v1/compliance/deletion-requests/{id}/cancel/:
+    post:
+      operationId: compliance_deletion_requests_cancel_create
+      description: Дархостро дар давраи интизорӣ бекор мекунад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this account deletion request.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionRequest'
+          description: ''
+  /api/v1/compliance/deletion-requests/disclosure/:
+    get:
+      operationId: compliance_deletion_requests_disclosure_retrieve
+      description: |-
+        Матни ошкори «чӣ мешавад ва чӣ мемонад» пеш аз тасдиқ.
+
+        UI бояд маҳз ҳамин матнро нишон диҳад: он аз ҲАМОН реестре меояд, ки
+        амалро иҷро мекунад, бинобар ин ваъда ва рафтор аз ҳам ҷудо шуда
+        наметавонанд.
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionDisclosure'
+          description: ''
+  /api/v1/compliance/exports/:
+    get:
+      operationId: compliance_exports_list
+      description: 'Содироти маълумот: сохтани job, ҳолат, рӯйхати худӣ, download-url.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scope
+        schema:
+          type: string
+          enum:
+          - company
+          - user
+        description: |-
+          * `company` - Company data export
+          * `user` - User personal data export (DSAR)
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - completed
+          - expired
+          - failed
+          - pending
+          - processing
+        description: |-
+          * `pending` - Pending
+          * `processing` - Processing
+          * `completed` - Completed
+          * `failed` - Failed
+          * `expired` - Expired
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDataExportJobList'
+          description: ''
+    post:
+      operationId: compliance_exports_create
+      description: Job-и содирот месозад ва онро ба навбати ``files`` мефиристад.
+      tags:
+      - compliance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataExportJobCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DataExportJobCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DataExportJobCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportJob'
+          description: ''
+  /api/v1/compliance/exports/{id}/:
+    get:
+      operationId: compliance_exports_retrieve
+      description: 'Содироти маълумот: сохтани job, ҳолат, рӯйхати худӣ, download-url.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this data export job.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportJob'
+          description: ''
+  /api/v1/compliance/exports/{id}/download-url/:
+    post:
+      operationId: compliance_exports_download_url_create
+      description: URL-и имзошудаи кӯтоҳумр; баъди ``expires_at`` — 410 бо коди возеҳ.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this data export job.
+        required: true
+      tags:
+      - compliance
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDownloadUrl'
           description: ''
   /api/v1/construction-stages/:
     get:
@@ -39621,6 +40056,15 @@ paths:
   /api/v1/health/ready/:
     get:
       operationId: health_ready_retrieve
+      description: |-
+        ``GET /api/v1/health/ready/`` — база + кэш + broker.
+
+        Шакли ``checks`` (``{ном: bool}``) қарордоди устувор аст ва тағйир
+        наёфт; ``details``/``advisory``/``required`` калидҳои ИЛОВАГӢ мебошанд.
+
+        ``advisory`` (ҳозир танҳо анбор) ба статус ТАЪСИР НАМЕКУНАД — сабаб дар
+        docstring-и ``checks``: афтидани MinIO набояд ҳамаи pod-ҳои web-ро аз
+        ротация барорад.
       tags:
       - health
       security:
@@ -41511,9 +41955,9 @@ paths:
     get:
       operationId: platform_invoices_list
       description: |-
-        ``GET /api/v1/platform/invoices/``.
+        ``GET`` рӯйхат / ``POST`` ҳисобномаи ДАСТӢ.
 
-        Филтрҳо: ``status``, ``currency``, ``company``, ``issued_from``,
+        Филтрҳои ``GET``: ``status``, ``currency``, ``company``, ``issued_from``,
         ``issued_to``, ``overdue``, ``q``.
       tags:
       - platform
@@ -41528,6 +41972,95 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PlatformInvoiceRow'
+          description: ''
+    post:
+      operationId: platform_invoices_create
+      description: |-
+        ``GET`` рӯйхат / ``POST`` ҳисобномаи ДАСТӢ.
+
+        Филтрҳои ``GET``: ``status``, ``currency``, ``company``, ``issued_from``,
+        ``issued_to``, ``overdue``, ``q``.
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformInvoiceCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformInvoiceCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformInvoiceCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformInvoiceRow'
+          description: ''
+  /api/v1/platform/invoices/{invoice_id}/issue/:
+    post:
+      operationId: platform_invoices_issue_create
+      description: '``POST …/invoices/{id}/issue/`` — ``draft`` → ``open``.'
+      parameters:
+      - in: path
+        name: invoice_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformInvoiceRow'
+          description: ''
+  /api/v1/platform/invoices/{invoice_id}/void/:
+    post:
+      operationId: platform_invoices_void_create
+      description: '``POST …/invoices/{id}/void/`` — сабаб ҲАТМИСТ.'
+      parameters:
+      - in: path
+        name: invoice_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformVoidInvoiceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformVoidInvoiceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformVoidInvoiceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformInvoiceRow'
           description: ''
   /api/v1/platform/me/:
     get:
@@ -41636,13 +42169,207 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/platform/operations/:
+    get:
+      operationId: platform_operations_retrieve
+      description: '``GET /api/v1/platform/operations/`` — панҷ рақами саҳифа.'
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: Тирезаи вақт бо соат (1–720, пешфарз 24).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOperationsSummary'
+          description: ''
+  /api/v1/platform/operations/attention/:
+    get:
+      operationId: platform_operations_attention_retrieve
+      description: |-
+        ``GET /api/v1/platform/operations/attention/`` — феҳристи cross-tenant.
+
+        Саҳифабандӣ НЕСТ ва ин қасдан: феҳрист аллакай дар сервис бо
+        ``ATTENTION_FEED_LIMIT`` барои ҳар код маҳдуд аст ва ҷамъан аз шаст сатр
+        зиёд намешавад. Саҳифабандии рӯйхати дар хотира сохташуда танҳо иллюзияи
+        пуррагӣ медод — ``row_limit_per_code`` дар ҷавоб ҳақиқатро мегӯяд.
+
+        Филтрҳо: ``severity``, ``code``, ``company``, ``hours``.
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: Тирезаи вақт бо соат (1–720, пешфарз 24).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAttentionFeed'
+          description: ''
+  /api/v1/platform/operations/health/:
+    get:
+      operationId: platform_operations_health_retrieve
+      description: |-
+        ``GET …/operations/health/`` — ченкунии ЗИНДАи вобастагиҳо.
+
+        Ҳеҷ чиз кэш намешавад: рақами кэшшуда дар саҳифаи саломатӣ маънои
+        «дақиқаи пеш ҳама хуб буд»-ро дорад ва ҳамон лаҳза, ки лозим мешавад,
+        хатост.
+
+        ``celery_workers.worker_count == 0`` маънои «дар ``timeout`` сония ҳеҷ
+        worker ҷавоб надод»-ро дорад — на бештар. Ин ягона ченкунии ВОҚЕИИ зинда
+        будани Celery дар система аст.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformHealth'
+          description: ''
+  /api/v1/platform/operations/notification-deliveries/:
+    get:
+      operationId: platform_operations_notification_deliveries_list
+      description: |-
+        ``GET …/operations/notification-deliveries/`` — кӯшишҳои таҳвили паём.
+
+        Пешфарз танҳо ``failed``. Филтрҳо: ``status``, ``channel``, ``company``,
+        ``provider``, ``error_code``, ``hours``.
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: Тирезаи вақт бо соат (1–720, пешфарз 24).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformNotificationDeliveryRow'
+          description: ''
+  /api/v1/platform/operations/task-failures/:
+    get:
+      operationId: platform_operations_task_failures_list
+      description: |-
+        ``GET …/operations/task-failures/`` — вазифаҳои ноками Celery.
+
+        Пешфарз танҳо КУШОДА (``?resolved=true`` ҳалшударо мебинад). Филтрҳо:
+        ``resolved``, ``task_name``, ``queue``, ``q``.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformTaskFailureRow'
+          description: ''
+  /api/v1/platform/operations/task-failures/{failure_id}/resolve/:
+    post:
+      operationId: platform_operations_task_failures_resolve_create
+      description: |-
+        ``POST …/operations/task-failures/{id}/resolve/`` — қайди «ҳал шуд».
+
+        Ин ягона амали НАВИШТи саҳифа аст, бинобар ин синфи дарвоза
+        ``HasPlatformPermission`` (на ``ReadOnly``) ва ``throttle_scope``-и
+        навишт мебошад.
+      parameters:
+      - in: path
+        name: failure_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformTaskFailureResolveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformTaskFailureResolveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformTaskFailureResolveRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformTaskFailureRow'
+          description: ''
+  /api/v1/platform/operations/webhook-deliveries/:
+    get:
+      operationId: platform_operations_webhook_deliveries_list
+      description: |-
+        ``GET …/operations/webhook-deliveries/`` — таҳвили webhook аз ҳама ширкат.
+
+        Пешфарз танҳо ``failed``/``exhausted``. Филтрҳо: ``status``, ``company``,
+        ``event_code``, ``endpoint``, ``hours``.
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: Тирезаи вақт бо соат (1–720, пешфарз 24).
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformWebhookDeliveryRow'
+          description: ''
   /api/v1/platform/payments/:
     get:
       operationId: platform_payments_list
       description: |-
-        ``GET /api/v1/platform/payments/``.
+        ``GET`` рӯйхат / ``POST`` сабти боҷи бонкии ДАСТӢ.
 
-        Филтрҳо: ``status``, ``provider``, ``company``, ``currency``,
+        Филтрҳои ``GET``: ``status``, ``provider``, ``company``, ``currency``,
         ``received_from``, ``received_to``.
       tags:
       - platform
@@ -41657,6 +42384,37 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PlatformPaymentRow'
+          description: ''
+    post:
+      operationId: platform_payments_create
+      description: |-
+        ``GET`` рӯйхат / ``POST`` сабти боҷи бонкии ДАСТӢ.
+
+        Филтрҳои ``GET``: ``status``, ``provider``, ``company``, ``currency``,
+        ``received_from``, ``received_to``.
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPaymentRow'
           description: ''
   /api/v1/platform/plans/:
     get:
@@ -41845,6 +42603,115 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PlatformSubscriptionRow'
+          description: ''
+  /api/v1/platform/subscriptions/{subscription_id}/cancel/:
+    post:
+      operationId: platform_subscriptions_cancel_create
+      description: '``POST …/subscriptions/{id}/cancel/`` — пешфарз дар охири давра.'
+      parameters:
+      - in: path
+        name: subscription_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformCancelSubscriptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformCancelSubscriptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformCancelSubscriptionRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSubscriptionRow'
+          description: ''
+  /api/v1/platform/subscriptions/{subscription_id}/change-plan/:
+    post:
+      operationId: platform_subscriptions_change_plan_create
+      description: |-
+        ``POST …/subscriptions/{id}/change-plan/``.
+
+        ``expected_version`` ҲАТМИСТ — мизоҷ онро аз ``row_version``-и ҳамон
+        сатри рӯйхат мегирад. Номувофиқӣ 409 ``saas_stale_version`` медиҳад ва
+        ин маҳз он чизест, ки ду операторро аз пӯшонидани кори ҳамдигар нигоҳ
+        медорад.
+      parameters:
+      - in: path
+        name: subscription_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformChangePlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformChangePlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformChangePlanRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSubscriptionRow'
+          description: ''
+  /api/v1/platform/subscriptions/{subscription_id}/reactivate/:
+    post:
+      operationId: platform_subscriptions_reactivate_create
+      description: '``POST …/subscriptions/{id}/reactivate/``.'
+      parameters:
+      - in: path
+        name: subscription_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformReactivateSubscriptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformReactivateSubscriptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformReactivateSubscriptionRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformSubscriptionRow'
           description: ''
   /api/v1/platform/support-sessions/:
     get:
@@ -49387,8 +50254,19 @@ paths:
   /api/v1/public-site/domains/{id}/verify/:
     post:
       operationId: public_site_domains_verify_create
-      description: 'Тасдиқи дастӣ: token-и пешниҳодшуда бо token-и сабтшуда муқоиса
-        мешавад.'
+      description: |-
+        Санҷиши DNS: сабти TXT-и зонаи домен хонда мешавад. БЕ бадан.
+
+        【ЧАРО дар дархости web, на дар Celery】Санҷиш бучети сахт дорад
+        (``dns_check.DNS_TOTAL_BUDGET`` = 4 сония дар сатҳи resolver), пас
+        nameserver-и суст воркерро дароз нигоҳ дошта наметавонад ва
+        ``WriteScopedRateThrottle`` шумораи дархостро маҳдуд мекунад. Ба ивазаш
+        корбар ҷавоби ФАВРӢ мегирад — ба ҷои 202 ва poll-и чархзананда, ки
+        барои як зеркунии тугма меъмории зиёдатӣ мебуд. Такрорсанҷии ХУДКОР
+        (бе корбар) кори task-и даврии ``recheck_pending_domains`` аст.
+
+        TLS ҳамин ҷо низ санҷида мешавад, вале ТАНҲО пас аз муваффақияти DNS:
+        то исботи моликият ҳеҷ пайвасти TCP ба номи бегона кушода намешавад.
       parameters:
       - in: path
         name: id
@@ -64969,6 +65847,140 @@ paths:
           description: ''
 components:
   schemas:
+    AccountDeletionRequest:
+      type: object
+      description: |-
+        Намоиши дархост.
+
+        ``reason`` ба ҷавоб НАМЕБАРОЯД: он матни озоди корбар аст ва метавонад
+        маълумоти шахсии шахси сеюмро дошта бошад; рӯйхати дархостҳоро бошад
+        маъмури ширкат мебинад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/AccountDeletionScopeEnum'
+          readOnly: true
+        subject_user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AccountDeletionStatusEnum'
+          readOnly: true
+        effect:
+          allOf:
+          - $ref: '#/components/schemas/EffectEnum'
+          readOnly: true
+        execute_after:
+          type: string
+          format: date-time
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        result:
+          readOnly: true
+        error_note:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - cancelled_at
+      - cancelled_by
+      - completed_at
+      - created_at
+      - effect
+      - error_note
+      - execute_after
+      - id
+      - requested_by
+      - result
+      - row_version
+      - scope
+      - status
+      - subject_user
+      - updated_at
+    AccountDeletionRequestCreateRequest:
+      type: object
+      description: |-
+        Дархости несткунии нав.
+
+        ``acknowledge_effect`` ҲАТМАН ``True`` бояд бошад. Ин на расмият, балки
+        талаботи «ҳеҷ ваъдаи дурӯғ» дар шакли СОХТОРӢ мебошад: мизоҷ дар як
+        дархост ҳам амалро мехоҳад, ҳам тасдиқ мекунад, ки маънои воқеии онро
+        (анонимизатсия, на ҳазфи пурра) фаҳмидааст. Матни ҳамон маънӣ аз
+        ``GET .../disclosure/`` меояд ва аз ҲАМОН реестре сохта мешавад, ки амалро
+        иҷро мекунад.
+      properties:
+        scope:
+          $ref: '#/components/schemas/AccountDeletionScopeEnum'
+        subject_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          maxLength: 500
+        acknowledge_effect:
+          type: boolean
+      required:
+      - acknowledge_effect
+      - scope
+    AccountDeletionScopeEnum:
+      enum:
+      - company
+      - user
+      type: string
+      description: |-
+        * `company` - Company account
+        * `user` - User account
+    AccountDeletionStatusEnum:
+      enum:
+      - pending
+      - cancelled
+      - processing
+      - completed
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending (grace period)
+        * `cancelled` - Cancelled
+        * `processing` - Processing
+        * `completed` - Completed
+        * `failed` - Failed
     ActionItem:
       type: object
       properties:
@@ -67848,6 +68860,73 @@ components:
         * `accrual` - Accrual
         * `actual` - Actual
         * `cash` - Cash
+    BillingCheckout:
+      type: object
+      description: |-
+        Ҷавоби checkout — қарордоди тугмаи «Пардохт»-и UI.
+
+        ``checkout_url`` ``allow_null`` аст ва ин маънои МАЪНОДОР дорад: provider-и
+        дастӣ саҳифаи пардохт НАДОРАД ва ``None`` ба UI мегӯяд «дастурро нишон
+        деҳ». URL-и сохта дар ин ҷо тугмаеро месохт, ки ба ҳеҷ ҷо намебарад.
+
+        ``is_demo`` ҲАМЕША дар ҷавоб аст — §11.9.
+      properties:
+        provider:
+          type: string
+          readOnly: true
+        is_demo:
+          type: boolean
+          readOnly: true
+        checkout_url:
+          type: string
+          readOnly: true
+          nullable: true
+        instructions:
+          type: string
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        return_url:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - amount
+      - checkout_url
+      - currency
+      - instructions
+      - is_demo
+      - provider
+      - reference
+      - return_url
+    BillingCheckoutRequestRequest:
+      type: object
+      description: |-
+        Дархости кушодани пардохт (Phase 17.1).
+
+        ``return_path`` маҳз РОҲ аст, на URL: қабули URL-и мутлақ ин сарҳадро ба
+        redirect-и кушода табдил медод, зеро провайдер браузери корбарро ба он
+        мебарад (ниг. ``services_billing._safe_return_url``).
+
+        ``provider`` ихтиёрист — набудани он ба provider-и пешфарзи танзимот
+        меафтад. Коди ношинос (аз ҷумла provider-и воқеии бе калид) 422 мегирад.
+      properties:
+        provider:
+          type: string
+          default: ''
+          maxLength: 20
+          pattern: ^[-a-zA-Z0-9_]+$
+        return_path:
+          type: string
+          default: ''
+          maxLength: 255
     BillingInvoice:
       type: object
       description: Сатри рӯйхати ҳисобномаҳо — БЕ сатрҳои дохилӣ.
@@ -68167,6 +69246,14 @@ components:
         failure_reason:
           type: string
           readOnly: true
+        refunded_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        refund_reason:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -68183,15 +69270,42 @@ components:
       - provider
       - received_at
       - reference
+      - refund_reason
+      - refunded_at
       - status
+    BillingPaymentDeclareRequest:
+      type: object
+      description: |-
+        Эъломияи боҷи бонкӣ аз тарафи муштарӣ (Phase 17.2).
+
+        Ин ЭЪЛОМИЯ аст, на тасдиқ: сатр бо ҳолати ``pending`` менишинад ва ба
+        ``amount_paid`` дахл надорад. Сабаб дар ``services_billing`` ошкоро
+        навишта шудааст — тасдиқи худи муштарӣ хидмати ройгон мешуд.
+
+        ``reference`` ҲАТМӢ ва ``allow_blank=False``: оператор эъломияро маҳз бо
+        рақами боҷ ба дафтари бонк мебандад.
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - amount
+      - reference
     BillingPaymentProviderEnum:
       enum:
       - manual
       - demo
+      - stripe
       type: string
       description: |-
         * `manual` - Дастӣ
         * `demo` - Намоишӣ
+        * `stripe` - Stripe
     BillingPaymentStatusEnum:
       enum:
       - pending
@@ -70082,7 +71196,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/CRMExportJobStatusEnum'
+          - $ref: '#/components/schemas/DataExportStatusEnum'
           readOnly: true
         row_count:
           type: integer
@@ -70152,20 +71266,6 @@ components:
         filters: {}
       required:
       - target
-    CRMExportJobStatusEnum:
-      enum:
-      - pending
-      - processing
-      - completed
-      - failed
-      - expired
-      type: string
-      description: |-
-        * `pending` - Pending
-        * `processing` - Processing
-        * `completed` - Completed
-        * `failed` - Failed
-        * `expired` - Expired
     CRMExportTargetEnum:
       enum:
       - contacts
@@ -71543,7 +72643,16 @@ components:
       - total
     CompanyDomain:
       type: object
-      description: Намоиши домейн. ``verification_token`` ҚАСДАН нест.
+      description: |-
+        Намоиши домейн бо натиҷаи санҷиш ва дастури DNS.
+
+        ``dns_instructions`` токенро дар бар мегирад ва ин ҚАСДАН аст: бе он
+        корбар сабти TXT сохта наметавонад ва тасдиқ умуман имконнопазир аст.
+        Дастрасӣ бо иҷозати ``public_site.manage_domain`` ва доираи tenant
+        маҳдуд мешавад (домени ширкати бегона → 404, на ҷавоби холӣ).
+
+        Худи майдони ``verification_token`` ҷудо БАРОВАРДА НАМЕШАВАД: як шакли
+        ягона (сатри пурраи сабт) камтар имкони хатои корбар медиҳад.
       properties:
         id:
           type: string
@@ -71568,6 +72677,44 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        failure_reason:
+          type: string
+          readOnly: true
+        last_checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        check_attempts:
+          type: integer
+          readOnly: true
+        tls_status:
+          type: string
+          readOnly: true
+        tls_checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        dns_instructions:
+          type: object
+          nullable: true
+          properties:
+            txt_record_type:
+              type: string
+            txt_record_name:
+              type: string
+            txt_record_value:
+              type: string
+            target_record_type:
+              type: string
+            target_record_name:
+              type: string
+            target_record_value:
+              type: string
+            apex_requires_a_record:
+              type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -71577,12 +72724,18 @@ components:
           format: date-time
           readOnly: true
       required:
+      - check_attempts
       - created_at
+      - dns_instructions
       - domain
       - domain_type
+      - failure_reason
       - id
       - is_primary
+      - last_checked_at
       - status
+      - tls_checked_at
+      - tls_status
       - updated_at
       - verified_at
     CompanyDomainStatusEnum:
@@ -78858,6 +80011,127 @@ components:
       - code
       - unit
       - value
+    DataExportJob:
+      type: object
+      description: 'Намоиши job: ҳолат + метаданни БЕХАТАРи архив (бе роҳи хом).'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/DataExportScopeEnum'
+          readOnly: true
+        subject_user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DataExportStatusEnum'
+          readOnly: true
+        row_count:
+          type: integer
+          readOnly: true
+        datasets:
+          readOnly: true
+        truncated:
+          type: boolean
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error_note:
+          type: string
+          readOnly: true
+        result_filename:
+          type: string
+          nullable: true
+          readOnly: true
+        result_size:
+          type: integer
+          nullable: true
+          readOnly: true
+        result_content_type:
+          type: string
+          nullable: true
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - datasets
+      - error_note
+      - expires_at
+      - id
+      - result_content_type
+      - result_filename
+      - result_size
+      - row_count
+      - row_version
+      - scope
+      - status
+      - subject_user
+      - truncated
+      - updated_at
+    DataExportJobCreateRequest:
+      type: object
+      description: |-
+        Дархости содироти нав.
+
+        ``subject_user_id`` танҳо барои ``scope=user`` маъно дорад; холӣ будани он
+        маънои «маълумоти ХУДИ ман»-ро дорад. Гейти иҷозат дар service аст
+        (``services_export.resolve_subject``) — корбари бегона 404 мегирад, на 403.
+      properties:
+        scope:
+          $ref: '#/components/schemas/DataExportScopeEnum'
+        subject_user_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - scope
+    DataExportScopeEnum:
+      enum:
+      - company
+      - user
+      type: string
+      description: |-
+        * `company` - Company data export
+        * `user` - User personal data export (DSAR)
+    DataExportStatusEnum:
+      enum:
+      - pending
+      - processing
+      - completed
+      - failed
+      - expired
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `processing` - Processing
+        * `completed` - Completed
+        * `failed` - Failed
+        * `expired` - Expired
     DealStage:
       type: object
       description: |-
@@ -79999,6 +81273,25 @@ components:
           minimum: 0
       required:
       - expected_version
+    DeletionDisclosure:
+      type: object
+      description: Матни ошкори «чӣ мешавад ва чӣ мемонад».
+      properties:
+        effect:
+          type: string
+        grace_days:
+          type: integer
+        summary:
+          type: string
+        retained:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - effect
+      - grace_days
+      - retained
+      - summary
     DeliveryDayPoint:
       type: object
       description: Як сутуни диаграммаи 7-рӯза. ``failed`` = ``failed`` + ``exhausted``.
@@ -80696,6 +81989,12 @@ components:
         * `update_existing` - Update existing
         * `merge` - Merge
         * `error` - Error
+    EffectEnum:
+      enum:
+      - anonymize
+      type: string
+      description: '* `anonymize` - Personal data erased; financial/audit records
+        retained'
     EmploymentTypeEnum:
       enum:
       - employee
@@ -83271,6 +84570,17 @@ components:
           minimum: 0
       required:
       - expected_version
+    ExportDownloadUrl:
+      type: object
+      description: Ҷавоби ``download-url`` — URL-и имзошудаи кӯтоҳумр.
+      properties:
+        url:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - expires_in
+      - url
     ExtAttendance:
       type: object
       description: |-
@@ -95016,6 +96326,29 @@ components:
       required:
       - item
       - project
+    PaginatedAccountDeletionRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountDeletionRequest'
     PaginatedActivityHistoryList:
       type: object
       required:
@@ -96442,6 +97775,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DailySiteReportList'
+    PaginatedDataExportJobList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataExportJob'
     PaginatedDealStageList:
       type: object
       required:
@@ -106150,6 +107506,90 @@ components:
       - mrr
       - plan_code
       - plan_name
+    PlatformAttentionFeed:
+      type: object
+      description: |-
+        ``row_limit_per_code`` қасдан дар ҷавоб аст.
+
+        Феҳрист барои ҲАР код то ``ATTENTION_FEED_LIMIT`` сатр мегирад. Бе ин
+        рақам мизоҷ «20 мушкил» -ро ҳамчун «ҳамагӣ 20 мушкил» мехонд, дар ҳоле
+        ки шояд садто бошад. ``total`` шумораи сатрҳои БАРГАРДОНИДАШУДА аст, на
+        ҷамъи воқеӣ — ва ҳамин ҷо ошкоро гуфта мешавад.
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformAttentionRow'
+          readOnly: true
+        total:
+          type: integer
+          readOnly: true
+        by_severity:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+        window_hours:
+          type: integer
+          readOnly: true
+        row_limit_per_code:
+          type: integer
+          readOnly: true
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - by_severity
+      - generated_at
+      - items
+      - row_limit_per_code
+      - total
+      - window_hours
+    PlatformAttentionRow:
+      type: object
+      description: |-
+        Як сатри «диққат талаб мекунад» — ҳамон сохтори ``services_overview``.
+
+        ``context`` ``DictField``-и озод аст ва ин қасдан: ҳар код маълумоти
+        худро мегузорад (``consecutive_failures``, ``attempt_count``,
+        ``days_left``). Схемаи сахт ин ҷо маънои се синфи serializer барои се
+        коди феҳрист мебуд — ва ҳар коди нав тағйири схема талаб мекард.
+      properties:
+        code:
+          type: string
+          readOnly: true
+        severity:
+          type: string
+          readOnly: true
+        object_type:
+          type: string
+          readOnly: true
+        object_id:
+          type: string
+          readOnly: true
+        object_label:
+          type: string
+          readOnly: true
+        context:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        company_id:
+          type: string
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+      required:
+      - code
+      - company_id
+      - company_name
+      - context
+      - object_id
+      - object_label
+      - object_type
+      - severity
     PlatformAuditEvent:
       type: object
       properties:
@@ -106269,6 +107709,43 @@ components:
       - plan_distribution
       - trials_ending
       - trials_ending_window_days
+    PlatformCancelSubscriptionRequest:
+      type: object
+      description: '``at_period_end`` пешфарз ``True`` — хомӯшкунии фаврӣ қарори ошкор
+        аст.'
+      properties:
+        at_period_end:
+          type: boolean
+          default: true
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    PlatformChangePlanRequest:
+      type: object
+      description: |-
+        Иваз кардани план. ``expected_version`` ҳатмист ва пешфарз НАДОРАД.
+
+        Пешфарзи «версияи охирин» optimistic locking-ро хомӯш мекард: ду
+        оператор ҳамзамон ду планро таъин мекарданд ва дуюмӣ якумиро хомӯшона
+        мепӯшонд. Версия аз ``row_version``-и ҳамон сатри рӯйхат меояд.
+      properties:
+        plan_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        expected_version:
+          type: integer
+        force:
+          type: boolean
+          default: false
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - expected_version
+      - plan_code
     PlatformCompanyDetail:
       type: object
       description: Шаш бахши §17 — сохти онҳо дар ``services_companies.company_detail``.
@@ -106332,6 +107809,8 @@ components:
           type: integer
         project_count:
           type: integer
+        storage_bytes:
+          type: integer
         created_at:
           type: string
           format: date-time
@@ -106350,6 +107829,7 @@ components:
       - project_count
       - slug
       - status
+      - storage_bytes
       - subscription_status
       - trial_ends_at
       - user_count
@@ -106421,6 +107901,159 @@ components:
       - new_companies_30d
       - storage_bytes
       - subscriptions
+    PlatformHealth:
+      type: object
+      description: |-
+        ``GET /platform/operations/health/`` — ченкунии ЗИНДА, на кэш.
+
+        ``degraded`` рӯйхати номи ченкуниҳои ноком аст — то UI бе гаштан аз рӯи
+        ``checks`` фавран сарлавҳа нависад.
+      properties:
+        status:
+          type: string
+          readOnly: true
+        checks:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PlatformHealthCheck'
+          readOnly: true
+        degraded:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        checked_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - checked_at
+      - checks
+      - degraded
+      - status
+    PlatformHealthCheck:
+      type: object
+      description: |-
+        Натиҷаи ЯК ченкунӣ.
+
+        ``detail`` матни ошкори маънои ченкунӣ аст ва ҳатман хонда мешавад:
+        ``ok=True`` барои анбор метавонад маънои «backend маҳаллӣ аст ва ҳеҷ
+        ченкунии шабакавӣ иҷро нашуд»-ро дошта бошад.
+      properties:
+        ok:
+          type: boolean
+          readOnly: true
+        detail:
+          type: string
+          readOnly: true
+        latency_ms:
+          type: number
+          format: double
+          readOnly: true
+        worker_count:
+          type: integer
+          readOnly: true
+        workers:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        timeout_seconds:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - detail
+      - latency_ms
+      - ok
+      - timeout_seconds
+      - worker_count
+      - workers
+    PlatformInvoiceCreateRequest:
+      type: object
+      description: |-
+        ``POST /platform/invoices/`` — ҳисобномаи ДАСТӢ.
+
+        ``company_id`` ҳатмист ва дар бадан меистад, на дар роҳ: як оператор дар
+        як саҳифа барои чанд муштарӣ ҳуҷҷат месозад ва роҳи алоҳида барои ҳар
+        ширкат саҳифаро ба се дархост тақсим мекард.
+      properties:
+        company_id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformInvoiceLineRequest'
+        period_start:
+          type: string
+          format: date-time
+        period_end:
+          type: string
+          format: date-time
+        plan_code:
+          type: string
+          default: ''
+          maxLength: 64
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          default: '0.00'
+        tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          default: '0.00'
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        issue:
+          type: boolean
+          default: true
+      required:
+      - company_id
+      - lines
+      - period_end
+      - period_start
+    PlatformInvoiceLineRequest:
+      type: object
+      description: |-
+        Як сатри ҳисобномаи дастӣ.
+
+        ``amount`` ихтиёрист: агар дода нашавад, ``create_invoice`` онро аз
+        ``quantity × unit_price`` ҳисоб мекунад. Он ҷое лозим мешавад, ки
+        тахфифи САТРӢ ҳаст ва ҷамъ ба зарб рост намеояд.
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 255
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          default: '1.00'
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          default: '0.00'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        sort_order:
+          type: integer
+      required:
+      - description
     PlatformInvoiceRow:
       type: object
       description: Сатри рӯйхати ҳисобномаҳои ПЛАТФОРМА (BuildHub → ширкат).
@@ -106693,6 +108326,217 @@ components:
       required:
       - count
       - month
+    PlatformNotificationDeliveryRow:
+      type: object
+      description: |-
+        Сатри кӯшиши таҳвили огоҳинома.
+
+        ``title``/``body``/``data``-и огоҳинома ва почтаи гиранда ОШКОРО
+        НЕСТАНД. ``notification_type`` коди СИСТЕМА аст (``invoice_issued`` ва
+        ғ.) ва бе он оператор намефаҳмид, кадом ҷараён шикастааст.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        company_name:
+          type: string
+          readOnly: true
+        notification_id:
+          type: string
+          format: uuid
+          readOnly: true
+        notification_type:
+          type: string
+          readOnly: true
+        recipient_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        channel:
+          type: string
+          readOnly: true
+        provider:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        attempt:
+          type: integer
+          readOnly: true
+        error_code:
+          type: string
+          readOnly: true
+        scheduled_for:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        failed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - attempt
+      - channel
+      - company_id
+      - company_name
+      - created_at
+      - error_code
+      - failed_at
+      - id
+      - notification_id
+      - notification_type
+      - provider
+      - recipient_id
+      - scheduled_for
+      - sent_at
+      - status
+    PlatformOperationsSummary:
+      type: object
+      description: Ҷамъбасти саҳифа. Таърифи ҳар рақам дар ``operations_summary``.
+      properties:
+        window_hours:
+          type: integer
+          readOnly: true
+        webhook_endpoints_total:
+          type: integer
+          readOnly: true
+        webhook_endpoints_disabled:
+          type: integer
+          readOnly: true
+        webhook_endpoints_paused:
+          type: integer
+          readOnly: true
+        webhook_deliveries_total:
+          type: integer
+          readOnly: true
+        webhook_deliveries_succeeded:
+          type: integer
+          readOnly: true
+        webhook_deliveries_failed:
+          type: integer
+          readOnly: true
+        webhook_deliveries_exhausted:
+          type: integer
+          readOnly: true
+        notification_attempts_total:
+          type: integer
+          readOnly: true
+        notification_attempts_sent:
+          type: integer
+          readOnly: true
+        notification_attempts_failed:
+          type: integer
+          readOnly: true
+        notification_attempts_deferred:
+          type: integer
+          readOnly: true
+        task_failures_open:
+          type: integer
+          readOnly: true
+        task_failures_resolved:
+          type: integer
+          readOnly: true
+        api_keys_expiring_soon:
+          type: integer
+          readOnly: true
+        api_key_expiry_window_days:
+          type: integer
+          readOnly: true
+        generated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - api_key_expiry_window_days
+      - api_keys_expiring_soon
+      - generated_at
+      - notification_attempts_deferred
+      - notification_attempts_failed
+      - notification_attempts_sent
+      - notification_attempts_total
+      - task_failures_open
+      - task_failures_resolved
+      - webhook_deliveries_exhausted
+      - webhook_deliveries_failed
+      - webhook_deliveries_succeeded
+      - webhook_deliveries_total
+      - webhook_endpoints_disabled
+      - webhook_endpoints_paused
+      - webhook_endpoints_total
+      - window_hours
+    PlatformPaymentCreateRequest:
+      type: object
+      description: |-
+        ``POST /platform/payments/`` — сабти боҷи бонкии ВОҚЕӢ.
+
+        ``external_id`` (рақами амалиёти бонкӣ) ихтиёрист, вале ТАВСИЯ мешавад:
+        ҷуфти ``(provider, external_id)`` дар база ЯГОНА аст ва маҳз он такрори
+        ҳамон варақаро дар сатҳи база мебандад.
+      properties:
+        company_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          minLength: 1
+          default: TJS
+          maxLength: 3
+        invoice_id:
+          type: string
+          format: uuid
+          nullable: true
+        external_id:
+          type: string
+          default: ''
+          maxLength: 255
+        reference:
+          type: string
+          default: ''
+          maxLength: 255
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PlatformPaymentCreateStatusEnum'
+          default: succeeded
+        failure_reason:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - amount
+      - company_id
+    PlatformPaymentCreateStatusEnum:
+      enum:
+      - succeeded
+      - pending
+      - failed
+      type: string
+      description: |-
+        * `succeeded` - succeeded
+        * `pending` - pending
+        * `failed` - failed
     PlatformPaymentRow:
       type: object
       description: |-
@@ -106968,6 +108812,13 @@ components:
             $ref: '#/components/schemas/PlatformPlanReorderItemRequest'
       required:
       - items
+    PlatformReactivateSubscriptionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
     PlatformReasonRequest:
       type: object
       description: |-
@@ -107099,6 +108950,9 @@ components:
           format: decimal
           pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
           readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -107117,8 +108971,88 @@ components:
       - mrr
       - plan_code
       - plan_name
+      - row_version
       - status
       - trial_ends_at
+    PlatformTaskFailureResolveRequest:
+      type: object
+      description: |-
+        Қайд «дидам ва ҳал кардам». Эзоҳ ихтиёрист.
+
+        Сабаб дар ин ҷо ҲАТМӢ НЕСТ (баръакси боздоштани ширкат): ин амал ба
+        муштарӣ ҳеҷ таъсир надорад ва талаби матни ҳатмӣ операторро ба навиштани
+        «ok» водор мекард — журнали пур аз калимаи бемаъно аз журнали холӣ
+        бадтар аст.
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+    PlatformTaskFailureRow:
+      type: object
+      description: |-
+        Сатри реестри нокомии вазифа — ҶАМЪбаст, на як иҷрои алоҳида.
+
+        ``occurrences`` шумораи такрори ҲАМОН ҷуфти (вазифа, синфи истисно) аст.
+        ``last_task_id`` барои ҷустуҷӯи ҳамон иҷро дар логи сервер меравад:
+        traceback дар база нест ва ҳамин ID роҳи расидан ба он аст.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        task_name:
+          type: string
+          readOnly: true
+        queue:
+          type: string
+          readOnly: true
+        exception_class:
+          type: string
+          readOnly: true
+        exception_message:
+          type: string
+          readOnly: true
+        last_task_id:
+          type: string
+          readOnly: true
+        occurrences:
+          type: integer
+          readOnly: true
+        first_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+        resolved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        resolved_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        resolve_note:
+          type: string
+          readOnly: true
+      required:
+      - exception_class
+      - exception_message
+      - first_seen_at
+      - id
+      - last_seen_at
+      - last_task_id
+      - occurrences
+      - queue
+      - resolve_note
+      - resolved_at
+      - resolved_by_id
+      - task_name
     PlatformUsageDistribution:
       type: object
       properties:
@@ -107140,6 +109074,97 @@ components:
       - companies
       - metric
       - total
+    PlatformVoidInvoiceRequest:
+      type: object
+      description: |-
+        Сабаб ҲАТМИСТ — ``void_invoice`` бе он кор намекунад.
+
+        ``allow_blank=False`` (пешфарз) қасдан: сатри холӣ бояд 400-и валидатсия
+        диҳад, на 422-и қоидаи домен, то мизоҷ майдони дақиқро нишон диҳад.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - reason
+    PlatformWebhookDeliveryRow:
+      type: object
+      description: |-
+        Сатри таҳвили webhook.
+
+        ``payload`` ва ``response_snippet`` ОШКОРО НЕСТАНД: аввалӣ маълумоти
+        худи муштарӣ, дуюмӣ ҷавоби сервери ӯ. ``error_message`` то 200 нишона
+        бурида мешавад (``services_operations.ERROR_TEXT_LIMIT``).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+        endpoint_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        endpoint_name:
+          type: string
+          readOnly: true
+        event_code:
+          type: string
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        attempt_count:
+          type: integer
+          readOnly: true
+        response_status:
+          type: integer
+          readOnly: true
+          nullable: true
+        error_message:
+          type: string
+          readOnly: true
+        duration_ms:
+          type: integer
+          readOnly: true
+          nullable: true
+        next_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - attempt_count
+      - company_id
+      - company_name
+      - completed_at
+      - created_at
+      - duration_ms
+      - endpoint_id
+      - endpoint_name
+      - error_message
+      - event_code
+      - id
+      - next_attempt_at
+      - response_status
+      - status
     PortalActivateRequest:
       type: object
       description: Фаъолсозӣ бо токени даъватнома.

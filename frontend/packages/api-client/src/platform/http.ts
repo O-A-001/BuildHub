@@ -31,13 +31,22 @@ import type { QueryParams } from "../index";
  * `del` бадани ИХТИЁРӢ мегирад: `PlatformMemberDetailView.delete`
  * `request.data.get("reason", …)`-ро мехонад, яъне сабаб дар БАДАН меравад,
  * на дар query.
+ *
+ * *** ЧАРО `post` АРГУМЕНТИ СЕЮМ ГИРИФТ (Phase 17.2) ***
+ * Ду сарҳади нави биллинг бо `@idempotent(..., required=False)` пӯшида
+ * шудаанд (`POST invoices/`, `POST payments/`). Барои дархости ПУЛ ин на
+ * ороиш аст: такрори ШАБАКАВИИ як варақаи бонкӣ бе калид ду сатри пардохти
+ * ҷудо месохт. Калид ИХТИЁРист (сервер онро талаб намекунад), вале мизоҷ
+ * онро ҳамеша мефиристад — ва маҳз аз ин рӯ он ба ҳамон методи `post`
+ * илова шуд, на ба методи дуюми параллел.
  */
 export interface PlatformHttp {
   /** `GET`-и ҷавоби ғайрисаҳифабандӣ (танҳо `dashboard/` ва тафсилоти ширкат). */
   get<T>(path: string, params?: QueryParams): Promise<T>;
   /** `GET`-и рӯйхати саҳифабандишуда — `DefaultPageNumberPagination`. */
   getList<T>(path: string, params?: QueryParams): Promise<Paginated<T>>;
-  post<T>(path: string, body?: unknown): Promise<T>;
+  /** `POST` бо сарлавҳаи ИХТИЁРИИ `Idempotency-Key`. */
+  post<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T>;
   /** `PATCH` — ТАНҲО `plans/{id}/` (ниг. docstring-и болоӣ). */
   patch<T>(path: string, body?: unknown): Promise<T>;
   /** `DELETE` бо бадани ихтиёрӣ (сабаби бекоркунӣ). */
@@ -128,14 +137,41 @@ export const PLATFORM_SUPPORT_SESSIONS_ROOT = `${PLATFORM_ROOT}support-sessions/
  */
 export const PLATFORM_PLANS_ROOT = `${PLATFORM_ROOT}plans/`;
 
-/** `GET /api/v1/platform/subscriptions/` — `platform.billing_manage`. */
+/**
+ * `GET|POST /api/v1/platform/subscriptions/…` — `platform.billing_manage`.
+ *
+ * Аз Phase 17.2 се амали навишт дорад: `change-plan/`, `cancel/`,
+ * `reactivate/`. Ҳар се `services_billing_ops`-ро даъват мекунанд, ки худаш
+ * ба `apps/subscriptions/services_subscription` меравад — мантиқи молиявӣ ЯК
+ * ҷо мемонад.
+ */
 export const PLATFORM_SUBSCRIPTIONS_ROOT = `${PLATFORM_ROOT}subscriptions/`;
 
-/** `GET /api/v1/platform/invoices/` — `platform.billing_manage`. */
+/** `GET|POST /api/v1/platform/invoices/…` — `platform.billing_manage`. */
 export const PLATFORM_INVOICES_ROOT = `${PLATFORM_ROOT}invoices/`;
 
-/** `GET /api/v1/platform/payments/` — `platform.billing_manage`. */
+/** `GET|POST /api/v1/platform/payments/` — `platform.billing_manage`. */
 export const PLATFORM_PAYMENTS_ROOT = `${PLATFORM_ROOT}payments/`;
+
+/**
+ * `/api/v1/platform/operations/…` — `platform.operations_view` (Phase 17.6).
+ *
+ * Реша, на роҳи пурра: панҷ зерроҳ дорад (`""`, `attention/`, `health/`,
+ * `webhook-deliveries/`, `notification-deliveries/`, `task-failures/`) ва
+ * ҳамаашон дар як дарвоза мезиянд.
+ *
+ * ДИҚҚАТ: худи `PLATFORM_OPERATIONS_ROOT` роҳи КОРӢ аст —
+ * `GET /platform/operations/` ҷамъбастро медиҳад.
+ */
+export const PLATFORM_OPERATIONS_ROOT = `${PLATFORM_ROOT}operations/`;
+
+/**
+ * `GET /api/v1/platform/analytics/` — `platform.usage_view`.
+ *
+ * Роҳи ПУРРА, на реша: `analytics/` дар backend ҳеҷ зерроҳ надорад ва эълони
+ * реша ба даъваткунанда ваъдаи зерроҳҳои набуда медод.
+ */
+export const PLATFORM_ANALYTICS_ROOT = `${PLATFORM_ROOT}analytics/`;
 
 /**
  * `GET /api/v1/platform/billing/summary/` — §21, `platform.billing_manage`.
@@ -158,11 +194,31 @@ export const PLATFORM_BILLING_SUMMARY_ROOT = `${PLATFORM_ROOT}billing/summary/`;
  * мекунад ва дар `urls.py` ҲАТМАН пеш аз `plans/<uuid:plan_id>/` меистад,
  * вагарна сатри `reorder` ҳамчун ID хонда мешуд.
  *
+ * *** ПАНҶ АМАЛИ НАВИ Phase 17 ***
+ * `change-plan`, `cancel`, `issue`, `void` (биллинг, 17.2) ва `resolve`
+ * (нокомии вазифа, 17.6). `reactivate` дар рӯйхат аллакай буд — ҳоло ДУ
+ * захира онро доранд (ширкат ва обуна) ва ин бархӯрд нест: сегмент ҳамон
+ * маъноро дорад ва роҳҳо префикси гуногун доранд.
+ *
+ * `mark-paid` ҚАСДАН НЕСТ: ҳисобнома тавассути сабти ПАРДОХТ пардохта
+ * мешавад, на бо байрақи дастӣ.
+ *
  * ДИҚҚАТ: ҳеҷ шарҳи ДОХИЛӢ дар литерали массив набошад — `tsConstArray`-и
  * тести қарордод бо `split(",")` кор мекунад ва матни шарҳро ҳамчун унсур
  * мехонад.
  */
-export const PLATFORM_ACTIONS = ["suspend", "reactivate", "end", "archive", "reorder"] as const;
+export const PLATFORM_ACTIONS = [
+  "suspend",
+  "reactivate",
+  "end",
+  "archive",
+  "reorder",
+  "change-plan",
+  "cancel",
+  "issue",
+  "void",
+  "resolve",
+] as const;
 
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

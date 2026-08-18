@@ -229,6 +229,11 @@ def subscription_rows(subscriptions) -> list[dict]:
                 "mrr": (
                     subscription_monthly_amount(subscription) if contributes else Decimal("0.00")
                 ),
+                # ``row_version`` барои ``expected_version``-и иваз кардани
+                # план лозим аст (Phase 17.2). Бе он мизоҷ маҷбур мешуд ё
+                # версияро тахмин кунад, ё дархости дуюм фиристад — ва ҳарду
+                # роҳ optimistic locking-ро аз маъно холӣ мекарданд.
+                "row_version": int(getattr(subscription, "row_version", 0) or 0),
                 "created_at": subscription.created_at,
             }
         )

@@ -104,6 +104,37 @@ const tg: Record<string, string> = {
   "websiteSettings.domain.type.path": "Роҳ (path)",
   "websiteSettings.domain.type.custom": "Домени худӣ",
 
+  // --- тасдиқи DNS ва ҳолати воқеии TLS ---
+  "websiteSettings.domain.tls": "TLS",
+  "websiteSettings.domain.tls.unknown": "Санҷида нашуд",
+  "websiteSettings.domain.tls.ok": "Сертификат дуруст",
+  "websiteSettings.domain.tls.invalid": "Сертификат нодуруст",
+  "websiteSettings.domain.tls.unreachable": "Дастнорас",
+  "websiteSettings.domain.reason.txt_missing": "Сабти TXT ёфт нашуд",
+  "websiteSettings.domain.reason.txt_mismatch": "Қимати сабти TXT рост намеояд",
+  "websiteSettings.domain.reason.domain_not_found": "Домен дар DNS вуҷуд надорад",
+  "websiteSettings.domain.reason.dns_timeout": "DNS ҷавоб надод (timeout)",
+  "websiteSettings.domain.reason.dns_error": "Хатои DNS",
+  "websiteSettings.domain.reason.resolver_unavailable": "Санҷиши DNS дастрас нест",
+  "websiteSettings.domain.reason.not_applicable": "Барои ин навъ DNS лозим нест",
+  "websiteSettings.domain.activate": "Фаъол кардан",
+  "websiteSettings.domain.activateWarning":
+    "Диққат: платформа сертификати TLS-ро ХУДКОР насб намекунад. Пеш аз фаъол кардан боварӣ ҳосил кунед, ки маъмури сервер `server_name` ва сертификатро танзим кардааст — вагарна домен дар браузер кушода намешавад.",
+  "websiteSettings.domain.dnsTitle": "Танзими DNS",
+  "websiteSettings.domain.dnsHint":
+    "Ин сабтҳоро дар зонаи DNS-и домени худ созед. Тасдиқ вақте мегузарад, ки сервер сабти TXT-ро аз берун бихонад.",
+  "websiteSettings.domain.dns.txtStep": "1) Сабти тасдиқи моликият:",
+  "websiteSettings.domain.dns.targetStep": "2) Сабти равонасозии трафик:",
+  "websiteSettings.domain.dns.recordType": "Навъи сабт",
+  "websiteSettings.domain.dns.recordName": "Ном",
+  "websiteSettings.domain.dns.recordValue": "Қимат",
+  "websiteSettings.domain.dns.apexWarning":
+    "Ин домени решагӣ (apex) аст: CNAME дар он аз рӯи стандарт иҷозат нест. Ба ҷои он сабти A (ё ALIAS/ANAME-и провайдери шумо) бо суроғаи IP-и платформа лозим аст — онро аз маъмури сервер гиред.",
+  "websiteSettings.domain.dns.propagationHint":
+    "Сабти нав дарҳол паҳн намешавад — вобаста ба TTL то якчанд соат вақт мегирад. Платформа худаш даврӣ такрор месанҷад.",
+  "websiteSettings.domain.lastChecked": "Охирин санҷиш",
+  "websiteSettings.domain.notChecked": "Ҳанӯз санҷида нашудааст.",
+
   // --- навигатсия ---
   "websiteSettings.navigation": "Навигатсияи сомона",
   "websiteSettings.nav.empty": "Бандҳои навигатсия нестанд.",
@@ -208,6 +239,37 @@ const ru: Record<string, string> = {
   "websiteSettings.domain.type.path": "Путь (path)",
   "websiteSettings.domain.type.custom": "Собственный домен",
 
+  // --- подтверждение через DNS и реальное состояние TLS ---
+  "websiteSettings.domain.tls": "TLS",
+  "websiteSettings.domain.tls.unknown": "Не проверялось",
+  "websiteSettings.domain.tls.ok": "Сертификат действителен",
+  "websiteSettings.domain.tls.invalid": "Сертификат недействителен",
+  "websiteSettings.domain.tls.unreachable": "Недоступен",
+  "websiteSettings.domain.reason.txt_missing": "TXT-запись не найдена",
+  "websiteSettings.domain.reason.txt_mismatch": "Значение TXT-записи не совпадает",
+  "websiteSettings.domain.reason.domain_not_found": "Домен не существует в DNS",
+  "websiteSettings.domain.reason.dns_timeout": "DNS не ответил (таймаут)",
+  "websiteSettings.domain.reason.dns_error": "Ошибка DNS",
+  "websiteSettings.domain.reason.resolver_unavailable": "Проверка DNS недоступна",
+  "websiteSettings.domain.reason.not_applicable": "Для этого типа DNS не нужен",
+  "websiteSettings.domain.activate": "Активировать",
+  "websiteSettings.domain.activateWarning":
+    "Внимание: платформа НЕ выпускает TLS-сертификат автоматически. Перед активацией убедитесь, что администратор сервера настроил `server_name` и сертификат — иначе домен не откроется в браузере.",
+  "websiteSettings.domain.dnsTitle": "Настройка DNS",
+  "websiteSettings.domain.dnsHint":
+    "Создайте эти записи в DNS-зоне своего домена. Подтверждение пройдёт, когда сервер прочитает TXT-запись извне.",
+  "websiteSettings.domain.dns.txtStep": "1) Запись подтверждения владения:",
+  "websiteSettings.domain.dns.targetStep": "2) Запись маршрутизации трафика:",
+  "websiteSettings.domain.dns.recordType": "Тип записи",
+  "websiteSettings.domain.dns.recordName": "Имя",
+  "websiteSettings.domain.dns.recordValue": "Значение",
+  "websiteSettings.domain.dns.apexWarning":
+    "Это корневой домен (apex): CNAME на нём запрещён стандартом. Вместо него нужна запись A (или ALIAS/ANAME вашего провайдера) с IP-адресом платформы — запросите его у администратора сервера.",
+  "websiteSettings.domain.dns.propagationHint":
+    "Новая запись распространяется не мгновенно — в зависимости от TTL это может занять несколько часов. Платформа периодически перепроверяет сама.",
+  "websiteSettings.domain.lastChecked": "Последняя проверка",
+  "websiteSettings.domain.notChecked": "Ещё не проверялось.",
+
   "websiteSettings.navigation": "Навигация сайта",
   "websiteSettings.nav.empty": "Пунктов навигации нет.",
   "websiteSettings.nav.moveUp": "Вверх",
@@ -309,6 +371,37 @@ const en: Record<string, string> = {
   "websiteSettings.domain.type.subdomain": "Subdomain",
   "websiteSettings.domain.type.path": "Path",
   "websiteSettings.domain.type.custom": "Custom domain",
+
+  // --- DNS verification and the real TLS state ---
+  "websiteSettings.domain.tls": "TLS",
+  "websiteSettings.domain.tls.unknown": "Not checked",
+  "websiteSettings.domain.tls.ok": "Valid certificate",
+  "websiteSettings.domain.tls.invalid": "Invalid certificate",
+  "websiteSettings.domain.tls.unreachable": "Unreachable",
+  "websiteSettings.domain.reason.txt_missing": "TXT record not found",
+  "websiteSettings.domain.reason.txt_mismatch": "TXT record value does not match",
+  "websiteSettings.domain.reason.domain_not_found": "Domain does not exist in DNS",
+  "websiteSettings.domain.reason.dns_timeout": "DNS did not answer (timeout)",
+  "websiteSettings.domain.reason.dns_error": "DNS error",
+  "websiteSettings.domain.reason.resolver_unavailable": "DNS check unavailable",
+  "websiteSettings.domain.reason.not_applicable": "DNS is not needed for this type",
+  "websiteSettings.domain.activate": "Activate",
+  "websiteSettings.domain.activateWarning":
+    "Warning: the platform does NOT issue a TLS certificate automatically. Before activating, make sure the server administrator has configured `server_name` and a certificate — otherwise the domain will not open in a browser.",
+  "websiteSettings.domain.dnsTitle": "DNS setup",
+  "websiteSettings.domain.dnsHint":
+    "Create these records in your domain's DNS zone. Verification passes once the server reads the TXT record from the outside.",
+  "websiteSettings.domain.dns.txtStep": "1) Ownership verification record:",
+  "websiteSettings.domain.dns.targetStep": "2) Traffic routing record:",
+  "websiteSettings.domain.dns.recordType": "Record type",
+  "websiteSettings.domain.dns.recordName": "Name",
+  "websiteSettings.domain.dns.recordValue": "Value",
+  "websiteSettings.domain.dns.apexWarning":
+    "This is an apex (root) domain: a CNAME on it is forbidden by the standard. Use an A record instead (or your provider's ALIAS/ANAME) with the platform IP address — ask the server administrator for it.",
+  "websiteSettings.domain.dns.propagationHint":
+    "A new record does not propagate instantly — depending on the TTL it can take several hours. The platform re-checks periodically on its own.",
+  "websiteSettings.domain.lastChecked": "Last check",
+  "websiteSettings.domain.notChecked": "Not checked yet.",
 
   "websiteSettings.navigation": "Site navigation",
   "websiteSettings.nav.empty": "No navigation items.",

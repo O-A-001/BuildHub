@@ -118,13 +118,19 @@ describe("platform usage screen", () => {
     expect(within(row).queryAllByRole("progressbar")).toEqual([]);
   });
 
-  it("shows «—» for storage and links to the company card", async () => {
-    // `storage_bytes` дар ҷавоби рӯйхат УМУМАН нест — он танҳо дар
-    // `GET /platform/companies/{id}/` мебошад.
+  it("shows the REAL storage figure — but never a limit for it", async () => {
+    // *** ЧАРО ИН ТЕСТ ИВАЗ ШУД (Phase 17) ***
+    // Пештар он талаб мекард, ки сутуни ҳаҷм «—» бошад, зеро `storage_bytes`
+    // дар ҷавоби рӯйхат набуд. Ҳоло `company_rows` онро мефиристад ва «—»
+    // дурӯғ мебуд. Вале ҳудуди захира ҳамоно ҳисоб НАМЕШАВАД: муқоисаи
+    // ҷамъи КЭШШУДА бо `limits.storage_bytes` рақами қариб дурустро месохт.
     mount();
     const row = await rowOf("Сохтмони Наврӯз");
 
-    expect(within(row).getByTitle(tg("platform.usage.storageUnavailable"))).toHaveTextContent("—");
+    const storage = within(row).getByTitle(tg("platform.usage.storageUnavailable"));
+    // 1 610 612 736 байт = 1,5 ГБ. Ҳеҷ «истифода/ҳад» дар ин хона нест.
+    expect(storage).toHaveTextContent(tg("platform.unit.gb"));
+    expect(storage.textContent ?? "").not.toContain("/");
     expect(
       within(row).getByRole("link", { name: tg("platform.usage.openCompany") })
     ).toHaveAttribute("href", "/companies/aaaaaaaa-1111-2222-3333-444444444444");

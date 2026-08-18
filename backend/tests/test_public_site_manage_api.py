@@ -5,8 +5,11 @@
 ҳамин тестҳо меафтанд.
 
 Гурӯҳҳои кафолат: optimistic locking (``expected_version``), иҷозатҳо (аз
-ҷумла корбари «танҳо SEO»), изолятсияи tenant (404, на 403), пинҳон мондани
-``verification_token`` ва audit-и publish/domain.
+ҷумла корбари «танҳо SEO»), изолятсияи tenant (404, на 403) ва audit-и
+publish/domain.
+
+Занҷири ПУРРАИ тасдиқи домен (DNS TXT, TLS, такрорсанҷии даврӣ) дар
+``test_public_site_domains.py`` аст — ин ҷо танҳо CRUD-и домен мемонад.
 """
 
 from __future__ import annotations
@@ -338,15 +341,23 @@ class TestTenantIsolation:
 # E) Доменҳо тавассути API
 # =============================================================================
 class TestDomainEndpoints:
-    def test_create_hides_verification_token(self, tenant):
-        company, _, client = tenant
+    def test_create_normalizes_and_returns_dns_instructions(self, tenant):
+        """Токен ҳамчун ҚИСМИ дастури DNS бармегардад — бе он тасдиқ имконнопазир.
+
+        Пеш ин тест баръакси инро талаб мекард (``verification_token`` дар
+        ҷавоб набошад) ва маҳз ҳамон талаб тугмаи «Тасдиқ»-ро абадӣ вайрон
+        карда буд: корбар қиматеро, ки бояд дар DNS гузорад, аз ҳеҷ ҷо
+        гирифта наметавонист.
+        """
+        _, _, client = tenant
         response = client.post(DOMAINS_URL, {"domain": "Sale.Example.COM"}, format="json")
         assert response.status_code == 201
         body = response.json()
         assert body["domain"] == "sale.example.com"
-        assert "verification_token" not in body
         token = CompanyDomain.objects.get(pk=body["id"]).verification_token
-        assert token and token not in response.content.decode()
+        assert token and body["dns_instructions"]["txt_record_value"].endswith(token)
+        # Майдони хом ҷудо бароварда намешавад — як шакли ягона камтар хато медиҳад.
+        assert "verification_token" not in body
 
     def test_create_requires_manage_domain(self, tenant, make_user, auth_client):
         company, _, _ = tenant
@@ -363,23 +374,6 @@ class TestDomainEndpoints:
         response = client.post(DOMAINS_URL, {"domain": "dup.example.com"}, format="json")
         assert response.status_code == 409
         assert _error(response)["details"]["reason"] == "domain_taken"
-
-    def test_verify_flow_via_api(self, tenant):
-        company, _, client = tenant
-        created = client.post(DOMAINS_URL, {"domain": "v.example.com"}, format="json").json()
-        url = f"{DOMAINS_URL}{created['id']}/verify/"
-
-        wrong = client.post(url, {"token": "wrong"}, format="json")
-        assert wrong.status_code == 400
-        assert CompanyDomain.objects.get(pk=created["id"]).status == CompanyDomain.Status.FAILED
-
-        token = CompanyDomain.objects.get(pk=created["id"]).verification_token
-        ok = client.post(url, {"token": token}, format="json")
-        assert ok.status_code == 200
-        assert ok.json()["status"] == "active"
-        assert AuditEvent.objects.filter(
-            action="public_site.domain_verified", company=company
-        ).exists()
 
     def test_list_and_destroy(self, tenant):
         company, _, client = tenant

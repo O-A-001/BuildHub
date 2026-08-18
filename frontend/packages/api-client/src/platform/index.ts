@@ -17,6 +17,7 @@
 // Тести `__tests__/contract.test.ts` ҳар решаро бо худи `urls.py` муқоиса
 // мекунад ва ҳар коди иҷозатро бо `constants.py`.
 
+import { createPlatformAnalyticsApi } from "./analytics";
 import { createPlatformAuditApi } from "./audit";
 import { createPlatformAuthApi } from "./auth";
 import { createPlatformBillingApi } from "./billing";
@@ -24,6 +25,7 @@ import { createPlatformCompaniesApi } from "./companies";
 import { createPlatformDashboardApi } from "./dashboard";
 import { type PlatformHttp } from "./http";
 import { createPlatformMembersApi } from "./members";
+import { createPlatformOperationsApi } from "./operations";
 import { createPlatformPlansApi } from "./plans";
 import { createPlatformSupportSessionsApi } from "./supportSessions";
 
@@ -51,13 +53,31 @@ export function createPlatformApi(http: PlatformHttp) {
     plans: createPlatformPlansApi(http),
 
     /**
-     * `/platform/{subscriptions,invoices,payments,billing/summary}/` — §21.
+     * `/platform/{subscriptions,invoices,payments,billing/summary}/` — §21
+     * ва мутатсияҳои 17.2.
      *
-     * ҲАМА ЧОР ТАНҲО ХОНИШ: дар сарҳади платформа ҳеҷ `change-plan`,
-     * `cancel`, `reactivate`, `mark-paid` ё `void` вуҷуд надорад (онҳо
-     * танҳо дар сарҳади tenant-ии `apps/subscriptions` ҳастанд).
+     * Эзоҳи кӯҳнаи «ҳама чор ТАНҲО ХОНИШ» бартараф шуд: `change-plan`,
+     * `cancel`, `reactivate`, `issue`, `void` ва сохтани ҳисобнома/пардохт
+     * акнун дар сарҳади платформа ҲАСТАНД. `billing/summary/` танҳо хониш
+     * мемонад ва `mark-paid` умуман вуҷуд надорад — ниг. `billing.ts`.
      */
     billing: createPlatformBillingApi(http),
+
+    /**
+     * `/platform/operations/…` — саломатии АМАЛИЁТӢ (17.6).
+     *
+     * Дарвозаи `platform.operations_view` — ҳар СЕ нақш. Ин ягона гурӯҳест,
+     * ки оператори `support` низ ба он навишта метавонад (`resolve/`).
+     */
+    operations: createPlatformOperationsApi(http),
+
+    /**
+     * `GET /platform/analytics/` — тамоюли рушд (`platform.usage_view`).
+     *
+     * ЯТИМИ пӯшидашуда: сарҳад аз Phase 11.32 вуҷуд дошт ва то Phase 17 ҳеҷ
+     * мизоҷ надошт.
+     */
+    analytics: createPlatformAnalyticsApi(http),
 
     /** `/platform/members/…` — идораи `PlatformMembership`. */
     members: createPlatformMembersApi(http),
@@ -75,6 +95,7 @@ export type PlatformApi = ReturnType<typeof createPlatformApi>;
 export type { PlatformHttp } from "./http";
 export {
   PLATFORM_ACTIONS,
+  PLATFORM_ANALYTICS_ROOT,
   PLATFORM_AUDIT_ROOT,
   PLATFORM_AUTH_ROOT,
   PLATFORM_BILLING_SUMMARY_ROOT,
@@ -83,6 +104,7 @@ export {
   PLATFORM_INVOICES_ROOT,
   PLATFORM_ME_ROOT,
   PLATFORM_MEMBERS_ROOT,
+  PLATFORM_OPERATIONS_ROOT,
   PLATFORM_PAYMENTS_ROOT,
   PLATFORM_PLANS_ROOT,
   PLATFORM_ROOT,
@@ -102,3 +124,5 @@ export {
   SupportSessionTtlRangeError,
   type PlatformSupportSessionsApi,
 } from "./supportSessions";
+export { createPlatformOperationsApi, type PlatformOperationsApi } from "./operations";
+export { createPlatformAnalyticsApi, type PlatformAnalyticsApi } from "./analytics";

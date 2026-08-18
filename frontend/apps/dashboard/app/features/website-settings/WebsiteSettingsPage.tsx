@@ -243,13 +243,33 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
     [client, describeError]
   );
 
+  // Санҷиши DNS нокомии худро ҳамчун МАЪЛУМОТ бармегардонад (200 бо
+  // `failure_reason`), на ҳамчун истисно — бинобар ин `catch` танҳо барои
+  // хатои воқеии шабака/иҷозат аст ва натиҷаи манфӣ дар ҷадвал дида мешавад.
   const onVerifyDomain = useCallback(
     async (id: string) => {
       setBusy(true);
       setBanner(null);
       try {
-        const verified = await client.publicSite.domains.verify(id);
-        setDomains((current) => current.map((row) => (row.id === verified.id ? verified : row)));
+        const checked = await client.publicSite.domains.verify(id);
+        setDomains((current) => current.map((row) => (row.id === checked.id ? checked : row)));
+      } catch (error) {
+        setBanner({ kind: "error", text: describeError(error) });
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client, describeError]
+  );
+
+  const onActivateDomain = useCallback(
+    async (id: string) => {
+      setBusy(true);
+      setBanner(null);
+      try {
+        // Backend ҳакам аст: гузариш танҳо баъд аз `verified_at` мегузарад.
+        const updated = await client.publicSite.domains.update(id, { status: "active" });
+        setDomains((current) => current.map((row) => (row.id === updated.id ? updated : row)));
       } catch (error) {
         setBanner({ kind: "error", text: describeError(error) });
       } finally {
@@ -427,6 +447,7 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
         canManage={canManageDomain}
         onAdd={(domain, domainType) => void onAddDomain(domain, domainType)}
         onVerify={(id) => void onVerifyDomain(id)}
+        onActivate={(id) => void onActivateDomain(id)}
         busy={busy}
       />
 

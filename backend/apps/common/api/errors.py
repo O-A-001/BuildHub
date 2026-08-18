@@ -779,6 +779,52 @@ class ErrorCode:
     #: ҳамон қарордоди ``webhook_event_unknown``.
     AUTOMATION_INVALID_TRIGGER = "automation_invalid_trigger"
 
+    # --- Phase 17: амалиёти платформа ва provider-и воқеии пардохт ---
+    # 【ЧАРО БЛОК ДАР ОХИР ВА БО АНКЕРИ ДАҚИҚ】Ҳамон қоидаи Phase 9…14: блоки нав
+    # ҳамеша ба ПОЁН илова мешавад ва анкери он айнан такрор мешавад — ҳам дар
+    # ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS``. Тестҳои contract-и мизоҷ
+    # маҳз аз ҳамин ду анкер марзи блокро мебуранд.
+    #
+    # 【ЧАРО КОДҲОИ ҶУДО, НА `service_unavailable`/`conflict`-и УМУМӢ】
+    # Ҳамаи чор ҳолат ба мизоҷ қарори ГУНОГУН медиҳанд, ва коди умумӣ он
+    # қарорро нест мекунад:
+    #   * provider дастрас нест → «баъдтар такрор кун», амал ҳанӯз имконпазир;
+    #   * provider РАД кард → такрор бефоида, корбар бояд корти дигар диҳад;
+    #   * пардохт баргардониданашаванда → тугмаро умуман нишон надеҳ;
+    #   * асъор дастгирӣ намешавад → роҳи дигари пардохтро пешниҳод кун.
+    # Бо `service_unavailable`-и умумӣ мизоҷ ҳар чорро якхела — «баъдтар кӯшиш
+    # кун» — коркард мекард, ки барои се ҳолати охирин ДУРӮҒ аст.
+    #: Provider-и пардохт ҷавоб надод ё хатои муваққатӣ дод.
+    BILLING_PROVIDER_UNAVAILABLE = "billing_provider_unavailable"
+    #: Provider амалро ОШКОРО рад кард (корт, лимит, қоидаи худи он).
+    BILLING_PROVIDER_REJECTED = "billing_provider_rejected"
+    #: Ҳолати пардохт баргардонидан (refund)-ро қабул намекунад.
+    BILLING_PAYMENT_NOT_REFUNDABLE = "billing_payment_not_refundable"
+    #: Асъори ҳисобнома аз ҷониби ин provider дастгирӣ намешавад.
+    BILLING_PROVIDER_CURRENCY_UNSUPPORTED = "billing_provider_currency_unsupported"
+
+    # --- Phase 17.5: риояи қонун ---
+    # 【ЧАРО СЕ КОДИ ҶУДО БАРОИ АРХИВИ НОДАСТРАС】`not_ready`, `expired` ва
+    # `failed` барои мизоҷ се ҚАРОРи гуногунанд: интизор шав, аз нав дархост
+    # кун, ё ба дастгирӣ муроҷиат кун. Бо як коди умумӣ UI ҳар серо якхела
+    # «хатои боргирӣ» нишон медод.
+    #: Архиви содирот ҳанӯз тайёр нест (job дар `pending`/`processing`).
+    COMPLIANCE_EXPORT_NOT_READY = "compliance_export_not_ready"
+    #: Мӯҳлати архив гузашт — файл аллакай нест карда шудааст.
+    COMPLIANCE_EXPORT_EXPIRED = "compliance_export_expired"
+    #: Job-и содирот ноком шуд — файл вуҷуд надорад.
+    COMPLIANCE_EXPORT_FAILED = "compliance_export_failed"
+    #: Архив аз ҳадди андоза гузашт. Job ОШКОРО меафтад: содироти нопурра, ки
+    #: худро пурра нишон медиҳад, аз хатои ошкор бадтар аст — корбар онро
+    #: ҳамчун нусхаи комил нигоҳ медорад.
+    COMPLIANCE_EXPORT_TOO_LARGE = "compliance_export_too_large"
+    #: Барои ин ҳисоб аллакай дархости кушодаи несткунӣ ҳаст.
+    COMPLIANCE_DELETION_EXISTS = "compliance_deletion_exists"
+    #: Дархост дигар бекор карда намешавад (иҷро оғоз ёфт ё хотима).
+    COMPLIANCE_DELETION_NOT_CANCELLABLE = "compliance_deletion_not_cancellable"
+    #: Ягона аъзои фаъол — ба ҷои ҳисоби ХУД ҳисоби ШИРКАТ нест карда шавад.
+    COMPLIANCE_LAST_MEMBER = "compliance_last_member"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1297,4 +1343,36 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.TEMPLATE_RENDER_FAILED: 422,
     ErrorCode.AUTOMATION_NOT_FOUND: 404,
     ErrorCode.AUTOMATION_INVALID_TRIGGER: 422,
+    # --- Phase 17: амалиёти платформа ва provider-и воқеии пардохт ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 503 — ягона ҳолати «баъдтар такрор кун». Provider хомӯш аст ё timeout
+    #     дод; худи дархост дуруст буд ва такрор маъно дорад.
+    #   * 409 — provider ОШКОРО рад кард. Такрори ҳамон дархост боз ҳамон
+    #     ҷавобро медиҳад, пас 503 дурӯғ мебуд: корбар бояд чизе иваз кунад.
+    #   * 422 — сохти дархост дуруст, вале ҲОЛАТ ё МАЗМУН амалро намегузорад:
+    #     пардохти аллакай баргардонидашуда, асъори ношиноси provider. Ҳамон
+    #     мантиқи `billing_invoice_not_payable`.
+    #
+    # Ҳеҷ тафсилоти provider (коди хато, паём, ID-и дохилӣ) ба ҷавоб намеравад —
+    # ҳамон қоидаи `billing_providers`: сирр ва сохтори берунӣ ошкор намешавад.
+    ErrorCode.BILLING_PROVIDER_UNAVAILABLE: 503,
+    ErrorCode.BILLING_PROVIDER_REJECTED: 409,
+    ErrorCode.BILLING_PAYMENT_NOT_REFUNDABLE: 422,
+    ErrorCode.BILLING_PROVIDER_CURRENCY_UNSUPPORTED: 422,
+    # --- Phase 17.5: риояи қонун ---
+    # 【МАНТИҚИ СТАТУСҲО】
+    #   * 409 — ҳолати ҷорӣ амалро қабул намекунад ва он метавонад ИВАЗ шавад:
+    #     архив ҳанӯз сохта мешавад, дархости кушода аллакай ҳаст, дархост ба
+    #     иҷро гузашт. Мизоҷ баъдтар такрор карда метавонад.
+    #   * 410 — ягона ҳолати БЕБОЗГАШТ: файл нест карда шудааст ва ҳеҷ такрор
+    #     онро барнамегардонад. Маҳз 410, на 404: сатри job ҳанӯз ҳаст ва мизоҷ
+    #     бояд «буд ва рафт»-ро аз «ҳеҷ гоҳ набуд» фарқ кунад.
+    #   * 422 — сохти дархост дуруст, вале натиҷа аз ҳадди сиёсат гузашт.
+    ErrorCode.COMPLIANCE_EXPORT_NOT_READY: 409,
+    ErrorCode.COMPLIANCE_EXPORT_EXPIRED: 410,
+    ErrorCode.COMPLIANCE_EXPORT_FAILED: 409,
+    ErrorCode.COMPLIANCE_EXPORT_TOO_LARGE: 422,
+    ErrorCode.COMPLIANCE_DELETION_EXISTS: 409,
+    ErrorCode.COMPLIANCE_DELETION_NOT_CANCELLABLE: 409,
+    ErrorCode.COMPLIANCE_LAST_MEMBER: 409,
 }

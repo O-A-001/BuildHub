@@ -518,3 +518,85 @@ dl.kv dd {
     margin-bottom: 10px;
   }
 }
+
+/* =============================================================================
+   Phase 17 — «Амалиёт» ва «Аналитика». Префикси `bhop-`.
+   =============================================================================
+
+   *** ЧАРО ПРЕФИКСИ НАВ ***
+   Дар монорепозиторий шонздаҳ префикси `bh…-` аллакай гирифта шудаанд
+   (`bhc- bhw- bhq- bhp- bhf- bhfi- bhe- bhwo- bhwi- bhx- bhsa- bhin- bhd- bhm-
+   bhfl- bhbu-`). `bhop-` (operations) озод буд ва ҳамаи синфҳои ин ду саҳифа
+   маҳз онро мебаранд — синфҳои умумии консол (`card`, `table-wrap`, `notice`,
+   `warning`) ҳамон тавр аз нав истифода мешаванд, зеро онҳо аллакай маънои
+   якхела доранд ва нусхаи префиксдори онҳо ду манбаи услуб месохт. */
+
+/*
+  Блоки бахш. Саҳифаи «Амалиёт» шаш бахш дорад ва бе ҷудокунандаи намоён
+  ҷадвалҳо ба як девори матн мечаспиданд.
+*/
+.bhop-section {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.bhop-section > h2,
+.bhop-section > h3 {
+  margin: 0 0 8px;
+}
+
+/*
+  Нишонаи дараҷаи диққат.
+
+  Ранг ҳомили ЯГОНАИ маъно НЕСТ: дохили нишона матни тарҷумашуда меистад
+  (`Ҳассос`/`Огоҳӣ`/`Маълумот`) ва чопи сиёҳу сафед ҳамон огоҳиро мерасонад.
+  Ранг танҳо ҷустуҷӯи визуалиро тезтар мекунад.
+*/
+.bhop-sev {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.bhop-sev-critical {
+  background: rgb(127 29 29 / 45%);
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+
+.bhop-sev-warning {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+.bhop-sev-info {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+/*
+  Диаграммаи сутунии дастӣ (`MonthBars`).
+
+  `width: 100%` + `viewBox` кор мекунанд: диаграмма ба паҳнои контейнер
+  мутобиқ мешавад ва ҳеҷ ҳисоби JS барои андоза лозим нест. Баландӣ СОБИТ
+  аст, зеро `preserveAspectRatio="none"` шаклро мекашад ва бе баландии
+  муқарраршуда сутунҳо дар экрани васеъ то чанд сантиметр меафзуданд.
+*/
+.bhop-chart {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin: 8px 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.bhop-chart-bar {
+  fill: var(--accent);
+}

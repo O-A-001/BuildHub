@@ -50,6 +50,17 @@ class PlatformPermission:
     PLAN_MANAGE: Final = "platform.plan_manage"
     AUDIT_VIEW: Final = "platform.audit_view"
     USAGE_VIEW: Final = "platform.usage_view"
+    #: Саломатии АМАЛИЁТӢ: вазифаҳои ноками Celery, нокомии webhook ва
+    #: таҳвили огоҳинома, ҳолати broker/анбор.
+    #:
+    #: 【ЧАРО КОДИ ҶУДО, НА ``usage_view``】``usage_view`` савол дар бораи
+    #: МУШТАРӢ мепурсад («чанд лоиҳа сохт?»), ин бошад дар бораи ХУДИ
+    #: система. Ҳарду ба ҳар се нақш дода мешаванд, вале омехтани онҳо
+    #: маънои коди иҷозатро гум мекард: рӯзе, ки хондани ҳолати амалиётӣ
+    #: маҳдуд шавад, ҷудо кардани он аз ҳисоботи истифода дигар мумкин
+    #: набуд. Ҷудо кардани коди мавҷуда пас аз он ки касе онро дорад,
+    #: тағйири вайронкунанда аст; ҷудо ТАВАЛЛУД шудан арзон аст.
+    OPERATIONS_VIEW: Final = "platform.operations_view"
 
 
 #: Ҳамаи кодҳои эътирофшуда — ҳар коди берун аз ин рӯйхат хатои эълон аст.
@@ -64,6 +75,7 @@ PLATFORM_PERMISSION_CODES: Final[tuple[str, ...]] = (
     PlatformPermission.PLAN_MANAGE,
     PlatformPermission.AUDIT_VIEW,
     PlatformPermission.USAGE_VIEW,
+    PlatformPermission.OPERATIONS_VIEW,
 )
 
 #: нақш → кодҳо. Ин ЯГОНА манбаи ҳақиқати иҷозати платформа аст.
@@ -85,6 +97,7 @@ PLATFORM_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
         PlatformPermission.IMPERSONATE,
         PlatformPermission.AUDIT_VIEW,
         PlatformPermission.USAGE_VIEW,
+        PlatformPermission.OPERATIONS_VIEW,
     ),
     PlatformRole.BILLING: (
         PlatformPermission.ACCESS,
@@ -92,6 +105,7 @@ PLATFORM_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
         PlatformPermission.BILLING_MANAGE,
         PlatformPermission.PLAN_MANAGE,
         PlatformPermission.USAGE_VIEW,
+        PlatformPermission.OPERATIONS_VIEW,
     ),
 }
 

@@ -27,6 +27,8 @@ const NAMESPACE_NAMES = [
   "plans",
   "billing",
   "usage",
+  "analytics",
+  "operations",
   "support",
   "team",
 ];
@@ -63,6 +65,22 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
     "platform.paymentProvider.",
   ],
   usage: ["platform.usage."],
+  // Аналитика ЯК префикс дорад: ҳамаи enum-ҳои он (план, метрика) аз
+  // namespace-ҳои мавҷуда меоянд ва такрор намешаванд.
+  analytics: ["platform.analytics."],
+  // Амалиёт: саҳифаи худ + панҷ enum-и backend, ки ҳеҷ ҷои дигар ном
+  // надоранд (`AttentionSeverity`/`AttentionCode` дар `services_overview`,
+  // `WebhookDeliveryStatus` дар `models_webhook`, `DeliveryAttempt.*` дар
+  // `notifications/models` ва номи ченкуниҳои `health/checks`).
+  operations: [
+    "platform.operations.",
+    "platform.attentionSeverity.",
+    "platform.attentionCode.",
+    "platform.webhookDeliveryStatus.",
+    "platform.notificationAttemptStatus.",
+    "platform.notificationChannel.",
+    "platform.healthCheck.",
+  ],
   support: ["platform.support."],
   team: ["platform.team.", "platform.audit.", "platform.auditSource.", "platform.auditSeverity."],
 };
@@ -105,6 +123,22 @@ const PLATFORM_ERROR_CODES = [
  * `plan_feature_unknown`-ро мехонд (§127).
  */
 const PLAN_ERROR_CODES = ["plan_feature_unknown", "plan_not_found"];
+
+/**
+ * Кодҳои мутатсияи БИЛЛИНГ (Phase 17.2) — ҳамон сабаби `PLAN_ERROR_CODES`.
+ *
+ * Онҳо дар `apps/common/exceptions.py` мезиянд, на дар
+ * `PLATFORM_ERROR_CLASSES`, зеро домени ОБУНА низ ҳамонҳоро мепартояд.
+ * Консол ҳар чорро ВОҚЕАН мебинад: `saas_stale_version` ҳангоми рақобати ду
+ * оператор, `downgrade_usage_exceeded` ҳангоми пасткунии план,
+ * ва ду коди 409-и биллинг ҳангоми сабти пардохт ё бекор кардани ҳисобнома.
+ */
+const BILLING_ERROR_CODES = [
+  "saas_stale_version",
+  "downgrade_usage_exceeded",
+  "billing_payment_already_processed",
+  "billing_invoice_already_paid",
+];
 
 /** Кодҳои умумии транспорт, ки консол ҳар рӯз мебинад. */
 const SHARED_ERROR_CODES = [
@@ -166,6 +200,35 @@ const PAYMENT_PROVIDERS = ["manual"];
 /** `BillingPeriod` — `backend/apps/subscriptions/models.py`. */
 const BILLING_PERIODS = ["monthly", "annual"];
 
+/** `AttentionSeverity` — `backend/apps/integrations/services_overview.py`. */
+const ATTENTION_SEVERITIES = ["critical", "warning", "info"];
+
+/** `AttentionCode` — ҳамон файл. */
+const ATTENTION_CODES = [
+  "webhook_disabled_by_failures",
+  "delivery_exhausted",
+  "api_key_expiring_soon",
+];
+
+/** `WebhookDeliveryStatus` — `backend/apps/integrations/models_webhook.py`. */
+const WEBHOOK_DELIVERY_STATUSES = [
+  "pending",
+  "delivering",
+  "succeeded",
+  "failed",
+  "exhausted",
+  "dropped",
+];
+
+/** `DeliveryAttempt.Status` — `backend/apps/notifications/models.py`. */
+const NOTIFICATION_ATTEMPT_STATUSES = ["pending", "deferred", "sent", "failed", "skipped_demo"];
+
+/** `DeliveryAttempt.Channel` — ҳамон файл. */
+const NOTIFICATION_CHANNELS = ["in_app", "email", "sms"];
+
+/** Номи ченкуниҳои `deep_status()` — `backend/apps/health/checks.py`. */
+const HEALTH_CHECKS = ["database", "cache", "broker", "storage", "celery_workers"];
+
 /**
  * 14 коди `feature_registry.Feature` ва 6 коди `limit_registry.Limit`.
  *
@@ -203,7 +266,7 @@ const LIMIT_CODES = [
   "custom_domains",
 ];
 
-/** Даҳ банди навигатсияи консол (ниг. `apps/super-admin/app/(platform)/navigation.ts`). */
+/** Дувоздаҳ банди навигатсияи консол (ниг. `apps/super-admin/app/(platform)/navigation.ts`). */
 const NAV_KEYS = [
   "dashboard",
   "companies",
@@ -212,6 +275,9 @@ const NAV_KEYS = [
   "invoices",
   "payments",
   "usage",
+  // Phase 17: аналитика (қарзи `analytics/`-и пӯшидашуда) ва амалиёт.
+  "analytics",
+  "operations",
   "supportSessions",
   "members",
   "audit",
@@ -395,11 +461,38 @@ describe("platform error messages", () => {
     expect(missing).toEqual([]);
   });
 
-  it("defines no `platform.errors.` key outside the three lists", () => {
+  it("translates the billing mutation error codes", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of BILLING_ERROR_CODES) {
+        if (platformMessages[locale][`platform.errors.${code}`] === undefined) {
+          missing.push(`${locale}: ${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("tells the operator what to DO about a stale version", () => {
+    // 409 `saas_stale_version` ягона хатоест, ки амали дақиқ талаб мекунад
+    // («саҳифаро нав кун»), на танҳо тавзеҳ. Матни умумии «низоъ» операторро
+    // ба такрори ҳамон дархости ҳатман ноком мебурд.
+    for (const locale of LOCALES) {
+      expect(
+        platformMessages[locale]["platform.errors.saas_stale_version"].length
+      ).toBeGreaterThan(40);
+      expect(platformMessages[locale]["platform.subscriptions.staleVersion"]).toBeTruthy();
+    }
+  });
+
+  it("defines no `platform.errors.` key outside the four lists", () => {
     const allowed = new Set(
-      [...PLATFORM_ERROR_CODES, ...PLAN_ERROR_CODES, ...SHARED_ERROR_CODES].map(
-        (code) => `platform.errors.${code}`
-      )
+      [
+        ...PLATFORM_ERROR_CODES,
+        ...PLAN_ERROR_CODES,
+        ...BILLING_ERROR_CODES,
+        ...SHARED_ERROR_CODES,
+      ].map((code) => `platform.errors.${code}`)
     );
     // Ду калиди ҳолати ДАРВОЗА (на коди backend) ошкоро иҷозат дода мешаванд.
     allowed.add("platform.errors.accessDenied404");
@@ -452,6 +545,14 @@ describe("platform enum labels", () => {
     ["paymentStatus", PAYMENT_STATUSES],
     ["paymentProvider", PAYMENT_PROVIDERS],
     ["billingPeriod", BILLING_PERIODS],
+    // Phase 17.6 — панҷ enum-и амалиёт. Ҳар кадоми онҳо коди ХОМи backend
+    // мебошад ва бе тарҷума рост ба экран мебаромад (§127).
+    ["attentionSeverity", ATTENTION_SEVERITIES],
+    ["attentionCode", ATTENTION_CODES],
+    ["webhookDeliveryStatus", WEBHOOK_DELIVERY_STATUSES],
+    ["notificationAttemptStatus", NOTIFICATION_ATTEMPT_STATUSES],
+    ["notificationChannel", NOTIFICATION_CHANNELS],
+    ["healthCheck", HEALTH_CHECKS],
   ])("names every `%s` code in every locale", (group, codes) => {
     const missing: string[] = [];
     for (const locale of LOCALES) {
@@ -471,6 +572,12 @@ describe("platform enum labels", () => {
     ["invoiceStatus", INVOICE_STATUSES],
     ["paymentStatus", PAYMENT_STATUSES],
     ["billingPeriod", BILLING_PERIODS],
+    ["attentionSeverity", ATTENTION_SEVERITIES],
+    ["attentionCode", ATTENTION_CODES],
+    ["webhookDeliveryStatus", WEBHOOK_DELIVERY_STATUSES],
+    ["notificationAttemptStatus", NOTIFICATION_ATTEMPT_STATUSES],
+    ["notificationChannel", NOTIFICATION_CHANNELS],
+    ["healthCheck", HEALTH_CHECKS],
   ])("defines no `platform.%s.` key beyond the backend enum", (group, codes) => {
     const allowed = new Set(codes.map((code) => `platform.${group}.${code}`));
     const extra = keysWithPrefix("tg", `platform.${group}.`).filter((key) => !allowed.has(key));
@@ -613,12 +720,69 @@ describe("platform screen coverage", () => {
     }
   });
 
-  it("states that the platform billing screens are read-only", () => {
-    // Дар сарҳади платформа ҳеҷ мутатсияи биллинг вуҷуд надорад ва матн
-    // бояд инро ОШКОРО бигӯяд — вагарна оператор тугмаи набударо мекобид.
+  it("warns that the billing actions are real, instead of claiming read-only", () => {
+    // *** ЧАРО ИН ТЕСТ ИВАЗ ШУД (Phase 17.2) ***
+    // Пештар ин ҷо талаб мешуд, ки калиди `platform.billing.readOnly`
+    // ОШКОРО бигӯяд «ҳеҷ мутатсия нест». Он матн акнун дурӯғ мебуд:
+    // `change-plan`, `cancel`, `reactivate`, `issue`, `void` ва сохтани
+    // ҳисобнома/пардохт дар сарҳади платформа ҲАСТАНД. Калид бартараф шуд ва
+    // ба ҷои он огоҳии ВОҚЕӢ талаб мешавад.
     for (const locale of LOCALES) {
-      expect(platformMessages[locale]["platform.billing.readOnly"].length).toBeGreaterThan(30);
+      expect(platformMessages[locale]["platform.billing.readOnly"]).toBeUndefined();
+      expect(
+        platformMessages[locale]["platform.billing.mutationNotice"].length
+      ).toBeGreaterThan(60);
+      // «Сервер қарор мегирад» — матритсаи иҷозат дар frontend ТАХМИН
+      // намешавад ва матн бояд ҳамонро бигӯяд.
+      expect(platformMessages[locale]["platform.billing.serverDecides"]).toBeTruthy();
       expect(platformMessages[locale]["platform.billing.openCompany"]).toBeTruthy();
+      // Бекоркунии ФАВРӢ ва «дар охири давра» ду чизи гуногунанд.
+      expect(
+        platformMessages[locale]["platform.subscriptions.field.atPeriodEndHint"].length
+      ).toBeGreaterThan(30);
+      // Сабаби бекор кардани ҳисобнома ҲАТМИСТ ва матн инро мегӯяд.
+      expect(platformMessages[locale]["platform.invoices.voidReasonRequired"]).toBeTruthy();
+    }
+  });
+
+  it("keeps every operations promise honest", () => {
+    // *** СЕ ВАЪДАИ ХАТАРНОК ***
+    // `worker_count === 0` != «Celery хомӯш», `storage.ok` != «анбор
+    // санҷида шуд», ва феҳристи диққат БУРИДА мешавад. Ҳар се бояд матни
+    // ошкор дошта бошанд — вагарна саҳифа ба оператор ҳақиқати нимкора
+    // медод.
+    for (const locale of LOCALES) {
+      expect(
+        platformMessages[locale]["platform.operations.health.workerZero"].length
+      ).toBeGreaterThan(60);
+      expect(
+        platformMessages[locale]["platform.operations.health.detailMatters"].length
+      ).toBeGreaterThan(40);
+      expect(
+        platformMessages[locale]["platform.operations.attention.truncated"].length
+      ).toBeGreaterThan(60);
+      expect(platformMessages[locale]["platform.operations.attention.noPaging"]).toBeTruthy();
+      // Реестри нокомӣ хомӯшкунаки доимӣ нест ва traceback дар база нест.
+      expect(platformMessages[locale]["platform.operations.tasks.resolveHint"]).toBeTruthy();
+      expect(platformMessages[locale]["platform.operations.tasks.tracebackHint"]).toBeTruthy();
+      // Мазмуни муштарӣ ҳеҷ гоҳ нишон дода намешавад — ин ошкоро гуфта мешавад.
+      expect(platformMessages[locale]["platform.operations.webhooks.noPayload"]).toBeTruthy();
+      expect(platformMessages[locale]["platform.operations.notifications.noContent"]).toBeTruthy();
+    }
+  });
+
+  it("keeps the analytics chart-plus-table rule visible to the reader", () => {
+    // Қоидаи лоиҳа: ҳеҷ китобхонаи диаграмма ва ҷадвали ҲАТМӢ дар паҳлӯи ҳар
+    // диаграмма. Матн ҳамон қоидаро ба корбар мефаҳмонад — вагарна ҷадвали
+    // «такрорӣ» ҳамчун камбудии тарҳ дида мешуд.
+    for (const locale of LOCALES) {
+      expect(platformMessages[locale]["platform.analytics.chartHint"].length).toBeGreaterThan(40);
+      // «Ҳанӯз ҳеҷ trial набуд» ва «ҳеҷ trial табдил наёфт» ду матни ҶУДО.
+      expect(platformMessages[locale]["platform.analytics.conversion.empty"]).not.toBe(
+        platformMessages[locale]["platform.analytics.conversion.zero"]
+      );
+      // `overdue_invoices` ШУМОРА аст, на маблағ.
+      expect(platformMessages[locale]["platform.analytics.revenue.overdueHint"]).toBeTruthy();
     }
   });
 

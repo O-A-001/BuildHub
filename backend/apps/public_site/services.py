@@ -12,8 +12,11 @@
 2. **Медиаи махфӣ ҳеҷ гоҳ public намешавад.** Ҳар FK-и файл (logo, favicon,
    og_image, logo_dark) танҳо ба ``FileObject``-и ҲАМИН ширкат, бо
    ``is_private=False`` ва ҳолати тайёр ишора карда метавонад.
-3. **``verification_token`` ҳеҷ гоҳ ба API ва log намебарояд.** Audit-и домен
-   танҳо ном ва ҳолатро сабт мекунад.
+3. **``verification_token`` ба СОҲИБИ домен дода мешавад, вале ба log НЕ.**
+   Токен маънои худро танҳо дар сабти DNS TXT дорад: корбар онро дар зонаи
+   худ мегузорад ва ``dns_check`` онро аз БЕРУН мехонад. Пинҳон кардани он аз
+   худи корбар тасдиқро номумкин мекард (маҳз ҳамон камбудии Phase 4). Audit
+   ва log ҳамон тавр танҳо ном ва ҳолатро сабт мекунанд.
 4. **Cache-и public аз они A2 аст.** Ин модул онро тавассути import-и танбал
    даъват мекунад (``_invalidate_public_cache``); то пайдо шудани
    ``apps/public_site/cache.py`` invalidation содакорона skip мешавад.
@@ -33,7 +36,7 @@ from apps.files.models import FileObject
 from apps.projects.models import Project
 from apps.properties.models import Unit
 
-from . import validators
+from . import dns_check, validators
 from .models import CompanyDomain, PublicNavigationItem, PublicSiteSettings
 
 # --- Иҷозатҳо -----------------------------------------------------------------
@@ -348,8 +351,8 @@ def add_domain(
 ) -> CompanyDomain:
     """Домейни нав: normalization → ягонагӣ → token-и secrets → pending.
 
-    Token ҳеҷ гоҳ ба ҷавоби API ё audit намеравад; тасдиқ қадами дастист
-    (``verify_domain``), бе ягон DNS-и қалбакӣ.
+    Токен ба ҷавоби API ҳамчун ҚИСМИ дастури DNS бармегардад (корбар бояд
+    онро дар зонаи худ гузорад), вале ба audit ва log ҳеҷ гоҳ намеравад.
     """
     normalized = validators.normalize_domain(domain)
     validators.validate_domain_name(normalized)
@@ -395,52 +398,113 @@ def _demote_primary(company) -> None:
     )
 
 
-def verify_domain(row: CompanyDomain, *, token: str, actor=None, request=None) -> CompanyDomain:
-    """Қадами дастии тасдиқ: муқоисаи token → ``active``.
+def verify_domain(
+    row: CompanyDomain, *, actor=None, request=None, with_tls: bool = True
+) -> CompanyDomain:
+    """Санҷиши ВОҚЕИИ DNS: сабти TXT хонда мешавад → ``verified`` ё ``failed``.
 
-    Token-и нодуруст ҳолатро ``failed`` мекунад ва 400 медиҳад (кӯшиши дигар
-    иҷозат аст). Домейни аллакай фаъол идемпотент бармегардад. Домейни
-    ``disabled`` аввал фаъол карда мешавад, баъд тасдиқ.
+    【ЧАРО бе ``token``-и вуруд】Пеш ин функсия токенеро мегирифт, ки корбар
+    дар бадани дархост мефиристод. Он ҳеҷ чизро исбот намекард — корбар
+    маълумоти худро ба худаш бармегардонд — ва илова бар ин токен дар ҳеҷ
+    ҷавоби API набуд, пас тугмаи «Тасдиқ» ҲАМЕША 400 мегирифт. Ҳоло исбот
+    аз БЕРУН меояд: сабти TXT дар зонаи домен танҳо аз ҷониби соҳиби зона
+    гузошта шуда метавонад.
+
+    【ЧАРО натиҷаи манфӣ 200 аст, на 400】Нокомии санҷиш хатои дархост нест —
+    дархост комилан дуруст иҷро шуд ва натиҷаи он маълумот аст («сабт ҳанӯз
+    нест»). Корбар бояд ҳолати нав ва ``failure_reason``-ро бинад, на танҳо
+    хатоеро, ки frontend ба banner табдил медиҳад.
+
+    【ЧАРО ``verified``, на ``active``】``active`` маънои «домен онлайн хизмат
+    мерасонад»-ро дорад ва инро танҳо танзими nginx/TLS таъмин мекунад, ки
+    платформа онро ХУДКОР насб намекунад. Гузоштани ``active`` пас аз як
+    санҷиши DNS ваъдаи дурӯғ мебуд.
     """
     if row.status == CompanyDomain.Status.ACTIVE:
+        # Домени аллакай онлайн: тугмаи тасдиқ дар UI нест ва такрори санҷиш
+        # кори task-и даврист. Идемпотент бармегардад.
         return row
     if row.status == CompanyDomain.Status.DISABLED:
         raise err.Conflict(
             "Домейн хомӯш аст; аввал онро фаъол кунед.",
             details={"reason": "domain_disabled"},
         )
-    if not token or not secrets.compare_digest(row.verification_token, token):
-        row.status = CompanyDomain.Status.FAILED
-        row.save(update_fields=["status", "updated_at"])
-        audit.record(
-            "public_site.domain_verify_failed",
-            company=row.company,
-            actor=actor,
-            entity_type=DOMAIN_ENTITY,
-            entity_id=row.pk,
-            entity_label=row.domain,
-            severity="warning",
-            request=request,
-        )
-        raise err.ValidationError(
-            "Token-и тасдиқ нодуруст аст.",
-            details=[{"field": "token", "code": "invalid_verification_token"}],
-        )
-    row.status = CompanyDomain.Status.ACTIVE
-    row.verified_at = timezone.now()
-    row.save(update_fields=["status", "verified_at", "updated_at"])
+    outcome = dns_check.run_check(row, with_tls=with_tls)
+    _apply_check_outcome(row, outcome, promote=True, actor=actor, request=request)
+    return row
+
+
+def _apply_check_outcome(
+    row: CompanyDomain,
+    outcome: dns_check.CheckOutcome,
+    *,
+    promote: bool,
+    actor=None,
+    request=None,
+) -> CompanyDomain:
+    """Натиҷаи санҷишро ба сатр менависад — ЯГОНА ҷои навиштани ин майдонҳо.
+
+    ``promote=False`` барои домени аллакай ``verified``/``active`` истифода
+    мешавад: он ҷо мо танҳо мушоҳидаро (TLS, вақт, сабаб) нав мекунем ва
+    ҳолатро ДАСТ НАМЕРАСОНЕМ. Як нокомии гузарои DNS набояд сайти зиндаро
+    хомӯш кунад; хомӯш кардан қарори огоҳонаи инсон аст.
+    """
+    now = timezone.now()
+    fields = ["failure_reason", "last_checked_at", "check_attempts", "updated_at"]
+    row.last_checked_at = now
+    row.failure_reason = outcome.reason
+    if outcome.tls_status != dns_check.TlsStatus.UNKNOWN:
+        row.tls_status = outcome.tls_status
+        row.tls_checked_at = now
+        fields += ["tls_status", "tls_checked_at"]
+
+    if outcome.ok:
+        row.check_attempts = 0
+        if promote and row.status != CompanyDomain.Status.ACTIVE:
+            row.status = CompanyDomain.Status.VERIFIED
+            row.verified_at = row.verified_at or now
+            fields += ["status", "verified_at"]
+    else:
+        row.check_attempts = row.check_attempts + 1
+        if promote and row.status not in (
+            CompanyDomain.Status.ACTIVE,
+            CompanyDomain.Status.DISABLED,
+        ):
+            row.status = CompanyDomain.Status.FAILED
+            fields.append("status")
+
+    with transaction.atomic():
+        row.save(update_fields=sorted(set(fields)))
+
+    if not promote:
+        # Такрорсанҷии фонӣ ҳолатро тағйир намедиҳад — сабти audit барои ҳар
+        # 15 дақиқа танҳо ғавғо мебуд.
+        return row
     audit.record(
-        "public_site.domain_verified",
+        "public_site.domain_verified" if outcome.ok else "public_site.domain_verify_failed",
         company=row.company,
         actor=actor,
         entity_type=DOMAIN_ENTITY,
         entity_id=row.pk,
         entity_label=row.domain,
-        severity="notice",
+        new_values={"status": row.status, "failure_reason": row.failure_reason},
+        severity="notice" if outcome.ok else "warning",
         request=request,
     )
     _invalidate_public_cache(row.company)
     return row
+
+
+def recheck_domain(row: CompanyDomain) -> CompanyDomain:
+    """Такрорсанҷии фонӣ (task-и даврӣ) — ниг. ``_apply_check_outcome``.
+
+    Барои ``pending``/``failed`` ҳолат боло бурда мешавад (корбар DNS-ро
+    танзим кард — набояд маҷбур шавад тугмаро зер кунад), барои
+    ``verified``/``active`` танҳо мушоҳида нав мешавад.
+    """
+    promote = row.status in (CompanyDomain.Status.PENDING, CompanyDomain.Status.FAILED)
+    outcome = dns_check.run_check(row)
+    return _apply_check_outcome(row, outcome, promote=promote)
 
 
 def update_domain(
@@ -450,6 +514,11 @@ def update_domain(
 
     Худи ``domain`` ҚАСДАН тағйирнопазир аст: домейни нав = сабти нав бо
     verification-и нав; вагарна домейни тасдиқшуда «бе тасдиқ» иваз мешуд.
+
+    Гузариш ба ``active`` танҳо пас аз ``verified_at`` иҷозат аст ва ин
+    ЭЪЛОНИ ИНСОН аст: «ман ``server_name`` ва сертификатро насб кардам».
+    Платформа TLS-ро худкор насб НАМЕКУНАД (ҳеҷ ACME/certbot вуҷуд надорад),
+    бинобар ин ягон код ҳақ надорад ин гузаришро худаш иҷро кунад.
     """
     allowed = {"is_primary", "status"}
     unknown = sorted(set(data) - allowed)

@@ -1,32 +1,50 @@
-// Биллинги ПЛАТФОРМА — обунаҳо, ҳисобномаҳо, пардохтҳо ва ҷамъбаст (11.19).
+// Биллинги ПЛАТФОРМА — обунаҳо, ҳисобномаҳо, пардохтҳо ва ҷамъбаст
+// (11.19 + мутатсияҳои 17.2).
 //
-// *** ⚠ ҲАР ЧОР ЭНДПОИНТ ТАНҲО ХОНИШ АСТ ⚠ ***
-// `views_platform_billing._BillingReadView` аз `ReadOnlyPlatformPermission`
-// мерос мегирад: ҳар методи ғайри-SAFE фавран рад мешавад, ҳатто агар рӯзе
-// касе `post()` илова кунад. Тағйири ҳисобнома ва пардохт аз
-// `apps/subscriptions/services_billing` мегузарад — панҷ инварианти молиявӣ
-// дар ЯК ҷо — ва сарҳади он TENANT-ӣ аст (`/api/v1/subscriptions/**`,
-// `/api/v1/billing/**`).
+// *** ЭЗОҲИ КӮҲНАИ «ҲАР ЧОР ЭНДПОИНТ ТАНҲО ХОНИШ АСТ» БАРТАРАФ ШУД ***
+// То Phase 17.2 ин ҷо навишта шуда буд, ки дар сарҳади платформа ҳеҷ
+// `change-plan`, `cancel`, `reactivate` ё `void` вуҷуд НАДОРАД ва саҳифаҳо
+// ба ҷои тугма истиноди «Кушодани ширкат» медиҳанд. Он эзоҳ ҳақиқати ҳамон
+// вақт буд, вале ду мушкили АМАЛИРО пинҳон мекард:
 //
-// Аз ин рӯ дар ин файл ҲЕҶ методи `post`/`patch` НЕСТ ва ин набудани ошкор
-// аст: `change-plan`, `cancel`, `reactivate`, `mark-paid`, `void` дар
-// сарҳади платформа УМУМАН вуҷуд надоранд. Саҳифаҳо ба ҷои тугмаи мутатсия
-// истиноди «Кушодани ширкат» медиҳанд.
+//   1. пардохти ДАСТӢ (боҷи бонкӣ) ягона модели пардохти воқеии система аст
+//      ва оператор ҳеҷ роҳи сабти он надошт — пул ба ҳисоб меомад ва
+//      ҳисобномаи муштарӣ то абад `open` мемонад;
+//   2. «Кушодани ширкат» ҳеҷ ҷо намебурд: сарҳади tenant-ӣ `request.company`
+//      мехоҳад ва оператори платформа узви ҳеҷ ширкат нест.
 //
-// *** ЧАРО ЧОР МЕТОД ДАР ЯК ФАЙЛ ***
+// *** ЧИ ТАҒЙИР НАЁФТ ***
+// Панҷ инварианти молиявӣ (рақамгузорӣ, замми `amount_paid`,
+// `draft → open → paid`, ҳимояи такрори пардохт дар сатҳи база, огоҳинома)
+// ҳамоно дар ЯК ҷо мемонанд: `apps/subscriptions/services_billing.py`.
+// `services_billing_ops`-и платформа онҳоро ДАЪВАТ мекунад ва танҳо сатри
+// аудити платформа илова менамояд. Ҳеҷ рақами пул дар ин файл ҳисоб
+// намешавад.
+//
+// `billing/summary/` ҲАНӮЗ ҲАМ танҳо хониш аст (`_BillingReadView`) ва
+// `mark-paid` дар сарҳади платформа УМУМАН вуҷуд надорад — ҳисобнома
+// тавассути сабти ПАРДОХТ пардохта мешавад.
+//
+// *** ЧАРО ЧОР ЗАХИРА ДАР ЯК ФАЙЛ ***
 // Онҳо ЯК дарвоза доранд (`platform.billing_manage`) ва ҳамеша якҷоя дида
 // мешаванд: оператори биллинг аз ҷамъбаст ба рӯйхат ва баръакс мегузарад.
-// Тақсим ба чор файл чор docstring-и «ин ҷо мутатсия нест»-ро талаб мекард.
 
 import type {
   Paginated,
   PlatformBillingSummary,
+  PlatformCancelSubscriptionBody,
+  PlatformChangePlanBody,
+  PlatformInvoiceCreateBody,
   PlatformInvoiceFilters,
   PlatformInvoiceRow,
+  PlatformPaymentCreateBody,
   PlatformPaymentFilters,
   PlatformPaymentRow,
+  PlatformReactivateSubscriptionBody,
   PlatformSubscriptionFilters,
   PlatformSubscriptionRow,
+  PlatformVoidInvoiceBody,
+  UUID,
 } from "@buildhub/types";
 import type { QueryParams } from "../index";
 import {
@@ -127,6 +145,106 @@ export function createPlatformBillingApi(http: PlatformHttp) {
      */
     summary(): Promise<PlatformBillingSummary> {
       return http.get<PlatformBillingSummary>(PLATFORM_BILLING_SUMMARY_ROOT);
+    },
+
+    // =========================================================================
+    // Мутатсияҳо (Phase 17.2)
+    // =========================================================================
+
+    /**
+     * `POST /platform/subscriptions/{id}/change-plan/`.
+     *
+     * *** ЧАРО ҲЕҶ ПЕШФАРЗИ `expected_version` ИН ҶО НЕСТ ***
+     * Гузоштани қимати «охирин» дар мизоҷ маънои хомӯш кардани optimistic
+     * locking-и серверро медошт. Даъваткунанда `row_version`-и ҲАМОН сатрро
+     * медиҳад ва 409 `saas_stale_version` ба саҳифа мегӯяд, ки сатр аз
+     * ҷониби каси дигар тағйир ёфт.
+     *
+     * `force` ТАНҲО пас аз дидани `details.over_limits`-и 409
+     * `downgrade_usage_exceeded` фиристода мешавад — қарори ОШКОРи оператор.
+     */
+    changePlan(
+      subscriptionId: UUID,
+      body: PlatformChangePlanBody
+    ): Promise<PlatformSubscriptionRow> {
+      return http.post<PlatformSubscriptionRow>(
+        `${PLATFORM_SUBSCRIPTIONS_ROOT}${subscriptionId}/change-plan/`,
+        body
+      );
+    },
+
+    /**
+     * `POST /platform/subscriptions/{id}/cancel/`.
+     *
+     * `at_period_end` ҲАМЕША ошкоро фиристода мешавад, гарчанде сервер
+     * пешфарзи `true` дорад: хомӯш кардани фаврии муштарӣ набояд ҳеҷ гоҳ
+     * натиҷаи майдони фаромӯшшуда бошад.
+     */
+    cancelSubscription(
+      subscriptionId: UUID,
+      body: PlatformCancelSubscriptionBody
+    ): Promise<PlatformSubscriptionRow> {
+      return http.post<PlatformSubscriptionRow>(
+        `${PLATFORM_SUBSCRIPTIONS_ROOT}${subscriptionId}/cancel/`,
+        body
+      );
+    },
+
+    /** `POST /platform/subscriptions/{id}/reactivate/`. */
+    reactivateSubscription(
+      subscriptionId: UUID,
+      body: PlatformReactivateSubscriptionBody = {}
+    ): Promise<PlatformSubscriptionRow> {
+      return http.post<PlatformSubscriptionRow>(
+        `${PLATFORM_SUBSCRIPTIONS_ROOT}${subscriptionId}/reactivate/`,
+        body
+      );
+    },
+
+    /**
+     * `POST /platform/invoices/` — ҳисобномаи ДАСТӢ.
+     *
+     * `idempotencyKey` ихтиёрист дар сервер (`required=False`), вале
+     * даъваткунанда онро ҳамеша медиҳад: такрори шабакавии як дархост ду
+     * ҳуҷҷати молиявии ҷудо бо ду рақам месохт ва бекор кардани яке аз онҳо
+     * сатри `void`-и абадӣ мемонад.
+     */
+    createInvoice(
+      body: PlatformInvoiceCreateBody,
+      idempotencyKey?: string
+    ): Promise<PlatformInvoiceRow> {
+      return http.post<PlatformInvoiceRow>(PLATFORM_INVOICES_ROOT, body, idempotencyKey);
+    },
+
+    /**
+     * `POST /platform/invoices/{id}/issue/` — `draft` → `open`.
+     *
+     * Бадан НАДОРАД: `PlatformInvoiceIssueView` `request=None` эълон мекунад.
+     * Идемпотентӣ аз худи сервис меояд — даъвати такрорӣ ҳамон сатрро
+     * бетағйир бармегардонад.
+     */
+    issueInvoice(invoiceId: UUID): Promise<PlatformInvoiceRow> {
+      return http.post<PlatformInvoiceRow>(`${PLATFORM_INVOICES_ROOT}${invoiceId}/issue/`, {});
+    },
+
+    /** `POST /platform/invoices/{id}/void/` — сабаб ҲАТМИСТ (400 бе он). */
+    voidInvoice(invoiceId: UUID, body: PlatformVoidInvoiceBody): Promise<PlatformInvoiceRow> {
+      return http.post<PlatformInvoiceRow>(`${PLATFORM_INVOICES_ROOT}${invoiceId}/void/`, body);
+    },
+
+    /**
+     * `POST /platform/payments/` — сабти боҷи бонкии ВОҚЕӢ.
+     *
+     * ДУ қулфи такрор: ҷуфти `(provider, external_id)` дар БАЗА ягона аст
+     * (409 `billing_payment_already_processed`) ва `Idempotency-Key` дар
+     * HTTP. Якумӣ вақте кор мекунад, ки оператор рақами амалиёти бонкиро
+     * донад; дуюмӣ ҳамеша.
+     */
+    recordPayment(
+      body: PlatformPaymentCreateBody,
+      idempotencyKey?: string
+    ): Promise<PlatformPaymentRow> {
+      return http.post<PlatformPaymentRow>(PLATFORM_PAYMENTS_ROOT, body, idempotencyKey);
     },
   };
 }

@@ -27,6 +27,15 @@ from __future__ import annotations
 from django.urls import path
 
 from .views_analytics import PlatformAnalyticsView
+from .views_operations import (
+    PlatformAttentionView,
+    PlatformNotificationDeliveryListView,
+    PlatformOperationsHealthView,
+    PlatformOperationsSummaryView,
+    PlatformTaskFailureListView,
+    PlatformTaskFailureResolveView,
+    PlatformWebhookDeliveryListView,
+)
 from .views_plans import (
     PlatformPlanArchiveView,
     PlatformPlanDetailView,
@@ -51,9 +60,14 @@ from .views_platform_auth import (
 )
 from .views_platform_billing import (
     PlatformBillingSummaryView,
+    PlatformInvoiceIssueView,
     PlatformInvoiceListView,
+    PlatformInvoiceVoidView,
     PlatformPaymentListView,
+    PlatformSubscriptionCancelView,
+    PlatformSubscriptionChangePlanView,
     PlatformSubscriptionListView,
+    PlatformSubscriptionReactivateView,
 )
 from .views_support import SupportSessionEndView, SupportSessionListCreateView
 
@@ -99,8 +113,73 @@ urlpatterns = [
         PlatformSubscriptionListView.as_view(),
         name="platform-subscriptions",
     ),
+    path(
+        "subscriptions/<uuid:subscription_id>/change-plan/",
+        PlatformSubscriptionChangePlanView.as_view(),
+        name="platform-subscription-change-plan",
+    ),
+    path(
+        "subscriptions/<uuid:subscription_id>/cancel/",
+        PlatformSubscriptionCancelView.as_view(),
+        name="platform-subscription-cancel",
+    ),
+    path(
+        "subscriptions/<uuid:subscription_id>/reactivate/",
+        PlatformSubscriptionReactivateView.as_view(),
+        name="platform-subscription-reactivate",
+    ),
     path("invoices/", PlatformInvoiceListView.as_view(), name="platform-invoices"),
+    path(
+        "invoices/<uuid:invoice_id>/issue/",
+        PlatformInvoiceIssueView.as_view(),
+        name="platform-invoice-issue",
+    ),
+    path(
+        "invoices/<uuid:invoice_id>/void/",
+        PlatformInvoiceVoidView.as_view(),
+        name="platform-invoice-void",
+    ),
     path("payments/", PlatformPaymentListView.as_view(), name="platform-payments"),
+    # --- амалиёти платформа (17.6) ---
+    # ``operations/`` бе параметр меистад ва ҳамаи зерроҳҳо префикси ошкор
+    # доранд — бархӯрд бо ``operations/<id>/``-и эҳтимолии оянда нест.
+    path(
+        "operations/",
+        PlatformOperationsSummaryView.as_view(),
+        name="platform-operations",
+    ),
+    path(
+        "operations/attention/",
+        PlatformAttentionView.as_view(),
+        name="platform-operations-attention",
+    ),
+    path(
+        "operations/health/",
+        PlatformOperationsHealthView.as_view(),
+        name="platform-operations-health",
+    ),
+    path(
+        "operations/webhook-deliveries/",
+        PlatformWebhookDeliveryListView.as_view(),
+        name="platform-operations-webhook-deliveries",
+    ),
+    path(
+        "operations/notification-deliveries/",
+        PlatformNotificationDeliveryListView.as_view(),
+        name="platform-operations-notification-deliveries",
+    ),
+    # ``task-failures/`` пеш аз ``task-failures/<uuid:…>/resolve/`` меистад —
+    # ҳамон қоидаи тартиби файл.
+    path(
+        "operations/task-failures/",
+        PlatformTaskFailureListView.as_view(),
+        name="platform-operations-task-failures",
+    ),
+    path(
+        "operations/task-failures/<uuid:failure_id>/resolve/",
+        PlatformTaskFailureResolveView.as_view(),
+        name="platform-operations-task-failure-resolve",
+    ),
     # --- каталоги планҳо (11.18) ---
     # ``plans/reorder/`` ҲАТМАН пеш аз ``plans/<uuid:plan_id>/`` меистад,
     # вагарна ``reorder`` ҳамчун ID хонда мешуд. Навъи ``uuid`` ҳимояи дуюм аст.

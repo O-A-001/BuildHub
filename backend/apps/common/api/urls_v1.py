@@ -71,4 +71,7 @@ urlpatterns = [
     # домен НЕСТ ва модел надорад: он ҷамъбасти сатҳи КОРБАР рӯи queryset-ҳои
     # мавҷуда аст — ниг. `apps/field/services_today.py`.
     path("field/", include("apps.field.urls")),
+    # Phase 17.5 — риояи қонун. Ҳамон қарордоди Phase 5–15: префикс ин ҷо,
+    # реестри роҳҳо дар `apps/compliance/urls.py`.
+    path("compliance/", include("apps.compliance.urls")),
 ]

@@ -69,6 +69,7 @@ __all__ = [
     "WINDOW_HOURS",
     "AttentionCode",
     "AttentionSeverity",
+    "attention_rows",
     "backing_state",
     "build_overview",
     "create_connection",
@@ -269,8 +270,41 @@ def _delivery_series(company, *, today: dt.date) -> list[dict[str, Any]]:
     return series
 
 
-def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[str, Any]]:
-    """Пурсишҳои №6–8 — рӯйхати мушкилоти АМАЛӢ.
+#: Майдонҳои иловагӣ, ки ҳангоми ``with_company=True`` ба ҳар ``values_list``
+#: часпонида мешаванд. Тартиб МУҲИМ аст: ``_company_context`` маҳз ҳамин
+#: тартибро мехонад.
+_COMPANY_FIELDS: Final[tuple[str, ...]] = ("company_id", "company__name")
+
+
+def _company_context(with_company: bool, tail: tuple) -> dict[str, Any]:
+    """Ду калиди иловагии сатр, агар феҳрист cross-tenant бошад."""
+    if not with_company:
+        return {}
+    company_id, company_name = tail
+    return {"company_id": str(company_id), "company_name": company_name or ""}
+
+
+def attention_rows(
+    *,
+    endpoints,
+    deliveries,
+    api_keys,
+    now: dt.datetime,
+    since: dt.datetime,
+    limit: int = ATTENTION_LIMIT,
+    with_company: bool = False,
+) -> list[dict[str, Any]]:
+    """Се пурсиши «диққат талаб мекунад» — аз ҳар queryset-и ДОДАШУДА.
+
+    *** ЧАРО QUERYSET, НА ``company`` ***
+
+    Панели ПЛАТФОРМА ҳамин рӯйхатро мехоҳад, вале дар миқёси ҳамаи
+    муштариён (``apps/platform_admin/services_operations.py``). Нусхаи дуюми
+    ин мантиқ ҳатман рӯзе аз аслаш ҷудо мешуд: коди нав дар як ҷо илова
+    мешуд ва оператор дар панели худ онро намедид. Аз ин рӯ функсия
+    queryset-и ТАЙЁРро мегирад ва худаш ҳеҷ гоҳ намедонад, ки филтри tenant
+    ҳаст ё не — ҳамон қарор дар даъваткунанда меистад ва дар review намоён
+    аст (``objects.for_company(...)`` дар муқобили ``all_objects.alive()``).
 
     Ҳар сатр объекти МУШАХХАС дорад (``object_id``), то UI тугмаи «кушодан»
     бисозад ва матни худсохт эҷод накунад. Тартиб собит аст: аввал
@@ -280,18 +314,23 @@ def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[st
     лозим аст ва бор кардани сатри пурраи ``WebhookEndpoint`` (бо
     ``secret_encrypted``!) ҳеҷ фоида надошт ва сиррро бе ҳеҷ зарурат ба хотира
     меовард.
+
+    ``with_company=False`` пешфарз аст ва ҷавоби tenant-и оддиро БЕТАҒЙИР
+    мегузорад: илова кардани ду калиди нав ба ``/integrations/overview/``
+    қарордоди мавҷударо мешикаст.
     """
     items: list[dict[str, Any]] = []
+    extra: tuple[str, ...] = _COMPANY_FIELDS if with_company else ()
 
     # №6 — endpoint-ҳое, ки СИСТЕМА хомӯш кард. Ин ҳолати аз ҳама вазнин аст:
     # рӯйдодҳо аллакай гум мешаванд ва танҳо дахолати одам онро бармегардонад.
     disabled = (
-        WebhookEndpoint.objects.for_company(company)
-        .filter(status=WebhookEndpointStatus.DISABLED_BY_FAILURES)
+        endpoints.filter(status=WebhookEndpointStatus.DISABLED_BY_FAILURES)
         .order_by("-disabled_at", "-created_at")
-        .values_list("pk", "name", "consecutive_failures")[:ATTENTION_LIMIT]
+        .values_list("pk", "name", "consecutive_failures", *extra)[:limit]
     )
-    for pk, name, failures in disabled:
+    for row in disabled:
+        pk, name, failures = row[0], row[1], row[2]
         items.append(
             {
                 "code": AttentionCode.WEBHOOK_DISABLED,
@@ -300,18 +339,19 @@ def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[st
                 "object_id": str(pk),
                 "object_label": name,
                 "context": {"consecutive_failures": int(failures or 0)},
+                **_company_context(with_company, row[3:]),
             }
         )
 
     # №7 — таҳвилҳое, ки ҳамаи кӯшишро сарф карданд. Ҳолати ``exhausted``
     # маънои «сервери мизоҷ дастрас набуд» дорад ва барои ӯ сигнали амал аст.
     exhausted = (
-        WebhookDelivery.objects.for_company(company)
-        .filter(status=WebhookDeliveryStatus.EXHAUSTED, created_at__gte=since)
+        deliveries.filter(status=WebhookDeliveryStatus.EXHAUSTED, created_at__gte=since)
         .order_by("-created_at")
-        .values_list("pk", "event_code", "attempt_count")[:ATTENTION_LIMIT]
+        .values_list("pk", "event_code", "attempt_count", *extra)[:limit]
     )
-    for pk, event_code, attempts in exhausted:
+    for row in exhausted:
+        pk, event_code, attempts = row[0], row[1], row[2]
         items.append(
             {
                 "code": AttentionCode.DELIVERY_EXHAUSTED,
@@ -320,6 +360,7 @@ def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[st
                 "object_id": str(pk),
                 "object_label": event_code,
                 "context": {"attempt_count": int(attempts or 0)},
+                **_company_context(with_company, row[3:]),
             }
         )
 
@@ -327,12 +368,12 @@ def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[st
     # «то 3 рӯз» -ро бе ҳисоби худ нависад.
     soon = now + dt.timedelta(days=EXPIRING_SOON_DAYS)
     expiring = (
-        ApiKey.objects.for_company(company)
-        .filter(status=ApiKeyStatus.ACTIVE, expires_at__gt=now, expires_at__lte=soon)
+        api_keys.filter(status=ApiKeyStatus.ACTIVE, expires_at__gt=now, expires_at__lte=soon)
         .order_by("expires_at")
-        .values_list("pk", "name", "expires_at")[:ATTENTION_LIMIT]
+        .values_list("pk", "name", "expires_at", *extra)[:limit]
     )
-    for pk, name, expires_at in expiring:
+    for row in expiring:
+        pk, name, expires_at = row[0], row[1], row[2]
         items.append(
             {
                 "code": AttentionCode.API_KEY_EXPIRING,
@@ -344,9 +385,26 @@ def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[st
                     "expires_at": expires_at.isoformat(),
                     "days_left": max(0, (expires_at - now).days),
                 },
+                **_company_context(with_company, row[3:]),
             }
         )
     return items
+
+
+def _attention(company, *, now: dt.datetime, since: dt.datetime) -> list[dict[str, Any]]:
+    """Ҳамон се пурсиш, вале ҳатман дар доираи ЯК ширкат.
+
+    Ин пӯшиши тунук аст ва қасдан чунин: ``for_company(company)`` дар ҳамин
+    сатр намоён мемонад, то тести ``test_overview_ignores_other_tenant`` ва
+    ҳар review фавран бубинанд, ки филтри tenant ҲАСТ.
+    """
+    return attention_rows(
+        endpoints=WebhookEndpoint.objects.for_company(company),
+        deliveries=WebhookDelivery.objects.for_company(company),
+        api_keys=ApiKey.objects.for_company(company),
+        now=now,
+        since=since,
+    )
 
 
 def build_overview(company) -> dict[str, Any]:

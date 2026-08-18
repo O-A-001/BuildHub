@@ -70,6 +70,27 @@ describe("platform navigation registry", () => {
     expect(visiblePlatformNavItems(onlyCompanyView).map((item) => item.href)).toContain("/plans");
   });
 
+  it("gives «Операции» its OWN permission code, shared by all three roles", async () => {
+    // *** ГЕЙТИ Phase 17.6 ***
+    // `platform.operations_view` аз `usage_view` ҶУДОСТ: якум дар бораи ХУДИ
+    // система мепурсад, дуюм дар бораи муштарӣ. Ҳарду ба ҳар се нақш дода
+    // мешаванд, вале омехтани онҳо маънои коди иҷозатро гум мекард — рӯзе,
+    // ки хондани ҳолати амалиётӣ маҳдуд шавад, ҷудо кардани он аз ҳисоботи
+    // истифода дигар мумкин намебуд.
+    const operations = PLATFORM_NAV_ITEMS.find((item) => item.href === "/operations");
+    expect(operations?.permissions).toEqual(["platform.operations_view"]);
+
+    const analytics = PLATFORM_NAV_ITEMS.find((item) => item.href === "/analytics");
+    expect(analytics?.permissions).toEqual(["platform.usage_view"]);
+
+    // Оператори `support` (бе `billing_manage`) ҳардуро мебинад.
+    mount("support");
+    expect(
+      await screen.findByRole("link", { name: tg("platform.nav.operations") })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: tg("platform.nav.analytics") })).toBeInTheDocument();
+  });
+
   it("shows every section to super_admin", async () => {
     mount("super_admin");
     for (const item of PLATFORM_NAV_ITEMS) {

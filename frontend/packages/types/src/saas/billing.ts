@@ -46,8 +46,13 @@ export type BillingPaymentStatus = (typeof BILLING_PAYMENT_STATUSES)[number];
  * `demo` provider-и НАМОИШӢ аст ва ҷавоби каталог онро бо `is_demo: true`
  * ошкоро эълон мекунад (§11.9) — UI бояд онро ҳамчун сандуқи санҷишӣ нишон
  * диҳад, вагарна муштарӣ фикр мекард, ки пули ҳақиқӣ гузашт.
+ *
+ * `stripe` provider-и ВОҚЕӢ аст (Phase 17.1). Ин рӯйхат қиматҳои МУМКИНи
+ * сутунро нишон медиҳад — на он чи ҳозир фаъол аст: `stripe` бе калиди
+ * танзимшуда дар реестр УМУМАН пайдо намешавад. Барои «кадомаш ҳозир кор
+ * мекунад» ягона манбаи дуруст `GET /billing/payments/providers/` аст.
  */
-export const BILLING_PROVIDERS = ["manual", "demo"] as const;
+export const BILLING_PROVIDERS = ["manual", "demo", "stripe"] as const;
 
 export type BillingProviderCode = (typeof BILLING_PROVIDERS)[number] | (string & {});
 
@@ -160,6 +165,16 @@ export interface BillingPayment {
   received_at: ISODateTime | null;
   reference: string;
   failure_reason: string;
+  /**
+   * Баргардонидан ҲАМЕША ПУРРА аст (Phase 17.1) — маблағи қисман нест.
+   *
+   * Кам кардани `amount` муқоисаро бо дафтари бонк абадӣ вайрон мекард:
+   * сатр рақами дигарро нишон медод, вале муомилаи воқеии бонк ҳамон
+   * маблағи аслӣ мемонд. Аз ин рӯ `amount` тағйирнопазир аст ва факти
+   * баргардонидан бо ҳамин ду майдон ва `status: "refunded"` сабт мешавад.
+   */
+  refunded_at: ISODateTime | null;
+  refund_reason: string;
   created_at: ISODateTime;
 }
 

@@ -49,6 +49,21 @@ export const errors: PlatformNamespace = {
       "Калиди ношиноси имконият ё ҳудуд: он дар реестри код нест. Рӯйхати иҷозатшуда дар поён нишон дода мешавад.",
     "platform.errors.plan_not_found": "Чунин план ёфт нашуд.",
 
+    // --- мутатсияи биллинги платформа (17.2) ---
+    //
+    // *** ЧАРО ИН ЧОР КОД ДАР `PLATFORM_ERROR_CLASSES` НЕСТАНД ***
+    // Онҳо дар `apps/common/exceptions.py` мезиянд ва домени ОБУНА низ
+    // ҳамонҳоро мепартояд — рӯйхати `errors_platform.py` танҳо кодҳои ХОСИ
+    // платформа аст. Вале консол ҳар чорро ВОҚЕАН мебинад, пас матн ҲАТМИСТ.
+    "platform.errors.saas_stale_version":
+      "Ин обунаро корбари дигар тағйир дод. Саҳифаро нав кунед ва амалро такрор намоед — версияи кӯҳна пӯшонида намешавад.",
+    "platform.errors.downgrade_usage_exceeded":
+      "Истифодаи ҷории ширкат аз ҳадди плани нав зиёд аст. Рӯйхати ҳудудҳои вайроншуда дар поён аст.",
+    "platform.errors.billing_payment_already_processed":
+      "Ин пардохт аллакай сабт шудааст (ҳамон рақами амалиёт). Такрор пули дукарата намесозад.",
+    "platform.errors.billing_invoice_already_paid":
+      "Ҳисобнома аллакай пардохт шудааст ва тағйир намеёбад.",
+
     // --- ҳолатҳои дарвоза ---
     "platform.errors.accessDenied404":
       "Шумо ба консоли платформа дастрасӣ надоред. Ин хатои система нест.",
@@ -98,6 +113,15 @@ export const errors: PlatformNamespace = {
       "Неизвестный ключ возможности или лимита: его нет в реестре кода. Список допустимых ключей показан ниже.",
     "platform.errors.plan_not_found": "Такой план не найден.",
 
+    "platform.errors.saas_stale_version":
+      "Эту подписку изменил другой пользователь. Обновите страницу и повторите действие — устаревшая версия не перезапишет чужую правку.",
+    "platform.errors.downgrade_usage_exceeded":
+      "Текущее потребление компании превышает лимиты нового плана. Список нарушенных лимитов показан ниже.",
+    "platform.errors.billing_payment_already_processed":
+      "Этот платёж уже записан (тот же номер операции). Повтор не создаёт двойного списания.",
+    "platform.errors.billing_invoice_already_paid":
+      "Счёт уже оплачен и не может быть изменён.",
+
     "platform.errors.accessDenied404":
       "У вас нет доступа к консоли платформы. Это не сбой системы.",
     "platform.errors.sessionExpired": "Сессия завершена. Войдите заново.",
@@ -143,6 +167,15 @@ export const errors: PlatformNamespace = {
     "platform.errors.plan_feature_unknown":
       "Unknown feature or limit key: it is not in the code registry. The allowed keys are listed below.",
     "platform.errors.plan_not_found": "No such plan.",
+
+    "platform.errors.saas_stale_version":
+      "Another user changed this subscription. Reload the page and retry — a stale version never overwrites someone else's edit.",
+    "platform.errors.downgrade_usage_exceeded":
+      "The company's current usage exceeds the limits of the new plan. The breached limits are listed below.",
+    "platform.errors.billing_payment_already_processed":
+      "This payment was already recorded (same transaction id). A retry does not create a double charge.",
+    "platform.errors.billing_invoice_already_paid":
+      "The invoice is already paid and cannot be changed.",
 
     "platform.errors.accessDenied404":
       "You do not have access to the platform console. This is not a system failure.",

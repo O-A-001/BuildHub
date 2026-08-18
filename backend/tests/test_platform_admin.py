@@ -83,18 +83,27 @@ def error_code(response) -> str:
 # 1. Реестри иҷозатҳо (§16)
 # =============================================================================
 def test_platform_permission_registry_shape():
-    """Се нақш, даҳ код ва ҳеҷ коди берун аз реестр."""
+    """Се нақш, ёздаҳ код ва ҳеҷ коди берун аз реестр.
+
+    Рақам дар Phase 17.6 аз 10 ба 11 расид: ``platform.operations_view``
+    илова шуд (саломатии амалиётӣ — вазифаҳои ноком, нокомии webhook ва
+    таҳвили паём). Он ба ҳар СЕ нақш дода шудааст, зеро мушкили техникӣ
+    саволи молиявӣ нест ва оператори дастгирӣ маҳз ҳамон касест, ки бояд
+    онро аввал бубинад.
+    """
     assert set(PLATFORM_PERMISSIONS) == {
         PlatformRole.SUPER_ADMIN,
         PlatformRole.SUPPORT,
         PlatformRole.BILLING,
     }
-    assert len(PLATFORM_PERMISSION_CODES) == 10
+    assert len(PLATFORM_PERMISSION_CODES) == 11
+    assert PlatformPermission.OPERATIONS_VIEW in PLATFORM_PERMISSION_CODES
     for role, codes in PLATFORM_PERMISSIONS.items():
         assert set(codes) <= set(PLATFORM_PERMISSION_CODES), role
         # Ҳар нақш бояд дарвозаи умумиро дошта бошад, вагарна вай ба панел
         # умуман роҳ надорад ва мавҷудияташ маъно надошт.
         assert PlatformPermission.ACCESS in codes, role
+        assert PlatformPermission.OPERATIONS_VIEW in codes, role
 
 
 def test_super_admin_has_every_code():

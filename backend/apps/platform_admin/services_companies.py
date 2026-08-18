@@ -23,11 +23,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from django.db.models import Count, Max, Q, QuerySet
+from django.db.models import Count, Max, Q, QuerySet, Sum
 from django.utils.dateparse import parse_date, parse_datetime
 
 from apps.audit.models import AuditEvent
 from apps.companies.models import Company
+from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.projects.models import Project
 from apps.subscriptions.models import Subscription
@@ -157,6 +158,33 @@ def _project_counts(company_ids: list) -> dict:
     return {row["company_id"]: row["total"] for row in rows}
 
 
+def _storage_bytes(company_ids: list) -> dict:
+    """Ҳаҷми анбори ҲАР ширкат — дар ЯК дархост, на N.
+
+    *** ЧАРО ИН ҶО, НА ТАНҲО ДАР ``company_detail`` ***
+
+    То ин мавҷ истифодаи анбор танҳо дар саҳифаи як ширкат буд ва оператор
+    наметавонист саволи «кӣ анборро мехӯрад?» -ро умуман пурсад — барои он
+    ба ҳар як ширкат ҷудогона даромадан лозим меомад. Худи UI инро эътироф
+    мекард (``UsageView.tsx``).
+
+    Филтри ҳолат ҳамон филтри ``services_dashboard.storage_bytes_total`` аст
+    (``UPLOADED``/``READY``): сатри ``pending``-и боркунии нотамом ҳанӯз ҳеҷ
+    байтро ишғол намекунад ва ҳисоб кардани он рақами ҷамъро аз рақами
+    саҳифаи асосӣ ҷудо мекард.
+    """
+    rows = (
+        FileObject.all_objects.alive()
+        .filter(
+            company_id__in=company_ids,
+            status__in=(FileObject.Status.UPLOADED, FileObject.Status.READY),
+        )
+        .values("company_id")
+        .annotate(total=Sum("size"))
+    )
+    return {row["company_id"]: int(row["total"] or 0) for row in rows}
+
+
 def _last_activity(company_ids: list) -> dict:
     rows = (
         AuditEvent.objects.filter(company_id__in=company_ids)
@@ -190,7 +218,7 @@ def _subscriptions(company_ids: list) -> dict:
 
 
 def company_rows(companies) -> list[dict]:
-    """Сатрҳои рӯйхат — панҷ дархости собит, новобаста аз андозаи саҳифа."""
+    """Сатрҳои рӯйхат — ШАШ дархости собит, новобаста аз андозаи саҳифа."""
     companies = list(companies)
     ids = [company.pk for company in companies]
     if not ids:
@@ -198,6 +226,7 @@ def company_rows(companies) -> list[dict]:
 
     users = _user_counts(ids)
     projects = _project_counts(ids)
+    storage = _storage_bytes(ids)
     activity = _last_activity(ids)
     owners = _owners(ids)
     subscriptions = _subscriptions(ids)
@@ -221,6 +250,7 @@ def company_rows(companies) -> list[dict]:
                 else None,
                 "user_count": users.get(company.pk, 0),
                 "project_count": projects.get(company.pk, 0),
+                "storage_bytes": storage.get(company.pk, 0),
                 "created_at": company.created_at,
                 "last_activity_at": activity.get(company.pk),
             }

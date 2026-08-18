@@ -80,6 +80,23 @@ class Plan(UUIDModel, TimeStampedModel):
     #: Архив ба ҷои ҳазф — ниг. docstring-и модул.
     archived_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
+    # --- Phase 17.1: нархи ҳамин план дар provider-и ВОҚЕИИ пардохт ----------
+    #: ``{"stripe": "price_1AbC…"}`` — коди provider → идентификатори нархи ӯ.
+    #:
+    #: 【ЧАРО ЛУҒАТ, НА ЯК САТР】Ду provider метавонанд ҳамзамон фаъол бошанд
+    #: (гузариши тадриҷӣ аз эквайринги маҳаллӣ ба ҷаҳонӣ) ва ҳар яке нархи
+    #: ХУДРО дорад. Як сатри `provider_price_id` гузаришро ба «ҳама якбора»
+    #: табдил медод.
+    #:
+    #: 【ЧАРО ИН ҶО, НА ДАР ТАНЗИМОТ】Нарх маълумоти МАҲСУЛОТ аст ва бо
+    #: каталоги план якҷо тағйир меёбад. Дар `settings` он аз плане, ки тавсиф
+    #: мекунад, ҷудо меафтод ва плани нав ҳатман бе нарх ба production мерафт —
+    #: камбудие, ки танҳо ҳангоми аввалин ивази план ошкор мешавад.
+    #:
+    #: ``seed_plans`` ин майдонро ДАСТ НАМЕРАСОНАД (он дар ``defaults`` нест),
+    #: то нархи дар prod дастӣ гузошташуда бо ҳар seed нест нашавад.
+    provider_price_ids = models.JSONField(default=dict, blank=True)
+
     class Meta:
         db_table = "subscriptions_plan"
         ordering = ["sort_order", "code"]
@@ -180,6 +197,19 @@ class Subscription(TenantOwnedModel, VersionedModel):
     #: Гузоштани мантиқи манъ ба ин ҷо ду ҳақиқати рақиб месохт.
     over_limit_since = models.DateTimeField(null=True, blank=True, db_index=True)
     over_limit_resources = models.JSONField(default=list, blank=True)
+
+    # --- Phase 17.1: кадом provider роҳи ПУЛИ ин обунаро идора мекунад -------
+    #: 【ЧАРО PROVIDER ДАР САТРИ ОБУНА, НА ДАР ТАНЗИМОТИ ГЛОБАЛӢ】
+    #: Танзимоти глобалӣ («ҳозир provider-и мо Stripe аст») дар лаҳзаи гузоштани
+    #: калид ҲАМАИ обунаҳои мавҷударо якбора ба provider-и нав мебурд — аз ҷумла
+    #: онҳоеро, ки бо боҷи дастӣ пардохт мешаванд ва дар Stripe УМУМАН вуҷуд
+    #: надоранд. Аввалин бекоркунӣ ба «обуна ёфт нашуд»-и provider меафтод ва
+    #: муштарӣ бекор карда наметавонист. Provider хосияти ҲАМИН обуна аст ва
+    #: танҳо ҳангоми гузариши ошкори он иваз мешавад.
+    provider = models.CharField(max_length=20, default="manual")
+    #: Идентификатори обуна дар тарафи provider (``sub_…``). Холӣ = дар он ҷо
+    #: ҳеҷ обуна вуҷуд надорад ва ҳар даъвати lifecycle ``no-op`` мешавад.
+    provider_subscription_id = models.CharField(max_length=128, blank=True, default="")
 
     class Meta:
         db_table = "subscriptions_subscription"

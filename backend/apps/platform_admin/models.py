@@ -213,3 +213,75 @@ class CompanySuspension(UUIDModel, TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.company_id}:{self.action}"
+
+
+class TaskFailure(UUIDModel, TimeStampedModel):
+    """Реестри нокомии вазифаҳои Celery — ҶАМЪбаст, на журнали хом.
+
+    *** ЧАРО САТРИ ҶАМЪБАСТӢ, НА ЯК САТР БА ҲАР НОКОМӢ ***
+
+    Вазифаи шикаста дар як шаб даҳҳо ҳазор бор меафтад (beat ҳар дақиқа
+    +retry). Журнали хом ҷадвалро дар як ҳафта ба садҳо миллион сатр мебурд
+    ва оператор дар он ҳеҷ чиз намедид: сад саҳифаи ҲАМОН хато. Аз ин рӯ
+    калид ``fingerprint`` = ``task_name`` + синфи истиснo, ва такрор танҳо
+    ``occurrences``/``last_seen_at``-ро мебардорад. Саволи оператор «кадом
+    вазифа шикаста аст ва кай бори охир афтод?» маҳз бо ҳамин ҷавоб мегирад.
+
+    *** ЧАРО ``args`` ВА TRACEBACK НИГОҲ ДОШТА НАМЕШАВАНД ***
+
+    Аргументҳои вазифа маҳз он ҷоеанд, ки маълумоти муштарӣ мехобад (ID,
+    почта, матни паём). Ин ҷадвал cross-tenant аст ва аз ҳар се нақши
+    платформа дида мешавад — гузоштани ``args`` он ҷо мазмуни муштариро ба
+    оператор мекушод. Traceback ҳамон хатарро дорад ва ҷои дурусташ логи
+    сервер аст. Бинобар ин танҳо СИНФ ва матни истиснои ТОЗАКАРДАШУДА
+    (``signals_celery.scrub``) нигоҳ дошта мешавад.
+
+    Оқибати ошкор: аз ин ҷадвал вазифаро ТАКРОР ба навбат мондан МУМКИН НЕСТ
+    — барои он ``args`` лозим буд. Ин қарзи қасдан қабулшуда аст.
+
+    *** ЧАРО ``company`` НЕСТ ***
+
+    Ҳамон сабаби боқимондаи файл: сатр ба ҳеҷ ширкат тааллуқ надорад. Вазифа
+    метавонад умуман бе контексти ширкат кор кунад (нигоҳдорӣ, индекс), ва
+    ``task_failure``-и Celery ҳеҷ ширкатро намедонад.
+    """
+
+    #: ``sha256(task_name + "|" + exception_class)`` — ЯГОНА калиди ҷамъбаст.
+    fingerprint = models.CharField(max_length=64, unique=True)
+    #: Номи пурраи вазифа, ҳамон тавре ки дар реестри worker сабт шудааст.
+    task_name = models.CharField(max_length=255, db_index=True)
+    #: Номи синфи истисно (``ConnectionError``, ``ValidationError`` ва ғ.).
+    exception_class = models.CharField(max_length=255)
+    #: Матни истиснои ОХИРИН, тозакардашуда ва бурида.
+    exception_message = models.CharField(max_length=500, blank=True, default="")
+    #: ``task_id``-и охирин — барои ҷустуҷӯи ҳамон иҷро дар логи сервер.
+    last_task_id = models.CharField(max_length=255, blank=True, default="")
+    #: Навбат, агар аз вазифа маълум шавад.
+    queue = models.CharField(max_length=64, blank=True, default="")
+    occurrences = models.PositiveIntegerField(default=1)
+    first_seen_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_seen_at = models.DateTimeField(default=timezone.now, db_index=True)
+    #: «Дидам ва ҳал кардам» — сатр ҳазф намешавад, танҳо аз рӯйхати фаъол
+    #: мебарояд. Такрори НАВи ҳамон хато онро дубора мекушояд
+    #: (``signals_celery.record_failure``), вагарна мушкили баргашта
+    #: хомӯшона гум мешуд.
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    resolve_note = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        db_table = "platform_task_failure"
+        ordering = ["-last_seen_at"]
+        indexes = [
+            models.Index(fields=["resolved_at", "-last_seen_at"], name="ix_task_failure_open"),
+            models.Index(fields=["task_name", "-last_seen_at"], name="ix_task_failure_task"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.task_name}:{self.exception_class}"

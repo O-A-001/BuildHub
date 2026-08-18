@@ -1,8 +1,9 @@
 """Serializer-ҳои manage API-и вебсайти оммавӣ (/api/v1/public-site/).
 
 Танҳо шакли даромад/баромади API — ҲЕҶ мантиқи домен ин ҷо нест (қабати
-service). ``verification_token`` дар ҲЕҶ serializer-и ин модул мавҷуд нест —
-он ҳеҷ гоҳ ба ҷавоби API намебарояд.
+service). Токени тасдиқи домен ҳамчун ҚИСМИ дастури DNS бармегардад
+(``dns_instructions``): бе он корбар сабти TXT сохта наметавонад ва тасдиқ
+имконнопазир мешавад. Матни худи дастур дар ``dns_check`` сохта мешавад.
 
 FK-ҳои файлӣ (logo, favicon, ...) ҳамчун UUID қабул мешаванд ва маҳз дар
 service ба ``FileObject``-и ҳамин ширкат ҳал мешаванд — то serializer тасодуфан
@@ -11,8 +12,10 @@ service ба ``FileObject``-и ҳамин ширкат ҳал мешаванд �
 
 from __future__ import annotations
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from . import dns_check
 from .models import CompanyDomain, PublicNavigationItem, PublicSiteSettings
 
 # --- Танзимот ------------------------------------------------------------------
@@ -169,7 +172,18 @@ class PublicSiteSettingsUpdateSerializer(serializers.ModelSerializer):
 
 # --- Доменҳо -------------------------------------------------------------------
 class CompanyDomainSerializer(serializers.ModelSerializer):
-    """Намоиши домейн. ``verification_token`` ҚАСДАН нест."""
+    """Намоиши домейн бо натиҷаи санҷиш ва дастури DNS.
+
+    ``dns_instructions`` токенро дар бар мегирад ва ин ҚАСДАН аст: бе он
+    корбар сабти TXT сохта наметавонад ва тасдиқ умуман имконнопазир аст.
+    Дастрасӣ бо иҷозати ``public_site.manage_domain`` ва доираи tenant
+    маҳдуд мешавад (домени ширкати бегона → 404, на ҷавоби холӣ).
+
+    Худи майдони ``verification_token`` ҷудо БАРОВАРДА НАМЕШАВАД: як шакли
+    ягона (сатри пурраи сабт) камтар имкони хатои корбар медиҳад.
+    """
+
+    dns_instructions = serializers.SerializerMethodField()
 
     class Meta:
         model = CompanyDomain
@@ -180,10 +194,35 @@ class CompanyDomainSerializer(serializers.ModelSerializer):
             "status",
             "is_primary",
             "verified_at",
+            "failure_reason",
+            "last_checked_at",
+            "check_attempts",
+            "tls_status",
+            "tls_checked_at",
+            "dns_instructions",
             "created_at",
             "updated_at",
         )
         read_only_fields = fields
+
+    @extend_schema_field(
+        {
+            "type": "object",
+            "nullable": True,
+            "properties": {
+                "txt_record_type": {"type": "string"},
+                "txt_record_name": {"type": "string"},
+                "txt_record_value": {"type": "string"},
+                "target_record_type": {"type": "string"},
+                "target_record_name": {"type": "string"},
+                "target_record_value": {"type": "string"},
+                "apex_requires_a_record": {"type": "boolean"},
+            },
+        }
+    )
+    def get_dns_instructions(self, obj: CompanyDomain) -> dict[str, object] | None:
+        """Дастури DNS аз ``dns_check`` — нусхаи дуюми ин матн вуҷуд надорад."""
+        return dns_check.build_instructions(obj)
 
 
 class CompanyDomainCreateSerializer(serializers.Serializer):
@@ -209,10 +248,10 @@ class CompanyDomainUpdateSerializer(serializers.Serializer):
     )
 
 
-class CompanyDomainVerifySerializer(serializers.Serializer):
-    """Қадами дастии тасдиқ: token-и пешниҳодшуда (дар ҷавоб ҳеҷ гоҳ нест)."""
-
-    token = serializers.CharField(max_length=128, trim_whitespace=True)
+# ``CompanyDomainVerifySerializer`` БАРДОШТА ШУД: тасдиқ дигар ҳеҷ вуруд
+# намегирад. Он майдони ҳатмии ``token`` дошт, ки корбар ҳеҷ гоҳ гирифта
+# наметавонист — бинобар ин ҳар зеркунии тугма 400 медод. Ҳоло исбот аз
+# зонаи DNS хонда мешавад ва бадани дархост зиёдатист.
 
 
 # --- Навигатсия ----------------------------------------------------------------

@@ -19,12 +19,21 @@
 // мехӯрд. Он ҳамроҳи саҳифа як бор гирифта мешавад ва то навсозии саҳифа
 // мемонад.
 //
-// *** ЧАРО `storage_bytes` СУТУНИ «—» ДОРАД ***
-// Он дар сатри рӯйхати ширкатҳо УМУМАН нест — танҳо дар
-// `GET /platform/companies/{id}/` (бахши `usage`). Сутуни холӣ бо истиноди
-// «Тафсилот» ҳақиқатро мегӯяд; ҳисоби тахминӣ дар мизоҷ рақами дурӯғ месохт.
+// *** ЭЗОҲИ КӮҲНАИ «СУТУНИ `storage_bytes` ҲАМЕША "—" АСТ» БАРТАРАФ ШУД ***
+// Пештар ин ҷо навишта шуда буд, ки ҳаҷми захира дар сатри рӯйхат УМУМАН
+// нест ва танҳо дар `GET /platform/companies/{id}/` мезияд. Аз Phase 17
+// `company_rows` онро дар ҳамон як дархости ҷамъбастӣ мефиристад
+// (`services_companies._storage_bytes`), пас сутун рақами ВОҚЕИРО нишон
+// медиҳад.
 //
-// ҲЕҶ `parseFloat`: ҳамаи рақамҳои ин экран `IntegerField`-и backend мебошанд.
+// ЧИ ТАҒЙИР НАЁФТ: ҲУДУДи захира ин ҷо ҳисоб намешавад. `limits.storage_bytes`
+// дар каталоги план байт аст ва муқоисаи он бо ҷамъи кэшшуда рақами
+// «истифода/ҳад»-и қариб дурустро месохт — маҳз ҳамон дурӯғи хурде, ки дар
+// панели cross-tenant ба қарори нодурусти фурӯш мебарад. Аз ин рӯ сутун
+// ТАНҲО ҷамъро нишон медиҳад ва матни ёрирасон инро ошкоро мегӯяд.
+//
+// ҲЕҶ `parseFloat`: ҳамаи рақамҳои ин экран `IntegerField`-и backend мебошанд;
+// `formatBytes` бо `number` кор мекунад ва ин иҷозат аст (ниг. `platformValue`).
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -38,6 +47,7 @@ import {
   type PlatformUsageRow,
 } from "@buildhub/types";
 import { usePlatformAuth } from "../auth";
+import { formatBytes } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
 import { PlatformErrorView, PlatformPager } from "./pageStates";
@@ -82,6 +92,9 @@ function toUsageRow(
     subscription_status: company.subscription_status,
     users: cell(company.user_count, limits, "users"),
     projects: cell(company.project_count, limits, "projects"),
+    // БЕ `cell(...)`: ҳудуди захира дар ин сутун ҳисоб намешавад — ниг.
+    // docstring-и модул.
+    storage_bytes: company.storage_bytes,
   };
 }
 
@@ -284,11 +297,16 @@ export function UsageView(): React.ReactElement {
                     />
                   </td>
                   {/*
-                    `storage_bytes` дар ин ҷавоб НЕСТ — ниг. docstring-и
-                    модул. «—» ҳақиқатро мегӯяд ва истинод ба ҷои дурусти он
-                    мебарад.
+                    Ҷамъи ВОҚЕӢ, вале БЕ муқоиса бо ҳудуд — ниг. docstring-и
+                    модул. `title` маънои рақамро мегӯяд, то оператор онро
+                    ҳамчун «истифода нисбат ба ҳад» нахонад.
                   */}
-                  <td data-label={t("platform.usage.column.storage")} title={t("platform.usage.storageUnavailable")}>—</td>
+                  <td
+                    data-label={t("platform.usage.column.storage")}
+                    title={t("platform.usage.storageUnavailable")}
+                  >
+                    {formatBytes(row.storage_bytes, t, locale)}
+                  </td>
                   <td data-label={t("platform.usage.column.details")}>
                     <Link href={`/companies/${row.company_id}`}>
                       {t("platform.usage.openCompany")}

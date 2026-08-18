@@ -214,11 +214,46 @@ export interface PublicSiteSettingsUpdateBody {
 
 // --- CompanyDomain ------------------------------------------------------------
 
+/** Сабаби мошинхонии охирин нокомии санҷиши DNS (`failure_reason`). */
+export type CompanyDomainFailureReason =
+  | ""
+  | "txt_missing"
+  | "txt_mismatch"
+  | "domain_not_found"
+  | "dns_timeout"
+  | "dns_error"
+  | "resolver_unavailable"
+  | "not_applicable";
+
+/** Ҳолати ВОҚЕИИ сертификат — натиҷаи handshake, на ният. */
+export type CompanyDomainTlsStatus =
+  | "unknown"
+  | "ok"
+  | "invalid"
+  | "unreachable";
+
+/**
+ * Дастури DNS, ки корбар бояд иҷро кунад.
+ *
+ * `null` барои навъи `path`: роҳи дохилии сайт ҳеҷ зонаи DNS надорад.
+ */
+export interface CompanyDomainDnsInstructionsDto {
+  txt_record_type: string;
+  txt_record_name: string;
+  /** Қимати пурраи сабт — токени тасдиқро дар бар мегирад. */
+  txt_record_value: string;
+  target_record_type: string;
+  target_record_name: string;
+  target_record_value: string;
+  /** `true` барои apex: CNAME дар apex аз рӯи RFC иҷозат нест, A лозим аст. */
+  apex_requires_a_record: boolean;
+}
+
 /**
  * Сатри `GET /api/v1/public-site/domains/`.
  *
- * `verification_token` ҚАСДАН нест — қарордод (§4) онро аз API ва log-ҳо манъ
- * мекунад; тасдиқ тавассути `POST /domains/{id}/verify/` меравад.
+ * Токени тасдиқ ҳамчун қисми `dns_instructions.txt_record_value` меояд: маҳз
+ * онро корбар дар зонаи худ мегузорад ва сервер онро аз БЕРУН мехонад.
  */
 export interface CompanyDomainDto {
   id: UUID;
@@ -227,6 +262,13 @@ export interface CompanyDomainDto {
   status: CompanyDomainStatus;
   /** Як primary ба ҳар ширкат (partial unique дар backend). */
   is_primary: boolean;
+  verified_at: ISODateTime | null;
+  failure_reason: CompanyDomainFailureReason;
+  last_checked_at: ISODateTime | null;
+  check_attempts: number;
+  tls_status: CompanyDomainTlsStatus;
+  tls_checked_at: ISODateTime | null;
+  dns_instructions: CompanyDomainDnsInstructionsDto | null;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }
@@ -239,6 +281,8 @@ export interface CompanyDomainCreateBody {
 
 export interface CompanyDomainUpdateBody {
   is_primary?: boolean;
+  /** Танҳо ин ду: фаъолкунӣ пас аз тасдиқ ё хомӯшкунӣ (backend ҳакам аст). */
+  status?: Extract<CompanyDomainStatus, "active" | "disabled">;
 }
 
 // --- PublicNavigationItem -------------------------------------------------------
