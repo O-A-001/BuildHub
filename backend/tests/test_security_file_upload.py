@@ -83,7 +83,12 @@ def test_complete_upload_requires_real_object(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     client = auth_client(owner, company)
 
-    presign = client.post(PRESIGN, {**_PDF, "size": 0}, format="json")
+    # `size` ба ин тест ҳеҷ дахл надорад — кафолати он «`complete` файли
+    # АРВОҲро қабул намекунад» аст. Пештар ин ҷо `size: 0` буд, зеро он вақт
+    # сифр қабул мешуд; W2-B онро ҳамчун роҳи гурез аз ҳадди ҳаҷм ва квота
+    # баст (`services.initiate_upload`), бинобар ин ҳамин ҷо ҳаҷми ОДДӢ
+    # гузошта шуд. Ягон assert-и худи тест тағйир НАЁФТ.
+    presign = client.post(PRESIGN, {**_PDF, "size": 1024}, format="json")
     assert presign.status_code == 201
     file_id = presign.json()["file"]["id"]
 

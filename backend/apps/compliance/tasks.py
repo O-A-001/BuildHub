@@ -149,7 +149,10 @@ def cleanup_expired_data_exports(
                 locked.status = DataExportJob.Status.EXPIRED
                 locked.save(update_fields=["status", "updated_at"])
                 if file_object is not None and file_object.deleted_at is None:
-                    file_services.delete_file(file_object)
+                    # ``force=True``: сатри job ҳамчун ТАЪРИХ мемонад ва
+                    # ``result_file`` (``PROTECT``) ба файли рафта ишора
+                    # мекунад — ин қарордоди тарҳрезишудаи ``expired`` аст.
+                    file_services.delete_file(file_object, force=True)
                 audit.record(
                     f"{EXPORT_ENTITY}.expired",
                     company=locked.company,

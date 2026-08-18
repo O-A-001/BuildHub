@@ -1159,7 +1159,10 @@ def remove_attachment(
         # Сатр НАРМ ҳазф мешавад (таърих мемонад), вале худи файл ба тозакунии
         # storage дода мешавад: файли хусусии бесоҳиб хатари ошкоршавист.
         locked.soft_delete(by=actor)
-        file_services.delete_file(file_object, by=actor, request=request)
+        # ``force=True``: сатри замима боло soft-delete шуд (таърих мемонад)
+        # ва FK-и ``PROTECT``-и он зинда аст — бе ``force`` ин ҷараён 409
+        # мегирифт ва тозакунии замимаи хато умуман имконнопазир мешуд.
+        file_services.delete_file(file_object, by=actor, request=request, force=True)
         _bump_report(report, actor)
         audit.record(
             f"{ATTACHMENT_ENTITY}.removed",
