@@ -360,9 +360,9 @@ def test_url_template_placeholders_are_only_id_and_owner_id():
     allowed = {"id", "owner_id", "kind"}
     for code, kind in DOCUMENT_KINDS.items():
         used = set(re.findall(r"\{([a-z_]+)\}", kind.url_template))
-        assert used <= allowed, (
-            f"«{code}» калиди ношиносро истифода мебарад: {sorted(used - allowed)}"
-        )
+        assert (
+            used <= allowed
+        ), f"«{code}» калиди ношиносро истифода мебарад: {sorted(used - allowed)}"
 
 
 def test_kinds_without_owner_field_never_use_owner_id_in_the_url():
@@ -715,9 +715,9 @@ def test_delegate_for_others_is_in_no_role_template():
     for role_code, (_name, codes) in ROLE_TEMPLATES.items():
         if codes == "*":
             continue
-        assert "approval.delegate_for_others" not in codes, (
-            f"нақши «{role_code}» ҳуқуқи делегатсия барои каси дигарро гирифт"
-        )
+        assert (
+            "approval.delegate_for_others" not in codes
+        ), f"нақши «{role_code}» ҳуқуқи делегатсия барои каси дигарро гирифт"
 
 
 def test_documents_event_payload_drops_free_text():

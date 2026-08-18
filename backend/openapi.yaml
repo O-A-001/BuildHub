@@ -76759,6 +76759,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        worker_display:
+          type: string
+          readOnly: true
         started_at:
           type: string
           format: date
@@ -76806,6 +76809,7 @@ components:
       - updated_at
       - updated_by
       - worker
+      - worker_display
     ContractorWorkerLinkCreateRequest:
       type: object
       description: Сохтани пайванд — аз service мегузарад (дарвозаи blocked + дубликат).
@@ -132994,6 +132998,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        project_name:
+          type: string
+          readOnly: true
         building:
           type: string
           format: uuid
@@ -133081,6 +133088,7 @@ components:
       - id
       - location
       - project
+      - project_name
       - row_version
       - start_date
       - status
@@ -133196,8 +133204,13 @@ components:
       - worker
     WorkerCertification:
       type: object
-      description: 'Намоиш: рақами сертификат мувофиқи ``pii_visible`` маск, статус
-        деривативӣ.'
+      description: |-
+        Намоиш: рақами сертификат мувофиқи ``pii_visible`` маск, статус деривативӣ.
+
+        ``worker_display`` — ҳамон намунаи ``WorkTeamMemberSerializer``/
+        ``WorkerAssignmentSerializer``: реестр сутуни «корманд» дорад, бинобар ин
+        ном ҳамроҳи UUID меояд ва UI маҷбур намешавад порчаи UUID нишон диҳад.
+        Дархости иловагӣ намезанад — viewset ``select_related("worker")`` дорад.
       properties:
         id:
           type: string
@@ -133206,6 +133219,9 @@ components:
         worker:
           type: string
           format: uuid
+          readOnly: true
+        worker_display:
+          type: string
           readOnly: true
         certification_type:
           type: string
@@ -133296,6 +133312,7 @@ components:
       - verified_at
       - verified_by
       - worker
+      - worker_display
     WorkerCertificationWrite:
       type: object
       description: Сохтан/навсозӣ; verify танҳо аз action-и ``verify`` меравад.
@@ -133378,6 +133395,9 @@ components:
         worker:
           type: string
           format: uuid
+          readOnly: true
+        worker_display:
+          type: string
           readOnly: true
         document_type:
           type: string
@@ -133465,6 +133485,7 @@ components:
       - verified_at
       - verified_by
       - worker
+      - worker_display
     WorkerDocumentStatusEnum:
       enum:
       - pending
@@ -133720,6 +133741,9 @@ components:
         skill:
           type: string
           format: uuid
+        skill_name:
+          type: string
+          readOnly: true
         level:
           $ref: '#/components/schemas/WorkerSkillLevelEnum'
         verified:
@@ -133758,6 +133782,7 @@ components:
       - id
       - row_version
       - skill
+      - skill_name
       - updated_at
       - verified_at
       - verified_by
