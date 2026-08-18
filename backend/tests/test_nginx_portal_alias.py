@@ -61,6 +61,7 @@ from __future__ import annotations
 import os
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -249,9 +250,84 @@ def test_the_live_portal_ui_is_still_reachable_under_its_real_prefix(
     assert status not in (404, 502, 503), status
 
 
+def _follow(path: str, *, limit: int = 6) -> tuple[int, int, str]:
+    """Занҷири redirect-ро ДАСТӢ пай мекунад: ``(код, шумораи hop, роҳи охир)``.
+
+    `urllib`-и оддӣ redirect-ро худаш пай мекунад ва ҳалқаро танҳо пас аз
+    ҳадди дохилии худ ҳамчун истиснои норавшан медиҳад. Ин ҷо ҳар қадам
+    ошкоро шумурда мешавад, то тест бигӯяд «ҳалқа», на «хатои шабака».
+    """
+    current = path
+    for hop in range(limit):
+        status, location = _redirect_of(current)
+        if status not in (301, 302, 307, 308):
+            return status, hop, current
+        current = location if location.startswith("/") else urllib.parse.urlparse(location).path
+    return -1, limit, current
+
+
+@pytest.mark.parametrize("base_path", ["/customer", "/platform"])
+def test_the_app_root_of_a_basepath_app_is_not_a_redirect_loop(
+    live_nginx: None, base_path: str
+) -> None:
+    """Саҳифаи РЕШАГИИ барномаи `basePath`-дор бояд кушода шавад.
+
+    *** НУҚСИ ВОҚЕӢ, КИ ИН ТЕСТ ОНРО МЕБАНДАД (Phase 18, аудити ниҳоӣ) ***
+
+    Дар nginx `location = /customer` ва `location = /platform` пештар
+    `return 308 /customer/` (мувофиқан `/platform/`) буданд — то дархост ба
+    `location /` наафтад ва dashboard-и кормандӣ кушода нашавад.
+
+    Вале Next.js бо `basePath: "/customer"` роҳи КАНОНИРО БЕ слэши охир
+    мешуморад ва `/customer/`-ро бо 308 ба `/customer` бармегардонад. Ду
+    тараф ба ҳам зид буданд:
+
+        nginx:  /customer  → 308 → /customer/
+        Next:   /customer/ → 308 → /customer
+
+    Натиҷа — ҳалқаи БЕОХИР. Ченкунӣ: `curl -L` 10 hop мезад ва боз 308
+    мегирифт; браузер `ERR_TOO_MANY_REDIRECTS` медод.
+
+    Камбудӣ моҳҳо ноаён монд, зеро роҳҳои АМИҚ (`/customer/login`) бенуқс
+    кор мекарданд — мешикаст маҳз ҳамон URL-и решагӣ, ки ба корбар дода
+    мешавад. Ҳалли ҳозира: роҳи дақиқ ПРОКСӢ мешавад, на redirect.
+
+    Ҳарду шакл — бо слэш ва бе слэш — бояд ба ҳолати ниҳоӣ бирасанд.
+    """
+    for probe in (base_path, base_path + "/"):
+        status, hops, final = _follow(probe)
+        assert status != -1, (
+            f"`{probe}` пас аз {hops} hop ҳанӯз redirect медиҳад (роҳи охир: {final}) — "
+            "ҳалқаи redirect баргашт"
+        )
+        assert status == 200, (probe, status, final)
+
+
 # =============================================================================
 # 2. Қабати МАТНӢ: ҳамон қарорҳо дар худи конфигуратсия
 # =============================================================================
+@pytest.mark.parametrize("base_path", ["/customer", "/platform"])
+def test_the_basepath_app_root_is_proxied_and_never_redirected(
+    nginx_conf: str, base_path: str
+) -> None:
+    """`location = /customer` ва `location = /platform` бояд ПРОКСӢ кунанд.
+
+    Қабати матнӣ маҳз он тағйиротро мебандад, ки қабати зинда онро танҳо
+    ҳангоми боло будани стек мебинад: `return 308 <base_path>/` дар ин ду
+    блок ҳалқаи беохирро БАРМЕГАРДОНАД (сабаб дар тести зинда шарҳ дода
+    шудааст). `proxy_pass` ҳарду талабро иҷро мекунад — ба `location /`
+    намеафтад ВА бо normalize-и слэши Next намеҷангад.
+    """
+    body = _location_body(nginx_conf, f"location = {base_path}")
+    assert (
+        "proxy_pass" in body
+    ), f"`location = {base_path}` бояд proxy_pass дошта бошад, шуд: {body.strip()}"
+    assert "return 308" not in body, (
+        f"`location = {base_path}` боз ба redirect баргашт — ин ҳалқаи беохир месозад: "
+        f"{body.strip()}"
+    )
+
+
 def test_the_bare_portal_path_redirects_with_308(nginx_conf: str) -> None:
     """``/portal`` (бе слэши охир) → ``/customer/``.
 
