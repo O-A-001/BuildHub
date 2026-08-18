@@ -82,6 +82,7 @@ import { createPlatformApi, type PlatformApi } from "./platform";
 import { createIntegrationsApi, type IntegrationsApi } from "./integrations";
 import { createDocumentsApi, type DocumentsApi } from "./documents";
 import { createNotificationsApi, type NotificationsApi } from "./notifications";
+import { createComplianceApi, type ComplianceApi } from "./compliance";
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
@@ -364,6 +365,25 @@ export class ApiClient {
    */
   readonly notifications: NotificationsApi;
 
+  /**
+   * МАРКАЗИ РИОЯИ ҚОНУН (Phase 17, `/api/v1/compliance/**`) — содироти
+   * маълумот ва дархости несткунии ҳисоб.
+   *
+   * *** ЧАРО ИН ДОМЕН БЕ ГЕЙТИ ПЛАН АСТ ***
+   * Ягона домене, ки `RequiresFeature` НАДОРАД. Сабаб дар худи
+   * `apps/compliance/views.py` сабт шудааст: гирифтани нусхаи маълумоти ХУД
+   * ва бастани ҳисоби ХУД ҲУҚУҚ аст, на функсияи фурӯхташаванда. Гузоштани
+   * онҳо ба плани гарон маънои «барои гирифтани маълумоти худатон пул диҳед»-
+   * ро дошт.
+   *
+   * *** ЧАРО СЕАМИ ОН `patch`/`del`/`withVersion` НАДОРАД ***
+   * `views.py` ошкоро `http_method_names = ["get", "post", "head", "options"]`
+   * эълон мекунад — таҳрир дар ин домен ВУҶУД НАДОРАД ва давраи ҳаётро worker
+   * ва task-и даврӣ пеш мебаранд. Имзои иловагӣ ба даъватгоҳ «мумкин аст»
+   * мегуфт, ҳол он ки ҷавоб ҳамеша `405` мешуд.
+   */
+  readonly compliance: ComplianceApi;
+
   constructor(private opts: ClientOptions) {
     this.crm = createCrmApi({
       getList: (p, q) => this.getList(p, q),
@@ -391,12 +411,17 @@ export class ApiClient {
     this.construction = createConstructionApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
-      // `postWithKey`, на `post` — Phase 15. Backend ҳамаи mutation-ҳои
-      // саҳроиро бо `@idempotent(..., required=False)` пӯшонд, вале бе ин
-      // сатр калиди навбати офлайн ба `fetch` НАМЕРАСИД: навбат онро месохт,
-      // адаптер онро мепартофт, ва ҳимояи серверӣ хомӯшона беэътибор мемонд.
+      // `postWithKey`/`patchWithKey`, на `post`/`patch` — Phase 15 ва 18.
+      //
+      // Дар `apps/construction/views_task.py` ҳар навишт бо
+      // `@_idempotent_write` (яъне `@idempotent("construction_task_mutate",
+      // required=False)`) пӯшида шудааст — ба истиснои ошкори
+      // `followers`/`unfollow`, ки дедупликатсияи худро дар қабати service
+      // доранд. Бе ин ду сатр калиди навбати офлайн ба `fetch` НАМЕРАСИД:
+      // навбат онро месохт, адаптер онро мепартофт, ва ҳимояи серверӣ
+      // хомӯшона беэътибор мемонд.
       post: (p, b, k) => this.postWithKey(p, b, k),
-      patch: (p, b) => this.patch(p, b),
+      patch: (p, b, k) => this.patchWithKey(p, b, k),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
     });
@@ -536,6 +561,18 @@ export class ApiClient {
       // қарордоди ЯГОНАИ лоиҳа («`expected_version` дар `request.data`») аз
       // рӯзи аввал ҷой дошта бошад.
       del: (p, b) => this.remove(p, b),
+    });
+    this.compliance = createComplianceApi({
+      getList: (p, q) => this.getList(p, q),
+      // `disclosure/` объекти ҲАМВОР медиҳад (`@action(detail=False)` бе
+      // пагинатсия) — `getList` дар он ҷо `results`-и `undefined` медод ва
+      // диалоги тасдиқ БЕ МАТН мемонд.
+      get: (p, q) => this.getOne(p, q),
+      // Ҳарду `create` `@idempotent(..., required=False)` доранд: калид
+      // ихтиёрист, вале мизоҷ онро ҳамеша мефиристад — содирот амали ГАРОН
+      // аст ва дархости несткунӣ маҳдудияти ЯГОНАГӢ дорад
+      // (`uq_deletion_open_*`), яъне такрори шабакавӣ 409-и беҳуда медод.
+      post: (p, b, k) => this.postWithKey(p, b, k),
     });
     this.publicContent = createPublicContentApi({
       get: (p, q) => this.getOne(p, q),
@@ -812,6 +849,30 @@ export class ApiClient {
 
   private patch<T>(path: string, body: unknown): Promise<T> {
     return this.json<T>(path, { method: "PATCH", body: JSON.stringify(body) });
+  }
+
+  /**
+   * `PATCH` бо сарлавҳаи ИХТИЁРИИ `Idempotency-Key` — нусхаи `postWithKey`.
+   *
+   * *** ЧАРО `PATCH` НИЗ КАЛИД МЕХОҲАД (Phase 18) ***
+   *
+   * `POST`-и такрорӣ бе калид сатри ДУЮМ месозад — камбудии ошкор. `PATCH`-и
+   * такрорӣ бошад камбудии ПИНҲОН дошт: навишти якум `row_version`-ро сарф
+   * мекунад, ва такрори ДАҚИҚАН ҳамон дархост 409 `stale_version` мегирад.
+   * Корбар хатои «касе онро иваз кард»-ро мебинад, дар ҳоле ки ҳеҷ кас чизе
+   * иваз накардааст ва кори худи ӯ аллакай сабт шудааст.
+   *
+   * Маҳз ин ба `task.progress`-и навбати офлайн мезад: `tasks.update()` калид
+   * намебурд, зеро ин метод умуман вуҷуд надошт.
+   */
+  private patchWithKey<T>(path: string, body: unknown, idempotencyKey?: string): Promise<T> {
+    const headers: Record<string, string> =
+      idempotencyKey === undefined ? {} : { "Idempotency-Key": idempotencyKey };
+    return this.json<T>(path, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+      headers,
+    });
   }
 
   /**

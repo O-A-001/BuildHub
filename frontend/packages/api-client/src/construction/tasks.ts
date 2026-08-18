@@ -58,12 +58,26 @@ export function createConstructionTasksApi(http: ConstructionHttp) {
       return http.post<ConstructionTask>(TASKS, body);
     },
 
+    /**
+     * `idempotencyKey` ихтиёрист ва маҳз барои навбати ОФЛАЙНи Field аст
+     * (`task.progress`).
+     *
+     * Бе он такрори ДАҚИҚАН ҳамон `PATCH` 409 `stale_version` мегирифт:
+     * навишти якум `row_version`-ро сарф мекунад ва такрор ба версияи кӯҳна
+     * мезанад. Корбар banner-и конфликти БАРДУРӮҒ бо талаби Reload/Discard
+     * медид, гарчанде фоизи ӯ аллакай дар сервер буд.
+     */
     update(
       id: UUID,
       body: ConstructionTaskUpdateBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<ConstructionTask> {
-      return http.patch<ConstructionTask>(`${TASKS}${id}/`, http.withVersion(body, expectedVersion));
+      return http.patch<ConstructionTask>(
+        `${TASKS}${id}/`,
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
+      );
     },
 
     /** Гузариши ҳолат — ҳадаф аз `allowed_transitions` гирифта мешавад. */

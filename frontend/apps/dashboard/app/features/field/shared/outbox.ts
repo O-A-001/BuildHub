@@ -51,9 +51,17 @@
 // *** ҚАРЗИ ОШКОР: САРЛАВҲАИ `Idempotency-Key` ***
 // =============================================================================
 //
-// Backend омода аст: `views_task.py` ҳамаи mutation-ҳои вазифаро бо
-// `@idempotent("construction_task_mutate", required=False)` пӯшондааст ва
-// docstring-и он маҳз «навбати офлайни телефон»-ро номбар мекунад.
+// Backend омода аст: дар `views_task.py` ҳар навишт бо `@_idempotent_write`
+// (яъне `@idempotent("construction_task_mutate", required=False)`) пӯшида
+// шудааст — ба истиснои ошкори `followers`/`unfollow`, ки дедупликатсияи худро
+// дар қабати service доранд. Docstring-и он маҳз «навбати офлайни телефон»-ро
+// номбар мекунад.
+//
+// ТАЪРИХ: то аудити Phase 18 ин ҷо навишта буд, ки декоратор ҲАМАИ mutation-ҳоро
+// мепӯшонад. Ин дурӯғ буд — 4 аз 10. Ду роҳи маҳз ҳамин навбат кушода буданд:
+// `comments` (POST) сатри такрорӣ месохт, ва `partial_update` ба такрори худи
+// ҳамон дархост 409 `stale_version` медод. Даъвои «ҳама» ҳеҷ гейт надошт;
+// акнун `__tests__/outbox.test.tsx` § «қарордоди сарлавҳа» онро месанҷад.
 //
 // Калид АКНУН то худи сервер мерасад (Phase 18): `createFieldTaskSenders`
 // `entry.id`-ро ҳамчун `Idempotency-Key` медиҳад ва методҳои
@@ -503,8 +511,8 @@ export interface OutboxSendInput {
    * Ҳамон `entry.id`.
    *
    * Ҷудо дода мешавад, то қарордод ошкор бошад: ҳар фиристанда онро ҳамчун
-   * `Idempotency-Key` мебарад. Ниг. «ҚАРЗИ ОШКОР» дар сарлавҳаи файл — сарҳади
-   * сохтмон дар `packages/api-client` ҳоло параметри сарлавҳа надорад.
+   * `Idempotency-Key` мебарад. Сарҳади сохтмон дар `packages/api-client` акнун
+   * онро ҳам дар `post`, ҳам дар `patch` қабул мекунад (Phase 18).
    */
   idempotencyKey: string;
 }
@@ -556,6 +564,9 @@ export function createFieldTaskSenders(client: ApiClient): OutboxSenderMap {
         entry.id
       ),
 
+    // Калид ин ҷо на ороиш, балки ислоҳи хатои ВОҚЕӢ аст: `PATCH`-и такрорӣ
+    // бе он 409 `stale_version` мегирифт (навишти якум версияро сарф кардааст)
+    // ва `task-detail-view.tsx` banner-и конфликти БАРДУРӮҒ нишон медод.
     "task.progress": ({ entry }) =>
       tasks.update(
         entry.resourceId,
@@ -563,7 +574,8 @@ export function createFieldTaskSenders(client: ApiClient): OutboxSenderMap {
           expected_version: requireVersion(entry),
           progress_percent: stringField(entry, "progress_percent"),
         },
-        requireVersion(entry)
+        requireVersion(entry),
+        entry.id
       ),
 
     // Гузариш дар ОФЛАЙН ба навбат намеравад (ниг. `OFFLINE_SAFE_ACTIONS`);
