@@ -123,6 +123,11 @@ describe("ApiClient domain registry", () => {
     // домен вуҷуд надошт. Ҳеҷ тест инро надид, зеро гейти поён танҳо
     // доменҳои НОМБАРШУДАро месанҷад ва номи набуда ҳеҷ гоҳ намерасад.
     "compliance",
+    // Phase 15 — BUILDHUB FIELD (`/api/v1/field/**`). Набудани ин калид маънои
+    // онро дорад, ки constructor wiring-и `createFieldApi`-ро гум кардааст ва
+    // экрани оғозии PWA-и объект хомӯшона `undefined.today()` мехонд — яъне
+    // аввалин экране, ки прораб субҳ мекушояд.
+    "field",
   ] as const;
 
   // `createOfficeApi` қасдан домени сатҳи боло НЕСТ: он дар
@@ -137,6 +142,7 @@ describe("ApiClient domain registry", () => {
     "createPublicSiteApi",
     "createUnitPublicApi",
     "createPublicContentApi",
+    "createFieldApi",
   ]);
 
   const client = new ApiClient({

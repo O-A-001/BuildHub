@@ -925,7 +925,13 @@ BILLING_DEFAULT_PROVIDER = env("BILLING_DEFAULT_PROVIDER", default="manual")
 # кушода табдил медод: провайдер браузери корбарро пас аз пардохт маҳз ба он
 # мебарад, ва саҳифаи бегона ба чашми ӯ қисми ҷараёни пардохти МО менамуд.
 BILLING_CHECKOUT_RETURN_URL_BASE = env(
-    "BILLING_CHECKOUT_RETURN_URL_BASE", default="http://localhost:3001/billing"
+    # 【ЧАРО 8081/settings/billing, НА 3001/billing】Ду хато дар як сатр буд:
+    # dashboard роҳи `/billing` УМУМАН надорад (он `/settings/billing` аст), ва
+    # порти 3001 порти МУСТАҚИМИ контейнер аст, ки аз nginx мегурезад — яъне
+    # баргашт аз провайдер ҳам ба роҳи вайрон ва ҳам ба сарҳади нодуруст
+    # мерафт. Дар зинда ин `…/billing/settings/billing/invoices` медод.
+    "BILLING_CHECKOUT_RETURN_URL_BASE",
+    default="http://localhost:8081/settings/billing",
 )
 
 # --- Интегратсияҳо: калидҳои API ва webhook-ҳо (Phase 12) --------------------
@@ -1463,9 +1469,58 @@ PORTAL_ACTIVATION_URL_BASE = env(
 # як ҷониб (`/customer` дар асос ва боз дар роҳ) линки 404 медиҳад ва ҳеҷ кас
 # инро намебинад — токен дар ҷавоби API ҳеҷ гоҳ намебарояд. Query-ро
 # (`?cid=…&token=…`) худи `apps/authentication/services.py` илова мекунад.
+# 【ЧАРО ДУ КАЛИД, НА ЯК】(Phase 19) Саҳифаи барқарорсозӣ то ин ҷо ТАНҲО дар
+# `frontend/apps/customer-portal` вуҷуд дошт ва ин калиди ЯГОНА ҳамаро ба
+# `/customer/reset-password` мебурд. Дар натиҷа КОРМАНДИ ширкат — соҳиб,
+# прораб, муҳосиб — линке мегирифт, ки ӯро ба кабинети МУШТАРӢ мебурд:
+# саҳифаи бегона, бо матни бегона ва бо тугмаи «бозгашт ба вуруди муштарӣ».
+# Ҷараёни ӯ маҳз ҳамон ҷо канда мешуд. Ҳоло ҳар шунаванда асоси ХУДРО дорад
+# ва интихоб дар СЕРВЕР меравад
+# (`apps/authentication/services.password_reset_url_base_for`).
+#
+# Ин калиди БЕПРЕФИКС ба КОРМАНД тааллуқ дорад — ҳамон қоидаи nginx-и ҳамин
+# repo, ки `location /` -ро ба `frontend-dashboard` мебарад, дар ҳоле ки
+# муштарӣ ва консол префикс доранд (`/customer`, `/platform`).
 PASSWORD_RESET_URL_BASE = env(
-    "PASSWORD_RESET_URL_BASE", default="http://localhost:8081/customer/reset-password"
+    "PASSWORD_RESET_URL_BASE", default="http://localhost:8081/reset-password"
 )
+
+# Асоси ҳамон линк барои МУШТАРИИ портал. Префикси `PORTAL_` ҳамон қоидаи
+# `PORTAL_ACTIVATION_URL_BASE`-ро мегирад ва пешфарзаш ба ҳамон саҳифаи
+# `frontend/apps/customer-portal/app/reset-password/page.tsx` ишора мекунад,
+# ки то ҳол ЯГОНА саҳифаи барқарорсозӣ буд.
+#
+# 【ЧАРО ИНТИХОБ ДАР СЕРВЕР АСТ, НА ДАР ФОРМА】Форма набояд бипурсад «шумо
+# корманд ҳастед ё муштарӣ»: ҷавоби корбар ба он савол ҳеҷ чиз исбот намекунад
+# ва аз ҳама муҳимтар — ҳар шохаи КЛИЕНТӢ роҳи «ин почта ҳаст»-ро аз роҳи
+# «нест» ҷудо мекард. Сервер бошад интихобро ТАНҲО дар дохили шохаи «корбар
+# вуҷуд дорад» мекунад, ки аллакай пас аз ҷавоби ягона меистад.
+PORTAL_PASSWORD_RESET_URL_BASE = env(
+    "PORTAL_PASSWORD_RESET_URL_BASE", default="http://localhost:8081/customer/reset-password"
+)
+
+# --- Линки даъвати КОРМАНД (Phase 19) ----------------------------------------
+# *** ЧАРО ИН КАЛИД ТО ҲОЛ НАБУД ВА ЧАРО ИН КАМБУДИИ P0 БУД ***
+# `apps/notifications/tasks.send_invitation_email` дар матни мактуб танҳо
+# «Токени даъват: <32 аломати тасодуфӣ>» менавишт. Гиранда сатреро мегирифт,
+# ки бо он ҳеҷ кор карда наметавонист: на саҳифае номбар мешуд, на роҳе. Яъне
+# ҳалқаи «ширкат дастаи худро ҷамъ мекунад» дар ҳамон ҷо канда мешуд, дар
+# ҳоле ки backend-и қабул пурра кор мекард.
+#
+# Ҳамон намунаи `PORTAL_ACTIVATION_URL_BASE` — ва ҳамон сабаб:
+#
+# * dev/тест — пешфарзи КОРКУНАНДА (nginx-и ҳамин repo: `location /` ->
+#   `frontend-dashboard`, саҳифаи `app/accept-invitation/page.tsx`);
+# * production — калид ҲАТМӢ аст ва `config/settings/production.py` набудани
+#   онро — ва ишораи `localhost`-ро — дар вақти ОҒОЗ мебандад.
+#
+# 【ЧАРО `?token=`, НА `/<token>`】Саҳифаи қабул токенро аз
+# `useSearchParams().get("token")` мехонад ва сегменти динамикӣ
+# (`accept-invitation/[token]/`) УМУМАН надорад — ҳамон дарси
+# `build_activation_url`, ки як бор ҳазор линки 404 сохта буд. Ин ҷо танҳо
+# АСОС мемонад; query-ро `apps/memberships/services.build_invitation_url`
+# месозад.
+INVITATION_URL_BASE = env("INVITATION_URL_BASE", default="http://localhost:8081/accept-invitation")
 
 # *** ЧАРО ИН СЕ РАҚАМ ДАР SETTINGS-АНД, НА ДАР КОД ***
 # Мӯҳлат, cooldown ва ҳадди кӯшиш параметрҳои СИЁСАТи амниятианд: пас аз
@@ -1737,6 +1792,19 @@ SPECTACULAR_SETTINGS = {
         # яъне номи компоненти ОММАВӢ ба тартиби бор шудани модулҳо баста
         # мешуд ва ҳар мавҷи нав онро ҷойиваз мекард (дарси ``RoleEnum``).
         "ApiKeyStatusEnum": "apps.integrations.models_api_key.ApiKeyStatus",
+        # --- W2-F: сарҳади идораи дархостҳои оммавӣ -------------------------
+        # 【ЧАРО ИН ҶО, НА `CharField(read_only=True)` ДАР SERIALIZER】
+        # `PublicRequestStatus` то ин мавҷ ба схема УМУМАН намерасид — сарҳади
+        # идора вуҷуд надошт. Бо пайдо шудани он маҷмӯи нав бо номи майдони
+        # `status` меомад ва бо даҳҳо `status`-и дигар бархӯрд мекард;
+        # `drf-spectacular` ҳалро ба ХЭШ мебурд (`StatusEf7Enum`). Хатар на
+        # зиштии ном аст, балки УСТУВОРИИ он — ҳамон дарси `RoleEnum`.
+        #
+        # Роҳи муваққатии `CharField` схемаро сабз мекард, вале қиматҳои
+        # эҳтимолиро аз қарордоди ОММАВӢ пинҳон медошт: мизоҷ намедонист, ки
+        # `new|reviewed|converted|rejected` кадомҳоянд. Ин ҷо номи устувор
+        # дода мешавад ва майдон enum-и пурра мемонад.
+        "PublicRequestStatusEnum": "apps.public_site.models_inquiry.PublicRequestStatus",
         # §W1-B ду set-и НАВИ ``status`` меорад ва ҳарду бо ҳамон ном
         # (``ApiKeyStatusEnum``-и боло ва даҳҳо ``status``-и дигар) бархӯрд
         # мекунанд. Префиксҳо ошкоранд, зеро ду ҳолат маънои тамоман гуногун
