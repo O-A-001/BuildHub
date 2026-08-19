@@ -60,6 +60,7 @@ from apps.common import exceptions as err
 from .scope_registry import missing_permissions_for
 
 __all__ = [
+    "HasApiKeyIdentity",
     "HasApiKeyScope",
     "enforce_api_quota",
     "key_membership_permission_codes",
@@ -92,21 +93,52 @@ def required_scopes_for(view) -> tuple[str, ...]:
     return tuple(getattr(view, "required_scopes", None) or ())
 
 
+def _api_key_auth(request):
+    """Payload-и эътимодномаи КАЛИД ё ``ApiKeyInvalid``.
+
+    Токени мизи корӣ (ё умуман бе эътимоднома) ба сарҳади берунӣ роҳ надорад:
+    он scope надорад ва ҳар санҷиши поинтар бемаъно мешавад.
+    """
+    auth = getattr(request, "auth", None)
+    api_key_id = None
+    if auth is not None:
+        try:
+            api_key_id = auth.get("api_key_id")
+        except (AttributeError, TypeError):
+            api_key_id = None
+    if auth is None or not api_key_id:
+        raise err.ApiKeyInvalid()
+    return auth
+
+
+class HasApiKeyIdentity(BasePermission):
+    """Танҳо «оё ин дархост аз калиди API омад?» — БЕ ҳеҷ доира.
+
+    *** ЧАРО ИН СИНФ ҶУДО ЛОЗИМ ШУД ***
+
+    Решаи router-и ``/api/ext/v1/`` (``APIRootView``-и ``DefaultRouter``) аз
+    ``HasApiKeyScope`` намегузарад: онро худи DRF месозад ва вай
+    ``permission_classes``-и ПЕШФАРЗ (``IsAuthenticated``) мегирад. Дар натиҷа
+    токени МУҚАРРАРИИ dashboard 200 бо рӯйхати ҳамаи ҳафт ресурси сарҳади
+    берунӣ мегирифт — харитаи API-и мошинӣ ба ҳар корбари воридшуда кушода буд.
+
+    ``HasApiKeyScope``-ро дар реша истифода бурдан мумкин НЕСТ: он
+    fail-closed аст ва view-и бе ``required_scopes`` (реша маҳз ҳамин аст) 403
+    мегирад — яъне реша барои соҳиби калиди ҳақиқӣ низ мемурд. Реша ҳеҷ
+    маълумоти домен намедиҳад, танҳо рӯйхати роҳҳо; санҷиши дурусти он маҳз
+    «калид ҳаст» мебошад, на «кадом доира».
+    """
+
+    def has_permission(self, request, view) -> bool:
+        _api_key_auth(request)
+        return True
+
+
 class HasApiKeyScope(BasePermission):
     """Дархост бояд бо калиди API омада бошад ва доираи зарурӣ дошта бошад."""
 
     def has_permission(self, request, view) -> bool:
-        auth = getattr(request, "auth", None)
-        api_key_id = None
-        if auth is not None:
-            try:
-                api_key_id = auth.get("api_key_id")
-            except (AttributeError, TypeError):
-                api_key_id = None
-        if auth is None or not api_key_id:
-            # Токени мизи корӣ (ё умуман бе эътимоднома) ба сарҳади берунӣ роҳ
-            # надорад: он scope надорад ва ҳар санҷиши поинтар бемаъно мешавад.
-            raise err.ApiKeyInvalid()
+        auth = _api_key_auth(request)
 
         required = required_scopes_for(view)
         if not required:

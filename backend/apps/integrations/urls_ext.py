@@ -20,8 +20,9 @@
 """
 
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import APIRootView, DefaultRouter
 
+from .permissions_api import HasApiKeyIdentity
 from .views_ext import (
     ExtBuildingViewSet,
     ExtContactViewSet,
@@ -32,7 +33,35 @@ from .views_ext import (
     ExtUnitViewSet,
 )
 
-router = DefaultRouter()
+
+class ExtApiRootView(APIRootView):
+    """Решаи ``/api/ext/v1/`` — рӯйхати роҳҳо ТАНҲО барои соҳиби калид.
+
+    *** ЧАРО ИН СИНФ ВУҶУД ДОРАД ***
+
+    ``DefaultRouter`` решаро ХУДАШ месозад ва он ``permission_classes``-и
+    пешфарзи DRF (``IsAuthenticated``) мегирад — на ``HasApiKeyScope``-и
+    ``ExtApiViewSet``. Дар натиҷа токени МУҚАРРАРИИ dashboard 200 бо номи
+    ҳамаи ҳафт ресурси сарҳади берунӣ мегирифт: харитаи пурраи API-и мошинӣ
+    ба ҳар корбари воридшуда. Ин на дарзи маълумоти домен буд, вале
+    харитаро ошкор мекард ва ҳамон дарвозаеро, ки ҳар ресурси зерин дорад,
+    давр мезад.
+
+    ``HasApiKeyIdentity``, на ``HasApiKeyScope``: реша ҳеҷ доира эълон
+    намекунад ва ``HasApiKeyScope`` fail-closed аст — вай решаро барои
+    соҳиби калиди ҲАҚИҚӢ низ 403 мекард.
+    """
+
+    permission_classes = [HasApiKeyIdentity]
+
+
+class ExtApiRouter(DefaultRouter):
+    """``DefaultRouter`` бо решаи муҳофизатшуда — ниг. ``ExtApiRootView``."""
+
+    APIRootView = ExtApiRootView
+
+
+router = ExtApiRouter()
 router.register("projects", ExtProjectViewSet, basename="ext-project")
 router.register("buildings", ExtBuildingViewSet, basename="ext-building")
 router.register("units", ExtUnitViewSet, basename="ext-unit")
