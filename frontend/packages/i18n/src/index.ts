@@ -206,6 +206,54 @@ const tg: Dict = {
   "auth.permissionsCount": "Иҷозатҳо",
   "auth.noCompanies": "Шумо дар ягон ширкат узвият надоред.",
   "auth.chooseCompany": "Интихоб",
+  // --- Барқарорсозии парол (Phase 19) ---
+  //
+  // *** ЧАРО ИН КАЛИДҲО ДАР ЛУҒАТИ БАЗАВӢ-АНД ***
+  // Онҳоро СЕ барномаи гуногун мехонанд: `apps/dashboard` (вуруд + саҳифаи
+  // барқарорсозӣ), гурӯҳи `(field)`-и ҳамон барнома (вуруди PWA) ва
+  // `apps/super-admin` (вуруди консол). Ҳар се `translate()`-и умумиро
+  // истифода мебаранд, вале ҳеҷ кадоме домени дигареро намебинад: `field.*`
+  // ва `platform.*` луғати ХУДИ барномаанд. Нусхаи калид дар се домен дер ё
+  // зуд ба се матни гуногун барои ҳамон як тугма меовард.
+  "auth.forgotPassword": "Пароламро фаромӯш кардам",
+  "auth.reset.backToLogin": "Бозгашт ба вуруд",
+  "auth.reset.request.title": "Барқарорсозии парол",
+  "auth.reset.request.subtitle":
+    "Почтаи кории худро нависед — мо истиноди барқарорсозӣ мефиристем.",
+  "auth.reset.request.email": "Почтаи электронӣ",
+  "auth.reset.request.emailHint": "Ҳамон почтае, ки бо он ворид мешавед.",
+  "auth.reset.request.submit": "Фиристодани истинод",
+  "auth.reset.request.submitting": "Фиристода истодааст…",
+  // Матн ҚАСДАН бо «Агар…» оғоз мешавад: сервер барои почтаи мавҷуда ва
+  // мавҷуднабуда ЯК ҷавоб медиҳад, ва UI набояд он чиро ошкор кунад, ки
+  // сервер қасдан пинҳон мекунад.
+  "auth.reset.request.sent":
+    "Агар чунин ҳисоб вуҷуд дошта бошад, истиноди барқарорсозӣ фиристода шуд. Қуттии почтаро санҷед.",
+  "auth.reset.request.error.required": "Почтаи электрониро нависед.",
+  "auth.reset.request.error.rateLimited": "Хеле зиёд кӯшиш; чанд дақиқа интизор шавед.",
+  "auth.reset.request.error.failed": "Дархост нашуд. Каме дертар аз нав кӯшиш кунед.",
+  "auth.reset.confirm.title": "Пароли нав",
+  "auth.reset.confirm.subtitle": "Пароли навро ду маротиба нависед.",
+  "auth.reset.confirm.password": "Пароли нав",
+  "auth.reset.confirm.passwordConfirm": "Такрори пароли нав",
+  "auth.reset.confirm.submit": "Гузоштани парол",
+  "auth.reset.confirm.submitting": "Нигоҳ дошта истодааст…",
+  "auth.reset.confirm.success":
+    "Парол иваз шуд ва ҳамаи сессияҳо баста шуданд. Акнун бо пароли нав ворид шавед.",
+  "auth.reset.confirm.error.required": "Ҳарду майдонро пур кунед.",
+  "auth.reset.confirm.error.mismatch": "Паролҳо мувофиқ нестанд.",
+  "auth.reset.confirm.error.missingLink":
+    "Истинод нопурра аст. Онро аз мактуб пурра нусхабардорӣ кунед ё аз нав дархост кунед.",
+  "auth.reset.confirm.error.linkInvalid":
+    "Истинод эътибор надорад ё аллакай истифода шуд. Истиноди нав дархост кунед.",
+  "auth.reset.confirm.error.linkExpired":
+    "Мӯҳлати истинод гузашт. Истиноди нав дархост кунед.",
+  "auth.reset.confirm.error.linkBlocked":
+    "Кӯшишҳо аз ҳад зиёд шуданд ва истинод баста шуд. Истиноди нав дархост кунед.",
+  "auth.reset.confirm.error.weakPassword":
+    "Парол талаботро қонеъ намекунад. Пароли дарозтар ва мураккабтар интихоб кунед.",
+  "auth.reset.confirm.error.rateLimited": "Хеле зиёд кӯшиш; чанд дақиқа интизор шавед.",
+  "auth.reset.confirm.error.failed": "Парол иваз нашуд. Каме дертар аз нав кӯшиш кунед.",
 
   // --- забонҳо ---
   // Кодҳои кӯтоҳ дар ҳар се луғат ЯКХЕЛАанд: тугмаи забон бояд ҳамеша ҳамон
@@ -514,6 +562,9 @@ const tg: Dict = {
   "field.action": "Амал",
   "field.entity": "Объект",
   "field.severity": "Дараҷа",
+  "field.actor": "Иҷрокунанда",
+  "field.dateFrom": "Аз сана",
+  "field.dateTo": "То сана",
   "field.headOffice": "Бош офис",
   "field.user": "Корбар",
   "field.roles": "Нақшҳо",
@@ -622,6 +673,7 @@ const tg: Dict = {
   "error.tenant_mismatch": "Ресурс ба ширкати дигар тааллуқ дорад.",
   "error.not_found": "Ёфт нашуд.",
   "error.method_not_allowed": "Ин амал дастгирӣ намешавад.",
+  "error.not_acceptable": "Формати ҷавоби дархостшуда дастгирӣ намешавад.",
   "error.conflict": "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
   "error.stale_version": "Сабт аз ҷониби корбари дигар тағйир ёфт. Саҳифаро нав кунед.",
   "error.expected_version_required": "Версияи интизорӣ фиристода нашуд. Саҳифаро нав кунед.",
@@ -647,9 +699,14 @@ const tg: Dict = {
   "error.file_access_denied": "Дастрасӣ ба файл манъ аст.",
   "error.file_too_large": "Ҳаҷми файл аз ҳад зиёд аст.",
   "error.file_type_not_allowed": "Ин навъи файл иҷозат дода намешавад.",
+  // 409 аз `DELETE /files/{id}/`. Ин ҳолати МУҚАРРАРӢ ва барқароршаванда аст:
+  // файл ҳанӯз аз ҷониби объекти домен (расми муқова, замима) истифода
+  // мешавад. Бе ин сатр корбар «Хатои дохилӣ» мехонд ва намедонист, ки роҳи
+  // ҳал ЯГОНА аст — аввал пайванди доменӣ бардошта шавад, баъд файл.
+  "error.file_in_use":
+    "Файл ҳанӯз истифода мешавад. Аввал онро аз ҷойҳое, ки ба он ишора мекунанд (расми муқова, замима), бардоред — баъд нест кунед.",
   "error.unsupported_media_type": "Формати дархост дастгирӣ намешавад.",
   "error.rate_limited": "Хеле зиёд дархост; лутфан интизор шавед.",
-  "error.rate_limit_exceeded": "Хеле зиёд дархост; лутфан интизор шавед.",
   "error.mfa_required": "Тасдиқи дуқадама лозим аст.",
   "error.otp_invalid": "Рамзи яквақта нодуруст аст.",
   "error.otp_expired": "Мӯҳлати рамз гузашт.",
@@ -695,6 +752,44 @@ const ru: Dict = {
   "auth.permissionsCount": "Права доступа",
   "auth.noCompanies": "Вы не состоите ни в одной компании.",
   "auth.chooseCompany": "Выбрать",
+  // --- Восстановление пароля (Phase 19) ---
+  // Эти ключи читают три приложения (dashboard, field-PWA, консоль платформы)
+  // — см. комментарий в блоке `tg`.
+  "auth.forgotPassword": "Забыли пароль?",
+  "auth.reset.backToLogin": "Вернуться ко входу",
+  "auth.reset.request.title": "Восстановление пароля",
+  "auth.reset.request.subtitle":
+    "Укажите рабочую почту — мы отправим ссылку для восстановления.",
+  "auth.reset.request.email": "Эл. почта",
+  "auth.reset.request.emailHint": "Та же почта, с которой вы входите.",
+  "auth.reset.request.submit": "Отправить ссылку",
+  "auth.reset.request.submitting": "Отправляем…",
+  "auth.reset.request.sent":
+    "Если такая учётная запись существует, ссылка для восстановления отправлена. Проверьте почту.",
+  "auth.reset.request.error.required": "Укажите электронную почту.",
+  "auth.reset.request.error.rateLimited": "Слишком много попыток; подождите несколько минут.",
+  "auth.reset.request.error.failed": "Запрос не выполнен. Повторите чуть позже.",
+  "auth.reset.confirm.title": "Новый пароль",
+  "auth.reset.confirm.subtitle": "Введите новый пароль дважды.",
+  "auth.reset.confirm.password": "Новый пароль",
+  "auth.reset.confirm.passwordConfirm": "Повторите новый пароль",
+  "auth.reset.confirm.submit": "Сохранить пароль",
+  "auth.reset.confirm.submitting": "Сохраняем…",
+  "auth.reset.confirm.success":
+    "Пароль изменён, все сессии закрыты. Войдите с новым паролем.",
+  "auth.reset.confirm.error.required": "Заполните оба поля.",
+  "auth.reset.confirm.error.mismatch": "Пароли не совпадают.",
+  "auth.reset.confirm.error.missingLink":
+    "Ссылка неполная. Скопируйте её из письма целиком или запросите новую.",
+  "auth.reset.confirm.error.linkInvalid":
+    "Ссылка недействительна или уже использована. Запросите новую.",
+  "auth.reset.confirm.error.linkExpired": "Срок действия ссылки истёк. Запросите новую.",
+  "auth.reset.confirm.error.linkBlocked":
+    "Слишком много попыток, ссылка заблокирована. Запросите новую.",
+  "auth.reset.confirm.error.weakPassword":
+    "Пароль не отвечает требованиям. Выберите более длинный и сложный.",
+  "auth.reset.confirm.error.rateLimited": "Слишком много попыток; подождите несколько минут.",
+  "auth.reset.confirm.error.failed": "Пароль не изменён. Повторите чуть позже.",
 
   // --- языки ---
   "nav.language": "Язык",
@@ -979,6 +1074,9 @@ const ru: Dict = {
   "field.action": "Действие",
   "field.entity": "Объект",
   "field.severity": "Уровень",
+  "field.actor": "Исполнитель",
+  "field.dateFrom": "С даты",
+  "field.dateTo": "По дату",
   "field.headOffice": "Головной офис",
   "field.user": "Пользователь",
   "field.roles": "Роли",
@@ -1078,6 +1176,7 @@ const ru: Dict = {
   "error.tenant_mismatch": "Ресурс принадлежит другой компании.",
   "error.not_found": "Не найдено.",
   "error.method_not_allowed": "Действие не поддерживается.",
+  "error.not_acceptable": "Запрошенный формат ответа не поддерживается.",
   "error.conflict": "Запись изменена другим пользователем. Обновите страницу.",
   "error.stale_version": "Запись изменена другим пользователем. Обновите страницу.",
   "error.expected_version_required": "Не передана ожидаемая версия. Обновите страницу.",
@@ -1103,9 +1202,10 @@ const ru: Dict = {
   "error.file_access_denied": "Доступ к файлу запрещён.",
   "error.file_too_large": "Файл слишком большой.",
   "error.file_type_not_allowed": "Такой тип файла запрещён.",
+  "error.file_in_use":
+    "Файл ещё используется. Сначала уберите ссылки на него (обложка, вложение), затем удаляйте.",
   "error.unsupported_media_type": "Формат запроса не поддерживается.",
   "error.rate_limited": "Слишком много запросов; подождите.",
-  "error.rate_limit_exceeded": "Слишком много запросов; подождите.",
   "error.mfa_required": "Требуется двухфакторное подтверждение.",
   "error.otp_invalid": "Неверный одноразовый код.",
   "error.otp_expired": "Срок действия кода истёк.",
@@ -1151,6 +1251,43 @@ const en: Dict = {
   "auth.permissionsCount": "Permissions",
   "auth.noCompanies": "You are not a member of any company.",
   "auth.chooseCompany": "Choose",
+  // --- Password reset (Phase 19) ---
+  // Read by three apps (dashboard, the field PWA and the platform console) —
+  // see the comment in the `tg` block.
+  "auth.forgotPassword": "Forgot your password?",
+  "auth.reset.backToLogin": "Back to sign in",
+  "auth.reset.request.title": "Password reset",
+  "auth.reset.request.subtitle": "Enter your work email and we will send a reset link.",
+  "auth.reset.request.email": "Email",
+  "auth.reset.request.emailHint": "The same email you sign in with.",
+  "auth.reset.request.submit": "Send the link",
+  "auth.reset.request.submitting": "Sending…",
+  "auth.reset.request.sent":
+    "If such an account exists, a reset link has been sent. Check your inbox.",
+  "auth.reset.request.error.required": "Enter your email address.",
+  "auth.reset.request.error.rateLimited": "Too many attempts; wait a few minutes.",
+  "auth.reset.request.error.failed": "The request failed. Try again shortly.",
+  "auth.reset.confirm.title": "New password",
+  "auth.reset.confirm.subtitle": "Type the new password twice.",
+  "auth.reset.confirm.password": "New password",
+  "auth.reset.confirm.passwordConfirm": "Repeat the new password",
+  "auth.reset.confirm.submit": "Save the password",
+  "auth.reset.confirm.submitting": "Saving…",
+  "auth.reset.confirm.success":
+    "The password was changed and every session was closed. Sign in with the new password.",
+  "auth.reset.confirm.error.required": "Fill in both fields.",
+  "auth.reset.confirm.error.mismatch": "The passwords do not match.",
+  "auth.reset.confirm.error.missingLink":
+    "The link is incomplete. Copy it from the email in full or request a new one.",
+  "auth.reset.confirm.error.linkInvalid":
+    "The link is invalid or has already been used. Request a new one.",
+  "auth.reset.confirm.error.linkExpired": "The link has expired. Request a new one.",
+  "auth.reset.confirm.error.linkBlocked":
+    "Too many attempts, so the link is blocked. Request a new one.",
+  "auth.reset.confirm.error.weakPassword":
+    "The password does not meet the requirements. Pick a longer, more complex one.",
+  "auth.reset.confirm.error.rateLimited": "Too many attempts; wait a few minutes.",
+  "auth.reset.confirm.error.failed": "The password was not changed. Try again shortly.",
 
   // --- languages ---
   "nav.language": "Language",
@@ -1435,6 +1572,9 @@ const en: Dict = {
   "field.action": "Action",
   "field.entity": "Entity",
   "field.severity": "Severity",
+  "field.actor": "Actor",
+  "field.dateFrom": "From date",
+  "field.dateTo": "To date",
   "field.headOffice": "Head office",
   "field.user": "User",
   "field.roles": "Roles",
@@ -1533,6 +1673,7 @@ const en: Dict = {
   "error.tenant_mismatch": "The resource belongs to another company.",
   "error.not_found": "Not found.",
   "error.method_not_allowed": "This action is not supported.",
+  "error.not_acceptable": "The requested response format is not supported.",
   "error.conflict": "The record was changed by another user. Refresh the page.",
   "error.stale_version": "The record was changed by another user. Refresh the page.",
   "error.expected_version_required": "The expected version was not sent. Refresh the page.",
@@ -1558,9 +1699,10 @@ const en: Dict = {
   "error.file_access_denied": "Access to the file is denied.",
   "error.file_too_large": "The file is too large.",
   "error.file_type_not_allowed": "This file type is not allowed.",
+  "error.file_in_use":
+    "The file is still in use. Remove the references to it first (cover image, attachment), then delete it.",
   "error.unsupported_media_type": "The request format is not supported.",
   "error.rate_limited": "Too many requests; please wait.",
-  "error.rate_limit_exceeded": "Too many requests; please wait.",
   "error.mfa_required": "Two-factor confirmation is required.",
   "error.otp_invalid": "Invalid one-time code.",
   "error.otp_expired": "The code has expired.",
