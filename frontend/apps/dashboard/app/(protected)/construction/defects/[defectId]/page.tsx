@@ -53,7 +53,7 @@ import {
   defectHistoryRows,
   putPresigned,
   qualityRoutes,
-  readTicket,
+  requireTicket,
   splitBeforeAfter,
   useDefect,
   useDefectActions,
@@ -218,8 +218,9 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
       content_type: contentTypeOf(file),
       size: file.size,
     });
-    const ticket = readTicket(ticketResponse.upload);
-    if (ticket !== null) await putPresigned(ticket, file);
+    // Бе пайванди воқеӣ `complete/` иҷро НАМЕШАВАД — вагарна далели
+    // БЕ БАЙТ ҳамчун пурра эълон мешуд.
+    await putPresigned(requireTicket(ticketResponse.upload), file);
     await client.construction.defects.completeEvidence(defectId, ticketResponse.evidence.id, {});
     return ticketResponse.evidence;
   }, {

@@ -67,6 +67,7 @@ from .serializers import (
     ArchiveSerializer,
     BlockSerializer,
     BlockWriteSerializer,
+    BuildingChangeStatusSerializer,
     BuildingListSerializer,
     BuildingSerializer,
     BuildingWriteSerializer,
@@ -112,6 +113,9 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "create": "building.create",
         "update": "building.update",
         "partial_update": "building.update",
+        # Гузариш ҳамон дараҷаи `update`-ро мехоҳад; бекоркунӣ дар `services`
+        # иҷозати иловагиро талаб мекунад.
+        "change_status": "building.update",
         "archive": "building.archive",
         "restore": "building.restore",
         "chessboard": "unit.view",
@@ -152,6 +156,41 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         if self.action in ("create", "update", "partial_update"):
             return BuildingWriteSerializer
         return BuildingSerializer
+
+    def _has_permission(self, code: str) -> bool:
+        return authz.has_permission(self.request.membership, code)
+
+    @extend_schema(
+        tags=["buildings"], request=BuildingChangeStatusSerializer, responses=BuildingSerializer
+    )
+    @action(detail=True, methods=["post"], url_path="change-status")
+    def change_status(self, request, pk=None):
+        """Ҳолати биноро тағйир медиҳад (version ҳатмӣ, қулф дар service).
+
+        Ин ягона роҳи навиштани `status` аст: `PATCH {"status": …}` ошкоро
+        рад мешавад (ниг. `services.assert_status_not_in_payload`).
+        """
+        building = self.get_object()
+        payload = BuildingChangeStatusSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        before = {"status": building.status}
+        building = services.change_building_status(
+            building,
+            to_status=payload.validated_data["to_status"],
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            reason=payload.validated_data.get("reason", ""),
+            has_permission=self._has_permission,
+        )
+        self._record(
+            "status_changed",
+            building,
+            old=before,
+            new={"status": building.status},
+            severity="notice",
+            reason=payload.validated_data.get("reason", ""),
+        )
+        return Response(BuildingSerializer(building).data)
 
     @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
     @action(detail=True, methods=["post"])

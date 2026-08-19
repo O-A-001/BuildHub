@@ -8,12 +8,14 @@
 //     саҳифа ҳеҷ ҷо истифода намешуд);
 //   * `GET /construction/progress-updates/?project=…` — эълонҳои охирин.
 //
-// *** ЧАРО БАХШИ «СНАПШОТҲО» НЕСТ ***
-// `ProjectProgressViewSet` amali `snapshots/` дорад, вале `urls.py` онро САБТ
-// НАМЕКУНАД ва api-client қасдан методи онро надорад (ниг. шарҳи
-// `packages/api-client/src/construction/analytics.ts`). Методи «роҳи 404-дор»
-// маҳз ҳамон камбудии Phase 4.5 мебуд. Ҳамин ки роҳ сабт шавад, бахш илова
-// мегардад — типи `ProgressSnapshot` аллакай тайёр аст.
+// *** ЧАРО БАХШИ «СНАПШОТҲО» ҲАНӮЗ НЕСТ ***
+// Шарҳи пешина мегуфт, ки «`urls.py` роҳи `snapshots/`-ро САБТ НАМЕКУНАД».
+// Ин НОДУРУСТ буд: `apps/construction/urls.py` роҳи
+// `projects/<uuid:project_id>/progress/snapshots/`-ро бо `get`->`snapshots` ва
+// `post`->`capture_snapshot` васл мекунад ва он зинда 200 медиҳад. Аз ин рӯ
+// api-client ҳоло `analytics.progressSnapshots` ва
+// `analytics.captureProgressSnapshot` дорад. Худи БАХШ дар ин саҳифа ҳанӯз
+// нест — он кори алоҳидаи UI аст, на сарҳади набуда.
 //
 // *** ЧАРО ФИЛТРИ САНА ЯК МАЙДОН АСТ, НА «АЗ … ТО» ***
 // Endpoint-и rollup танҳо `?as_of=YYYY-MM-DD`-ро мефаҳмад
@@ -26,9 +28,12 @@
 // Фоизу миқдорҳо Decimal-и сервер мебошанд («33.33») ва танҳо НАМОИШ дода
 // мешаванд — ҳеҷ ҷамъу тарҳи клиентӣ нест; манбаи ҳақиқат сервер аст.
 
+import { useCallback, useState } from "react";
+import { useAuth } from "@buildhub/auth";
 import { formatDate, formatDateTime } from "@buildhub/i18n";
 import type {
   Paginated,
+  ProgressAllowedTransition,
   ProgressNodeReport,
   ProgressUpdate,
   ProjectProgressReport,
@@ -36,17 +41,22 @@ import type {
 import { useLocale } from "../../../locale";
 import { useQueryState } from "../../../components/unit/useQueryState";
 import {
+  ConstructionDialog,
   ConstructionEmptyState,
   ConstructionErrorState,
+  ConstructionField,
   ConstructionLoadingState,
   ConstructionPageHeader,
   ConstructionProgressBar,
   ConstructionStatusBadge,
+  ConstructionVersionConflictDialog,
   constructionColors,
+  controlStyle,
   formatPercentText,
   isNotFoundError,
   panelStyle,
   useConstructionError,
+  useConstructionMutation,
   type ConstructionErrorVariant,
   type ConstructionQueryState,
 } from "../shared";
@@ -60,6 +70,11 @@ import {
   nodeTypeKey,
   varianceTone,
 } from "./rollup";
+import {
+  PROGRESS_TRANSITION_LABEL_KEYS,
+  progressTransitionAction,
+  progressTransitionPermission,
+} from "./transitions";
 
 const cellStyle = {
   padding: "8px 10px",
@@ -354,7 +369,14 @@ function RollupBreakdown({ report }: { report: ProjectProgressReport }) {
   );
 }
 
-function UpdateRow({ update }: { update: ProgressUpdate }) {
+interface UpdateRowProps {
+  update: ProgressUpdate;
+  /** Тугмаи гузариш пахш шуд — волид диалогро мекушояд. */
+  onSelect: (update: ProgressUpdate, option: ProgressAllowedTransition) => void;
+  hasPermission: (code: string) => boolean;
+}
+
+function UpdateRow({ update, onSelect, hasPermission }: UpdateRowProps) {
   const { t, locale } = useLocale();
 
   return (
@@ -400,17 +422,137 @@ function UpdateRow({ update }: { update: ProgressUpdate }) {
         <span className="bhc-cell-label">{t("construction.progress.field.evidenceCount")}</span>
         <span>{update.evidence_count}</span>
       </td>
+      <td style={cellStyle}>
+        <span className="bhc-cell-label">{t("construction.common.actions")}</span>
+        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {update.allowed_transitions.map((option) => {
+            const action = progressTransitionAction(option.to_status);
+            // Ҳадафи бе роҳ (масалан `draft`) тугма НАМЕГИРАД — ниг.
+            // шарҳи `transitions.ts`.
+            if (action === null) return null;
+            const required = progressTransitionPermission(option);
+            const allowed = hasPermission(required);
+            return (
+              <button
+                key={option.to_status}
+                type="button"
+                className="bhc-focusable"
+                style={{ minHeight: 44 }}
+                data-testid={`construction-progress-transition-${option.to_status}`}
+                disabled={!allowed}
+                // Тугмаи бе иҷозат ХОМӮШ мешавад, вале ПИНҲОН не: корбар
+                // бояд бубинад, ки амал вуҷуд дорад ва кадом ҳуқуқ намерасад.
+                title={
+                  allowed
+                    ? undefined
+                    : `${t("construction.errors.requiredPermission")}: ${required}`
+                }
+                onClick={() => onSelect(update, option)}
+              >
+                {t(PROGRESS_TRANSITION_LABEL_KEYS[option.to_status] ?? "construction.common.apply")}
+              </button>
+            );
+          })}
+        </span>
+      </td>
     </tr>
   );
 }
 
-function RecentUpdates({
-  updates,
-}: {
+/** Сатр + гузариши интихобшуда — ҳарду барои як диалог лозиманд. */
+interface PendingTransition {
+  update: ProgressUpdate;
+  option: ProgressAllowedTransition;
+}
+
+interface RecentUpdatesProps {
   updates: ConstructionQueryState<Paginated<ProgressUpdate>>;
-}) {
+  /** Гузариш муваффақ шуд — ҳам рӯйхат ва ҳам ҷамъбаст аз нав хонда шаванд. */
+  onTransitioned: () => void;
+}
+
+/**
+ * Эълонҳои охирин + занҷири «пешрафт -> тасдиқ».
+ *
+ * *** ЧАРО ДИАЛОГ ЯКТО ВА ДАР ВОЛИД АСТ ***
+ * Тугмаҳо дар ҳар сатранд, вале диалог ва mutation ЯГОНА мебошанд. Диалоги
+ * дар ҳар сатр 20 нусхаи `<dialog>` ва 20 қулфи mutation месохт — яъне клики
+ * дукарата дар ду сатр ҳамзамон мегузашт.
+ *
+ * *** ЧАРО ПАС АЗ МУВАФФАҚИЯТ РӮЙХАТ ПУРРА НАВ МЕШАВАД ***
+ * `approve` ҷамъбасти лоиҳаро тағйир медиҳад, ва `reverse` умуман сатри НАВ
+ * (сторно) месозад. Ислоҳи «дар ҷо»-и як сатр манзараи нодуруст медод: фоизи
+ * боло кӯҳна мемонд ва сатри сторно нонамоён буд.
+ */
+function RecentUpdates({ updates, onTransitioned }: RecentUpdatesProps) {
   const { t } = useLocale();
   const errors = useConstructionError();
+  const { client, hasPermission } = useAuth();
+
+  const [pending, setPending] = useState<PendingTransition | null>(null);
+  const [reason, setReason] = useState("");
+  const [staleError, setStaleError] = useState<unknown>(null);
+
+  const transition = useConstructionMutation(
+    async () => {
+      if (pending === null) throw new Error("transition target is not selected");
+      const api = client.construction.progress;
+      const { update, option } = pending;
+      const version = update.row_version;
+      const trimmed = reason.trim();
+      const action = progressTransitionAction(option.to_status);
+      if (action === "submit") {
+        // Ягона методи бе бадан — `ProgressApproveSerializer` танҳо
+        // `expected_version` мехоҳад.
+        return api.submit(update.id, version);
+      }
+      if (action === "approve") {
+        return api.approve(update.id, { expected_version: version, reason: trimmed }, version);
+      }
+      if (action === "reject") {
+        return api.reject(update.id, { expected_version: version, reason: trimmed }, version);
+      }
+      if (action === "reverse") {
+        // Ҷавоб ДУ сатр аст (`{ original, reversal }`) — ниг. шарҳи
+        // `api-client/src/construction/progress.ts`.
+        const result = await api.reverse(
+          update.id,
+          { expected_version: version, reason: trimmed },
+          version
+        );
+        return result.original;
+      }
+      throw new Error(`unsupported transition: ${option.to_status}`);
+    },
+    { onStale: (error) => setStaleError(error) }
+  );
+
+  const closeDialog = useCallback(() => {
+    setPending(null);
+    setReason("");
+    transition.reset();
+  }, [transition]);
+
+  const confirmDialog = useCallback(() => {
+    void transition.mutate().then((result) => {
+      if (result.status !== "success") return;
+      onTransitioned();
+      closeDialog();
+    });
+  }, [transition, onTransitioned, closeDialog]);
+
+  const openDialog = useCallback(
+    (update: ProgressUpdate, option: ProgressAllowedTransition) => {
+      setPending({ update, option });
+      setReason("");
+      transition.reset();
+    },
+    [transition]
+  );
+
+  const pendingAction = pending === null ? null : progressTransitionAction(pending.option.to_status);
+  const reasonRequired = pending?.option.requires_reason === true;
+  const reasonMissing = reasonRequired && reason.trim() === "";
 
   const rows = updates.data?.results ?? [];
 
@@ -463,16 +605,74 @@ function RecentUpdates({
                 <th scope="col" style={headStyle}>
                   {t("construction.progress.field.evidenceCount")}
                 </th>
+                <th scope="col" style={headStyle}>{t("construction.common.actions")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((update) => (
-                <UpdateRow key={update.id} update={update} />
+                <UpdateRow
+                  key={update.id}
+                  update={update}
+                  onSelect={openDialog}
+                  hasPermission={hasPermission}
+                />
               ))}
             </tbody>
           </table>
         </div>
       ) : null}
+
+      <ConstructionDialog
+        open={pending !== null}
+        title={
+          pendingAction === "reverse"
+            ? t("construction.progress.reverseTitle")
+            : t("construction.progress.transitionTitle")
+        }
+        message={
+          pending === null
+            ? undefined
+            : t(
+                PROGRESS_TRANSITION_LABEL_KEYS[pending.option.to_status] ??
+                  "construction.common.apply"
+              )
+        }
+        danger={pendingAction === "reverse"}
+        pending={transition.loading}
+        error={transition.error === null ? null : errors.message(transition.error)}
+        confirmDisabled={reasonMissing}
+        onConfirm={confirmDialog}
+        onCancel={closeDialog}
+      >
+        <ConstructionField
+          label={t("construction.progress.field.reason")}
+          htmlFor="construction-progress-reason"
+          required={reasonRequired}
+          hint={pendingAction === "reverse" ? t("construction.progress.reverseHint") : undefined}
+          error={reasonMissing ? t("construction.validation.reasonRequired") : undefined}
+        >
+          {({ describedBy, invalid }) => (
+            <textarea
+              id="construction-progress-reason"
+              rows={3}
+              value={reason}
+              aria-describedby={describedBy}
+              style={controlStyle(invalid)}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          )}
+        </ConstructionField>
+      </ConstructionDialog>
+
+      <ConstructionVersionConflictDialog
+        error={staleError}
+        onReload={() => {
+          setStaleError(null);
+          closeDialog();
+          updates.reload();
+        }}
+        onDismiss={() => setStaleError(null)}
+      />
     </section>
   );
 }
@@ -575,7 +775,13 @@ function ProjectProgressBody({ projectId }: { projectId: string }) {
         </>
       ) : null}
 
-      <RecentUpdates updates={updates} />
+      <RecentUpdates
+        updates={updates}
+        onTransitioned={() => {
+          report.reload();
+          updates.reload();
+        }}
+      />
     </div>
   );
 }

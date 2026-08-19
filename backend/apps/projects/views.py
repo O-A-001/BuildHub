@@ -15,7 +15,7 @@ from apps.public_site import services as public_site_services
 from apps.subscriptions import services_entitlements as entitlements
 from apps.subscriptions.limit_registry import Limit
 
-from . import public_services
+from . import public_services, services
 from .models import Project
 from .public_serializers import (
     ExpectedVersionSerializer,
@@ -23,7 +23,12 @@ from .public_serializers import (
     ProjectPublicProfileSerializer,
     ProjectPublicProfileUpdateSerializer,
 )
-from .serializers import ProjectListSerializer, ProjectSerializer, ProjectWriteSerializer
+from .serializers import (
+    ProjectChangeStatusSerializer,
+    ProjectListSerializer,
+    ProjectSerializer,
+    ProjectWriteSerializer,
+)
 
 
 class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -37,6 +42,9 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "create": "project.create",
         "update": "project.update",
         "partial_update": "project.update",
+        # Гузариш ҳамон дараҷаи `update`-ро мехоҳад; гузаришҳои хатарнок
+        # (бекоркунӣ) дар `services` иҷозати иловагиро талаб мекунанд.
+        "change_status": "project.update",
         "archive": "project.archive",
         "restore": "project.restore",
         "summary": "project.view",
@@ -92,6 +100,41 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             entitlements.consume_slot(self.request.company, Limit.PROJECTS)
             super().perform_create(serializer)
+
+    def _has_permission(self, code: str) -> bool:
+        return authz.has_permission(self.request.membership, code)
+
+    @extend_schema(
+        tags=["projects"], request=ProjectChangeStatusSerializer, responses=ProjectSerializer
+    )
+    @action(detail=True, methods=["post"], url_path="change-status")
+    def change_status(self, request, pk=None):
+        """Ҳолати лоиҳаро тағйир медиҳад (version ҳатмӣ, қулф дар service).
+
+        Ин ягона роҳи навиштани `status` аст: `PATCH {"status": …}` ошкоро
+        рад мешавад (ниг. `services.assert_status_not_in_payload`).
+        """
+        project = self.get_object()
+        payload = ProjectChangeStatusSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        before = {"status": project.status}
+        project = services.change_project_status(
+            project,
+            to_status=payload.validated_data["to_status"],
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            reason=payload.validated_data.get("reason", ""),
+            has_permission=self._has_permission,
+        )
+        self._record(
+            "status_changed",
+            project,
+            old=before,
+            new={"status": project.status},
+            severity="notice",
+            reason=payload.validated_data.get("reason", ""),
+        )
+        return Response(ProjectSerializer(project).data)
 
     @extend_schema(tags=["projects"], request=None, responses=ProjectSerializer)
     @action(detail=True, methods=["post"])

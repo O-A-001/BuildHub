@@ -151,6 +151,34 @@ export function createConstructionAnalyticsApi(http: ConstructionHttp) {
       return http.get<CriticalPathResponse>(projectPath(projectId, "schedule/critical-path/"));
     },
 
+    /**
+     * Суратҳои ТАЪРИХИИ ҷамъбаст (сатҳи лоиҳа, ҳадди аксар 365 сатр).
+     *
+     * Ҷавоб рӯйхати ХОМ аст, на саҳифабандишуда:
+     * `ProjectProgressViewSet.snapshots` `Response(serializer(rows, many=True).data)`
+     * бармегардонад ва ҳеҷ paginator надорад — бинобар ин `get`, на `getList`.
+     */
+    progressSnapshots(projectId: UUID): Promise<ProgressSnapshot[]> {
+      return http.get<ProgressSnapshot[]>(projectPath(projectId, "progress/snapshots/"));
+    },
+
+    /**
+     * Ҷамъбасти имрӯзро дар сурати таърихӣ мебандад (201).
+     *
+     * ҲАМОН роҳи `progressSnapshots`, вале бо `POST`: `urls.py` як `path`-ро
+     * бо `{"get": "snapshots", "post": "capture_snapshot"}` васл мекунад, пас
+     * сегменти `capture-snapshot/`-и `url_path`-и action ҲЕҶ ГОҲ дастрас нест.
+     *
+     * `as_of` аз QUERY хонда мешавад (`views_progress.capture_snapshot`), на
+     * аз бадан, ва `ConstructionHttp.post` параметри query надорад — бинобар
+     * ин он ба худи роҳ часпонда мешавад.
+     */
+    captureProgressSnapshot(projectId: UUID, asOf?: string): Promise<ProgressSnapshot[]> {
+      const path = projectPath(projectId, "progress/snapshots/");
+      const query = asOf === undefined || asOf === "" ? "" : `?as_of=${encodeURIComponent(asOf)}`;
+      return http.post<ProgressSnapshot[]>(`${path}${query}`, {});
+    },
+
     /** Муқоисаи нақшаи тасдиқшуда бо ҳолати ҷорӣ (`POST` — ниг. домени ҷадвал). */
     baselineCompare(projectId: UUID, baselineId: UUID): Promise<BaselineCompareResponse> {
       return http.post<BaselineCompareResponse>(
@@ -192,11 +220,17 @@ export function createConstructionAnalyticsApi(http: ConstructionHttp) {
 export type ConstructionAnalyticsApi = ReturnType<typeof createConstructionAnalyticsApi>;
 
 /**
- * `ProgressSnapshot` ҳанӯз роҳи оммавӣ НАДОРАД.
+ * *** ЭЗОҲИ ТАЪРИХӢ: ин ҷо ҷои `ConstructionSnapshotPlaceholder` буд ***
  *
- * `ProjectProgressViewSet` amali `snapshots`/`capture-snapshot` дорад, вале
- * `urls.py` онҳоро САБТ НАМЕКУНАД. Аз ин рӯ метод ин ҷо навишта нашуд: як
- * метод бо роҳи 404-дор маҳз ҳамон чизест, ки Phase 4.5-ро шикаст. Ҳамин ки
- * роҳ сабт шавад, ду метод илова мешаванд — тип аллакай тайёр аст.
+ * Шарҳи пешина мегуфт, ки «`urls.py` `snapshots`/`capture-snapshot`-ро САБТ
+ * НАМЕКУНАД», ва аз ҳамин сабаб ду метод навишта нашуда буданд. Ин эътиқод
+ * НОДУРУСТ буд: `apps/construction/urls.py` роҳи
+ * `projects/<uuid:project_id>/progress/snapshots/`-ро бо ҳарду метод
+ * (`get` -> `snapshots`, `post` -> `capture_snapshot`) васл мекунад ва он
+ * дар стеки зинда 200 медиҳад. Дар натиҷа ду сарҳади КОРКУНАНДА бе мизоҷ
+ * монданд — маҳз баръакси он камбудие, ки шарҳ пешгирӣ карданӣ буд.
+ *
+ * Ҳоло ҳарду метод дар боло ҳастанд (`progressSnapshots`,
+ * `captureProgressSnapshot`) ва placeholder лозим нест — `ProgressSnapshot`
+ * бевосита аз `@buildhub/types` меояд.
  */
-export type ConstructionSnapshotPlaceholder = ProgressSnapshot;

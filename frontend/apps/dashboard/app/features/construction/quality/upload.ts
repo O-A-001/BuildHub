@@ -38,6 +38,21 @@ export class QualityUploadError extends Error {
   }
 }
 
+/**
+ * Ҷавоби presign пайванд надорад — зинаи 2 умуман иҷро шуда наметавонад.
+ *
+ * *** ЧАРО СИНФИ ҶУДО ***
+ * Ин на хатои шабака аст ва на хатои домен: сервер ҷавоби нофаҳмо дод. Бе
+ * синфи ҷудо саҳифа онро аз `QualityUploadError` (ки статуси HTTP дорад)
+ * фарқ карда наметавонист.
+ */
+export class QualityUploadTicketError extends Error {
+  constructor() {
+    super("presigned upload is missing a url");
+    this.name = "QualityUploadTicketError";
+  }
+}
+
 /** Маълумоти presign — ҳамон қарордоди `apps.files.storage.presign_upload`. */
 export interface PresignedTicket {
   url: string;
@@ -68,6 +83,27 @@ export function readTicket(raw: unknown): PresignedTicket | null {
     }
   }
   return { url, method, headers };
+}
+
+/**
+ * Ҳамон `readTicket`, вале набудани пайванд хатои ОШКОР медиҳад.
+ *
+ * *** ЧАРО ИН ЛОЗИМ ШУД ***
+ * Ҳарду саҳифаи dashboard (нуқс ва санҷиш) `readTicket`-ро танҳо барои
+ * `PUT` истифода мебурданд (`if (ticket !== null) await putPresigned(…)`),
+ * вале `complete/`-ро БЕШАРТ иҷро мекарданд. Дар натиҷа ҳангоми ҷавоби
+ * нофаҳмо сатри далел ҳамчун ПУРРА эълон мешуд, дар ҳоле ки ягон байт
+ * нарафта буд — гум шудани ХОМӮШИ маълумот. Field PWA ҳамон ҷоро дуруст
+ * мебандад (`features/field/views/defects-view.tsx`), ва шарҳи ҳамин файл
+ * низ мегӯяд: «Агар зина 2 афтад, зина 3 иҷро НАМЕШАВАД».
+ *
+ * Ҳоло далел дар ҳолати `pending` мемонад — маҳз он чизе, ки галерея
+ * тавассути `file_status` нишон медиҳад.
+ */
+export function requireTicket(raw: unknown): PresignedTicket {
+  const ticket = readTicket(raw);
+  if (ticket === null) throw new QualityUploadTicketError();
+  return ticket;
 }
 
 /**

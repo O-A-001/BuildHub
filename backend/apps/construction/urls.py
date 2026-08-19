@@ -30,14 +30,7 @@ from .views_progress import (
     ProgressUpdateViewSet,
     ProjectProgressViewSet,
 )
-from .views_schedule import (
-    SCHEDULE_URLPATTERNS,
-    ConstructionMilestoneViewSet,
-    ProjectScheduleViewSet,
-    ScheduleBaselineViewSet,
-    ScheduleEntryViewSet,
-    TaskDependencyViewSet,
-)
+from .views_schedule import SCHEDULE_URLPATTERNS
 from .views_task import ConstructionTaskViewSet
 from .views_wbs import (
     ConstructionLocationViewSet,
@@ -46,6 +39,9 @@ from .views_wbs import (
     WbsTemplateViewSet,
 )
 
+# ЭЗОҲ: аз `views_schedule` ТАНҲО `SCHEDULE_URLPATTERNS` ворид мешавад.
+# ViewSet-ҳои ҷадвал қасдан ворид намешаванд — онҳо роҳҳои худро дар ҳамон
+# рӯйхат эълон мекунанд (сабаби пурра дар банди 5.2-и поён).
 router = DefaultRouter()
 
 # --- 5.1 WBS, ҷойгиршавӣ ва шаблонҳо ---
@@ -54,11 +50,33 @@ router.register("locations", ConstructionLocationViewSet, basename="construction
 router.register("templates", WbsTemplateViewSet, basename="construction-template")
 
 # --- 5.2 Ҷадвал, marra ва вобастагиҳо ---
-router.register("schedules", ProjectScheduleViewSet, basename="construction-schedule")
-router.register("schedule-entries", ScheduleEntryViewSet, basename="construction-schedule-entry")
-router.register("milestones", ConstructionMilestoneViewSet, basename="construction-milestone")
-router.register("dependencies", TaskDependencyViewSet, basename="construction-dependency")
-router.register("baselines", ScheduleBaselineViewSet, basename="construction-baseline")
+#
+# *** ЧАРО ИН ПАНҶ VIEWSET ДАР ROUTER САБТ НАМЕШАВАНД ***
+#
+# Пештар ин ҷо панҷ сатри `router.register(...)` буд — `schedules`,
+# `schedule-entries`, `milestones`, `dependencies`, `baselines`. Ҳамаи онҳо
+# `ProjectScopedMixin`-ро мерос мегиранд, ки лоиҳаро аз `kwargs["project_id"]`
+# мегирад. Роҳи ҲАМВОРИ router ин kwarg-ро надорад, бинобар ин ҳар даъват
+# `KeyError: 'project_id'` → **HTTP 500** медод — ҳам рӯйхат, ҳам detail бо
+# UUID-и воқеӣ. Ин ~20 амалиёти нашршудаи OpenAPI буд, ки ҲЕҶ ГОҲ кор
+# накардааст (аз commit-и аввали Phase 5).
+#
+# Қарор: роҳҳои ҳамворро ХОРИҶ кардан, на «ислоҳ» кардан. Сабаб:
+#   1. Ҳар 20 амалиёт аллакай дар `SCHEDULE_URLPATTERNS` ҳамтои nested дорад
+#      (`projects/{project_id}/…`), ки КОР МЕКУНАД ва ҳамон serializer-ҳоро
+#      истифода мебарад — яъне ҳеҷ функсия гум намешавад.
+#   2. Ин домен ба лоиҳа scoped аст: ҷадвал, marra ва граф берун аз лоиҳа
+#      маъно надоранд. Рӯйхати ҳамвор бояд лоиҳаро аз `?project=` мегирифт —
+#      ин ҳамон scope-ро дар ду ҷои гуногун такрор мекард ва дарвозаи дуюми
+#      tenant-ро месохт, ки касе онро намесанҷид.
+#   3. Ҳамворҳо ҳатто номи роҳро бо nested-ҳо ЯКХЕЛА месохтанд
+#      (`construction-milestone-list` ва ғ.). `reverse` танҳо аз рӯи kwargs
+#      онҳоро ҷудо мекард — доми хомӯш барои ҳар коде, ки бе `project_id`
+#      `reverse` мекунад.
+#
+# Гейти регрессия: `tests/test_construction_schedule_routes.py` — он роҳҳоро
+# ВОҚЕАН даъват мекунад (на схемаро месанҷад) ва талаб мекунад, ки ҳамвор 404
+# диҳад ва nested 200.
 
 # --- 5.3 Вазифаҳо ---
 router.register("tasks", ConstructionTaskViewSet, basename="construction-task")

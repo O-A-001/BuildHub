@@ -128,11 +128,15 @@ def _schedule_payload(schedule: ConstructionSchedule) -> dict[str, Any]:
 class ProjectScheduleViewSet(ProjectScopedMixin, viewsets.ViewSet):
     """Ҷадвали як лоиҳа — сохтан, навсозӣ, ҳолат ва critical path."""
 
-    # `queryset` танҳо барои `drf-spectacular` аст: `router.register("schedules")`
-    # роҳи `schedules/{id}/`-и detail месозад, вале ин ViewSet-и оддӣ queryset
-    # надорад, бинобар ин генератори схема навъи `id`-ро дарёфта наметавонист
-    # («could not derive type of path parameter»). Бо ин атрибут вай навъи UUID-ро
-    # аз калиди аслии модел мегирад. Роҳҳои ҲАҚИҚӢ дар `SCHEDULE_URLPATTERNS`-анд.
+    # `queryset` танҳо барои `drf-spectacular` аст — ин ViewSet-и оддӣ аст ва
+    # генератори схема бе он навъи параметрҳои роҳро дарёфта наметавонад
+    # («could not derive type of path parameter»). Бо ин атрибут вай навъи
+    # UUID-ро аз калиди аслии модел мегирад.
+    #
+    # ЭЗОҲ: пештар ин шарҳ ба `router.register("schedules")` ишора мекард. Он
+    # сабт ХОРИҶ ШУД (ниг. `urls.py`, банди 5.2): роҳи ҳамвори `schedules/{id}/`
+    # `project_id` надошт ва ҳамеша 500 медод. Роҳҳои ЯГОНАИ ҳақиқӣ дар
+    # `SCHEDULE_URLPATTERNS`-и поёнанд ва ҳамаашон `projects/{project_id}/…`.
     queryset = ConstructionSchedule.objects.all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION

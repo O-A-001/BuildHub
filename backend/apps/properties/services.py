@@ -650,3 +650,166 @@ def change_unit_price(
             changed_by=actor,
         )
     return locked, history
+
+
+# --- Гузариши ҳолати бино ------------------------------------------------------
+# *** ЧАРО ИН ҶО ВА НА ДАР `BuildingWriteSerializer` ***
+# `status` дар `BuildingWriteSerializer` набуд ва
+# `PATCH {"status": "under_construction"}` **200** бармегардонд, вале ҳолат
+# ҳамон `draft` мемонд. Шаш ҳолат аз ҳашт дастнорас буданд. Ҳалли иловаи майдони
+# хом матритсаи гузаришро нест мекард (`draft -> commissioned` бе ягон монеа) ва
+# `archived`-ро бе `archived_at` менавишт. Бинобар ин ҳамон намунаи
+# `change_unit_status`-и ҳамин файл гирифта шуд.
+#
+# `archived` дар матритса НЕСТ: `BuildingViewSet.archive/restore` се майдонро
+# якҷо тағйир медиҳад ва роҳи дуюм ду манбаи ҳақиқат месохт.
+
+#: Иҷозати заминавии гузариш.
+BUILDING_CHANGE_STATUS_PERMISSION = "building.update"
+
+
+def _building_status_transitions() -> dict[str, set[str]]:
+    from .models import Building
+
+    s = Building.Status
+    return {
+        s.DRAFT: {s.PLANNED, s.CANCELLED},
+        s.PLANNED: {s.UNDER_CONSTRUCTION, s.PAUSED, s.DRAFT, s.CANCELLED},
+        s.UNDER_CONSTRUCTION: {s.COMPLETED, s.PAUSED, s.CANCELLED},
+        s.PAUSED: {s.UNDER_CONSTRUCTION, s.CANCELLED},
+        # Аз `completed` ду роҳ: ба истифода додан ё баргаштан ба корҳои ислоҳӣ.
+        s.COMPLETED: {s.COMMISSIONED, s.UNDER_CONSTRUCTION},
+        s.COMMISSIONED: set(),
+        s.CANCELLED: {s.DRAFT},
+        s.ARCHIVED: set(),
+    }
+
+
+def _building_reason_required() -> set:
+    """Таваққуф, бекоркунӣ ва ҳар баргаштан ба қафо бе сабаб маъно надоранд."""
+    from .models import Building
+
+    s = Building.Status
+    return {
+        (s.DRAFT, s.CANCELLED),
+        (s.PLANNED, s.CANCELLED),
+        (s.UNDER_CONSTRUCTION, s.CANCELLED),
+        (s.PAUSED, s.CANCELLED),
+        (s.PLANNED, s.PAUSED),
+        (s.UNDER_CONSTRUCTION, s.PAUSED),
+        (s.PLANNED, s.DRAFT),
+        (s.COMPLETED, s.UNDER_CONSTRUCTION),
+        (s.CANCELLED, s.DRAFT),
+    }
+
+
+def building_allowed_status_targets(current: str) -> set[str]:
+    """Ҳолатҳое, ки аз ҳолати ҷории бино дастрасанд."""
+    return _building_status_transitions().get(current, set())
+
+
+def building_transition_requires_reason(from_status: str, to_status: str) -> bool:
+    """Оё ин гузариши бино сабаби ҳатмӣ мехоҳад?"""
+    return (from_status, to_status) in _building_reason_required()
+
+
+def building_transition_extra_permission(to_status: str):
+    """Иҷозати иловагӣ (ё `None`).
+
+    Бекор кардани бино таъсири ҳамон дараҷаи бойгонӣ дорад — коди мавҷудаи
+    `high` истифода мешавад, то реестри иҷозатҳо ва seed-и нақшҳо даст нахӯранд.
+    """
+    from .models import Building
+
+    if to_status == Building.Status.CANCELLED:
+        return "building.archive"
+    return None
+
+
+def building_allowed_transitions_detail(current: str) -> list[dict]:
+    """Барои API: гузаришҳои дастрас бо талаботи сабаб/иҷозат."""
+    return sorted(
+        (
+            {
+                "to_status": target,
+                "requires_reason": building_transition_requires_reason(current, target),
+                "required_permission": building_transition_extra_permission(target)
+                or BUILDING_CHANGE_STATUS_PERMISSION,
+            }
+            for target in building_allowed_status_targets(current)
+        ),
+        key=lambda item: item["to_status"],
+    )
+
+
+def change_building_status(
+    building,
+    *,
+    to_status: str,
+    expected_version: int,
+    actor=None,
+    reason: str = "",
+    has_permission=None,
+):
+    """Ҳолати биноро бо санҷиши version ва қулфи сатр тағйир медиҳад.
+
+    Тартиб ҳамон тартиби `change_unit_status` аст: қулф -> version ->
+    матритса -> иҷозати иловагӣ -> сабаб -> навишт, ҳамааш дар як transaction.
+
+    Таърих ба `audit` меравад: бино ҷадвали `*StatusHistory` надорад ва
+    `archive`/`restore`-и мавҷуда низ маҳз ҳамин роҳро мегиранд.
+    """
+    from django.db import transaction
+
+    from apps.common.versioning import lock_and_check
+
+    from .models import Building
+
+    with transaction.atomic():
+        locked = lock_and_check(
+            Building,
+            pk=building.pk,
+            company=building.company,
+            expected_version=expected_version,
+            entity_type="building",
+        )
+        current = locked.status
+        if to_status not in building_allowed_status_targets(current):
+            raise err.InvalidStatusTransition(
+                details={
+                    "from": current,
+                    "to": to_status,
+                    "allowed": sorted(building_allowed_status_targets(current)),
+                }
+            )
+
+        required_permission = building_transition_extra_permission(to_status)
+        if required_permission and not (has_permission and has_permission(required_permission)):
+            raise err.PermissionDenied(details={"required_permission": required_permission})
+
+        if building_transition_requires_reason(current, to_status) and not (reason or "").strip():
+            raise err.ValidationError(
+                "Барои ин гузариш сабаб ҳатмист.",
+                details={"field": "reason", "from": current, "to": to_status},
+            )
+
+        locked.status = to_status
+        locked.updated_by = actor
+        locked.row_version += 1
+        locked.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+    return locked
+
+
+def assert_status_not_in_payload(initial_data, *, action_url: str) -> None:
+    """`status` дар `PATCH`/`POST`-и оддӣ — хатои ОШКОР, на партофтани хомӯш.
+
+    Пеш аз ин чунин дархост 200 бармегашт ва ҳеҷ чиз тағйир намеёфт.
+    """
+    if not hasattr(initial_data, "__contains__"):
+        return
+    if "status" not in initial_data:
+        return
+    raise err.ValidationError(
+        "`status` бо навсозии оддӣ тағйир намеёбад.",
+        details={"field": "status", "use_action": action_url},
+    )

@@ -58,6 +58,9 @@ class BuildingListSerializer(serializers.ModelSerializer):
 
 
 class BuildingSerializer(serializers.ModelSerializer):
+    #: Матритсаи гузариш ҳамеша аз сервер меояд — UI онро худаш ҳисоб намекунад.
+    allowed_transitions = serializers.SerializerMethodField()
+
     class Meta:
         model = Building
         fields = [
@@ -87,10 +90,12 @@ class BuildingSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "row_version",
+            "allowed_transitions",
         ]
         read_only_fields = [
             "id",
             "status",
+            "allowed_transitions",
             "archived_at",
             "created_by",
             "updated_by",
@@ -98,6 +103,9 @@ class BuildingSerializer(serializers.ModelSerializer):
             "updated_at",
             "row_version",
         ]
+
+    def get_allowed_transitions(self, obj: Building) -> list[dict]:
+        return services.building_allowed_transitions_detail(obj.status)
 
 
 class BuildingWriteSerializer(serializers.ModelSerializer):
@@ -126,6 +134,11 @@ class BuildingWriteSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
+        # `status` ин ҷо НЕСТ ва пеш аз ин хомӯшона партофта мешуд — 200-и
+        # дурӯғин. Ҳоло дархост ошкоро рад мешавад ва роҳи дурустро мегӯяд.
+        services.assert_status_not_in_payload(
+            getattr(self, "initial_data", None), action_url="change-status/"
+        )
         company = _company(self.context)
         instance = cast("Building | None", self.instance)
         project = attrs.get("project") or getattr(instance, "project", None)
@@ -777,6 +790,14 @@ class ChangeStatusSerializer(serializers.Serializer):
     """Дархости тағйири ҳолат. `expected_version` ҳатмист (optimistic locking)."""
 
     to_status = serializers.ChoiceField(choices=Unit.Status.choices)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField()
+
+
+class BuildingChangeStatusSerializer(serializers.Serializer):
+    """Дархости гузариши ҳолати бино. `expected_version` ҳатмист."""
+
+    to_status = serializers.ChoiceField(choices=Building.Status.choices)
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     expected_version = serializers.IntegerField()
 

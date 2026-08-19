@@ -4,6 +4,7 @@ from typing import cast
 
 from rest_framework import serializers
 
+from . import services
 from .models import ConstructionStage, Project
 
 
@@ -32,6 +33,9 @@ class ProjectListSerializer(serializers.ModelSerializer):
 
 class ProjectSerializer(serializers.ModelSerializer):
     buildings_count = serializers.IntegerField(read_only=True, default=0)
+    #: Матритсаи гузариш ҳамеша аз сервер меояд — UI онро ҳеҷ гоҳ худаш
+    #: ҳисоб намекунад (ҳамон қарордоди `Unit`, `DailySiteReport`, `Progress`).
+    allowed_transitions = serializers.SerializerMethodField()
 
     class Meta:
         model = Project
@@ -67,10 +71,12 @@ class ProjectSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "row_version",
+            "allowed_transitions",
         ]
         read_only_fields = [
             "id",
             "status",
+            "allowed_transitions",
             "archived_at",
             "buildings_count",
             "created_by",
@@ -79,6 +85,9 @@ class ProjectSerializer(serializers.ModelSerializer):
             "updated_at",
             "row_version",
         ]
+
+    def get_allowed_transitions(self, obj: Project) -> list[dict]:
+        return services.allowed_transitions_detail(obj.status)
 
 
 class ProjectWriteSerializer(serializers.ModelSerializer):
@@ -109,6 +118,11 @@ class ProjectWriteSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
+        # `status` ин ҷо НЕСТ ва пеш аз ин хомӯшона партофта мешуд — 200-и
+        # дурӯғин. Ҳоло дархост ошкоро рад мешавад ва роҳи дурустро мегӯяд.
+        services.assert_status_not_in_payload(
+            getattr(self, "initial_data", None), action_url="change-status/"
+        )
         request = self.context.get("request")
         company = getattr(request, "company", None) if request else None
         instance = cast("Project | None", self.instance)
@@ -144,3 +158,11 @@ class ConstructionStageSerializer(serializers.ModelSerializer):
             "row_version",
         ]
         read_only_fields = ["id", "created_at", "updated_at", "row_version"]
+
+
+class ProjectChangeStatusSerializer(serializers.Serializer):
+    """Дархости гузариши ҳолати лоиҳа. `expected_version` ҳатмист."""
+
+    to_status = serializers.ChoiceField(choices=Project.Status.choices)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField()
