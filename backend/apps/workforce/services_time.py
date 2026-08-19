@@ -131,6 +131,27 @@ def ensure_period_valid(period_start: dt.date, period_end: dt.date) -> None:
         )
 
 
+def _lock_worker_for_time(company, worker_id) -> None:
+    """Сатри worker-ро қулф мекунад — дарвозаи ЯГОНАи табел ва рухсатӣ.
+
+    Чаро қулфи сатрҳои ҲОЗИРА кифоя нест: ``SELECT ... FOR UPDATE`` сатри ҳанӯз
+    НАБУДАРО қулф карда наметавонад. Ҳам ``check_timesheet_overlap`` ва ҳам
+    ``check_leave_overlap`` маҳз холӣ буданро месанҷанд — яъне маҳз он ҳолате,
+    ки дар он қулф ба ҳеҷ чиз намеафтад. Ду дархости ҳамзамон ҳарду рӯйхати
+    холиро медиданд.
+
+    Ҳамон намунаи ``_lock_worker_for_attendance``-и ``services_attendance.py``
+    ва ``_lock_worker_for_capacity``-и ``services_assignment.py``: сатри
+    ВОЛИДАЙН қулф мешавад, дархостҳо пай дар пай мешаванд ва дуюмаш кори
+    якумро МЕБИНАД. Баъд аз ин дарвоза хониши ОДДӢ басанда аст — snapshot-и
+    ``READ COMMITTED`` пас аз гирифтани қулф гирифта мешавад.
+
+    ``_locked_worker`` (поён) ҳамон сатрро қулф мекунад, вале ТАНҲО вақте
+    рухсатӣ ИМРӮЗро дар бар мегирад — барои рухсатии ОЯНДА дарвоза набуд.
+    """
+    WorkerProfile.objects.for_company(company).select_for_update().filter(pk=worker_id).first()
+
+
 def check_timesheet_overlap(
     company,
     worker: WorkerProfile,
@@ -141,16 +162,21 @@ def check_timesheet_overlap(
 ) -> None:
     """Давраҳои ҳамдигарафтодаи ҳамон worker -> 409 ``timesheet_overlap``.
 
-    Сатрҳои иштирокчӣ бо тартиби детерministӣ (pk) қулф мешаванд, то ду
-    сохтани ҳамзамон якдигарро бинанд. Дар дохили ``transaction.atomic()``
-    даъват шавад.
+    Дарвоза — сатри ВОЛИДАЙНи ``WorkerProfile`` (ниг. ``_lock_worker_for_time``).
+    Қулфи сатрҳои табели ҲОЗИРА кифоя набуд: барои корманди БЕ табел он ба ҳеҷ
+    сатр намеафтод ва ду сохтани ҳамзамон ҳарду мегузаштанд. Дар амал онҳоро
+    танҳо индекси ягонаи ``uq_wf_timesheet_worker_period_alive`` мегирифт —
+    вале ҳамчун ``IntegrityError``-и хом (500), на 409-и домен. Дар дохили
+    ``transaction.atomic()`` даъват шавад.
     """
+    _lock_worker_for_time(company, worker.pk)
     overlapping = Timesheet.objects.for_company(company).filter(
         worker=worker, period_start__lte=period_end, period_end__gte=period_start
     )
     if exclude_pk is not None:
         overlapping = overlapping.exclude(pk=exclude_pk)
-    rows = list(overlapping.order_by("pk").select_for_update())
+    # Хониши оддӣ басанда аст — ниг. шарҳи ``_lock_worker_for_time``.
+    rows = list(overlapping.order_by("pk"))
     if rows:
         raise err.TimesheetOverlap(
             details={
@@ -528,8 +554,12 @@ def _leave_transition_guard(leave: LeaveRequest, new_status: str) -> None:
 def check_leave_overlap(leave: LeaveRequest) -> None:
     """Рухсатии ТАСДИҚШУДАи ҳамдигарафтода -> 409 ``leave_overlap``.
 
-    Сатрҳо бо тартиби pk қулф мешаванд; дар transaction даъват шавад.
+    Дарвоза — сатри ВОЛИДАЙНи ``WorkerProfile``. БЕ он ду тасдиқи ҳамзамони
+    рухсатии ОЯНДА ҳарду мегузаштанд ва корманд ДУ рухсатии тасдиқшудаи
+    ҳамдигарафтода мегирифт: ин ҷо ҳатто индекси ягона нест, ки бигирад.
+    Дар transaction даъват шавад.
     """
+    _lock_worker_for_time(leave.company, leave.worker_id)
     overlapping = (
         LeaveRequest.objects.for_company(leave.company)
         .filter(
@@ -540,7 +570,8 @@ def check_leave_overlap(leave: LeaveRequest) -> None:
         )
         .exclude(pk=leave.pk)
     )
-    rows = list(overlapping.order_by("pk").select_for_update())
+    # Хониши оддӣ басанда аст — ниг. шарҳи ``_lock_worker_for_time``.
+    rows = list(overlapping.order_by("pk"))
     if rows:
         raise err.LeaveOverlap(
             details={

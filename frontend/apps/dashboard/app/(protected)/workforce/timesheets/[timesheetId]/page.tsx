@@ -212,7 +212,9 @@ function TimesheetDetailContent({ timesheetId }: { timesheetId: string }) {
     {
       key: "project",
       header: t("workforce.common.field.project"),
-      render: (row) => <span title={row.project}>{row.project.slice(0, 8)}</span>,
+      // НОМи лоиҳа: `project_name` аз serializer меояд ва `select_related`
+      // онро бе дархости иловагӣ медиҳад. UUID дар `title` мемонад.
+      render: (row) => <span title={row.project}>{row.project_name}</span>,
     },
     {
       key: "source",

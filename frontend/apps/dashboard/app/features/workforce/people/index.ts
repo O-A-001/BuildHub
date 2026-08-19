@@ -16,3 +16,8 @@ export * from "./team-views";
 export * from "./dictionary-views";
 export * from "./certification-views";
 export * from "./document-views";
+
+// ЭЗОҲ: `./safety-views` қасдан ин ҷо НЕСТ. Он аз `../insights` ворид мекунад,
+// ва агар аз ҳамин barrel мебаромад, ҲАР саҳифаи workspace-и ОДАМОН қабати
+// insights-ро низ мекашид. Ду саҳифаи он (`/workforce/safety`,
+// `/workforce/settings`) файлро мустақиман ворид мекунанд.

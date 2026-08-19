@@ -73,6 +73,10 @@ class TimesheetWriteSerializer(serializers.ModelSerializer):
 
 
 class TimesheetEntrySerializer(serializers.ModelSerializer):
+    # `project` ҳатмист (бе null) — ҷадвали сатрҳо номи лоиҳаро нишон медиҳад,
+    # на UUID. `select_related("project")`-и viewset N+1-ро мебандад.
+    project_name = serializers.CharField(source="project.name", read_only=True)
+
     class Meta:
         model = TimesheetEntry
         fields = [
@@ -80,6 +84,7 @@ class TimesheetEntrySerializer(serializers.ModelSerializer):
             "timesheet",
             "date",
             "project",
+            "project_name",
             "task",
             "regular_minutes",
             "overtime_minutes",

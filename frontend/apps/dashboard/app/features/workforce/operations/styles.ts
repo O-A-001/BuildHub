@@ -123,6 +123,21 @@ export const srOnly: CSSProperties = {
   border: 0,
 };
 
+/**
+ * Нишони ҳолат.
+ *
+ * *** ЧАРО `minWidth: 0` ва `maxWidth: "100%"` ИН ҶО ҲАСТАНД ***
+ * Бе онҳо нишон дар зарфи танг ҲЕҶ ГОҲ намефишурд: `white-space: nowrap` ба
+ * он паҳнои `min-content` медод ва ҳамчун grid/flex-item бо `min-width: auto`
+ * он паҳноӣ ҳатмӣ мешуд. Дар тақвими ҳозирӣ (`.bhwo-calendar`, роҳчаи ~48px)
+ * матни «Бе check-out» (~73px) аз ячейка мебаромад ва тамоми ҳуҷҷатро дар
+ * viewport-и 390px то 409px мекашид — лағжиши уфуқии воқеӣ.
+ *
+ * Матн ҳамон як сатр мемонад (`nowrap` нигоҳ дошта шуд), вале ҳоло бо
+ * эллипсис бурида мешавад (ниг. `WorkforceStatusBadge`) — маҳз ҳамин ҷои
+ * ДУРУСТИ ҳал аст, на `overflow: hidden` дар сатҳи саҳифа, ки лағжишро танҳо
+ * пинҳон мекард.
+ */
 export const badgeStyle: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
@@ -134,6 +149,9 @@ export const badgeStyle: CSSProperties = {
   lineHeight: "18px",
   border: "1px solid transparent",
   whiteSpace: "nowrap",
+  minWidth: 0,
+  maxWidth: "100%",
+  overflow: "hidden",
 };
 
 export const panelStyle: CSSProperties = {

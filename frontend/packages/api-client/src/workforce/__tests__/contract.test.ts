@@ -121,9 +121,9 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers_safety.py", "WorkerDocumentTypeSerializer", "WorkerDocumentType", ["id","code","name","requires_expiry","required_for_site_access",...AUDIT]],
   ["serializers_safety.py", "WorkerDocumentSerializer", "WorkerDocument", ["id","worker","worker_display","document_type","document_number","issued_date","expiry_date","file","status","derived_status","status_reason","verified_by","verified_at","created_by","updated_by",...AUDIT]],
   ["serializers_safety.py", "WorkerDocumentWriteSerializer", "WorkerDocumentWriteBody", ["worker","document_type","document_number","issued_date","expiry_date","file"]],
-  ["serializers_safety.py", "SafetyInductionSerializer", "SafetyInduction", ["id","worker","project","induction_type","completed_at","expires_at","trainer","evidence","status",...AUDIT]],
-  ["serializers_safety.py", "PPERequirementSerializer", "PPERequirement", ["id","project","item","is_mandatory",...AUDIT]],
-  ["serializers_safety.py", "SiteAccessRuleSerializer", "SiteAccessRule", ["id","project","require_active_assignment","require_safety_induction","required_certification_types","required_document_types",...AUDIT]],
+  ["serializers_safety.py", "SafetyInductionSerializer", "SafetyInduction", ["id","worker","worker_display","worker_number","project","project_name","induction_type","completed_at","expires_at","trainer","evidence","status",...AUDIT]],
+  ["serializers_safety.py", "PPERequirementSerializer", "PPERequirement", ["id","project","project_name","item","is_mandatory",...AUDIT]],
+  ["serializers_safety.py", "SiteAccessRuleSerializer", "SiteAccessRule", ["id","project","project_name","require_active_assignment","require_safety_induction","required_certification_types","required_document_types",...AUDIT]],
 ];
 
 /**

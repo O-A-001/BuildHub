@@ -632,3 +632,35 @@ def test_foreign_worker_in_payload_400(make_company, auth_client):
         TIMESHEETS_URL, _payload(foreign_worker), format="json"
     )
     assert resp.status_code == 400, resp.json()
+
+
+# =============================================================================
+# Майдонҳои НОМ дар реестри сатрҳо (P1-1)
+# =============================================================================
+# Ҷадвали сатрҳои varaqa сутуни «лоиҳа» дорад — бе `project_name` он UUID-и
+# хом мемонад. 3 сатр лозим аст: бо 1 сатр N+1 пинҳон мемонад.
+def test_timesheet_entry_list_carries_project_name(make_company, auth_client):
+    company, owner, membership = make_company()
+    project = _project(company)
+    timesheet = _timesheet(company, membership, _worker(company))
+    _entry(company, timesheet, project)
+
+    row = auth_client(owner, company).get(ENTRIES_URL).json()["results"][0]
+
+    assert row["project_name"] == project.name
+
+
+def test_timesheet_entry_project_name_does_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_time import TimesheetEntrySerializer
+    from apps.workforce.views_time import TimesheetEntryViewSet
+
+    company, _owner, membership = make_company()
+    timesheet = _timesheet(company, membership, _worker(company))
+    for index in range(3):
+        _entry(company, timesheet, _project(company), date=DAY + dt.timedelta(days=index))
+
+    queryset = TimesheetEntryViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = TimesheetEntrySerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["project_name"] for row in rows)

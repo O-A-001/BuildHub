@@ -118,6 +118,9 @@ class AssignmentTransitionSerializer(serializers.Serializer):
 class TeamAssignmentSerializer(serializers.ModelSerializer):
     team_code = serializers.CharField(source="team.code", read_only=True)
     team_name = serializers.CharField(source="team.name", read_only=True)
+    # `project` ҳатмист (бе null) — ҳамон намунаи `WorkerAssignmentSerializer`.
+    # `select_related("project")`-и viewset N+1-ро мебандад.
+    project_name = serializers.CharField(source="project.name", read_only=True)
 
     class Meta:
         model = TeamAssignment
@@ -127,6 +130,7 @@ class TeamAssignmentSerializer(serializers.ModelSerializer):
             "team_code",
             "team_name",
             "project",
+            "project_name",
             "building",
             "wbs_node",
             "task",

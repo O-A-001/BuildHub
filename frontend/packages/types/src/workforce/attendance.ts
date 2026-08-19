@@ -140,7 +140,13 @@ export interface WorkShift extends WorkforceAuditFields {
   /** Маҳз яке аз worker/team пур аст (XOR-и база). */
   worker: UUID | null;
   worker_number: string | null;
+  /** `worker.display_name` — бо басти дастагӣ `null` аст (XOR-и база). */
+  worker_display: string | null;
   team: UUID | null;
+  /** `team.code` — бо басти инфиродӣ `null` аст (XOR-и база). */
+  team_code: string | null;
+  /** `team.name` — бо басти инфиродӣ `null` аст (XOR-и база). */
+  team_name: string | null;
   project: UUID;
   template: UUID;
   template_name: string;
@@ -180,6 +186,9 @@ export interface ShiftBulkScheduleBody {
 /** Сатри гузаронидашудаи bulk-schedule (сабаб: `busy`/`worker_not_active`). */
 export interface ShiftBulkScheduleSkipped {
   worker: UUID;
+  /** Номи намоишии корманд — рӯйхат ба чашми корбар нишон дода мешавад. */
+  worker_display: string;
+  worker_number: string;
   date?: ISODate;
   reason: string;
 }

@@ -364,13 +364,16 @@ class ProjectRosterView(APIView):
         worker_rows = (
             WorkerAssignment.objects.for_company(request.company)
             .filter(project=project, status=AssignmentStatus.ACTIVE)
-            .select_related("worker", "trade", "supervisor")
+            # ҳамон сабаб: `WorkerAssignmentSerializer` низ `project_name` дорад.
+            .select_related("worker", "trade", "supervisor", "project")
             .order_by("worker__worker_number", "pk")
         )
         team_rows = (
             TeamAssignment.objects.for_company(request.company)
             .filter(project=project, status=AssignmentStatus.ACTIVE)
-            .select_related("team")
+            # `project` низ: `TeamAssignmentSerializer` `project_name` дорад ва
+            # бе ин ҳар сатр як дархости иловагӣ мезад.
+            .select_related("team", "project")
             .order_by("team__code", "pk")
         )
         return Response(

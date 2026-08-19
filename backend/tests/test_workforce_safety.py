@@ -1152,3 +1152,121 @@ def test_verify_and_revoke_share_one_idempotency_scope(make_company, make_user, 
     assert resp.status_code == 409, resp.json()
     assert resp.json()["error"]["code"] == "idempotency_key_conflict"
     assert WorkerDocument.objects.get(pk=created["id"]).status == WorkerDocumentStatus.VALID
+
+
+# =============================================================================
+# Майдонҳои НОМ дар реестрҳо (P1-1)
+# =============================================================================
+# Реестрҳои UI сутунҳои «корманд»/«лоиҳа»/«навъи ҳуҷҷат» доранд. Бе ин
+# майдонҳо dashboard UUID-и хом нишон медиҳад ё барои ҳар сатр дархости
+# иловагӣ мезанад. Ду чизро исбот мекунем: (1) ном дар ҷавоби API ҳаст ва
+# холӣ нест, (2) илова кардани ном шумораи дархостро ЗИЁД НАМЕКУНАД —
+# `select_related`-и viewset онро мебандад. Барои (2) 3 сатр лозим аст:
+# бо 1 сатр N+1 пинҳон мемонад (1 сатр ҳамеша 1 дархости иловагӣ аст).
+def test_worker_document_list_carries_document_type_name(make_company, auth_client):
+    company, owner, _ = make_company()
+    worker = _worker(company, first_name="Салим", last_name="Каримов")
+    doc_type = _doc_type(company, name="Шиносномаи хориҷӣ")
+    _doc(company, worker, doc_type)
+
+    row = auth_client(owner, company).get(DOCS_URL).json()["results"][0]
+
+    assert row["worker_display"] == "Салим Каримов"
+    assert row["document_type_name"] == "Шиносномаи хориҷӣ"
+
+
+def test_worker_document_names_do_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_safety import WorkerDocumentSerializer
+    from apps.workforce.views_safety import WorkerDocumentViewSet
+
+    company, _owner, _ = make_company()
+    for _index in range(3):
+        _doc(company, _worker(company), _doc_type(company))
+
+    queryset = WorkerDocumentViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = WorkerDocumentSerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["document_type_name"] for row in rows)
+
+
+def test_safety_induction_list_carries_worker_and_project_names(make_company, auth_client):
+    company, owner, _ = make_company()
+    worker = _worker(company, first_name="Салим", last_name="Каримов")
+    project = _project(company)
+    _induction(company, worker, project)
+
+    row = auth_client(owner, company).get(INDUCTIONS_URL).json()["results"][0]
+
+    assert row["worker_display"] == "Салим Каримов"
+    assert row["worker_number"] == worker.worker_number
+    assert row["project_name"] == project.name
+
+
+def test_safety_induction_names_do_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_safety import SafetyInductionSerializer
+    from apps.workforce.views_safety import SafetyInductionViewSet
+
+    company, _owner, _ = make_company()
+    for _index in range(3):
+        _induction(company, _worker(company), _project(company))
+
+    queryset = SafetyInductionViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = SafetyInductionSerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["project_name"] and row["worker_display"] for row in rows)
+
+
+def test_ppe_requirement_list_carries_project_name(make_company, auth_client):
+    company, owner, _ = make_company()
+    project = _project(company)
+    PPERequirement.objects.create(company=company, project=project, item="helmet")
+
+    row = auth_client(owner, company).get(PPE_URL).json()["results"][0]
+
+    assert row["project_name"] == project.name
+
+
+def test_ppe_requirement_project_name_does_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_safety import PPERequirementSerializer
+    from apps.workforce.views_safety import PPERequirementViewSet
+
+    company, _owner, _ = make_company()
+    for _index in range(3):
+        PPERequirement.objects.create(company=company, project=_project(company), item="helmet")
+
+    queryset = PPERequirementViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = PPERequirementSerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["project_name"] for row in rows)
+
+
+def test_site_access_rule_list_carries_project_name(make_company, auth_client):
+    company, owner, _ = make_company()
+    project = _project(company)
+    _rule(company, project)
+
+    row = auth_client(owner, company).get(RULES_URL).json()["results"][0]
+
+    assert row["project_name"] == project.name
+
+
+def test_site_access_rule_project_name_does_not_add_queries(
+    make_company, django_assert_num_queries
+):
+    from apps.workforce.serializers_safety import SiteAccessRuleSerializer
+    from apps.workforce.views_safety import SiteAccessRuleViewSet
+
+    company, _owner, _ = make_company()
+    for _index in range(3):
+        _rule(company, _project(company))
+
+    queryset = SiteAccessRuleViewSet.queryset.filter(company=company)
+    #: 1 дархост барои сатрҳо + 2 барои prefetch-и m2m — `project_name` илова
+    #: намекунад, зеро `select_related("project")` аллакай ҳаст.
+    with django_assert_num_queries(3):
+        rows = SiteAccessRuleSerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["project_name"] for row in rows)

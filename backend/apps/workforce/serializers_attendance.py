@@ -82,6 +82,13 @@ class ShiftTemplateSerializer(serializers.ModelSerializer):
 # =============================================================================
 class WorkShiftSerializer(serializers.ModelSerializer):
     worker_number = serializers.SerializerMethodField()
+    # Баст ё ба worker, ё ба team вобаста аст (XOR-и база) — ҳарду FK nullable,
+    # пас ҳамон намунаи nullable-и `worker_number`, на `CharField(source=...)`:
+    # вагарна сатри NULL `AttributeError` медиҳад. Бе дархости иловагӣ:
+    # viewset `select_related("worker", "team", "project", "template")` дорад.
+    worker_display = serializers.SerializerMethodField()
+    team_code = serializers.SerializerMethodField()
+    team_name = serializers.SerializerMethodField()
     template_name = serializers.CharField(source="template.name", read_only=True)
 
     class Meta:
@@ -90,7 +97,10 @@ class WorkShiftSerializer(serializers.ModelSerializer):
             "id",
             "worker",
             "worker_number",
+            "worker_display",
             "team",
+            "team_code",
+            "team_name",
             "project",
             "template",
             "template_name",
@@ -106,6 +116,15 @@ class WorkShiftSerializer(serializers.ModelSerializer):
 
     def get_worker_number(self, obj: WorkShift) -> str | None:
         return obj.worker.worker_number if obj.worker_id and obj.worker else None
+
+    def get_worker_display(self, obj: WorkShift) -> str | None:
+        return obj.worker.display_name if obj.worker_id and obj.worker else None
+
+    def get_team_code(self, obj: WorkShift) -> str | None:
+        return obj.team.code if obj.team_id and obj.team else None
+
+    def get_team_name(self, obj: WorkShift) -> str | None:
+        return obj.team.name if obj.team_id and obj.team else None
 
 
 class WorkShiftWriteSerializer(serializers.ModelSerializer):

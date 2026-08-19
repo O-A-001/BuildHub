@@ -208,6 +208,25 @@ def revalidate_shift_update(shift: WorkShift) -> None:
     shift.save(update_fields=["planned_start", "planned_end", "updated_at"])
 
 
+def _skipped_row(worker, *, reason: str, day: dt.date | None = None) -> dict[str, str]:
+    """Сатри «гузаронидашуд» бо НОМи корманд, на танҳо UUID.
+
+    UUID нигоҳ дошта мешавад (клиент метавонад ба корманд гузарад), вале рӯйхат
+    ба ЧАШМИ корбар нишон дода мешавад — бе ном он рӯйхати UUID-и хонданашаванда
+    буд. Ин ҳеҷ дархости иловагӣ намеорад: даъваткунанда аллакай
+    ``select_related("worker")`` дорад.
+    """
+    row = {
+        "worker": str(worker.pk),
+        "worker_display": worker.display_name,
+        "worker_number": worker.worker_number,
+        "reason": reason,
+    }
+    if day is not None:
+        row["date"] = day.isoformat()
+    return row
+
+
 def bulk_schedule_team(
     company,
     *,
@@ -237,7 +256,7 @@ def bulk_schedule_team(
         for member in members:
             worker = member.worker
             if worker.status != WorkerProfile.Status.ACTIVE:
-                skipped.append({"worker": str(worker.pk), "reason": "worker_not_active"})
+                skipped.append(_skipped_row(worker, reason="worker_not_active"))
                 continue
             for day in dates:
                 start, end = planned_window(template, day)
@@ -247,9 +266,7 @@ def bulk_schedule_team(
                     .exists()
                 )
                 if exists:
-                    skipped.append(
-                        {"worker": str(worker.pk), "date": day.isoformat(), "reason": "busy"}
-                    )
+                    skipped.append(_skipped_row(worker, reason="busy", day=day))
                     continue
                 shift = WorkShift.objects.create(
                     company=company,

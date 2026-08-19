@@ -188,6 +188,7 @@ export function makeTeamAssignment(overrides: Partial<TeamAssignment> = {}): Tea
     team_code: "BRG-01",
     team_name: "Бригадаи бетонӣ",
     project: "prj-1",
+    project_name: "Бинои Сомониён",
     building: null,
     wbs_node: null,
     task: null,
@@ -221,7 +222,11 @@ export function makeShift(overrides: Partial<WorkShift> = {}): WorkShift {
     id: "shift-1",
     worker: "wrk-1",
     worker_number: "WRK-000001",
+    worker_display: "Далер Раҳимов",
     team: null,
+    // XOR-и worker/team: басти инфиродӣ даста надорад (ниг. `WorkShift`).
+    team_code: null,
+    team_name: null,
     project: "prj-1",
     template: "tpl-1",
     template_name: "Рӯзона",
@@ -271,7 +276,15 @@ export function makeBulkResult(
 ): ShiftBulkScheduleResult {
   return {
     created: ["shift-1", "shift-2"],
-    skipped: [{ worker: "wrk-2", date: "2026-08-11", reason: "busy" }],
+    skipped: [
+      {
+        worker: "wrk-2",
+        worker_display: "Салим Раҳимов",
+        worker_number: "WRK-000002",
+        date: "2026-08-11",
+        reason: "busy",
+      },
+    ],
     ...overrides,
   };
 }
@@ -302,6 +315,7 @@ export function makeTimesheetEntry(overrides: Partial<TimesheetEntry> = {}): Tim
     timesheet: "ts-1",
     date: "2026-08-03",
     project: "prj-1",
+    project_name: "Бинои Сомониён",
     task: null,
     regular_minutes: 480,
     overtime_minutes: 0,

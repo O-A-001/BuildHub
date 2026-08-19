@@ -822,3 +822,45 @@ def test_assignment_project_name_has_no_n_plus_one(make_company, django_assert_n
     with django_assert_num_queries(1):
         rows = WorkerAssignmentSerializer(queryset, many=True).data
         assert len({row["project_name"] for row in rows}) == 5
+
+
+# =============================================================================
+# Майдонҳои НОМ дар реестри таъиноти даста (P1-1)
+# =============================================================================
+# Реестр аллакай `team_code`/`team_name` дорад, вале сутуни «лоиҳа» UUID-и
+# хом мемонд. 3 сатр лозим аст: бо 1 сатр N+1 пинҳон мемонад.
+def test_team_assignment_list_carries_project_name(make_company, auth_client):
+    company, owner, membership = make_company()
+    project = _project(company)
+    services_assignment.create_team_assignment(
+        company,
+        membership=membership,
+        team=_team(company),
+        project=project,
+        start_date=START_DATE,
+    )
+
+    row = auth_client(owner, company).get(TEAM_ASSIGNMENTS_URL).json()["results"][0]
+
+    assert row["project_name"] == project.name
+
+
+def test_team_assignment_project_name_does_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_assignment import TeamAssignmentSerializer
+    from apps.workforce.views_assignment import TeamAssignmentViewSet
+
+    company, _owner, membership = make_company()
+    for _index in range(3):
+        services_assignment.create_team_assignment(
+            company,
+            membership=membership,
+            team=_team(company),
+            project=_project(company),
+            start_date=START_DATE,
+        )
+
+    queryset = TeamAssignmentViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = TeamAssignmentSerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["project_name"] for row in rows)

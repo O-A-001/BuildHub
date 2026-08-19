@@ -149,7 +149,9 @@ export function WorkforceStatusBadge({
           }}
         />
       ) : null}
-      <span>{text}</span>
+      {/* Матн бо эллипсис бурида мешавад — `title` матни пурраро нигоҳ
+          медорад, бинобар ин ҳеҷ маълумот гум намешавад (ниг. `badgeStyle`). */}
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{text}</span>
       {suffix}
     </span>
   );
