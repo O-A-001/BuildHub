@@ -31,6 +31,13 @@ class PresignUploadSerializer(serializers.Serializer):
     # аллакай ``min_value=1`` доранд — ин ягона истиснои боқимонда буд.
     size = serializers.IntegerField(min_value=1)
     category = serializers.CharField(max_length=50, required=False, default="general")
+    # ⚠️ ПЕШНИҲОД, на қарор. Махфияти ВОҚЕИ дар
+    # ``apps.files.views.resolve_is_private`` аз рӯи КАТЕГОРИЯ ҳисоб мешавад:
+    # ``False`` танҳо дар категорияи ошкоро оммавӣ эҳтиром мегардад, вагарна
+    # файл ХУСУСӢ мемонад (fail-closed). ``True`` ҳамеша эҳтиром мешавад —
+    # мизоҷ ҳамеша метавонад тангтар кунад. Ҷавоби ``FileObjectSerializer``
+    # қимати ҲАҚИҚИро бармегардонад, бинобар ин мизоҷ ҳеҷ гоҳ дар бораи
+    # махфияти файл гумроҳ намемонад.
     is_private = serializers.BooleanField(required=False, default=True)
 
 

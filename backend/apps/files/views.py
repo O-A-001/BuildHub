@@ -94,6 +94,80 @@ DOMAIN_OWNED_CATEGORY_PREFIXES: tuple[str, ...] = (
 _OBJECT_ACCESS_ACTIONS = frozenset({"list", "retrieve", "download_url", "destroy"})
 
 
+# =============================================================================
+# Сиёсати МАХФИЯТ аз рӯи категория (сервер қарор мекунад, на мизоҷ)
+# =============================================================================
+#
+# *** МАСЪАЛА ***
+#
+# `PresignUploadSerializer.is_private` майдони МИЗОҶ буд ва ҳеҷ сиёсати
+# серверӣ аз рӯи категория вуҷуд надошт. Як байрақи ғалат файлро ба ТАМОМИ
+# ширкат мекушод: `get_queryset` `Q(is_private=False) | Q(uploaded_by=user)`
+# мекунад, яъне `is_private=False` файлро барои ҳар дорандаи `file.view`
+# (18 шаблони нақш аз 19 — аз ҷумла `employee` ва `contractor`) хондашаванда
+# мекард. Хатои як сатри JavaScript дар саҳифаи боркунӣ (ё дархости дастӣ бо
+# `curl`) кофӣ буд, то шартнома ё паспорти скан кардашуда «оммавӣ» шавад.
+#
+# *** ЧАРО РӮЙХАТИ САФЕД, НА РӮЙХАТИ СИЁҲ ***
+#
+# Пешфарзи БЕХАТАР танҳо дар сурати рӯйхати САФЕД кор мекунад: категорияи НАВ,
+# ки касе фардо илова мекунад, ХУДБАХУД хусусӣ мемонад. Бо рӯйхати сиёҳ ҳамон
+# категорияи нав худбахуд «оммавӣ-дастрас» мешуд ва ҳеҷ кас инро намедид — маҳз
+# ҳамин ҳолат бо `DOMAIN_OWNED_CATEGORY_PREFIXES` рух дод, ки ҳафт категорияи
+# `public-*`-и воқеан оммавиро надошт.
+#
+# *** ЧАРО МУҚОИСАИ ДАҚИҚ, НА ПЕШВАНД ***
+#
+# Пешванди `"public-"` дари ҳамон нуқсонро боз мекард: ҳар категорияи нави
+# `public-<чизе>` бе ягон баррасӣ оммавӣ мешуд. Ҳар қимат ин ҷо ба ЯК ҷои
+# истеъмоли МАЪЛУМ мувофиқ аст — ҳамон намунаи `PORTAL_UPLOAD_CATEGORIES`-и
+# `apps/portal/services_upload.py`, ки аллакай маҳз ҳамин тарзро дорад.
+#
+# *** ЧАРО ПАСТ КАРДАН, НА РАД (400) ***
+#
+# Мизоҷи ғалат набояд ҷараёни кории корбарро вайрон кунад: боркунӣ бомуваффақ
+# мемонад, вале файл ХУСУСӢ мешавад ва ҷавоб `is_private: true`-и ВОҚЕИро
+# бармегардонад — яъне мизоҷ ҳақиқатро мебинад. Рад кардан ба ҷои ин ҳар
+# роҳи номаълуми боркуниро дар лаҳзаи deploy мешикаст, бе он ки ягон файли
+# ҳассосро беҳтар ҳимоя кунад.
+PUBLIC_UPLOAD_CATEGORIES: frozenset[str] = frozenset(
+    {
+        # --- Профилҳои оммавии домен (dashboard: `features/*-public/*`) ------
+        "public-site",  # `WebsiteSettingsPage`, `HomepageCmsPage`
+        "public-projects",  # `ProjectPublicEditor` — муқова, hero, og
+        "public-project-documents",
+        "public-buildings",  # `BuildingPublicEditor`
+        "public-building-documents",
+        "public-floor-plans",
+        "public-units",  # `UnitPublicEditor`
+        "public-apartments",  # каталоги оммавии объектҳо (`e2e/support/apartments.ts`)
+        # --- Брендинг: логотип рӯи ҳамон вебсайти оммавӣ намоён аст ---------
+        "branding",
+        # --- Аксии пешрафт барои муштарӣ ------------------------------------
+        # `portal/services_progress.add_media` файли ХУСУСИРО ошкоро рад
+        # мекунад (`PROGRESS_MEDIA_NOT_PUBLIC`) ва «кушодани» файли аллакай
+        # хусусӣ мамнӯъ аст — яъне ин категория бояд аз ҳамон оғоз оммавӣ
+        # бор шавад, вагарна нашри пешрафт умуман имконнопазир мешавад.
+        "progress_media",
+    }
+)
+
+
+def resolve_is_private(category: str, requested: bool) -> bool:
+    """Махфияти ВОҚЕИИ файлро муайян мекунад. Мизоҷ танҳо пешниҳод карда метавонад.
+
+    Ду қоида:
+
+    1. мизоҷ ҳамеша метавонад файлро ТАНГТАР кунад (`requested=True` ҳамеша
+       эҳтиром мешавад — ҳатто дар категорияи оммавӣ);
+    2. ФАРОХТАР кардан танҳо дар категорияи ошкоро эълоншуда мумкин аст;
+       категорияи номаълум ҳамеша ХУСУСӢ мешавад (fail-closed).
+    """
+    if requested:
+        return True
+    return category not in PUBLIC_UPLOAD_CATEGORIES
+
+
 class FileViewSet(
     TenantScopedViewSetMixin,
     mixins.RetrieveModelMixin,
@@ -167,14 +241,19 @@ class FileViewSet(
     def presign_upload(self, request):
         data = PresignUploadSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        category = data.validated_data["category"]
         file_object, presign = services.initiate_upload(
             company=request.company,
             uploaded_by=request.user,
             filename=data.validated_data["filename"],
             content_type=data.validated_data["content_type"],
             size=data.validated_data["size"],
-            category=data.validated_data["category"],
-            is_private=data.validated_data["is_private"],
+            category=category,
+            # Сарҳади ЯГОНАе, ки `is_private`-ро аз мизоҷ мегирад. Қарор ин ҷо
+            # аз нав гирифта мешавад, на дар serializer: serializer шакли
+            # дархостро тасдиқ мекунад, сиёсати дастрасӣ бошад ба view тааллуқ
+            # дорад — ҳамон ҷое, ки `DOMAIN_OWNED_CATEGORY_PREFIXES` ҳаст.
+            is_private=resolve_is_private(category, data.validated_data["is_private"]),
             request=request,
         )
         return Response(

@@ -15,6 +15,58 @@ from .models import FileObject
 from .storage import build_object_key, get_storage
 
 
+def write_bytes(key: str, content: bytes, content_type: str) -> None:
+    """Байтҳоро аз ХУДИ сервер ба анбор менависад (боркунии сервер-тараф).
+
+    *** ЧАРО ИН ФУНКСИЯ ДАР ``FileStorage`` НЕСТ ***
+
+    ``FileStorage`` қарордоди боркунии МИЗОҶ аст: он presign медиҳад ва байтро
+    браузер рост ба анбор мефиристад. Ду ҷараёни ҳақиқӣ бошад ҳеҷ мизоҷ
+    надоранд — файл дар ХУДИ сервер тавлид мешавад (содироти CSV/XLSX, архиви
+    compliance, маълумоти намоишии seed). Барои онҳо ``presign_upload`` бе
+    маъност: URL-и имзошуда сохта мешавад ва ҳеҷ кас ба он ҷо PUT намекунад.
+
+    *** ЧАРО МАҲЗ ИН ҶО, НА ДАР ҲАР APP ***
+
+    То ҳол ду нусхаи айнан якхела вуҷуд дошт: ``crm/services_exports._write_bytes``
+    ва ``compliance/services_export._write_bytes`` — ва дуюмаш дар шарҳи худ
+    ошкоро мегуфт, ки ҷои дурусташ маҳз ``apps/files`` аст. Нусхаи сеюм
+    (``seed_portal``) умуман навишта нашуд ва маҳз ҳамин камбудӣ дар муҳити
+    ВОҚЕИИ S3 тамоми seed-ро мешикаст: ``complete_upload`` акнун бо
+    ``head_object`` мавҷудияти объектро месанҷад ва барои файли ҳеҷ гоҳ
+    нанавишташуда ``file_object_missing`` (409) мебарорад. Дар CI ин пинҳон
+    буд, зеро ``config/settings/test.py`` ``FILE_STORAGE_BACKEND="local"``
+    мекунад ва ``LocalFileStorage.verifies_uploads=False`` аст.
+
+    Ҳамон қоидаи ``get_storage()`` риоя мешавад: ``s3`` → ``put_object`` бо
+    endpoint-и ДОХИЛӢ (имзои presigned ин ҷо лозим нест — мо худамон дар
+    дохили шабакаем), ҳар чизи дигар → ``MEDIA_ROOT``.
+    """
+    if getattr(settings, "FILE_STORAGE_BACKEND", "local") == "s3":
+        import boto3
+
+        client = boto3.client(
+            "s3",
+            endpoint_url=settings.AWS_S3_ENDPOINT_URL,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_S3_REGION_NAME,
+            use_ssl=settings.AWS_S3_USE_SSL,
+        )
+        client.put_object(
+            Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+            Key=key,
+            Body=content,
+            ContentType=content_type,
+        )
+        return
+    from pathlib import Path
+
+    path = Path(settings.MEDIA_ROOT) / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+
+
 def initiate_upload(
     *,
     company,
