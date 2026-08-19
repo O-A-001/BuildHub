@@ -176,60 +176,62 @@ export default function ProjectDetailPage() {
       </div>
 
       <h2 style={{ margin: 0, fontSize: 16 }}>{t("common.details")}</h2>
-      <table>
-        <tbody>
-          <DetailRow label={t("field.type")} value={t(`projectType.${project.project_type}`)} />
-          <DetailRow label={t("field.currency")} value={currency} />
-          <DetailRow label={t("field.country")} value={project.country ?? ""} />
-          <DetailRow label={t("field.region")} value={project.region ?? ""} />
-          <DetailRow label={t("field.city")} value={project.city} />
-          <DetailRow label={t("field.district")} value={project.district ?? ""} />
-          <DetailRow label={t("field.address")} value={project.address ?? ""} />
-          <DetailRow
-            label={t("field.latitude")}
-            value={formatDecimal(locale, project.latitude, 6)}
-          />
-          <DetailRow
-            label={t("field.longitude")}
-            value={formatDecimal(locale, project.longitude, 6)}
-          />
-          <DetailRow
-            label={t("field.plannedStartDate")}
-            value={formatDate(locale, project.planned_start_date)}
-          />
-          <DetailRow
-            label={t("field.actualStartDate")}
-            value={formatDate(locale, project.actual_start_date)}
-          />
-          <DetailRow
-            label={t("field.plannedCompletionDate")}
-            value={formatDate(locale, project.planned_completion_date)}
-          />
-          <DetailRow
-            label={t("field.actualCompletionDate")}
-            value={formatDate(locale, project.actual_completion_date)}
-          />
-          <DetailRow
-            label={t("field.landArea")}
-            value={formatDecimal(locale, project.total_land_area, 2)}
-          />
-          <DetailRow
-            label={t("field.totalBuildingArea")}
-            value={formatDecimal(locale, project.total_building_area, 2)}
-          />
-          <DetailRow
-            label={t("field.pricePerM2")}
-            value={formatMoney(locale, project.default_price_per_m2, currency)}
-          />
-          <DetailRow label={t("field.description")} value={project.description ?? ""} />
-          <DetailRow label={t("field.createdAt")} value={formatDate(locale, project.created_at)} />
-          <DetailRow label={t("field.updatedAt")} value={formatDate(locale, project.updated_at)} />
-          <DetailRow
-            label={t("field.archivedAt")}
-            value={formatDate(locale, project.archived_at)}
-          />
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table>
+          <tbody>
+            <DetailRow label={t("field.type")} value={t(`projectType.${project.project_type}`)} />
+            <DetailRow label={t("field.currency")} value={currency} />
+            <DetailRow label={t("field.country")} value={project.country ?? ""} />
+            <DetailRow label={t("field.region")} value={project.region ?? ""} />
+            <DetailRow label={t("field.city")} value={project.city} />
+            <DetailRow label={t("field.district")} value={project.district ?? ""} />
+            <DetailRow label={t("field.address")} value={project.address ?? ""} />
+            <DetailRow
+              label={t("field.latitude")}
+              value={formatDecimal(locale, project.latitude, 6)}
+            />
+            <DetailRow
+              label={t("field.longitude")}
+              value={formatDecimal(locale, project.longitude, 6)}
+            />
+            <DetailRow
+              label={t("field.plannedStartDate")}
+              value={formatDate(locale, project.planned_start_date)}
+            />
+            <DetailRow
+              label={t("field.actualStartDate")}
+              value={formatDate(locale, project.actual_start_date)}
+            />
+            <DetailRow
+              label={t("field.plannedCompletionDate")}
+              value={formatDate(locale, project.planned_completion_date)}
+            />
+            <DetailRow
+              label={t("field.actualCompletionDate")}
+              value={formatDate(locale, project.actual_completion_date)}
+            />
+            <DetailRow
+              label={t("field.landArea")}
+              value={formatDecimal(locale, project.total_land_area, 2)}
+            />
+            <DetailRow
+              label={t("field.totalBuildingArea")}
+              value={formatDecimal(locale, project.total_building_area, 2)}
+            />
+            <DetailRow
+              label={t("field.pricePerM2")}
+              value={formatMoney(locale, project.default_price_per_m2, currency)}
+            />
+            <DetailRow label={t("field.description")} value={project.description ?? ""} />
+            <DetailRow label={t("field.createdAt")} value={formatDate(locale, project.created_at)} />
+            <DetailRow label={t("field.updatedAt")} value={formatDate(locale, project.updated_at)} />
+            <DetailRow
+              label={t("field.archivedAt")}
+              value={formatDate(locale, project.archived_at)}
+            />
+          </tbody>
+        </table>
+      </div>
 
       {canViewBuildings && (
         <>
@@ -239,33 +241,35 @@ export default function ProjectDetailPage() {
               {t("common.total")}: {formatDecimal(locale, String(buildingsTotal), 0)}
             </Link>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th>{t("field.name")}</th>
-                <th>{t("field.code")}</th>
-                <th>{t("field.buildingNumber")}</th>
-                <th>{t("field.floorsAboveGround")}</th>
-                <th>{t("field.status")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {buildings.map((building) => (
-                <tr key={building.id}>
-                  <td>
-                    <Link href={`/buildings/${building.id}`}>{building.name}</Link>
-                  </td>
-                  <td>{building.code}</td>
-                  <td>{building.building_number || "—"}</td>
-                  <td>{formatDecimal(locale, String(building.floors_above_ground), 0)}</td>
-                  <td>
-                    <StatusBadge kind="building" status={building.status} />
-                  </td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t("field.name")}</th>
+                  <th>{t("field.code")}</th>
+                  <th>{t("field.buildingNumber")}</th>
+                  <th>{t("field.floorsAboveGround")}</th>
+                  <th>{t("field.status")}</th>
                 </tr>
-              ))}
-              {buildings.length === 0 && <TableEmpty colSpan={5} />}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {buildings.map((building) => (
+                  <tr key={building.id}>
+                    <td>
+                      <Link href={`/buildings/${building.id}`}>{building.name}</Link>
+                    </td>
+                    <td>{building.code}</td>
+                    <td>{building.building_number || "—"}</td>
+                    <td>{formatDecimal(locale, String(building.floors_above_ground), 0)}</td>
+                    <td>
+                      <StatusBadge kind="building" status={building.status} />
+                    </td>
+                  </tr>
+                ))}
+                {buildings.length === 0 && <TableEmpty colSpan={5} />}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </div>

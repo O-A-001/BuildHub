@@ -727,108 +727,110 @@ function UnitsInner() {
       {loading ? (
         <div>{t("common.loading")}</div>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th style={{ width: 32 }}>
-                <input
-                  type="checkbox"
-                  aria-label={t("units.list.selectAll")}
-                  checked={allChecked}
-                  onChange={toggleAll}
-                  style={{ width: 16 }}
-                />
-              </th>
-              <SortHeader
-                field="number"
-                label={t("field.number")}
-                ordering={query.ordering}
-                onSort={sort}
-              />
-              <th>{t("field.internalCode")}</th>
-              <th>{t("units.list.location")}</th>
-              <SortHeader
-                field="floor_number"
-                label={t("field.floorNumber")}
-                ordering={query.ordering}
-                onSort={sort}
-              />
-              <th>{t("field.rooms")}</th>
-              <SortHeader
-                field="total_area"
-                label={t("field.totalArea")}
-                ordering={query.ordering}
-                onSort={sort}
-              />
-              <th>{t("field.finishingType")}</th>
-              <SortHeader
-                field="final_price"
-                label={t("field.finalPrice")}
-                ordering={query.ordering}
-                onSort={sort}
-              />
-              <th>{t("field.status")}</th>
-              <th>{t("units.list.flags")}</th>
-              <th>{t("field.reservationExpiresAt")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => (
-              <tr key={row.id}>
-                <td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 32 }}>
                   <input
                     type="checkbox"
-                    aria-label={row.number}
-                    checked={selected.includes(row.id)}
-                    onChange={() => toggle(row.id)}
+                    aria-label={t("units.list.selectAll")}
+                    checked={allChecked}
+                    onChange={toggleAll}
                     style={{ width: 16 }}
                   />
-                </td>
-                <td>
-                  <Link href={`/units/${row.id}`}>{row.number}</Link>
-                </td>
-                <td>{row.internal_code || dash}</td>
-                <td>
-                  {projectNames.get(row.project) ?? dash}
-                  {" / "}
-                  {buildingNames.get(row.building) ?? dash}
-                </td>
-                <td>{row.floor_number ?? dash}</td>
-                <td>{row.rooms}</td>
-                <td>{row.total_area ? formatDecimal(locale, row.total_area, 2) : dash}</td>
-                <td>{row.finishing_type ? t(`finishing.${row.finishing_type}`) : dash}</td>
-                <td>{row.final_price ? formatMoney(locale, row.final_price, row.currency) : dash}</td>
-                <td>
-                  <StatusBadge status={row.status} />
-                </td>
-                <td>
-                  {row.is_featured ? t("units.flag.featured") : ""}
-                  {row.is_featured && row.is_public ? " · " : ""}
-                  {row.is_public ? t("units.flag.public") : ""}
-                  {!row.is_featured && !row.is_public ? dash : ""}
-                </td>
-                <td className={expired(row.reservation_expires_at) ? "error" : undefined}>
-                  {row.reservation_expires_at
-                    ? formatDateTime(locale, row.reservation_expires_at)
-                    : row.availability_date
-                      ? formatDate(locale, row.availability_date)
-                      : dash}
-                </td>
-                <td>
-                  <Link href={`/units/${row.id}`}>{t("common.view")}</Link>
-                </td>
+                </th>
+                <SortHeader
+                  field="number"
+                  label={t("field.number")}
+                  ordering={query.ordering}
+                  onSort={sort}
+                />
+                <th>{t("field.internalCode")}</th>
+                <th>{t("units.list.location")}</th>
+                <SortHeader
+                  field="floor_number"
+                  label={t("field.floorNumber")}
+                  ordering={query.ordering}
+                  onSort={sort}
+                />
+                <th>{t("field.rooms")}</th>
+                <SortHeader
+                  field="total_area"
+                  label={t("field.totalArea")}
+                  ordering={query.ordering}
+                  onSort={sort}
+                />
+                <th>{t("field.finishingType")}</th>
+                <SortHeader
+                  field="final_price"
+                  label={t("field.finalPrice")}
+                  ordering={query.ordering}
+                  onSort={sort}
+                />
+                <th>{t("field.status")}</th>
+                <th>{t("units.list.flags")}</th>
+                <th>{t("field.reservationExpiresAt")}</th>
+                <th />
               </tr>
-            ))}
-            {visible.length === 0 && (
-              <tr>
-                <td colSpan={13} className="muted">
-                  {t("common.noResults")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={row.number}
+                      checked={selected.includes(row.id)}
+                      onChange={() => toggle(row.id)}
+                      style={{ width: 16 }}
+                    />
+                  </td>
+                  <td>
+                    <Link href={`/units/${row.id}`}>{row.number}</Link>
+                  </td>
+                  <td>{row.internal_code || dash}</td>
+                  <td>
+                    {projectNames.get(row.project) ?? dash}
+                    {" / "}
+                    {buildingNames.get(row.building) ?? dash}
+                  </td>
+                  <td>{row.floor_number ?? dash}</td>
+                  <td>{row.rooms}</td>
+                  <td>{row.total_area ? formatDecimal(locale, row.total_area, 2) : dash}</td>
+                  <td>{row.finishing_type ? t(`finishing.${row.finishing_type}`) : dash}</td>
+                  <td>{row.final_price ? formatMoney(locale, row.final_price, row.currency) : dash}</td>
+                  <td>
+                    <StatusBadge status={row.status} />
+                  </td>
+                  <td>
+                    {row.is_featured ? t("units.flag.featured") : ""}
+                    {row.is_featured && row.is_public ? " · " : ""}
+                    {row.is_public ? t("units.flag.public") : ""}
+                    {!row.is_featured && !row.is_public ? dash : ""}
+                  </td>
+                  <td className={expired(row.reservation_expires_at) ? "error" : undefined}>
+                    {row.reservation_expires_at
+                      ? formatDateTime(locale, row.reservation_expires_at)
+                      : row.availability_date
+                        ? formatDate(locale, row.availability_date)
+                        : dash}
+                  </td>
+                  <td>
+                    <Link href={`/units/${row.id}`}>{t("common.view")}</Link>
+                  </td>
+                </tr>
+              ))}
+              {visible.length === 0 && (
+                <tr>
+                  <td colSpan={13} className="muted">
+                    {t("common.noResults")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Pagination

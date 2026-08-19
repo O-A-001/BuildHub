@@ -200,39 +200,41 @@ function ProjectBuildingsList() {
       {loading ? (
         <Loading />
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.name")}</th>
-              <th>{t("field.code")}</th>
-              <th>{t("field.buildingNumber")}</th>
-              <th>{t("field.constructionType")}</th>
-              <th>{t("field.floorsAboveGround")}</th>
-              <th>{t("field.status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((building) => (
-              <tr key={building.id}>
-                <td>
-                  <Link href={`/buildings/${building.id}`}>{building.name}</Link>
-                </td>
-                <td>{building.code}</td>
-                <td>{building.building_number || "—"}</td>
-                <td>
-                  {building.construction_type
-                    ? t(`constructionType.${building.construction_type}`)
-                    : "—"}
-                </td>
-                <td>{formatDecimal(locale, String(building.floors_above_ground), 0)}</td>
-                <td>
-                  <StatusBadge kind="building" status={building.status} />
-                </td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("field.name")}</th>
+                <th>{t("field.code")}</th>
+                <th>{t("field.buildingNumber")}</th>
+                <th>{t("field.constructionType")}</th>
+                <th>{t("field.floorsAboveGround")}</th>
+                <th>{t("field.status")}</th>
               </tr>
-            ))}
-            {rows.length === 0 && <TableEmpty colSpan={6} />}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((building) => (
+                <tr key={building.id}>
+                  <td>
+                    <Link href={`/buildings/${building.id}`}>{building.name}</Link>
+                  </td>
+                  <td>{building.code}</td>
+                  <td>{building.building_number || "—"}</td>
+                  <td>
+                    {building.construction_type
+                      ? t(`constructionType.${building.construction_type}`)
+                      : "—"}
+                  </td>
+                  <td>{formatDecimal(locale, String(building.floors_above_ground), 0)}</td>
+                  <td>
+                    <StatusBadge kind="building" status={building.status} />
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && <TableEmpty colSpan={6} />}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Pagination

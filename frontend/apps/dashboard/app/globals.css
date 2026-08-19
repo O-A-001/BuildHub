@@ -27,6 +27,34 @@ th { color: var(--muted); font-weight: 600; }
 .center { min-height: 100vh; display: grid; place-items: center; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .stack { display: grid; gap: 16px; }
+/*
+ * Обёрткаи ҷадвал — ягона роҳи дурусти пешгирии overflow-и УФУҚИИ САҲИФА.
+ *
+ * ЧАРО лозим аст: `table` дар globals `width: 100%` дорад, вале ин ҳадди
+ * БОЛОӢ нест — қуттии ҷадвал ҳеҷ гоҳ аз паҳнои `min-content`-и худ танг
+ * намешавад. Дар `/units` он 954px аст, дар ҳоле ки viewport 390px.
+ * Илова бар ин, ҷадвал ҳамчун фарзанди `.stack` (яъне grid-item) бо
+ * `min-width: auto` пешфарз роҳчаи grid-ро ҳам то ҳамон `min-content`
+ * ВАСЕЪ мекунад — маҳз аз ҳамин сабаб дар `/audit` ҳатто `<h1>` то 543px
+ * кашида шуда буд, гарчанде матни он кӯтоҳ аст.
+ *
+ * `overflow-x: auto` ҳарду мушкилро якбора мебандад:
+ *   1. барои grid/flex-item қимати `min-width: auto` ба `0` мубаддал мешавад
+ *      — роҳча дигар васеъ намешавад;
+ *   2. худи ҷадвал дар дохили обёртка ҳаракат мекунад — контент БУРИДА
+ *      намешавад, балки бо scroll-и маҳаллӣ дастрас мемонад.
+ *
+ * ЧАРО на `min-width: 0` барои фарзандони `.stack`: он танҳо роҳчаро танг
+ * мекунад, вале қуттии `table`-ро не — бо ченкунии зинда тасдиқ шуд, ки
+ * `document.scrollWidth` дар ҳар чор саҳифа БЕТАҒЙИР мемонад (966/490/555/425).
+ *
+ * ЧАРО на `overflow: hidden` дар сатҳи саҳифа: он сутунҳои ростро БУРИДА,
+ * маълумотро дастнорас мекунад — мушкилро пинҳон мекунад, ҳал намекунад.
+ *
+ * Ҳамин намуна дар модули workforce аллакай кор мекунад
+ * (`features/workforce/shared/styles.ts` — `.bhw-table-wrap`).
+ */
+.table-wrap { overflow-x: auto; }
 .error { color: #b91c1c; font-size: 13px; }
 .nav { display: flex; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #fff; flex-wrap: wrap; }
 .muted { color: var(--muted); }
