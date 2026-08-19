@@ -1,7 +1,9 @@
 # BuildHub — рушди маҳаллӣ
 
-Ин лоиҳа **local-first** аст: Git, GitHub Actions ва CI-и дурдаст истифода
-намешаванд. Ҳама чиз дар ҳамин компютер бо Docker кор мекунад.
+Ин лоиҳа **local-first** аст: **CI-и дурдаст вуҷуд надорад** — ҳеҷ
+`.github/workflows` ва ҳеҷ `.gitlab-ci.yml`; тамоми тест ва build дар ҳамин
+компютер бо Docker иҷро мешаванд. Вале Git ва GitHub **истифода мешаванд**:
+remote-и `origin` → `https://github.com/O-A-001/BuildHub.git`, таърих 323 commit.
 
 ## 1. Талабот
 

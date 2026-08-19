@@ -47,19 +47,23 @@ services_billing: BINV-2026-000001 → payment → amount_paid = Σ(succeeded)
 
 ## 2. Ҳаҷм
 
-| Ченак | Рақам |
-|---|---|
-| Моделҳо | **15** (`subscriptions` 11 · `platform_admin` 3 · `companies.CompanyOnboarding` 1) |
-| Мигратсияҳо | **5** (`subscriptions` 0001–0003, `platform_admin` 0001, `companies` 0004) |
-| Роҳҳои API | **49** (`subscriptions` 19 · `platform_admin` 23 · signup 3 · onboarding 4) |
-| Тестҳои backend | **299** дар **14** файл |
-| Имкониятҳо (features) | **14** |
-| Ҳудудҳо (limits) | **6** |
-| Иҷозатҳои tenant | **6** |
-| Иҷозатҳои платформа | **10** дар **3** нақш |
-| Задачаҳои Celery | **7** (ҳамаашон дар beat) |
-| Кодҳои хато | **37** (25 SaaS + 12 платформа) |
-| Саҳифаҳои UI | **14** (signup 1 · onboarding 1 · settings 4 · super-admin 8) |
+> **Сутуни «Имрӯз» 19 августи 2026 ченкарда шуд.** Сутуни «Ҳангоми Phase 11»
+> сабти таърихист ва тағйир дода намешавад; фарқ натиҷаи фазаҳои 12–18 аст,
+> ки ҳамон домени SaaS-ро васеъ карданд.
+
+| Ченак | Ҳангоми Phase 11 | Имрӯз (19.08.2026) |
+|---|---|---|
+| Моделҳо | **15** (`subscriptions` 11 · `platform_admin` 3 · `companies.CompanyOnboarding` 1) | **16** (`platform_admin` акнун 4 — `TaskFailure`-и Phase 17) |
+| Мигратсияҳо | **5** (`subscriptions` 0001–0003, `platform_admin` 0001, `companies` 0004) | **10** дар ҳамон се апп (`subscriptions` 4 · `platform_admin` 2 · `companies` 4) |
+| Роҳҳои API | **49** (`subscriptions` 19 · `platform_admin` 23 · signup 3 · onboarding 4) | **63** (`subscriptions` 21 · `platform_admin` 35 · signup 3 · onboarding 4) |
+| Тестҳои backend | **299** дар **14** файл | **456** дар **20** файл (`tests/test_saas_*`, `tests/test_platform_*`) |
+| Имкониятҳо (features) | **14** | **14** — бетағйир |
+| Ҳудудҳо (limits) | **6** | **6** — бетағйир (`apps/subscriptions/limit_registry.py:62`) |
+| Иҷозатҳои tenant | **6** | **6** — бетағйир |
+| Иҷозатҳои платформа | **10** дар **3** нақш | **11** — `platform.operations_view`-и Phase 17 илова шуд (`apps/platform_admin/constants.py:67-79`) |
+| Задачаҳои Celery | **7** (ҳамаашон дар beat) | **8** (ҳамаашон дар beat, `apps/subscriptions/tasks_billing.py`) |
+| Кодҳои хато | **37** (25 SaaS + 12 платформа) | **41** дар блокҳои `# --- Phase 11* ---`-и `apps/common/api/errors.py`; бо иловаҳои баъдии ҳамон домен (Phase 17 provider, W2-C/W2-D) — **48** |
+| Саҳифаҳои UI | **14** (signup 1 · onboarding 1 · settings 4 · super-admin 8) | **23** (signup 1 · onboarding 1 · settings 4 · super-admin **17**) |
 
 ## 3. Меъмории «REUSE, на дубликат»
 
@@ -440,29 +444,55 @@ billing@demo.buildhub.local    (billing)      /
 
 ## 14. Маҳдудиятҳои маълум
 
+> **САБТИ ТАЪРИХӢ (ҳолати рӯзи Phase 11).** Он бандҳое, ки баъдтар баста
+> шуданд, бо `→ **ПӮШИДА ШУД**` ва далели `файл:сатр` қайд шудаанд
+> (санҷиши 19 августи 2026). Матни аслӣ хат зада шуд, вале нест нашуд.
+
 1. **PDF нест.** Ҳисобнома HTML-и барои чоп аст (`@media print`); браузер
    онро ба PDF табдил медиҳад. Генератори сервер вобастагии сангин ва
    шрифтҳои кириллиро меовард.
-2. **Provider-и воқеии пардохт нест.** Ягона татбиқ `ManualProvider` бо
+2. ~~**Provider-и воқеии пардохт нест.** Ягона татбиқ `ManualProvider` бо
    `is_demo = True` мебошад ва он дар ҷавоби API низ намоён аст;
    `create_checkout` ҳеҷ `checkout_url` намедиҳад, балки дастури боҷи бонкӣ
-   бармегардонад. `cancel_subscription`/`change_plan` `no-op`-анд.
+   бармегардонад. `cancel_subscription`/`change_plan` `no-op`-анд.~~
+   → **ПӮШИДА ШУД дар Phase 17:**
+   `backend/apps/subscriptions/billing_stripe.py:95` `class StripeProvider`,
+   `is_demo = False` (сатри 105) — Stripe Checkout-и мизбонӣ бо санҷиши
+   имзои webhook ва роҳи баргардонидани пул. Провайдер танҳо бо калиди
+   танзимшуда дар реестр пайдо мешавад; `ManualProvider` захиравӣ мемонад.
 3. **CSP-и nginx шлюзи берунаро МЕБАНДАД.** `infrastructure/nginx/nginx.conf`
    `connect-src 'self'` ва `Permissions-Policy: … payment=()` мегузорад —
    барои Stripe/Paddle ҳарду бояд ошкоро тағйир ёбанд.
-4. **Калидҳои API сохта нашудаанд.** Ҳеҷ модели `ApiKey`, ҳеҷ роҳи
+4. ~~**Калидҳои API сохта нашудаанд.** Ҳеҷ модели `ApiKey`, ҳеҷ роҳи
    `/api-keys/` ва ҳеҷ аутентификатсияи бо калид вуҷуд надорад —
-   `services_api_access` танҳо ДАРВОЗАИ тайёр аст (§25).
-5. **`RequiresFeature` ба view-ҳои модулҳои мавҷуда ВАСЛ НАШУДААСТ.** Синф ва
+   `services_api_access` танҳо ДАРВОЗАИ тайёр аст (§25).~~
+   → **ПӮШИДА ШУД дар Phase 12:** `apps/integrations/models_api_key.py:57`
+   `class ApiKey`, роҳ `router.register("api-keys", ApiKeyViewSet, …)`
+   (`apps/integrations/urls.py:21`) ва аутентификатсияи `ApiKeyAuthentication`.
+   Ниг. [PHASE_12_INTEGRATIONS_TJ.md](./PHASE_12_INTEGRATIONS_TJ.md).
+5. ~~**`RequiresFeature` ба view-ҳои модулҳои мавҷуда ВАСЛ НАШУДААСТ.** Синф ва
    декоратор навишта ва тест шудаанд, вале гузоштани дарвоза дар ҳамон мавҷ
    API-и муштариёни мавҷударо мебаст. Ҳамин тавр `consume_slot`/
    `require_capacity` низ ҳанӯз дар роҳи сохтани лоиҳа/квартира даъват
-   намешаванд — дарвозаи ҳад ҳоло дар қабати сервис ҳаст, на дар view.
-6. **Саҳифаҳои платформа барои план, обуна ва ҳисобнома ҳанӯз нестанд.**
+   намешаванд — дарвозаи ҳад ҳоло дар қабати сервис ҳаст, на дар view.~~
+   → **ПӮШИДА ШУД.** `permission_classes = [HasPermission, RequiresFeature]`
+   дар **160** ҷои `backend/apps/**/views*.py`
+   (`construction/views_analytics.py:142,291` · `construction/views_daily.py:77` ·
+   `construction/views_defect.py:149` · `crm/views_analytics.py:53` ва ғ.).
+   `consume_slot` акнун маҳз дар роҳи НАВИШТАН аст:
+   `projects/views.py:101` · `properties/views.py:725` ·
+   `properties/bulk.py:107` · `properties/import_units.py:261` ·
+   `memberships/services.py:213`.
+6. ~~**Саҳифаҳои платформа барои план, обуна ва ҳисобнома ҳанӯз нестанд.**
    Endpoint-ҳо ҳастанд (`/platform/plans/**`, `/platform/subscriptions/`,
    `/platform/invoices/`, `/platform/payments/`, `/platform/billing/summary/`),
    вале дар `super-admin` танҳо 8 саҳифа сохта шудааст: dashboard,
-   companies, company detail, members, support-sessions, audit, login, root.
+   companies, company detail, members, support-sessions, audit, login, root.~~
+   → **ПӮШИДА ШУД.** `frontend/apps/super-admin/app/` акнун **17 саҳифа**
+   дорад; ба ҳашти аслӣ иловаҳои зерин омаданд: `(platform)/plans/page.tsx`,
+   `plans/new/page.tsx`, `plans/[planId]/page.tsx`, `subscriptions/page.tsx`,
+   `invoices/page.tsx`, `payments/page.tsx`, `usage/page.tsx`,
+   `analytics/page.tsx`, `operations/page.tsx`.
 7. **Пропоратсия (proration) нест.** Ивази план entitlement-ро фавран
    медиҳад, вале пул аз давраи ОЯНДА гирифта мешавад; credit note вуҷуд
    надорад. Ҷавоби preview инро ошкоро мегӯяд (`"proration": "none"`).
@@ -472,15 +502,28 @@ billing@demo.buildhub.local    (billing)      /
    нашудааст** (он файл соҳиби дигар дошт). Ҳимоя ҳоло аз қабати
    аутентификатсия меояд (`authn_hooks.verify_support_session`), синф қабати
    дуюми ошкор мемонад.
-10. **Scope-и throttle-и платформа дар `settings` нест.** Чор scope эълон
+10. ~~**Scope-и throttle-и платформа дар `settings` нест.** Чор scope эълон
     шудаанд (`platform_read`/`write`/`suspend`/`impersonate`), вале то
     илова шудани онҳо ба `DEFAULT_THROTTLE_RATES` rate-и эҳтиётии
-    fail-closed кор мекунад.
+    fail-closed кор мекунад.~~
+    → **ПӮШИДА ШУД.** Ҳар чор дар
+    `backend/config/settings/base.py:1257-1260`: `platform_read` 120/min,
+    `platform_write` 30/min, `platform_suspend` 10/min,
+    `platform_impersonate` 5/min (ҳама аз `env`, бо ҳамин пешфарзҳо).
+    Банди 9 (`BlocksImpersonatedWrites`) ҲАНӮЗ кушода аст.
 11. **Мактуб ва SMS-и воқеӣ нест** (console/Mailpit) — ҳамон маҳдудияти
     Phase 9.
 12. **Суратҳои истифода рӯзонаанд** ва resolver-ҳо таърихро намедонанд:
     сурати рӯзи гузашта ҳолати ЛАҲЗАИ гирифтани онро нигоҳ медорад, на
     таърихи барқароршударо. Дар сид ин маънои онро дорад, ки танҳо
     `api_requests_month` дар график воқеан меафзояд.
-13. **Ҳазфи ҳисоби ширкат (account deletion / GDPR export) нест.**
-    Боздоштан ҳаст, ҳазфи бебозгашт ва содироти маълумоти шахсӣ — не.
+13. ~~**Ҳазфи ҳисоби ширкат (account deletion / GDPR export) нест.**
+    Боздоштан ҳаст, ҳазфи бебозгашт ва содироти маълумоти шахсӣ — не.~~
+    → **ПӮШИДА ШУД дар Phase 17:** барномаи `backend/apps/compliance/` —
+    `services_export.py`, `services_deletion.py`, `registry_export.py`,
+    `registry_anonymize.py`, `tasks.py`; роҳҳо дар `apps/compliance/urls.py`
+    (васл: `apps/common/api/urls_v1.py:76`); иҷозатҳо
+    `compliance.export_company`/`export_user`/`request_deletion`
+    (`apps/permissions/constants.py:1207-1222`); ду вазифаи beat дар
+    `config/settings/base.py:779-793`.
+    Ниг. [PHASE_17_PLATFORM_OPERATIONS_TJ.md](./PHASE_17_PLATFORM_OPERATIONS_TJ.md).

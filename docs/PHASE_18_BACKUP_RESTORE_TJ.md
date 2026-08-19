@@ -330,6 +330,36 @@ Windows 11, PostgreSQL 16.14, MinIO RELEASE.2024-10-13) ПУРРА иҷро шу
 | **Нусхаи калон (даҳҳо ГБ)** | ⚠️ санҷида нашуд. Дар ин санҷиш база 11.5 MB буд. Барои базаи калон `--jobs`-и бештар ва диски тезтар лозим мешавад |
 | **Барқарорсозӣ ба версияи ДИГАРИ PostgreSQL** | ⚠️ санҷида нашуд (ҳарду тараф 16.x) |
 | **Санҷиши `--mirror-deletes`** | ⚠️ санҷида нашуд (режими нобаёнӣ санҷида шуд) |
+| **Аз нав сохтани индекси маркази ҳуҷҷат пас аз restore** | ❌ **дар скрипт НЕСТ.** Ниг. поён ↓ |
+
+### 🔴 Пас аз ҳар restore: `rebuild_document_index`
+
+`DocumentIndexEntry` ҷадвали **ҳосилавӣ** аст — он аз 27 модели воқеии ҳуҷҷат
+ҷамъ мешавад ва ҷустуҷӯи FTS-и маркази ҳуҷҷатро таъмин мекунад.
+
+**На `restore-postgres.sh` ва на `verify-restore.sh` онро иҷро намекунад ва
+на месанҷад** (`grep -rn "rebuild_document_index" infrastructure/ scripts/
+docs/ Makefile` → 0 натиҷа, санҷиши 19 августи 2026). Ин холигии ҳозира аст,
+на қарори тарҳ.
+
+Оқибат: пас аз барқарорсозӣ маркази ҳуҷҷат то вазифаи шабонаи beat
+(`documents-rebuild-index`, соати **04:15**, `config/settings/base.py:709-711`)
+хомӯшона нопурра кор мекунад — ҳуҷҷат вуҷуд дорад, вале дар ҷустуҷӯ
+намебарояд. Ҳеҷ хато ва ҳеҷ огоҳӣ.
+
+**Ҳамеша пас аз restore иҷро кунед:**
+
+```bash
+docker compose exec -T backend python manage.py rebuild_document_index
+```
+
+Фармон **идемпотент** аст ва такрор кардани он бехатар: `177 → run 1 → 177 →
+run 2 → 177`. Кафолат дар сатҳи БАЗА аст, на дар код —
+`UniqueConstraint(company, kind, object_id)`
+(`backend/apps/documents/models_index.py:126`) + `update_or_create`.
+
+Тафсилот ва ҷадвали шартҳо:
+[PHASE_18_OPERATIONS_RUNBOOK_TJ.md](./PHASE_18_OPERATIONS_RUNBOOK_TJ.md) §2.
 
 ---
 

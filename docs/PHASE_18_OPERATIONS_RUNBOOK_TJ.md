@@ -157,7 +157,56 @@ docker compose up -d
 
 # 5. Тасдиқ (банди 3)
 curl -fsS http://127.0.0.1:8081/api/v1/health/ready/
+
+# 6. Аз нав сохтани индекси маркази ҳуҷҷат — ШАРТӢ, ниг. поён ↓
+#    ТАНҲО агар: (а) `DOCUMENT_KINDS` тағйир ёфт (навъи нав, `model_path`-и
+#    иваз, `owner_id`/`title_field`-и дигар), Ё (б) базаи додаҳо аз нусха
+#    барқарор карда шуд. Дар деплойи оддӣ ин қадам ЛОЗИМ НЕСТ.
+docker compose exec -T backend python manage.py rebuild_document_index
 ```
+
+### 🔴 `rebuild_document_index` — қадами ДАСТӢ, ки ҳеҷ скрипт иҷро намекунад
+
+`DocumentIndexEntry` **100% маълумоти ҳосилавӣ** аст: он аз 27 модели воқеии
+ҳуҷҷат ҷамъ мешавад ва барои ҷустуҷӯи FTS-и маркази ҳуҷҷат хизмат мекунад.
+
+**Ҳолати имрӯза (санҷиши 19 августи 2026):** `grep -rn "rebuild_document_index"`
+дар `docs/`, `scripts/`, `infrastructure/` ва `Makefile` → **0 натиҷа**. Яъне:
+
+* `backend/docker-entrypoint.sh` онро **иҷро намекунад** (ҷадвали қадамҳои
+  поён ↓ пурра аст — ин фармон дар он НЕСТ);
+* `infrastructure/backup/restore-postgres.sh` онро **иҷро намекунад**;
+* `infrastructure/backup/verify-restore.sh` онро **намесанҷад**.
+
+Ин **холигии ҳозира** аст, на тавсифи як тарҳ. Дар ҳоле ки
+`backend/apps/documents/registry.py:393` рӯирост менависад, ки «пас аз деплой
+`manage.py rebuild_document_index` ҲАТМИСТ» — ҳеҷ автоматика инро иҷро
+намекунад.
+
+**Оқибати амалӣ.** Ягона механизми худкор вазифаи шабонаи beat аст:
+`documents-rebuild-index` → `apps.documents.tasks.rebuild_document_index`,
+`crontab(minute="15", hour="4")` (`backend/config/settings/base.py:709-711`).
+Пас аз барқарорсозии Postgres ё пас аз илова кардани навъи нав маркази ҳуҷҷат
+то **соати 04:15-и рӯзи дигар** хомӯшона нопурра кор мекунад: ҳуҷҷат вуҷуд
+дорад, вале дар ҷустуҷӯ намебарояд. Ҳеҷ хато, ҳеҷ огоҳӣ — танҳо натиҷаи холӣ.
+
+**Иҷро бехатар аст ва такрор кардан мумкин.** Далели идемпотентӣ (иҷрои
+зинда): `177 → run 1 → 177 → run 2 → 177`. Кафолат дар сатҳи БАЗА аст, на дар
+код: `UniqueConstraint(company, kind, object_id)`
+(`backend/apps/documents/models_index.py:126`) + `update_or_create`. Пас
+фармонро дар ҳолати шубҳа бе тарс иҷро кунед.
+
+**Шарти ошкори иҷро:**
+
+| Ҳолат | `rebuild_document_index` лозим аст? |
+|---|---|
+| Деплойи оддӣ (миграция, коди нав, бе тағйири реестр) | не |
+| **Ҳар тағйири `DOCUMENT_KINDS`** — навъи нав, `model_path`/`owner_id`/`title_field`-и иваз | **ҲА, фавран пас аз деплой** |
+| **Ҳар барқарорсозии Postgres** (`restore-postgres.sh`) | **ҲА, фавран пас аз restore** |
+| Шубҳа: ҳуҷҷат ҳаст, вале дар ҷустуҷӯ намебарояд | ҳа (бехатар аст) |
+
+Ниг. низ [PHASE_18_BACKUP_RESTORE_TJ.md](./PHASE_18_BACKUP_RESTORE_TJ.md) ва
+банди 8 «Он чи ВУҶУД НАДОРАД».
 
 ### ⚠️ ДИҚҚАТ: миграция ХУДКОР иҷро мешавад
 
@@ -1054,6 +1103,11 @@ GET /api/v1/platform/support-sessions/?live=true
 
 * Ҳеҷ анбори дурдаст, ҳеҷ рамзгузории нусха, ҳеҷ PITR/WAL, ҳеҷ огоҳӣ
   ҳангоми нокомии нусха, ҳеҷ cron-и воқеан насбшуда. Тафсилот дар банди 6.
+* **Ҳеҷ скрипт `rebuild_document_index`-ро иҷро намекунад.** На
+  `docker-entrypoint.sh`, на `restore-postgres.sh`, на `verify-restore.sh`
+  (`grep` дар `docs/ scripts/ infrastructure/ Makefile` → 0 натиҷа,
+  19 августи 2026). Пас аз restore индекси маркази ҳуҷҷат то соати 04:15
+  нопурра мемонад — қадами ДАСТӢ, ниг. банди 2.
 
 ### Шабака ва амният
 
@@ -1146,7 +1200,13 @@ docker run --rm --entrypoint "" buildhub-backend:local \
 ```
 ✅ ҳарду фармон санҷида шуданд.
 
-### Нуқси маълуми nginx (тасдиқшуда, ислоҳ нашуда)
+### Нуқси маълуми nginx (тасдиқшуда — ✅ **БАСТА ШУД**)
+
+> **БАСТА ШУД (санҷиши 19 августи 2026).** `absolute_redirect off;` акнун дар
+> **ҳар ду** блоки `server` ҳаст: `infrastructure/nginx/nginx.conf:254` ва
+> `:657`. Матни поён ҳолати вақти аудитро тавсиф мекунад ва ҳамчун сабти
+> таърихӣ мемонад; ҷумлаи «ин ислоҳ ҳанӯз ворид нашудааст» дигар ҳақиқат
+> нест.
 
 `absolute_redirect` дар nginx бо пешфарз **фаъол** аст ва дар ин файл
 хомӯш карда нашудааст. Натиҷаи ЧЕНШУДА ✅:
@@ -1165,8 +1225,8 @@ GET /portal?tab=x → Location: http://localhost/customer/?tab=x
 Роҳҳои таъсирдида: `/platform`, `/customer`, `/portal` (ҳама бе слэши
 охир). Роҳҳои бо слэш (`/platform/`, `/customer/`) солиманд.
 Ҳалли эҳтимолӣ — `absolute_redirect off;` дар ҳарду `server` block.
-**Ин ислоҳ ҳанӯз ворид нашудааст** (`infrastructure/` аз доираи ин ҳуҷҷат
-берун аст).
+~~**Ин ислоҳ ҳанӯз ворид нашудааст** (`infrastructure/` аз доираи ин ҳуҷҷат
+берун аст).~~ → **ВОРИД ШУД:** `nginx.conf:254` ва `nginx.conf:657`.
 
 ### Дигар
 

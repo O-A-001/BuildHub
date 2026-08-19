@@ -13,10 +13,20 @@
 
 ## 1. Ҷадвали бозёфтҳо
 
+> **ҲОЛАТИ БОЗЁФТҲО — санҷиши 19 августи 2026.** Ҷадвал сабти таърихии
+> аудит аст ва тағйир дода намешавад. **F1 ва F2 БАСТА ШУДАНД** — далел дар
+> сутуни охир ва дар §5. F3–F8 то ҳол кушодаанд.
+>
+> | # | Ҳолати имрӯз |
+> |---|---|
+> | F1 | ✅ **баста** — `apps/files/views.py:132` `throttle_classes = [CompanyScopedRateThrottle]` + `throttle_scope_map` барои `presign_upload`/`complete_upload`/`download_url`/`destroy`; scope `file_write` дар `apps/common/throttling.py:138`, ҳад `240/min` дар `config/settings/base.py:1220` |
+> | F2 | ✅ **баста** — `apps/files/services.py:195` `actual_size = storage.stat(file_object.object_key)` пеш аз `READY`; `stat()` = `head_object` (`apps/files/storage.py:126`); объекти набуда → хато. Маркерҳои `xfail(strict)`-и ҳарду тест дар `tests/test_security_file_upload.py` бардошта шудаанд |
+> | F3–F8 | кушода |
+
 | # | Дараҷа | Сарҳад | Мушкил | Исботи иҷрошуда |
 |---|--------|--------|--------|-----------------|
-| F1 | **HIGH** | `/api/v1/files/presign-upload/` | Throttle НЕСТ → DoS + анбори партов | 150 дархости ҳамзамон → Postgres «sorry, too many clients already», backend пурра ба 500 афтод; ягон `429` набаромад |
-| F2 | **HIGH** | `/api/v1/files/complete-upload/` | Мавҷудияти объект тасдиқ намешавад; `checksum` ва `size` боварии клиент | `presign(size=0)` → `complete` бе боркунӣ файлро `ready` кард ва `checksum:"deadbeef"`-ро қабул кард |
+| F1 | ~~**HIGH**~~ ✅ баста | `/api/v1/files/presign-upload/` | Throttle НЕСТ → DoS + анбори партов | 150 дархости ҳамзамон → Postgres «sorry, too many clients already», backend пурра ба 500 афтод; ягон `429` набаромад |
+| F2 | ~~**HIGH**~~ ✅ баста | `/api/v1/files/complete-upload/` | Мавҷудияти объект тасдиқ намешавад; `checksum` ва `size` боварии клиент | `presign(size=0)` → `complete` бе боркунӣ файлро `ready` кард ва `checksum:"deadbeef"`-ро қабул кард |
 | F3 | **MEDIUM** | Платформа: `.../operations/task-failures/{id}/resolve/` | Феъли навиштан бо иҷозати ХОНИШ (`platform.operations_view`), ки ба нақши `billing` ҳам дода шудааст | код: `views_operations.py:176-178`; `constants.py:100,108` |
 | F4 | **MEDIUM** | `/api/v1/messages/bulk/{plan,execute}/` | Throttle НЕСТ ва feature-gate НЕСТ дар бебозгаштарин endpoint | код: `views_bulk.py:141-142,188-189`; scope `message_send_bulk` эълоншуда вале ба view васл нашуда |
 | F5 | **MEDIUM** | `/api/v1/compliance/deletion-requests/{id}/cancel/` | Гейти навиштан нест: танҳо филтри ХОНИШ ҳимоя мекунад | код: `compliance/views.py:194-203` + `services_deletion.cancel_deletion` бе санҷиши иҷозат |
@@ -41,6 +51,14 @@ Actions СОХТА НАШУД** — талаби корфармо. Скрипт 
 |-------|--------|-----|-------|
 | django | 5.1.15 | CVE-2026-48587, -6873, -8404 | 5.2.15 / 6.0.6 |
 | django | 5.1.15 | CVE-2026-48588, -53877, -53878 | 5.2.16 / 6.0.7 |
+
+> ✅ **НАВСОЗӢ ИҶРО ШУД (санҷиши 19 августи 2026).** `requirements/base.txt:6`
+> `Django==5.2.16` ва `djangorestframework==3.16.1` — ҳар шаш CVE баста
+> шуданд. Тавсияи §2.1 иҷро шудааст, на танҳо навишта.
+> ⚠️ Диққат: муҳити виртуалии МАҲАЛЛӢ (`backend/.venv`) ҳанӯз Django 5.1.15
+> ва DRF 3.15.2 дорад — `pip install -r requirements/dev.txt` дар он иҷро
+> нашудааст. Контейнер аз `requirements` сохта мешавад, пас ин танҳо ба
+> давиши маҳаллии берун аз Docker дахл дорад.
 | setuptools | 79.0.1 | PYSEC-2026-3447 | 83.0.0 |
 
 **Тавсия (версияро кӯр-кӯрона боло набаред):**
@@ -132,7 +150,14 @@ scripts/security-audit.sh --json out/  # натиҷаи JSON-и мошинхон
 
 ## 5. Тафсили бозёфтҳои ТАСДИҚШУДА + ислоҳи дақиқ
 
-### F1 (HIGH) — presign-upload throttle надорад → DoS
+### F1 (HIGH) — presign-upload throttle надорад → DoS  ✅ **БАСТА ШУД**
+
+> **19 августи 2026:** ислоҳ ворид шуд ва аз тавсияи поён ФАРҚ мекунад —
+> `throttle_scope`-и СОБИТ кофӣ набуд. `apps/files/views.py:132`:
+> `throttle_classes = [CompanyScopedRateThrottle]` **плюс** `throttle_scope_map`
+> (сатрҳои 133-138), зеро `ScopedRateThrottle`-и пешфарзи DRF `throttle_scope_map`-ро
+> УМУМАН намебинад ва бе сатри ошкори `throttle_classes` харита хомӯшона
+> бетаъсир мемонд. Ҳад: `file_write = 240/min` (`base.py:1220`), на `60/min`.
 
 **Исбот:** 150 `POST /api/v1/files/presign-upload/` (`owner-a`) ҳамзамон →
 114×`201`, 36×`500`; лог: `psycopg.OperationalError: ... FATAL: sorry, too many
@@ -159,7 +184,12 @@ class FileViewSet(TenantScopedViewSetMixin, ...):
 **Регрессия:** `backend/tests/test_security_file_upload.py::test_presign_upload_is_throttled`
 (ҳозир `xfail(strict)`; пас аз ислоҳ маркерро бардоред).
 
-### F2 (HIGH) — complete-upload объектро тасдиқ намекунад
+### F2 (HIGH) — complete-upload объектро тасдиқ намекунад  ✅ **БАСТА ШУД**
+
+> **19 августи 2026:** `apps/files/services.py:195` пеш аз гузоштани `READY`
+> `storage.stat(...)`-ро даъват мекунад; `stat()` маҳз `head_object` аст
+> (`apps/files/storage.py:126`). Объекти набуда хато медиҳад, ва андозаи
+> ВОҚЕӢ ба ҷои даъвои клиент гирифта мешавад.
 
 **Исбот:** `presign(size=0)` → `complete-upload {"checksum":"deadbeef"}` бе
 боркунии ягон байт → `200 {"status":"ready","size":0,"checksum":"deadbeef"}`.
