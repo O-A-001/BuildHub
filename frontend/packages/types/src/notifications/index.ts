@@ -26,6 +26,7 @@ export {
 } from "./common";
 
 export type {
+  MarketingUnsubscribeStatus,
   Notification,
   NotificationChannel,
   NotificationChannelRegistry,
@@ -33,6 +34,8 @@ export type {
   NotificationListFilters,
   NotificationPreference,
   NotificationPreferenceUpsertBody,
+  NotificationReadAllResponse,
+  NotificationUnreadCountResponse,
 } from "./notification";
 export { isChannelOfferable, notificationTargetId } from "./notification";
 

@@ -29,7 +29,12 @@ import {
   NOTIFICATIONS_ROOT,
   NOTIFICATION_CHANNELS_ROOT,
   NOTIFICATION_PREFERENCES_ROOT,
+  NOTIFICATION_READ_ALL_PATH,
+  NOTIFICATION_UNREAD_COUNT_PATH,
+  NOTIFICATION_UNSUBSCRIBE_PATH,
+  confirmMarketingUnsubscribe,
   createNotificationsApi,
+  marketingUnsubscribe,
   notificationDetailPath,
   notificationReadPath,
   readAllowedChoices,
@@ -151,6 +156,9 @@ describe("роҳҳои сарҳад", () => {
       NOTIFICATIONS_ROOT,
       NOTIFICATION_PREFERENCES_ROOT,
       NOTIFICATION_CHANNELS_ROOT,
+      NOTIFICATION_READ_ALL_PATH,
+      NOTIFICATION_UNREAD_COUNT_PATH,
+      NOTIFICATION_UNSUBSCRIBE_PATH,
       notificationDetailPath("id-1"),
       notificationReadPath("id-1"),
     ];
@@ -163,31 +171,39 @@ describe("роҳҳои сарҳад", () => {
     expect(notificationReadPath("n-1")).toBe("/notifications/n-1/read/");
   });
 
-  // *** ҚАРЗИ ОШКОР — ин тест ҳолати ҶОРИРО сабт мекунад ***
-  //
-  // `channels.py` реестри пурра дорад, вале ҳеҷ `path()` ба он намебарад.
-  // Тест бо ду шоха навишта шудааст, то рӯзи васл шудани сарҳад он ХОМӮШОНА
-  // сабз намонад: агар роҳ пайдо шавад, он бояд АЙНАН ҳамон бошад, ки мизоҷ
-  // интизор аст. Ҳамин тавр қарз худаш худро мебандад.
-  it("роҳи реестри канал ё вуҷуд надорад, ё айнан ҳамон аст, ки мизоҷ интизор аст", () => {
+  it("роҳи реестри канал айнан ҳамон аст, ки мизоҷ интизор аст", () => {
     const declared = declaredPaths(urlsPy).filter((path) => path.includes("channels"));
-    if (declared.length === 0) {
-      // Ҳолати ҶОРӢ: сарҳад нест ва мизоҷ ба fallback-и БАСТА меафтад.
-      expect(FALLBACK_CHANNELS.every((channel) => channel.code === "in_app" || channel.is_demo)).toBe(
-        true
-      );
-      return;
-    }
     expect(declared).toContain("notifications/channels/");
     expect(NOTIFICATION_CHANNELS_ROOT).toBe("/notifications/channels/");
+    // Fallback ҳамоно БАСТА мемонад: он танҳо ҳангоми нокомии шабака кор
+    // мекунад ва набояд ҳеҷ каналро «корӣ» эълон кунад.
+    expect(
+      FALLBACK_CHANNELS.every((channel) => channel.code === "in_app" || channel.is_demo)
+    ).toBe(true);
   });
 
-  // Ҳамон ду сарҳад, ки портал дорад ва ин домен НАДОРАД. Тест онҳоро сабт
-  // мекунад, то касе `unreadCount()`-ро «як дархост» гумон накунад.
-  it("сарҳадҳои `unread-count/` ва `read-all/` дар ин апп ВУҶУД НАДОРАНД", () => {
-    const declared = declaredPaths(urlsPy);
-    expect(declared.filter((path) => path.includes("unread-count"))).toEqual([]);
-    expect(declared.filter((path) => path.includes("read-all"))).toEqual([]);
+  /*
+    *** ЧАРО ИН ТЕСТ БАРЪАКС ШУД ***
+    Нусхаи пешина «сарҳадҳои `unread-count/` ва `read-all/` дар ин апп ВУҶУД
+    НАДОРАНД»-ро тасдиқ мекард ва бо `declaredPaths(urls.py)` месанҷид. Санҷиш
+    ҳамеша сабз буд ва даъво ҲАМЕША нодуруст: ҳарду `@action(detail=False)`-и
+    худи viewset мебошанд ва router онҳоро месозад — `urls.py` онҳоро
+    қасдан НАМЕНАВИСАД (эзоҳи худи он файл инро ошкоро мегӯяд). Аз ҳамон
+    даъвои нодуруст ҳалқаи 27-дархостаи мизоҷ ва матни дурӯғи UI мерӯиданд.
+  */
+  it("`unread-count/` ва `read-all/` ҳамчун `@action` дар `views.py` эълон шудаанд", () => {
+    const views = withoutPythonComments(backendFile("views.py"));
+    expect(views).toContain('@action(detail=False, methods=["get"], url_path="unread-count")');
+    expect(views).toContain('@action(detail=False, methods=["post"], url_path="read-all")');
+    expect(NOTIFICATION_UNREAD_COUNT_PATH).toBe("/notifications/unread-count/");
+    expect(NOTIFICATION_READ_ALL_PATH).toBe("/notifications/read-all/");
+  });
+
+  it("роҳи ОММАВИИ бекоркунӣ дар `urls.py` эълон шудааст", () => {
+    // Сарҳади ягонаи БЕ auth-и ин домен. Бе он мактуби маркетингӣ дастури
+    // иҷронашаванда мебурд — ниг. `templates.UNSUBSCRIBE_FOOTER`.
+    expect(declaredPaths(urlsPy)).toContain("notifications/unsubscribe/");
+    expect(NOTIFICATION_UNSUBSCRIBE_PATH).toBe("/notifications/unsubscribe/");
   });
 });
 
@@ -342,35 +358,28 @@ function stubHttp(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 describe("рафтори API", () => {
-  it("шумораи нохонда БЕ тасдиқи филтр `null` мемонад", async () => {
-    // Сарҳад филтрро надида мегирад -> `count` шумораи ҲАМАИ сатрҳост, на
-    // нохондаҳо. Зангӯла бояд рақами дурӯғ нанависад.
-    const { api } = stubHttp({
-      "/notifications/": { count: 12, next: null, previous: null, results: [] },
-    });
+  it("шумораи нохонда аз сарҳади ХУДИ он бо ЯК дархост меояд", async () => {
+    /*
+      Нусхаи пешина ду дархост мезад (санҷиши қобилият + рӯйхати
+      `page_size=1`) ва дар ҳолати «филтр кор намекунад» умуман `null`
+      бармегардонд — зангӯла барои корбари воқеӣ ХОЛӢ мемонд.
+    */
+    const { calls, api } = stubHttp({ "/notifications/unread-count/": { count: 7 } });
+    expect(await api.unreadCount()).toBe(7);
+    expect(calls.map((call) => call.path)).toEqual(["/notifications/unread-count/"]);
+  });
+
+  it("нокомии сарҳади шумориш `null` медиҳад, на хатои партофта", async () => {
+    // Зангӯла ҳеҷ гоҳ саҳифаро намешиканад: рақами номаълум = рақами
+    // НАНИШОНДОДАШУДА, на `0`-и дурӯғ.
+    const { api } = stubHttp({ "/notifications/unread-count/": new Error("500") });
     expect(await api.unreadCount()).toBeNull();
   });
 
-  it("бо филтри тасдиқшуда рақам аз `count`-и СЕРВЕР меояд", async () => {
-    const calls: Call[] = [];
-    let first = true;
-    const api = createNotificationsApi({
-      get: async <T>(): Promise<T> => ({}) as T,
-      getList: async <T>(path: string, params?: unknown) => {
-        calls.push({ path, params });
-        // Дархости ЯКУМ санҷишист (`count: 0` = филтр кор мекунад),
-        // дуюмаш худи шумориш.
-        const count = first ? 0 : 4;
-        first = false;
-        return { count, next: null, previous: null, results: [] as T[] };
-      },
-      post: async <T>(): Promise<T> => ({}) as T,
-      patch: async <T>(): Promise<T> => ({}) as T,
-      del: async (): Promise<void> => undefined,
-    });
-    expect(await api.unreadCount()).toBe(4);
-    expect(calls).toHaveLength(2);
-    expect((calls[1]?.params as { status?: string }).status).toBe("unread");
+  it("«ҳамаро хондан» ЯК `POST` мезанад ва рақами сервериро медиҳад", async () => {
+    const { calls, api } = stubHttp({ "/notifications/read-all/": { updated: 27 } });
+    expect(await api.readAll()).toEqual({ updated: 27 });
+    expect(calls.map((call) => call.path)).toEqual(["/notifications/read-all/"]);
   });
 
   it("санҷиш ЯК бор иҷро мешавад ва баъд кэш карда мешавад", async () => {
@@ -674,5 +683,77 @@ describe("эълони оммавӣ · рафтори мизоҷ", () => {
       });
     });
     expect(await api.bulk.discoverChoices(scope)).toEqual({ roles: [], link_statuses: [] });
+  });
+});
+
+
+// =============================================================================
+// 8. Сарҳади ОММАВИИ бекоркунӣ (Phase 19)
+// =============================================================================
+//
+// *** ЧАРО ИН ДУ ФУНКСИЯ `ApiClient`-РО ИСТИФОДА НАМЕБАРАНД ***
+// Саҳифаи бекоркунӣ аз мактуб кушода мешавад ва браузер метавонад ҳисоби
+// корманди ДИГАРРО дошта бошад. Ҳар методи `ApiClient` токен ва
+// `X-Company-ID`-ро мебарад ва дар 401 занҷири `refresh`-ро оғоз мекунад —
+// яъне кушодани истиноди бегона метавонист сессияи корбарро бикушад.
+
+describe("бекоркунии обуна · сарҳади оммавӣ", () => {
+  function stubFetch(response: { ok: boolean; body: unknown }) {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return {
+        ok: response.ok,
+        json: async () => response.body,
+      } as Response;
+    }) as typeof globalThis.fetch;
+    return { calls, restore: () => (globalThis.fetch = original) };
+  }
+
+  it("тасдиқ `GET` мезанад ва токенро дар query мебарад", async () => {
+    const { calls, restore } = stubFetch({ ok: true, body: { valid: true, unsubscribed: false } });
+    try {
+      expect(await confirmMarketingUnsubscribe("tok en")).toEqual({
+        valid: true,
+        unsubscribed: false,
+      });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toContain("/notifications/unsubscribe/?token=tok%20en");
+      expect(calls[0]?.init?.method ?? "GET").toBe("GET");
+    } finally {
+      restore();
+    }
+  });
+
+  it("амали воқеӣ `POST` аст ва токен дар БАДАН меравад", async () => {
+    const { calls, restore } = stubFetch({ ok: true, body: { valid: true, unsubscribed: true } });
+    try {
+      expect(await marketingUnsubscribe("abc")).toEqual({ valid: true, unsubscribed: true });
+      expect(calls[0]?.init?.method).toBe("POST");
+      expect(calls[0]?.init?.body).toBe(JSON.stringify({ token: "abc" }));
+    } finally {
+      restore();
+    }
+  });
+
+  it("ҷавоби ғайри-JSON ҳамчун «токен кор намекунад» хонда мешавад", async () => {
+    // Саҳифаи хатои nginx ё proxy набояд саҳифаро бо истиснои хом бишиканад.
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      ({
+        ok: false,
+        json: async () => {
+          throw new Error("not json");
+        },
+      }) as unknown as Response) as typeof globalThis.fetch;
+    try {
+      expect(await confirmMarketingUnsubscribe("zzz")).toEqual({
+        valid: false,
+        unsubscribed: false,
+      });
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

@@ -122,11 +122,17 @@ def _gate_decision(notification: Any, channel: str) -> tuple[bool, str, dt.datet
     decision_for = getattr(services_gate, "decision_for", None)
     if resolve is None or decision_for is None:  # pragma: no cover — интерфейси дигар
         return True, "", None
+    # Категория аз ХУДИ сатр гирифта мешавад (``data["category"]`` ё харитаи
+    # навъ) — вагарна даъвати дуюми дарвоза паёми ҲАТМИРО ``OPERATIONAL``
+    # мехонд ва бо чекбокси хомӯши корбар мебаст. Ниг. ``CATEGORY_DATA_KEY``.
+    category_of = getattr(services_gate, "category_of", None)
+    category = category_of(notification) if category_of is not None else None
     try:
         decisions = resolve(
             company=notification.company,
             recipient=notification.recipient,
             notification_type=notification.type,
+            **({"category": category} if category else {}),
         )
     except Exception:  # pragma: no cover — дарвоза ҳеҷ гоҳ таҳвилро намеафтонад
         log.warning("notification_gate_failed", extra={"event": "notification_gate_failed"})
@@ -378,6 +384,7 @@ def flush_deferred_deliveries(limit: int | None = None) -> dict[str, int]:
 @shared_task(name="apps.notifications.tasks.send_invitation_email", queue="notifications")
 def send_invitation_email(invitation_id: str, raw_token: str) -> str:
     from apps.memberships.models import Invitation
+    from apps.memberships.services import build_invitation_url
 
     invitation = Invitation.all_objects.filter(id=invitation_id).first()
     if invitation is None or not invitation.email:
@@ -390,11 +397,41 @@ def send_invitation_email(invitation_id: str, raw_token: str) -> str:
             extra={"event": "invitation_email_skipped", "task_id": invitation_id},
         )
         return "skipped"
-    body = (
-        f"Шумо ба ширкати {invitation.company.name} дар BuildHub даъват шудед.\n"
-        f"Токени даъват: {raw_token}\n"
-        f"Ин токен то {invitation.expires_at.isoformat()} эътибор дорад."
-    )
+    # *** ЧАРО ДАР МАКТУБ ЛИНК АСТ, НА ТОКЕН (Phase 19) ***
+    #
+    # То ин ҷо матн ҳамагӣ «Токени даъват: <32 аломати тасодуфӣ>» буд. Гиранда
+    # сатреро мегирифт, ки бо он ҳеҷ кор карда наметавонист: на саҳифае номбар
+    # мешуд, на роҳе. Backend-и қабул (`POST /invitations/accept/`) пурра кор
+    # мекард — вале ҳеҷ кас ба он расида наметавонист, ва маҳз ҳамин ҷо ҳалқаи
+    # «ширкат дастаи худро ҷамъ мекунад» канда мешуд.
+    #
+    # 【ЧАРО НОМИ ШИРКАТ ВА МӮҲЛАТ ҲАМРОҲАНД】Гиранда бояд пеш аз клик ду саволро
+    # ҷавоб диҳад: «ин киро даъват мекунад» ва «то кай вақт дорам». Бе онҳо линки
+    # бегона дар қуттии почта аз ҳар паёми фишинг фарқ надошт.
+    link = build_invitation_url(raw_token)
+    expires = timezone.localtime(invitation.expires_at).strftime("%d.%m.%Y %H:%M")
+    if link:
+        body = (
+            "Салом!\n\n"
+            f"Шумо ба ширкати «{invitation.company.name}» дар BuildHub даъват шудед.\n"
+            "Барои қабули даъват ба ин истинод гузаред:\n\n"
+            f"{link}\n\n"
+            f"Истинод то {expires} эътибор дорад ва ТАНҲО ЯК БОР кор мекунад.\n"
+            "Агар шумо ин даъватро интизор набудед, ин номаро нодида гиред.\n"
+        )
+    else:
+        # Асос танзим нашудааст. Дар production ин ғайриимкон аст (оғоз баста
+        # мешавад), вале даъват набояд тамоман гум шавад — токени хом мемонад,
+        # ва log-и ошкор ин ҳолатро аз хомӯшӣ мебарорад.
+        log.error(
+            "invitation_url_base_missing",
+            extra={"event": "invitation_url_base_missing", "setting": "INVITATION_URL_BASE"},
+        )
+        body = (
+            f"Шумо ба ширкати «{invitation.company.name}» дар BuildHub даъват шудед.\n"
+            f"Токени даъват: {raw_token}\n"
+            f"Ин токен то {expires} эътибор дорад."
+        )
     # *** ЧАРО НАТИҶАИ `send_mail` ХОНДА МЕШАВАД ***
     #
     # Бо `fail_silently=True` нокомии SMTP истисно НАМЕПАРТОЯД — `send_mail`

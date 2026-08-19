@@ -62,13 +62,16 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from typing import Any, Final
+from urllib.parse import quote
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from apps.common import exceptions as err
 from apps.common.utils import normalize_email, normalize_phone
-from apps.common.utils.security import generate_token, hash_token
+from apps.common.utils.security import hash_token
 
 from .models import MarketingOptOut
 
@@ -80,6 +83,7 @@ __all__ = [
     "MarketingConsentDenied",
     "MarketingRecipient",
     "UnsubscribeTokenInvalid",
+    "build_unsubscribe_url",
     "confirm_unsubscribe_token",
     "is_unsubscribed",
     "issue_unsubscribe_token",
@@ -87,6 +91,9 @@ __all__ = [
     "require_template_consent",
     "template_requires_consent",
     "unsubscribe",
+    "unsubscribe_url_base",
+    "unsubscribe_url_for",
+    "unsubscribe_urls_for",
 ]
 
 
@@ -284,22 +291,63 @@ def is_unsubscribed(*, company, email: str = "", phone: str = "") -> bool:
     return bool(row and row.unsubscribed_at is not None)
 
 
+#: Намаки ``salted_hmac`` барои ҳосил кардани токен — ниг. ``_derived_token``.
+#:
+#: Сатр УСТУВОР аст ва ҳеҷ гоҳ тағйир дода намешавад: тағйири он ҳамаи
+#: истинодҳои фиристодашударо якбора беэътибор мекунад.
+TOKEN_KEY_SALT: Final = "apps.notifications.services_consent.unsubscribe"
+
+
+def _derived_token(row: MarketingOptOut) -> str:
+    """Токени ТАКРОРАН ҲИСОБШАВАНДА барои як сатри ``MarketingOptOut``.
+
+    *** МАСЪАЛАЕ, КИ ИН ФУНКСИЯ ҲАЛ МЕКУНАД ***
+
+    Нусхаи пешинаи ``issue_unsubscribe_token`` токени ТАСОДУФӢ месохт ва танҳо
+    hash-и онро нигоҳ медошт. Барои сатри НАВ ин кор мекард, вале барои сатри
+    МАВҶУДА токени хом дигар барқарор намешуд ва функсия ``None``
+    бармегардонд. Оқибати амалӣ: **кампанияи ДУЮМ ба ҳамон гиранда мактуберо
+    мефиристод, ки дар он истиноди «бекор кардани обуна» умуман набуд** —
+    ҳамон вайронкунии GDPR/CAN-SPAM, ки худи ин модул барои бастани он сохта
+    шудааст. Худи docstring-и кӯҳна инро ҳамчун «ваъдаи иҷронашуда» эътироф
+    мекард.
+
+    Ҳалли он: токен аз ``SECRET_KEY`` ва идентификатори ҳамон сатр ҲОСИЛ
+    мешавад. Хосиятҳо:
+
+    * **Устувор** — ҳамон сатр ҳамеша ҳамон токенро медиҳад, яъне истиноди
+      паёми кӯҳна кор мекунад (талаби docstring-и модели ``MarketingOptOut``).
+    * **Барқароршаванда** — ҳар фиристодани нав онро аз нав ҳисоб мекунад ва
+      ҳеҷ гоҳ бе истинод намемонад.
+    * **Ошкорнашаванда** — ``pk`` бе ``SECRET_KEY`` ҳеҷ чиз намедиҳад, ва аз
+      худи токен на ширкат, на e-mail барқарор карда намешавад.
+
+    ``token_hash`` ҳамчун ЯГОНА роҳи ҷустуҷӯ мемонад (``_row_for_token``), яъне
+    сарҳади оммавӣ тағйир намеёбад ва ҳеҷ токени хом дар база нигоҳ дошта
+    намешавад.
+
+    【НАРХИ ОШКОР】Тағйири ``SECRET_KEY`` ҳамаи истинодҳои фиристодашударо
+    беэътибор мекунад. Ин ҳамон нархест, ки ҳар токени ба ``SECRET_KEY``
+    бастаи лоиҳа медиҳад (``PasswordResetTokenGenerator``-и худи Django низ),
+    ва он аз хатари «истиноди бекоркунӣ умуман нест» ба маротиб хурдтар аст.
+    """
+    return salted_hmac(TOKEN_KEY_SALT, str(row.pk), algorithm="sha256").hexdigest()
+
+
 def issue_unsubscribe_token(
     *, company, email: str = "", phone: str = "", source: str = ""
-) -> tuple[MarketingOptOut, str | None]:
+) -> tuple[MarketingOptOut, str]:
     """Токени УСТУВОРИ бекоркунӣ барои як нуқтаи тамос.
 
-    ``(row, raw_token)`` бармегардонад. ``raw_token`` танҳо ҳангоми сохтани
-    сатри НАВ пур мешавад: токен як бор сохта мешавад ва ҳамеша ҳамон мемонад,
-    то истиноди паёмҳои кӯҳна кор кунад. Барои сатри мавҷуда ``None``
-    бармегардад — токени хом дар ҳеҷ ҷо нигоҳ дошта намешавад ва барқарор
-    карда намешавад (ҳамон қарордоди даъватнома ва OTP).
+    ``(row, raw_token)`` бармегардонад ва ``raw_token`` ҲАМЕША пур аст — ҳам
+    барои сатри нав, ҳам барои сатри аллакай мавҷуда. Ниг. ``_derived_token``
+    барои сабаби ин тағйир (қаблан сатри мавҷуда ``None`` мегирифт ва мактуби
+    дуюм бе истинод мерафт).
 
-    Оқибати амалӣ: қолаби паём токенро аз ``raw_token`` мегирад, вале агар он
-    ``None`` бошад, истиноди пештар фиристодашуда ҳамоно эътибор дорад — қабати
-    канал бояд токени фиристодашударо дар худи сабти таҳвил нигоҳ дорад. Ин
-    маҳдудияти ОШКОР аст ва дар ҳисоботи мавҷ ҳамчун ваъдаи иҷронашуда сабт
-    шудааст.
+    Сатри МЕРОСӢ, ки ҳанӯз токени тасодуфии нусхаи кӯҳнаро дорад, ҳангоми
+    аввалин даъват ба шакли ҳосилшаванда мегузарад. Ин бехатар аст ва санҷида
+    шуд: то ин мавҷ ``issue_unsubscribe_token`` ТАНҲО аз тестҳо даъват мешуд,
+    яъне ҳеҷ токени кӯҳна ҳеҷ гоҳ ба ҳеҷ гиранда нарафтааст.
     """
     email, phone = _normalized(email, phone)
     if not email and not phone:
@@ -307,26 +355,176 @@ def issue_unsubscribe_token(
 
     existing = _lookup(company=company, email=email, phone=phone)
     if existing is not None:
-        return existing, None
+        return existing, _ensure_derived_token(existing)
 
-    raw = generate_token()
+    row = MarketingOptOut(company=company, email=email, phone=phone, source=source)
+    # ``UUIDModel`` калидро дар Python месозад, бинобар ин токен ПЕШ аз
+    # ``INSERT`` ҳисоб карда мешавад ва ҳеҷ навсозии дуюм лозим намеояд.
+    raw = _derived_token(row)
+    row.token_hash = hash_token(raw)
     try:
         with transaction.atomic():
-            row = MarketingOptOut.objects.create(
-                company=company,
-                email=email,
-                phone=phone,
-                source=source,
-                token_hash=hash_token(raw),
-            )
+            row.save()
     except IntegrityError:
         # Мусобиқа: ду фиристодани ҳамзамон барои ҳамон нуқтаи тамос. Ғолиб
         # сатри аллакай сохташуда аст — ҳамон намунаи ``resolve_contact``.
         raced = _lookup(company=company, email=email, phone=phone)
         if raced is None:
             raise
-        return raced, None
+        return raced, _ensure_derived_token(raced)
     return row, raw
+
+
+def _ensure_derived_token(row: MarketingOptOut) -> str:
+    """Токени ҳосилшаванда; сатри мероси тасодуфиро як бор мекӯчонад."""
+    raw = _derived_token(row)
+    expected = hash_token(raw)
+    if row.token_hash != expected:
+        row.token_hash = expected
+        row.save(update_fields=["token_hash", "updated_at"])
+    return raw
+
+
+# =============================================================================
+# ИСТИНОДИ ОММАВИИ «БЕКОР КАРДАНИ ОБУНА»
+# =============================================================================
+#: Номи танзимоти асоси истинод — ниг. ``unsubscribe_url_base``.
+UNSUBSCRIBE_URL_SETTING: Final = "MARKETING_UNSUBSCRIBE_URL_BASE"
+
+#: Роҳи саҳифаи оммавӣ дар панели идоракунӣ (``app/unsubscribe/page.tsx``).
+UNSUBSCRIBE_PATH: Final = "/unsubscribe"
+
+
+def unsubscribe_url_base() -> str:
+    """Асоси истиноди оммавии бекоркунӣ — БЕ ``Host``-и дархост.
+
+    *** ЧАРО АЗ ``Host`` ГИРИФТА НАМЕШАВАД ***
+
+    Ҳамон қоидаи ``PORTAL_ACTIVATION_URL_BASE``/``PASSWORD_RESET_URL_BASE``
+    (``config/settings/base.py``): ``ALLOWED_HOSTS`` wildcard-и tenant дорад,
+    бинобар ин ``Host: attacker.localhost`` истиноди воқеиро ба домени бегона
+    мефиристод. Асос ҳамеша аз танзимот меояд.
+
+    *** ЧАРО FALLBACK АЗ ``PASSWORD_RESET_URL_BASE`` ***
+
+    Калиди ``MARKETING_UNSUBSCRIBE_URL_BASE`` ҷои худро дар
+    ``config/settings/base.py`` мегирад — вале он файл дар ҳамин мавҷ ба
+    агенти дигар тааллуқ дорад ва даст расондан ба он манъ аст. Бе fallback
+    мактуби маркетингӣ то он лаҳза бе истинод мемонд, яъне маҳз ҳамон
+    камбудии ҳуқуқӣ идома меёфт.
+
+    Fallback асоси ҳамон панели КОРМАНДРО (``PASSWORD_RESET_URL_BASE`` →
+    ``http://host/reset-password``) мегирад ва қисми охирини роҳро бо
+    ``/unsubscribe`` иваз мекунад — саҳифаи оммавӣ дар ҳамон Next.js app
+    зиндагӣ мекунад ва ҳамон қарордоди ``?token=``-ро истифода мебарад.
+
+    Қарзи ОШКОР (дар ҳисоботи мавҷ низ сабт шуд): пас аз озод шудани
+    ``base.py`` бояд калиди ошкор ва дарвозаи ``production.py`` илова шаванд —
+    вагарна дар истеҳсол fallback метавонад ба хости нодуруст расад.
+    """
+    explicit = str(getattr(settings, UNSUBSCRIBE_URL_SETTING, "") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    reset_base = str(getattr(settings, "PASSWORD_RESET_URL_BASE", "") or "").strip().rstrip("/")
+    if not reset_base:
+        return ""
+    origin, _, _tail = reset_base.rpartition("/")
+    return f"{origin or reset_base}{UNSUBSCRIBE_PATH}"
+
+
+def build_unsubscribe_url(raw_token: str) -> str:
+    """``<асос>?token=<токен>`` ё ``""`` агар асос танзим нашуда бошад.
+
+    Токен ба ``query string`` меравад, на ба сегменти роҳ — ҳамон қарордоди
+    ``build_activation_url``: саҳифаи Next.js онро бо ``useSearchParams()``
+    мехонад ва сегменти динамикӣ (``[token]``) надорад.
+    """
+    token = str(raw_token or "").strip()
+    base = unsubscribe_url_base()
+    if not token or not base:
+        return ""
+    return f"{base}?token={quote(token, safe='')}"
+
+
+def unsubscribe_urls_for(*, company, emails, source: str = "") -> dict[str, str]:
+    """Истиноди бекоркунӣ барои РӮЙХАТИ e-mail — бо ЯК пурсиши ҷустуҷӯ.
+
+    Калиди натиҷа маҳз ҳамон сатрест, ки даъваткунанда дод (на шакли
+    нормализатсияшуда): партия ``_Target.email``-и хомро дар даст дорад ва
+    набояд қоидаи нормализатсияро такрор кунад — ниг. ``_normalized``.
+
+    *** ЧАРО ФУНКСИЯИ ПАРТИЯВӢ ЛОЗИМ ШУД ***
+
+    ``unsubscribe_url_for`` барои ҳар гиранда як ``SELECT`` мезад. Дар эълони
+    5 000-нафара ин 5 000 пурсиши иловагӣ болои ҳамон қадар пурсиши розигӣ буд.
+    Ин ҷо сатрҳои МАВҶУДА як бор гирифта мешаванд ва танҳо барои гирандаи нав
+    ``INSERT`` меравад.
+
+    Гирандаи бе e-mail ва хатои сохтани сатр хомӯшона партофта мешаванд:
+    ``services_bulk`` худаш қарор мегирад, ки бе истинод мактуб НАФИРИСТАД.
+    """
+    wanted: dict[str, str] = {}
+    for raw in emails:
+        normalized, _phone = _normalized(str(raw or ""), "")
+        if normalized:
+            wanted[str(raw)] = normalized
+    if not wanted:
+        return {}
+    if not unsubscribe_url_base():
+        log.warning(
+            "unsubscribe_url_base_missing",
+            extra={"event": "unsubscribe_url_base_missing", "setting": UNSUBSCRIBE_URL_SETTING},
+        )
+        return {}
+    existing = {
+        row.email: row
+        for row in MarketingOptOut.objects.filter(
+            company=company, email__in=sorted(set(wanted.values()))
+        )
+    }
+    result: dict[str, str] = {}
+    for original, normalized in wanted.items():
+        row = existing.get(normalized)
+        try:
+            if row is not None:
+                token = _ensure_derived_token(row)
+            else:
+                _row, token = issue_unsubscribe_token(
+                    company=company, email=normalized, source=source
+                )
+        except Exception:
+            log.warning(
+                "unsubscribe_token_issue_failed",
+                extra={"event": "unsubscribe_token_issue_failed"},
+            )
+            continue
+        url = build_unsubscribe_url(token)
+        if url:
+            result[original] = url
+    return result
+
+
+def unsubscribe_url_for(*, company, email: str = "", phone: str = "", source: str = "") -> str:
+    """Истиноди тайёр барои як нуқтаи тамос — ``""`` агар имконнопазир бошад.
+
+    Ин ягона даъвате мебошад, ки қабати фиристодан лозим дорад: он токенро
+    таъмин мекунад (сатрро месозад ё мавҷударо мегирад) ва URL-ро месозад.
+
+    Ҳеҷ истисно берун намебарояд: гирандаи бе e-mail ва танзимоти нопурраи
+    асос набояд тамоми партияро афтонанд — онҳо ``""`` медиҳанд ва
+    даъваткунанда худаш қарор мегирад (ниг. ``services_bulk._unsubscribe_urls``).
+    """
+    try:
+        _row, raw = issue_unsubscribe_token(
+            company=company, email=email, phone=phone, source=source
+        )
+    except Exception:
+        log.warning(
+            "unsubscribe_token_issue_failed",
+            extra={"event": "unsubscribe_token_issue_failed"},
+        )
+        return ""
+    return build_unsubscribe_url(raw)
 
 
 def confirm_unsubscribe_token(token: str) -> dict[str, bool]:

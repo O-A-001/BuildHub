@@ -141,17 +141,54 @@ def test_unsubscribe_token_works_is_idempotent_and_rejects_strangers(make_compan
 
 
 def test_issuing_a_token_twice_keeps_the_same_row_and_link(make_company):
-    """Токен УСТУВОР аст: истиноди паёми кӯҳна набояд бимирад."""
+    """Токен УСТУВОР аст ва даъвати ТАКРОРӢ низ онро БАРМЕГАРДОНАД.
+
+    *** ЧАРО ИН ТЕСТ БАРЪАКС ШУД (Phase 19) ***
+
+    Нусхаи пешина ``repeated is None``-ро тасдиқ мекард: токени хом танҳо
+    ҳангоми сохтани сатри НАВ бармегашт. Дар қоғаз ин «бехатарӣ» менамуд, дар
+    амал маънои дигар дошт — **кампанияи ДУЮМ ба ҳамон гиранда мактуберо
+    мефиристод, ки дар он истиноди «бекор кардани обуна» умуман набуд**. Худи
+    docstring-и функсия онро ҳамчун «ваъдаи иҷронашуда» эътироф мекард ва
+    аудит онро ҳамчун вайронкунии GDPR/CAN-SPAM сабт кард.
+
+    Ҳоло токен аз ``SECRET_KEY`` ва ``row.pk`` ҲОСИЛ мешавад (ниг.
+    ``_derived_token``): вай ҳамеша ҳамон мемонад, ҳеҷ гоҳ дар база нигоҳ
+    дошта намешавад ва ҳар фиристодани нав онро аз нав ҳисоб мекунад.
+    """
     company, _owner, _membership = make_company()
     first_row, raw = issue_unsubscribe_token(company=company, email="stable@example.com")
     second_row, repeated = issue_unsubscribe_token(company=company, email="STABLE@example.com")
 
     assert second_row.pk == first_row.pk
-    # Токени хом дар даъвати такрорӣ БАРНАМЕГАРДАД — вай ҳеҷ ҷо нигоҳ дошта
-    # намешавад ва барқарор карда намешавад.
-    assert repeated is None
+    assert repeated == raw, "мактуби дуюм бояд ҲАМОН истиноди кориро гирад"
     # Ва истиноди кӯҳна ҳамоно кор мекунад.
     assert confirm_unsubscribe_token(raw) == {"valid": True, "unsubscribed": False}
+
+
+def test_a_legacy_random_token_row_is_migrated_to_the_derived_form(make_company):
+    """Сатри МЕРОСӢ бо токени тасодуфӣ ҳангоми аввалин даъват мекӯчад.
+
+    Ин бехатар аст ва санҷида шуд: то ин мавҷ ``issue_unsubscribe_token``
+    ТАНҲО аз тестҳо даъват мешуд, яъне ҳеҷ токени кӯҳна ҳеҷ гоҳ ба ҳеҷ
+    гиранда нарафтааст. Бе ин кӯчиш сатри мавҷуда абадӣ бе истиноди
+    барқароршаванда мемонд.
+    """
+    from apps.common.utils.security import generate_token, hash_token
+
+    company, _owner, _membership = make_company()
+    legacy_raw = generate_token()
+    legacy = MarketingOptOut.objects.create(
+        company=company, email="legacy@example.com", token_hash=hash_token(legacy_raw)
+    )
+
+    row, raw = issue_unsubscribe_token(company=company, email="legacy@example.com")
+
+    assert row.pk == legacy.pk
+    assert raw != legacy_raw
+    assert confirm_unsubscribe_token(raw) == {"valid": True, "unsubscribed": False}
+    # Токени кӯҳна дигар кор намекунад — ва ин ошкор аст, на хомӯш.
+    assert confirm_unsubscribe_token(legacy_raw) == {"valid": False, "unsubscribed": False}
 
 
 def test_confirm_endpoint_leaks_no_pii(make_company):

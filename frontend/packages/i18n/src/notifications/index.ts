@@ -19,10 +19,11 @@ import { common } from "./common";
 import { errors } from "./errors";
 import { list } from "./list";
 import { settings } from "./settings";
+import { unsubscribe } from "./unsubscribe";
 
 export type { NotificationsNamespace, NotificationsNamespaceEntry } from "./types";
 
-export { bulk, channels, common, errors, list, settings };
+export { bulk, channels, common, errors, list, settings, unsubscribe };
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном.
@@ -47,6 +48,10 @@ export const notificationsNamespaces: readonly NotificationsNamespaceEntry[] = [
   // хатарноктарини домен мебошад (амали бебозгашт бар рӯи ҳазор гиранда), ва
   // тартиби реестр ҳамон тартиби «аз ҳаррӯза ба нодир»-ро нигоҳ медорад.
   ["bulk", bulk],
+  // Саҳифаи ОММАВИИ бекоркунӣ — ягона намespace-и ин домен, ки корбари
+  // ВОРИДНАШУДА мебинад. Он охирин меистад: тартиб «аз ҳаррӯза ба нодир»
+  // мемонад ва ҳеҷ саҳифаи дохилӣ ба он такя намекунад.
+  ["unsubscribe", unsubscribe],
 ];
 
 /**

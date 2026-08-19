@@ -100,6 +100,8 @@ __all__ = [
     "BILLING_TEMPLATES",
     "KNOWN_TEMPLATES",
     "TEMPLATE_REGISTRY",
+    "UNSUBSCRIBE_CONTEXT_KEY",
+    "UNSUBSCRIBE_FOOTER",
     "EmailTemplate",
     "MessageTemplate",
     "TemplateCategory",
@@ -289,12 +291,18 @@ TEMPLATE_REGISTRY: Final[dict[str, TemplateDefinition]] = {
     MessageTemplate.PORTAL_ANNOUNCEMENT: TemplateDefinition(
         code=MessageTemplate.PORTAL_ANNOUNCEMENT,
         subject="BuildHub — хабари нав дар бораи лоиҳаи шумо",
+        # 【ЧАРО ҶУМЛАИ «БЕКОР КАРДАНИ ОБУНА» АЗ ИН ҶО РАФТ】
+        # Ҳамин матн ҳам ба ``Notification.body``-и in-app меравад
+        # (``services_bulk._render``), ҳам ба мактуб. Дар кабинет ҳеҷ «поёни
+        # мактуб» вуҷуд надорад ва ҷумла ба дастури иҷронашаванда табдил
+        # меёфт. Бадтараш: дар ХУДИ мактуб низ ҳеҷ истинод набуд — матн
+        # ``{unsubscribe_url}`` надошт ва ҳеҷ токен ҳеҷ гоҳ дода намешуд.
+        # Акнун истинод дар ``UNSUBSCRIBE_FOOTER`` аст ва ТАНҲО он ҷо часпонда
+        # мешавад, ки URL-и ВОҚЕӢ мавҷуд бошад — ниг. ``render_email``.
         body=(
             "Салом!\n\n"
             "Дар бораи лоиҳаи шумо хабари нав ҳаст.\n"
-            "Тафсилотро дар кабинети муштарии BuildHub бинед.\n\n"
-            "Агар шумо чунин хабарҳоро гирифтан нахоҳед, аз истиноди "
-            "«бекор кардани обуна» дар поёни ҳамин мактуб истифода баред."
+            "Тафсилотро дар кабинети муштарии BuildHub бинед."
         ),
         channels=(ChannelCode.IN_APP, ChannelCode.EMAIL),
         category=TemplateCategory.MARKETING,
@@ -360,6 +368,24 @@ _FALLBACK: Final[tuple[str, str]] = (
     "Салом!\n\nДар кабинети худ маълумоти навро бинед.",
 )
 
+#: Калиди контекст, ки истиноди воқеии бекоркуниро мебарад.
+UNSUBSCRIBE_CONTEXT_KEY: Final = "unsubscribe_url"
+
+#: Поёни ҲАТМИИ ҳар мактуби МАРКЕТИНГӢ.
+#:
+#: *** ЧАРО ПОЁН ҶУДО АСТ, НА ҚИСМИ МАТНИ ҚОЛАБ ***
+#:
+#: Матни қолаб ду ҷои истифода дорад: ``Notification.title``/``body``-и in-app
+#: (``services_bulk._render`` бо контексти ХОЛӢ) ва худи мактуб
+#: (``services_delivery._email_payload`` бо ``data["template_context"]``).
+#: ``{unsubscribe_url}`` дар ХУДИ матн маънои онро дошт, ки сатри in-app
+#: «Бекор кардани обуна: —» нишон медиҳад — ``_SafeContext`` калиди набударо
+#: ба «—» табдил медиҳад. Поёни ҷудо танҳо он ҷо пайдо мешавад, ки URL-и
+#: ВОҚЕӢ дода шудааст.
+UNSUBSCRIBE_FOOTER: Final = (
+    "\n\n—\nАгар шумо чунин хабарҳоро гирифтан нахоҳед, обунаро бекор кунед:\n{unsubscribe_url}\n"
+)
+
 
 def render_email(template_code: str, context: Mapping[str, Any] | None = None) -> tuple[str, str]:
     """``(subject, body)``-и қолаб.
@@ -367,10 +393,35 @@ def render_email(template_code: str, context: Mapping[str, Any] | None = None) -
     Коди ношинос ``KeyError`` НАМЕДИҲАД, балки қолаби эҳтиётии ошкорро
     бармегардонад: даъваткунандаи он ҳамеша коди мо аст ва хатои имло бояд
     дар тест ошкор шавад, на дар вақти иҷро ба 500 табдил ёбад.
+
+    *** ПОЁНИ БЕКОРКУНӢ (Phase 19) ***
+
+    Барои қолаби ``MARKETING`` поёни ``UNSUBSCRIBE_FOOTER`` часпонда мешавад —
+    вале ТАНҲО он вақт, ки контекст истиноди ВОҚЕИРО дошта бошад. Ду сабаб:
+
+    * поён набояд ба сатри in-app афтад (он ҳамон қолабро бо контексти холӣ
+      render мекунад — ниг. ``services_bulk._render``);
+    * поёни «Бекор кардани обуна: —» аз набудани поён БАДТАР аст: он ба
+      гиранда дастури иҷронашаванда медиҳад ва маҳз ҳамон камбудии ҳуқуқист,
+      ки ин мавҷ мебандад.
+
+    Агар қолаб маркетингӣ бошад ва URL НАБОШАД, поён гузошта намешавад ва ин
+    ҷо ҳеҷ огоҳӣ навишта НАМЕШАВАД — ҳамин функсия сатри in-app-ро низ render
+    мекунад (``services_bulk._render`` бо контексти ХОЛӢ), ва огоҳӣ дар он роҳ
+    садои беҳуда мебуд. Қарори «мактуб фиристода нашавад» дар
+    ``services_bulk._dispatch_channels`` гирифта мешавад ва маҳз он ҷо
+    ``message_bulk_email_skipped_without_unsubscribe`` навишта мешавад.
     """
     definition = TEMPLATE_REGISTRY.get(str(template_code))
     subject, body = (definition.subject, definition.body) if definition else _FALLBACK
-    safe = _SafeContext({str(key): value for key, value in (context or {}).items()})
+    values = {str(key): value for key, value in (context or {}).items()}
+    if (
+        definition is not None
+        and definition.category == TemplateCategory.MARKETING
+        and str(values.get(UNSUBSCRIBE_CONTEXT_KEY) or "").strip()
+    ):
+        body = body + UNSUBSCRIBE_FOOTER
+    safe = _SafeContext(values)
     return subject.format_map(safe), body.format_map(safe)
 
 

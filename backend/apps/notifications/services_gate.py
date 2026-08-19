@@ -76,7 +76,11 @@ from .models import NotificationPreference
 
 __all__ = [
     "ALL_CHANNELS",
+    "CATEGORY_BY_TYPE",
+    "CATEGORY_DATA_KEY",
+    "CATEGORY_PREFIXES",
     "DEFAULT_CATEGORY",
+    "KNOWN_CATEGORIES",
     "MANDATORY_CATEGORIES",
     "QUIET_HOURS_EVENT_TYPE",
     "Channel",
@@ -84,6 +88,9 @@ __all__ = [
     "DeliveryDecision",
     "DeliveryReason",
     "NotificationCategory",
+    "category_for_type",
+    "category_of",
+    "customized_recipient_ids",
     "decide_channels",
     "decision_for",
     "default_preference",
@@ -92,6 +99,7 @@ __all__ = [
     "load_preference",
     "quiet_window_end",
     "resolve_channels",
+    "resolve_channels_many",
 ]
 
 
@@ -182,6 +190,19 @@ MANDATORY_CATEGORIES: Final[frozenset[str]] = frozenset(
         NotificationCategory.AUTH,
         NotificationCategory.BILLING,
         NotificationCategory.LEGAL,
+    }
+)
+
+#: Ҳамаи қиматҳои ЭЪТИБОРНОКИ категория — дарвозаи ``category_of``.
+KNOWN_CATEGORIES: Final[frozenset[str]] = frozenset(
+    {
+        NotificationCategory.SECURITY,
+        NotificationCategory.AUTH,
+        NotificationCategory.BILLING,
+        NotificationCategory.LEGAL,
+        NotificationCategory.TRANSACTIONAL,
+        NotificationCategory.OPERATIONAL,
+        NotificationCategory.MARKETING,
     }
 )
 
@@ -522,3 +543,176 @@ def is_allowed(decisions: tuple[DeliveryDecision, ...], channel: str) -> bool:
     """Кӯтоҳнавис барои даъваткунандагоне, ки танҳо ҳа/не мехоҳанд."""
     decision = decision_for(decisions, channel)
     return bool(decision and decision.allowed)
+
+
+# =============================================================================
+# КАТЕГОРИЯ АЗ НАВЪИ РӮЙДОД — барои даъваткунандагоне, ки онро эълон намекунанд
+# =============================================================================
+#
+# *** ЧАРО ИН ХАРИТА ЛОЗИМ ШУД (Phase 19) ***
+#
+# ``decide_channels`` категорияро талаб мекунад, вале даҳҳо даъваткунандаи
+# домен (``construction``, ``finance``, ``crm``, …) танҳо ``type``-и рӯйдодро
+# медиҳанд ва дар бораи вуҷуди категория умуман намедонанд. То ин мавҷ ин
+# аҳамият надошт, зеро дарвоза ҳеҷ гоҳ иҷро намешуд. Пас аз васл шудани роҳи
+# марказӣ (``services.notify`` → ``queue_delivery``) он якбора аҳамияти
+# ҳаётан муҳим гирифт: бе харита ҲАР паём ``OPERATIONAL`` мешуд ва паёми
+# ҳатмии биллинг бо як чекбокси корбар хомӯш мегардид.
+#
+# 【ЧАРО ПРЕФИКС БАРОИ ЯКЕ ВА РӮЙХАТИ ДАҚИҚ БАРОИ ДИГАРЕ】
+# ``security.``/``auth.``/``legal.`` фазои НОМИ пурра ҳатмианд: ҳар рӯйдоди
+# нави ин се оила бо таърифи худ ҳатмист ва фаромӯш кардани он хатари
+# бехатарӣ мебуд. Фазои ``saas.`` бошад омехта аст — ``saas.payment_due``
+# ҳатмист, вале ``saas.plan_changed`` ва ``saas.limit_80`` хабари оддианд ва
+# корбар ҳақ дорад онҳоро хомӯш кунад. Префикси умумӣ барои ``saas.`` маънои
+# онро дошт, ки чор рӯйдоди иттилоотӣ низ аз ҳар танзимот убур мекунанд.
+CATEGORY_PREFIXES: Final[tuple[tuple[str, str], ...]] = (
+    ("security.", NotificationCategory.SECURITY),
+    ("auth.", NotificationCategory.AUTH),
+    ("legal.", NotificationCategory.LEGAL),
+)
+
+#: Рӯйдодҳои НОМБАРШУДАи биллинг — ниг. эзоҳи боло дар бораи фазои ``saas.``.
+CATEGORY_BY_TYPE: Final[dict[str, str]] = {
+    "saas.invoice_issued": NotificationCategory.BILLING,
+    "saas.payment_due": NotificationCategory.BILLING,
+    "saas.payment_failed": NotificationCategory.BILLING,
+    "saas.trial_ending": NotificationCategory.BILLING,
+    "saas.trial_expired": NotificationCategory.BILLING,
+    "saas.company_suspended": NotificationCategory.BILLING,
+}
+
+
+#: Калиди ``Notification.data``, ки категорияи ОШКОРИ даъваткунандаро мебарад.
+#:
+#: *** ЧАРО КАТЕГОРИЯ БОЯД ДАР САТР НИГОҲ ДОШТА ШАВАД ***
+#:
+#: Қарори дарвоза ДУ бор гирифта мешавад ва ин қасдан аст: як бор ҳангоми
+#: партофтан (``services.dispatch_delivery`` — то task-и бефоида сохта нашавад)
+#: ва як бор дар худи worker (``tasks._gate_decision`` — то тирезаи соатҳои
+#: хомӯшӣ ва танзимоти байни ин ду лаҳза иваз шуда бошад, эҳтиром шавад).
+#:
+#: Агар категория танҳо аргументи Python мебуд, даъвати дуюм онро ГУМ мекард:
+#: ``notify(category=BILLING)`` дарвозаро мегузаронд, вале worker ҳамон паёмро
+#: ``OPERATIONAL`` мехонд ва бо чекбокси хомӯши корбар мебаст — яъне паёми
+#: ҲАТМӢ хомӯшона мемурд ва ҳеҷ ҷо сабт намешуд. Сатр ягона ҷоест, ки ҳарду
+#: даъват онро мебинанд.
+CATEGORY_DATA_KEY: Final = "category"
+
+
+def category_of(notification) -> str:
+    """Категорияи ЯК огоҳинома — эълони ошкор, вагарна харитаи навъ.
+
+    Тартиб: ``data["category"]`` (агар қимати шинос бошад) → ``category_for_type``.
+    Қимати ношинос нодида гирифта мешавад: даъваткунандаи бегона наметавонад
+    бо сатри худсохт категорияи ҳатмиро ихтироъ кунад.
+    """
+    data = getattr(notification, "data", None)
+    if isinstance(data, dict):
+        declared = str(data.get(CATEGORY_DATA_KEY) or "")
+        if declared in KNOWN_CATEGORIES:
+            return declared
+    return category_for_type(getattr(notification, "type", ""))
+
+
+def category_for_type(notification_type: str) -> str:
+    """Категорияи маъноии рӯйдод аз рӯи ``Notification.type``.
+
+    Ҷавоби пешфарз ``DEFAULT_CATEGORY`` (``OPERATIONAL``) аст ва ин ҚАСДАН
+    аст: навъи ношинос ҳамеша ба танзимоти корбар ТОБЕЪ мемонад. Категорияи
+    ҳатмӣ танҳо он ҷо дода мешавад, ки мо онро ошкоро эълон карда бошем —
+    вагарна ҳар рӯйдоди нав тасодуфан дарвозаро убур мекард.
+
+    Даъваткунанда метавонад категорияро ОШКОРО диҳад (``notify(category=…)``)
+    ва он ҳамеша бартарӣ дорад — ин харита танҳо пуркунандаи набудани қарор
+    аст.
+    """
+    value = str(notification_type or "")
+    exact = CATEGORY_BY_TYPE.get(value)
+    if exact is not None:
+        return exact
+    for prefix, category in CATEGORY_PREFIXES:
+        if value.startswith(prefix):
+            return category
+    return DEFAULT_CATEGORY
+
+
+# =============================================================================
+# ҚАРОР БАРОИ РӮЙХАТИ ГИРАНДАГОН — бе пурсиши сатрӣ
+# =============================================================================
+def customized_recipient_ids(*, company, recipients, notification_type: str) -> set[str]:
+    """Кадом гирандагон УМУМАН сатри танзимот доранд — ЯК пурсиш.
+
+    *** ЧАРО ИН ПУРСИШИ ИЛОВАГӢ АРЗОНТАР АЗ НАБУДАНИ ОН АСТ ***
+
+    ``resolve_channels`` барои ҲАР гиранда як пурсиш мезанад
+    (``load_preference``). Дар вазифаи даврии 10 000-нафара ин 10 000 пурсиш
+    аст — маҳз ҳамон камбудии сатрӣ, ки ``notify_many`` барои куштани он
+    сохта шуда буд.
+
+    Вале сатри ``NotificationPreference`` танҳо он вақт пайдо мешавад, ки
+    корбар ХУДАШ ба чекбокс даст расонад — яъне барои аксарияти мутлақи
+    гирандагон он вуҷуд НАДОРАД. Ин пурсиш маҳз ҳамин рӯйхати кӯтоҳро мегирад
+    ва боқимонда ``default_preference()`` мешавад.
+
+    【ЧАРО ҚОИДАИ БАРТАРИЯТ ИН ҶО ТАКРОР НАМЕШАВАД】``load_preference``
+    қоидаи нозуке дорад (сатри навъи мушаххас бартарӣ дорад, соатҳои хомӯшӣ
+    метавонанд аз сатри ``*`` оянд). Нусхабардории он маҳз ҳамон хатоест, ки
+    docstring-и ин модул манъ мекунад. Аз ин рӯ ин ҷо ТАНҲО саволи «оё сатр
+    ҳаст?» ҳал мешавад, ва барои ҳар «ҳа» худи дарвоза даъват мешавад.
+    """
+    company_id = getattr(company, "pk", company)
+    ids = [str(getattr(item, "pk", item)) for item in recipients if item is not None]
+    if company_id is None or not ids:
+        return set()
+    rows = NotificationPreference.objects.filter(
+        company_id=company_id,
+        user_id__in=ids,
+        event_type__in=[str(notification_type), QUIET_HOURS_EVENT_TYPE],
+    ).values_list("user_id", flat=True)
+    return {str(value) for value in rows}
+
+
+def resolve_channels_many(
+    *,
+    company,
+    recipients,
+    notification_type: str,
+    category: str = DEFAULT_CATEGORY,
+    moment: dt.datetime | None = None,
+) -> dict[str, tuple[DeliveryDecision, ...]]:
+    """``resolve_channels`` барои РӮЙХАТ — бе пурсиши сатрӣ.
+
+    Калиди натиҷа ``str(recipient.pk)`` аст, на худи объект: даъваткунанда
+    аксар вақт сатрҳои ``bulk_create``-и навсохтаро дар даст дорад ва
+    муқоисаи объектҳо он ҷо ба ҳеҷ ваҷҳ боэътимод нест.
+
+    ЛАҲЗА як бор гирифта мешавад ва ба ҳамаи қарорҳо як хел меравад: даъвати
+    сатрии ``timezone.now()`` дар сарҳади тирезаи соатҳои хомӯшӣ ду қарори ба
+    ҳам зидро медод — ҳамон далели ``portal.customer_decisions``.
+    """
+    instant = moment or timezone.now()
+    customized = customized_recipient_ids(
+        company=company, recipients=recipients, notification_type=notification_type
+    )
+    shared = default_preference()
+    result: dict[str, tuple[DeliveryDecision, ...]] = {}
+    for recipient in recipients:
+        if recipient is None:
+            continue
+        key = str(getattr(recipient, "pk", recipient))
+        preference = (
+            load_preference(
+                company=company, recipient=recipient, notification_type=notification_type
+            )
+            if key in customized
+            else shared
+        )
+        result[key] = decide_channels(
+            company=company,
+            preference=preference,
+            category=category,
+            recipient=recipient,
+            moment=instant,
+        )
+    return result

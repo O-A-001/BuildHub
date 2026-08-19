@@ -32,7 +32,15 @@ import {
 import type { NotificationsNamespace } from "../types";
 
 /** Тартиби namespace-ҳо — тағйири он бояд ошкор бошад. */
-const NAMESPACE_NAMES = ["common", "errors", "channels", "list", "settings", "bulk"];
+const NAMESPACE_NAMES = [
+  "common",
+  "errors",
+  "channels",
+  "list",
+  "settings",
+  "bulk",
+  "unsubscribe",
+];
 
 /**
  * Кадом namespace кадом префиксро СОҲИБӢ мекунад.
@@ -51,6 +59,7 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
   list: ["notifications.list."],
   settings: ["notifications.settings.", "notifications.quietHours."],
   bulk: ["notifications.bulk."],
+  unsubscribe: ["notifications.unsubscribe."],
 };
 
 /** Кодҳои умумии транспорт, ки саҳифаҳои модул ҳар рӯз мебинанд. */

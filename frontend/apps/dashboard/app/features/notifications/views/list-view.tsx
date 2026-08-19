@@ -21,10 +21,18 @@
 // саҳифа худ ба худ ба филтри СЕРВЕРӢ мегузарад — ҳеҷ сатри ин файл иваз
 // намешавад.
 //
-// *** «ҲАМАРО ХОНДАН» ҲАДДИ ОШКОР ДОРАД ***
-// Сарҳади `read-all/` вуҷуд надорад (портал онро дорад, кабинети корманд — не),
-// бинобар ин мизоҷ сатрҳои саҳифаи ҷориро якто-якто мехонад. Матни тугма ва
-// паёми натиҷа ин ҳақиқатро пинҳон намекунанд.
+// *** «ҲАМАРО ХОНДАН» АКНУН ЯК ДАРХОСТ АСТ (Phase 19) ***
+//
+// Нусхаи пешинаи ҳамин эзоҳ мегуфт: «сарҳади `read-all/` вуҷуд надорад
+// (портал онро дорад, кабинети корманд — не)». Ин НОДУРУСТ буд:
+// `NotificationViewSet.read_all` аз рӯзи аввал вуҷуд дошт ва як `UPDATE`-и SQL
+// мезанад. Дар санҷиши зинда як клик 27 `POST`-и ҷудогона медод — ҳалқае, ки
+// танҳо аз ҳамон ҷумлаи нодуруст мерӯид, ва он танҳо САҲИФАИ ҶОРИРО мегирифт:
+// корбари 400-сатра тугмаро чор бор мезад ва ҳар бор даҳҳо дархост
+// мефиристод.
+//
+// Ҳоло тугма `client.notifications.readAll()`-ро даъват мекунад — ҳамаи
+// нохондаҳои корбар, як дархост, идемпотент.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -46,6 +54,7 @@ import {
   NotificationPagination,
   NotificationTable,
   dateTimeText,
+  useUnreadCount,
   monoStyle,
   notificationColors,
   notificationControlStyle,
@@ -93,6 +102,21 @@ export function notificationTarget(
     if (typeof value === "string" && value !== "") return { kind: "id", key, value };
   }
   return null;
+}
+
+/**
+ * ID-и объект дар шакли КӮТОҲ — ФУНКСИЯИ СОФ (тест онро мустақим даъват мекунад).
+ *
+ * *** ЧАРО UUID-и ПУРРА ДИГАР НАМОЁН НЕСТ ***
+ * Сатри `document_id: 5838e8fe-1a2b-4c3d-9e8f-0a1b2c3d4e5f` дар ҷадвал ҷои
+ * як сутунро мегирифт ва барои корбар маънои НОЛ дошт — вай на онро мехонад,
+ * на ба хотир мегирад. Ҳашт аломати аввал барои шинохтани сатр дар журнал ва
+ * барои дастгирӣ кофист, ва нусхаи ПУРРА дар `title` мемонад: маҳз он ҷо
+ * дастгирӣ онро нусхабардорӣ мекунад.
+ */
+export function shortTargetId(value: string): string {
+  const text = value.trim();
+  return text.length > 8 ? `${text.slice(0, 8)}…` : text;
 }
 
 /**
@@ -177,25 +201,34 @@ export function NotificationListView() {
     },
   });
 
-  const readAll = useNotificationMutation(
-    async (ids: readonly string[]) => client.notifications.markAllRead(ids),
-    {
-      onSuccess: (result) => {
-        setReadAllNote(
-          result.skipped > 0
-            ? t("notifications.list.readAllPartial")
-            : t("notifications.list.readAllDone")
-        );
-        list.reload();
-        void refreshUnread();
-      },
-    }
-  );
+  // ЯК дархост барои ҲАМАИ нохондаҳо — ниг. эзоҳи сарлавҳаи файл.
+  const readAll = useNotificationMutation(async () => client.notifications.readAll(), {
+    onSuccess: (result) => {
+      setReadAllNote(
+        result.updated === 0
+          ? t("notifications.list.readAllEmpty")
+          : t("notifications.list.readAllDone")
+      );
+      list.reload();
+      void refreshUnread();
+    },
+  });
 
   const serverFilters = capability === "supported";
   const rows = serverFilters ? list.items : applyLocalFilter(list.items, list.filters);
   const filtersActive = list.filters.status !== "" || list.filters.type !== "";
-  const unreadOnPage = rows.filter((row) => row.status === "unread").map((row) => row.id);
+  const unreadOnPage = rows.filter((row) => row.status === "unread").length;
+
+  /*
+    *** ЧАРО ТУГМА АЗ РАҚАМИ УМУМӢ ВОБАСТА АСТ, НА АЗ САҲИФА ***
+    Амал ҳамаи нохондаҳои корбарро мегирад, бинобар ин «дар ин саҳифа сатри
+    нохонда нест» дигар сабаби хомӯш кардани тугма НЕСТ: корбар метавонад дар
+    саҳифаи дуюм истода бошад ва саҳифаи якум пур аз нохонда бошад.
+    `useUnreadCount()` `null` медиҳад, вақте сервер ҷавоб надод — дар он ҳолат
+    ба сатрҳои саҳифа бармегардем, то тугма ҳеҷ гоҳ бе сабаб хомӯш нашавад.
+  */
+  const unreadTotal = useUnreadCount();
+  const nothingToRead = unreadTotal === null ? unreadOnPage === 0 : unreadTotal === 0;
 
   const busy = readOne.loading || readAll.loading;
 
@@ -225,12 +258,10 @@ export function NotificationListView() {
             <button
               type="button"
               className="bhm-focusable"
-              disabled={busy || unreadOnPage.length === 0}
+              disabled={busy || nothingToRead}
               onClick={() => {
-                setReadAllNote(
-                  unreadOnPage.length === 0 ? t("notifications.list.readAllEmpty") : null
-                );
-                void readAll.mutate(unreadOnPage);
+                setReadAllNote(null);
+                void readAll.mutate();
               }}
             >
               {t("notifications.list.action.readAll")}
@@ -368,11 +399,20 @@ export function NotificationListView() {
                           {t("notifications.list.action.open")}
                         </Link>
                       ) : (
+                        /*
+                          Тамғаи ТАРҶУМАШУДА + ID-и кӯтоҳ. Сатри `document_id:
+                          5838e8fe-…`-и пештара номи майдони БАЗАРО ба корбар
+                          нишон медод ва ним сутунро бо UUID пур мекард.
+                          Нусхаи пурраи ID дар `title` мемонад — маҳз онро
+                          дастгирӣ мепурсад.
+                        */
                         <span
                           style={{ ...monoStyle, color: notificationColors.textMuted }}
-                          title={t("notifications.list.targetHint")}
+                          title={`${t("notifications.list.targetHint")} ${target.value}`}
                         >
-                          {`${target.key}: ${target.value}`}
+                          {`${t(`notifications.list.target.${target.key}`)}: ${shortTargetId(
+                            target.value
+                          )}`}
                         </span>
                       )}
                     </span>

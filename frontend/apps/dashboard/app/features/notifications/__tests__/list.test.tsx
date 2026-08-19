@@ -196,35 +196,21 @@ describe("рӯйхат · хондан", () => {
     await waitFor(() => expect(unreadCount.mock.calls.length).toBeGreaterThan(1));
   });
 
-  it("«ҳамаро хондан» танҳо сатрҳои НОХОНДАи саҳифаро мефиристад", async () => {
+  it("«ҳамаро хондан» ЯК дархост мезанад, на ҳалқаи сатрҳо", async () => {
+    /*
+      Камбудии воқеӣ: як клик 27 `POST`-и ҷудогона медод ва ҳалқа танҳо
+      САҲИФАИ ҶОРИРО мегирифт. Тест ҳарду тарафро мебандад — ҳам шумораи
+      дархост, ҳам он ки ҳеҷ `read(id)`-и сатрӣ намеравад.
+    */
     const user = userEvent.setup();
-    const markAllRead = vi.fn(async (ids: readonly string[]) => ({
-      marked: ids.length,
-      skipped: 0,
-    }));
-    auth.state = makeNotificationsAuth({
-      permissions: ["notification.view"],
-      notifications: { list: async () => paginated(ROWS), markAllRead, unreadCount: async () => 1 },
-    });
-    renderWithLocale(<NotificationListView />);
-
-    expect(await screen.findByText("Хабари як")).toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", { name: t("notifications.list.action.readAll") })
-    );
-
-    // `n-2` аллакай хонда шудааст — вай ба ҳалқа намеафтад.
-    await waitFor(() => expect(markAllRead).toHaveBeenCalledWith(["n-1"]));
-    expect(await screen.findByText(t("notifications.list.readAllDone"))).toBeInTheDocument();
-  });
-
-  it("ҳадди амал ошкоро эълон мешавад, на хомӯшона", async () => {
-    const user = userEvent.setup();
+    const readAll = vi.fn(async () => ({ updated: 41 }));
+    const read = vi.fn(async () => makeNotification({ id: "n-1" }));
     auth.state = makeNotificationsAuth({
       permissions: ["notification.view"],
       notifications: {
         list: async () => paginated(ROWS),
-        markAllRead: async () => ({ marked: 1, skipped: 40 }),
+        readAll,
+        read,
         unreadCount: async () => 41,
       },
     });
@@ -233,6 +219,55 @@ describe("рӯйхат · хондан", () => {
     expect(await screen.findByText("Хабари як")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: t("notifications.list.action.readAll") }));
 
-    expect(await screen.findByText(t("notifications.list.readAllPartial"))).toBeInTheDocument();
+    await waitFor(() => expect(readAll).toHaveBeenCalledTimes(1));
+    expect(read).not.toHaveBeenCalled();
+    expect(await screen.findByText(t("notifications.list.readAllDone"))).toBeInTheDocument();
+  });
+
+  it("даъвати такрорӣ `0` мегирад ва инро ОШКОРО мегӯяд", async () => {
+    // Амал идемпотент аст: сервер `updated: 0` медиҳад ва саҳифа набояд
+    // «ҳамааш хонда шуд»-и дурӯғро такрор кунад.
+    const user = userEvent.setup();
+    auth.state = makeNotificationsAuth({
+      permissions: ["notification.view"],
+      notifications: {
+        list: async () => paginated(ROWS),
+        readAll: async () => ({ updated: 0 }),
+        unreadCount: async () => 3,
+      },
+    });
+    renderWithLocale(<NotificationListView />);
+
+    expect(await screen.findByText("Хабари як")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t("notifications.list.action.readAll") }));
+
+    expect(await screen.findByText(t("notifications.list.readAllEmpty"))).toBeInTheDocument();
+  });
+
+  it("ID-и объект бо ТАМҒАИ тарҷумашуда ва шакли кӯтоҳ намоён мешавад", async () => {
+    /*
+      То ин мавҷ ҷадвал `document_id: 5838e8fe-1a2b-…`-ро айнан чоп мекард —
+      номи майдони БАЗА ва UUID-и пурра. Корбар аз он ҳеҷ чиз намефаҳмид.
+    */
+    auth.state = makeNotificationsAuth({
+      permissions: ["notification.view"],
+      notifications: {
+        list: async () =>
+          paginated([
+            makeNotification({
+              id: "n-1",
+              title: "Хабари як",
+              data: { document_id: "5838e8fe-1a2b-4c3d-9e8f-0a1b2c3d4e5f" },
+            }),
+          ]),
+        unreadCount: async () => 1,
+      },
+    });
+    renderWithLocale(<NotificationListView />);
+
+    expect(
+      await screen.findByText(`${t("notifications.list.target.document_id")}: 5838e8fe…`)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/document_id:/)).toBeNull();
   });
 });

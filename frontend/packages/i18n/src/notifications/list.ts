@@ -8,10 +8,19 @@
 // интихоб шуд: филтр КОР МЕКУНАД, вале дар саҳифаи ҶОРӢ, ва баннер ошкоро
 // мегӯяд, ки рақами умумӣ ба филтр тааллуқ надорад.
 //
-// *** ЧАРО «ҲАМАРО ХОНДАН» ҲАД ДОРАД ***
-// Сарҳади `read-all/` вуҷуд надорад ва мизоҷ ҳар сатрро ҷудогона мехонад.
-// Матн ин ҳақиқатро пинҳон намекунад: пас аз як зарба метавонад боқимонда
-// монад ва тугма бояд дубора зада шавад.
+// *** «ҲАМАРО ХОНДАН» АКНУН ЯК ДАРХОСТ АСТ (Phase 19) ***
+// Нусхаи пешинаи ҳамин эзоҳ мегуфт: «сарҳади `read-all/` вуҷуд надорад ва
+// мизоҷ ҳар сатрро ҷудогона мехонад». Ин НОДУРУСТ буд —
+// `NotificationViewSet.read_all` аз рӯзи аввал вуҷуд дошт (`GET` ба он `405`
+// медиҳад, яъне роҳ ҳаст ва танҳо методи дигар мехоҳад). Матни кӯҳна ба
+// корбар маҳдудияти ихтироъшударо мегуфт ва мизоҷ як клики ӯро ба даҳҳо
+// дархост табдил медод.
+//
+// *** ЧАРО ID-и ХОМ ДИГАР НАМОЁН НЕСТ ***
+// `data.document_id` ҳамчун `document_id: 5838e8fe-…` render мешуд — сатри
+// мошинӣ, ки барои корбар маънои нол дорад. Акнун калид ТАРҶУМА мешавад ва
+// худи UUID ба шакли кӯтоҳ меафтад; нусхаи пурра дар `title` мемонад, зеро
+// дастгирӣ маҳз онро мепурсад.
 
 import type { NotificationsNamespace } from "./types";
 
@@ -31,11 +40,16 @@ export const list: NotificationsNamespace = {
     "notifications.list.action.readAll": "Ҳамаро хондашуда кардан",
     "notifications.list.action.open": "Ба объект гузаштан",
     "notifications.list.readAllHint":
-      "Сатрҳои саҳифаи ҷорӣ якто-якто хондашуда карда мешаванд — сарҳади умумии «ҳамаро хондан» дар сервер ҳанӯз нест.",
-    "notifications.list.readAllDone": "Ҳамаи сатрҳои интихобшуда хондашуда шуданд.",
-    "notifications.list.readAllPartial":
-      "Як қисми сатрҳо аз ҳадди як амал берун монд — тугмаро дубора пахш кунед.",
-    "notifications.list.readAllEmpty": "Дар ин саҳифа сатри хонданашуда нест.",
+      "Ҳамаи огоҳиномаҳои хонданашудаи шумо бо ЯК дархост хондашуда карда мешаванд — на танҳо саҳифаи ҷорӣ.",
+    "notifications.list.readAllDone": "Ҳамаи огоҳиномаҳои хонданашуда хондашуда шуданд.",
+    "notifications.list.readAllEmpty": "Огоҳиномаи хонданашуда нест.",
+    "notifications.list.target.document_id": "Ҳуҷҷат",
+    "notifications.list.target.project_id": "Лоиҳа",
+    "notifications.list.target.unit_id": "Воҳид",
+    "notifications.list.target.lead_id": "Лид",
+    "notifications.list.target.contact_id": "Контакт",
+    "notifications.list.target.invoice_id": "Ҳисобнома",
+    "notifications.list.target.task_id": "Вазифа",
     "notifications.list.filter.status": "Ҳолат",
     "notifications.list.filter.type": "Навъи рӯйдод",
     "notifications.list.filter.all": "Ҳама",
@@ -62,11 +76,16 @@ export const list: NotificationsNamespace = {
     "notifications.list.action.readAll": "Отметить все прочитанными",
     "notifications.list.action.open": "Перейти к объекту",
     "notifications.list.readAllHint":
-      "Строки текущей страницы отмечаются по одной — общего серверного «прочитать всё» пока нет.",
-    "notifications.list.readAllDone": "Все выбранные строки отмечены прочитанными.",
-    "notifications.list.readAllPartial":
-      "Часть строк не вошла в лимит одной операции — нажмите кнопку ещё раз.",
-    "notifications.list.readAllEmpty": "На этой странице нет непрочитанных строк.",
+      "Все ваши непрочитанные уведомления отмечаются ОДНИМ запросом — не только текущая страница.",
+    "notifications.list.readAllDone": "Все непрочитанные уведомления отмечены прочитанными.",
+    "notifications.list.readAllEmpty": "Непрочитанных уведомлений нет.",
+    "notifications.list.target.document_id": "Документ",
+    "notifications.list.target.project_id": "Проект",
+    "notifications.list.target.unit_id": "Объект",
+    "notifications.list.target.lead_id": "Лид",
+    "notifications.list.target.contact_id": "Контакт",
+    "notifications.list.target.invoice_id": "Счёт",
+    "notifications.list.target.task_id": "Задача",
     "notifications.list.filter.status": "Состояние",
     "notifications.list.filter.type": "Тип события",
     "notifications.list.filter.all": "Все",
@@ -93,11 +112,16 @@ export const list: NotificationsNamespace = {
     "notifications.list.action.readAll": "Mark all as read",
     "notifications.list.action.open": "Go to the object",
     "notifications.list.readAllHint":
-      "Rows on the current page are marked one by one — there is no server-side mark-all endpoint yet.",
-    "notifications.list.readAllDone": "All selected rows were marked as read.",
-    "notifications.list.readAllPartial":
-      "Some rows did not fit into one operation — press the button again.",
-    "notifications.list.readAllEmpty": "There are no unread rows on this page.",
+      "All of your unread notifications are marked in ONE request — not just the current page.",
+    "notifications.list.readAllDone": "All unread notifications were marked as read.",
+    "notifications.list.readAllEmpty": "There are no unread notifications.",
+    "notifications.list.target.document_id": "Document",
+    "notifications.list.target.project_id": "Project",
+    "notifications.list.target.unit_id": "Unit",
+    "notifications.list.target.lead_id": "Lead",
+    "notifications.list.target.contact_id": "Contact",
+    "notifications.list.target.invoice_id": "Invoice",
+    "notifications.list.target.task_id": "Task",
     "notifications.list.filter.status": "State",
     "notifications.list.filter.type": "Event type",
     "notifications.list.filter.all": "All",

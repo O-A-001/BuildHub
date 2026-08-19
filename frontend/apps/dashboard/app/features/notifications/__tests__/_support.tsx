@@ -153,6 +153,8 @@ export interface NotificationsClientStub {
     ids: readonly string[],
     limit?: number
   ) => Promise<{ marked: number; skipped: number }>;
+  /** `POST /notifications/read-all/` — ЯК дархост барои ҳамаи нохондаҳо. */
+  readAll?: (key?: string) => Promise<{ updated: number }>;
   unreadCount?: () => Promise<number | null>;
   filterCapability?: () => Promise<NotificationFilterCapability>;
   preferences?: {

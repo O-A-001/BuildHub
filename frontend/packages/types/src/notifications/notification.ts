@@ -174,3 +174,43 @@ export interface NotificationPreferenceUpsertBody {
  * ваъдаи филтр намедиҳад ва ҳеҷ рақами нохонда намесозад.
  */
 export type NotificationFilterCapability = "supported" | "unsupported" | "unknown";
+
+// =============================================================================
+// 5. Ҷавобҳои амали ГУРӮҲӢ
+// =============================================================================
+
+/**
+ * Ҷавоби `GET /api/v1/notifications/unread-count/`.
+ *
+ * *** ЧАРО ИН ТИП ЛОЗИМ ШУД ***
+ * Мизоҷ рақами нохондаро аз `list({status:"unread", page_size:1}).count`
+ * мегирифт — яъне як дархости рӯйхат барои як рақам, ва он танҳо вақте кор
+ * мекард, ки филтри сервер дастгирӣ шавад. Сарҳади ҷудо аз рӯзи аввал вуҷуд
+ * дошт (`NotificationViewSet.unread_count`) ва мизоҷ онро намедид.
+ */
+export interface NotificationUnreadCountResponse {
+  count: number;
+}
+
+/**
+ * Ҷавоби `POST /api/v1/notifications/read-all/`.
+ *
+ * `updated` рақами ВОҚЕИИ сатрҳои ивазшуда аст. Даъвати такрорӣ `0` медиҳад —
+ * амал идемпотент аст ва хато НАМЕДИҲАД.
+ */
+export interface NotificationReadAllResponse {
+  updated: number;
+}
+
+/**
+ * Ҷавоби сарҳади ОММАВИИ `/api/v1/notifications/unsubscribe/`.
+ *
+ * Ҳеҷ маълумоти шахсӣ надорад ва ин қасдан аст: истинод бе auth кушода
+ * мешавад ва метавонад ба даст афтад (форвард, log-и почта). Ду байрақ
+ * саволи «оё истинод кор мекунад» ва «оё аллакай бекор шудааст»-ро ҷавоб
+ * медиҳанд ва аз он ҳеҷ кас e-mail ё ширкатро намефаҳмад.
+ */
+export interface MarketingUnsubscribeStatus {
+  valid: boolean;
+  unsubscribed: boolean;
+}
