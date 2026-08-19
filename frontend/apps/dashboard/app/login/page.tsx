@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
@@ -69,6 +70,15 @@ export default function LoginPage() {
               {busy ? t("common.loading") : t("auth.login")}
             </Button>
           </form>
+          {/* Линки барқарорсозӣ (Phase 19). То ин ҷо ҳеҷ як аз се саҳифаи
+              вуруд онро надошт: саҳифаи `/reset-password` танҳо дар портали
+              МУШТАРӢ вуҷуд дошт ва корманд ҳатто ҷараёнро оғоз карда
+              наметавонист. */}
+          <div className="row" style={{ marginTop: 12 }}>
+            <Link href="/reset-password" data-testid="login-forgot-password">
+              {t("auth.forgotPassword")}
+            </Link>
+          </div>
           <div className="row" style={{ marginTop: 12 }}>
             <button onClick={() => setLocale("tg")} className="muted">
               TJ

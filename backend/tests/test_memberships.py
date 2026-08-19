@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from urllib.parse import parse_qs, urlparse
+
 import pytest
+from django.utils import timezone
 
 from apps.memberships import services
 from apps.memberships.models import Invitation, Membership
@@ -72,3 +75,99 @@ def test_expired_invitation_rejected(make_company):
     with pytest.raises(err.AppError) as exc:
         services.accept_invitation(raw)
     assert exc.value.code == "invitation_expired"
+
+
+# ===========================================================================
+# Phase 19 — мактуби ДАЪВАТ линки қабулро мебарад (P0-3)
+# ===========================================================================
+#
+# *** ЧАРО ИН ТЕСТ ВУҶУД ДОРАД ***
+#
+# `send_invitation_email` то Phase 19 дар матн танҳо «Токени даъват: <32
+# аломати тасодуфӣ>» менавишт ва ҳеҷ саҳифаро номбар намекард. Backend-и
+# қабул пурра кор мекард, вале гиранда ба он расида наметавонист — яъне
+# ҳалқаи «ширкат дастаи худро ҷамъ мекунад» маҳз дар қуттии почта канда
+# мешуд. Ҳеҷ тест инро намедид, зеро ҳамаи тестҳои мавҷуда токенро аз
+# ҚАБАТИ СЕРВИС мегирифтанд (`create_invitation` -> `raw`), на аз мактуб.
+#
+# Ин тест роҳи КОРБАРро мегузарад: мактубро мехонад ва аз он линкро
+# мебарорад — ҳамон намунаи `tests/test_auth_password_reset.py::link_url`.
+#
+# 【ЧАРО ВАЗИФА МУСТАҚИМ ДАЪВАТ МЕШАВАД】`queue_email_invitation` онро дар
+# `transaction.on_commit` мегузорад, вале `pytest.mark.django_db` тамоми
+# тестро дар транзаксияи баргардонидашаванда мегузаронад — commit ҳеҷ гоҳ
+# намешавад. Даъвати рости функсия маҳз ҳамон кодро месанҷад, бе брокер.
+
+INVITE_LINK_BASE = "https://app.example.com/accept-invitation"
+
+
+def _invitation_mail(company, owner, email: str = "invited@example.com"):
+    """Даъват месозад, вазифаро иҷро мекунад ва номаи ягонаро бармегардонад."""
+    from django.core import mail
+
+    from apps.notifications.tasks import send_invitation_email
+
+    invitation, raw = services.create_invitation(company, invited_by=owner, email=email)
+    mail.outbox.clear()
+    result = send_invitation_email(str(invitation.id), raw)
+    assert result == "sent", result
+    assert len(mail.outbox) == 1
+    return mail.outbox[0], raw
+
+
+def _link_of(message) -> str:
+    for word in message.body.split():
+        if "token=" in word:
+            return word
+    raise AssertionError(f"Дар нома истиноди қабул нест:\n{message.body}")
+
+
+def test_invitation_email_carries_accept_link(make_company, settings):
+    settings.INVITATION_URL_BASE = INVITE_LINK_BASE
+    company, owner, _ = make_company("Акме", slug="akme-invite-link")
+
+    message, raw = _invitation_mail(company, owner)
+
+    link = _link_of(message)
+    assert link.startswith(f"{INVITE_LINK_BASE}?token="), link
+    # Токен маҳз дар `?token=` меравад: саҳифаи қабул онро аз
+    # `useSearchParams().get("token")` мехонад ва роҳи динамикӣ НАДОРАД.
+    parsed = parse_qs(urlparse(link).query)
+    assert parsed["token"] == [raw]
+    # Токени ХОМ дигар «танҳо худаш» дар матн намеистад — гиранда бояд линки
+    # кликшавандаро бинад, на сатри тасодуфиро.
+    assert "Токени даъват:" not in message.body
+
+
+def test_invitation_email_names_the_company_and_the_deadline(make_company, settings):
+    """Гиранда бояд пеш аз клик «ин киро» ва «то кай»-ро бифаҳмад."""
+    settings.INVITATION_URL_BASE = INVITE_LINK_BASE
+    company, owner, _ = make_company("Сохтмони Душанбе", slug="dushanbe-invite-link")
+
+    message, _raw = _invitation_mail(company, owner)
+
+    assert company.name in message.body
+    invitation = Invitation.objects.get(email="invited@example.com")
+    assert timezone.localtime(invitation.expires_at).strftime("%d.%m.%Y") in message.body
+
+
+def test_invitation_email_without_base_logs_and_keeps_the_token(make_company, settings, caplog):
+    """Асоси набуда даъватро НАМЕКУШАД, вале хомӯш ҳам намемонад."""
+    import logging
+
+    settings.INVITATION_URL_BASE = ""
+    company, owner, _ = make_company("Акме-2", slug="akme-no-base")
+
+    logger = logging.getLogger("buildhub")
+    previous = logger.propagate
+    logger.propagate = True
+    try:
+        with caplog.at_level(logging.ERROR, logger="buildhub.notifications"):
+            message, raw = _invitation_mail(company, owner, email="fallback@example.com")
+    finally:
+        logger.propagate = previous
+
+    assert raw in message.body
+    assert any(record.message == "invitation_url_base_missing" for record in caplog.records), [
+        record.message for record in caplog.records
+    ]

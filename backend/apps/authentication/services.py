@@ -477,14 +477,69 @@ def password_reset_url_base() -> str:
     return str(getattr(settings, "PASSWORD_RESET_URL_BASE", "") or "").strip().rstrip("/")
 
 
-def _password_reset_link(challenge: OTPChallenge, raw_token: str) -> str:
+def portal_password_reset_url_base() -> str:
+    """Ҳамон асос, вале барои МУШТАРИИ портал — ``PORTAL_PASSWORD_RESET_URL_BASE``.
+
+    Фолбэк ба асоси кормандӣ ҚАСДАН НЕСТ. Он «хуб» менамуд (линк ҳамеша ҳаст),
+    вале маънои воқеиаш ин буд: агар ops калиди навро фаромӯш кунад, ҳар
+    муштарӣ ба кабинети КОРМАНД мерафт ва ҳеҷ хато сабт намешуд — маҳз ҳамон
+    навъи камбудӣ, ки ин мавҷ ислоҳ мекунад, танҳо аз тарафи дигар. Дар
+    production набудани калид оғозро мебандад; дар dev пешфарзи корӣ ҳаст.
+    """
+    return str(getattr(settings, "PORTAL_PASSWORD_RESET_URL_BASE", "") or "").strip().rstrip("/")
+
+
+def password_reset_url_base_for(user) -> str:
+    """Асоси линк барои ҲАМИН корбар: кабинети корманд ё портали муштарӣ.
+
+    *** ЧАРО ИНТИХОБ ДАР СЕРВЕР АСТ ***
+
+    Форма набояд бипурсад «шумо корманд ҳастед ё муштарӣ». Ҷавоби корбар ҳеҷ
+    чизро исбот намекунад, ва аз ин ҳам муҳимтар — ҳар шохаи КЛИЕНТӢ (ду тугма,
+    ду масир, ду ҷавоб) роҳи «ин почта ҳаст»-ро аз роҳи «нест» ҷудо мекард.
+    Сарҳад маҳз бо ҳамин як хосият зинда аст (ниг. ``request_password_reset``).
+
+    *** ЧАРО ҲАРДУ ПУРСИШ ҲАМЕША ИҶРО МЕШАВАНД ***
+
+    ``has_staff`` ва ``has_customer`` бе шохабандии кӯтоҳ ҳисоб мешаванд. Ин
+    микрооптимизатсияи гумшуда нест, балки ҳамон қоидаи «ҳамаи роҳҳо як хел
+    тамом мешаванд»: агар пурсиши дуюм танҳо барои муштариён мерафт, вақти
+    ҷавоб ду синфи корбарро аз ҳам ҷудо мекард. Ин функсия дар ҳар ҳол ТАНҲО
+    дар дохили шохаи «корбар вуҷуд дорад» даъват мешавад — яъне пас аз он ки
+    ҷавоби ягона аллакай кафолат шудааст.
+
+    *** ЧАРО ``all_objects`` ***
+
+    ``Membership.objects`` мудири tenant-огоҳ аст ва дар дархости ОММАВИИ бе
+    ``X-Company-ID`` ҳеҷ сатр намедид — интихоб ҳамеша ба асоси кормандӣ
+    меафтод ва камбудии аслӣ барои муштарӣ бетағйир мемонд.
+    """
+    from apps.memberships.models import Membership, MemberType
+
+    rows = list(Membership.all_objects.filter(user=user).values_list("member_type", flat=True))
+    has_staff = any(value != MemberType.CUSTOMER for value in rows)
+    has_customer = any(value == MemberType.CUSTOMER for value in rows)
+    # Корбари БЕ узвият (масалан ҳисоби нав, ки ҳанӯз ба ҳеҷ ширкат наомадааст)
+    # ба кабинети корманд меравад: маҳз аз он ҷо ӯ ба signup/даъват баргашта
+    # метавонад, дар ҳоле ки портали муштарӣ бе профили муштарӣ ӯро ҳеҷ ҷо
+    # намебарад.
+    return (
+        portal_password_reset_url_base()
+        if has_customer and not has_staff
+        else (password_reset_url_base())
+    )
+
+
+def _password_reset_link(challenge: OTPChallenge, raw_token: str, base: str) -> str:
     """``<base>?cid=…&token=…`` ё сатри холӣ, агар асос танзим нашуда бошад.
+
+    ``base`` аргумент аст, на хониши танзимот: аз Phase 19 ду асос вуҷуд дорад
+    (корманд/муштарӣ) ва интихобро ``password_reset_url_base_for`` мекунад.
 
     ``urlencode`` муҳофизати иловагист: токен аллакай ``token_urlsafe`` аст,
     вале ин ягона ҷои сохтани URL мемонад ва набояд ба шакли манбаъ такя кунад
     (ҳамон қарори ``portal.services_customer.build_activation_url``).
     """
-    base = password_reset_url_base()
     if not base:
         return ""
     separator = "&" if "?" in base else "?"
@@ -492,7 +547,7 @@ def _password_reset_link(challenge: OTPChallenge, raw_token: str) -> str:
     return f"{base}{separator}{query}"
 
 
-def _deliver_password_reset(challenge: OTPChallenge, raw_token: str) -> None:
+def _deliver_password_reset(challenge: OTPChallenge, raw_token: str, base: str) -> None:
     """Номаи барқарорсозиро ПАС АЗ commit мефиристад — ҳеҷ гоҳ истисно намепартояд.
 
     *** ЧАРО ``on_commit`` ***
@@ -514,13 +569,13 @@ def _deliver_password_reset(challenge: OTPChallenge, raw_token: str) -> None:
     оракли комил. Аз ин рӯ ин ҷо танҳо ``log.error`` мемонад: онро оператор
     мебинад, ҳамлагар не.
     """
-    link = _password_reset_link(challenge, raw_token)
+    link = _password_reset_link(challenge, raw_token, base)
     if not link:
         log.error(
             "password_reset_url_base_missing",
             extra={
                 "event": "password_reset_url_base_missing",
-                "setting": "PASSWORD_RESET_URL_BASE",
+                "setting": "PASSWORD_RESET_URL_BASE|PORTAL_PASSWORD_RESET_URL_BASE",
                 "challenge_id": str(challenge.pk),
             },
         )
@@ -656,7 +711,9 @@ def request_password_reset(email: str, *, request=None) -> None:
             resend_after=now + timedelta(seconds=cooldown),
             ip=_client_ip(request),
         )
-        _deliver_password_reset(challenge, raw_token)
+        # Асос МАҲЗ ин ҷо ҳисоб мешавад — дар дохили шохаи «корбар вуҷуд
+        # дорад», ки аллакай пас аз ҷавоби ягона меистад.
+        _deliver_password_reset(challenge, raw_token, password_reset_url_base_for(user))
 
 
 def _load_reset_challenge(challenge_id) -> OTPChallenge:
@@ -869,24 +926,81 @@ def request_otp(purpose: str, channel: str, target: str, *, request=None):
 
 
 def _deliver_otp(challenge: OTPChallenge, code: str) -> None:
+    """Рамзро мефиристад — best effort, вале ҲЕҶ ГОҲ хомӯш НЕ.
+
+    *** ЧАРО ИН ҶО ЛОГ ПАЙДО ШУД (Phase 19) ***
+
+    Нусхаи пешин ``except Exception: pass`` дошт ва ``send_mail`` -ро бо
+    ``fail_silently=True`` даъват мекард, БЕ хондани натиҷа. Яъне се ҳолати
+    тамоман гуногун — «фиристода шуд», «SMTP ҷавоб надод» ва «adapter истисно
+    партофт» — айнан як натиҷа медоданд: ҳеҷ чиз. ``request_otp`` дар ҳар ҳол
+    ``auth.otp_requested``-ро сабт мекард ва 200 бармегардонд.
+
+    Оқибати амалӣ: хомӯшии gateway маънои «ҳеҷ кас ворид шуда наметавонад»-ро
+    дорад, ва ops ЯГОН сигнал надошт — на хато, на метрика, на сатри журнал.
+    Маҳз ҳамин синфи камбудӣ дар Phase 18 барои мактуби ДАЪВАТ ошкоро ислоҳ
+    шуда буд (``apps/notifications/tasks.send_invitation_email``), вале роҳи
+    OTP аз назар афтода буд. Ин ҷо ҳамон намуна такрор мешавад, на нусхаи нав.
+
+    *** ЧАРО ИСТИСНО ҲАМОНО ФУРӮ БУРДА МЕШАВАД ***
+
+    Партофтани он ҷавоби сарҳадро ба ҳолати таҳвил мебаст. Барои
+    ``request_password_reset`` ин рост оракли ҳисобкунии корбар мешуд (503
+    барои почтаи мавҷуда, 200 барои мавҷуднабуда) ва барои ``otp/request/``
+    вуруди корбарро дар ҳар нокомии муваққатии gateway мешикаст. Ҳақиқат ба
+    ЖУРНАЛ меравад — онро оператор мебинад, ҳамлагар не.
+
+    *** ЧАРО ДАР ЖУРНАЛ НА ГИРАНДА ҲАСТ ВА НА РАМЗ ***
+
+    ``challenge_id`` барои ташхис кофист ва ҳамон қоидаи
+    ``password_reset_cooldown``-ро нигоҳ медорад: журнали кориро доираи васеи
+    кормандон мехонад, ва он набояд ба рӯйхати почта/телефон табдил ёбад.
+    """
     text = f"BuildHub код: {code}"
+    is_sms = challenge.channel == OTPChallenge.Channel.SMS
     try:
-        if challenge.channel == OTPChallenge.Channel.SMS:
+        if is_sms:
             from apps.notifications.sms import get_sms_adapter
 
-            get_sms_adapter().send(challenge.target_normalized, text)
+            # ``SmsAdapter.send`` -> ``bool``; adapter-и берунӣ метавонад
+            # ``None`` диҳад, бинобар ин натиҷа ошкоро ба ``bool`` бурда
+            # мешавад — вагарна ҳар adapter-и бе ``return`` «ноком» мешуд.
+            delivered = bool(get_sms_adapter().send(challenge.target_normalized, text))
         else:
             from django.core.mail import send_mail
 
-            send_mail(
-                "BuildHub код",
-                text,
-                settings.DEFAULT_FROM_EMAIL,
-                [challenge.target_normalized],
-                fail_silently=True,
+            delivered = bool(
+                send_mail(
+                    "BuildHub код",
+                    text,
+                    settings.DEFAULT_FROM_EMAIL,
+                    [challenge.target_normalized],
+                    fail_silently=True,
+                )
             )
-    except Exception:  # pragma: no cover - delivery is best effort in dev
-        pass
+    except Exception:  # pragma: no cover - таҳвил ҳамеша best effort аст
+        log.exception(
+            "otp_delivery_failed",
+            extra={
+                "event": "otp_delivery_failed",
+                "challenge_id": str(challenge.pk),
+                "channel": "sms" if is_sms else "email",
+                "purpose": str(challenge.purpose),
+            },
+        )
+        return
+    if not delivered:
+        # `fail_silently=True` истисно намепартояд ва танҳо `0` бармегардонад —
+        # маҳз ин ҷо «фиристода шуд»-и дурӯғ таваллуд мешуд.
+        log.error(
+            "otp_not_delivered",
+            extra={
+                "event": "otp_not_delivered",
+                "challenge_id": str(challenge.pk),
+                "channel": "sms" if is_sms else "email",
+                "purpose": str(challenge.purpose),
+            },
+        )
 
 
 def verify_otp(

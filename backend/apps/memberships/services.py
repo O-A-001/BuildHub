@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import quote
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -20,6 +22,48 @@ from apps.subscriptions import services_entitlements as entitlements
 from apps.subscriptions.limit_registry import Limit
 
 from .models import Invitation, Membership
+
+
+# =============================================================================
+# Линки қабули даъват (Phase 19)
+# =============================================================================
+def invitation_url_base() -> str:
+    """Асоси линки қабул — ТАНҲО аз ``INVITATION_URL_BASE``.
+
+    ``request`` ин ҷо ҳеҷ иштирок надорад ва набояд дошта бошад: ҳамон далели
+    ``apps.authentication.services.password_reset_url_base`` — ``ALLOWED_HOSTS``
+    барои зерсоҳаҳои tenant wildcard дорад, яъне ``Host``-и ҳамлагар аз он
+    мегузашт ва даъватшуда линки бо токени ҲАҚИҚӢ, вале ба сайти бегона
+    мегирифт.
+    """
+    return str(getattr(settings, "INVITATION_URL_BASE", "") or "").strip().rstrip("/")
+
+
+def build_invitation_url(raw_token: str) -> str:
+    """``<base>?token=<токен>`` ё сатри холӣ, агар асос танзим нашуда бошад.
+
+    *** ЧАРО QUERY, НА СЕГМЕНТИ РОҲ ***
+
+    Саҳифаи қабул (``frontend/apps/dashboard/app/accept-invitation/page.tsx``)
+    токенро аз ``useSearchParams().get("token")`` мехонад ва роҳи динамикӣ
+    надорад — ҳамон дарси ``portal.services_customer.build_activation_url``,
+    ки шакли ``<base>/<token>`` дошт ва ҳар линки сохташуда 404 медод.
+
+    *** ЧАРО САТРИ ХОЛӢ, НА ИСТИСНО ***
+
+    ``activation_url_base`` дар ҳамин ҳолат 503 мепартояд, зеро он дар роҳи
+    СИНХРОНИИ дархости корманд аст ва даъваткунанда бояд фавран хабар гирад.
+    Ин ҷо баръакс: линк дар вазифаи Celery сохта мешавад, ки аллакай пас аз
+    ҷавоби 201 иҷро мешавад. Истиснои он танҳо як сатри «task failed» медод ва
+    даъватро тамоман мекушт. Аз ин рӯ ин ҷо тасмим ба даъваткунандаи вазифа
+    мемонад: ӯ log-и ошкор менависад ва мактубро БЕ линк (бо токени хом)
+    мефиристад — камтарин зарар.
+    """
+    base = invitation_url_base()
+    if not base:
+        return ""
+    separator = "&" if "?" in base else "?"
+    return f"{base}{separator}token={quote(raw_token, safe='')}"
 
 
 @transaction.atomic

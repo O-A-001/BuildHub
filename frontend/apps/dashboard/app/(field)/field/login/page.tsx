@@ -156,6 +156,22 @@ export default function FieldLoginPage() {
         <button type="submit" className="bhfl-btn bhfl-btn-primary" disabled={busy}>
           {busy ? t("field.login.submitting") : t("field.login.submit")}
         </button>
+
+        {/* *** ЧАРО ИН ҶО `<a>`, НА `<Link>` ***
+            `/reset-password` берун аз доираи PWA (`/field/`) мезияд ва дар
+            режими `standalone` ҳар навигатсияи берун аз доира барномаро тарк
+            мекунад. `next/link` инро пинҳон мекард — корбар «дар барнома»
+            мемонд, вале service worker дигар ба он даст намерасонд. Гузариши
+            ОШКОРИ ҳуҷҷат ростқавлонатар аст, ва ин ҷараён нодир мебошад.
+            Саҳифаи ҷудои барқарорсозӣ дар доираи `/field/` ин мавҷ сохта
+            намешавад: он нусхаи сеюми ҳамон ду форма мебуд. */}
+        <a
+          href="/reset-password"
+          data-testid="field-login-forgot-password"
+          style={{ fontSize: 15, color: "#2563eb", textAlign: "center" }}
+        >
+          {t("auth.forgotPassword")}
+        </a>
       </form>
     </div>
   );

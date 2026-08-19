@@ -47,6 +47,7 @@ import { LOCALES } from "@buildhub/i18n";
 import type { Plan, SignupBody } from "@buildhub/types";
 import { useLocale } from "../locale";
 import { useQueryState } from "../components/unit/useQueryState";
+import { EmailVerificationPanel } from "../features/saas/emailVerification";
 import {
   EMPTY_TEXT,
   PlanCard,
@@ -67,7 +68,24 @@ import {
 // Қадамҳо
 // =============================================================================
 
-const STEPS = ["account", "company", "workspace", "plan", "confirm"] as const;
+// *** ЧАРО ҚАДАМИ ШАШУМ (Phase 19) ***
+//
+// `apps/memberships/views.InvitationCreateView` бо `require_verified_email`
+// оғоз мешавад: то тасдиқи почта ширкати НАВ ҳеҷ касро даъват карда
+// наметавонад. Роҳбали бақайдгирӣ бошад пас аз `confirm` фавран ба
+// `/onboarding` мегузашт ва рамзи фиристодашударо ҲЕҶ ГОҲ намепурсид — на дар
+// ин саҳифа, на дар ягон саҳифаи дигар. Яъне ҳар ширкати аз signup омада дар
+// қадами «дастаро ҷамъ кун» меистод ва ҳеҷ роҳи баромад надошт.
+//
+// 【ЧАРО ҚАДАМ, НА REDIRECT БА `/verify-email`】Корбар маҳз ҳозир почтаи худро
+// навишт ва он дар ҳолати форма ҳаст. Гузариш ба саҳифаи ҷудо ҳамон почтаро
+// аз нав мепурсид — ду маротиба, дар як дақиқа. Саҳифаи оммавӣ ҳамоно вуҷуд
+// дорад ва барои ҳолати «табро бастам» лозим аст.
+//
+// 【ЧАРО ҚАДАМ ГУЗАРОНДАШАВАНДА АСТ】Дарвоза МУЛОИМ аст (мизи корӣ кушода
+// мемонад), бинобар ин экрани маҷбурӣ конверсияро мекушт, бе он ки амнияте
+// илова кунад.
+const STEPS = ["account", "company", "workspace", "plan", "confirm", "verify"] as const;
 type Step = (typeof STEPS)[number];
 
 const FIRST_STEP: Step = "account";
@@ -239,6 +257,10 @@ function SignupWizard() {
         return form.plan_code !== "";
       case "confirm":
         return true;
+      // Қадами тасдиқ формаи ХУДРО дорад (`EmailVerificationPanel`) ва тугмаи
+      // «Оянда»-и роҳбалад ба он дахл надорад.
+      case "verify":
+        return true;
       default:
         return false;
     }
@@ -301,7 +323,10 @@ function SignupWizard() {
       // ҳамон cookie мегирад ва дархостро такрор мекунад — яъне ҳеҷ роҳи
       // ҷудои «токенро ба контекст гузор» лозим нест.
       await selectCompany(result.company.id);
-      router.replace("/onboarding");
+      // Ба ҷои `/onboarding` — қадами тасдиқ. Мизи корӣ як клик дуртар мемонад
+      // (тугмаи «Баъдтар»), вале рамзи фиристодашуда акнун ҶОИ пурсида шудан
+      // дорад.
+      goTo("verify");
     } catch (raised: unknown) {
       setSubmitError(raised);
       // Корбарро ба қадами ДУРУСТ мебарем — вагарна ӯ дар «Тасдиқ» хатои
@@ -312,7 +337,7 @@ function SignupWizard() {
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, [client, form, goTo, router, selectCompany]);
+  }, [client, form, goTo, selectCompany]);
 
   // =============================================================================
   // Намоиш
@@ -380,6 +405,7 @@ function SignupWizard() {
           style={{ gap: 12 }}
           onSubmit={(event) => {
             event.preventDefault();
+            if (step === "verify") return;
             if (step === "confirm") void onSubmit();
             else onNext();
           }}
@@ -736,6 +762,20 @@ function SignupWizard() {
             </section>
           ) : null}
 
+          {step === "verify" ? (
+            <section className="stack" style={{ gap: 12 }} data-step-body="verify">
+              <h2 style={{ margin: 0, fontSize: 16 }}>{t("saas.signup.verify.title")}</h2>
+              <EmailVerificationPanel
+                api={client.saas.signup}
+                // Почта ҚАСДАН таҳриршаванда НЕСТ: ҳисоб маҳз бо ҳамин суроға
+                // сохта шуд ва таҳрири он корбарро ба тасдиқи ҳисоби БЕГОНА
+                // мебурд.
+                email={form.email.trim()}
+                onLater={() => router.replace("/onboarding")}
+              />
+            </section>
+          ) : null}
+
           {localError !== null ? (
             <p role="alert" className="error" style={{ margin: 0 }}>
               {localError}
@@ -752,13 +792,16 @@ function SignupWizard() {
           ) : null}
 
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            {stepIndex > 0 ? (
+            {/* Дар қадами тасдиқ ҳеҷ «Бозгашт» нест: ширкат аллакай СОХТА
+                шудааст ва бозгашт ба формаи бақайдгирӣ бемаъно (ва хатарнок —
+                кӯшиши дуюм `signup_email_taken` мегирифт). */}
+            {stepIndex > 0 && step !== "verify" ? (
               <button type="button" onClick={onBack} disabled={busy}>
                 {t("saas.signup.action.back")}
               </button>
             ) : null}
 
-            {step === "confirm" ? (
+            {step === "verify" ? null : step === "confirm" ? (
               <button type="submit" disabled={busy || selectedPlan === null}>
                 {busy ? t("saas.signup.action.submitting") : t("saas.signup.action.submit")}
               </button>
