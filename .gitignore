@@ -57,6 +57,11 @@ Thumbs.db
 frontend/e2e/.artifacts/
 playwright-report/
 test-results/
+# `e2e-out/` — ҷузвдони аксҳои `page.screenshot({path: "e2e-out/…"})`. Он
+# конфигуратсияи Playwright нест, балки роҳи ХОМест, ки спекҳо худашон
+# менависанд, бинобар ин ба ду номи боло намеафтад. Аксҳо натиҷаи иҷроянд:
+# ҳар давиш онҳоро аз нав менависад ва ҳеҷ гейт ба онҳо такя намекунад.
+frontend/e2e-out/
 
 # --- Backups (local DB recovery points; never committed) ---
 backups/*
