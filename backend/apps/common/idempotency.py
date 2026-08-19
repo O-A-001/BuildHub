@@ -4,6 +4,10 @@ Usage: decorate a DRF view handler with ``@idempotent(scope="invitation_create")
 Same ``Idempotency-Key`` + same request body -> the stored response is replayed;
 same key + different body -> 409 ``idempotency_key_conflict``; a concurrent
 in-flight request -> 409 ``idempotency_in_progress``.
+
+Ҷавобе, ки сирри якдафъаина дорад (калиди API, сирри webhook, токени
+дастрасӣ), НИҚОБ шуда нигоҳ дошта мешавад ва такрор ба ҷои бадан 409
+``idempotency_secret_not_replayable`` мегирад — ниг. ``_SECRET_FIELDS``.
 """
 
 from __future__ import annotations
@@ -23,6 +27,80 @@ from . import exceptions as err
 from .models import IdempotencyRecord
 
 _HEADER = "HTTP_IDEMPOTENCY_KEY"
+
+# *** ЧАРО РӮЙХАТИ МАЙДОНҲОИ СИРРӢ ИН ҶО ***
+#
+# Декоратор бадани ПУРРАИ ҷавобро ба ``IdempotencyRecord.response_body``
+# (``JSONField``, бе рамз) менависад ва онро ``IDEMPOTENCY_TTL_SECONDS``
+# (24 соат) нигоҳ медорад. Барои аксари амалҳо ин безарар аст.
+#
+# Вале се сарҳад ҷавоби ЯКДАФЪАИНА бо сирри зинда бармегардонанд:
+#   * ``POST /api-keys/``      → ``key``    (калиди хом, 68 аломат)
+#   * ``POST /webhooks/``      → ``secret`` (сирри HMAC)
+#   * ``POST /signup/``        → ``access`` (JWT) ва ``csrf_token``
+#
+# Ҳар се serializer маҳз барои он навишта шудаанд, ки сирр ЯК БОР нишон дода
+# шавад ва дар ҳеҷ ҷо нигоҳ дошта нашавад (ниг. docstring-и
+# ``serializers_api_key.py`` ва ``serializers_webhook.py``). Декоратор ин
+# кафолатро хомӯшона мешикаст: сирр ба ҷадвали идемпотентӣ меафтод ва ҳар
+# dump/replica/backup эътимодномаи зиндаро мебурд.
+#
+# Далели зинда, ки ин назариявӣ нест: дар пойгоҳи корӣ сатри ``saas_signup``
+# бо JWT-и воқеии 484-аломата (``eyJ….eyJ…``) ва ``csrf_token``-и 43-аломата
+# ёфт шуд.
+#
+# 【ЧАРО РӮЙХАТИ СИПАР (allow-list-и баръакс), НА ТАНҲО СЕ МАЙДОН】Сарҳади
+# нав, ки сирр бармегардонад, набояд ин камбудиро аз нав ҷорӣ кунад. Рӯйхат
+# аз рӯи НОМ кор мекунад ва ба ҳамаи сатҳҳои сохтор паҳн мешавад, бинобар ин
+# ``@idempotent``-и нав пешфарз БЕХАТАР аст, на баръакс.
+_SECRET_FIELDS = frozenset(
+    {
+        "access",
+        "csrf_token",
+        "key",
+        "password",
+        "raw_key",
+        "raw_secret",
+        "recovery_codes",
+        "refresh",
+        "secret",
+        "token",
+    }
+)
+
+# Нишонае, ки ба ҷои қимати сиррӣ навишта мешавад. Он ҳамзамон ҳамчун ПАРЧАМ
+# кор мекунад: ҳангоми такрор мо маҳз ҳаминро меҷӯем, то фаҳмем, ки ҷавоб
+# такрорнашаванда аст. Ин майдони нави модел ва миграцияро талаб намекунад.
+_REDACTED = "__redacted_secret__"
+
+
+def _redact(value):
+    """Қимати ҳар майдони сирриро бо ``_REDACTED`` иваз мекунад.
+
+    Рекурсивӣ кор мекунад: сирр метавонад дар объекти дарунӣ ҷойгир бошад
+    (масалан ``{"company": {...}, "tokens": {"access": ...}}``).
+    """
+    if isinstance(value, dict):
+        return {k: (_REDACTED if k in _SECRET_FIELDS else _redact(v)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact(item) for item in value]
+    return value
+
+
+def _redacted_fields(value, found=None):
+    """Номи майдонҳоеро, ки ниқоб шудаанд, ҷамъ мекунад — барои ``details``."""
+    if found is None:
+        found = set()
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if v == _REDACTED:
+                found.add(k)
+            else:
+                _redacted_fields(v, found)
+    elif isinstance(value, list):
+        for item in value:
+            _redacted_fields(item, found)
+    return found
 
 
 def _hash_request(request) -> str:
@@ -88,6 +166,20 @@ def idempotent(scope: str, *, required: bool = True):
                         code="idempotency_in_progress",
                         http_status=409,
                     ) from None
+                redacted = _redacted_fields(existing.response_body)
+                if redacted:
+                    # Амал аллакай МУВАФФАҚ шудааст — такрор кардани он лозим
+                    # нест ва хатарнок аст. Вале ҷавоб сирри якдафъаина дошт,
+                    # ки мо қасдан нигоҳ надоштем, пас онро баргардонида
+                    # наметавонем. Ҷавоби «нимкора» (сирр = сатри холӣ) бадтар
+                    # мебуд: мизоҷ онро ҳамчун калиди воқеӣ қабул мекард.
+                    raise err.Conflict(
+                        "Ин амал аллакай иҷро шудааст. Ҷавоби он сирри "
+                        "якдафъаина дошт ва такрор дода намешавад.",
+                        code="idempotency_secret_not_replayable",
+                        http_status=409,
+                        details={"fields": sorted(redacted)},
+                    ) from None
                 return Response(existing.response_body, status=existing.response_code)
 
             # First time for this key: run the real handler and store the result.
@@ -131,7 +223,12 @@ def idempotent(scope: str, *, required: bool = True):
             # `JSONEncoder`-и худи DRF истифода мешавад, на `default=str`: он
             # маҳз ҳамон қоидаҳоеро дорад, ки renderer-и API — яъне ҷавоби
             # такроршуда бо ҷавоби аслӣ АЙНАН як мешавад.
-            record.response_body = json.loads(json.dumps(response.data, cls=JSONEncoder))
+            #
+            # 【ЧАРО НИҚОБ МАҲЗ ИН ҶО】Ниқоб ПЕШ аз ``save()`` иҷро мешавад,
+            # на дар view: сирр ҳатто як лаҳза ба ҷадвал намеафтад. Ҷавобе, ки
+            # ба мизоҷ меравад (``response``), даст нахӯрдааст — калиди худро
+            # ӯ мисли пештара як бор мебинад.
+            record.response_body = _redact(json.loads(json.dumps(response.data, cls=JSONEncoder)))
             record.status = IdempotencyRecord.Status.COMPLETED
             record.completed_at = timezone.now()
             record.save(
