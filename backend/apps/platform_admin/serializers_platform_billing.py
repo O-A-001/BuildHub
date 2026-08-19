@@ -37,6 +37,7 @@ __all__ = [
     "PlatformInvoiceLineSerializer",
     "PlatformInvoiceRowSerializer",
     "PlatformPaymentCreateSerializer",
+    "PlatformPaymentReasonSerializer",
     "PlatformPaymentRowSerializer",
     "PlatformReactivateSubscriptionSerializer",
     "PlatformSubscriptionRowSerializer",
@@ -247,6 +248,25 @@ class PlatformPaymentCreateSerializer(serializers.Serializer):
     failure_reason = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
     )
+
+
+class PlatformPaymentReasonSerializer(serializers.Serializer):
+    """Сабаби РАД кардан ё БАРГАРДОНИДАНИ пардохт (P0-2).
+
+    *** ЧАРО ҶУДО АЗ ``PlatformVoidInvoiceSerializer`` ***
+
+    Шакли ҳозираи ҳарду як аст (як майдони ``reason``), вале онҳо ба ду
+    ҳуҷҷати ГУНОГУН тааллуқ доранд ва ба ду сарҳади ҷудо мераванд. Синфи
+    муштарак ҳамон доми ``Platform``-префикси ин файл мебуд: рӯзе ба бекор
+    кардани ҳисобнома майдони иловагӣ лозим мешуд (масалан ``credit_note``) ва
+    он худ ба худ ба сарҳади пардохт мебаромад.
+
+    ``allow_blank=False`` (пешфарз) қасдан: сатри холӣ бояд 400-и валидатсия
+    диҳад — то мизоҷ майдони дақиқро равшан кунад — на 422-и қоидаи домен, ки
+    ``reject_payment``/``refund_payment`` худашон мепартоянд.
+    """
+
+    reason = serializers.CharField(max_length=255)
 
 
 class PlatformVoidInvoiceSerializer(serializers.Serializer):

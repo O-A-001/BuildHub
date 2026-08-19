@@ -45,6 +45,11 @@ export const usage: SaasNamespace = {
     // --- матни таркибии «X аз Y» ---
     "saas.usage.of": "аз",
     "saas.usage.unlimited": "Бемаҳдудият",
+    // *** ЧАРО КАЛИДИ ҶУДО АЗ «БЕМАҲДУДИЯТ» (P1-1) ***
+    // Ҳудуди `0` дар қарордоди backend «тамоман манъ» аст ва он ЗИДДИ
+    // «бемаҳдудият» меистад. То ин калид ҳарду як матн мегирифтанд ва
+    // корбари плани `starter` мехонд «Домейнҳои худӣ 3 · Бемаҳдудият».
+    "saas.usage.forbidden": "Дар ин план дастрас нест",
     "saas.usage.unknownMetric": "Метрикаи номаълум",
 
     // --- огоҳиҳо ---
@@ -75,6 +80,7 @@ export const usage: SaasNamespace = {
 
     "saas.usage.of": "из",
     "saas.usage.unlimited": "Без ограничений",
+    "saas.usage.forbidden": "Недоступно на этом плане",
     "saas.usage.unknownMetric": "Неизвестная метрика",
 
     "saas.usage.nearLimit": "Близко к лимиту",
@@ -104,6 +110,7 @@ export const usage: SaasNamespace = {
 
     "saas.usage.of": "of",
     "saas.usage.unlimited": "Unlimited",
+    "saas.usage.forbidden": "Not available on this plan",
     "saas.usage.unknownMetric": "Unknown metric",
 
     "saas.usage.nearLimit": "Close to the limit",

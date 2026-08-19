@@ -19,6 +19,7 @@
 // email-и корбари ҷорӣ ва баромад аз ҳисоби ҷорӣ) ва боқиро ошкоро ҳамчун
 // «маълумот» эълон мекунад. Тугмаи корнакарда аз матни ростгӯй бадтар аст.
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { useLocale } from "../../../../locale";
@@ -68,6 +69,21 @@ function CompanySecurityBody() {
           hint={t("saas.security.twoFactorHint")}
         />
       </div>
+
+      {/* *** ЧАРО ЛИНК, НА ХУДИ ПАНЕЛ (Phase 19) ***
+          2FA хосияти КОРБАР аст, на хосияти ширкат — маҳз ҳамин чиз дар
+          docstring-и боло ҳамчун сабаби «танҳохониш» навишта шудааст. Панели
+          воқеӣ дар `/security` мезияд, зеро он гейти ШИРКАТ надорад: админи
+          нави платформа метавонад умуман узвияти ширкат надошта бошад ва ба
+          ин саҳифа ҳеҷ гоҳ намерасид. Ин ҷо танҳо роҳи расидан мемонад, то
+          корманде, ки аз танзимоти ширкат оғоз кард, дар бунбаст намонад. */}
+      <section className="stack" style={{ gap: 8 }}>
+        <p style={{ margin: 0 }}>
+          <Link href="/security" data-testid="security-twofactor-link">
+            {t("saas.security.twoFactorSetup")}
+          </Link>
+        </p>
+      </section>
 
       <section className="stack" style={{ gap: 8 }}>
         <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.security.sessions")}</h2>

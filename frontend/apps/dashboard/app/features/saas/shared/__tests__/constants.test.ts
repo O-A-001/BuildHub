@@ -76,8 +76,28 @@ describe("usagePercent", () => {
     expect(usagePercent(8, undefined)).toBeNull();
   });
 
-  it("ҳудуди сифр `null` медиҳад — тақсим ба сифр маъно надорад", () => {
-    expect(usagePercent(8, 0)).toBeNull();
+  /**
+   * *** ЧАРО ИН ТЕСТ БАРЪАКС ШУД (P1-1) ***
+   * Нусхаи пешин `usagePercent(8, 0) === null`-ро мустаҳкам мекард ва маҳз
+   * ҳамон камбудиро қулф мезад: `null` дар `UsageMeter` маънои
+   * «БЕМАҲДУДИЯТ» дорад, яъне ҳудуди `0` («тамоман манъ») ба корбар ҳамчун
+   * «бе ҳад» нишон дода мешуд. Ин мустақим зидди қарордоди backend аст
+   * (`services_entitlements.get_limit`: «`0` = тамоман манъ, `None` = бе
+   * ҳад. Омехта кардани онҳо ё ҳамаро мебаст, ё ҳамаро мекушод»).
+   *
+   * `100` рақами ихтирои мизоҷ нест — маҳз ҳамонро сервер мефиристад:
+   * `percent = None if limit is None else (current * 100 // limit if limit else 100)`.
+   */
+  it("ҳудуди сифр `100` медиҳад — «тамоман манъ», на «бемаҳдудият»", () => {
+    expect(usagePercent(8, 0)).toBe(100);
+    // Ҳатто бе ҳеҷ истифода: ҳуқуқ нест, яъне навор ПУР аст.
+    expect(usagePercent(0, 0)).toBe(100);
+  });
+
+  it("танҳо `null`/`undefined` бемаҳдудият мемонанд", () => {
+    expect(usagePercent(8, null)).toBeNull();
+    expect(usagePercent(8, undefined)).toBeNull();
+    expect(usagePercent(8, Number.NaN)).toBeNull();
   });
 });
 

@@ -200,6 +200,27 @@ export const billing: PlatformNamespace = {
     "platform.payments.field.failureReason": "Сабаби нокомӣ",
     "platform.payments.done": "Пардохт сабт шуд.",
 
+    // --- амалҳои сатри пардохт (P0-2) ---
+    //
+    // Матни диалоги ТАСДИҚ ошкоро мегӯяд, ки ҳисобнома пардохтшуда мешавад:
+    // «ОК»-и бемаъно операторро водор мекард худаш тахмин кунад, ки пас аз
+    // зеркунӣ бо ҳисобномаи муштарӣ чӣ мешавад.
+    "platform.payments.action.confirm": "Тасдиқ кардан",
+    "platform.payments.action.reject": "Рад кардан",
+    "platform.payments.action.refund": "Баргардонидани пул",
+    "platform.payments.dialog.confirm": "Тасдиқи пардохт",
+    "platform.payments.dialog.reject": "Рад кардани пардохт",
+    "platform.payments.dialog.refund": "Баргардонидани пул",
+    "platform.payments.confirmEffect":
+      "Пардохт «гирифташуда» мешавад ва ҳисобномаи вобаста аз нав ҳисоб шуда, пардохтшуда қайд мегардад.",
+    "platform.payments.rejectReasonRequired":
+      "Барои рад кардан сабаб ҲАТМИСТ. Сатри радшуда ҳазф намешавад — он изи эъломияи бардурӯғро нигоҳ медорад.",
+    "platform.payments.refundReasonRequired":
+      "Барои баргардонидан сабаб ҲАТМИСТ. Танҳо баргардонидани ПУРРА — маблағи қисман дар сервер вуҷуд надорад.",
+    "platform.payments.confirmDone": "Пардохт тасдиқ шуд.",
+    "platform.payments.rejectDone": "Пардохт рад шуд.",
+    "platform.payments.refundDone": "Пул баргардонида шуд.",
+
     // --- enum: ҳолати ҳисобнома ---
     "platform.invoiceStatus.draft": "Лоиҳа",
     "platform.invoiceStatus.open": "Кушода",
@@ -384,6 +405,22 @@ export const billing: PlatformNamespace = {
     "platform.payments.field.failureReason": "Причина отказа",
     "platform.payments.done": "Платёж записан.",
 
+    "platform.payments.action.confirm": "Подтвердить",
+    "platform.payments.action.reject": "Отклонить",
+    "platform.payments.action.refund": "Вернуть деньги",
+    "platform.payments.dialog.confirm": "Подтверждение платежа",
+    "platform.payments.dialog.reject": "Отклонение платежа",
+    "platform.payments.dialog.refund": "Возврат денег",
+    "platform.payments.confirmEffect":
+      "Платёж станет «получен», связанный счёт будет пересчитан и отмечен оплаченным.",
+    "platform.payments.rejectReasonRequired":
+      "Для отклонения причина ОБЯЗАТЕЛЬНА. Отклонённая запись не удаляется — она хранит след ложного заявления.",
+    "platform.payments.refundReasonRequired":
+      "Для возврата причина ОБЯЗАТЕЛЬНА. Возврат только ПОЛНЫЙ — частичной суммы на сервере нет.",
+    "platform.payments.confirmDone": "Платёж подтверждён.",
+    "platform.payments.rejectDone": "Платёж отклонён.",
+    "platform.payments.refundDone": "Деньги возвращены.",
+
     "platform.invoiceStatus.draft": "Черновик",
     "platform.invoiceStatus.open": "Открыт",
     "platform.invoiceStatus.paid": "Оплачен",
@@ -564,6 +601,22 @@ export const billing: PlatformNamespace = {
     "platform.payments.field.status": "Payment status",
     "platform.payments.field.failureReason": "Failure reason",
     "platform.payments.done": "The payment was recorded.",
+
+    "platform.payments.action.confirm": "Confirm",
+    "platform.payments.action.reject": "Reject",
+    "platform.payments.action.refund": "Refund",
+    "platform.payments.dialog.confirm": "Confirm the payment",
+    "platform.payments.dialog.reject": "Reject the payment",
+    "platform.payments.dialog.refund": "Refund the payment",
+    "platform.payments.confirmEffect":
+      "The payment becomes «succeeded», and the linked invoice is recalculated and marked paid.",
+    "platform.payments.rejectReasonRequired":
+      "Rejecting REQUIRES a reason. The rejected row is not deleted — it keeps the trace of the false claim.",
+    "platform.payments.refundReasonRequired":
+      "Refunding REQUIRES a reason. The refund is always FULL — a partial amount does not exist on the server.",
+    "platform.payments.confirmDone": "The payment was confirmed.",
+    "platform.payments.rejectDone": "The payment was rejected.",
+    "platform.payments.refundDone": "The payment was refunded.",
 
     "platform.invoiceStatus.draft": "Draft",
     "platform.invoiceStatus.open": "Open",

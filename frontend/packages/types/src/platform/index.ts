@@ -96,6 +96,7 @@ export type {
   PlatformPaymentFilters,
   PlatformPaymentProvider,
   PlatformPaymentProviderLike,
+  PlatformPaymentReasonBody,
   PlatformPaymentRow,
   PlatformPaymentStatus,
 } from "./payment";

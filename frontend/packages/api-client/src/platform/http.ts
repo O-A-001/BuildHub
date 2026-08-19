@@ -203,6 +203,14 @@ export const PLATFORM_BILLING_SUMMARY_ROOT = `${PLATFORM_ROOT}billing/summary/`;
  * `mark-paid` ҚАСДАН НЕСТ: ҳисобнома тавассути сабти ПАРДОХТ пардохта
  * мешавад, на бо байрақи дастӣ.
  *
+ * *** СЕ АМАЛИ P0-2 ***
+ * `confirm`, `reject`, `refund` — қарори ОПЕРАТОР дар бораи эъломияи
+ * пардохти муштарӣ. `services_billing` ҳар се сервисро аз аввал дошт ва
+ * docstring-и он ошкоро менавишт, ки сарҳади онҳо ба `platform_admin`
+ * тааллуқ дорад — вале он ҷо сохта нашуда буд ва `confirm` 404 медод. Дар
+ * якҷоягӣ бо занҷири dunning ин маънои онро дошт, ки муштарӣ метавонист
+ * БОЗДОШТА шавад, гарчанде пулаш ба бонк расида буд.
+ *
  * ДИҚҚАТ: ҳеҷ шарҳи ДОХИЛӢ дар литерали массив набошад — `tsConstArray`-и
  * тести қарордод бо `split(",")` кор мекунад ва матни шарҳро ҳамчун унсур
  * мехонад.
@@ -218,6 +226,9 @@ export const PLATFORM_ACTIONS = [
   "issue",
   "void",
   "resolve",
+  "confirm",
+  "reject",
+  "refund",
 ] as const;
 
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];

@@ -164,7 +164,13 @@ export function UsageMeter({
   const format = formatValue ?? ((value: number) => String(value));
 
   const percent = usagePercent(used, limit);
-  const unlimited = percent === null;
+  // *** СЕ ҲОЛАТ, НА ДУ (P1-1) ***
+  // Пештар `unlimited` аз `percent === null` гирифта мешуд ва ҳудуди `0`
+  // ҳамон роҳро мерафт — яъне «тамоман манъ» ҳамчун «бе ҳад» намоиш меёфт.
+  // Ҳоло ҳарду савол аз ХУДИ `limit` пурсида мешаванд, на аз натиҷаи
+  // ҳисоб: `null` = бе ҳад, `0` = манъ, боқӣ = ҳудуди ададӣ.
+  const unlimited = limit === null || limit === undefined || !Number.isFinite(limit);
+  const forbidden = !unlimited && (limit as number) <= 0;
   const tone = usageTone(percent);
   const palette = SAAS_TONES[tone];
   const filled = percent === null ? 0 : Math.min(100, Math.max(0, percent));
@@ -173,7 +179,11 @@ export function UsageMeter({
   const usedText = format(used);
   const valueText = unlimited
     ? `${usedText} · ${t("saas.usage.unlimited")}`
-    : `${usedText} ${t("saas.usage.of")} ${format(limit as number)}`;
+    : forbidden
+      ? // «3 · Дар ин план дастрас нест» — рақами воқеӣ мемонад, зеро
+        // ширкат метавонад аз пасткунии план се домени кӯҳна дошта бошад.
+        `${usedText} · ${t("saas.usage.forbidden")}`
+      : `${usedText} ${t("saas.usage.of")} ${format(limit as number)}`;
 
   return (
     <div className="stack" data-tone={tone} data-metric={metric} style={{ gap: 4, minWidth: 0, ...style }}>

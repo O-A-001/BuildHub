@@ -39,6 +39,7 @@ import type {
   PlatformInvoiceRow,
   PlatformPaymentCreateBody,
   PlatformPaymentFilters,
+  PlatformPaymentReasonBody,
   PlatformPaymentRow,
   PlatformReactivateSubscriptionBody,
   PlatformSubscriptionFilters,
@@ -245,6 +246,54 @@ export function createPlatformBillingApi(http: PlatformHttp) {
       idempotencyKey?: string
     ): Promise<PlatformPaymentRow> {
       return http.post<PlatformPaymentRow>(PLATFORM_PAYMENTS_ROOT, body, idempotencyKey);
+    },
+
+    /**
+     * `POST /platform/payments/{id}/confirm/` — `pending` → `succeeded`.
+     *
+     * *** ЧАРО БЕ `Idempotency-Key`, ДАР ҲОЛЕ КИ `recordPayment` БО ОН АСТ ***
+     * Ин ду амал ду хатари ГУНОГУН доранд. `recordPayment` ҳуҷҷати НАВ
+     * месозад ва такрори он ду пардохти ҷудо медиҳад — он ҷо калид ягона
+     * ҳимоя аст. `confirm` бошад сатри МАВҶУДАРО пеш мебарад ва
+     * `services_billing.confirm_payment` онро бо `select_for_update` мегирад
+     * ва пардохти аллакай `succeeded`-ро БЕТАҒЙИР бармегардонад. Яъне ду
+     * ҷадвали браузер, зеркунии дукарата ва такрори шабакавӣ ҳама ҳамон як
+     * натиҷа медиҳанд. Калиди ҳатмӣ ин ҷо ба саволи ДИГАР ҷавоб медод
+     * (такрори ДАРХОСТ, на такрори АМАЛ) ва фоидаи нав намеовард.
+     *
+     * Бадан НАДОРАД: view `request=None` эълон мекунад — ҳамон қолиби
+     * `issueInvoice`.
+     */
+    confirmPayment(paymentId: UUID): Promise<PlatformPaymentRow> {
+      return http.post<PlatformPaymentRow>(`${PLATFORM_PAYMENTS_ROOT}${paymentId}/confirm/`, {});
+    },
+
+    /**
+     * `POST /platform/payments/{id}/reject/` — `pending` → `failed`.
+     *
+     * Сабаб ҲАТМИСТ (400 бе он) ва пардохти радшуда ҲАЗФ намешавад: ҳазф
+     * калиди такрорро озод мекард ва ҳамон эъломияи бардурӯғ метавонист
+     * беохир такрор шавад, бе ҳеҷ из.
+     */
+    rejectPayment(paymentId: UUID, body: PlatformPaymentReasonBody): Promise<PlatformPaymentRow> {
+      return http.post<PlatformPaymentRow>(
+        `${PLATFORM_PAYMENTS_ROOT}${paymentId}/reject/`,
+        body
+      );
+    },
+
+    /**
+     * `POST /platform/payments/{id}/refund/` — `succeeded` → `refunded`.
+     *
+     * Танҳо баргардонидани ПУРРА: гранулярияи `refund_payment` худи пардохт
+     * аст, на маблағ — аз ин рӯ бадан ҳеҷ `amount` надорад ва мизоҷ онро
+     * ихтироъ намекунад.
+     */
+    refundPayment(paymentId: UUID, body: PlatformPaymentReasonBody): Promise<PlatformPaymentRow> {
+      return http.post<PlatformPaymentRow>(
+        `${PLATFORM_PAYMENTS_ROOT}${paymentId}/refund/`,
+        body
+      );
     },
   };
 }

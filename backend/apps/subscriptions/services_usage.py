@@ -78,4 +78,24 @@ def capture_usage_snapshot(company, *, as_of=None) -> UsageSnapshot:
         snapshot_date=snapshot_date,
         defaults={"metrics": metrics},
     )
+    # *** ЧАРО ПАРЧАМИ «АЗ ҲАД БОЛОТАР» МАҲЗ ИН ҶО НАВ МЕШАВАД (P1-3) ***
+    #
+    # Ин ЯГОНА роҳест, ки истифодаи ҲАМАИ метрикаҳоро аз ҳақиқат аз нав
+    # мешуморад (``recompute_usage`` бе филтр) ва задачаи шабона онро барои
+    # ҳар ширкат даъват мекунад. Ҳар нуқтаи дигар нопурра мебуд:
+    #
+    #   * ``consume_slot`` гузаштанро УМУМАН намемонад (вай 409 медиҳад),
+    #     яъне ҳолати органикии «аз ҳад болотар»-ро дида наметавонад;
+    #   * ``reconcile_storage_usage`` танҳо ЯК метрикаро мешуморад ва
+    #     хулосаи он дар бораи метрикаҳои дигар ҳеҷ чиз намегӯяд;
+    #   * ``UsageView`` дархости ХОНИШ аст — навиштан аз ``GET`` шакли
+    #     нодуруст мебуд ва ҳар кушодани саҳифа ба ``UPDATE`` табдил меёфт.
+    #
+    # Import-и танбал ҳатмист: ``services_subscription`` худаш
+    # ``services_entitlements``-ро мебарорад ва он ``limit_registry``-ро, ки
+    # resolver-ҳо аз он ба модели ҳар модул мераванд — import-и сатҳи модул
+    # ҳалқа месохт.
+    from . import services_subscription as lifecycle
+
+    lifecycle.sync_over_limit_state(company)
     return snapshot

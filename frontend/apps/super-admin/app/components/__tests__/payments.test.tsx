@@ -92,17 +92,28 @@ describe("platform payments ledger", () => {
     expect(url).toContain("received_from=2026-08-01");
   });
 
-  it("keeps the ROWS free of mutation controls — the ledger itself is history", async () => {
-    // *** ЧАРО ИН ТЕСТ ҚИСМАН МОНД (Phase 17.2) ***
-    // Пештар он «ҳеҷ мутатсия дар тамоми саҳифа»-ро талаб мекард. Ҳоло
-    // саҳифа тугмаи «Сабти пардохт» дорад, вале ҳар САТРИ дафтар ҳамоно
-    // тағйирнопазир аст: пардохти сабтшуда ҳуҷҷати молиявист ва «таҳрир»-и
-    // он дар backend умуман вуҷуд надорад.
+  it("keeps the ROW immutable — status transitions only, never an edit", async () => {
+    // *** ЧАРО ИН ТЕСТ ДУ БОР ТАНГ КАРДА ШУД ***
+    // Аввал (то Phase 17.2) он «ҳеҷ мутатсия дар тамоми саҳифа»-ро талаб
+    // мекард; сипас «ҳеҷ тугма дар ҷадвал». Ҳоло сатр тугмаҳои ГУЗАРИШИ
+    // ҳолат дорад (тасдиқ/рад/баргардонидан — ниг. `paymentActions.test.tsx`)
+    // ва даъвои кӯҳна саҳифаи дурустро сурх мекард.
+    //
+    // Чизе, ки НАМЕТАВОНАД тағйир ёбад, ҳамоно ҳамон аст: рақами амалиёт,
+    // маблағ ва ширкат. Пардохти сабтшуда ҳуҷҷати молиявист ва «таҳрир»-и он
+    // дар backend УМУМАН вуҷуд надорад — аз ин рӯ тест акнун набудани
+    // майдонҳои воридотиро дар сатр талаб мекунад, на набудани тугмаро.
     mount();
     await screen.findByText("Сохтмони Наврӯз");
 
     const table = screen.getByRole("table");
-    expect(within(table).queryAllByRole("button")).toEqual([]);
+    expect(within(table).queryAllByRole("textbox")).toEqual([]);
+    expect(within(table).queryAllByRole("combobox")).toEqual([]);
+    // Сатри `succeeded`-и фикстура ТАНҲО як гузариш дорад — баргардонидани
+    // пул. Ҳеҷ «таҳрири маблағ» ва ҳеҷ «ҳазф».
+    const buttons = within(table).queryAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveTextContent(tg("platform.payments.action.refund"));
   });
 
   it("records a manual bank payment with a string amount and an idempotency key", async () => {

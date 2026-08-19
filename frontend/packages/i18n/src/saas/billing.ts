@@ -63,6 +63,27 @@ export const billing: SaasNamespace = {
     "saas.paymentMethod.bank_transfer": "Интиқоли бонкӣ",
     "saas.paymentMethod.cash": "Нақдӣ",
     "saas.paymentMethod.invoice": "Бо ҳисобномаи ҳуқуқӣ",
+    // `stripe` provider-и ВОҚЕИСТ (`BillingPayment.Provider.STRIPE`) ва
+    // `paymentMethodKey` онро ба ҳеҷ калиди дигар намебарад — бе ин сатр
+    // корбар коди хоми `saas.paymentMethod.stripe`-ро дар экран медид.
+    "saas.paymentMethod.stripe": "Корти бонкӣ (Stripe)",
+
+    // --- пардохти ҳисобнома (P0-1) ---
+    // Ду ЯГОНА сарҳади пули муштарӣ: `checkout` ва `declare-payment`.
+    // Матн ошкоро мегӯяд, ки эъломия ТАСДИҚ НЕСТ — вагарна муштарӣ
+    // ҳисобномаро баста мешумурд ва боздошти минбаъда ғайричашмдошт мешуд.
+    "saas.billing.pay": "Пардохт",
+    "saas.billing.payTitle": "Пардохти ҳисобнома",
+    "saas.billing.payHint": "Боҷро гузаронед ва рақами онро дар поён нависед. Оператор онро бо дафтари бонк муқоиса карда, тасдиқ мекунад.",
+    "saas.billing.demoProvider": "Сандуқи НАМОИШӢ — пули ҳақиқӣ гирифта намешавад.",
+    "saas.billing.checkoutOpen": "Гузаштан ба саҳифаи пардохт",
+    "saas.billing.paymentInstructions": "Дастури пардохт",
+    "saas.billing.declareTitle": "Эъломияи боҷи бонкӣ",
+    "saas.billing.declareAmount": "Маблағи гузаронидашуда",
+    "saas.billing.declareReference": "Рақами боҷи бонкӣ",
+    "saas.billing.declareReferenceHint": "Оператор эъломияро маҳз бо ин рақам ба сатри дафтари бонк мебандад — бе он тасдиқ ба тахмин табдил меёфт.",
+    "saas.billing.declareSubmit": "Эълони пардохт",
+    "saas.billing.declarePending": "Эъломия қабул шуд. Ҳисобнома то тасдиқи оператор КУШОДА мемонад.",
   },
 
   ru: {
@@ -109,6 +130,20 @@ export const billing: SaasNamespace = {
     "saas.paymentMethod.bank_transfer": "Банковский перевод",
     "saas.paymentMethod.cash": "Наличные",
     "saas.paymentMethod.invoice": "По счёту для юрлица",
+    "saas.paymentMethod.stripe": "Банковская карта (Stripe)",
+
+    "saas.billing.pay": "Оплатить",
+    "saas.billing.payTitle": "Оплата счёта",
+    "saas.billing.payHint": "Переведите деньги и укажите номер платёжного поручения ниже. Оператор сверит его с банковской выпиской и подтвердит оплату.",
+    "saas.billing.demoProvider": "ДЕМО-режим — реальные деньги не списываются.",
+    "saas.billing.checkoutOpen": "Перейти к оплате",
+    "saas.billing.paymentInstructions": "Инструкция по оплате",
+    "saas.billing.declareTitle": "Заявление о банковском платеже",
+    "saas.billing.declareAmount": "Перечисленная сумма",
+    "saas.billing.declareReference": "Номер платёжного поручения",
+    "saas.billing.declareReferenceHint": "Оператор сверяет заявление с банковской выпиской именно по этому номеру — без него подтверждение стало бы догадкой.",
+    "saas.billing.declareSubmit": "Заявить об оплате",
+    "saas.billing.declarePending": "Заявление принято. Счёт остаётся ОТКРЫТЫМ до подтверждения оператором.",
   },
 
   en: {
@@ -155,5 +190,19 @@ export const billing: SaasNamespace = {
     "saas.paymentMethod.bank_transfer": "Bank transfer",
     "saas.paymentMethod.cash": "Cash",
     "saas.paymentMethod.invoice": "Corporate invoice",
+    "saas.paymentMethod.stripe": "Bank card (Stripe)",
+
+    "saas.billing.pay": "Pay",
+    "saas.billing.payTitle": "Pay invoice",
+    "saas.billing.payHint": "Send the transfer, then enter its reference below. An operator matches it against the bank statement and confirms the payment.",
+    "saas.billing.demoProvider": "DEMO sandbox — no real money is charged.",
+    "saas.billing.checkoutOpen": "Go to the payment page",
+    "saas.billing.paymentInstructions": "Payment instructions",
+    "saas.billing.declareTitle": "Bank payment declaration",
+    "saas.billing.declareAmount": "Transferred amount",
+    "saas.billing.declareReference": "Bank payment reference",
+    "saas.billing.declareReferenceHint": "The operator matches the declaration to the bank statement by this reference — without it confirmation would be guesswork.",
+    "saas.billing.declareSubmit": "Declare payment",
+    "saas.billing.declarePending": "Declaration received. The invoice stays OPEN until an operator confirms it.",
   },
 };

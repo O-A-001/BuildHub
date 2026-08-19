@@ -73,6 +73,16 @@ export const errors: PlatformNamespace = {
       "Ҳисобномаи пардохтнашуда мавҷуд аст. Аввал онро пӯшед, баъд обунаро барқарор кунед.",
     "platform.errors.subscription_not_live":
       "Плани обунаи бекоршуда ё мӯҳлаташ гузашта иваз намешавад. Аввал обунаро барқарор кунед.",
+    // Ҳамон сабаб: `record_manual_payment`-и консол ба `record_payment`-и
+    // домени обуна меравад ва се РАДи он бевосита ба оператор мерасад
+    // (`services_billing.py:485–505`). Бе ин се сатр варақаи бонкии дастӣ ба
+    // ҷои сабаби аниқ «Хатогӣ рӯй дод»-и умумиро медод.
+    "platform.errors.billing_invoice_not_found":
+      "Ҳисобнома ёфт нашуд ё ба ширкати дигар тааллуқ дорад. Рӯйхатро нав кунед.",
+    "platform.errors.billing_invoice_not_payable":
+      "Ҳолати ҷории ҳисобнома пардохтро қабул намекунад (лоиҳа ё бекоршуда). Аввал ҳисобномаро барорид ё ҳисобномаи дигарро интихоб кунед.",
+    "platform.errors.billing_currency_mismatch":
+      "Асъори пардохт ба асъори ҳисобнома баробар нест. Варақаро бо ҳамон асъори ҳисобнома сабт кунед — вагарна маблағҳо ғалат ҷамъ мешаванд.",
 
     // --- ҳолатҳои дарвоза ---
     "platform.errors.accessDenied404":
@@ -137,6 +147,12 @@ export const errors: PlatformNamespace = {
       "Есть неоплаченный счёт. Сначала закройте его, затем восстанавливайте подписку.",
     "platform.errors.subscription_not_live":
       "План отменённой или истёкшей подписки не меняется. Сначала восстановите подписку.",
+    "platform.errors.billing_invoice_not_found":
+      "Счёт не найден или принадлежит другой компании. Обновите список.",
+    "platform.errors.billing_invoice_not_payable":
+      "Текущий статус счёта не допускает оплату (черновик или аннулирован). Сначала выставьте счёт или выберите другой.",
+    "platform.errors.billing_currency_mismatch":
+      "Валюта платежа не совпадает с валютой счёта. Проведите банковскую выписку в валюте счёта — иначе суммы сложатся неверно.",
 
     "platform.errors.accessDenied404":
       "У вас нет доступа к консоли платформы. Это не сбой системы.",
@@ -198,6 +214,12 @@ export const errors: PlatformNamespace = {
       "An unpaid invoice is outstanding. Settle it first, then reactivate the subscription.",
     "platform.errors.subscription_not_live":
       "The plan of a cancelled or expired subscription cannot be changed. Reactivate it first.",
+    "platform.errors.billing_invoice_not_found":
+      "The invoice was not found or belongs to another company. Refresh the list.",
+    "platform.errors.billing_invoice_not_payable":
+      "The current invoice status does not accept payment (draft or void). Issue the invoice first, or pick another one.",
+    "platform.errors.billing_currency_mismatch":
+      "The payment currency does not match the invoice currency. Record the bank entry in the invoice currency — otherwise the totals add up wrong.",
 
     "platform.errors.accessDenied404":
       "You do not have access to the platform console. This is not a system failure.",

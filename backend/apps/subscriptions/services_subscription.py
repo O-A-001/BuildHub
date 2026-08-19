@@ -129,6 +129,7 @@ __all__ = [
     "start_grace",
     "start_trial",
     "suspend",
+    "sync_over_limit_state",
     "unpaid_invoice_numbers",
 ]
 
@@ -256,6 +257,75 @@ def over_limit_report(company, plan: Plan) -> list[dict[str, Any]]:
         if current > limit:
             report.append({"resource": key, "current": current, "limit": limit})
     return report
+
+
+@transaction.atomic
+def sync_over_limit_state(company) -> list[str]:
+    """Парчами «аз ҳад болотар»-ро бо истифодаи ВОҚЕӢ ҳамоҳанг мекунад.
+
+    Рӯйхати захираҳои вайроншударо бармегардонад (холӣ = ҳама чиз хуб).
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ ШУД (P1-3) ***
+
+    То ин мавҷ ``over_limit_since`` ЯГОНА нависанда дошт — ``change_plan`` дар
+    роҳи ``?force=true``. Ҳар ширкате, ки бо роҳи ДИГАР аз ҳад мебаромад
+    (ҳудуди план дастӣ иваз шуд, ҳисобкунии нави ҳаҷм омад, маълумот аз роҳи
+    бе ``consume_slot`` ворид шуд) абадӣ ``NULL`` мемонд. Баннери огоҳии
+    ``/settings/usage`` сахт ба ``over_limit_since !== null`` баста аст —
+    яъне вай ҲЕҶ ГОҲ намебаромад, дар ҳоле ки ҳисобкунакҳо сурх буданд.
+
+    Ва баръакс: ҳеҷ чиз парчамро ПОК ҳам намекард. Ширкате, ки пас аз
+    пасткунии маҷбурӣ маълумоти зиёдатиро ҳазф кард, баннери сурхро то абад
+    мебурд. Ҳарду ним ҳамон як камбудӣ мебошанд ва ҳарду ин ҷо баста мешаванд.
+
+    *** ЧАРО ``entitlements.get_limit``, НА ``over_limit_report`` ***
+
+    ``over_limit_report`` ҳудудро аз ``plan.limits``-и як плани НОМЗАД мехонад
+    — вай ба саволи «агар ба ин план гузарам, чӣ мешавад» ҷавоб медиҳад ва
+    ``Subscription.limits``-и худи ширкатро (override) НОДИДА мегирад. Ин ҷо
+    савол дигар аст: «ҳоло, бо ҳудудҳои ВОҚЕИИ ин ширкат, оё вай аз ҳад
+    болотар аст?» ва ҷавоби он бояд бо ``UsageView`` СӮЗАН БА СӮЗАН рост ояд,
+    вагарна ҷавоби API боз ҳам ба худ зид мешуд: ``over_limit: true`` дар
+    метрика ва ``over_limit_since: null`` дар сатҳи боло.
+
+    *** ЧАРО СОАТ АЗ НАВ ОҒОЗ НАМЕШАВАД ***
+
+    ``over_limit_since`` ба саволи «АЗ КАЙ» ҷавоб медиҳад ва баннер маҳз ҳамон
+    санаро нишон медиҳад. Гузоштани ``timezone.now()`` дар ҳар давр санаро
+    ҳар рӯз «имрӯз» мекард — ҳам барои муштарӣ ва ҳам барои ҳисоботи
+    платформа маънои худро гум мекард.
+    """
+    subscription = (
+        Subscription.objects.select_for_update().order_by().filter(company=company).first()
+    )
+    if subscription is None:
+        return []
+
+    breached: list[str] = []
+    for key in LIMIT_CODES:
+        limit = entitlements.get_limit(company, key)
+        if limit is None:
+            # Бемаҳдудият — ҳеҷ гоҳ вайрон намешавад.
+            continue
+        if entitlements.get_usage(company, key) > limit:
+            breached.append(key)
+
+    # Санаи мавҷуда нигоҳ дошта мешавад; танҳо гузариши НАВ соатро оғоз мекунад.
+    since = (subscription.over_limit_since or timezone.now()) if breached else None
+
+    # *** ЧАРО ``UPDATE`` ШАРТӢ АСТ ***
+    # Ин функсия аз задачаи ШАБОНА барои ҲАР ширкат даъват мешавад ва
+    # аксарияти мутлақи онҳо дар ҳудуди худ мебошанд. Навиштани бешарт ҳар
+    # шаб тамоми ҷадвали ``Subscription``-ро ба WAL мебурд ва — чизи
+    # бадтарин — ``updated_at``-и ҳамаро ба «имшаб» иваз мекард, яъне савол
+    # «ин обуна кай охирин бор тағйир ёфт?» абадӣ ҷавоби бемаъно мегирифт.
+    if subscription.over_limit_since == since and subscription.over_limit_resources == breached:
+        return breached
+
+    subscription.over_limit_since = since
+    subscription.over_limit_resources = breached
+    subscription.save(update_fields=["over_limit_since", "over_limit_resources", "updated_at"])
+    return breached
 
 
 def preview_plan_change(subscription: Subscription, new_plan: Plan) -> dict[str, Any]:

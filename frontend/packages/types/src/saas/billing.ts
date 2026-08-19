@@ -185,6 +185,49 @@ export interface BillingProviderInfo {
   display_name: string;
 }
 
+/**
+ * `BillingCheckoutRequestSerializer` — `POST …/invoices/{id}/checkout/`.
+ *
+ * `return_path` маҳз РОҲ аст, на URL. Қабули URL-и мутлақ ин сарҳадро ба
+ * redirect-и кушода табдил медод, зеро провайдер браузери корбарро маҳз ба
+ * ҳамон суроға мебарад.
+ */
+export interface BillingCheckoutBody {
+  provider?: string;
+  return_path?: string;
+}
+
+/**
+ * `BillingCheckoutSerializer` — қарордоди тугмаи «Пардохт».
+ *
+ * `checkout_url: null` МАЪНОДОР аст, на набудани маълумот: provider-и дастӣ
+ * саҳифаи пардохт надорад ва UI бояд ба ҷои тугмаи «Гузаштан» матни
+ * `instructions`-ро нишон диҳад. Тугмае, ки ба `null` мебарад, бадтарин
+ * натиҷа мебуд.
+ */
+export interface BillingCheckout {
+  provider: string;
+  is_demo: boolean;
+  checkout_url: string | null;
+  instructions: string;
+  reference: string;
+  amount: DecimalString;
+  currency: string;
+  return_url: string | null;
+}
+
+/**
+ * `BillingPaymentDeclareSerializer` — `POST …/invoices/{id}/declare-payment/`.
+ *
+ * `reference` ҲАТМИСТ ва холӣ буда наметавонад: оператори платформа эъломияро
+ * маҳз бо рақами боҷ ба сатри дафтари бонк мебандад. Бе он тасдиқ ба тахмин
+ * табдил меёфт.
+ */
+export interface BillingPaymentDeclareBody {
+  amount: DecimalString;
+  reference: string;
+}
+
 // =============================================================================
 // 4. Давраи ҳаёти обуна
 // =============================================================================

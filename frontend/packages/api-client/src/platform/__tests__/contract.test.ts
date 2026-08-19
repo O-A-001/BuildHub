@@ -346,6 +346,13 @@ const BACKEND_PATHS = [
   "invoices/<uuid:invoice_id>/issue/",
   "invoices/<uuid:invoice_id>/void/",
   "payments/",
+  // Қарори ОПЕРАТОР дар бораи эъломияи пардохти муштарӣ (P0-2). То он мавҷ
+  // ``services_billing`` ҳар се сервисро дошт, вале ҳеҷ роҳи HTTP надошт —
+  // ``confirm`` 404 медод ва муштарӣ метавонист БОЗДОШТА шавад, гарчанде
+  // пулаш расида буд.
+  "payments/<uuid:payment_id>/confirm/",
+  "payments/<uuid:payment_id>/reject/",
+  "payments/<uuid:payment_id>/refund/",
   // --- амалиёти платформа (17.6) ---
   // `operations/task-failures/` ҲАТМАН пеш аз роҳи параметрдори худ меистад.
   "operations/",

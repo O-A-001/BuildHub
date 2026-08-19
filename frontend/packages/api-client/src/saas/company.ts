@@ -18,6 +18,8 @@ import type {
   CompanyProfile,
   CompanyUpdateBody,
   Invitation,
+  InvitationAcceptBody,
+  InvitationAcceptResponse,
   InvitationCreateBody,
   Membership,
   RoleSummary,
@@ -25,6 +27,7 @@ import type {
 } from "@buildhub/types";
 import type { QueryParams } from "../index";
 import {
+  IDEMPOTENCY_HEADER,
   SAAS_COMPANY_ROOT,
   SAAS_INVITATIONS_ROOT,
   SAAS_MEMBERSHIPS_ROOT,
@@ -111,6 +114,33 @@ export function createSaasMembersApi(http: SaasHttp) {
      */
     invite: (body: InvitationCreateBody, idempotencyKey: string) =>
       http.post<Invitation>(SAAS_INVITATIONS_ROOT, body, idempotencyKey),
+
+    /**
+     * `POST /api/v1/invitations/accept/` — сарҳади ОММАВӢ (201).
+     *
+     * *** ЧАРО `postPublic`, НА `post` ***
+     * `InvitationAcceptView` `authentication_classes = []` дорад: даъватшуда
+     * ҳанӯз ҳеҷ ҳисоб надорад. Роҳи муқаррарӣ се коре мекард, ки ин ҷо
+     * ЗАРАРНОКанд (ҳамон далели `rawPublic`): токени бегонаро мефиристод,
+     * `X-Company-ID`-и tenant-и ПЕШИНАро мечаспонд ва — аз ҳама бадтар — дар
+     * 401 занҷири refresh-ро оғоз мекард, ки сессияи корбари ДИГАРРО дар
+     * ҳамон браузер мекушт. Даъватро аксаран маҳз дар браузере мекушоянд, ки
+     * дар он касе аллакай воридшуда аст.
+     *
+     * *** ЧАРО `idempotencyKey` ҲАТМИСТ (аргумент, на пешфарз) ***
+     * View бо `@idempotent("invitation_accept")` бе `required=False` пӯшида
+     * шудааст: бе сарлавҳа сервер ФАВРАН 400 `idempotency_key_missing`
+     * медиҳад ва ҳеҷ узвият сохта намешавад. TypeScript ин ҷо худи гейт аст —
+     * ҳамон қоидаи `signup` ва `invite`.
+     *
+     * Кодҳои хатои интизорӣ: `invitation_invalid` (400 — токени бегона ё
+     * бекоршуда) ва `invitation_expired` (409). Такрори қабули МУВАФФАҚ хато
+     * НЕСТ: сервер ҳамон узвиятро бармегардонад.
+     */
+    accept: (body: InvitationAcceptBody, idempotencyKey: string) =>
+      http.postPublic<InvitationAcceptResponse>(`${SAAS_INVITATIONS_ROOT}accept/`, body, {
+        [IDEMPOTENCY_HEADER]: idempotencyKey,
+      }),
   };
 }
 
