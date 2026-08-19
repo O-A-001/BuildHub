@@ -70,6 +70,7 @@ from .models_handover import (
     PropertyHandover,
 )
 from .models_property import CustomerProperty, PropertyLinkStatus
+from .models_warranty import WarrantyType
 
 log = logging.getLogger("buildhub.portal")
 
@@ -193,6 +194,10 @@ def resolve_policy(company) -> dict[str, Any]:
             "progress_threshold_percent": int(row.progress_threshold_percent),
             "require_contract_documents": bool(row.require_contract_documents),
             "block_on_open_defects": bool(row.block_on_open_defects),
+            "auto_start_warranty": bool(row.auto_start_warranty),
+            "warranty_months": int(row.warranty_months),
+            "warranty_type": row.warranty_type,
+            "warranty_terms": row.warranty_terms or "",
             "source": "company",
         }
     default_policy = str(
@@ -200,6 +205,13 @@ def resolve_policy(company) -> dict[str, Any]:
     )
     if default_policy not in HandoverPaymentPolicy.values:  # pragma: no cover — танзимоти вайрон
         default_policy = HandoverPaymentPolicy.NO_OVERDUE
+    # ``getattr`` бо пешфарзи ошкор: ``config/settings/base.py`` дар ин мавҷ ба
+    # агенти дигар тааллуқ дорад ва эълони нав ҷои худро он ҷо надорад. Сиёсати
+    # tenant (``PortalHandoverPolicy``) роҳи асосии танзим аст; ин ҷо танҳо
+    # пешфарзи насб мемонад.
+    warranty_type = str(getattr(settings, "PORTAL_WARRANTY_TYPE", WarrantyType.OTHER))
+    if warranty_type not in WarrantyType.values:  # pragma: no cover — танзимоти вайрон
+        warranty_type = WarrantyType.OTHER
     return {
         "payment_policy": default_policy,
         "progress_threshold_percent": int(
@@ -207,6 +219,10 @@ def resolve_policy(company) -> dict[str, Any]:
         ),
         "require_contract_documents": True,
         "block_on_open_defects": True,
+        "auto_start_warranty": bool(getattr(settings, "PORTAL_WARRANTY_AUTO_START", True)),
+        "warranty_months": max(1, int(getattr(settings, "PORTAL_WARRANTY_MONTHS", 24))),
+        "warranty_type": warranty_type,
+        "warranty_terms": str(getattr(settings, "PORTAL_WARRANTY_TERMS", "")),
         "source": "settings",
     }
 
@@ -562,6 +578,7 @@ def transition_handover(
             _announce(locked, events.HANDOVER_READY)
         if to_status == HandoverStatus.COMPLETED:
             _sync_property_status(locked, actor=actor)
+            _start_warranty(locked, actor=actor, request=request)
 
     audit.record(
         f"{ENTITY_TYPE}.status_changed",
@@ -608,6 +625,34 @@ def _sync_property_status(handover: PropertyHandover, *, actor=None) -> None:
     except err.AppError:  # pragma: no cover — ҳолати ғайримунтазираи алоқа
         log.warning(
             "portal_handover_property_sync_failed",
+            extra={"handover_id": str(handover.pk)},
+        )
+
+
+def _start_warranty(handover: PropertyHandover, *, actor=None, request: Any = None) -> None:
+    """Давраи кафолатро пас аз анҷоми супоридан оғоз мекунад — BEST-EFFORT.
+
+    *** ЧАРО МАҲЗ ``completed``, НА ``accepted`` ***
+
+    ``accepted`` маънои «ду тараф тугмаро пахш карданд»-ро дорад; санади хотима
+    (калид, ҳисобкунакҳо, ҳуҷҷатҳо) баъд аз он меояд. Мӯҳлати кафолат аз рӯзи
+    ВОҚЕИИ супоридани калид ҳисоб мешавад, ва маҳз ``completed`` ҳамон рӯз аст —
+    ҳамон нуқтае, ки ``_sync_property_status`` алоқаро ``handed_over`` мекунад
+    ва ``services_warranty.create_request`` маҳз ҳамин ҳолатро талаб мекунад.
+
+    *** ЧАРО BEST-EFFORT ***
+
+    Ҳамон сабаби ``_sync_property_status``: санади супоридани АНҶОМЁФТА далели
+    ҳуқуқист ва набояд аз нокомии сатри кафолат бекор шавад. Хато дар log
+    мемонад ва корманд давраро аз ``/customers/warranty-periods/`` дастӣ месозад.
+    """
+    from . import services_warranty
+
+    try:
+        services_warranty.start_period_for_handover(handover, actor=actor, request=request)
+    except err.AppError:  # pragma: no cover — сиёсати вайрони tenant
+        log.warning(
+            "portal_handover_warranty_start_failed",
             extra={"handover_id": str(handover.pk)},
         )
 

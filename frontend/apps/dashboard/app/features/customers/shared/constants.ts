@@ -89,6 +89,13 @@ export const CUSTOMERS_NAMESPACES = {
   handoverAppointmentStatus: "customerPortal.handover.appointmentStatus",
   handoverResult: "customerPortal.handover.result",
   handoverBlocker: "customerPortal.handover.blocker",
+  // Кафолат: ҳар СЕ луғат аллакай дар `@buildhub/i18n` ҳастанд, зеро ҳамон
+  // кодҳо дар сарҳади ХАРИДОР низ намоён мешаванд (`customerPortal.warranty.*`).
+  // Такрори онҳо дар `labels.ts` ду тарҷумаи ҷудогонаи як код месохт ва
+  // корманду харидор як ҳолатро бо ду ном мехонданд.
+  warrantyType: "customerPortal.warranty.type",
+  warrantyRequestStatus: "customerPortal.warranty.status",
+  warrantyRequestCategory: "customerPortal.warranty.category",
   timelineKind: "customers.timelineKind",
 } as const;
 

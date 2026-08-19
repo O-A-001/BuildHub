@@ -426,7 +426,22 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
         ) : null}
 
         {!proofs.loading && proofRows.length === 0 && proofs.error === null ? (
-          <CustomersEmptyState compact />
+          /*
+            *** ЧАРО ИН ҶО МАТНИ ДОМЕНӢ, НА МАТНИ УМУМӢ ***
+            Пешфарзи `CustomersEmptyState` матни умумии `customers.common.*`
+            («ҳанӯз сабте нест») медиҳад, ки ба корманд намегӯяд, ки далели
+            пардохтро ХУДИ МУШТАРӢ дар портал бор мекунад. Корманд онро аз ин
+            панел сохта наметавонад, бинобар ин матн бояд интизориро тавзеҳ
+            диҳад, на амали ғайримумкинро пешниҳод кунад.
+
+            `variant` ҳамон `empty`-и пешфарз мемонад: ин рӯйхат ФИЛТР надорад
+            (`useCustomersQuery` бе филтр), пас «натиҷа ёфт нашуд» дурӯғ мебуд.
+          */
+          <CustomersEmptyState
+            compact
+            title={ct("customers.proofs.empty")}
+            hint={ct("customers.proofs.emptyHint")}
+          />
         ) : (
           <CustomersTable
             columns={proofColumns}

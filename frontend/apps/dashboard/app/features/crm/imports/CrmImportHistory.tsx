@@ -220,8 +220,16 @@ export function CrmImportHistory({ activeJobId, onOpen }: CrmImportHistoryProps)
         error={list.error === null ? null : message(list.error)}
         onRetry={list.reload}
         filtered={list.hasActiveFilters}
-        emptyTitle={t("crm.imports.empty")}
-        emptyHint={t("crm.imports.emptyHint")}
+        // *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА ФИЛТР ВОБАСТА АСТ ***
+        // `CrmEmptyState` сарлавҳаи ОШКОРОро аз `variant` боло мегузорад, пас
+        // матни доимии «файлро бор кунед» ҳангоми филтри фаъол таърихро холӣ
+        // нишон медод, дар ҳоле ки танҳо ин филтр чизе намеёбад.
+        emptyTitle={
+          list.hasActiveFilters ? t("crm.imports.emptyFiltered") : t("crm.imports.empty")
+        }
+        emptyHint={
+          list.hasActiveFilters ? t("crm.imports.emptyFilteredHint") : t("crm.imports.emptyHint")
+        }
       />
 
       <CrmPagination

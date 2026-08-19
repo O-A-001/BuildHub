@@ -80,6 +80,20 @@ export const installments: CustomerPortalNamespace = {
     "customerPortal.installments.frequency.monthly": "Ҳар моҳ",
     "customerPortal.installments.frequency.quarterly": "Ҳар семоҳа",
     "customerPortal.installments.frequency.custom": "Ҷадвали алоҳида",
+
+    // --- навъи ислоҳи нуқтавӣ (`InstallmentAdjustmentKind`) ---
+    //
+    // *** ЧАРО ҲАР ШАШ ЛОЗИМ АСТ ***
+    // `POST /portal/staff/installment-plans/{id}/adjust` майдони `kind`-ро аз
+    // ҳамин шаш қимат мегирад ва ҳар ислоҳ дар таърихи нақша мемонад — яъне
+    // қимат ба сатри ҷадвали ПУЛИ муштарӣ мебарояд. Бе ярлык он ҷо коди хоми
+    // `write_off` менишаст, ки барои харидор ҳеҷ маъно надорад.
+    "customerPortal.installments.adjustmentKind.due_date_shift": "Кӯчонидани мӯҳлат",
+    "customerPortal.installments.adjustmentKind.amount_change": "Тағйири маблағ",
+    "customerPortal.installments.adjustmentKind.fee_waiver": "Бахшидани ҷарима",
+    "customerPortal.installments.adjustmentKind.discount": "Тахфиф",
+    "customerPortal.installments.adjustmentKind.write_off": "Ҳисоб аз баланс баровардан",
+    "customerPortal.installments.adjustmentKind.other": "Дигар",
   },
 
   ru: {
@@ -140,6 +154,13 @@ export const installments: CustomerPortalNamespace = {
     "customerPortal.installments.frequency.monthly": "Ежемесячно",
     "customerPortal.installments.frequency.quarterly": "Ежеквартально",
     "customerPortal.installments.frequency.custom": "Отдельный график",
+
+    "customerPortal.installments.adjustmentKind.due_date_shift": "Перенос срока",
+    "customerPortal.installments.adjustmentKind.amount_change": "Изменение суммы",
+    "customerPortal.installments.adjustmentKind.fee_waiver": "Списание пени",
+    "customerPortal.installments.adjustmentKind.discount": "Скидка",
+    "customerPortal.installments.adjustmentKind.write_off": "Списание задолженности",
+    "customerPortal.installments.adjustmentKind.other": "Прочее",
   },
 
   en: {
@@ -200,5 +221,12 @@ export const installments: CustomerPortalNamespace = {
     "customerPortal.installments.frequency.monthly": "Monthly",
     "customerPortal.installments.frequency.quarterly": "Quarterly",
     "customerPortal.installments.frequency.custom": "Custom schedule",
+
+    "customerPortal.installments.adjustmentKind.due_date_shift": "Due date shift",
+    "customerPortal.installments.adjustmentKind.amount_change": "Amount change",
+    "customerPortal.installments.adjustmentKind.fee_waiver": "Late fee waived",
+    "customerPortal.installments.adjustmentKind.discount": "Discount",
+    "customerPortal.installments.adjustmentKind.write_off": "Debt write-off",
+    "customerPortal.installments.adjustmentKind.other": "Other",
   },
 };

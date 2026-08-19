@@ -89,6 +89,16 @@ RELEASABLE_STATUSES: tuple[str, ...] = (
 #: Мӯҳлатро танҳо барои банди фаъол дароз кардан мумкин аст.
 EXTENDABLE_STATUSES: tuple[str, ...] = (Reservation.Status.ACTIVE,)
 
+#: Аз кадом ҳолат банд ба ШАРТНОМА мегузарад.
+#:
+#: 【ЧАРО ТАНҲО ``confirmed``】Маҳз ``confirm_reservation`` нархи ниҳоиро
+#: (``final_price_snapshot`` + ``price_snapshot``) қайд мекунад ва объектро ба
+#: ``booked`` мебарад. Шартнома аз ҳамон рақамҳо сохта мешавад, бинобар ин
+#: гузариш аз ``active``/``pending`` маънои шартномаи бе нархи тасдиқшударо
+#: дошт — яъне ҳамон коре, ки корманд ҳозир ДАСТӢ мекунад ва ки ин P0 маҳз онро
+#: мебандад.
+CONVERTIBLE_STATUSES: tuple[str, ...] = (Reservation.Status.CONFIRMED,)
+
 
 # --- ёрирасонҳои дохилӣ -------------------------------------------------------
 def _money(value: Any) -> str | None:
@@ -708,6 +718,112 @@ def confirm_reservation(
     return locked
 
 
+# --- C2) гузариш ба шартнома --------------------------------------------------
+def mark_converted_to_contract(
+    *,
+    reservation: Reservation,
+    actor,
+    expected_version: int,
+    contract_id: Any,
+    contract_number: str = "",
+    membership=None,
+    actor_role: str = "",
+    request=None,
+) -> Reservation:
+    """Бандро ба ҳолати ``converted_to_contract`` мебарорад.
+
+    *** ЧАРО ИН ФУНКСИЯ ФАҚАТ ГУЗАРИШИ ҲОЛАТ АСТ ***
+
+    Шартномаро ``apps.portal.services_contract`` месозад — вобастагӣ дар ин
+    лоиҳа ЯКТАРАФА аст (``portal`` → ``reservations``), ва даъвати муқобил аз
+    ``reservations`` ба ``portal`` ҳалқаи import месохт. Аз ин рӯ тартиб чунин
+    аст: ``portal`` шартномаро месозад ва баъд ҲАМИН функсияро даъват мекунад,
+    ҳама дар як транзаксия. Ҳамон намунаи ``public_site.services_inquiry`` —
+    он низ ``reservations.services.create_hold``-ро даъват мекунад, на баръакс.
+
+    *** ЧАРО ОБЪЕКТ ``booked`` МЕМОНАД ***
+
+    ``converted_to_contract`` дар ``ACTIVE_RESERVATION_STATUSES`` НЕСТ, яъне
+    партиал unique дигар ин объектро намебандад. Вале ин маънои «объект озод
+    аст»-ро НАДОРАД: банди объект акнун дар сатҳи ``Unit.status = booked``
+    нигоҳ дошта мешавад (маҳз ҳамин дар docstring-и ``models.py`` навишта
+    шудааст). Гузариш ба ``sold`` ба ин ҷо тааллуқ надорад — он қарори
+    ИМЗОи шартнома аст, на қарори сохтани лоиҳаи он.
+    """
+    company = reservation.company
+    with transaction.atomic():
+        locked = _lock_reservation(reservation, expected_version=expected_version)
+        if locked.status not in CONVERTIBLE_STATUSES:
+            raise err.ReservationNotActive(
+                details={"status": locked.status, "allowed": list(CONVERTIBLE_STATUSES)}
+            )
+
+        locked_unit = _lock_unit(unit_id=locked.unit_id, company=company)
+        if not _holds_unit(locked, locked_unit):
+            # Ҳамон санҷиши ``_terminate``: сатри кӯҳна набояд ҷараёни объекти
+            # аллакай ба каси дигар додашударо идома диҳад.
+            raise err.ReservationConflict(
+                "Ин банд дигар соҳиби объект нест.",
+                details={"reason": "not_hold_owner", "unit_id": str(locked_unit.pk)},
+            )
+
+        previous_status = locked.status
+        version_before = locked.row_version
+        locked.status = Reservation.Status.CONVERTED_TO_CONTRACT
+        locked.updated_by = actor
+        locked.row_version += 1
+        locked.save(update_fields=["status", "updated_by", "row_version", "updated_at"])
+
+        # Мӯҳлати банд дигар маъно надорад: шартнома ӯҳдадории нав аст ва
+        # ``expire_reservations`` набояд ин сатрро дигар ламс кунад.
+        _sync_unit_expiry(locked.unit_id, None)
+
+        _record_history(
+            locked,
+            from_status=previous_status,
+            to_status=Reservation.Status.CONVERTED_TO_CONTRACT,
+            version_before=version_before,
+            reason="",
+            actor=actor,
+            actor_role=actor_role,
+            source=CRMHistorySource.MANUAL,
+            metadata={
+                "contract_id": str(contract_id),
+                "contract_number": contract_number,
+                "final_price": _money(locked.final_price_snapshot),
+            },
+        )
+
+    _audit(
+        "converted_to_contract",
+        locked,
+        actor=actor,
+        membership=membership,
+        old={"status": previous_status},
+        new={
+            "status": locked.status,
+            "contract_id": str(contract_id),
+            "contract_number": contract_number,
+        },
+        severity="notice",
+        request=request,
+    )
+    _notify(
+        locked,
+        event=events.RESERVATION_CONVERTED,
+        title="Банд ба шартнома гузашт",
+        body=f"{locked.reservation_number}: шартномаи {contract_number} сохта шуд.",
+        actor=actor,
+    )
+    _broadcast(
+        locked,
+        events.RESERVATION_CONVERTED,
+        unit_status=locked_unit.status,
+        contract_id=str(contract_id),
+    )
+    return locked
+
+
 # --- D) бекоркунӣ / озодкунӣ --------------------------------------------------
 def _terminate(
     *,
@@ -1151,6 +1267,19 @@ def allowed_actions(
             False,
         ),
         ("extend", status in EXTENDABLE_STATUSES, "reservation.extend", False),
+        # *** ЧАРО ИҶОЗАТИ ``customers.manage_contracts``, НА ``reservation.*`` ***
+        #
+        # Амали ВОҚЕИИ ин тугма сохтани ``CustomerContract`` аст; худи гузариши
+        # банд натиҷаи он мебошад. Коди нави ``reservation.convert`` маънои онро
+        # дошт, ки касе онро мегирад ва бе ҳуқуқи шартномасозӣ шартнома месозад.
+        # Коди нав ба ``apps/permissions/constants.py`` илова НАМЕШАВАД — он
+        # файл берун аз доираи ин мавҷ аст ва reuse ин ҷо ҳам дурусттар аст.
+        (
+            "convert_to_contract",
+            status in CONVERTIBLE_STATUSES,
+            "customers.manage_contracts",
+            False,
+        ),
         ("cancel", status in CANCELLABLE_STATUSES, "reservation.cancel", True),
         ("release", status in RELEASABLE_STATUSES, "reservation.release", True),
     ]

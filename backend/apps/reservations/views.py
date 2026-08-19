@@ -32,6 +32,8 @@ from .models import Reservation
 from .serializers import (
     AllowedActionsSerializer,
     ConfirmSerializer,
+    ConvertToContractResultSerializer,
+    ConvertToContractSerializer,
     ExtendSerializer,
     HoldCreateSerializer,
     ReservationListSerializer,
@@ -76,6 +78,14 @@ class ReservationViewSet(
         "extend": "reservation.extend",
         "cancel": "reservation.cancel",
         "release": "reservation.release",
+        # *** ЧАРО ``customers.manage_contracts``, НА КОДИ НАВИ ``reservation.*`` ***
+        #
+        # Амали ВОҚЕИИ ин роҳ сохтани ``CustomerContract`` аст; гузариши банд
+        # натиҷаи он мебошад. Коди нав маънои онро дошт, ки касе онро мегирад ва
+        # бе ҳуқуқи шартномасозӣ шартнома месозад. ҲАМОН код дар
+        # ``services.allowed_actions`` низ ҳаст — рӯйхати тугмаҳо ва худи дарвоза
+        # набояд ду манбаъ дошта бошанд.
+        "convert_to_contract": "customers.manage_contracts",
     }
     http_method_names = ["get", "post", "head", "options"]
     filterset_class = ReservationFilter
@@ -238,6 +248,67 @@ class ReservationViewSet(
             **self._service_kwargs(),
         )
         return self._render(reservation)
+
+    @extend_schema(
+        tags=["reservations"],
+        request=ConvertToContractSerializer,
+        responses={201: ConvertToContractResultSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="convert-to-contract")
+    def convert_to_contract(self, request, pk=None):
+        """Аз банди тасдиқшуда шартномаи ``draft`` месозад (P0-1).
+
+        *** ЧАРО ENDPOINT МАҲЗ ИН ҶО, ВА НА ДАР ``/customers/contracts/`` ***
+
+        Корбар ин амалро аз КОРТИ БАНД мекунад ва ҳамон ҷо ``allowed-actions``
+        мебинад. Гузоштани endpoint дар ҷои дигар маънои онро дошт, ки як
+        ҷараён ду манбаи ҳақиқат дорад: рӯйхати амалҳо ин ҷо, худи амал он ҷо.
+        Гузариши ҳолати банд низ ин ҷо аст, бинобар ин дарвозаи
+        ``expected_version`` низ ҳамон дарвозаи ҳамаи амалҳои дигари банд аст.
+
+        *** ЧАРО ДУ ДАРВОЗАИ FEATURE ***
+
+        Худи viewset ``Feature.CRM``-ро талаб мекунад (банд ҷузъи CRM аст),
+        вале шартномаи муштарӣ ба ``Feature.CUSTOMER_PORTAL`` тааллуқ дорад ва
+        ``RequiresFeature`` барои як action ду код гирифта наметавонад. Аз ин рӯ
+        дарвозаи дуюм ошкоро ин ҷо даъват мешавад — ҳамон
+        ``entitlements.gate_feature``, ки худи ``RequiresFeature`` истифода
+        мебарад, яъне ҳарду сарҳад як хел рафтор мекунанд.
+        """
+        from apps.portal import services_contract
+        from apps.subscriptions import services_entitlements as entitlements
+
+        entitlements.gate_feature(request.company, Feature.CUSTOMER_PORTAL)
+
+        reservation = self.get_object()
+        expected = self._expected_version()
+        payload = ConvertToContractSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+
+        contract, link = services_contract.create_contract_from_reservation(
+            reservation=reservation,
+            expected_version=expected,
+            contract_type=data["contract_type"],
+            contract_value=data["contract_value"],
+            external_number=data["external_number"],
+            effective_date=data["effective_date"],
+            internal_note=data["internal_note"],
+            actor=request.user,
+            request=request,
+        )
+        reservation.refresh_from_db()
+        body = {
+            "reservation": ReservationSerializer(
+                reservation, context=self.get_serializer_context()
+            ).data,
+            "contract_id": str(contract.pk),
+            "contract_number": contract.contract_number,
+            "contract_status": contract.status,
+            "customer_id": str(link.customer_id),
+            "customer_property_id": str(link.pk),
+        }
+        return Response(body, status=201)
 
     @extend_schema(tags=["reservations"], responses=AllowedActionsSerializer)
     @action(detail=True, methods=["get"], url_path="allowed-actions")

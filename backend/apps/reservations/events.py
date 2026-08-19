@@ -55,9 +55,14 @@ RESERVATION_CANCELLED: Final = "reservation.cancelled"
 RESERVATION_RELEASED: Final = "reservation.released"
 RESERVATION_EXTENDED: Final = "reservation.extended"
 RESERVATION_EXPIRED: Final = "reservation.expired"
+#: Банд ба шартнома гузашт (P0-1). Дар ``LIFECYCLE`` аст, на дар
+#: ``TERMINATION``: объект озод НАМЕШАВАД — вай ``booked`` мемонад ва
+#: ӯҳдадорӣ ба шартнома мегузарад. Шоҳмоти инвентар маҳз ҳаминро бояд
+#: бифаҳмад, вагарна квартираи фурӯхташуда «озод шуд» намоиш дода мешуд.
+RESERVATION_CONVERTED: Final = "reservation.converted"
 
 LIFECYCLE_EVENTS: Final[frozenset[str]] = frozenset(
-    {RESERVATION_CREATED, RESERVATION_CONFIRMED, RESERVATION_EXTENDED}
+    {RESERVATION_CREATED, RESERVATION_CONFIRMED, RESERVATION_EXTENDED, RESERVATION_CONVERTED}
 )
 TERMINATION_EVENTS: Final[frozenset[str]] = frozenset(
     {RESERVATION_CANCELLED, RESERVATION_RELEASED, RESERVATION_EXPIRED}
@@ -157,6 +162,7 @@ __all__ = [
     "LIFECYCLE_EVENTS",
     "RESERVATION_CANCELLED",
     "RESERVATION_CONFIRMED",
+    "RESERVATION_CONVERTED",
     "RESERVATION_CREATED",
     "RESERVATION_EXPIRED",
     "RESERVATION_EXTENDED",

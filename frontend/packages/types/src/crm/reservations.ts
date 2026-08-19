@@ -356,6 +356,40 @@ export type ReservationTerminateBody = WithExpectedVersion & {
   reason: string;
 };
 
+/**
+ * `POST /reservations/{id}/convert-to-contract/` — `ConvertToContractSerializer`.
+ *
+ * *** ЧАРО ҲАМАИ МАЙДОНҲО ИХТИЁРӢ (ҒАЙР АЗ ВЕРСИЯ) ***
+ * Нарх, асъор ва муштарӣ аллакай дар банди ТАСДИҚШУДА ҳастанд
+ * (`final_price_snapshot`, ки маҳз дар лаҳзаи тасдиқ қайд шудааст). Сервер
+ * онҳоро худаш мегирад — ин ҳамон такрори дастии вуруд аст, ки ин амал онро
+ * бартараф мекунад. `contract_value` танҳо барои қарори ОШКОРИ корманд аст
+ * (тахфифи иловагӣ, яклухт кардан).
+ */
+export type ReservationConvertBody = WithExpectedVersion & {
+  contract_type?: string;
+  contract_value?: string | null;
+  external_number?: string;
+  effective_date?: string | null;
+  internal_note?: string;
+};
+
+/**
+ * Ҷавоби `convert-to-contract/`.
+ *
+ * Банди НАВШУДА ва ҳувияти шартномаи сохташуда якҷоя бармегарданд: интерфейс
+ * пас аз амал ҳам тугмаҳоро нав мекунад, ҳам метавонад корбарро рост ба корти
+ * шартнома барад — бе дархости дуюм.
+ */
+export interface ReservationConvertResult {
+  reservation: ReservationDetail;
+  contract_id: UUID;
+  contract_number: string;
+  contract_status: string;
+  customer_id: UUID;
+  customer_property_id: UUID;
+}
+
 // --- шаклҳои `details`-и хатоҳои домен ---------------------------------------
 /**
  * `details`-и 409 `unit_already_reserved` (`services.create_hold`).

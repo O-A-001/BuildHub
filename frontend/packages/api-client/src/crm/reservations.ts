@@ -26,6 +26,8 @@ import type {
   ReservationAllowedActions,
   ReservationConfirmBody,
   ReservationContactLookupParams,
+  ReservationConvertBody,
+  ReservationConvertResult,
   ReservationDetail,
   ReservationExtendBody,
   ReservationFilters,
@@ -109,6 +111,28 @@ export function createReservationsApi(http: CrmHttp) {
     /** Бандро озод мекунад — сабаб ҳатмист. */
     release(id: UUID, body: ReservationTerminateBody): Promise<ReservationDetail> {
       return http.post<ReservationDetail>(`${RESERVATIONS}${id}/release/`, body);
+    },
+
+    /**
+     * Аз банди ТАСДИҚШУДА шартномаи `draft` месозад ва бандро мебандад.
+     *
+     * *** ЧАРО РОҲ ДАР ДОМЕНИ БАНД АСТ, НА ДАР `customers/contracts/` ***
+     * Корбар ин амалро аз КОРТИ БАНД мекунад ва ҳамон ҷо `allowed-actions`-и
+     * сервер-муайянро мебинад. Рӯйхати амалҳо ва худи амал бояд ЯК манбаъ
+     * дошта бошанд.
+     *
+     * Хатоҳои имконпазир: 409 `stale_version`, 409 `reservation_not_active`
+     * (банд аллакай табдил ёфтааст ё тасдиқ нашудааст), 404
+     * `customer_not_found` (барои контакти банд профили портал нест).
+     */
+    convertToContract(
+      id: UUID,
+      body: ReservationConvertBody
+    ): Promise<ReservationConvertResult> {
+      return http.post<ReservationConvertResult>(
+        `${RESERVATIONS}${id}/convert-to-contract/`,
+        body
+      );
     },
 
     /**

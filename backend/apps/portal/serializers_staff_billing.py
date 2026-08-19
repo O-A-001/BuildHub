@@ -18,7 +18,6 @@ Phase 6-ро дорад. Бе иҷозати ``customers.view_sensitive`` (фл�
 
 from __future__ import annotations
 
-import datetime as dt
 from decimal import Decimal
 
 from rest_framework import serializers
@@ -458,8 +457,16 @@ class CustomerPaymentCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         if attrs.get("auto_allocate") and attrs.get("allocations"):
             raise serializers.ValidationError("Ё тақсими худкор, ё тақсими дастӣ — на ҳарду.")
-        if attrs.get("payment_date") is None:
-            attrs["payment_date"] = dt.date.today()
+        # *** ЧАРО ИН ҶО ДИГАР САНА ГУЗОШТА НАМЕШАВАД ***
+        #
+        # Пештар ин ҷо ``dt.date.today()`` буд — сарчашмаи бадтарини «имрӯз»:
+        # он на ``settings.TIME_ZONE``-и Django-ро мебинад ва на
+        # ``Company.timezone``-ро, балки соати системаи контейнерро мегирад.
+        # Қоидаи лоиҳа (``apps/common/company_time.py``) «имрӯз»-ро аз минтақаи
+        # вақти ШИРКАТ талаб мекунад, ва serializer ширкатро намедонад —
+        # бинобар ин пешфарз ба ``services_payment.record_payment`` дода шуд,
+        # ки ``company``-ро дар даст дорад. ``None`` ин ҷо «худат ҳал кун»
+        # маъно дорад.
         return attrs
 
 

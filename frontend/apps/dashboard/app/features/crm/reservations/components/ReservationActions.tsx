@@ -34,7 +34,13 @@ import { useLocale } from "../../../../locale";
 import { CrmConfirmDialog, crmColors } from "../../shared/components";
 import { isStaleVersionError, useCrmError } from "../../shared/errors";
 import { useCrmMutation } from "../../shared/hooks";
-import { ACTION_CANCEL, ACTION_CONFIRM, ACTION_EXTEND, ACTION_RELEASE } from "../constants";
+import {
+  ACTION_CANCEL,
+  ACTION_CONFIRM,
+  ACTION_CONVERT_TO_CONTRACT,
+  ACTION_EXTEND,
+  ACTION_RELEASE,
+} from "../constants";
 import { reservationConflictInfo } from "../errors";
 import { ReservationConflictNotice } from "./ReservationConflictNotice";
 
@@ -65,6 +71,12 @@ const PRESENTATION: Readonly<Record<string, ActionPresentation>> = {
     messageKey: "crm.reservations.dialog.extendMessage",
     danger: false,
   },
+  [ACTION_CONVERT_TO_CONTRACT]: {
+    labelKey: "crm.reservations.action.convert",
+    titleKey: "crm.reservations.dialog.convertTitle",
+    messageKey: "crm.reservations.dialog.convertMessage",
+    danger: false,
+  },
   [ACTION_CANCEL]: {
     labelKey: "crm.reservations.action.cancel",
     titleKey: "crm.reservations.dialog.cancelTitle",
@@ -82,6 +94,7 @@ const PRESENTATION: Readonly<Record<string, ActionPresentation>> = {
 /** Тартиби намоиш: аз амали созанда ба амали бебозгашт. */
 const ACTION_ORDER: readonly string[] = [
   ACTION_CONFIRM,
+  ACTION_CONVERT_TO_CONTRACT,
   ACTION_EXTEND,
   ACTION_CANCEL,
   ACTION_RELEASE,
@@ -166,6 +179,15 @@ export function ReservationActions({
       }
       if (action === ACTION_RELEASE) {
         return api.release(reservation.id, { expected_version: expected, reason: reasonText });
+      }
+      if (action === ACTION_CONVERT_TO_CONTRACT) {
+        // *** ЧАРО ҲЕҶ МАЙДОНИ ИЛОВАГӢ ФИРИСТОДА НАМЕШАВАД ***
+        // Нарх, асъор ва муштарӣ ҳама аз худи банди тасдиқшуда гирифта
+        // мешаванд. Маҳз ҳамин такрори дастии вуруд буд, ки P0-1 онро
+        // бартараф мекунад — форма набояд онҳоро аз нав пурсад.
+        return api
+          .convertToContract(reservation.id, { expected_version: expected })
+          .then((result) => result.reservation);
       }
       // Ба ин ҷо расидан маънои камбудии код дорад: рӯйхати тугмаҳо баста аст.
       return Promise.reject(new Error(`Амали номаълуми банд: ${action}`));

@@ -309,8 +309,6 @@ def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> 
     Дафтари Phase 5 калиди ``dedup_key``-ро мехонад, бинобар ин он ошкоро дар
     ``data`` мемонад. Маблағ дар ҳеҷ ҷои payload нест — ниг. ``events.py``.
     """
-    from apps.notifications.services import notify
-
     customer = _customer_of(item)
     live_payload = {
         "customer_id": str(customer.pk),
@@ -325,17 +323,27 @@ def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> 
     notifications.publish_webhook(company.id, event, live_payload)
     if customer.user_id is None or not customer.is_portal_active:
         return 0
-    if not notifications.customer_wants(customer, event):
+    # *** ЧАРО ``notify_customer``, НА ``notify``-и хом ***
+    #
+    # Ин ягона ҷои портал буд, ки сатри огоҳиномаро ДАСТӢ менавишт. Натиҷа:
+    # ёдоварии қист дар рӯйхати in-app пайдо мешуд ва ба почта ҲЕҶ ГОҲ
+    # намерафт — маҳз он паёме, ки бештар аз ҳама ба почта лозим аст.
+    #
+    # ``notify_customer`` маҷмӯи қатъии қавитар аст: ҳамон сарлавҳа аз
+    # ``EVENT_TITLES``, ҳамон ``body`` холӣ, ҳамон ``scrub_payload`` — плюс
+    # қарори КАНАЛ ба КАНАЛ, ``hidden_in_app`` ва ``queue_delivery`` пас аз
+    # commit. Дарвозаи марказии Phase 19 ``portal.*``-ро қасдан истисно
+    # мекунад (танзимоти муштарӣ дар ``CustomerPreference`` аст, на дар
+    # ``NotificationPreference``), бинобар ин ин ҷо роҳи ПОРТАЛ дуруст аст.
+    #
+    # 【ЧАРО ҲИСОБ АЗ ``customer_decisions``, НА ``customer_wants``】
+    # ``customer_wants`` танҳо ``in_app``-ро мепурсид. Муштарие, ки in-app-ро
+    # хомӯш ва почтаро фаъол кардааст, мактуб мегирад — вале ҳисобкунак ӯро
+    # намешумурд ва логи ``processed`` камтар аз ҳақиқат медод.
+    decisions = notifications.customer_decisions(customer, event)
+    if not any(decision.allowed for decision in decisions):
         return 0
-    notify(
-        company=company,
-        recipient=customer.user,
-        type=event,
-        title=notifications.EVENT_TITLES.get(event, event)[: notifications.TITLE_MAX_LENGTH],
-        # ``body`` ҲАМЕША холист — матни озод ба сарҳади муштарӣ намеравад.
-        body="",
-        data=payload,
-    )
+    notifications.notify_customer(customer=customer, event=event, data=payload)
     return 1
 
 

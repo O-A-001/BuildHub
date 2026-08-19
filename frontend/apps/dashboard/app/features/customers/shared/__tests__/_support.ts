@@ -25,6 +25,8 @@ import type {
   StaffPaymentProof,
   StaffProgressPublication,
   StaffPropertyHandover,
+  StaffWarrantyPeriod,
+  StaffWarrantyRequest,
 } from "@buildhub/types";
 
 export interface RecordedRequest {
@@ -143,6 +145,8 @@ export const ROUTES = {
   handoverChecklist: (id: string) => `/customers/handovers/${id}/checklist/`,
   handoverAcceptance: (id: string) => `/customers/handovers/${id}/acceptance/`,
   handoverAccept: (id: string) => `/customers/handovers/${id}/accept/`,
+  warrantyPeriods: "/customers/warranty-periods/",
+  warrantyRequests: "/customers/warranty-requests/",
   timeline: (id: string) => `/customers/${id}/timeline/`,
   publications: "/customers/progress-publications/",
   publicationBlockers: (id: string) => `/customers/progress-publications/${id}/blockers/`,
@@ -427,6 +431,53 @@ export function makeReadiness(
     ready: false,
     blockers: [{ code: "open_defects", message: "нуқси кушода: 3" }],
     warnings: [],
+    ...overrides,
+  };
+}
+
+/**
+ * Давраи кафолат. `is_active` ҚАСДАН НЕСТ — `WarrantyPeriodSerializer`-и
+ * КОРМАНД онро намефиристад (он танҳо дар сарҳади харидор ҳисоб мешавад).
+ */
+export function makeWarrantyPeriod(
+  overrides: Partial<StaffWarrantyPeriod> = {}
+): StaffWarrantyPeriod {
+  return {
+    ...AUDIT,
+    id: "wpr-1",
+    property: "lnk-1",
+    unit: null,
+    project: null,
+    warranty_type: "structure",
+    starts_at: "2026-08-01",
+    ends_at: "2031-08-01",
+    terms: "Сохтор — 5 сол",
+    ...overrides,
+  };
+}
+
+export function makeWarrantyRequest(
+  overrides: Partial<StaffWarrantyRequest> = {}
+): StaffWarrantyRequest {
+  return {
+    ...AUDIT,
+    id: "wrq-1",
+    customer: "cus-1",
+    customer_number: "CUS-000001",
+    property: "lnk-1",
+    unit_number: "101",
+    request_number: "WRQ-000001",
+    category: "plumbing",
+    description: "Об аз шифт мечакад",
+    location_note: "Ошхона",
+    preferred_contact: "",
+    status: "submitted",
+    reject_reason: "",
+    scheduled_at: null,
+    resolved_at: null,
+    construction_defect: null,
+    warranty_period: "wpr-1",
+    accepted_after_expiry: false,
     ...overrides,
   };
 }

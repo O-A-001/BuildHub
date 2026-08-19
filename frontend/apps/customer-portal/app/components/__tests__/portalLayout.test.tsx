@@ -4,7 +4,7 @@
 // мавҷи оянда худ ба худ кушода мешавад.
 
 import React from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@buildhub/i18n";
@@ -279,6 +279,25 @@ describe("protected portal layout", () => {
 
     const shell = document.querySelector(".shell") as HTMLElement;
     expect(shell.style.getPropertyValue("--accent")).toBe("");
+  });
+
+  it("hides a broken logo instead of leaving the browser icon in the header", async () => {
+    // URL-и логотип ИМЗОШУДА ва кӯтоҳмуддат аст. Пас аз мӯҳлат браузер дар
+    // САРЛАВҲАИ ҳар саҳифа иконкаи шикастаро мегузошт; акнун сурат бартараф
+    // мешавад ва номи ширкат — ки бе ин ҳам дар ҳамон сатр буд — мемонад.
+    installFetch({ ...ACTIVE_SESSION, ...BRANDED });
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    const logo = await screen.findByTestId("portal-brand-logo");
+    fireEvent.error(logo);
+
+    expect(screen.queryByTestId("portal-brand-logo")).not.toBeInTheDocument();
+    expect(screen.getByText("Сафед Дара")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("falls back when the server sends a blank company name", async () => {

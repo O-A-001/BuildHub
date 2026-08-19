@@ -54,6 +54,9 @@ export const contacts: CrmNamespace = {
     // --- ҳолати холӣ ---
     "crm.contacts.empty.title": "Ҳанӯз контакт нест",
     "crm.contacts.empty.hint": "Контакти аввалро созед ё маълумотро ворид кунед.",
+    "crm.contacts.empty.filteredTitle": "Бо ин филтрҳо контакт ёфт нашуд",
+    "crm.contacts.empty.filteredHint":
+      "Ҷустуҷӯ ё филтрҳоро тағйир диҳед — маълумот дар ҷояш аст.",
 
     // --- нишонаҳо ---
     "crm.contacts.flag.vip": "VIP",
@@ -246,6 +249,9 @@ export const contacts: CrmNamespace = {
 
     "crm.contacts.empty.title": "Контактов пока нет",
     "crm.contacts.empty.hint": "Создайте первый контакт или импортируйте данные.",
+    "crm.contacts.empty.filteredTitle": "По этим фильтрам контактов нет",
+    "crm.contacts.empty.filteredHint":
+      "Измените поиск или фильтры — данные никуда не пропали.",
 
     "crm.contacts.flag.vip": "VIP",
     "crm.contacts.flag.blacklisted": "Чёрный список",
@@ -426,6 +432,9 @@ export const contacts: CrmNamespace = {
 
     "crm.contacts.empty.title": "No contacts yet",
     "crm.contacts.empty.hint": "Create the first contact or import your data.",
+    "crm.contacts.empty.filteredTitle": "No contacts match these filters",
+    "crm.contacts.empty.filteredHint":
+      "Change the search or the filters — your data is still there.",
 
     "crm.contacts.flag.vip": "VIP",
     "crm.contacts.flag.blacklisted": "Blacklisted",

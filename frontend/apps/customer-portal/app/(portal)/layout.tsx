@@ -178,6 +178,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const unread = useUnreadCount();
   const [branding, setBranding] = useState<PortalBranding | null>(null);
+  //: Логотипи ширкат бор нашуд — ниг. шарҳи `onError` дар `header`.
+  const [logoBroken, setLogoBroken] = useState(false);
 
   useEffect(() => {
     if (!loading && me === null) router.replace("/login");
@@ -276,7 +278,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
     >
       <header className="topbar">
         <span className="brand">
-          {logoUrl === null ? null : (
+          {logoUrl === null || logoBroken ? null : (
             // `alt=""` ҚАСДАН: логотип ин ҷо ТАКРОРИ номест, ки дарҳол дар
             // ҳамон сатр меистад. Матни `alt`-и такрорӣ ба screen-reader ду
             // маротиба ҳамон номро мехонд (§95).
@@ -292,6 +294,14 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               // Андоза inline аст: `globals.css` дар ин мавҷ ба агенти дигар
               // тааллуқ дорад ва синфи нав ҷои эълони худро надорад.
               style={{ height: "24px", width: "auto", marginInlineEnd: "8px" }}
+              // *** ЧАРО ХАТОИ БОРКУНӢ ЛОГОТИПРО ПИНҲОН МЕКУНАД ***
+              //
+              // `logo_url` URL-и ИМЗОШУДАИ S3 аст ва мӯҳлат дорад. Пас аз он
+              // браузер дар ҷои логотип иконкаи шикастаро мегузорад — дар
+              // САРЛАВҲАИ ҳар саҳифаи кабинет. Бартараф кардани он бехатар
+              // аст: номи ширкат (`brandName`) ҳамеша дар ҳамон сатр мемонад
+              // ва `alt=""` аллакай мегӯяд, ки сурат маълумоти нав намедиҳад.
+              onError={() => setLogoBroken(true)}
             />
           )}
           {brandName}

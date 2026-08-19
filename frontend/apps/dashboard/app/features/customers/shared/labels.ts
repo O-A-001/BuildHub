@@ -243,6 +243,16 @@ const MESSAGES: Readonly<Record<string, Triple>> = {
   // --- Қистҳо ----------------------------------------------------------------
   "customers.plans.title": ["Нақшаҳои қистҳо", "Планы рассрочки", "Instalment plans"],
   "customers.plans.caption": ["Нақшаҳои қистҳои муштарӣ", "Планы рассрочки клиента", "Customer instalment plans"],
+  "customers.plans.empty": [
+    "Ин муштарӣ нақшаи қист надорад",
+    "У этого клиента нет планов рассрочки",
+    "This customer has no instalment plans",
+  ],
+  "customers.plans.emptyHint": [
+    "Нақша аз шартнома сохта мешавад — пас аз он ҷадвал ва фаъолсозӣ ҳамин ҷо дастрас мешаванд.",
+    "План создаётся из договора — после этого график и активация доступны здесь.",
+    "A plan is created from a contract — the schedule and activation appear here afterwards.",
+  ],
   "customers.plans.number": ["Рақами нақша", "Номер плана", "Plan number"],
   "customers.plans.total": ["Маблағи умумӣ", "Общая сумма", "Total amount"],
   "customers.plans.downPayment": ["Пешпардохт", "Первый взнос", "Down payment"],
@@ -308,6 +318,16 @@ const MESSAGES: Readonly<Record<string, Triple>> = {
   ],
   "customers.proofs.title": ["Далелҳои пардохт", "Подтверждения оплаты", "Payment proofs"],
   "customers.proofs.caption": ["Далелҳои пардохти муштарӣ", "Подтверждения оплаты клиента", "Customer payment proofs"],
+  "customers.proofs.empty": [
+    "Ҳанӯз далели пардохт нест",
+    "Подтверждений оплаты пока нет",
+    "No payment proofs yet",
+  ],
+  "customers.proofs.emptyHint": [
+    "Далелро худи муштарӣ дар портал бор мекунад — ин ҷо он барои баррасӣ пайдо мешавад.",
+    "Подтверждение загружает сам клиент в портале — здесь оно появится для рассмотрения.",
+    "The customer uploads a proof in the portal — it shows up here for review.",
+  ],
   "customers.proofs.claimed": ["Маблағи эълоншуда", "Заявленная сумма", "Claimed amount"],
   "customers.proofs.paidAt": ["Санаи эълоншуда", "Заявленная дата", "Claimed date"],
   "customers.proofs.review": ["Баррасӣ", "Рассмотреть", "Review"],
@@ -440,6 +460,75 @@ const MESSAGES: Readonly<Record<string, Triple>> = {
     "Барои рӯйхати санҷиш иҷозати `customers.manage_handover` лозим аст.",
     "Для чек-листа нужно разрешение `customers.manage_handover`.",
     "The checklist requires the `customers.manage_handover` permission.",
+  ],
+
+  // --- Кафолат (Phase 9.8) ----------------------------------------------------
+  //
+  // Кодҳои enum (навъ, ҳолат, мавзӯъ) ин ҷо НЕСТАНД — онҳо аз
+  // `customerPortal.warranty.*`-и `@buildhub/i18n` гирифта мешаванд
+  // (ниг. `CUSTOMERS_NAMESPACES`). Ин ҷо танҳо матнҳои худи МИЗИ КОРӢ.
+  "customers.tab.warranty": ["Кафолат", "Гарантия", "Warranty"],
+  "customers.warranty.periods.title": ["Давраҳои кафолат", "Гарантийные сроки", "Warranty periods"],
+  "customers.warranty.periods.caption": [
+    "Давраҳои кафолати объектҳои ин муштарӣ",
+    "Гарантийные сроки по объектам этого клиента",
+    "Warranty periods for this customer's properties",
+  ],
+  "customers.warranty.periods.empty": [
+    "Барои объектҳои ин муштарӣ давраи кафолат сабт нашудааст",
+    "По объектам этого клиента гарантийные сроки не заведены",
+    "No warranty period is recorded for this customer's properties",
+  ],
+  "customers.warranty.periods.emptyHint": [
+    "Давра ҳангоми анҷоми супоридан худкор сохта мешавад; онро дастӣ низ илова кардан мумкин аст.",
+    "Срок создаётся автоматически при завершении приёмки; его можно добавить и вручную.",
+    "A period is created automatically when the handover completes; it can also be added manually.",
+  ],
+  "customers.warranty.periods.needLinks": [
+    "Барои дидани давраҳои кафолат иҷозати `customers.manage` лозим аст — рӯйхати объектҳои муштарӣ маҳз бо ҳамон иҷозат кушода мешавад.",
+    "Чтобы увидеть гарантийные сроки, нужно разрешение `customers.manage` — список объектов клиента открывается именно им.",
+    "Viewing warranty periods requires the `customers.manage` permission — the customer's property list is gated by it.",
+  ],
+  "customers.warranty.requests.title": ["Даъвоҳои кафолатӣ", "Гарантийные обращения", "Warranty claims"],
+  "customers.warranty.requests.caption": [
+    "Даъвоҳои кафолатии муштарӣ аз навтарин ба кӯҳна",
+    "Гарантийные обращения клиента от новых к старым",
+    "Customer warranty claims, newest first",
+  ],
+  "customers.warranty.requests.empty": [
+    "Ин муштарӣ ҳанӯз даъвои кафолатӣ надорад",
+    "У этого клиента пока нет гарантийных обращений",
+    "This customer has no warranty claims yet",
+  ],
+  "customers.warranty.requests.emptyHint": [
+    "Даъво аз портали харидор ё аз мизи кории корманд сохта мешавад.",
+    "Обращение создаётся из портала покупателя или с рабочего места сотрудника.",
+    "A claim is created from the buyer portal or from the staff workspace.",
+  ],
+  "customers.warranty.field.type": ["Навъи кафолат", "Вид гарантии", "Warranty type"],
+  "customers.warranty.field.startsAt": ["Оғоз", "Начало", "Starts"],
+  "customers.warranty.field.endsAt": ["Анҷом", "Окончание", "Ends"],
+  "customers.warranty.field.scope": ["Доира", "Область", "Scope"],
+  "customers.warranty.field.terms": ["Шартҳо", "Условия", "Terms"],
+  "customers.warranty.field.number": ["Рақами даъво", "Номер обращения", "Claim number"],
+  "customers.warranty.field.category": ["Мавзӯъ", "Тема", "Category"],
+  "customers.warranty.field.scheduledAt": ["Санаи ташриф", "Дата визита", "Visit date"],
+  "customers.warranty.field.property": ["Объекти муштарӣ", "Объект клиента", "Customer property"],
+  "customers.warranty.state.active": ["Амал мекунад", "Действует", "Active"],
+  "customers.warranty.state.expired": ["Мӯҳлат гузашт", "Срок истёк", "Expired"],
+  "customers.warranty.state.future": ["Ҳанӯз оғоз нашуд", "Ещё не началась", "Not started yet"],
+  "customers.warranty.scope.unit": ["Квартира", "Квартира", "Unit"],
+  "customers.warranty.scope.project": ["Тамоми лоиҳа", "Весь проект", "Whole project"],
+  "customers.warranty.create": ["Сохтани давра", "Создать срок", "Create a period"],
+  "customers.warranty.createHint": [
+    "Давра барои ЯК объекти муштарӣ сабт мешавад. Санаҳоро аз шартнома гиред — система мӯҳлатро аз қонун ҳисоб намекунад.",
+    "Срок заводится для ОДНОГО объекта клиента. Даты берите из договора — система не рассчитывает срок по закону.",
+    "A period is recorded for ONE customer property. Take the dates from the contract — the system does not derive them from law.",
+  ],
+  "customers.warranty.noProperties": [
+    "Ин муштарӣ ягон объект надорад — давраи кафолат ба чизе баста намешавад.",
+    "У клиента нет ни одного объекта — гарантийный срок не к чему привязать.",
+    "The customer has no properties — there is nothing to attach a warranty period to.",
   ],
 
   // --- Timeline (§77) ---------------------------------------------------------

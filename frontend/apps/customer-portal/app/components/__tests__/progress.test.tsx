@@ -13,7 +13,7 @@
 //   * акс `alt`-и ҳақиқӣ дорад (§95).
 
 import React from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@buildhub/i18n";
@@ -145,6 +145,26 @@ describe("progress feed", () => {
 
     const image = await screen.findByRole("img", { name: "Фасади блоки А" });
     expect(image).toHaveAttribute("src", "https://cdn.example.com/progress-1.jpg");
+  });
+
+  it("falls back to the empty sentence when a signed photo url has expired", async () => {
+    // *** ЧАРО ИН ТЕСТ ***
+    //
+    // `url` URL-и ИМЗОШУДАИ S3 аст ва МӮҲЛАТ дорад. То ин ҷо `onError` дар
+    // ТАМОМИ `frontend/apps` ягон бор истифода нашуда буд, яъне саҳифаи
+    // кушодамонда пас аз мӯҳлат иконкаи шикастаи браузерро нишон медод.
+    installFetch({
+      ...SESSION,
+      [PROGRESS_PATH]: { status: 200, body: page([fakeProgressPublication()]) },
+    });
+    renderPortal(<ProgressPage />);
+
+    const image = await screen.findByRole("img", { name: "Фасади блоки А" });
+    fireEvent.error(image);
+
+    expect(screen.queryByRole("img", { name: "Фасади блоки А" })).not.toBeInTheDocument();
+    // Ягона акс афтод -> ҳамон ҷумлаи ТАРҶУМАШУДАи «ҳанӯз акс нест».
+    expect(screen.getByText(t("customerPortal.progress.photos.empty"))).toBeInTheDocument();
   });
 
   it("explains an empty feed instead of showing a blank page", async () => {

@@ -264,8 +264,20 @@ export function CrmExportHistory({ refreshToken = 0 }: CrmExportHistoryProps) {
         error={list.error === null ? null : message(list.error)}
         onRetry={reload}
         filtered={list.hasActiveFilters}
-        emptyTitle={t("crm.imports.export.empty")}
-        emptyHint={t("crm.imports.export.emptyHint")}
+        // *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА ФИЛТР ВОБАСТА АСТ ***
+        // `CrmEmptyState` сарлавҳаи ОШКОРОро аз `variant` боло мегузорад, пас
+        // матни доимии «содиротро оғоз кунед» ҳангоми филтри фаъол таърихро
+        // холӣ нишон медод, гарчанде танҳо ин филтр чизе намеёбад.
+        emptyTitle={
+          list.hasActiveFilters
+            ? t("crm.imports.export.emptyFiltered")
+            : t("crm.imports.export.empty")
+        }
+        emptyHint={
+          list.hasActiveFilters
+            ? t("crm.imports.export.emptyFilteredHint")
+            : t("crm.imports.export.emptyHint")
+        }
       />
 
       <CrmPagination

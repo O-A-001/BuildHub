@@ -57,6 +57,15 @@ export const ACTION_EXTEND = "extend";
 export const ACTION_CANCEL = "cancel";
 /** Озодкунӣ (сабаб ҳатмист). */
 export const ACTION_RELEASE = "release";
+/**
+ * Табдил ба ШАРТНОМА (P0-1).
+ *
+ * Номи амал АЙНАН ҳамон сатрест, ки сервер дар `allowed-actions` медиҳад
+ * (`apps/reservations/services.py::allowed_actions`). Иҷозати он
+ * `customers.manage_contracts` мебошад, на коди `reservation.*` — амали ВОҚЕӢ
+ * сохтани шартнома аст.
+ */
+export const ACTION_CONVERT_TO_CONTRACT = "convert_to_contract";
 
 // --- параметрҳои URL-и шакли банди нав ---------------------------------------
 // Шакл метавонад аз саҳифаи объект, тамос, lead ё deal кушода шавад. Ҳамон

@@ -42,6 +42,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.company_time import company_localdate
 from apps.common.utils.money import to_money
 from apps.common.versioning import lock_and_check
 from apps.procurement import services_sequences
@@ -151,7 +152,9 @@ def recalc_item_paid(item: InstallmentScheduleItem, *, actor=None) -> Installmen
         )
 
     item.paid_amount = paid
-    item.status = derive_item_status(item, today=timezone.localdate())
+    # РӮЗ аз рӯи минтақаи вақти ШИРКАТ, на сервер (§33): сатри `overdue`
+    # набояд аз он вобаста бошад, ки сервери мо дар кадом нимкура истодааст.
+    item.status = derive_item_status(item, today=company_localdate(item.company))
     item.updated_by = actor or item.updated_by
     item.bump_version()
     item.save(update_fields=["paid_amount", "status", "updated_by", "row_version", "updated_at"])
@@ -336,7 +339,7 @@ def record_payment(
     company,
     customer: CustomerProfile,
     amount: Decimal | str | int,
-    payment_date: dt.date,
+    payment_date: dt.date | None = None,
     method: str = CustomerPayment.Method.BANK_TRANSFER,
     currency: str = "TJS",
     reference: str = "",
@@ -353,8 +356,20 @@ def record_payment(
 
     ``reference``-и такрорӣ хатои 409-и фаҳмо медиҳад, на ``IntegrityError``:
     маҳз ҳамин идемпотентии ТАБИИИ воридоти выписка аст.
+
+    *** ЧАРО ``payment_date``-и ПЕШФАРЗ МАҲЗ ИН ҶО ҲАЛ МЕШАВАД ***
+
+    Пештар serializer онро бо ``dt.date.today()`` пур мекард. Ин ду хато
+    дошт. Якум — ``date.today()`` ҳатто ``settings.TIME_ZONE``-и Django-ро
+    НАМЕБИНАД ва соати системаи контейнерро мегирад. Дуюм — ва муҳимтараш —
+    «имрӯз»-и ҳар tenant аз ``Company.timezone`` меояд (§33,
+    ``apps/common/company_time.py``), ва serializer ширкатро НАМЕДОНАД.
+    Барои ширкати берун аз ``Asia/Dushanbe`` пардохт бо рӯзи НОДУРУСТ сабт
+    мешуд — ва маҳз ҳамин сана қистро «мӯҳлатгузашта» ё «пардохтшуда»
+    мекунад.
     """
     check_tenant(company, customer, label="customer_id")
+    payment_date = payment_date or company_localdate(company)
     check_tenant(company, property, label="property_id")
     check_tenant(company, contract, label="contract_id")
     check_tenant(company, plan, label="plan_id")
@@ -601,7 +616,7 @@ def reverse_payment(
             contract_id=locked.contract_id,
             plan_id=locked.plan_id,
             payment_number=number,
-            payment_date=timezone.localdate(),
+            payment_date=company_localdate(locked.company),
             amount=locked.amount,
             currency=locked.currency,
             method=locked.method,
@@ -779,7 +794,7 @@ def customer_balance(
     аст ва он бояд ошкор бошад.
     """
     company_id = customer.company_id
-    today = timezone.localdate()
+    today = company_localdate(customer.company)
 
     contracts = CustomerContract.objects.for_company_id(company_id).filter(
         customer=customer,
@@ -1036,7 +1051,7 @@ def submit_proof(
         raise err.PaymentProofInvalid(
             "Маблағи эъломшуда мусбат бошад.", details={"amount_claimed": str(value)}
         )
-    if paid_at_claimed > timezone.localdate():
+    if paid_at_claimed > company_localdate(company):
         raise err.PaymentProofInvalid(
             "Санаи пардохт аз имрӯз дертар шуда наметавонад.",
             details={"paid_at_claimed": paid_at_claimed.isoformat()},

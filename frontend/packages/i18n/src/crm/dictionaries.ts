@@ -61,6 +61,9 @@ export const dictionaries: CrmNamespace = {
       "Сатр дар сабтҳои мавҷуда истифода мешавад — ба ҷои ҳазф онро ғайрифаъол кунед.",
     "crm.dictionaries.empty": "Луғат холӣ аст",
     "crm.dictionaries.emptyHint": "Сатри аввалро созед — он дарҳол дар формаҳо пайдо мешавад.",
+    "crm.dictionaries.emptyFiltered": "Бо ин филтрҳо сатр ёфт нашуд",
+    "crm.dictionaries.emptyFilteredHint":
+      "Ҷустуҷӯ ё филтрҳоро тағйир диҳед — сатрҳо дар ҷояшон ҳастанд.",
 
     // --- марҳилаи deal ---
     "crm.dictionaries.stage.isClosed": "Марҳилаи хотимавӣ",
@@ -124,6 +127,9 @@ export const dictionaries: CrmNamespace = {
       "Запись используется в существующих данных — вместо удаления деактивируйте её.",
     "crm.dictionaries.empty": "Справочник пуст",
     "crm.dictionaries.emptyHint": "Создайте первую запись — она сразу появится в формах.",
+    "crm.dictionaries.emptyFiltered": "По этим фильтрам записей нет",
+    "crm.dictionaries.emptyFilteredHint":
+      "Измените поиск или фильтры — записи никуда не пропали.",
 
     // --- стадия сделки ---
     "crm.dictionaries.stage.isClosed": "Финальная стадия",
@@ -186,6 +192,9 @@ export const dictionaries: CrmNamespace = {
       "The row is used by existing records — deactivate it instead of deleting.",
     "crm.dictionaries.empty": "The dictionary is empty",
     "crm.dictionaries.emptyHint": "Create the first row — it shows up in the forms immediately.",
+    "crm.dictionaries.emptyFiltered": "No rows match these filters",
+    "crm.dictionaries.emptyFilteredHint":
+      "Change the search or the filters — your rows are still there.",
 
     // --- deal stage ---
     "crm.dictionaries.stage.isClosed": "Closing stage",

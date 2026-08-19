@@ -326,6 +326,16 @@ const INSTALLMENTS_KEYS = [
   "customerPortal.installments.frequency.monthly",
   "customerPortal.installments.frequency.quarterly",
   "customerPortal.installments.frequency.custom",
+  // 6 қимати `InstallmentAdjustmentKind` — сарчашма:
+  // `backend/apps/portal/models_installment.py:322`. Онҳо аз майдони `kind`-и
+  // `POST …/installment-plans/{id}/adjust` меоянд ва дар таърихи нақша
+  // мемонанд, яъне ба экрани ПУЛИ муштарӣ мебароянд.
+  "customerPortal.installments.adjustmentKind.due_date_shift",
+  "customerPortal.installments.adjustmentKind.amount_change",
+  "customerPortal.installments.adjustmentKind.fee_waiver",
+  "customerPortal.installments.adjustmentKind.discount",
+  "customerPortal.installments.adjustmentKind.write_off",
+  "customerPortal.installments.adjustmentKind.other",
 ];
 
 /**

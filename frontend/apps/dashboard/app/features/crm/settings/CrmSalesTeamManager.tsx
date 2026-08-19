@@ -369,8 +369,20 @@ export function CrmSalesTeamManager() {
           error={list.error === null ? null : message(list.error)}
           onRetry={reload}
           filtered={list.hasActiveFilters}
-          emptyTitle={t("crm.dictionaries.empty")}
-          emptyHint={t("crm.dictionaries.emptyHint")}
+          // *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА ФИЛТР ВОБАСТА АСТ ***
+          // `CrmEmptyState` сарлавҳаи ОШКОРОро аз `variant` боло мегузорад.
+          // «Луғат холӣ аст» ҳангоми ҷустуҷӯ ё филтри «ғайрифаъолҳо» дурӯғ
+          // мебуд — дастаҳо ҳастанд, танҳо ин филтр онҳоро намебинад.
+          emptyTitle={
+            list.hasActiveFilters
+              ? t("crm.dictionaries.emptyFiltered")
+              : t("crm.dictionaries.empty")
+          }
+          emptyHint={
+            list.hasActiveFilters
+              ? t("crm.dictionaries.emptyFilteredHint")
+              : t("crm.dictionaries.emptyHint")
+          }
         />
 
         <CrmPagination

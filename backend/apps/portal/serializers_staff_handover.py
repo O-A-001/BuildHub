@@ -280,6 +280,10 @@ class PortalHandoverPolicySerializer(serializers.ModelSerializer):
             "progress_threshold_percent",
             "require_contract_documents",
             "block_on_open_defects",
+            "auto_start_warranty",
+            "warranty_months",
+            "warranty_type",
+            "warranty_terms",
             *_AUDIT_FIELDS,
         ]
         read_only_fields = ["id", *_AUDIT_FIELDS]

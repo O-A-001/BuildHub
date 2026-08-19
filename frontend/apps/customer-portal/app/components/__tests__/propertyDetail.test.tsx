@@ -6,7 +6,7 @@
 // панели админ монанд шавад.
 
 import React from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@buildhub/i18n";
@@ -301,6 +301,30 @@ describe("property detail page", () => {
       name: t("customerPortal.properties.plan.alt"),
     });
     expect(image).toHaveAttribute("src", "https://cdn.example.com/plan.png");
+  });
+
+  it("falls back to the missing sentence when the signed plan url has expired", async () => {
+    // Ҳамон қарори саҳифаи «Рафти сохтмон»: хатои боркунӣ ба шохаи МАВҶУДАИ
+    // «нақша нест» мебарад — ҷумла аллакай тарҷумашуда ва фаҳмост, ва иконкаи
+    // шикастаи браузер дигар пайдо намешавад.
+    installFetch({
+      ...SESSION,
+      [DETAIL_PATH]: {
+        status: 200,
+        body: fakePropertyDetail({ floor_plan_url: "https://cdn.example.com/plan.png" }),
+      },
+    });
+    renderPortal(<PropertyDetailPage />);
+
+    const image = await screen.findByRole("img", {
+      name: t("customerPortal.properties.plan.alt"),
+    });
+    fireEvent.error(image);
+
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(t("customerPortal.properties.plan.missing"))
+    ).toBeInTheDocument();
   });
 
   it("writes «no data» for the empty fields instead of an empty cell", async () => {

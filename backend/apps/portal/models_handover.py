@@ -52,6 +52,10 @@ from .models_contract import DocumentVisibility
 from .models_customer import CustomerProfile
 from .models_property import CustomerProperty
 
+# ``models_warranty`` ба ``models_handover`` вобастагӣ НАДОРАД (танҳо ба
+# ``models_customer``/``models_property``), бинобар ин ин самт даврӣ намешавад.
+from .models_warranty import WarrantyType
+
 #: Псевдоними декоратори стандартии ``property`` — ҳамон сабаби
 #: ``models_contract.python_property``: майдони модел ``property`` ном дорад ва
 #: дар БАДАНИ синф built-in-ро мепӯшонад.
@@ -221,6 +225,29 @@ class PortalHandoverPolicy(InventoryModel):
     #: Оё нуқси кушода супоридани объектро мебандад.
     block_on_open_defects = models.BooleanField(default=True)
 
+    # --- кафолат пас аз супоридан ---------------------------------------------
+    #: Оё анҷоми супоридан давраи кафолатро ХУДКОР оғоз кунад.
+    #:
+    #: 【ЧАРО ПЕШФАРЗ ``True``】То ин ҷо ``WarrantyPeriod`` ТАНҲО дастӣ (аз
+    #: endpoint-и кормандӣ, ки UI надошт) ё аз seed сохта мешуд. Дар натиҷа
+    #: ``POST /portal/warranty/`` ҳамеша ``WarrantyExpired`` медод ва тамоми
+    #: модули кафолат дар истеҳсол МУРДА буд. Пешфарзи ``False`` ҳамон ҳолатро
+    #: нигоҳ медошт ва «ислоҳ»-ро ба хомӯшии дигар табдил медод.
+    auto_start_warranty = models.BooleanField(default=True)
+    #: Давомнокии кафолат ба МОҲ — рақами ЭЪЛОНШУДАИ ширкат.
+    #:
+    #: 【ЧАРО ИН МУҲАРРИКИ ТАФСИРИ ҲУҚУҚӢ НЕСТ】``models_warranty`` ошкоро
+    #: мегӯяд, ки система қоидаи кафолатро ТАФСИР НАМЕКУНАД. Ин майдон низ
+    #: тафсир намекунад: он рақами худи ШИРКАТ аст (ҳамон тавре, ки
+    #: ``payment_policy`` қарори тиҷоратии ӯст), ва система онро танҳо ба сана
+    #: табдил медиҳад. Ҳар давраи худкорсохта баъдан бо ҳамон
+    #: ``/customers/warranty-periods/{id}/`` ислоҳ карда мешавад.
+    warranty_months = models.PositiveSmallIntegerField(default=24)
+    #: Навъи фарогирии давраи худкор (луғати ``WarrantyType``).
+    warranty_type = models.CharField(max_length=16, default=WarrantyType.OTHER)
+    #: Матни шартҳо — АЙНАН он чи дар шартномаи ин ширкат навишта шудааст.
+    warranty_terms = models.TextField(blank=True, default="")
+
     class Meta:
         db_table = "portal_handover_policy"
         ordering = ["-created_at"]
@@ -233,6 +260,12 @@ class PortalHandoverPolicy(InventoryModel):
             models.CheckConstraint(
                 condition=models.Q(progress_threshold_percent__lte=100),
                 name="ck_portal_handover_policy_threshold",
+            ),
+            # Кафолати сифр-моҳа маънои надорад: он ё хомӯш аст
+            # (``auto_start_warranty=False``), ё мӯҳлати ҳақиқӣ дорад.
+            models.CheckConstraint(
+                condition=models.Q(warranty_months__gte=1),
+                name="ck_portal_handover_policy_warranty_months",
             ),
         ]
 

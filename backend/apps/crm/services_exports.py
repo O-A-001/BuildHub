@@ -40,7 +40,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -566,34 +565,16 @@ def build_export_content(*, job: CRMExportJob, has_permission) -> tuple[bytes, s
 
 # --- Нигоҳдории файли натиҷа --------------------------------------------------
 def _write_bytes(key: str, content: bytes, content_type: str) -> None:
-    """Байтҳоро мустақиман аз сервер ба storage менависад.
+    """Псевдоними ``files.services.write_bytes`` — нусхаи маҳаллӣ дигар нест.
 
-    Абстраксияи ``FileStorage`` танҳо presign медиҳад (қарордоди боркунии
-    клиент); файли содирот бошад дар ХУДИ сервер тавлид мешавад, бинобар ин
-    навиштан ин ҷо иҷро мешавад: local -> MEDIA_ROOT, s3 -> ``put_object`` бо
-    ҳамон танзимоти endpoint-и дохилӣ.
+    Ин функсия ва айнан ҳамони ``compliance/services_export`` ду нусхаи як код
+    буданд ва шарҳи он ҷо ошкоро мегуфт, ки ҷои дурусташ ``apps/files`` аст.
+    Акнун ҳамон ҷост. Ном ин ҷо мемонад, то даъваткунандаҳои дохилӣ тағйир
+    наёбанд ва ҳамаи роҳҳои боркунии сервер-тараф як рафтор дошта бошанд.
     """
-    if getattr(settings, "FILE_STORAGE_BACKEND", "local") == "s3":
-        import boto3
+    from apps.files.services import write_bytes
 
-        client = boto3.client(
-            "s3",
-            endpoint_url=settings.AWS_S3_ENDPOINT_URL,
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_S3_REGION_NAME,
-            use_ssl=settings.AWS_S3_USE_SSL,
-        )
-        client.put_object(
-            Bucket=settings.AWS_STORAGE_BUCKET_NAME,
-            Key=key,
-            Body=content,
-            ContentType=content_type,
-        )
-        return
-    path = Path(settings.MEDIA_ROOT) / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
+    write_bytes(key, content, content_type)
 
 
 def _store_result(job: CRMExportJob, content: bytes, content_type: str) -> FileObject:

@@ -291,6 +291,68 @@ describe("ReservationDetailPage — амалҳо", () => {
     });
   });
 
+  it("«Сохтани шартнома» танҳо вақте пайдо мешавад, ки сервер онро иҷозат диҳад", async () => {
+    // *** P0-1 ***
+    // Пеш аз ислоҳ пас аз `confirm` рӯйхати сервер `["view","cancel","release"]`
+    // буд ва ҳеҷ роҳи расмии «банд -> шартнома» вуҷуд надошт: корманд
+    // шартномаро ДАСТӢ месохт ва воҳид, нарх ва муштариро аз нав ворид мекард.
+    setup();
+
+    renderWithLocale(<ReservationDetailPage />);
+
+    await screen.findByRole("button", { name: tg("crm.reservations.action.confirm") });
+    expect(
+      screen.queryByRole("button", { name: tg("crm.reservations.action.convert") })
+    ).not.toBeInTheDocument();
+  });
+
+  it("табдил ба шартнома роҳи худро мезанад ва ҳеҷ маълумотро такрор намепурсад", async () => {
+    const { calls } = setup({
+      allowed: makeAllowedActions({
+        status: "confirmed",
+        row_version: 9,
+        is_active_hold: true,
+        actions: ["view", "convert_to_contract", "cancel", "release"],
+        allowed_actions: [
+          { action: "view", requires_reason: false, required_permission: "reservation.view" },
+          {
+            action: "convert_to_contract",
+            requires_reason: false,
+            required_permission: "customers.manage_contracts",
+          },
+          { action: "cancel", requires_reason: true, required_permission: "reservation.cancel" },
+          { action: "release", requires_reason: true, required_permission: "reservation.release" },
+        ],
+      }),
+      onPost: (_path, _body) =>
+        Promise.resolve({
+          reservation: makeReservationDetail({
+            status: "converted_to_contract",
+            row_version: 10,
+          }),
+          contract_id: "ct-1",
+          contract_number: "CSC-2026-000001",
+          contract_status: "draft",
+          customer_id: "cu-1",
+          customer_property_id: "cp-1",
+        } as unknown as ReservationDetail),
+    });
+
+    renderWithLocale(<ReservationDetailPage />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: tg("crm.reservations.action.convert") })
+    );
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: tg("crm.reservations.action.convert") })
+    );
+
+    await waitFor(() => expect(calls.post).toHaveLength(1));
+    expect(calls.post[0]?.path).toBe("/reservations/r-1/convert-to-contract/");
+    // ТАНҲО версия меравад: нарх, асъор ва муштарӣ дар худи банд ҳастанд.
+    expect(calls.post[0]?.body).toEqual({ expected_version: 9 });
+  });
+
   it("бекоркунӣ бе сабаб намегузарад — сервер дархост намегирад", async () => {
     const { calls } = setup();
 
