@@ -5,7 +5,7 @@
 // `services_receiving.inspect_receipt` аст ва мизоҷ онро такрор мекунад, то
 // анбордор дар назди мошин ҷавоби серверро интизор нашавад.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { translate } from "@buildhub/i18n";
@@ -77,6 +77,17 @@ interface Stubs {
   inspect: ReturnType<typeof vi.fn>;
   receive: ReturnType<typeof vi.fn>;
   post: ReturnType<typeof vi.fn>;
+  /** Қадами 1-и занҷири акс — presign. */
+  requestAttachmentUpload: ReturnType<typeof vi.fn>;
+  /** Қадами 3-и занҷири акс — тасдиқи анҷом. */
+  completeAttachment: ReturnType<typeof vi.fn>;
+  container: HTMLElement;
+}
+
+function makeFile(name: string, type: string, size: number): File {
+  const file = new File(["x"], name, { type });
+  Object.defineProperty(file, "size", { value: size, configurable: true });
+  return file;
 }
 
 function mount(
@@ -84,10 +95,31 @@ function mount(
 ): Stubs {
   const { permissions = [MATERIALS_VIEW_PERMISSION], receipts = [makeReceipt()] } = options;
 
-  const stubs: Stubs = {
+  const requestAttachmentUpload = vi.fn(async () => ({
+    attachment: {
+      id: "att-77",
+      receipt: "grn-1",
+      // Версияи ХУДИ ЗАМИМА. Қадами сеюм маҳз ҳаминро мехоҳад, на
+      // `row_version`-и ҳуҷҷат (дар `makeReceipt` — 4). Рақамҳо ҚАСДАН фарқ
+      // мекунанд, вагарна тест иштибоҳи «версияи ҳуҷҷатро фиристодем»-ро
+      // намедид.
+      row_version: 9,
+    },
+    upload: {
+      method: "PUT",
+      url: "https://storage.local/bucket/att-77?sig=abc",
+      headers: { "Content-Type": "image/jpeg" },
+      expires_in: 600,
+    },
+  }));
+  const completeAttachment = vi.fn(async () => ({ id: "att-77", file_status: "ready" }));
+
+  const stubs = {
     inspect: vi.fn(async () => ({ id: "insp-1" })),
     receive: vi.fn(async () => makeReceipt()),
     post: vi.fn(async () => makeReceipt({ status: "posted" })),
+    requestAttachmentUpload,
+    completeAttachment,
   };
 
   const client = {
@@ -101,13 +133,49 @@ function mount(
         inspect: stubs.inspect,
         receive: stubs.receive,
         post: stubs.post,
+        requestAttachmentUpload,
+        completeAttachment,
       },
     },
   };
 
   auth.state = makeAuthState({ client: client as unknown as ClientStub, permissions });
-  renderWithLocale(<FieldMaterialsView />);
-  return stubs;
+  const { container } = renderWithLocale(<FieldMaterialsView />);
+  return { ...stubs, container };
+}
+
+/**
+ * XHR-и қалбакӣ барои қадами 2 (`PUT`-и мустақим ба анбор).
+ *
+ * Компонент `createRequest`-ро аз саҳифа НАМЕГИРАД (ва набояд гирад: он дарзи
+ * тест аст, на танзими маҳсулот), бинобар ин иваз кардани `XMLHttpRequest`-и
+ * глобалӣ ягона роҳи санҷидани занҷири ВОҚЕИСТ — маҳз ҳамон роҳе, ки браузер
+ * мегузарад.
+ */
+function stubUploadTransport(): { sent: { url: string; headers: Record<string, string> }[] } {
+  const sent: { url: string; headers: Record<string, string> }[] = [];
+  class FakeXhr {
+    status = 200;
+    withCredentials = true;
+    upload: { onprogress?: (event: ProgressEvent) => void } = {};
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+    private url = "";
+    private headers: Record<string, string> = {};
+    open(_method: string, url: string): void {
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string): void {
+      this.headers[name] = value;
+    }
+    send(): void {
+      sent.push({ url: this.url, headers: this.headers });
+      this.onload?.();
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", FakeXhr as unknown as typeof XMLHttpRequest);
+  return { sent };
 }
 
 // =============================================================================
@@ -283,9 +351,130 @@ describe("маводи майдонӣ · иҷозат ва ҳолат", () => {
     expect(screen.queryByRole("button", { name: t("field.materials.actionPost") })).toBeNull();
   });
 
-  it("тугмаи акс сохта нашуд ва сабаб ошкоро навишта шудааст", async () => {
-    mount({ permissions: [MATERIALS_VIEW_PERMISSION, MATERIALS_RECEIVE_PERMISSION] });
-    const panel = await screen.findByTestId("field-materials-no-photo");
-    expect(panel).toHaveTextContent(t("field.materials.noPhotoHint"));
+  it("нозири танҳо-хониш панели аксро УМУМАН намебинад", async () => {
+    // `attachments` дар `views_receiving.py` `warehouse.receive` мехоҳад.
+    // Панели намоён ба чунин корбар 403-и ногаҳонӣ медод.
+    mount({ permissions: [MATERIALS_VIEW_PERMISSION] });
+    await screen.findByTestId("field-materials-receipts");
+    expect(screen.queryByTestId("field-materials-photos")).toBeNull();
+  });
+});
+
+// =============================================================================
+// 4. Занҷири ВОҚЕИИ акси қабул
+// =============================================================================
+//
+// То ин мавҷ ин ҷо матни узр («тугмаи акс сохта нашуд») тасдиқ мешуд — яъне
+// холигӣ бо ТЕСТ қулф карда шуда буд. Ҳоло ҳамон ҷой занҷири ҳақиқиро месанҷад.
+
+describe("маводи майдонӣ · акси қабул", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("ҳуҷҷати СТОРНОШУДА панели аксро намедиҳад", async () => {
+    // Ин санҷиш аз ЗИНДА санҷиш омад, на аз хондани код: панели акс дар ҳар
+    // корт менамуд ва сервер дар ҳуҷҷати `reversed`
+    //     409 immutable_record — «Ба ҳуҷҷати сторношуда замима илова намешавад»
+    // медод. Анбордор аксро мегирифт ва танҳо БАЪД «нашуд»-ро мехонд.
+    mount({
+      permissions: [MATERIALS_VIEW_PERMISSION, MATERIALS_RECEIVE_PERMISSION],
+      receipts: [makeReceipt({ status: "reversed" })],
+    });
+    await screen.findByTestId("field-materials-receipts");
+    expect(screen.queryByTestId("field-materials-photos")).toBeNull();
+  });
+
+  it("ҳуҷҷати ПОСТШУДА панели аксро ҲАМОНО медиҳад", async () => {
+    // `posted` қасдан кушода мемонад: баргардонӣ ба таъминкунанда маҳз пас аз
+    // пост сохта мешавад ва аксҳои вайронӣ далели ҳамон баҳсанд.
+    mount({
+      permissions: [MATERIALS_VIEW_PERMISSION, MATERIALS_RECEIVE_PERMISSION],
+      receipts: [makeReceipt({ status: "posted" })],
+    });
+    expect(await screen.findByTestId("field-materials-photos")).toBeInTheDocument();
+  });
+
+  it("акс се қадамро мегузарад: presign -> PUT-и мустақим -> complete", async () => {
+    const transport = stubUploadTransport();
+    const user = userEvent.setup();
+    const stubs = mount({
+      permissions: [MATERIALS_VIEW_PERMISSION, MATERIALS_RECEIVE_PERMISSION],
+    });
+
+    await screen.findByTestId("field-materials-photos");
+    const input = stubs.container.querySelector("input[type=file]") as HTMLInputElement;
+    await user.upload(input, makeFile("truck.jpg", "image/jpeg", 120_000));
+
+    await waitFor(() => {
+      expect(stubs.completeAttachment).toHaveBeenCalled();
+    });
+
+    // Қадами 1 — ба ҲАМОН ҳуҷҷат ва бо метадоннаи ҳамон файл.
+    expect(stubs.requestAttachmentUpload).toHaveBeenCalledTimes(1);
+    const [receiptId, body] = stubs.requestAttachmentUpload.mock.calls[0] as unknown as [
+      string,
+      { filename: string; content_type: string; size: number; attachment_kind: string },
+    ];
+    expect(receiptId).toBe("grn-1");
+    expect(body.filename).toBe("truck.jpg");
+    expect(body.content_type).toBe("image/jpeg");
+    expect(body.size).toBe(120_000);
+    expect(body.attachment_kind).toBe("goods");
+
+    // Қадами 2 — байтҳо ба АНБОР рафтанд, на ба API-и мо, ва имзо тоза монд.
+    expect(transport.sent).toHaveLength(1);
+    expect(transport.sent[0]!.url).toBe("https://storage.local/bucket/att-77?sig=abc");
+    expect(transport.sent[0]!.headers).toEqual({ "Content-Type": "image/jpeg" });
+
+    // Қадами 3 — версияи ХУДИ ЗАМИМА (9), на версияи ҳуҷҷат (4).
+    const [doneReceipt, attachmentId, version] = stubs.completeAttachment.mock
+      .calls[0] as unknown as [string, string, number];
+    expect(doneReceipt).toBe("grn-1");
+    expect(attachmentId).toBe("att-77");
+    expect(version).toBe(9);
+  });
+
+  it("агар PUT афтад, қадами `complete` УМУМАН намеравад", async () => {
+    // Сатри замима он гоҳ дар ҳолати `pending` мемонад ва сервер онро худаш
+    // тоза мекунад. Даъвати `complete`-и «умедворона» файли НОРАСИДАро `ready`
+    // эълон мекард — далели қабули холӣ.
+    const opened: string[] = [];
+    class FailingXhr {
+      status = 403;
+      withCredentials = true;
+      upload = {};
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onabort: (() => void) | null = null;
+      open(_method: string, url: string): void {
+        opened.push(url);
+      }
+      setRequestHeader(): void {}
+      send(): void {
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", FailingXhr as unknown as typeof XMLHttpRequest);
+
+    const user = userEvent.setup();
+    const stubs = mount({
+      permissions: [MATERIALS_VIEW_PERMISSION, MATERIALS_RECEIVE_PERMISSION],
+    });
+
+    await screen.findByTestId("field-materials-photos");
+    const input = stubs.container.querySelector("input[type=file]") as HTMLInputElement;
+    await user.upload(input, makeFile("truck.jpg", "image/jpeg", 120_000));
+
+    const item = await screen.findByTestId("field-photo-item");
+    await waitFor(() => {
+      expect(item.getAttribute("data-status")).toBe("failed");
+    });
+    expect(opened).toHaveLength(1);
+    expect(stubs.completeAttachment).not.toHaveBeenCalled();
+    // Ва такрор дастрас аст — дасти дастпӯшакдор набояд аз нав акс гирад.
+    expect(
+      screen.getByRole("button", { name: t("field.common.action.retry") })
+    ).toBeInTheDocument();
   });
 });

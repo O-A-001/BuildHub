@@ -37,13 +37,22 @@
 // =============================================================================
 // *** АКСИ ҚАБУЛ ***
 // =============================================================================
-// Backend замимаро ДОРАД (`GoodsReceiptAttachment` + action-ҳои `attachments`/
-// `complete_attachment`), вале `packages/api-client/src/warehouse/receiving.ts`
-// онҳоро ҳанӯз содир намекунад. Тугмаи акс, ки ҳеҷ ҷо намефиристад, аз набудани
-// тугма БАДТАР аст: анбордор аксро мегирифт, «фиристода шуд»-ро мехонд ва мол
-// бе далел қабул мешуд. Аз ин рӯ ба ҷои тугма матни ошкор ҳаст.
+// Ҷараёни сеқадамаи ҳамон қарордоди домен: `requestAttachmentUpload` ->
+// `PUT`-и МУСТАҚИМ ба анбори файл -> `completeAttachment`. Байти акс ҳеҷ гоҳ
+// аз backend-и мо намегузарад.
+//
+// *** ЧАРО ТУГМАИ АКС ДАР ҲАР ҲУҶҶАТ, НА ЯК ТУГМАИ УМУМӢ ***
+// `GoodsReceiptAttachment.receipt` ҳатмист — акс бе ҳуҷҷат вуҷуд надорад.
+// Тугмаи умумии болои экран аз анбордор мепурсид «ин акс ба кадом қабул?», ва
+// дар назди мошин ҳамон савол маҳз ҷои хатост. Тугма дар дохили ҳамон корт
+// меистад, ки ҳуҷҷаташ кушода шудааст.
+//
+// *** ЧАРО `warehouse.receive`, НА `warehouse.view` ***
+// `views_receiving.py` сатрҳои 92–93: `attachments` ва `complete_attachment`
+// маҳз `RECEIVE_PERMISSION` мехоҳанд. Нишон додани тугма ба нозири
+// танҳо-хониш ба ӯ 403-и ногаҳонӣ медод — гейт ҳамон `canReceive` аст.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { translate } from "@buildhub/i18n";
@@ -64,9 +73,12 @@ import {
   FieldErrorState,
   FieldLoadingState,
   FieldPageHeader,
+  FieldPhotoPicker,
   fieldCardStyle,
   fieldColors,
   useFieldSharedStyles,
+  useOnline,
+  type FieldPhotoUploader,
   type FieldTone,
 } from "../shared";
 import {
@@ -78,6 +90,11 @@ import {
   useFieldError,
   useFieldLoad,
 } from "./_data";
+// `readFieldPresignedUpload` дар `reporting-shared` зиндагӣ мекунад, зеро
+// аввалин соҳиби он ҳамон ҷо буд. Нусхаи дуюм сохта НАМЕШАВАД: `upload` дар
+// ҳамаи доменҳо `DictField`-и бе схема аст ва як санҷиши муштарак маҳз он
+// чизест, ки `fetch(undefined)`-и норавшанро пешгирӣ мекунад.
+import { readFieldPresignedUpload } from "./reporting-shared";
 
 /**
  * Гейти ХОНИШ ва гейти НАВИШТ — ҳамон кодҳои `views_receiving.py`.
@@ -115,6 +132,22 @@ const RECEIPT_TONES: Readonly<Record<string, FieldTone>> = {
 const RECEIVE_FROM = new Set(["draft"]);
 const INSPECT_FROM = new Set(["received", "inspection_pending"]);
 const POST_FROM = new Set(["received", "accepted", "partially_accepted"]);
+
+/**
+ * Ҳолатҳое, ки замимаи НАВро қабул НАМЕКУНАНД.
+ *
+ * *** ЧАРО МАҲЗ `reversed` ВА ЧАРО `posted` ДАР ИН РӮЙХАТ НЕСТ ***
+ * `services_receiving_attachments.request_attachment_upload` (сатри 76) танҳо
+ * ЯК ҳолатро мебандад: ҳуҷҷати сторношуда беэътибор аст ва далели нав ба он
+ * таърихро дурӯғ мекунад. Ҳолати `posted` баръакс КУШОДА мемонад — баргардонӣ
+ * ба таъминкунанда маҳз ПАС аз пост сохта мешавад ва аксҳои вайронӣ далели
+ * ҳамон баҳсанд.
+ *
+ * Ин рӯйхат бо ЗИНДА санҷиш пайдо шуд: панели акс дар ҳар корт менамуд ва дар
+ * ҳуҷҷати сторношуда сервер `409 immutable_record` медод — анбордор аксро
+ * мегирифт ва танҳо баъд «нашуд»-ро мехонд.
+ */
+const ATTACH_BLOCKED_FROM = new Set(["reversed"]);
 
 /** Як сатри формаи санҷиш (ҳамаашон САТР — майдони рақамии холӣ лозим аст). */
 export interface InspectDraftLine {
@@ -317,16 +350,6 @@ export function FieldMaterialsView() {
         </div>
       ) : null}
 
-      <div
-        data-testid="field-materials-no-photo"
-        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
-      >
-        <strong style={{ fontSize: 14 }}>{t("field.materials.noPhoto")}</strong>
-        <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
-          {t("field.materials.noPhotoHint")}
-        </span>
-      </div>
-
       {actionError ? (
         <FieldErrorState
           message={errors.message(actionError)}
@@ -485,6 +508,7 @@ function ReceiptCard({
   const showReceive = canReceive && RECEIVE_FROM.has(receipt.status);
   const showInspect = canReceive && INSPECT_FROM.has(receipt.status);
   const showPost = canReceive && POST_FROM.has(receipt.status);
+  const canAttach = canReceive && !ATTACH_BLOCKED_FROM.has(receipt.status);
 
   return (
     <li style={{ ...fieldCardStyle, display: "grid", gap: 8 }}>
@@ -611,7 +635,70 @@ function ReceiptCard({
           {t("field.materials.actionPost")}
         </button>
       ) : null}
+
+      {canAttach ? <ReceiptPhotos receiptId={receipt.id} /> : null}
     </li>
+  );
+}
+
+/**
+ * Аксҳои ЯК ҳуҷҷати қабул.
+ *
+ * *** ЧАРО КОМПОНЕНТИ ҶУДО ***
+ * Қадами сеюм (`completeAttachment`) `expected_version`-и ХУДИ ЗАМИМАро мехоҳад
+ * — на версияи ҳуҷҷат. Он рақам танҳо дар ҷавоби қадами ЯКУМ меояд ва то
+ * қадами сеюм бояд нигоҳ дошта шавад. `useRef` дар компоненти ҷудо ҳамон корро
+ * мекунад ва рӯйхати ҳуҷҷатҳо бе харитаи глобалӣ мемонад (ҳамон нақшаи
+ * `ProgressEvidencePicker`).
+ */
+function ReceiptPhotos({ receiptId }: { receiptId: string }) {
+  const { t } = useLocale();
+  const { client } = useAuth();
+  const online = useOnline();
+  const versions = useRef(new Map<string, number>());
+
+  const uploader = useMemo<FieldPhotoUploader>(
+    () => ({
+      async begin(input) {
+        const response = await client.warehouse.goodsReceipts.requestAttachmentUpload(
+          receiptId,
+          {
+            filename: input.filename,
+            content_type: input.contentType,
+            size: input.size,
+            // `goods` навъи ПЕШФАРЗи backend аст ва маҳз ҳамон чизест, ки
+            // анбордор мегирад: худи мол. `damage` қарори ҷудост ва аз ин
+            // экран ҳанӯз дода намешавад — сохтани интихобкунандаи навъ дар
+            // назди мошин як ламси зиёдатӣ мебуд.
+            attachment_kind: "goods",
+          }
+        );
+        const upload = readFieldPresignedUpload(response.upload);
+        if (upload === null) throw new Error("presigned upload is missing a url");
+        versions.current.set(response.attachment.id, response.attachment.row_version);
+        return { attachmentId: response.attachment.id, upload };
+      },
+      async complete(attachmentId) {
+        const version = versions.current.get(attachmentId);
+        if (version === undefined) throw new Error("attachment version was lost between steps");
+        await client.warehouse.goodsReceipts.completeAttachment(
+          receiptId,
+          attachmentId,
+          version
+        );
+      },
+    }),
+    [client, receiptId]
+  );
+
+  return (
+    <div data-testid="field-materials-photos" style={{ display: "grid", gap: 6 }}>
+      <strong style={{ fontSize: 14 }}>{t("field.materials.photos")}</strong>
+      <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+        {online ? t("field.materials.photosHint") : t("field.materials.photosOffline")}
+      </span>
+      <FieldPhotoPicker uploader={uploader} online={online} />
+    </div>
   );
 }
 

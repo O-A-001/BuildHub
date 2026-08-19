@@ -30,14 +30,26 @@ export const pages: FieldNamespace = {
     // ва дар экран пайдо намешавад — ин ҳолати муқаррарист, на хато.
     "field.today.section.shift": "Смена",
     "field.today.section.tasks": "Вазифаҳои ман",
+    "field.today.section.inspections": "Санҷишҳо",
+    "field.today.section.defects": "Нуқсонҳо",
+    "field.today.section.deliveries": "Расониданиҳо",
+    "field.today.section.equipment": "Техникаи ман",
     "field.today.section.notifications": "Огоҳиномаҳо",
+    "field.today.section.approvals": "Тасдиқи ман",
     "field.today.shift.checkedIn": "Дар объект",
     "field.today.shift.notCheckedIn": "Қайди воридшавӣ нест",
     "field.today.shift.none": "Барои имрӯз сабти ҳозирӣ нест",
-    "field.today.tasks.total": "Ҳамагӣ",
-    "field.today.tasks.overdue": "Мӯҳлат гузашт",
-    "field.today.tasks.open": "Кушодани рӯйхат",
-    "field.today.notifications.unread": "Хабари нохонда",
+    // Номи ченак дар ҳамаи бахшҳо ЯККХЕЛА аст: «Ҳамагӣ»-и вазифа ва «Ҳамагӣ»-и
+    // нуқс як маъно доранд ва ду калиди ҷудо танҳо ду тарҷумаи парокандаро
+    // таваллуд мекард.
+    "field.today.metric.total": "Ҳамагӣ",
+    "field.today.metric.overdue": "Мӯҳлат гузашт",
+    "field.today.metric.unread": "Хабари нохонда",
+    "field.today.approvals.noScreen":
+      "Қарорро аз мизи корӣ гузоред — дар барномаи саҳро экрани тасдиқ нест.",
+    "field.today.noAccess": "Ҷамъбасти рӯз барои шумо кушода нест",
+    "field.today.noAccessHint":
+      "Ин экран иҷозати дидани сохтмонро талаб мекунад. Экранҳои дигари барнома кор мекунанд.",
     "field.today.sectionError": "Ин бахш бор нашуд",
 
     // --- Вазифаҳо ---
@@ -168,9 +180,11 @@ export const pages: FieldNamespace = {
     "field.materials.readOnly": "Шумо танҳо мебинед",
     "field.materials.readOnlyHint":
       "Барои қабул ва санҷиш иҷозати анбор лозим аст. Ҳолати ҳар қабул ҳамоно намоён мемонад.",
-    "field.materials.noPhoto": "Акси қабул аз ин экран гузошта намешавад",
-    "field.materials.noPhotoHint":
-      "Замимаи қабул ба мизоҷи API ҳанӯз васл нашудааст, бинобар ин тугмаи акс сохта нашуд.",
+    "field.materials.photos": "Акси қабул",
+    "field.materials.photosHint":
+      "Акс рост ба анбори файл меравад ва ба ҳамин ҳуҷҷати қабул баста мешавад.",
+    "field.materials.photosOffline":
+      "Дар офлайн акс фиристода намешавад — байтҳо дар навбат нигоҳ дошта намешаванд.",
     "field.materials.conflict": "Қабулро каси дигар иваз кард",
 
     // --- Техника ---
@@ -210,9 +224,11 @@ export const pages: FieldNamespace = {
       "Сарҳади ҷудои огоҳӣ нест — ин рӯйхат сабтҳои хизматрасонии ҳанӯз анҷомнаёфта аст.",
     "field.equipment.noUsagePermission": "Барои сабти истифода иҷозат надоред",
     "field.equipment.noDowntimePermission": "Барои сабти шикаст иҷозат надоред",
-    "field.equipment.noPhoto": "Акси шикаст аз ин экран гузошта намешавад",
-    "field.equipment.noPhotoHint":
-      "Замимаи шикаст ба мизоҷи API ҳанӯз васл нашудааст, бинобар ин тугмаи акс сохта нашуд.",
+    "field.equipment.photosHint":
+      "Аввал шикастро сабт кунед — акс ба ҳамон сабт баста мешавад.",
+    "field.equipment.photosFor": "Акс барои шикасти сабтшуда",
+    "field.equipment.photosOffline":
+      "Дар офлайн акс фиристода намешавад — байтҳо дар навбат нигоҳ дошта намешаванд.",
 
     // --- Ҳуҷҷатҳо ---
     "field.documents.title": "Ҳуҷҷатҳо",
@@ -269,14 +285,23 @@ export const pages: FieldNamespace = {
       "Задачи на сегодня, смена и новые сообщения будут собраны здесь вместе.",
     "field.today.section.shift": "Смена",
     "field.today.section.tasks": "Мои задачи",
+    "field.today.section.inspections": "Проверки",
+    "field.today.section.defects": "Дефекты",
+    "field.today.section.deliveries": "Поставки",
+    "field.today.section.equipment": "Моя техника",
     "field.today.section.notifications": "Уведомления",
+    "field.today.section.approvals": "Мои согласования",
     "field.today.shift.checkedIn": "На объекте",
     "field.today.shift.notCheckedIn": "Отметки о приходе нет",
     "field.today.shift.none": "На сегодня отметок явки нет",
-    "field.today.tasks.total": "Всего",
-    "field.today.tasks.overdue": "Просрочено",
-    "field.today.tasks.open": "Открыть список",
-    "field.today.notifications.unread": "Непрочитанных",
+    "field.today.metric.total": "Всего",
+    "field.today.metric.overdue": "Просрочено",
+    "field.today.metric.unread": "Непрочитанных",
+    "field.today.approvals.noScreen":
+      "Решение принимается с рабочего стола — в приложении объекта экрана согласований нет.",
+    "field.today.noAccess": "Сводка дня вам не открыта",
+    "field.today.noAccessHint":
+      "Этот экран требует права на просмотр строительства. Остальные экраны приложения работают.",
     "field.today.sectionError": "Этот раздел не загрузился",
 
     "field.tasks.title": "Задачи",
@@ -400,9 +425,11 @@ export const pages: FieldNamespace = {
     "field.materials.readOnly": "Вы только смотрите",
     "field.materials.readOnlyHint":
       "Для приёмки и проверки нужно складское разрешение. Состояние каждой приёмки остаётся видимым.",
-    "field.materials.noPhoto": "Фото приёмки с этого экрана не ставится",
-    "field.materials.noPhotoHint":
-      "Вложение приёмки ещё не подключено к клиенту API, поэтому кнопка фото не сделана.",
+    "field.materials.photos": "Фото приёмки",
+    "field.materials.photosHint":
+      "Фото уходит прямо в файловое хранилище и привязывается к этому документу приёмки.",
+    "field.materials.photosOffline":
+      "Офлайн фото не отправляется — байты в очереди не хранятся.",
     "field.materials.conflict": "Приёмку изменил кто-то другой",
 
     // --- Техника ---
@@ -441,9 +468,11 @@ export const pages: FieldNamespace = {
       "Отдельной границы предупреждений нет — это список ещё не завершённых записей обслуживания.",
     "field.equipment.noUsagePermission": "Нет прав на запись работы",
     "field.equipment.noDowntimePermission": "Нет прав на запись поломки",
-    "field.equipment.noPhoto": "Фото поломки с этого экрана не ставится",
-    "field.equipment.noPhotoHint":
-      "Вложение поломки ещё не подключено к клиенту API, поэтому кнопка фото не сделана.",
+    "field.equipment.photosHint":
+      "Сначала запишите поломку — фото привяжется к этой записи.",
+    "field.equipment.photosFor": "Фото для записанной поломки",
+    "field.equipment.photosOffline":
+      "Офлайн фото не отправляется — байты в очереди не хранятся.",
 
     // --- Документы ---
     "field.documents.title": "Документы",
@@ -496,14 +525,23 @@ export const pages: FieldNamespace = {
     "field.today.emptyHint": "Today's tasks, your shift and new messages come together here.",
     "field.today.section.shift": "Shift",
     "field.today.section.tasks": "My tasks",
+    "field.today.section.inspections": "Inspections",
+    "field.today.section.defects": "Defects",
+    "field.today.section.deliveries": "Deliveries",
+    "field.today.section.equipment": "My equipment",
     "field.today.section.notifications": "Alerts",
+    "field.today.section.approvals": "My approvals",
     "field.today.shift.checkedIn": "On site",
     "field.today.shift.notCheckedIn": "No check-in yet",
     "field.today.shift.none": "No attendance record for today",
-    "field.today.tasks.total": "Total",
-    "field.today.tasks.overdue": "Overdue",
-    "field.today.tasks.open": "Open the list",
-    "field.today.notifications.unread": "Unread",
+    "field.today.metric.total": "Total",
+    "field.today.metric.overdue": "Overdue",
+    "field.today.metric.unread": "Unread",
+    "field.today.approvals.noScreen":
+      "Decisions are made from the desktop — the site app has no approvals screen.",
+    "field.today.noAccess": "The day summary is not open to you",
+    "field.today.noAccessHint":
+      "This screen needs the construction view permission. The other screens still work.",
     "field.today.sectionError": "This section did not load",
 
     "field.tasks.title": "Tasks",
@@ -628,9 +666,11 @@ export const pages: FieldNamespace = {
     "field.materials.readOnly": "You can only look",
     "field.materials.readOnlyHint":
       "Receiving and inspecting need a warehouse permission. The state of every receipt stays visible.",
-    "field.materials.noPhoto": "A receipt photo cannot be added from this screen",
-    "field.materials.noPhotoHint":
-      "The receipt attachment is not wired into the API client yet, so no photo button was built.",
+    "field.materials.photos": "Receipt photos",
+    "field.materials.photosHint":
+      "The photo goes straight to file storage and is attached to this receipt.",
+    "field.materials.photosOffline":
+      "Offline a photo cannot be sent — the bytes are never queued.",
     "field.materials.conflict": "Someone else changed the receipt",
 
     // --- Equipment ---
@@ -669,9 +709,11 @@ export const pages: FieldNamespace = {
       "There is no separate alert boundary — this is the list of maintenance records that are not finished yet.",
     "field.equipment.noUsagePermission": "You have no permission to record usage",
     "field.equipment.noDowntimePermission": "You have no permission to record a breakdown",
-    "field.equipment.noPhoto": "A breakdown photo cannot be added from this screen",
-    "field.equipment.noPhotoHint":
-      "The breakdown attachment is not wired into the API client yet, so no photo button was built.",
+    "field.equipment.photosHint":
+      "Record the breakdown first — the photo is attached to that record.",
+    "field.equipment.photosFor": "Photos for the recorded breakdown",
+    "field.equipment.photosOffline":
+      "Offline a photo cannot be sent — the bytes are never queued.",
 
     // --- Documents ---
     "field.documents.title": "Documents",
