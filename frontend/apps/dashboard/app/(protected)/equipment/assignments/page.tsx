@@ -23,6 +23,7 @@ import {
   equipmentRoutes,
   useAssignmentList,
   useEquipmentError,
+  useEquipmentOptions,
   useProjectOptions,
   type EquipmentColumn,
 } from "../../../features/equipment";
@@ -32,10 +33,19 @@ function AssignmentsContent() {
   const errors = useEquipmentError();
   const list = useAssignmentList();
   const projects = useProjectOptions();
+  const equipmentOptions = useEquipmentOptions();
 
   const projectName = (id: string): string => {
     const match = (projects.data?.results ?? []).find((project) => project.id === id);
     return match === undefined ? id.slice(0, 8) : match.name;
+  };
+
+  // Ҳамон қолаб барои таҷҳизот: serializer-и таъин танҳо ID медиҳад, бинобар
+  // ин ном аз рӯйхати таҷҳизот ҳал мешавад; порчаи ID танҳо fallback аст.
+  const equipmentName = (id: string): string => {
+    const match = (equipmentOptions.data?.results ?? []).find((item) => item.id === id);
+    if (match === undefined) return id.slice(0, 8);
+    return match.code === "" ? match.name : `${match.code} — ${match.name}`;
   };
 
   const columns: ReadonlyArray<EquipmentColumn<EquipmentAssignment>> = [
@@ -44,7 +54,7 @@ function AssignmentsContent() {
       header: t("equipment.assignments.field.equipment"),
       render: (row) => (
         <Link href={equipmentRoutes.item(row.equipment)} className="bhe-focusable">
-          {row.equipment.slice(0, 8)}
+          {equipmentName(row.equipment)}
         </Link>
       ),
     },

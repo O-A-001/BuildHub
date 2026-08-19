@@ -30,10 +30,13 @@ import {
   isNotFoundError,
   panelStyle,
   procurementColors,
+  materialLabel,
+  nameResolver,
   procurementRoutes,
   requestActionsFor,
   shortId,
   useProcurementError,
+  useProcurementMaterialOptions,
   useProcurementMutation,
   usePurchaseRequest,
   type ProcurementActionSpec,
@@ -226,6 +229,10 @@ function RequestDetailContent({ requestId }: { requestId: string }) {
   const errors = useProcurementError();
   const detail = usePurchaseRequest(requestId);
 
+  // Ном ба ҷои порчаи UUID — serializer танҳо ID медиҳад.
+  const materials = useProcurementMaterialOptions();
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+
   const request = detail.data;
 
   if (detail.loading && request === null) return <ProcurementLoadingState rows={6} />;
@@ -248,7 +255,7 @@ function RequestDetailContent({ requestId }: { requestId: string }) {
     {
       key: "material",
       header: t("procurement.requests.line.material"),
-      render: (row) => shortId(row.material),
+      render: (row) => materialName(row.material),
     },
     {
       key: "quantity",

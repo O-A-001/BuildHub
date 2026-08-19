@@ -110,15 +110,16 @@ export function createStockMovementsApi(http: WarehouseHttp) {
     },
 
     /** Draft месозад; иҷозат аз НАВЪи ҳаракат вобаста аст. */
-    create(body: StockMovementCreateBody): Promise<StockMovement> {
-      return http.post<StockMovement>(MOVEMENTS, body);
+    create(body: StockMovementCreateBody, idempotencyKey?: string): Promise<StockMovement> {
+      return http.post<StockMovement>(MOVEMENTS, body, idempotencyKey);
     },
 
     /** Пост — балансро татбиқ мекунад (идемпотент дар backend). */
-    post(id: UUID, expectedVersion: number): Promise<StockMovement> {
+    post(id: UUID, expectedVersion: number, idempotencyKey?: string): Promise<StockMovement> {
       return http.post<StockMovement>(
         `${MOVEMENTS}${id}/post/`,
-        http.withVersion({}, expectedVersion)
+        http.withVersion({}, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -126,11 +127,13 @@ export function createStockMovementsApi(http: WarehouseHttp) {
     reverse(
       id: UUID,
       body: StockMovementReverseBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<StockMovement> {
       return http.post<StockMovement>(
         `${MOVEMENTS}${id}/reverse/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -149,8 +152,9 @@ export function createStockTransfersApi(http: WarehouseHttp) {
      * `POST /warehouse/transfers/` — transfer_out + transfer_in дар ЯК
      * transaction; ҷавоб ҲАРДУ ҳаракатро бармегардонад (201).
      */
-    create(body: StockTransferBody): Promise<StockMovement[]> {
-      return http.post<StockMovement[]>(TRANSFERS, body);
+    create(body: StockTransferBody, idempotencyKey?: string): Promise<StockMovement[]> {
+      // Интиқол ДУ ҳаракат месозад — такрори бе калид молро ду бор мекӯчонд.
+      return http.post<StockMovement[]>(TRANSFERS, body, idempotencyKey);
     },
   };
 }
@@ -163,8 +167,11 @@ export function createStockReservationsApi(http: WarehouseHttp) {
     get(id: UUID): Promise<StockReservation> {
       return http.get<StockReservation>(`${RESERVATIONS}${id}/`);
     },
-    create(body: StockReservationCreateBody): Promise<StockReservation> {
-      return http.post<StockReservation>(RESERVATIONS, body);
+    create(
+      body: StockReservationCreateBody,
+      idempotencyKey?: string
+    ): Promise<StockReservation> {
+      return http.post<StockReservation>(RESERVATIONS, body, idempotencyKey);
     },
     /** Озод кардани банд — бе бадан (view payload намехонад). */
     release(id: UUID): Promise<StockReservation> {
@@ -178,9 +185,15 @@ export function createStockReservationsApi(http: WarehouseHttp) {
 }
 
 export function createStockCountsApi(http: WarehouseHttp) {
+  // Танҳо `post` дар backend `@idempotent` дорад; `start`/`approve`/`cancel`
+  // калид намегиранд ва `undefined` мемонанд.
   const versionedAction = (id: UUID, action: string) => {
-    return (expectedVersion: number): Promise<StockCount> =>
-      http.post<StockCount>(`${COUNTS}${id}/${action}/`, http.withVersion({}, expectedVersion));
+    return (expectedVersion: number, idempotencyKey?: string): Promise<StockCount> =>
+      http.post<StockCount>(
+        `${COUNTS}${id}/${action}/`,
+        http.withVersion({}, expectedVersion),
+        idempotencyKey
+      );
   };
 
   return {
@@ -191,8 +204,8 @@ export function createStockCountsApi(http: WarehouseHttp) {
       return http.get<StockCount>(`${COUNTS}${id}/`);
     },
     /** Танҳо анбор — snapshot-ро сервер мегирад. */
-    create(body: StockCountCreateBody): Promise<StockCount> {
-      return http.post<StockCount>(COUNTS, body);
+    create(body: StockCountCreateBody, idempotencyKey?: string): Promise<StockCount> {
+      return http.post<StockCount>(COUNTS, body, idempotencyKey);
     },
     start(id: UUID, expectedVersion: number): Promise<StockCount> {
       return versionedAction(id, "start")(expectedVersion);
@@ -208,8 +221,8 @@ export function createStockCountsApi(http: WarehouseHttp) {
       return versionedAction(id, "approve")(expectedVersion);
     },
     /** Пост — фарқиятҳо ҳамчун adjustment-ҳо ба ledger мераванд. */
-    post(id: UUID, expectedVersion: number): Promise<StockCount> {
-      return versionedAction(id, "post")(expectedVersion);
+    post(id: UUID, expectedVersion: number, idempotencyKey?: string): Promise<StockCount> {
+      return versionedAction(id, "post")(expectedVersion, idempotencyKey);
     },
     cancel(id: UUID, expectedVersion: number): Promise<StockCount> {
       return versionedAction(id, "cancel")(expectedVersion);

@@ -72,10 +72,35 @@ export function useEquipmentItem(id: string): EquipmentQueryState<Equipment> {
  * медорад ва дар саҳифае, ки аллакай рӯйхати ДИГАР дорад (масалан
  * `/equipment/downtime`), ду hook бар як калиди `page`/`ordering` меҷангиданд.
  */
+// *** ЧАРО ҲАЛҚАИ САҲИФАҲО, НА `page_size`-и КАЛОН ***
+// `DefaultPageNumberPagination.max_page_size = 200` (backend,
+// `apps/common/pagination.py`) — ҳар қимати калонтар ХОМӮШОНА бурида мешавад.
+// Агар феҳрист аз 200 гузарад, интихобкунанда вариантро намедиҳад ва ҳалли
+// ном ба ҷои ном порчаи hex мемонад. `MAX_PAGES` муҳофизат аз ҳалқаи беохир.
+const OPTION_PAGE_SIZE = 200;
+const MAX_PAGES = 10;
+
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<Paginated<T>>
+): Promise<Paginated<T>> {
+  const first = await fetchPage(1);
+  const results = [...first.results];
+  let next = first.next;
+  for (let page = 2; next !== null && page <= MAX_PAGES; page += 1) {
+    const chunk = await fetchPage(page);
+    results.push(...chunk.results);
+    next = chunk.next;
+  }
+  return { count: first.count, next: null, previous: null, results };
+}
+
 export function useEquipmentOptions(): EquipmentQueryState<Paginated<Equipment>> {
   const { client } = useAuth();
   return useEquipmentQuery<Paginated<Equipment>>(
-    () => client.equipment.items.list({ page_size: 200, ordering: "code" }),
+    () =>
+      fetchAllPages((page) =>
+        client.equipment.items.list({ page, page_size: OPTION_PAGE_SIZE, ordering: "code" })
+      ),
     { deps: [] }
   );
 }
@@ -84,7 +109,10 @@ export function useEquipmentOptions(): EquipmentQueryState<Paginated<Equipment>>
 export function useCategoryOptions(): EquipmentQueryState<Paginated<EquipmentCategory>> {
   const { client } = useAuth();
   return useEquipmentQuery<Paginated<EquipmentCategory>>(
-    () => client.equipment.categories.list({ page_size: 200, ordering: "code" }),
+    () =>
+      fetchAllPages((page) =>
+        client.equipment.categories.list({ page, page_size: OPTION_PAGE_SIZE, ordering: "code" })
+      ),
     { deps: [] }
   );
 }
@@ -237,7 +265,10 @@ export function useItemDocuments(
 export function useProjectOptions(): EquipmentQueryState<Paginated<Project>> {
   const { client } = useAuth();
   return useEquipmentQuery<Paginated<Project>>(
-    () => client.projects({ page_size: 200, ordering: "name" }),
+    () =>
+      fetchAllPages((page) =>
+        client.projects({ page, page_size: OPTION_PAGE_SIZE, ordering: "name" })
+      ),
     { deps: [] }
   );
 }
@@ -246,7 +277,10 @@ export function useProjectOptions(): EquipmentQueryState<Paginated<Project>> {
 export function useWarehouseOptions(): EquipmentQueryState<Paginated<Warehouse>> {
   const { client } = useAuth();
   return useEquipmentQuery<Paginated<Warehouse>>(
-    () => client.warehouse.warehouses.list({ page_size: 200, ordering: "code" }),
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.warehouses.list({ page, page_size: OPTION_PAGE_SIZE, ordering: "code" })
+      ),
     { deps: [] }
   );
 }

@@ -2,6 +2,11 @@
 
 // Ҷадвали баланси захира (`StockItem`) бо филтр аз рӯи анбор/мавод/батч.
 //
+// Сутунҳои «Мавод» ва «Анбор» НОМ нишон медиҳанд, на порчаи UUID:
+// `StockItemSerializer` танҳо ID медиҳад, аз ин рӯ ном аз каталоге, ки саҳифа
+// аллакай барои филтрҳо бор мекунад, ҳал мешавад. `batch` ҳанӯз ID мемонад —
+// барои он рӯйхати каталог нест (ниг. ҳисобот, вобастагӣ ба backend).
+//
 // *** БАЛАНС ТАНҲО ХОНИШ АСТ ***
 // `quantity_available` ва дигар рақамҳо аз СЕРВЕР меоянд (кэши ledger) — ин
 // саҳифа ҳеҷ чизро ҳисоб намекунад ва ҳеҷ тугмаи «ислоҳ» надорад; ҳар тағйир
@@ -22,11 +27,18 @@ import {
   useWarehouseError,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
-import { useStockItemList, useWarehouseOptions } from "../../../features/warehouse/hooks";
+import {
+  useMaterialOptions,
+  useStockItemList,
+  useWarehouseOptions,
+} from "../../../features/warehouse/hooks";
 import {
   STOCK_ITEM_ORDERING_OPTIONS,
   formatQuantity,
+  materialLabel,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -35,17 +47,21 @@ function StockContent() {
   const errors = useWarehouseError();
   const list = useStockItemList();
   const warehouses = useWarehouseOptions();
+  const materials = useMaterialOptions();
+
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
 
   const columns: ReadonlyArray<WarehouseColumn<StockItem>> = [
     {
       key: "material",
       header: t("warehouse.common.material"),
-      render: (row) => <code>{shortId(row.material)}</code>,
+      render: (row) => materialName(row.material),
     },
     {
       key: "warehouse",
       header: t("warehouse.common.warehouse"),
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "batch",

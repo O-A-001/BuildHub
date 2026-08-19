@@ -26,6 +26,7 @@ import {
   dateTimeText,
   equipmentRoutes,
   useEquipmentError,
+  useEquipmentOptions,
   useMaintenanceRecordList,
   type EquipmentColumn,
 } from "../../../features/equipment";
@@ -34,6 +35,14 @@ function MaintenanceListContent() {
   const { t } = useLocale();
   const errors = useEquipmentError();
   const list = useMaintenanceRecordList();
+  const equipmentOptions = useEquipmentOptions();
+
+  // Ном ба ҷои порчаи UUID: serializer-и сабти хизматрасонӣ танҳо ID медиҳад.
+  const equipmentName = (id: string): string => {
+    const match = (equipmentOptions.data?.results ?? []).find((item) => item.id === id);
+    if (match === undefined) return id.slice(0, 8);
+    return match.code === "" ? match.name : `${match.code} — ${match.name}`;
+  };
 
   const columns: ReadonlyArray<EquipmentColumn<EquipmentMaintenanceRecord>> = [
     {
@@ -50,7 +59,7 @@ function MaintenanceListContent() {
       header: t("equipment.assignments.field.equipment"),
       render: (row) => (
         <Link href={equipmentRoutes.item(row.equipment)} className="bhe-focusable">
-          {row.equipment.slice(0, 8)}
+          {equipmentName(row.equipment)}
         </Link>
       ),
     },

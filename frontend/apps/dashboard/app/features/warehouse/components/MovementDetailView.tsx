@@ -39,14 +39,18 @@ import {
   warehouseColors,
   type WarehouseColumn,
 } from "../shared";
-import { useMovement } from "../hooks";
+import { useMaterialOptions, useMovement, useUnits, useWarehouseOptions } from "../hooks";
 import {
   MOVEMENT_TYPE_PERMISSIONS,
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
   formatQuantity,
+  materialLabel,
+  nameResolver,
   shortId,
+  unitLabel,
+  warehouseLabel,
   warehouseRoutes,
 } from "../constants";
 
@@ -77,6 +81,17 @@ export function MovementDetailView({
   const errors = useWarehouseError();
 
   const query = useMovement(movementId);
+
+  // Ном ба ҷои порчаи UUID — serializer-и ҳаракат танҳо ID медиҳад.
+  // `from_location`/`to_location` ва `reference_id` ID мемонанд: ҷойгирҳо ба
+  // анбори мушаххас вобастаанд ва рӯйхати умумӣ надоранд (ниг. ҳисобот).
+  const materials = useMaterialOptions();
+  const units = useUnits();
+  const warehouses = useWarehouseOptions();
+
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+  const unitName = nameResolver(units.data?.results ?? [], unitLabel);
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
   const movement = query.data;
 
   // reverse сабаб талаб мекунад — диалоги худӣ бо майдони reason.
@@ -152,7 +167,7 @@ export function MovementDetailView({
     {
       key: "material",
       header: t("warehouse.common.material"),
-      render: (line) => <code>{shortId(line.material)}</code>,
+      render: (line) => materialName(line.material),
     },
     {
       key: "quantity",
@@ -163,7 +178,7 @@ export function MovementDetailView({
     {
       key: "unit",
       header: t("warehouse.common.unit"),
-      render: (line) => <code>{shortId(line.unit)}</code>,
+      render: (line) => unitName(line.unit),
     },
     {
       key: "from_location",
@@ -215,12 +230,12 @@ export function MovementDetailView({
         meta={
           <>
             <span>
-              {t("warehouse.stock.movement.warehouse")}: <code>{shortId(movement.warehouse)}</code>
+              {t("warehouse.stock.movement.warehouse")}: {warehouseName(movement.warehouse)}
             </span>
             {movement.destination_warehouse !== null ? (
               <span>
                 {t("warehouse.stock.movement.destinationWarehouse")}:{" "}
-                <code>{shortId(movement.destination_warehouse)}</code>
+                {warehouseName(movement.destination_warehouse)}
               </span>
             ) : null}
             <span>

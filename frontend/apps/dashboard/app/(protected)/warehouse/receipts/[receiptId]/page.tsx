@@ -38,13 +38,23 @@ import {
   warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
-import { useReceipt, useReceiptInspections } from "../../../../features/warehouse/hooks";
+import {
+  useMaterialOptions,
+  useReceipt,
+  useReceiptInspections,
+  useSupplierNameOptions,
+  useWarehouseOptions,
+} from "../../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
   formatQuantity,
+  materialLabel,
+  nameResolver,
   shortId,
+  supplierLabel,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
@@ -86,6 +96,16 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
 
   const query = useReceipt(receiptId);
   const inspections = useReceiptInspections(receiptId);
+
+  // Ном ба ҷои порчаи UUID. `order`, `inspector` ва `receipt_line` ID мемонанд:
+  // барои онҳо рӯйхати ҳалкунанда нест (ниг. ҳисобот).
+  const materials = useMaterialOptions();
+  const warehouses = useWarehouseOptions();
+  const suppliers = useSupplierNameOptions();
+
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
+  const supplierName = nameResolver(suppliers.data?.results ?? [], supplierLabel);
 
   const canReceive = hasPermission(WAREHOUSE_PERMISSIONS.receive);
   // Reverse ислоҳи ledger аст: backend (`GoodsReceiptViewSet`) барои он маҳз
@@ -169,7 +189,7 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
     {
       key: "material",
       header: t("warehouse.receiving.line.material"),
-      render: (line) => <code>{shortId(line.material)}</code>,
+      render: (line) => materialName(line.material),
     },
     {
       key: "received",
@@ -261,11 +281,11 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
         meta={
           <>
             <span>
-              {t("warehouse.receiving.field.warehouse")}: <code>{shortId(receipt.warehouse)}</code>
+              {t("warehouse.receiving.field.warehouse")}: {warehouseName(receipt.warehouse)}
             </span>
             {receipt.supplier !== null ? (
               <span>
-                {t("warehouse.receiving.field.supplier")}: <code>{shortId(receipt.supplier)}</code>
+                {t("warehouse.receiving.field.supplier")}: {supplierName(receipt.supplier)}
               </span>
             ) : null}
             {receipt.order !== null ? (

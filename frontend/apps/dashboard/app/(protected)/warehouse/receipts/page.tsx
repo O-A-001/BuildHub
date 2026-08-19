@@ -21,13 +21,20 @@ import {
   warehouseColors,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
-import { useReceiptList, useWarehouseOptions } from "../../../features/warehouse/hooks";
+import {
+  useReceiptList,
+  useSupplierNameOptions,
+  useWarehouseOptions,
+} from "../../../features/warehouse/hooks";
 import {
   RECEIPT_ORDERING_OPTIONS,
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
+  nameResolver,
   shortId,
+  supplierLabel,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -37,6 +44,11 @@ function ReceiptsContent() {
   const errors = useWarehouseError();
   const list = useReceiptList();
   const warehouses = useWarehouseOptions();
+  const suppliers = useSupplierNameOptions();
+
+  // Ном ба ҷои порчаи UUID — serializer ҳанӯз танҳо ID медиҳад.
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
+  const supplierName = nameResolver(suppliers.data?.results ?? [], supplierLabel);
 
   const canReceive = hasPermission(WAREHOUSE_PERMISSIONS.receive);
 
@@ -61,14 +73,14 @@ function ReceiptsContent() {
       key: "warehouse",
       header: t("warehouse.receiving.field.warehouse"),
       hideOnMobile: true,
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "supplier",
       header: t("warehouse.receiving.field.supplier"),
       hideOnMobile: true,
       render: (row) =>
-        row.supplier === null ? t("warehouse.common.notSet") : <code>{shortId(row.supplier)}</code>,
+        row.supplier === null ? t("warehouse.common.notSet") : supplierName(row.supplier),
     },
     {
       key: "received_at",

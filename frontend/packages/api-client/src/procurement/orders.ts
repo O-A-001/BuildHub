@@ -32,11 +32,17 @@ const SCHEDULES = `${PROCUREMENT_ROOT}delivery-schedules/`;
 const DELIVERIES = `${PROCUREMENT_ROOT}supplier-deliveries/`;
 
 export function createPurchaseOrdersApi(http: ProcurementHttp) {
+  // `submit`/`approve`/`issue` дар backend `@idempotent` доранд, `cancel` — не.
   const transition = (id: UUID, action: string) => {
-    return (body: ProcurementTransitionBody, expectedVersion: number): Promise<PurchaseOrder> =>
+    return (
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ): Promise<PurchaseOrder> =>
       http.post<PurchaseOrder>(
         `${ORDERS}${id}/${action}/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
   };
 
@@ -50,8 +56,8 @@ export function createPurchaseOrdersApi(http: ProcurementHttp) {
     },
 
     /** Create бо сатрҳо; ҳеҷ майдони ҷамъ фиристода намешавад. */
-    create(body: PurchaseOrderCreateBody): Promise<PurchaseOrder> {
-      return http.post<PurchaseOrder>(ORDERS, body);
+    create(body: PurchaseOrderCreateBody, idempotencyKey?: string): Promise<PurchaseOrder> {
+      return http.post<PurchaseOrder>(ORDERS, body, idempotencyKey);
     },
 
     /** Header танҳо дар draft; issued ошкоро ба `amend` меравад. */
@@ -69,14 +75,32 @@ export function createPurchaseOrdersApi(http: ProcurementHttp) {
     },
 
     // --- lifecycle -----------------------------------------------------------
-    submit(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
-      return transition(id, "submit")(body, expectedVersion);
+    submit(
+      id: UUID,
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ) {
+      return transition(id, "submit")(body, expectedVersion, idempotencyKey);
     },
-    approve(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
-      return transition(id, "approve")(body, expectedVersion);
+    // Тасдиқ ва содир кардани PO ӯҳдадории лоиҳа месозанд
+    // (`sync_purchase_order_commitment`) — такрори бе калид пули ваъдашударо
+    // дучанд нишон медод.
+    approve(
+      id: UUID,
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ) {
+      return transition(id, "approve")(body, expectedVersion, idempotencyKey);
     },
-    issue(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
-      return transition(id, "issue")(body, expectedVersion);
+    issue(
+      id: UUID,
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ) {
+      return transition(id, "issue")(body, expectedVersion, idempotencyKey);
     },
     cancel(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
       return transition(id, "cancel")(body, expectedVersion);

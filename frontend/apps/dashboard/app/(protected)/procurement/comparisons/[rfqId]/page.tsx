@@ -39,9 +39,11 @@ import {
   shortId,
   useProcurementError,
   useProcurementMutation,
+  useProcurementWarehouseOptions,
   useRfq,
   useRfqComparison,
   useRfqQuotations,
+  warehouseLabel,
 } from "../../../../features/procurement";
 
 interface SelectionDraft {
@@ -202,6 +204,8 @@ function ComparisonContent({ rfqId }: { rfqId: string }) {
 
   const rfq = useRfq(rfqId);
   const comparison = useRfqComparison(rfqId);
+  // Анбори фармоиш picker аст, на UUID-и дастӣ — бе он award иҷронашаванда буд.
+  const warehouseOptions = useProcurementWarehouseOptions();
   const quotations = useRfqQuotations(rfqId);
 
   const [selections, setSelections] = useState<Record<string, SelectionDraft>>({});
@@ -325,15 +329,26 @@ function ComparisonContent({ rfqId }: { rfqId: string }) {
             htmlFor="award-warehouse"
             required
           >
-            {({ describedBy, invalid }) => (
-              <input
-                id="award-warehouse"
-                style={controlStyle(invalid)}
-                aria-describedby={describedBy}
-                value={warehouse}
-                onChange={(event) => setWarehouse(event.target.value)}
-              />
-            )}
+            {({ describedBy, invalid }) =>
+              warehouseOptions.loading ? (
+                <ProcurementLoadingState variant="inline" />
+              ) : (
+                <select
+                  id="award-warehouse"
+                  style={controlStyle(invalid)}
+                  aria-describedby={describedBy}
+                  value={warehouse}
+                  onChange={(event) => setWarehouse(event.target.value)}
+                >
+                  <option value="">{t("procurement.common.none")}</option>
+                  {(warehouseOptions.data?.results ?? []).map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {warehouseLabel(row)}
+                    </option>
+                  ))}
+                </select>
+              )
+            }
           </ProcurementField>
 
           {award.error !== null && !errors.isStale(award.error) ? (

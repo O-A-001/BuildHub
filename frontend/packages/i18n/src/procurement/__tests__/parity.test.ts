@@ -98,7 +98,35 @@ const ENUM_GROUPS: Record<string, string[]> = {
     "closed",
     "cancelled",
   ],
-  documentType: ["PR", "RFQ", "PO", "GRN", "ISS", "TRF", "ADJ", "SUPPLIER"],
+  // 22 коди `ApprovalDocumentType` — АЙНАН аз
+  // `backend/apps/procurement/models_foundation.py`: 7 навъи таъминот +
+  // SUPPLIER + 6 навъи Phase 7 (молия) + 8 навъи Phase 9 (портали муштарӣ).
+  // Экрани сиёсати тасдиқ ҲАР 22-ро дар select нишон медиҳад, бинобар ин
+  // ҳамаашон ярлык мехоҳанд — на танҳо ҳафттои таъминот.
+  documentType: [
+    "PR",
+    "RFQ",
+    "PO",
+    "GRN",
+    "ISS",
+    "TRF",
+    "ADJ",
+    "SUPPLIER",
+    "BUD",
+    "EST",
+    "CON",
+    "INV",
+    "PAY",
+    "CO",
+    "CUS",
+    "CSC",
+    "INS",
+    "CPAY",
+    "RCP",
+    "REQ",
+    "HND",
+    "WRQ",
+  ],
   decision: ["approved", "rejected", "returned"],
 };
 

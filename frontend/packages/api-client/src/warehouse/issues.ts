@@ -26,10 +26,19 @@ const CONSUMPTIONS = `${WAREHOUSE_ROOT}material-consumptions/`;
 const RETURNS = `${WAREHOUSE_ROOT}material-returns/`;
 const WASTES = `${WAREHOUSE_ROOT}material-wastes/`;
 
-/** Амали versioned-и бе payload — ҳамаи lifecycle-ҳои ин файл ҳаминанд. */
+/** Амали versioned-и бе payload — ҳамаи lifecycle-ҳои ин файл ҳаминанд.
+ *
+ * `idempotencyKey` аз ҳамин ҷо мегузарад: дар backend танҳо як қисми ин
+ * амалҳо `@idempotent` доранд (`issue`, `receive`, `post`), боқимонда калид
+ * намегиранд ва `undefined` мемонанд.
+ */
 function versionedAction<T>(http: WarehouseHttp, path: string) {
-  return (id: UUID, action: string, expectedVersion: number): Promise<T> =>
-    http.post<T>(`${path}${id}/${action}/`, http.withVersion({}, expectedVersion));
+  return (id: UUID, action: string, expectedVersion: number, idempotencyKey?: string): Promise<T> =>
+    http.post<T>(
+      `${path}${id}/${action}/`,
+      http.withVersion({}, expectedVersion),
+      idempotencyKey
+    );
 }
 
 export function createMaterialIssuesApi(http: WarehouseHttp) {
@@ -41,8 +50,8 @@ export function createMaterialIssuesApi(http: WarehouseHttp) {
     get(id: UUID): Promise<MaterialIssue> {
       return http.get<MaterialIssue>(`${ISSUES}${id}/`);
     },
-    create(body: MaterialIssueCreateBody): Promise<MaterialIssue> {
-      return http.post<MaterialIssue>(ISSUES, body);
+    create(body: MaterialIssueCreateBody, idempotencyKey?: string): Promise<MaterialIssue> {
+      return http.post<MaterialIssue>(ISSUES, body, idempotencyKey);
     },
     /** draft -> requested. */
     submit(id: UUID, expectedVersion: number): Promise<MaterialIssue> {
@@ -53,8 +62,8 @@ export function createMaterialIssuesApi(http: WarehouseHttp) {
       return action(id, "approve", expectedVersion);
     },
     /** Додани воқеӣ — ҳаракат месозад ва захираро кам мекунад. */
-    issue(id: UUID, expectedVersion: number): Promise<MaterialIssue> {
-      return action(id, "issue", expectedVersion);
+    issue(id: UUID, expectedVersion: number, idempotencyKey?: string): Promise<MaterialIssue> {
+      return action(id, "issue", expectedVersion, idempotencyKey);
     },
     close(id: UUID, expectedVersion: number): Promise<MaterialIssue> {
       return action(id, "close", expectedVersion);
@@ -72,8 +81,11 @@ export function createMaterialConsumptionsApi(http: WarehouseHttp) {
       return http.get<MaterialConsumption>(`${CONSUMPTIONS}${id}/`);
     },
     /** Истеъмол аз миқдори додашуда зиёд шуда наметавонад (422). */
-    create(body: MaterialConsumptionCreateBody): Promise<MaterialConsumption> {
-      return http.post<MaterialConsumption>(CONSUMPTIONS, body);
+    create(
+      body: MaterialConsumptionCreateBody,
+      idempotencyKey?: string
+    ): Promise<MaterialConsumption> {
+      return http.post<MaterialConsumption>(CONSUMPTIONS, body, idempotencyKey);
     },
     submit(id: UUID, expectedVersion: number): Promise<MaterialConsumption> {
       return action(id, "submit", expectedVersion);
@@ -93,15 +105,15 @@ export function createMaterialReturnsApi(http: WarehouseHttp) {
     get(id: UUID): Promise<MaterialReturn> {
       return http.get<MaterialReturn>(`${RETURNS}${id}/`);
     },
-    create(body: MaterialReturnCreateBody): Promise<MaterialReturn> {
-      return http.post<MaterialReturn>(RETURNS, body);
+    create(body: MaterialReturnCreateBody, idempotencyKey?: string): Promise<MaterialReturn> {
+      return http.post<MaterialReturn>(RETURNS, body, idempotencyKey);
     },
     approve(id: UUID, expectedVersion: number): Promise<MaterialReturn> {
       return action(id, "approve", expectedVersion);
     },
     /** Қабули баргардонӣ — мол ба анбор МЕДАРОЯД (`warehouse.receive`). */
-    receive(id: UUID, expectedVersion: number): Promise<MaterialReturn> {
-      return action(id, "receive", expectedVersion);
+    receive(id: UUID, expectedVersion: number, idempotencyKey?: string): Promise<MaterialReturn> {
+      return action(id, "receive", expectedVersion, idempotencyKey);
     },
   };
 }
@@ -116,14 +128,14 @@ export function createMaterialWastesApi(http: WarehouseHttp) {
       return http.get<MaterialWaste>(`${WASTES}${id}/`);
     },
     /** Партов — дараҷаи хатари ислоҳи захира (`warehouse.adjust`). */
-    create(body: MaterialWasteCreateBody): Promise<MaterialWaste> {
-      return http.post<MaterialWaste>(WASTES, body);
+    create(body: MaterialWasteCreateBody, idempotencyKey?: string): Promise<MaterialWaste> {
+      return http.post<MaterialWaste>(WASTES, body, idempotencyKey);
     },
     approve(id: UUID, expectedVersion: number): Promise<MaterialWaste> {
       return action(id, "approve", expectedVersion);
     },
-    post(id: UUID, expectedVersion: number): Promise<MaterialWaste> {
-      return action(id, "post", expectedVersion);
+    post(id: UUID, expectedVersion: number, idempotencyKey?: string): Promise<MaterialWaste> {
+      return action(id, "post", expectedVersion, idempotencyKey);
     },
   };
 }

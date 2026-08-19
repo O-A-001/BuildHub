@@ -10,6 +10,7 @@
 
 import { useCallback } from "react";
 import { useAuth } from "@buildhub/auth";
+import type { Supplier } from "@buildhub/types/src/procurement";
 import type {
   GoodsReceipt,
   Material,
@@ -91,6 +92,38 @@ export function useMaterial(id: string): WarehouseQueryState<Material> {
   });
 }
 
+
+// =============================================================================
+// Боркунии ПУРРАИ феҳрист (id→ном ва picker-ҳо)
+// =============================================================================
+//
+// *** ЧАРО ҲАЛҚА, НА ФАҚАТ `page_size`-и КАЛОН ***
+// `DefaultPageNumberPagination.max_page_size = 200` (backend,
+// `apps/common/pagination.py`) — ҳар қимати аз 200 калон ХОМӮШОНА то 200
+// бурида мешавад. Дар маълумоти воқеӣ 313 мавод, 305 анбор ва 327 воҳид ҳаст,
+// бинобар ин бо як дархост тақрибан сеяки феҳрист гум мешуд: picker вариантро
+// намедод ва ҷадвал ба ҷои ном порчаи hex нишон медод.
+//
+// `MAX_PAGES` муҳофизат аз ҳалқаи беохир аст: 10 × 200 = 2000 сабт. Агар
+// феҳрист аз ин калон шавад, ҳалли дуруст майдони номи serializer аст, на
+// боркунии тамоми ҷадвал ба браузер.
+const CATALOG_PAGE_SIZE = 200;
+const MAX_PAGES = 10;
+
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<Paginated<T>>
+): Promise<Paginated<T>> {
+  const first = await fetchPage(1);
+  const results = [...first.results];
+  let next = first.next;
+  for (let page = 2; next !== null && page <= MAX_PAGES; page += 1) {
+    const chunk = await fetchPage(page);
+    results.push(...chunk.results);
+    next = chunk.next;
+  }
+  return { count: first.count, next: null, previous: null, results };
+}
+
 /** Штрих-кодҳои як мавод — филтри воқеии `?material=` дар backend. */
 export function useMaterialBarcodes(
   materialId: string
@@ -102,11 +135,20 @@ export function useMaterialBarcodes(
   );
 }
 
-/** Рӯйхати мавод барои `<select>`-ҳои форма — як саҳифаи калон. */
+/**
+ * Рӯйхати мавод барои `<select>`-ҳо ва луғати id→ном.
+ *
+ * `page_size` аз 200 ба 500 бардошта шуд: дар маълумоти воқеӣ 313 мавод ҳаст
+ * ва бо ҳадди 200 як сеяки каталог ба picker намерасид (ва дар ҷадвал ба ҷои
+ * ном порчаи hex мемонд).
+ */
 export function useMaterialOptions(): WarehouseQueryState<Paginated<Material>> {
   const { client } = useAuth();
   return useWarehouseQuery<Paginated<Material>>(
-    () => client.warehouse.materials.list({ page_size: 200, ordering: "sku" }),
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.materials.list({ page, page_size: CATALOG_PAGE_SIZE, ordering: "sku" })
+      ),
     { deps: [] }
   );
 }
@@ -129,7 +171,10 @@ export function useMaterialCategories(): WarehouseQueryState<Paginated<MaterialC
 export function useUnits(): WarehouseQueryState<Paginated<UnitOfMeasure>> {
   const { client } = useAuth();
   return useWarehouseQuery<Paginated<UnitOfMeasure>>(
-    () => client.warehouse.units.list({ page_size: 500, ordering: "code" }),
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.units.list({ page, page_size: CATALOG_PAGE_SIZE, ordering: "code" })
+      ),
     { deps: [] }
   );
 }
@@ -159,11 +204,38 @@ export function useWarehousesList(): WarehouseListState<Warehouse, WarehouseFilt
   });
 }
 
-/** Ҳамаи анборҳо барои `<select>`-ҳои филтр — рӯйхати кӯтоҳ, як дархост. */
+/**
+ * Ҳамаи анборҳо барои `<select>`-ҳои филтр ва луғати id→ном.
+ * `page_size` = 500 бо ҳамон сабаби `useMaterialOptions` (305 анбор).
+ */
 export function useWarehouseOptions(): WarehouseQueryState<Paginated<Warehouse>> {
   const { client } = useAuth();
   return useWarehouseQuery<Paginated<Warehouse>>(
-    () => client.warehouse.warehouses.list({ page_size: 200, ordering: "code" }),
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.warehouses.list({ page, page_size: CATALOG_PAGE_SIZE, ordering: "code" })
+      ),
+    { deps: [] }
+  );
+}
+
+/**
+ * Таъминкунандагон барои ҳалли ном дар қабул/бозгашт.
+ *
+ * *** ЧАРО ИН ҶО ИҶОЗАТ АСТ ***
+ * Нақши `_WAREHOUSE_ROLE` дар `permissions/constants.py` `procurement.view`-ро
+ * дар бар мегирад, аз ин рӯ корбари анбор рӯйхати таъминкунандагонро мебинад
+ * ва дархост 403 намегирад. Филтри `status` ГУЗОШТА НАМЕШАВАД: ҳуҷҷати кӯҳна
+ * метавонад ба таъминкунандаи ҳоло боздошташуда ишора кунад ва номи он бояд
+ * ҳамон тавр хонда шавад.
+ */
+export function useSupplierNameOptions(): WarehouseQueryState<Paginated<Supplier>> {
+  const { client } = useAuth();
+  return useWarehouseQuery<Paginated<Supplier>>(
+    () =>
+      fetchAllPages((page) =>
+        client.procurement.suppliers.list({ page, page_size: CATALOG_PAGE_SIZE })
+      ),
     { deps: [] }
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 
 // RFQ-и нав: сатрҳо + даъвати таъминкунандагон (танҳо тасдиқшудаҳо).
+//
+// «Мавод» ва «Воҳид» picker-и каталоганд (пештар `<input>`-и UUID буданд —
+// форма бе дастрасӣ ба DB пур намешуд). Таъминкунанда аллакай picker дошт.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,10 +20,14 @@ import {
   ProcurementLoadingState,
   ProcurementPageHeader,
   controlStyle,
+  materialLabel,
   procurementColors,
   procurementRoutes,
+  unitLabel,
   useProcurementError,
+  useProcurementMaterialOptions,
   useProcurementMutation,
+  useProcurementUnitOptions,
   useSupplierOptions,
 } from "../../../../features/procurement";
 
@@ -43,6 +50,8 @@ function RfqNewContent() {
   const router = useRouter();
   const errors = useProcurementError();
   const supplierOptions = useSupplierOptions();
+  const materialOptions = useProcurementMaterialOptions();
+  const unitOptions = useProcurementUnitOptions();
 
   const [responseDeadline, setResponseDeadline] = useState("");
   const [currency, setCurrency] = useState("");
@@ -66,6 +75,9 @@ function RfqNewContent() {
       current.map((line) => (line.key === key ? { ...line, ...patch } : line))
     );
   };
+
+  const materials = materialOptions.data?.results ?? [];
+  const units = unitOptions.data?.results ?? [];
 
   const filledLines = lines.filter(
     (line) => line.material !== "" && line.quantity !== "" && line.unit !== ""
@@ -205,15 +217,26 @@ function RfqNewContent() {
                   htmlFor={`rfq-line-material-${line.key}`}
                   required
                 >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id={`rfq-line-material-${line.key}`}
-                      style={controlStyle(invalid)}
-                      aria-describedby={describedBy}
-                      value={line.material}
-                      onChange={(event) => patchLine(line.key, { material: event.target.value })}
-                    />
-                  )}
+                  {({ describedBy, invalid }) =>
+                    materialOptions.loading ? (
+                      <ProcurementLoadingState variant="inline" />
+                    ) : (
+                      <select
+                        id={`rfq-line-material-${line.key}`}
+                        style={controlStyle(invalid)}
+                        aria-describedby={describedBy}
+                        value={line.material}
+                        onChange={(event) => patchLine(line.key, { material: event.target.value })}
+                      >
+                        <option value="">{t("procurement.common.none")}</option>
+                        {materials.map((material) => (
+                          <option key={material.id} value={material.id}>
+                            {materialLabel(material)}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  }
                 </ProcurementField>
                 <ProcurementField
                   label={t("procurement.requests.line.quantity")}
@@ -236,15 +259,26 @@ function RfqNewContent() {
                   htmlFor={`rfq-line-unit-${line.key}`}
                   required
                 >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id={`rfq-line-unit-${line.key}`}
-                      style={controlStyle(invalid)}
-                      aria-describedby={describedBy}
-                      value={line.unit}
-                      onChange={(event) => patchLine(line.key, { unit: event.target.value })}
-                    />
-                  )}
+                  {({ describedBy, invalid }) =>
+                    unitOptions.loading ? (
+                      <ProcurementLoadingState variant="inline" />
+                    ) : (
+                      <select
+                        id={`rfq-line-unit-${line.key}`}
+                        style={controlStyle(invalid)}
+                        aria-describedby={describedBy}
+                        value={line.unit}
+                        onChange={(event) => patchLine(line.key, { unit: event.target.value })}
+                      >
+                        <option value="">{t("procurement.common.none")}</option>
+                        {units.map((unit) => (
+                          <option key={unit.id} value={unit.id}>
+                            {unitLabel(unit)}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  }
                 </ProcurementField>
               </div>
               {lines.length > 1 ? (

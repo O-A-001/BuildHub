@@ -58,6 +58,11 @@ const ENUM_GROUPS: Record<string, string[]> = {
     "insurance",
     "service_report",
   ],
+  // Ду enum-и `models_equipment.py`, ки то ин ҷо берун аз гейт монда буданд:
+  // `EquipmentDowntimeAttachment.Kind` (399) ва `EquipmentMeterReading.Source`
+  // (458).
+  downtimeAttachmentKind: ["breakdown", "repair"],
+  meterSource: ["manual", "usage_log"],
 };
 
 const NAMESPACE_PREFIXES: Record<string, string[]> = {

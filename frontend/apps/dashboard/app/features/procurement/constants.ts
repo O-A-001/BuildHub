@@ -45,6 +45,7 @@ export const procurementRoutes = {
   quotation: (id: string): string => `/procurement/quotations/${id}`,
   comparison: (rfqId: string): string => `/procurement/comparisons/${rfqId}`,
   orders: "/procurement/purchase-orders",
+  orderNew: "/procurement/purchase-orders/new",
   order: (id: string): string => `/procurement/purchase-orders/${id}`,
   deliveries: "/procurement/deliveries",
   analytics: "/procurement/analytics",
@@ -409,4 +410,63 @@ export function decimalText(value: string | null | undefined, fallback = "—"):
 /** ID-и кӯтоҳ барои сатрҳое, ки рақами хондашаванда надоранд. */
 export function shortId(id: string): string {
   return id.length > 8 ? id.slice(0, 8) : id;
+}
+
+// =============================================================================
+// 7. Ҳалли ном аз рӯи ID (ба ҷои порчаи hex)
+// =============================================================================
+//
+// *** ЧАРО ДАР КЛИЕНТ ***
+// Serializer-ҳои `StockItem`/`PurchaseOrder`/`RfqLine` ҳоло ТАНҲО UUID-и хом
+// медиҳанд — ҳеҷ майдони `material_name`/`warehouse_name`/`supplier_name`
+// нест (санҷида шуд, ниг. ҳисобот). То он даме ки backend номро надиҳад,
+// саҳифа рӯйхати каталогро, ки аллакай барои picker-ҳо бор мешавад, ҳамчун
+// луғати id→ном истифода мебарад.
+//
+// `shortId()` fallback МЕМОНАД: агар сабт дар саҳифаи каталог набошад
+// (ҳазфшуда ё берун аз ҳадди `page_size`), корбар ҳеҷ набошад ҳам ID-и кӯтоҳ
+// мебинад — на сатри холӣ.
+
+/** Ҳадди ақали объекте, ки ном дорад. */
+export interface NamedRow {
+  id: string;
+}
+
+/**
+ * Луғати id→матн месозад ва функсияи ҳалро бармегардонад.
+ *
+ * @param rows сатрҳои каталог (метавонад ҳанӯз холӣ бошад — вақти боркунӣ)
+ * @param label чӣ гуна сатр ба матн табдил меёбад
+ */
+export function nameResolver<T extends NamedRow>(
+  rows: readonly T[],
+  label: (row: T) => string
+): (id: string | null | undefined) => string {
+  const map = new Map<string, string>();
+  for (const row of rows) map.set(row.id, label(row));
+  return (id) => {
+    if (id === null || id === undefined || id === "") return "—";
+    const found = map.get(id);
+    return found === undefined || found === "" ? shortId(id) : found;
+  };
+}
+
+/** «SKU — Ном» барои мавод. */
+export function materialLabel(row: { sku: string; name: string }): string {
+  return row.sku === "" ? row.name : `${row.sku} — ${row.name}`;
+}
+
+/** «Код — Ном» барои анбор. */
+export function warehouseLabel(row: { code: string; name: string }): string {
+  return row.code === "" ? row.name : `${row.code} — ${row.name}`;
+}
+
+/** Коди воҳид (кӯтоҳ, дар ҷадвал ҷой намегирад). */
+export function unitLabel(row: { code: string; name: string }): string {
+  return row.code === "" ? row.name : row.code;
+}
+
+/** Номи намоишии таъминкунанда — `display_name` бартарӣ дорад. */
+export function supplierLabel(row: { display_name: string; legal_name: string }): string {
+  return row.display_name === "" ? row.legal_name : row.display_name;
 }

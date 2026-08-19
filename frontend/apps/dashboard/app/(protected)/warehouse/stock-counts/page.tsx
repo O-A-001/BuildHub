@@ -31,7 +31,9 @@ import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -41,6 +43,8 @@ function StockCountsContent() {
   const errors = useWarehouseError();
   const list = useStockCountList();
   const warehouses = useWarehouseOptions();
+
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
 
   const canAudit = hasPermission(WAREHOUSE_PERMISSIONS.audit);
 
@@ -72,7 +76,7 @@ function StockCountsContent() {
     {
       key: "warehouse",
       header: t("warehouse.stock.count.warehouse"),
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "status",

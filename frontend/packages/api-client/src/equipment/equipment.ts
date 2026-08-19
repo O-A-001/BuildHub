@@ -85,11 +85,13 @@ export function createEquipmentItemsApi(http: EquipmentHttp) {
     assign(
       id: UUID,
       body: EquipmentAssignBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<EquipmentAssignment> {
       return http.post<EquipmentAssignment>(
         `${EQUIPMENT}${id}/assign/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -97,11 +99,13 @@ export function createEquipmentItemsApi(http: EquipmentHttp) {
     returnEquipment(
       id: UUID,
       body: EquipmentReturnBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<EquipmentAssignment> {
       return http.post<EquipmentAssignment>(
         `${EQUIPMENT}${id}/return/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -140,8 +144,11 @@ export function createEquipmentUsageLogsApi(http: EquipmentHttp) {
       return http.get<EquipmentUsageLog>(`${USAGE_LOGS}${id}/`);
     },
     /** Изи append-only: сохтан ҳаст, таҳрир/ҳазф нест (қоидаи ledger). */
-    create(body: EquipmentUsageLogCreateBody): Promise<EquipmentUsageLog> {
-      return http.post<EquipmentUsageLog>(USAGE_LOGS, body);
+    create(
+      body: EquipmentUsageLogCreateBody,
+      idempotencyKey?: string
+    ): Promise<EquipmentUsageLog> {
+      return http.post<EquipmentUsageLog>(USAGE_LOGS, body, idempotencyKey);
     },
   };
 }

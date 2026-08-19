@@ -27,12 +27,17 @@ import {
   warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
-import { useMaterial, useMaterialBarcodes } from "../../../../features/warehouse/hooks";
+import {
+  useMaterial,
+  useMaterialBarcodes,
+  useUnits,
+} from "../../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   formatQuantity,
-  shortId,
+  nameResolver,
+  unitLabel,
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
@@ -52,6 +57,10 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
   const errors = useWarehouseError();
 
   const query = useMaterial(materialId);
+
+  // Воҳиди асосӣ бо КОД нишон дода мешавад, на бо порчаи UUID.
+  const units = useUnits();
+  const unitName = nameResolver(units.data?.results ?? [], unitLabel);
   const barcodes = useMaterialBarcodes(materialId);
 
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -178,7 +187,7 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
         />
         <Property
           label={t("warehouse.catalog.field.baseUnit")}
-          value={shortId(material.base_unit)}
+          value={unitName(material.base_unit)}
         />
         <Property
           label={t("warehouse.catalog.field.brand")}

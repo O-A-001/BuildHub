@@ -104,6 +104,24 @@ export const status: ProcurementNamespace = {
     "procurement.documentType.TRF": "Интиқоли захира",
     "procurement.documentType.ADJ": "Ислоҳи захира",
     "procurement.documentType.SUPPLIER": "Таъминкунанда",
+    // Навъҳои Phase 7 (молия) ва Phase 9 (портали муштарӣ). Моделҳояшон дар
+    // `apps/finance`/`apps/portal` мемонанд, вале реестри навъи ҳуҷҷат ЯГОНА
+    // аст — бинобар ин экрани сиёсати тасдиқи таъминот ҳамаи 22-ро дар як
+    // select нишон медиҳад ва ҳар яке бояд ярлык дошта бошад.
+    "procurement.documentType.BUD": "Буҷети лоиҳа",
+    "procurement.documentType.EST": "Смета (ҳисоби ҳаҷм)",
+    "procurement.documentType.CON": "Шартномаи лоиҳа",
+    "procurement.documentType.INV": "Ҳисобномаи таъминкунанда",
+    "procurement.documentType.PAY": "Пардохт",
+    "procurement.documentType.CO": "Фармоиши тағйирот",
+    "procurement.documentType.CUS": "Муштарӣ",
+    "procurement.documentType.CSC": "Шартномаи фурӯш",
+    "procurement.documentType.INS": "Ҷадвали қистҳо",
+    "procurement.documentType.CPAY": "Пардохти муштарӣ",
+    "procurement.documentType.RCP": "Расиди муштарӣ",
+    "procurement.documentType.REQ": "Дархости муштарӣ",
+    "procurement.documentType.HND": "Санади супоридани квартира",
+    "procurement.documentType.WRQ": "Дархости кафолат",
 
     // --- ApprovalDecision.Decision ---
     "procurement.decision.approved": "Тасдиқ",
@@ -208,6 +226,20 @@ export const status: ProcurementNamespace = {
     "procurement.documentType.TRF": "Перемещение запаса",
     "procurement.documentType.ADJ": "Корректировка запаса",
     "procurement.documentType.SUPPLIER": "Поставщик",
+    "procurement.documentType.BUD": "Бюджет проекта",
+    "procurement.documentType.EST": "Смета (ВОР)",
+    "procurement.documentType.CON": "Договор по проекту",
+    "procurement.documentType.INV": "Счёт поставщика",
+    "procurement.documentType.PAY": "Платёж",
+    "procurement.documentType.CO": "Заказ на изменение",
+    "procurement.documentType.CUS": "Клиент",
+    "procurement.documentType.CSC": "Договор продажи",
+    "procurement.documentType.INS": "График рассрочки",
+    "procurement.documentType.CPAY": "Платёж клиента",
+    "procurement.documentType.RCP": "Квитанция клиента",
+    "procurement.documentType.REQ": "Обращение клиента",
+    "procurement.documentType.HND": "Акт передачи квартиры",
+    "procurement.documentType.WRQ": "Гарантийная заявка",
 
     // --- ApprovalDecision.Decision ---
     "procurement.decision.approved": "Утверждено",
@@ -312,6 +344,20 @@ export const status: ProcurementNamespace = {
     "procurement.documentType.TRF": "Stock transfer",
     "procurement.documentType.ADJ": "Stock adjustment",
     "procurement.documentType.SUPPLIER": "Supplier",
+    "procurement.documentType.BUD": "Project budget",
+    "procurement.documentType.EST": "Estimate / BOQ",
+    "procurement.documentType.CON": "Project contract",
+    "procurement.documentType.INV": "Vendor invoice",
+    "procurement.documentType.PAY": "Payment",
+    "procurement.documentType.CO": "Change order",
+    "procurement.documentType.CUS": "Customer",
+    "procurement.documentType.CSC": "Sale contract",
+    "procurement.documentType.INS": "Installment plan",
+    "procurement.documentType.CPAY": "Customer payment",
+    "procurement.documentType.RCP": "Customer receipt",
+    "procurement.documentType.REQ": "Customer request",
+    "procurement.documentType.HND": "Handover act",
+    "procurement.documentType.WRQ": "Warranty request",
 
     // --- ApprovalDecision.Decision ---
     "procurement.decision.approved": "Approved",

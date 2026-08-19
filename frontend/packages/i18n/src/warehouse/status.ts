@@ -147,6 +147,23 @@ export const status: WarehouseNamespace = {
     "warehouse.wasteStatus.draft": "Лоиҳа",
     "warehouse.wasteStatus.approved": "Тасдиқшуда",
     "warehouse.wasteStatus.posted": "Постшуда",
+
+    // --- StockBatch.QualityStatus ---
+    // Се enum-и зер то ин ҷо ярлык надоштанд: сатри партия, слоти серия ва
+    // замимаи қабул кодҳои ХОМИ backend-ро мекашиданд.
+    "warehouse.batchQuality.ok": "Дуруст",
+    "warehouse.batchQuality.quarantine": "Карантин",
+    "warehouse.batchQuality.rejected": "Радшуда",
+
+    // --- StockSerial.Status ---
+    "warehouse.serialStatus.in_stock": "Дар анбор",
+    "warehouse.serialStatus.issued": "Дода шуда",
+    "warehouse.serialStatus.retired": "Аз ҳисоб бароварда",
+
+    // --- GoodsReceiptAttachment.Kind ---
+    "warehouse.receiptAttachmentKind.goods": "Акси мол",
+    "warehouse.receiptAttachmentKind.damage": "Акси осеб",
+    "warehouse.receiptAttachmentKind.document": "Ҳуҷҷат",
   },
 
   ru: {
@@ -290,6 +307,18 @@ export const status: WarehouseNamespace = {
     "warehouse.wasteStatus.draft": "Черновик",
     "warehouse.wasteStatus.approved": "Утверждён",
     "warehouse.wasteStatus.posted": "Проведён",
+
+    "warehouse.batchQuality.ok": "Годен",
+    "warehouse.batchQuality.quarantine": "Карантин",
+    "warehouse.batchQuality.rejected": "Забракован",
+
+    "warehouse.serialStatus.in_stock": "На складе",
+    "warehouse.serialStatus.issued": "Выдан",
+    "warehouse.serialStatus.retired": "Списан",
+
+    "warehouse.receiptAttachmentKind.goods": "Фото товара",
+    "warehouse.receiptAttachmentKind.damage": "Фото повреждения",
+    "warehouse.receiptAttachmentKind.document": "Документ",
   },
 
   en: {
@@ -433,5 +462,17 @@ export const status: WarehouseNamespace = {
     "warehouse.wasteStatus.draft": "Draft",
     "warehouse.wasteStatus.approved": "Approved",
     "warehouse.wasteStatus.posted": "Posted",
+
+    "warehouse.batchQuality.ok": "OK",
+    "warehouse.batchQuality.quarantine": "Quarantine",
+    "warehouse.batchQuality.rejected": "Rejected",
+
+    "warehouse.serialStatus.in_stock": "In stock",
+    "warehouse.serialStatus.issued": "Issued",
+    "warehouse.serialStatus.retired": "Retired",
+
+    "warehouse.receiptAttachmentKind.goods": "Goods photo",
+    "warehouse.receiptAttachmentKind.damage": "Damage photo",
+    "warehouse.receiptAttachmentKind.document": "Document",
   },
 };

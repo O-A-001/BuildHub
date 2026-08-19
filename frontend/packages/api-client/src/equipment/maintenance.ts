@@ -27,6 +27,67 @@ const RECORDS = `${EQUIPMENT_ROOT}maintenance-records/`;
 const DOWNTIMES = `${EQUIPMENT_ROOT}downtimes/`;
 const DOCUMENTS = `${EQUIPMENT_ROOT}documents/`;
 
+// =============================================================================
+// Аксҳои шикаст
+// =============================================================================
+//
+// *** ЧАРО ТИПҲО ИН ҶО ЭЪЛОН МЕШАВАНД ***
+// Ҳамон сабаби `warehouse/receiving.ts`: ҷои устувори онҳо
+// `packages/types/src/equipment` аст, вале он пакет ба ин мавҷ тааллуқ надорад.
+// Эълон айнан `EquipmentDowntimeAttachmentSerializer`-ро такрор мекунад.
+
+/** Навъи акс — ҳамон `EquipmentDowntimeAttachment.Kind`-и backend. */
+export type EquipmentDowntimeAttachmentKind =
+  | "breakdown"
+  | "repair"
+  | "part"
+  | "document"
+  | "other";
+
+/**
+ * Сатри акси шикаст.
+ *
+ * `downtime` дар backend бо `pk_field=UUIDField` сатр карда мешавад (вагарна
+ * ҷавоби кэшшудаи `@idempotent` дар `json.dumps` мешикаст), бинобар ин ин ҷо
+ * `UUID` аст, на объект.
+ */
+export interface EquipmentDowntimeAttachment {
+  id: UUID;
+  downtime: UUID;
+  photo_kind: string;
+  caption: string;
+  captured_at: string | null;
+  file_name: string;
+  /** `pending` = байтҳо ҳанӯз нарасидаанд; `ready` = қадами `complete` шуд. */
+  file_status: string;
+  content_type: string;
+  size: number;
+  created_at: string;
+  updated_at: string;
+  row_version: number;
+}
+
+/** Бадани қадами 1 — ҳамон майдонҳои `DowntimeAttachmentUploadSerializer`. */
+export interface EquipmentDowntimeAttachmentUploadBody {
+  filename: string;
+  content_type: string;
+  size: number;
+  photo_kind?: EquipmentDowntimeAttachmentKind;
+  caption?: string;
+}
+
+/** Ҷавоби қадами 1; `upload` дар backend `DictField`-и БЕ схема аст. */
+export interface EquipmentDowntimeAttachmentUploadResponse {
+  attachment: EquipmentDowntimeAttachment;
+  upload: unknown;
+}
+
+/** Ҷавоби `download-url` — URL-и имзошудаи КӮТОҲУМР. */
+export interface EquipmentDowntimeAttachmentDownloadUrl {
+  url: string;
+  expires_in: number;
+}
+
 export function createEquipmentMaintenancePlansApi(http: EquipmentHttp) {
   return {
     list(params?: EquipmentMaintenancePlanFilters): Promise<Paginated<EquipmentMaintenancePlan>> {
@@ -94,11 +155,13 @@ export function createEquipmentMaintenanceRecordsApi(http: EquipmentHttp) {
     complete(
       id: UUID,
       body: MaintenanceCompleteBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<EquipmentMaintenanceRecord> {
       return http.post<EquipmentMaintenanceRecord>(
         `${RECORDS}${id}/complete/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
     },
 
@@ -131,6 +194,54 @@ export function createEquipmentDowntimesApi(http: EquipmentHttp) {
       return http.post<EquipmentDowntime>(
         `${DOWNTIMES}${id}/resolve/`,
         http.withVersion(body, expectedVersion)
+      );
+    },
+
+    // --- аксҳои шикаст ------------------------------------------------------
+    // Ҳамон ҷараёни сеқадама, ки `warehouse.goodsReceipts` дорад: presign ->
+    // `PUT`-и мустақим ба анбор -> `complete`. Байт аз ин пакет НАМЕГУЗАРАД.
+
+    /** Қадами 1 — сатри акс месозад ва URL-и имзошударо медиҳад. */
+    requestAttachmentUpload(
+      id: UUID,
+      body: EquipmentDowntimeAttachmentUploadBody,
+      idempotencyKey?: string
+    ): Promise<EquipmentDowntimeAttachmentUploadResponse> {
+      return http.post<EquipmentDowntimeAttachmentUploadResponse>(
+        `${DOWNTIMES}${id}/attachments/`,
+        body,
+        idempotencyKey
+      );
+    },
+
+    /**
+     * Қадами 3 — тасдиқи анҷоми боркунӣ.
+     *
+     * `expectedVersion` версияи ХУДИ АКС аст (аз `attachment.row_version`-и
+     * қадами 1), на версияи шикаст — ду объект, ду ҳисобкунак.
+     */
+    completeAttachment(
+      id: UUID,
+      attachmentId: UUID,
+      expectedVersion: number,
+      checksum?: string,
+      idempotencyKey?: string
+    ): Promise<EquipmentDowntimeAttachment> {
+      return http.post<EquipmentDowntimeAttachment>(
+        `${DOWNTIMES}${id}/attachments/${attachmentId}/complete/`,
+        http.withVersion(checksum === undefined ? {} : { checksum }, expectedVersion),
+        idempotencyKey
+      );
+    },
+
+    /** URL-и кӯтоҳумри боркашӣ — `POST`, зеро ҳар боркашӣ audit мешавад. */
+    attachmentDownloadUrl(
+      id: UUID,
+      attachmentId: UUID
+    ): Promise<EquipmentDowntimeAttachmentDownloadUrl> {
+      return http.post<EquipmentDowntimeAttachmentDownloadUrl>(
+        `${DOWNTIMES}${id}/attachments/${attachmentId}/download-url/`,
+        {}
       );
     },
   };

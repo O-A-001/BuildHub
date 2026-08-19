@@ -38,7 +38,9 @@ import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   formatQuantity,
-  shortId,
+  materialLabel,
+  nameResolver,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -49,6 +51,9 @@ function WasteContent() {
   const list = useWasteList();
   const warehouses = useWarehouseOptions();
   const materials = useMaterialOptions();
+
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
 
   const canAdjust = hasPermission(WAREHOUSE_PERMISSIONS.adjust);
   const [conflict, setConflict] = useState<unknown>(null);
@@ -90,13 +95,13 @@ function WasteContent() {
     {
       key: "material",
       header: t("warehouse.wastes.field.material"),
-      render: (row) => <code>{shortId(row.material)}</code>,
+      render: (row) => materialName(row.material),
     },
     {
       key: "warehouse",
       header: t("warehouse.wastes.field.warehouse"),
       hideOnMobile: true,
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "quantity",

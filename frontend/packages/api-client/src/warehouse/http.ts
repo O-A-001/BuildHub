@@ -13,8 +13,22 @@ export interface WarehouseHttp {
   getList<T>(path: string, params?: QueryParams): Promise<Paginated<T>>;
   /** `GET`-и як объект ё ҷавоби ғайрисаҳифабандӣ. */
   get<T>(path: string, params?: QueryParams): Promise<T>;
-  /** `POST` — сохтан ё amali ҳуҷҷат (`/post/`, `/approve/` ва ғ.). */
-  post<T>(path: string, body?: unknown): Promise<T>;
+  /**
+   * `POST` — сохтан ё amali домен (`/post/`, `/approve/` ва ғ.).
+   *
+   * *** ЧАРО ПАРАМЕТРИ СЕЮМ ***
+   *
+   * Дар `apps/warehouse` ҳар навишти муҳим бо `@idempotent(..., required=False)`
+   * пӯшида шудааст — яъне сервер калидро аз рӯзи аввал қабул мекард. Вале то
+   * ин ҷо имзо танҳо `(path, body)` буд ва адаптери `ApiClient` онро ба
+   * `this.post` мебаст, ки сарлавҳаи иловагӣ намебарад: калид дар байни роҳ
+   * ГУМ мешуд ва тамоми ҳимоя хомӯшона беэътибор мемонд. Исботи зинда — ду
+   * POST-и айнан якхела ба `/purchase-requests/` ду ҳуҷҷати ҷудо доданд.
+   *
+   * Ихтиёрӣ аст — ҳамаи даъватҳои мавҷуд бе тағйир кор мекунанд. Ҳамон
+   * қарордоди `ConstructionHttp.post`.
+   */
+  post<T>(path: string, body?: unknown, idempotencyKey?: string): Promise<T>;
   /** `PATCH` — навсозии қисман (танҳо феҳрист ва анбор/ҷойгирҳо). */
   patch<T>(path: string, body: unknown): Promise<T>;
   /**
