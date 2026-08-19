@@ -51,7 +51,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
-from apps.common.utils.money import to_money
+from apps.common.utils.money import SUPPORTED_CURRENCIES, to_money
 from apps.common.versioning import lock_and_check
 from apps.construction.models import WorkBreakdownNode
 from apps.construction.models_task import ConstructionTask
@@ -60,7 +60,13 @@ from apps.properties.models import Building
 
 from . import services_commitment, services_periods
 from .models_contract import Commitment
-from .models_cost import LEDGER_STATUSES, CostAllocation, CostTransfer, ProjectCostTransaction
+from .models_cost import (
+    ALLOCATABLE_BASES,
+    LEDGER_STATUSES,
+    CostAllocation,
+    CostTransfer,
+    ProjectCostTransaction,
+)
 from .models_foundation import CostCategory, CostCode
 
 __all__ = [
@@ -75,9 +81,13 @@ __all__ = [
     "cash_from_payment",
     "create_transaction",
     "create_transfer",
+    "ensure_ledger_currency",
     "post_transaction",
     "project_cost_summary",
+    "project_currency",
     "release_accrual",
+    "release_actual_for_invoice",
+    "release_cash_for_payment",
     "reverse_transaction",
     "update_transaction",
 ]
@@ -199,6 +209,56 @@ def _ensure_targets_in_project(project, *, error, **targets) -> None:
             )
 
 
+def project_currency(project) -> str:
+    """Асъори ЛОИҲА — ягона асъори ledger-и он.
+
+    【ЧАРО ЛОИҲА, НА ҲУҶҶАТ】 ҳамаи ҷамъҳои ledger (``Sum("amount")`` дар
+    ``_basis_total``, дар ``services_analytics``, дар EAC/VAC) сутуни
+    ``currency``-ро ҲЕҶ ГОҲ намебинанд: онҳо танҳо рақамро ҷамъ мекунанд.
+    То даме ки дар як лоиҳа ду асъор бошад, ҳар яке аз он ҷамъҳо 1 USD-ро
+    ба 1 TJS баробар мешуморад ва ҳисобот хомӯшона дурӯғ мешавад. Ба ҷои он
+    ки 33 ҷои ``Sum()`` бо филтри асъор ислоҳ шавад (ва сипас ҳар ҷои НАВ
+    ҳамон хаторо такрор кунад), инварианти ЯГОНА дар ДАРВОЗАИ НАВИШТ гузошта
+    мешавад: сатри ledger танҳо бо асъори лоиҳа дохил мешавад. Он гоҳ ҳар
+    ``Sum()``-и ledger аз рӯи сохт ЯКАСЪОРА аст.
+    """
+    return (getattr(project, "currency", None) or "TJS").strip().upper()
+
+
+def ensure_ledger_currency(project, currency: str | None) -> str:
+    """Асъори сатрро месанҷад: дастгиришаванда ва бо асъори лоиҳа якхела.
+
+    Ду санҷиш ҷудоянд, зеро ду хатои ГУНОГУНАНД: «EUR-ро мо умуман надорем»
+    (``unsupported_currency``) ва «USD дастгирӣ мешавад, вале ин лоиҳа бо TJS
+    ҳисоб мекунад» (``currency_mismatch``). Як паёми умумӣ муҳосибро маҷбур
+    мекард тахмин занад, ки кадомаш.
+    """
+    value = (currency or "").strip().upper()
+    if value not in SUPPORTED_CURRENCIES:
+        raise err.ValidationError(
+            "Асъор дастгирӣ намешавад.",
+            details={
+                "field": "currency",
+                "reason": "unsupported_currency",
+                "currency": value,
+                "supported": list(SUPPORTED_CURRENCIES),
+            },
+        )
+    expected = project_currency(project)
+    if value != expected:
+        raise err.ValidationError(
+            "Асъори сабти хароҷот бо асъори лоиҳа мувофиқ нест.",
+            details={
+                "field": "currency",
+                "reason": "currency_mismatch",
+                "currency": value,
+                "project_currency": expected,
+                "project_id": str(getattr(project, "pk", project)),
+            },
+        )
+    return value
+
+
 def _resolve_category(company, category, cost_code: CostCode) -> CostCategory | None:
     """Категория аз параметр ё аз худи коди хароҷот мерос гирифта мешавад.
 
@@ -302,6 +362,11 @@ def create_transaction(
     wbs = _load(company, WorkBreakdownNode, wbs_node)
     bld = _load(company, Building, building)
     _ensure_targets_in_project(project, error=err.ValidationError, wbs_node=wbs, building=bld)
+
+    # ИНВАРИАНТИ АСЪОР — ниг. ``ensure_ledger_currency``. Ин ҷо, дар дарвозаи
+    # ЯГОНАИ навишти ledger, вагарна ҳар ҷамъи минбаъда USD-ро ба TJS ҷамъ
+    # мекунад.
+    currency = ensure_ledger_currency(project, currency)
 
     day = _as_date(transaction_date)
     # Давраи молиявӣ — дарвозаи ягонаи «ин сана ҳанӯз сабт қабул мекунад?».
@@ -1489,6 +1554,74 @@ def _release_invoice_accruals(invoice, *, actor=None, membership=None, request=N
         )
 
 
+def release_actual_for_invoice(
+    invoice,
+    *,
+    reason: str,
+    actor=None,
+    membership=None,
+    request=None,
+) -> ProjectCostTransaction | None:
+    """Хароҷоти ВОҚЕИИ ин ҳисобномаро сторно мекунад (бекоркунии ҳисобнома).
+
+    ҶУФТИ ҲАТМИИ ``actual_from_invoice``. Бе он бекоркунии ҳисобномаи
+    тасдиқшуда сатри ledger-ро ЗИНДА мемонд: ҳуҷҷат дигар вуҷуд надорад, вале
+    буҷети лоиҳа то абад хароҷоти онро мебинад ва ҳеҷ роҳи ҳисоботӣ барои
+    бартараф кардани он нест.
+
+    Идемпотентӣ: агар сатр набошад ё аллакай сторно шуда бошад — ``None``,
+    на хато (бекоркунии такрорӣ набояд 422 диҳад).
+    """
+    txn = for_source(
+        invoice.company,
+        source_type=_SOURCE.VENDOR_INVOICE,
+        source_id=invoice.pk,
+        basis=_BASIS.ACTUAL,
+    )
+    if txn is None or txn.status != _STATUS.POSTED:
+        return None
+    return reverse_transaction(
+        txn,
+        reason=reason,
+        actor=actor,
+        membership=membership,
+        request=request,
+    )
+
+
+def release_cash_for_payment(
+    payment,
+    *,
+    reason: str,
+    actor=None,
+    membership=None,
+    request=None,
+) -> ProjectCostTransaction | None:
+    """Ҳаракати ПУЛи ин пардохтро сторно мекунад (сторнои пардохт).
+
+    ҶУФТИ ҲАТМИИ ``cash_from_payment``. Пардохти сторношуда аз
+    ``paid_amount``-и ҳисобнома худ аз худ мебарояд (``recalc_paid_amount``
+    танҳо ``posted``-ро мешуморад), вале сатри ``cash``-и ledger чунин
+    худкорӣ надорад — онро бояд ошкоро баргардонд, вагарна ҷараёни нақдинаи
+    лоиҳа пули баргардонидашударо ҳамчун харҷшуда нишон медиҳад.
+    """
+    txn = for_source(
+        payment.company,
+        source_type=_SOURCE.PAYMENT,
+        source_id=payment.pk,
+        basis=_BASIS.CASH,
+    )
+    if txn is None or txn.status != _STATUS.POSTED:
+        return None
+    return reverse_transaction(
+        txn,
+        reason=reason,
+        actor=actor,
+        membership=membership,
+        request=request,
+    )
+
+
 def cash_from_payment(
     payment,
     *,
@@ -1574,7 +1707,15 @@ def _basis_total(company, project, basis: str) -> Decimal:
     """
     total = (
         ProjectCostTransaction.objects.for_company(company)
-        .filter(project=project, basis=basis, status__in=LEDGER_STATUSES)
+        .filter(
+            project=project,
+            basis=basis,
+            status__in=LEDGER_STATUSES,
+            # Ҳимояи ДУЮМ болои инварианти ``ensure_ledger_currency``: сатрҳои
+            # то ин ислоҳ навишташуда метавонанд асъори бегона дошта бошанд ва
+            # ҷамъи бефилтр онҳоро ҳамчун сомонӣ мешумурд.
+            currency=project_currency(project),
+        )
         .aggregate(total=Sum("amount"))["total"]
     )
     return to_money(total or _ZERO)
@@ -1594,6 +1735,8 @@ def project_cost_summary(project) -> dict[str, Any]:
     - ``actual`` — хароҷоти ВОҚЕӢ (ҳисобномаҳои тасдиқшуда + интиқолҳо).
     - ``cash`` — пули аз ҳисоб баромада.
     - ``unallocated`` — қисми хароҷоти ledger, ки ҳанӯз ба кодҳо тақсим нашуд.
+      ТАНҲО аз ченакҳои ХАРОҶОТ (``ALLOCATABLE_BASES``) ва ТАНҲО бо асъори
+      лоиҳа: ҷамъи ҳамаи ченакҳо ҳамон як хариди воқеиро се бор мешумурд.
     """
     company = project.company
     committed = (
@@ -1609,13 +1752,24 @@ def project_cost_summary(project) -> dict[str, Any]:
         committed["released"] or _ZERO
     )
 
+    currency = project_currency(project)
+    # ``basis__in=ALLOCATABLE_BASES`` — ниг. ``ALLOCATABLE_BASES``: ҷамъи ҳамаи
+    # ченакҳо «тақсимнашуда»-ро се баробар варам мекард.
     ledger = ProjectCostTransaction.objects.for_company(company).filter(
-        project=project, status__in=LEDGER_STATUSES
+        project=project,
+        status__in=LEDGER_STATUSES,
+        currency=currency,
+        basis__in=ALLOCATABLE_BASES,
     )
     ledger_total = to_money(ledger.aggregate(total=Sum("amount"))["total"] or _ZERO)
     allocated = to_money(
         CostAllocation.objects.for_company(company)
-        .filter(transaction__project=project, transaction__status__in=LEDGER_STATUSES)
+        .filter(
+            transaction__project=project,
+            transaction__status__in=LEDGER_STATUSES,
+            transaction__currency=currency,
+            transaction__basis__in=ALLOCATABLE_BASES,
+        )
         .aggregate(total=Sum("amount"))["total"]
         or _ZERO
     )

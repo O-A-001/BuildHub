@@ -49,7 +49,7 @@ from apps.warehouse.models_receiving import GoodsReceiptLine
 
 from . import events as finance_events
 from . import notifications as finance_notifications
-from . import services_periods
+from . import services_cost, services_periods
 from .models_contract import ProjectContract, ProjectContractLine
 from .models_foundation import CostCode, FinanceSettings
 from .models_invoice import (
@@ -64,6 +64,7 @@ __all__ = [
     "ENTITY_TYPE",
     "INVOICE_TRANSITIONS",
     "LINE_ENTITY",
+    "actual_cost_code",
     "add_attachment",
     "add_line",
     "approve_invoice",
@@ -717,6 +718,10 @@ def create_invoice(
     _duplicate_guard(
         company, supplier=supplier, counterparty_name=name, invoice_number=invoice_number
     )
+    # Асъор ҲАМИН ҶО баста мешавад, на ҳангоми тасдиқ: ҳисобномаи асъори бегона
+    # то тасдиқ таҳрир мешавад, вале пас аз он ledger онро қабул намекунад ва
+    # муҳосиб дар назди ҳуҷҷати ба ҳеҷ куҷо нарафта мемонад.
+    currency = services_cost.ensure_ledger_currency(project, fields.get("currency") or "TJS")
 
     number = services_sequences.allocate_number(company, DocumentType.VENDOR_INVOICE)
     try:
@@ -732,7 +737,7 @@ def create_invoice(
                 invoice_number=invoice_number,
                 invoice_date=invoice_date,
                 due_date=due_date,
-                currency=fields.get("currency") or "TJS",
+                currency=currency,
                 discount_amount=to_money(fields.get("discount_amount") or _ZERO),
                 status=_STATUS.DRAFT,
                 notes=fields.get("notes", ""),
@@ -1032,6 +1037,44 @@ def remove_attachment(
 # =============================================================================
 # Гузаришҳо
 # =============================================================================
+def actual_cost_code(invoice: VendorInvoice) -> CostCode | None:
+    """Коди хароҷоти САРЛАВҲА барои сатри ``actual``-и ledger.
+
+    ***ЧАРО ЯК КОД, НА ҲАР САТР***
+
+    ``ProjectCostTransaction`` барои ҳар манбаъ (``vendor_invoice``, ``pk``)
+    ТАНҲО ЯК сатр дорад — маҳдудияти ``uq_cost_txn_company_source_basis`` маҳз
+    ҳамин аст ва маҳз он ҳисоби дукаратаро мебандад. Тақсими нозук байни
+    кодҳо кори ``CostAllocation`` аст, на кори сатри ledger.
+
+    ***ЧАРО КОДИ БУЗУРГТАРИН САТР***
+
+    Ҳамчун коди сарлавҳа коде гирифта мешавад, ки ҶАМЪИ САТРҲОи он аз ҳама
+    зиёд аст — «ин хароҷот асосан чӣ буд». Ҳангоми баробарӣ коди аз рӯи
+    ``code``-и алифбоӣ хурдтар ғолиб мешавад: натиҷа бояд ДЕТЕРМИНИСТӢ бошад,
+    вагарна ду даъвати ҳамон ҳисобнома ду коди гуногун медод ва ҳисоботи
+    «хароҷот аз рӯи код» аз тартиби тасодуфии сатрҳо вобаста мешуд.
+    """
+    totals: dict[Any, Decimal] = {}
+    codes: dict[Any, CostCode] = {}
+    for line in (
+        VendorInvoiceLine.objects.for_company_id(invoice.company_id)
+        .filter(invoice=invoice)
+        .select_related("cost_code")
+    ):
+        totals[line.cost_code_id] = totals.get(line.cost_code_id, _ZERO) + to_money(line.amount)
+        codes[line.cost_code_id] = line.cost_code
+    if not totals:
+        return None
+    winner = max(totals.items(), key=lambda row: (row[1], _reverse_key(codes[row[0]].code)))
+    return codes[winner[0]]
+
+
+def _reverse_key(value: str) -> tuple[int, ...]:
+    """Калиди тартиби ТЕСКАРӢ барои ``max`` — то коди алифбоӣ хурдтар ғолиб шавад."""
+    return tuple(-ord(char) for char in value)
+
+
 def submit_invoice(
     invoice: VendorInvoice, *, membership, reason: str = "", request=None
 ) -> VendorInvoice:
@@ -1146,6 +1189,28 @@ def approve_invoice(
         reason=reason,
         request=request,
     )
+    # *** ВАСЛ БА ДАФТАРИ ХАРОҶОТ — ниг. ``services_cost.actual_from_invoice`` ***
+    #
+    # Маҳз ин ду сатр «хароҷоти воқеӣ»-и лоиҳаро вуҷуд медиҳанд. Бе онҳо
+    # ``actual``, EAC, VAC ва ҳамаи KPI-и роҳбарият дар ҳар tenant-и воқеӣ
+    # АБАДАН сифр мемонанд: ledger-и хароҷот ба ҳеҷ ҳодиса васл набуд ва танҳо
+    # аз seed ва тестҳо пур мешуд.
+    #
+    # Дар ҲАМОН транзаксия, на ``on_commit``: агар ҳисобнома тасдиқ шавад ва
+    # процесс пеш аз сохтани сатри ledger биафтад, ҳуҷҷат «тасдиқшуда» мемонад,
+    # вале буҷет пулро ҳеҷ гоҳ намебинад — ва ҳеҷ чиз ин ҳолатро ислоҳ
+    # намекунад. ``actual_from_invoice`` ҳамзамон accrual-и GRN-ҳои ҳамин
+    # ҳисобномаро сторно мекунад (ҳимоя аз ҳисоби дукарата).
+    #
+    # Идемпотентӣ дар ЛЕДЖЕР аст (``uq_cost_txn_company_source_basis`` +
+    # ``for_source``): тасдиқи такрорӣ сатри дуюм намесозад.
+    services_cost.actual_from_invoice(
+        saved,
+        cost_code=actual_cost_code(saved),
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
     # 7.9: маҳз ин ҷо, на дар шохаи «занҷир ҳанӯз тамом нашуд» — ҳуҷҷат он ҷо
     # ҳанӯз тасдиқ НАШУДААСТ.
     finance_notifications.emit_invoice(
@@ -1208,7 +1273,7 @@ def cancel_invoice(
             },
         )
     old_status = _transition(invoice, _STATUS.CANCELLED)
-    return _save_status(
+    saved = _save_status(
         invoice,
         old_status,
         _STATUS.CANCELLED,
@@ -1216,6 +1281,17 @@ def cancel_invoice(
         reason=value,
         request=request,
     )
+    # СТОРНОИ ҲАТМӢ: ҳисобномаи бекоршуда набояд дар буҷет хароҷот монад.
+    # Идемпотентӣ дар ``release_actual_for_invoice`` аст — ҳисобномаи
+    # тасдиқнашуда ҳеҷ сатри ledger надорад ва даъват no-op мешавад.
+    services_cost.release_actual_for_invoice(
+        saved,
+        reason=f"invoice_cancelled:{saved.number}:{value}"[:512],
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
+    return saved
 
 
 def reopen_invoice(

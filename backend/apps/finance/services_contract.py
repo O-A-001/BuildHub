@@ -772,6 +772,20 @@ def approve_contract(
         extra_fields=["current_value"],
     )
     recalc_retention(saved, actor=membership.user)
+    # *** ТАРТИБ МУҲИМ АСТ: АВВАЛ ОЗОДКУНӢ, БАЪД СОХТАН ***
+    #
+    # PO-ҳои ҳамин (лоиҳа + таъминкунанда), ки ПЕШ аз шартнома тасдиқ шудаанд,
+    # аллакай ӯҳдадории худро доранд. Агар мо танҳо ӯҳдадории шартномаро
+    # месохтем, ҳамон пул ДУ БОР захира мешуд (ниг.
+    # ``release_orders_covered_by_contract`` — дар маълумоти зинда 588 000 ->
+    # 705 600). Озодкунӣ ПЕШ меравад, то дар ҳеҷ лаҳза, ҳатто дар дохили
+    # транзаксия, ҳарду ӯҳдадорӣ ҳамзамон кушода набошанд.
+    services_commitment.release_orders_covered_by_contract(
+        saved,
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
     services_commitment.create_for_source(
         saved.company,
         project=saved.project,

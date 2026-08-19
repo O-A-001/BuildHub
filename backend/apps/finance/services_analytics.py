@@ -99,7 +99,12 @@ from apps.projects.models import Project
 from .models_budget import BudgetLine, ProjectBudget
 from .models_change_order import ChangeOrder
 from .models_contract import LIVE_CONTRACT_STATUSES, Commitment, ProjectContract
-from .models_cost import LEDGER_STATUSES, CostAllocation, ProjectCostTransaction
+from .models_cost import (
+    ALLOCATABLE_BASES,
+    LEDGER_STATUSES,
+    CostAllocation,
+    ProjectCostTransaction,
+)
 from .models_forecast import OPEN_COMMITMENT_STATUSES, ProjectForecast
 from .models_foundation import CostCode
 from .models_invoice import (
@@ -1408,12 +1413,23 @@ def unallocated_cost_alerts(query: AnalyticsQuery) -> list[dict[str, Any]]:
     Ҷамъ дар сатҳи лоиҳа аст, на ҳар транзаксия: рӯйхати ҳазор сатр ба
     dashboard намеравад, вале «дар ин лоиҳа X сомонӣ бе соҳиб мондааст»
     маҳз ҳамон чизест, ки муҳосиб бояд бубинад. БУҶЕТИ ПУРСИШ: 2.
+
+    ***ЧАРО ФИЛТРИ ``ALLOCATABLE_BASES``***
+
+    То ин ислоҳ ҷамъ ҲАМАИ ченакҳоро мегирифт ва як хариди воқеӣ се бор ба
+    он меафтод: як бор ҳамчун ``accrual`` (қабули мол), як бор ҳамчун
+    ``actual`` (ҳисобнома) ва як бор ҳамчун ``cash`` (пардохт). Корти огоҳӣ
+    се баробар варам мекард — дар маълумоти зинда 495 500 = 61 500 + 328 000
+    + 106 000. Тақсим танҳо ба ченакҳои ХАРОҶОТ маъно дорад.
     """
     company_id = query.company_id
     ledger = (
         ProjectCostTransaction.objects.for_company_id(company_id)
         .filter(
-            _project_q(query) & _window("transaction_date", query) & Q(status__in=LEDGER_STATUSES)
+            _project_q(query)
+            & _window("transaction_date", query)
+            & Q(status__in=LEDGER_STATUSES)
+            & Q(basis__in=ALLOCATABLE_BASES)
         )
         .values("project_id")
         .annotate(total=Sum("amount"))
@@ -1426,6 +1442,7 @@ def unallocated_cost_alerts(query: AnalyticsQuery) -> list[dict[str, Any]]:
             (Q(transaction__project_id=query.project_id) if query.project_id else Q())
             & _window("transaction__transaction_date", query)
             & Q(transaction__status__in=LEDGER_STATUSES)
+            & Q(transaction__basis__in=ALLOCATABLE_BASES)
         )
         .values("transaction__project_id")
         .annotate(total=Sum("amount"))

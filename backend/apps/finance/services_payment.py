@@ -48,7 +48,7 @@ from apps.projects.models import Project
 
 from . import events as finance_events
 from . import notifications as finance_notifications
-from . import services_periods
+from . import services_cost, services_invoice, services_periods
 from .models_invoice import (
     PAYABLE_INVOICE_STATUSES,
     PaymentAllocation,
@@ -61,6 +61,7 @@ __all__ = [
     "ENTITY_TYPE",
     "allocate",
     "cancel_payment",
+    "cash_cost_code",
     "create_payment",
     "load_payment",
     "locked_payment",
@@ -79,6 +80,12 @@ ALLOCATION_ENTITY = "finance_payment_allocation"
 _STATUS = PaymentRecord.Status
 _INVOICE_STATUS = VendorInvoice.Status
 _ZERO = Decimal("0.00")
+
+#: Ҳолатҳое, ки дар онҳо пардохт ДИГАР пул нест — на ҳамчун натиҷаи
+#: идемпотентӣ бармегардад, на ба ҷамъҳо дохил мешавад.
+_DEAD_PAYMENT_STATUSES: frozenset[str] = frozenset(
+    {PaymentRecord.Status.REVERSED, PaymentRecord.Status.CANCELLED}
+)
 
 #: Ҳолатҳои ҳисобнома, ки ``recalc_paid_amount`` иҷозат дорад онҳоро иваз
 #: кунад. ``disputed``/``cancelled`` даст нахӯрда мемонанд: ҳолати онҳо қарори
@@ -247,14 +254,22 @@ def _sync_invoices(company, invoice_ids, *, actor=None) -> list[VendorInvoice]:
 # Сохтан ва тақсим
 # =============================================================================
 def _normalise_allocations(
-    company, payment_amount: Decimal, rows: list[dict[str, Any]] | None
+    company, payment_amount: Decimal, rows: list[dict[str, Any]] | None, *, currency: str
 ) -> list[tuple[VendorInvoice, Decimal]]:
-    """Сатрҳои тақсимро валид мекунад: tenant, такрор, ҷамъ.
+    """Сатрҳои тақсимро валид мекунад: tenant, АСЪОР, такрор, ҷамъ.
 
     ҚОИДА: агар тақсим ҲАСТ, ҷамъи он МАҲЗ ба маблағи пардохт баробар аст.
     Тақсими холӣ иҷозат аст — ин пардохти АВАНСӢ мебошад (ниг. docstring-и
     ``PaymentRecord``). Тақсими НИМА (ҷамъ < маблағ) манъ аст: он маънои «як
     қисми пул ба ҷои номаълум рафт» медод.
+
+    ***ЧАРО АСЪОР ИН ҶО САНҶИДА МЕШАВАД***
+
+    То ин ислоҳ асъор ҲЕҶ ҶО санҷида намешуд ва пардохти 180 000 **USD**
+    ҳисобномаи 180 000 **TJS**-ро пурра мепӯшонид: ``paid_amount`` баробар
+    мешуд, ҳолат ба ``paid`` мегузашт ва қарзи воқеии таъминкунанда бе ҳеҷ
+    нишона нест мешуд. Муқоисаи маблағ БЕ асъор муқоисаи ду рақами бемаъност.
+    Табдили курс дар доираи ин ислоҳ НЕСТ — ҳамон асъор талаб карда мешавад.
     """
     if not rows:
         return []
@@ -272,6 +287,16 @@ def _normalise_allocations(
                 details={"invoice_id": key},
             )
         seen.add(key)
+        if invoice.currency != currency:
+            raise err.PaymentInvalid(
+                "Асъори пардохт бо асъори ҳисобнома мувофиқ нест.",
+                details={
+                    "reason": "currency_mismatch",
+                    "invoice_id": key,
+                    "payment_currency": currency,
+                    "invoice_currency": invoice.currency,
+                },
+            )
         amount = to_money(row["amount"])
         if amount <= _ZERO:
             raise err.PaymentInvalid(
@@ -339,6 +364,11 @@ def create_payment(
     # вагарна муҳосиб аввал хатои камаҳамияттарро мегирифт ва хатои воқеиро
     # танҳо дар кӯшиши дуюм медид.
     invoice = _load(company, VendorInvoice, fields.get("invoice"))
+    # Асъор пеш аз ҳама: ҳам дастгирӣ (``SUPPORTED_CURRENCIES``), ҳам мувофиқат
+    # бо асъори ЛОИҲА — ledger-и хароҷот ҳамон инвариантро талаб мекунад ва
+    # пардохте, ки то ``cash_from_payment`` мерасид ва он ҷо рад мешуд,
+    # ҳуҷҷати нимкораро мемонд.
+    currency = services_cost.ensure_ledger_currency(project, fields.get("currency") or "TJS")
     amount = to_money(fields["amount"])
     if amount <= _ZERO:
         raise err.PaymentInvalid(
@@ -356,7 +386,7 @@ def create_payment(
         # Пардохти як-ҳисобномавӣ: тақсимро сервер месозад, то ҳатто ин
         # ҳолати оддӣ ҳам аз ҳамон як роҳ (allocation) гузарад.
         rows = [{"invoice": invoice, "amount": amount}]
-    resolved = _normalise_allocations(company, amount, rows)
+    resolved = _normalise_allocations(company, amount, rows, currency=currency)
 
     supplier = _load(company, Supplier, fields.get("supplier"))
     counterparty_name = (fields.get("counterparty_name") or "").strip()
@@ -393,7 +423,7 @@ def create_payment(
                 number=number,
                 payment_reference=reference,
                 payment_date=payment_date,
-                currency=fields.get("currency") or "TJS",
+                currency=currency,
                 amount=amount,
                 method=fields.get("method") or PaymentRecord.Method.BANK_TRANSFER,
                 status=_STATUS.DRAFT,
@@ -444,7 +474,9 @@ def allocate(
             "Тақсим танҳо дар пардохти draft тағйир меёбад.",
             details={"payment_id": str(payment.pk), "status": payment.status},
         )
-    resolved = _normalise_allocations(payment.company, payment.amount, rows)
+    resolved = _normalise_allocations(
+        payment.company, payment.amount, rows, currency=payment.currency
+    )
     created = _write_allocations(payment, resolved, actor=actor)
     _audit(
         "allocated",
@@ -465,8 +497,8 @@ def allocate(
 # =============================================================================
 # Пост ва сторно
 # =============================================================================
-def _ensure_payable(invoice: VendorInvoice, amount: Decimal) -> None:
-    """Ҳисобнома пардохтшаванда аст ва маблағ аз қарзи боқимонда зиёд нест.
+def _ensure_payable(invoice: VendorInvoice, amount: Decimal, *, currency: str) -> None:
+    """Ҳисобнома пардохтшаванда аст, АСЪОР якхела ва маблағ аз қарз зиёд нест.
 
     「ЧАРО ``paid`` АВВАЛ САНҶИДА МЕШАВАД」 ҳисобномаи пурра пардохтшуда низ
     берун аз ``PAYABLE_INVOICE_STATUSES`` аст, вале барои корбар ин ду ҳолати
@@ -474,6 +506,20 @@ def _ensure_payable(invoice: VendorInvoice, amount: Decimal) -> None:
     пардохт шуд» — санҷиши пардохти пешина. Коди ягонаи ``payment_invalid``
     ҳардуро ба як паём меовард.
     """
+    # Асъор ПЕШ аз ҳама: муқоисаи ``amount > outstanding`` байни ду асъори
+    # гуногун натиҷаи бемаъно медиҳад ва маҳз ҳамин ҷо 180 000 USD ҳисобномаи
+    # 180 000 TJS-ро мепӯшонид. Ҳимояи дуюм болои ``_normalise_allocations``:
+    # тақсим дар ``draft`` навишта мешавад ва пост баъдтар меояд.
+    if invoice.currency != currency:
+        raise err.PaymentInvalid(
+            "Асъори пардохт бо асъори ҳисобнома мувофиқ нест.",
+            details={
+                "reason": "currency_mismatch",
+                "invoice_id": str(invoice.pk),
+                "payment_currency": currency,
+                "invoice_currency": invoice.currency,
+            },
+        )
     if invoice.status == _INVOICE_STATUS.PAID:
         raise err.InvoiceAlreadyPaid(
             details={"invoice_id": str(invoice.pk), "total_amount": str(invoice.total_amount)}
@@ -500,6 +546,43 @@ def _ensure_payable(invoice: VendorInvoice, amount: Decimal) -> None:
                 "outstanding_amount": str(outstanding),
             }
         )
+
+
+def cash_cost_code(payment: PaymentRecord):
+    """Коди хароҷот барои сатри ``cash``-и ledger — ё ``None``.
+
+    ***ЧАРО АЗ ҲИСОБНОМА, НА АЗ ХУДИ ПАРДОХТ***
+
+    ``PaymentRecord`` майдони ``cost_code`` НАДОРАД ва набояд дошта бошад:
+    пардохт намегӯяд «пул ба чӣ рафт», онро ҳисобнома мегӯяд. Бинобар ин код
+    аз ҳисобномае гирифта мешавад, ки ҲИССАИ КАЛОНТАРИНи ин пардохт ба он
+    рафтааст — ҳамон қоидаи ``services_invoice.actual_cost_code``, танҳо як
+    зина болотар.
+
+    ***ЧАРО ПАРДОХТИ АВАНСӢ ``None`` МЕДИҲАД***
+
+    Пешпардохти бе ҳисобнома ҳеҷ гуна мансубияти хароҷот НАДОРАД — ҳанӯз ҳеҷ
+    кас намедонад он ба кадом кор меравад. Сатри ``cash`` бо коди тахминӣ аз
+    набудани сатр бадтар аст: он ҳисоботи «пул аз рӯи кодҳо»-ро бо рақами
+    сохта пур мекунад. Вақте ҳисобнома омад ва пардохт ба он баста шуд,
+    ``actual`` мансубиятро мегирад.
+    """
+    rows = (
+        PaymentAllocation.objects.for_company_id(payment.company_id)
+        .filter(payment=payment)
+        .values_list("invoice_id", "amount")
+    )
+    best_id, best_amount = None, _ZERO
+    for invoice_id, amount in rows:
+        value = to_money(amount)
+        if value > best_amount:
+            best_id, best_amount = invoice_id, value
+    if best_id is None:
+        return None
+    invoice = VendorInvoice.objects.for_company_id(payment.company_id).filter(pk=best_id).first()
+    if invoice is None:  # pragma: no cover — FK-и PROTECT инро номумкин мекунад
+        return None
+    return services_invoice.actual_cost_code(invoice)
 
 
 def post_payment(
@@ -533,7 +616,7 @@ def post_payment(
     )
     locked = _lock_invoices(payment.company, [invoice_id for invoice_id, _ in rows])
     for invoice_id, amount in rows:
-        _ensure_payable(locked[str(invoice_id)], to_money(amount))
+        _ensure_payable(locked[str(invoice_id)], to_money(amount), currency=payment.currency)
 
     payment.status = _STATUS.POSTED
     payment.updated_by = membership.user
@@ -542,6 +625,26 @@ def post_payment(
 
     for invoice in locked.values():
         recalc_paid_amount(invoice, actor=membership.user)
+
+    # *** ВАСЛ БА ДАФТАРИ ХАРОҶОТ — ченаки ``cash`` ***
+    #
+    # Бе ин даъват ҷараёни НАҚДИНАи лоиҳа дар ҳар tenant-и воқеӣ абадан сифр
+    # мемонад: ``paid_amount``-и ҳисобнома нав мешуд, вале ledger «кай ва чӣ
+    # қадар пул аз ҳисоб баромад»-ро ҳеҷ гоҳ намедид.
+    #
+    # ``cash`` ба ``actual`` ҲЕҶ ГОҲ ҷамъ намешавад — ниг. ``models_cost``.
+    # Дар ҳамон транзаксия ва идемпотентӣ дар ledger
+    # (``uq_cost_txn_company_source_basis``): пости такрорӣ сатри дуюм
+    # намесозад.
+    code = cash_cost_code(payment)
+    if code is not None:
+        services_cost.cash_from_payment(
+            payment,
+            cost_code=code,
+            actor=membership.user,
+            membership=membership,
+            request=request,
+        )
 
     _audit(
         "posted",
@@ -584,6 +687,23 @@ def record_payment(
             PaymentRecord.objects.for_company(company).filter(payment_reference=reference).first()
         )
         if existing is not None:
+            # 【ЧАРО САТРИ СТОРНОШУДА БАРНАМЕГАРДАД】 идемпотентӣ маънои
+            # «ҳамон дархост -> ҳамон натиҷа» дорад, на «ҳар дархост -> 201».
+            # Пардохти ``reversed``/``cancelled`` пул НЕСТ: баргардонидани он
+            # бо коди 201 ба муҳосиб мегуфт «сабт шуд», дар ҳоле ки
+            # ``paid_amount``-и ҳисобнома чун пештар мемонд ва қарз пӯшида
+            # намешуд. Реквизити бонкӣ пас аз сторно дигар кор намекунад —
+            # супоришномаи НАВ рақами НАВ дорад.
+            if existing.status in _DEAD_PAYMENT_STATUSES:
+                raise err.Conflict(
+                    "Бо ин реквизит пардохти сторно/бекоршуда ҳаст — реквизити нав лозим.",
+                    details={
+                        "reason": "payment_reference_not_reusable",
+                        "payment_id": str(existing.pk),
+                        "status": existing.status,
+                        "payment_reference": mask_reference(reference),
+                    },
+                )
             return existing
 
     with transaction.atomic():
@@ -670,6 +790,17 @@ def reverse_payment(
             update_fields=["status", "reversed_by", "updated_by", "row_version", "updated_at"]
         )
         _sync_invoices(payment.company, invoice_ids, actor=membership.user)
+        # СТОРНОИ ҲАТМӢ: пардохти баргардонидашуда набояд дар ҷараёни нақдина
+        # монад. ``paid_amount`` худ аз худ рост мешавад (``recalc_paid_amount``
+        # танҳо ``posted``-ро мешуморад), вале сатри ``cash`` чунин худкорӣ
+        # надорад — онро бояд ошкоро баргардонд.
+        services_cost.release_cash_for_payment(
+            payment,
+            reason=f"payment_reversed:{payment.number}:{value}"[:512],
+            actor=membership.user,
+            membership=membership,
+            request=request,
+        )
 
     _audit(
         "reversed",
