@@ -66,8 +66,10 @@ export function createPlatformApi(http: PlatformHttp) {
     /**
      * `/platform/operations/…` — саломатии АМАЛИЁТӢ (17.6).
      *
-     * Дарвозаи `platform.operations_view` — ҳар СЕ нақш. Ин ягона гурӯҳест,
-     * ки оператори `support` низ ба он навишта метавонад (`resolve/`).
+     * ХОНИШ бо `platform.operations_view` — ҳар СЕ нақш. Ягона НАВИШТ
+     * (`resolve/`) бо `platform.operations_manage` муҳофизат мешавад ва
+     * танҳо `super_admin` ва `support` онро доранд: дидани мушкил ҳақи
+     * ҳама аст, эълони «ҳал шуд» не.
      */
     operations: createPlatformOperationsApi(http),
 

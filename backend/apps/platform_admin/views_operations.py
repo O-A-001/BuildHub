@@ -9,6 +9,13 @@
 дастгирӣ маҳз ҳамон касест, ки бояд бубинад webhook-и муштарӣ мурдааст —
 бастани он ба нақши billing ин корро ғайриимкон мекард.
 
+*** ХОНИШ ВА НАВИШТ ДУ КОДИ ҶУДО ДОРАНД ***
+
+Ҳамаи ХОНИШҳо бо ``operations_view`` кушодаанд (ҳар се нақш). Ягона
+НАВИШТи саҳифа — қайди «нокомии вазифа ҳал шуд» — ``operations_manage``
+талаб мекунад ва ба ``billing`` дода намешавад: он сатрро аз рӯйхати
+пешфарз мебарорад, яъне «дидан» ва «пинҳон кардан» як ваколат нестанд.
+
 *** ЧАРО ``health/`` ҶУДО АЗ ``/api/v1/health/ready/`` ***
 
 ``ready/`` probe-и Kubernetes аст: тез, оммавӣ ва танҳо вобастагиҳои ҲАТМӢ.
@@ -171,10 +178,19 @@ class PlatformTaskFailureResolveView(PlatformBaseView):
     Ин ягона амали НАВИШТи саҳифа аст, бинобар ин синфи дарвоза
     ``HasPlatformPermission`` (на ``ReadOnly``) ва ``throttle_scope``-и
     навишт мебошад.
+
+    *** ЧАРО ``operations_manage``, НА ``operations_view`` ***
+
+    То ин ҷо ҳамон коди ХОНИШ ин навиштанро низ мепӯшонид, яъне ҳар се нақши
+    платформа метавонистанд нокомии зиндаро «ҳалшуда» эълон кунанд. Пас аз он
+    сатр аз рӯйхати пешфарз мебарояд ва ``task_failures_open`` паст мешавад —
+    як click мушкили ҲАНӮЗ зиндаро аз чашми ҳамаи операторон пинҳон мекунад.
+    Хониш бо ``operations_view`` бетағйир мемонад: дидан ҳақи ҳама аст,
+    эълони «ҳал шуд» не.
     """
 
     permission_classes = [HasPlatformPermission]
-    required_platform_permission = PlatformPermission.OPERATIONS_VIEW
+    required_platform_permission = PlatformPermission.OPERATIONS_MANAGE
     throttle_scope = PlatformThrottleScope.WRITE
 
     @extend_schema(

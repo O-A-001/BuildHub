@@ -33,7 +33,7 @@ import { useLocale } from "../../locale";
 
 export default function SupportSessionsPage() {
   const { locale, t } = useLocale();
-  const { client } = usePlatformAuth();
+  const { client, me } = usePlatformAuth();
 
   const [rows, setRows] = useState<SupportSession[]>([]);
   const [liveOnly, setLiveOnly] = useState(false);
@@ -124,6 +124,20 @@ export default function SupportSessionsPage() {
     },
     [client, load, locale]
   );
+
+  /*
+    Кӣ тугмаи «бастан»-ро мебинад.
+
+    Сервер аз ин мавҷ ҷудо мекунад: сессияро СОҲИБИ он (`actor`) ё
+    `super_admin` мебандад. Танҳо `platform.impersonate` доштан кофӣ нест —
+    вагарна ҳар оператор метавонист кори ҳамкори худро дар мобайн бибуррад.
+    Ин ҷо ҳамон қоида ОЙИНА мешавад: дарвозаи ҳақиқӣ сервер аст ва рад кардани
+    ӯ ҳамоно ҳамчун паёми фаҳмо нишон дода мешавад.
+  */
+  const canEnd = (row: SupportSession): boolean => {
+    if (me === null) return false;
+    return row.actor_id === me.user.id || me.role === "super_admin";
+  };
 
   const stateLabel = (row: SupportSession): string => {
     if (row.is_live) return t("platform.support.state.live");
@@ -314,7 +328,8 @@ export default function SupportSessionsPage() {
                   <td>
                     <button
                       type="button"
-                      disabled={!row.is_live}
+                      disabled={!row.is_live || !canEnd(row)}
+                      title={canEnd(row) ? undefined : t("platform.support.action.endDenied")}
                       onClick={() => void endSession(row.id)}
                     >
                       {t("platform.support.action.end")}

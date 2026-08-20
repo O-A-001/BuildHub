@@ -131,6 +131,8 @@ export const operations: PlatformNamespace = {
     "platform.operations.tasks.filter.search": "Ҷустуҷӯ (номи вазифа ё истисно)",
     "platform.operations.tasks.filter.queue": "Навбат",
     "platform.operations.tasks.action.resolve": "Ҳал шуд",
+    "platform.operations.tasks.resolveDenied":
+      "Нақши шумо мушкилро МЕБИНАД, вале қайди «ҳал шуд» гузошта наметавонад.",
     "platform.operations.tasks.resolveNote": "Эзоҳ (ихтиёрӣ)",
     "platform.operations.tasks.resolveHint":
       "Сатр ҲАЗФ НАМЕШАВАД ва такрори НАВи ҳамон хато онро дубора мекушояд — ин хомӯшкунаки доимӣ нест.",
@@ -304,6 +306,8 @@ export const operations: PlatformNamespace = {
     "platform.operations.tasks.filter.search": "Поиск (имя задачи или исключение)",
     "platform.operations.tasks.filter.queue": "Очередь",
     "platform.operations.tasks.action.resolve": "Закрыть",
+    "platform.operations.tasks.resolveDenied":
+      "Ваша роль ВИДИТ проблему, но не может отметить её решённой.",
     "platform.operations.tasks.resolveNote": "Заметка (необязательно)",
     "platform.operations.tasks.resolveHint":
       "Строка НЕ удаляется, и НОВОЕ повторение той же ошибки откроет её снова — это не постоянный глушитель.",
@@ -471,6 +475,8 @@ export const operations: PlatformNamespace = {
     "platform.operations.tasks.filter.search": "Search (task name or exception)",
     "platform.operations.tasks.filter.queue": "Queue",
     "platform.operations.tasks.action.resolve": "Mark resolved",
+    "platform.operations.tasks.resolveDenied":
+      "Your role can SEE the problem but cannot mark it resolved.",
     "platform.operations.tasks.resolveNote": "Note (optional)",
     "platform.operations.tasks.resolveHint":
       "The row is NOT deleted, and a NEW occurrence of the same error reopens it — this is not a permanent mute.",

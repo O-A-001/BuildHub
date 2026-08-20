@@ -98,8 +98,16 @@ function contextText(context: Record<string, unknown>): string {
 
 export function OperationsView(): React.ReactElement {
   const { locale, t } = useLocale();
-  const { client } = usePlatformAuth();
+  const { client, hasPlatformPermission } = usePlatformAuth();
   const { params, setParam, reset } = useUrlFilters("/operations");
+
+  /*
+    Хониши саҳифа ба ҳар се нақш кушода аст, вале қайди «ҳал шуд» коди ҶУДО
+    (`platform.operations_manage`) талаб мекунад — `billing` онро надорад.
+    Дарвозаи ҲАҚИҚӢ сервер аст; ин ҷо танҳо тугмае пинҳон мешавад, ки ҳатман
+    403 медод.
+  */
+  const canManage = hasPlatformPermission("platform.operations_manage");
 
   const hours = windowOf(params);
 
@@ -869,19 +877,27 @@ export function OperationsView(): React.ReactElement {
                         Тугма барои сатри аллакай ҳалшуда низ дида мешавад:
                         `resolve_task_failure` ИДЕМПОТЕНТ аст ва сатри
                         ҳалшударо бетағйир бармегардонад — пинҳон кардани он
-                        матритсаи маҳаллии иҷозат месохт.
+                        матритсаи маҳаллии иҷозат месохт. Вале НАҚШИ бе
+                        `operations_manage` тугмаро умуман намебинад: он ҷо
+                        матритса на маҳаллӣ, балки ҳамон реестри сервер аст.
                       */}
-                      <button
-                        type="button"
-                        disabled={mutation.busy}
-                        onClick={() => {
-                          mutation.reset();
-                          setResolveNote("");
-                          setResolving(row);
-                        }}
-                      >
-                        {t("platform.operations.tasks.action.resolve")}
-                      </button>
+                      {canManage ? (
+                        <button
+                          type="button"
+                          disabled={mutation.busy}
+                          onClick={() => {
+                            mutation.reset();
+                            setResolveNote("");
+                            setResolving(row);
+                          }}
+                        >
+                          {t("platform.operations.tasks.action.resolve")}
+                        </button>
+                      ) : (
+                        <span className="muted">
+                          {t("platform.operations.tasks.resolveDenied")}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -16,6 +16,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { translate } from "@buildhub/i18n";
+import type { PlatformRole } from "@buildhub/types";
 import PlatformLayout from "../../(platform)/layout";
 import OperationsPage from "../../(platform)/operations/page";
 import { currentUrl, resetNavigation, setTestLocation } from "./_harness/nextNavigation";
@@ -34,9 +35,12 @@ import {
 
 const tg = (key: string): string => translate("tg", key);
 
-function mount(overrides: Record<string, unknown> = {}): InstalledFetch {
+function mount(
+  overrides: Record<string, unknown> = {},
+  role: PlatformRole = "super_admin"
+): InstalledFetch {
   const fetchState = installFetch({
-    ...platformSession({ dashboard: { status: 200, body: fakeDashboard() } }),
+    ...platformSession({ dashboard: { status: 200, body: fakeDashboard() }, role }),
     "/platform/operations/attention/": { status: 200, body: fakeAttentionFeed() },
     "/platform/operations/health/": { status: 200, body: fakeHealth() },
     "/platform/operations/webhook-deliveries/": page([fakeWebhookDeliveryRow()]),
@@ -205,5 +209,29 @@ describe("platform operations page", () => {
     await waitFor(() => {
       expect(fetchState.matching("/operations/health/").length).toBe(before + 1);
     });
+  });
+
+  // --- ҷудоии хониш ва навишт ------------------------------------------------
+  // Тугмаи «ҳал шуд» акнун коди ҶУДО (`platform.operations_manage`) талаб
+  // мекунад. Ду тести зерин ҳамон фарқро мехкӯб мекунанд: `billing` рӯйхатро
+  // МЕБИНАД, вале тугмаро НЕ.
+  it("hides the resolve button from a role without `operations_manage`", async () => {
+    mount({}, "billing");
+
+    // Рӯйхат бор шуд — яъне хониш кор мекунад.
+    expect(await screen.findByText("apps.subscriptions.tasks.expire_trials")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: tg("platform.operations.tasks.action.resolve") })
+    ).not.toBeInTheDocument();
+    // Сабаб ошкоро гуфта мешавад, на тугмаи хомӯши бе тавзеҳ.
+    expect(screen.getByText(tg("platform.operations.tasks.resolveDenied"))).toBeInTheDocument();
+  });
+
+  it("keeps the resolve button for a role that holds `operations_manage`", async () => {
+    mount({}, "support");
+
+    expect(
+      await screen.findByRole("button", { name: tg("platform.operations.tasks.action.resolve") })
+    ).toBeInTheDocument();
   });
 });

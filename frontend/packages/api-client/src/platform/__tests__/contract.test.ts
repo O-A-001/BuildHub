@@ -178,10 +178,11 @@ const EXCEPTION_CODES = exceptionCodeByClass(EXCEPTIONS, ERROR_CODE_MAP);
 const ROLES = ["super_admin", "support", "billing"];
 
 /**
- * Ёздаҳ код бо ҳамон тартиби `PLATFORM_PERMISSION_CODES`.
+ * Дувоздаҳ код бо ҳамон тартиби `PLATFORM_PERMISSION_CODES`.
  *
- * `platform.operations_view` дар Phase 17.6 ОХИРИН илова шуд — коди нав
- * ҳамеша ба охири кортеҷ меафтад, то тартиби мавҷуда сурат нагирад.
+ * `platform.operations_view` дар Phase 17.6 ва `platform.operations_manage`
+ * пас аз он ОХИРИН илова шуданд — коди нав ҳамеша ба охири кортеҷ меафтад,
+ * то тартиби мавҷуда сурат нагирад.
  */
 const PERMISSION_CODES = [
   "platform.access",
@@ -195,6 +196,7 @@ const PERMISSION_CODES = [
   "platform.audit_view",
   "platform.usage_view",
   "platform.operations_view",
+  "platform.operations_manage",
 ];
 
 /**
@@ -203,6 +205,9 @@ const PERMISSION_CODES = [
  * `operations_view` ба ҲАР СЕ нақш дода шуд ва ин қасдан: оператори
  * дастгирӣ маҳз ҳамон касест, ки бояд бубинад webhook-и муштарӣ мурдааст.
  * Бастани он ба `billing_manage` ин корро ғайриимкон мекард.
+ *
+ * `operations_manage` бошад ТАНҲО ба `super_admin` ва `support` меравад:
+ * дидани мушкил ҳақи ҳама аст, эълони «ҳал шуд» не.
  */
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   super_admin: PERMISSION_CODES,
@@ -213,6 +218,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     "platform.audit_view",
     "platform.usage_view",
     "platform.operations_view",
+    "platform.operations_manage",
   ],
   billing: [
     "platform.access",

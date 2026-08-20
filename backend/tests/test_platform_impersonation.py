@@ -399,3 +399,109 @@ def test_ordinary_user_select_company_is_untouched(make_user, make_company, auth
     token = AccessToken(response.json()["access"])
     assert str(token["company_id"]) == str(company.pk)
     assert CLAIM_IMPERSONATED not in token.payload
+
+
+# =============================================================================
+# 7. Ҷудоии сессияи impersonation аз сессияи АСЛИИ платформа
+# =============================================================================
+# Ду ваъдаи ҷудо, ки то ин мавҷ ҳеҷ тест онҳоро нигоҳ намедошт:
+#   * бастани сессияи дастгирӣ ТАНҲО токени ҳамон сессияро мекушад;
+#   * сессияи оператори дигарро танҳо соҳиб ё `super_admin` мебандад.
+@pytest.mark.security
+@pytest.mark.django_db
+def test_ending_a_session_never_touches_the_operator_platform_token(make_user, make_company):
+    """Оператор пас аз бастани сессия дар панели платформа МЕМОНАД.
+
+    `end_support_session` сатри `UserSession`-и токени impersonation-ро бекор
+    мекунад ва он ба корбари ҲАДАФ тааллуқ дорад — `issue_tokens` барои ҳар
+    даъват сатри НАВ месозад. Ин тест ҳамон ваъдаро мехкӯб мекунад: агар рӯзе
+    касе ба ҷои `session.user_session` ҳамаи сессияҳои `actor`-ро бекор кунад,
+    ҳамин ҷо сурх мешавад.
+    """
+    from apps.authentication.models import UserSession
+
+    admin, _m = fx.make_platform_user(make_user)
+    company, owner, _membership = make_company(name="Lambda2 LLC", slug="lambda2-llc")
+
+    # ЯК клиенти платформа барои тамоми тест — токени он набояд бимирад.
+    console = fx.platform_client(admin)
+    created = console.post(
+        SESSIONS_URL,
+        {
+            "company": str(company.pk),
+            "target_user": str(owner.pk),
+            "reason": "тикети #4242 — санҷиши ҷудоии сессия",
+        },
+        format="json",
+    ).json()
+    session_id = created["session"]["id"]
+
+    assert console.post(f"{SESSIONS_URL}{session_id}/end/", {}, format="json").status_code == 200
+
+    # 1. Токени КОНСОЛи оператор ҳамоно кор мекунад.
+    assert console.get(PLATFORM_DASHBOARD_URL).status_code == 200
+    # 2. Ҳеҷ сессияи худи оператор бекор нашуд.
+    assert not UserSession.objects.filter(user=admin, revoked_at__isnull=False).exists()
+    # 3. Вале маҳз сессияи impersonation бекор ШУД.
+    impersonation = SupportSession.objects.get(pk=session_id).user_session
+    assert impersonation is not None
+    assert impersonation.user_id == owner.pk
+    assert impersonation.revoked_at is not None
+
+
+@pytest.mark.security
+@pytest.mark.django_db
+def test_operator_cannot_end_another_operators_session(make_user, make_company):
+    """`platform.impersonate` ҳақи буридани сессияи ҳамкорро НАМЕДИҲАД."""
+    owner_operator, _m1 = fx.make_platform_user(make_user, role=PlatformRole.SUPPORT)
+    other_operator, _m2 = fx.make_platform_user(make_user, role=PlatformRole.SUPPORT)
+    company, target, _membership = make_company(name="Mu2 LLC", slug="mu2-llc")
+
+    created = open_session(owner_operator, company, target).json()
+    session_id = created["session"]["id"]
+
+    response = fx.platform_client(other_operator).post(
+        f"{SESSIONS_URL}{session_id}/end/", {}, format="json"
+    )
+
+    assert response.status_code == 403
+    assert fx.error_code(response) == "permission_denied"
+    assert response.json()["error"]["details"]["reason"] == "not_session_owner"
+    # Сессия ЗИНДА монд ва токени он кор мекунад.
+    assert SupportSession.objects.get(pk=session_id).revoked_at is None
+    assert bearer(created["access"]).get(TENANT_READ_URL).status_code == 200
+
+
+@pytest.mark.security
+@pytest.mark.django_db
+def test_owner_and_super_admin_can_end_the_session(make_user, make_company):
+    """Клапани бехатарӣ: соҳиб ХУДАШ, ва `super_admin` ҳар сессияро мебандад."""
+    operator, _m1 = fx.make_platform_user(make_user, role=PlatformRole.SUPPORT)
+    admin, _m2 = fx.make_platform_user(make_user, role=PlatformRole.SUPER_ADMIN)
+    company, target, _membership = make_company(name="Nu2 LLC", slug="nu2-llc")
+
+    # 1. Соҳиб сессияи ХУДРО мебандад.
+    own = open_session(operator, company, target).json()["session"]["id"]
+    assert (
+        fx.platform_client(operator)
+        .post(f"{SESSIONS_URL}{own}/end/", {}, format="json")
+        .status_code
+        == 200
+    )
+
+    # 2. `super_admin` сессияи оператори ДИГАРро мебурад.
+    foreign = open_session(operator, company, target).json()["session"]["id"]
+    response = fx.platform_client(admin).post(
+        f"{SESSIONS_URL}{foreign}/end/", {"reason": "саркаш"}, format="json"
+    )
+    assert response.status_code == 200
+    assert SupportSession.objects.get(pk=foreign).revoked_at is not None
+
+    # Аудит ҷавоби «кӣ буррид?»-ро нигоҳ медорад — `actor` ва `ended_by_id`.
+    event = AuditEvent.objects.filter(
+        action="platform.impersonation_ended", entity_id=foreign
+    ).get()
+    assert event.severity == AuditEvent.Severity.CRITICAL
+    assert event.actor_id == admin.pk
+    assert event.metadata["ended_by_id"] == str(admin.pk)
+    assert event.metadata["acting_user_id"] == str(operator.pk)

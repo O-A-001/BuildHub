@@ -207,7 +207,13 @@ def start_support_session(
 
 @transaction.atomic
 def end_support_session(session: SupportSession, *, actor, reason: str = "manual", request=None):
-    """Сессияро мебандад ва токени онро бекор мекунад. Идемпотент."""
+    """Сессияро мебандад ва ТАНҲО токени онро бекор мекунад. Идемпотент.
+
+    ``session.user_session`` маҳз ҳамон сатрест, ки ``issue_tokens`` барои
+    токени impersonation сохта буд — сессияи КОРБАРИ ҲАДАФ. Сессияи худи
+    оператор дар панели платформа объекти дигар аст ва ин ҷо ҳеҷ гоҳ ламс
+    намешавад.
+    """
     already_closed = session.revoked_at is not None
     session.end(reason)
 
@@ -231,6 +237,12 @@ def end_support_session(session: SupportSession, *, actor, reason: str = "manual
                 support_session_id=session.pk,
                 target_user_id=session.target_user_id,
                 ended_reason=reason,
+                # `acting_user_id` ҳамеша СОҲИБИ сессия аст (то филтри «ҳамаи
+                # амалҳои сессияи X» як хел монад). Вале бастанро метавонад
+                # `super_admin`-и дигар иҷро кунад — бе ин калид ҷавоби «кӣ
+                # буррид?» танҳо дар майдони `actor` мемонд ва дар metadata
+                # хилофи он менамуд.
+                ended_by_id=getattr(actor, "pk", None),
             ),
         )
     return session

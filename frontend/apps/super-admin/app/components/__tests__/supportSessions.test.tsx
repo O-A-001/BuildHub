@@ -5,6 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { translate } from "@buildhub/i18n";
+import type { PlatformRole } from "@buildhub/types";
 import PlatformLayout from "../../(platform)/layout";
 import SupportSessionsPage from "../../(platform)/support-sessions/page";
 import { resetNavigation } from "./_harness/nextNavigation";
@@ -25,9 +26,9 @@ import {
 
 const tg = (key: string): string => translate("tg", key);
 
-function mount(extra: FakeRoutes = {}): InstalledFetch {
+function mount(extra: FakeRoutes = {}, role: PlatformRole = "super_admin"): InstalledFetch {
   const fetchState = installFetch({
-    ...platformSession({ dashboard: { status: 200, body: fakeDashboard() } }),
+    ...platformSession({ dashboard: { status: 200, body: fakeDashboard() }, role }),
     "/platform/support-sessions/": page([fakeSupportSession()]),
     ...extra,
   });
@@ -149,5 +150,41 @@ describe("platform support sessions", () => {
     expect(
       screen.getByRole("button", { name: tg("platform.support.action.end") })
     ).toBeDisabled();
+  });
+
+  // --- моликияти сессия ------------------------------------------------------
+  // Сервер аз ин мавҷ сессияро танҳо ба СОҲИБ ё `super_admin` мебандад.
+  // Ду тести зерин ҳамон қоидаро дар UI мехкӯб мекунанд — оператор набояд
+  // тугмаеро занад, ки ҳатман 403 медиҳад.
+  it("disables «end session» for another operator's live session", async () => {
+    // `fakeSupportSession().actor_id` оператори БЕГОНА аст, ва `platform/me/`
+    // -и harness корбари `u-1`-ро бармегардонад.
+    mount({}, "support");
+    await screen.findByText("TICKET-4821");
+
+    const button = screen.getByRole("button", { name: tg("platform.support.action.end") });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", tg("platform.support.action.endDenied"));
+  });
+
+  it("keeps «end session» for the operator who opened it", async () => {
+    mount(
+      { "/platform/support-sessions/": page([fakeSupportSession({ actor_id: "u-1" })]) },
+      "support"
+    );
+    await screen.findByText("TICKET-4821");
+
+    expect(
+      screen.getByRole("button", { name: tg("platform.support.action.end") })
+    ).toBeEnabled();
+  });
+
+  it("keeps the super admin safety valve on a foreign session", async () => {
+    mount({}, "super_admin");
+    await screen.findByText("TICKET-4821");
+
+    expect(
+      screen.getByRole("button", { name: tg("platform.support.action.end") })
+    ).toBeEnabled();
   });
 });

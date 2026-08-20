@@ -54,6 +54,8 @@ export const support: PlatformNamespace = {
 
     "platform.support.filter.liveOnly": "Танҳо фаъол",
     "platform.support.action.end": "Бастани сессия",
+    "platform.support.action.endDenied":
+      "Сессияро танҳо операторе мебандад, ки онро кушод — ё super admin.",
     "platform.support.action.ending": "Баста истодааст…",
     "platform.support.endSuccess": "Сессия баста шуд.",
   },
@@ -100,6 +102,8 @@ export const support: PlatformNamespace = {
 
     "platform.support.filter.liveOnly": "Только активные",
     "platform.support.action.end": "Закрыть сессию",
+    "platform.support.action.endDenied":
+      "Сессию закрывает только открывший её оператор — или super admin.",
     "platform.support.action.ending": "Закрывается…",
     "platform.support.endSuccess": "Сессия закрыта.",
   },
@@ -146,6 +150,8 @@ export const support: PlatformNamespace = {
 
     "platform.support.filter.liveOnly": "Live only",
     "platform.support.action.end": "End session",
+    "platform.support.action.endDenied":
+      "Only the operator who opened the session can end it — or a super admin.",
     "platform.support.action.ending": "Ending…",
     "platform.support.endSuccess": "The session was ended.",
   },

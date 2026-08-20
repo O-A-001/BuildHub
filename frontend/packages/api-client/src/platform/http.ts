@@ -154,7 +154,9 @@ export const PLATFORM_INVOICES_ROOT = `${PLATFORM_ROOT}invoices/`;
 export const PLATFORM_PAYMENTS_ROOT = `${PLATFORM_ROOT}payments/`;
 
 /**
- * `/api/v1/platform/operations/…` — `platform.operations_view` (Phase 17.6).
+ * `/api/v1/platform/operations/…` — ХОНИШ бо `platform.operations_view`
+ * (Phase 17.6), вале `task-failures/{id}/resolve/` бо коди ҶУДОи
+ * `platform.operations_manage` (`billing` онро НАДОРАД).
  *
  * Реша, на роҳи пурра: панҷ зерроҳ дорад (`""`, `attention/`, `health/`,
  * `webhook-deliveries/`, `notification-deliveries/`, `task-failures/`) ва
