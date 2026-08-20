@@ -1008,18 +1008,24 @@ API зери `/api/v1/platform/`.
 
 ### Нақшҳо ва иҷозатҳо (`apps/platform_admin/constants.py`)
 
-11 иҷозат: `platform.access`, `company_view`, `company_manage`,
+12 иҷозат: `platform.access`, `company_view`, `company_manage`,
 `company_suspend`, `impersonate`, `impersonate_write`, `billing_manage`,
-`plan_manage`, `audit_view`, `usage_view`, `operations_view`.
+`plan_manage`, `audit_view`, `usage_view`, `operations_view`,
+`operations_manage`.
 
 | Нақш | Дорад | **НАДОРАД** |
 |---|---|---|
-| `super_admin` | ҳамаи 11 | — |
-| `support` | access, company_view, impersonate, audit_view, usage_view, operations_view | `company_suspend`, `impersonate_write`, billing, plan |
-| `billing` | access, company_view, billing_manage, plan_manage, usage_view, operations_view | **`impersonate`** |
+| `super_admin` | ҳамаи 12 | — |
+| `support` | access, company_view, impersonate, audit_view, usage_view, operations_view, operations_manage | `company_suspend`, `impersonate_write`, billing, plan |
+| `billing` | access, company_view, billing_manage, plan_manage, usage_view, operations_view | **`impersonate`**, **`operations_manage`** |
 
-Барои роҳҳои `operations/*` иҷозати лозим — **`platform.operations_view`**
-(ҳар се нақш онро доранд).
+Барои ХОНИШи роҳҳои `operations/*` иҷозати лозим —
+**`platform.operations_view`** (ҳар се нақш онро доранд). Ягона НАВИШТи он
+сарҳад — `POST …/operations/task-failures/{id}/resolve/` — иҷозати ҶУДОи
+**`platform.operations_manage`** талаб мекунад: қайди «ҳал шуд» сатрро аз
+рӯйхати пешфарз мебарорад ва рақами `task_failures_open`-ро паст мекунад,
+яъне як click метавонад мушкили ҲАНӮЗ зиндаро пинҳон кунад. `billing` онро
+надорад.
 
 ### Сессияи дастгирӣ (impersonation)
 
@@ -1031,6 +1037,18 @@ API зери `/api/v1/platform/`.
 cookie `bh_support_refresh` (роҳ `/api/v1/platform/`, `httponly`).
 
 **Анҷом:** `POST /api/v1/platform/support-sessions/<uuid>/end/` (idempotent).
+
+Ҳақи бастан: **СОҲИБИ сессия** (`session.actor`) ё **`super_admin`**. Танҳо
+`platform.impersonate` доштан кофӣ НЕСТ — вагарна ҳар оператор метавонист
+сессияи зиндаи ҳамкори худро дар мобайни кор бибуррад; ҳолати бегона →
+**403 `permission_denied`** бо `details.reason = "not_session_owner"`.
+Клапани бехатарӣ нигоҳ дошта шудааст: `super_admin` ҳар сессияи саркашро
+мебурад.
+
+Бастан **ТАНҲО** токени ҳамон сессияро мекушад: `session.user_session` сатри
+`UserSession`-и корбари ҲАДАФ аст, ки `issue_tokens` махсус барои токени
+impersonation сохта буд. Сессияи худи оператор дар `/platform/**` ва
+сессияҳои дигари корбари ҳадаф даст НАМЕХӮРАНД.
 
 **Мӯҳлат:** пешфарз **30 дақиқа**, ҳадди ниҳоӣ **60 дақиқа**. Қимати
 берун аз ҳад → **422**.

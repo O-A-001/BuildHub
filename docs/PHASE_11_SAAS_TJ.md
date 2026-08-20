@@ -60,7 +60,7 @@ services_billing: BINV-2026-000001 → payment → amount_paid = Σ(succeeded)
 | Имкониятҳо (features) | **14** | **14** — бетағйир |
 | Ҳудудҳо (limits) | **6** | **6** — бетағйир (`apps/subscriptions/limit_registry.py:62`) |
 | Иҷозатҳои tenant | **6** | **6** — бетағйир |
-| Иҷозатҳои платформа | **10** дар **3** нақш | **11** — `platform.operations_view`-и Phase 17 илова шуд (`apps/platform_admin/constants.py:67-79`) |
+| Иҷозатҳои платформа | **10** дар **3** нақш | **12** — `platform.operations_view`-и Phase 17 ва `platform.operations_manage` (ҷудоии хониш/навишт, `billing` онро надорад) илова шуданд (`apps/platform_admin/constants.py`) |
 | Задачаҳои Celery | **7** (ҳамаашон дар beat) | **8** (ҳамаашон дар beat, `apps/subscriptions/tasks_billing.py`) |
 | Кодҳои хато | **37** (25 SaaS + 12 платформа) | **41** дар блокҳои `# --- Phase 11* ---`-и `apps/common/api/errors.py`; бо иловаҳои баъдии ҳамон домен (Phase 17 provider, W2-C/W2-D) — **48** |
 | Саҳифаҳои UI | **14** (signup 1 · onboarding 1 · settings 4 · super-admin 8) | **23** (signup 1 · onboarding 1 · settings 4 · super-admin **17**) |
