@@ -257,6 +257,36 @@ def classify(exc: BaseException) -> str:
 # =============================================================================
 # Худи каналҳо
 # =============================================================================
+def _recipient_locale(notification: Any) -> str:
+    """Забони ГИРАНДАИ ин огоҳинома — ҳамон занҷири марказӣ.
+
+    *** ЧАРО ҲИСОБ МАҲЗ ИН ҶО РУХ МЕДИҲАД ***
+
+    Ин ягона нуқтаест, ки ҳам гирандаро мебинад, ҳам ширкатро, ва ҳам ПЕШ аз
+    сохтани матн иҷро мешавад. Ҳисоб дар вақти САБТИ огоҳинома (гузоштани
+    ``locale`` ба ``data``) имкон дошт, вале он забонро ЯХ мекард: паём
+    метавонад соатҳо дар навбат ё дар тирезаи хомӯшӣ истад, ва корбаре, ки дар
+    ҳамон фосила забони худро иваз кард, ҳамоно мактуби кӯҳнаро мегирифт.
+
+    ``notification.company`` зинаи дуюм аст ва ҲАМЕША ҳаст
+    (``TenantOwnedModel``). ``recipient`` низ ҳатмист, вале ``preferred_language``
+    -и он метавонад холӣ ё вайрон бошад — он гоҳ забони ширкат кор мекунад.
+
+    ``CustomerProfile``/``CRMContact`` ин ҷо ХОНДА НАМЕШАВАНД ва ин қасдан:
+    ``Notification.recipient`` ба ``accounts.User`` ишора мекунад ва ёфтани
+    карточкаи муштарӣ як ``SELECT``-и иловагӣ барои ҲАР мактуб мешуд. Худи
+    корбар аллакай ҷавоби аниқтар дорад — ниг. docstring-и
+    ``locale_for_recipient``. Занҷири пурра барои даъваткунандагоне мемонад, ки
+    ``User`` надоранд (даъвати муштарии портал пеш аз қабули даъватнома).
+    """
+    from apps.common.locale import locale_for_recipient
+
+    return locale_for_recipient(
+        user=getattr(notification, "recipient", None),
+        company=getattr(notification, "company", None),
+    )
+
+
 def _email_payload(notification: Any) -> tuple[str, str]:
     """``(subject, body)`` — аз реестри қолаб, агар паём онро эълон карда бошад.
 
@@ -265,6 +295,15 @@ def _email_payload(notification: Any) -> tuple[str, str]:
     ҳар яке аз даҳҳо навъи рӯйдод ҳеҷ фоида намедод. Паёми қолабӣ бошад
     ``data["template_code"]``-ро мебарад ва маҳз аз реестри ЯГОНА render
     мешавад — ду манбаи матн вуҷуд надорад.
+
+    *** ЧАРО ``title``/``body``-и тайёр ТАРҶУМА НАМЕШАВАД ***
+
+    Роҳи дуюм (``return notification.title, notification.body``) матни ХОМи
+    доменро бармегардонад: он дар вақти ``notify()`` бо забони он лаҳза сохта
+    шудааст ва ин ҷо ҳеҷ калиди тарҷума нест — танҳо ду сатри тайёр. Тарҷумаи
+    он кори ин мавҷ НЕСТ ва «тарҷумаи» сунъии сатри тайёр танҳо матни вайронро
+    медод. Роҳи ҳалли дурусти он ҷудост: ҳар домен бояд калиди рӯйдодро
+    фиристад, на матни тайёрро — ниг. ҳисоботи ин мавҷ.
     """
     data = notification.data if isinstance(notification.data, dict) else {}
     template_code = str(data.get("template_code") or "")
@@ -272,7 +311,11 @@ def _email_payload(notification: Any) -> tuple[str, str]:
         from .templates import render_email
 
         context = data.get("template_context")
-        return render_email(template_code, context if isinstance(context, dict) else {})
+        return render_email(
+            template_code,
+            context if isinstance(context, dict) else {},
+            locale=_recipient_locale(notification),
+        )
     return notification.title, notification.body
 
 

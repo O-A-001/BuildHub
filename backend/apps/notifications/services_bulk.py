@@ -78,6 +78,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.common import exceptions as err
+from apps.common.locale import locale_for_recipient
 from apps.common.utils import normalize_email, normalize_phone
 
 from . import services as notifications
@@ -1228,7 +1229,29 @@ def _create_rows(
     if not targets:
         return 0, 0
     size = max(1, _setting("BULK_BATCH_SIZE", DEFAULT_BATCH_SIZE))
-    subject, body = _render(template)
+    # 【ЧАРО МАТН АКНУН ЯК БОР БАРОИ ТАМОМИ ПАРТИЯ RENDER НАМЕШАВАД】
+    # Партия ба ҳазор гирандаи ЯК ширкат меравад, вале забони онҳо як нест:
+    # ``User.preferred_language`` интихоби ШАХСИИ ҳар кас аст. Як ``subject``
+    # барои тамоми партия маънои онро дошт, ки харидори русзабон сатри тоҷикӣ
+    # мегирад — ва маҳз ин сатр ба ``Notification.title``-и кабинети ӯ менишинад.
+    #
+    # Хароҷот СИФР аст: ``rendered`` матнро барои ҳар ЗАБОН як бор месозад,
+    # яъне ҳадди аксар се ``format_map`` барои тамоми партия, на ҳазор.
+    #
+    # 【ЧАРО ``CustomerProfile`` ХОНДА НАМЕШАВАД】``_Target`` танҳо ``user_id``
+    # ва ``email`` мебарад, ва ``User.preferred_language`` дар занҷир БОЛОТАР
+    # аст (ниг. ``locale_for_recipient``). Яъне карточкаи муштарӣ танҳо он гоҳ
+    # чизе медод, ки худи корбар хомӯш бошад — ва он ``NOT NULL`` бо пешфарзи
+    # ``tg`` аст. Як ``SELECT``-и иловагӣ барои ҳар порча ҳеҷ натиҷаи дигар
+    # намедод.
+    rendered: dict[str, tuple[str, str]] = {}
+
+    def _texts(user: Any) -> tuple[str, str]:
+        code = locale_for_recipient(user=user, company=company)
+        if code not in rendered:
+            rendered[code] = _render(template, code)
+        return rendered[code]
+
     channels = tuple(getattr(template, "channels", ()) or ())
     unsubscribe = _unsubscribe_urls(company=company, template=template, targets=targets)
     created = 0
@@ -1268,6 +1291,7 @@ def _create_rows(
             url = unsubscribe.get(target.email, "")
             if url:
                 payload["template_context"] = {templates.UNSUBSCRIBE_CONTEXT_KEY: url}
+            subject, body = _texts(user)
             rows.append(
                 Notification(
                     company=company,
@@ -1308,11 +1332,11 @@ def _unsubscribe_urls(*, company, template: Any, targets: list[_Target]) -> dict
     )
 
 
-def _render(template: Any) -> tuple[str, str]:
-    """Матни партия аз реестри ЯГОНАИ қолаб."""
+def _render(template: Any, locale: str) -> tuple[str, str]:
+    """Матни партия аз реестри ЯГОНАИ қолаб — бо забони ГИРАНДА."""
     from .templates import render_email
 
-    return render_email(template.code, {})
+    return render_email(template.code, {}, locale=locale)
 
 
 def _has_unsubscribe_link(row: Any) -> bool:
