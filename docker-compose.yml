@@ -144,9 +144,32 @@ services:
       redis: {condition: service_healthy}
       minio-init: {condition: service_completed_successfully}
     healthcheck:
+      # *** ЧАРО САРЛАВҲАИ `Host` ОШКОРО ГУЗОШТА МЕШАВАД ***
+      #
+      # Нусхаи пешин `urlopen('http://127.0.0.1:8000/…')` буд, яъне сарлавҳаи
+      # `Host: 127.0.0.1` мефиристод. Дар муҳити development ин кор мекард,
+      # зеро он ҷо `ALLOWED_HOSTS = ['*']`.
+      #
+      # 【ЧАРО ИН ДАР ИСТЕҲСОЛ СТЕКРО МЕКУШТ】`config/settings/production.py`
+      # маҳз `127.0.0.1` ва `localhost`-ро дар `ALLOWED_HOSTS` МАНЪ мекунад ва
+      # бархостанро мебандад — сабабаш он аст, ки nginx `default_server`-и
+      # ҳамагир аст ва `ALLOWED_HOSTS` ягона дарвозаи `Host` мебошад. Пас дар
+      # ҲАР насби ДУРУСТИ истеҳсол Django ба ин дархост `400 DisallowedHost`
+      # медод, healthcheck абадан меафтод, контейнер `unhealthy` мемонд, ва
+      # `depends_on: service_healthy` nginx ва celery-ро намегузошт. Оркестратор
+      # контейнерро дар ҳалқа аз нав оғоз мекард.
+      #
+      # Дар санҷиши зинда: ҳамон endpoint, се сарлавҳа —
+      #   Host: 127.0.0.1  → 400 · Host: localhost → 400 · Host: <домен> → 200
+      #
+      # Ҳал: сарлавҳа аз ХУДИ `DJANGO_ALLOWED_HOSTS` гирифта мешавад (аввалин
+      # қимат). Ин `ALLOWED_HOSTS`-ро суст НАМЕКУНАД — дархост ҳамоно аз ҳамон
+      # дарвоза мегузарад, танҳо акнун бо номе, ки насб худаш эълон кардааст.
+      # Агар калид холӣ бошад (development), `localhost` мемонад ва он ҷо
+      # `ALLOWED_HOSTS = ['*']` аст.
       test:
         - "CMD-SHELL"
-        - "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live/',timeout=3).status==200 else 1)\""
+        - "python -c \"import os,urllib.request,sys; h=(os.environ.get('DJANGO_ALLOWED_HOSTS','') or 'localhost').split(',')[0].strip() or 'localhost'; r=urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/api/v1/health/live/',headers={'Host':h}),timeout=3); sys.exit(0 if r.status==200 else 1)\""
       interval: 10s
       timeout: 5s
       retries: 12
