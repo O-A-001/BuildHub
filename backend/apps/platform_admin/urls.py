@@ -43,6 +43,7 @@ from .views_plans import (
     PlatformPlanReorderView,
 )
 from .views_platform import (
+    PlatformAuditActionListView,
     PlatformAuditView,
     PlatformCompanyDetailView,
     PlatformCompanyListView,
@@ -94,6 +95,11 @@ urlpatterns = [
         "members/<uuid:membership_id>/",
         PlatformMemberDetailView.as_view(),
         name="platform-member-detail",
+    ),
+    path(
+        "audit/actions/",
+        PlatformAuditActionListView.as_view(),
+        name="platform-audit-actions",
     ),
     path("audit/", PlatformAuditView.as_view(), name="platform-audit"),
     path(

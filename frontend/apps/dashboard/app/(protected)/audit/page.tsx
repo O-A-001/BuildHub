@@ -12,12 +12,34 @@
 // Backend панҷ филтр + диапазони сана (`AuditEventFilter`) ва майдони
 // `actor_name`-ро аллакай медиҳад; ин ҷо танҳо истеъмолкунандаи он сохта
 // мешавад.
+//
+// *** ЧАРО ФИЛТРИ «АМАЛ» ИНТИХОБКУНАНДА ШУД ***
+//
+// `?action=` мутобиқати ДАҚИҚ ва ҲАРФҲАССОС мекунад, вале ин ҷо майдони
+// матни ОЗОД буд. Ченкунӣ дар пойгоҳи зинда: `crm_contact.created` → 1 544
+// сатр; `crm_contact` (бе феъл) → 0; `CRM_CONTACT.CREATED` → 0. Ҳар се ҷавоб
+// «200 OK» буданд ва ҳеҷ паём набуд — оператор рӯйхати холиро ҳамчун «чунин
+// рӯйдод набуд» мехонд. Ҳоло рӯйхат аз `GET /audit-events/actions/` меояд,
+// пас ҳар қимат КАФОЛАТ дорад, ки натиҷа медиҳад.
+//
+// *** ҚИМАТ КОДИ КАНОНИКӢ МЕМОНАД ***
+// `<option value={code}>{label}</option>` — DB, API ва филтр бетағйиранд;
+// танҳо ТАМҒА тарҷума мешавад. Тамға аз `auditActionLabel` меояд, на аз
+// `translate()`: он барои калиди набуда ХУДИ КАЛИДРО бармегардонад ва коди
+// нав ба ҷои `zzz.exploded` матни бадтари `audit.action.zzz.exploded`
+// мегирифт.
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
-import type { AuditEvent, Paginated } from "@buildhub/types";
+import type { AuditActionOption, AuditEvent, Paginated } from "@buildhub/types";
 import { ApiClientError } from "@buildhub/api-client";
-import { enumLabel, errorMessage, formatDateTime } from "@buildhub/i18n";
+import {
+  auditActionLabel,
+  auditModuleName,
+  enumLabel,
+  errorMessage,
+  formatDateTime,
+} from "@buildhub/i18n";
 import { useLocale } from "../../locale";
 import { useQueryState } from "../../components/useQueryState";
 
@@ -53,6 +75,7 @@ function AuditView() {
   const [data, setData] = useState<Paginated<AuditEvent> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [actions, setActions] = useState<AuditActionOption[]>([]);
 
   const page = Math.max(1, Number.parseInt(values.page, 10) || 1);
   // Ҳолати «филтр ҳамаро бурид» аз «маълумот нест» бояд ФАРҚ кунад — вагарна
@@ -60,6 +83,28 @@ function AuditView() {
   const activeFilters = (Object.keys(DEFAULTS) as FilterKey[]).filter(
     (key) => key !== "page" && values[key] !== DEFAULTS[key]
   ).length;
+
+  // Каталог ЯК бор бор мешавад ва ба филтрҳо вобаста НЕСТ: он рӯйхати
+  // кодҳои ҳамин ширкат аст, на натиҷаи ҷустуҷӯ. Гузоштани он ба effect-и
+  // асосӣ ҳар ҳарфи филтр як дархости иловагӣ медод.
+  //
+  // Хатои бор шудан ХОМӮШ мемонад ва саҳифаро намекушад: журнал худаш кор
+  // мекунад ва интихобкунандаи холӣ аз саҳифаи вайрон беҳтар аст. Қимати
+  // ҷории филтр ҳамоно дар рӯйхат мемонад (ниг. `actionOptions`).
+  useEffect(() => {
+    let active = true;
+    client
+      .auditActions()
+      .then((rows) => {
+        if (active) setActions(rows);
+      })
+      .catch(() => {
+        if (active) setActions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [client]);
 
   useEffect(() => {
     let active = true;
@@ -102,6 +147,41 @@ function AuditView() {
     values.occurred_before,
   ]);
 
+  // Қимати ҶОРӢ ҳатман дар рӯйхат мемонад — ҳатто агар каталог онро надиҳад
+  // (истиноди мустақим, коди кӯҳна, ё каталог бор нашуд). Бе ин сатр `<select>`
+  // қимати ношиносро НАДИДА мегирифт ва браузер ба банди аввал мепарид: филтри
+  // корбар хомӯшона гум мешуд, дар ҳоле ки URL ҳанӯз онро дошт.
+  const actionOptions = useMemo(() => {
+    const known = actions.some((option) => option.code === values.action);
+    if (values.action === "" || known) return actions;
+    return [
+      ...actions,
+      {
+        code: values.action,
+        label_key: `audit.action.${values.action}`,
+        object_key: "",
+        verb_key: "",
+        module: "unknown",
+        module_label_key: "audit.module.unknown",
+        known: false,
+        count: 0,
+      } satisfies AuditActionOption,
+    ];
+  }, [actions, values.action]);
+
+  // Гурӯҳбандӣ бо тартиби ОМАДАНИ сарҳад: backend модулҳоро бо тартиби
+  // маънодор мефиристад (аз дастрасӣ ба доменҳои корӣ), на бо алифбо. Тартиби
+  // алифбоӣ ин ҷо ҳамон рӯйхати ҳамворро бармегардонд.
+  const actionGroups = useMemo(() => {
+    const groups: { module: string; options: AuditActionOption[] }[] = [];
+    for (const option of actionOptions) {
+      const last = groups[groups.length - 1];
+      if (last && last.module === option.module) last.options.push(option);
+      else groups.push({ module: option.module, options: [option] });
+    }
+    return groups;
+  }, [actionOptions]);
+
   const total = data?.count ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const rows = data?.results ?? [];
@@ -113,13 +193,26 @@ function AuditView() {
       <div className="row" data-testid="audit-filters">
         <label>
           {t("field.action")}
-          <input
-            type="text"
+          <select
+            data-testid="audit-action-filter"
             value={values.action}
             // Ҳар тағйири филтр саҳифаро ба 1 бармегардонад: филтри нав дар
             // саҳифаи 7 қариб ҳамеша холӣ мебарояд ва «чизе нест» менамояд.
             onChange={(e) => setValues({ action: e.target.value, page: "1" })}
-          />
+          >
+            <option value="">{t("common.all")}</option>
+            {actionGroups.map((group) => (
+              <optgroup key={group.module} label={auditModuleName(locale, group.module)}>
+                {group.options.map((option) => (
+                  // `value` — коди КАНОНИКӢ. Маҳз ҳамин сатр ба `?action=`
+                  // меравад; тарҷума танҳо дар матни намоиш аст.
+                  <option key={option.code} value={option.code}>
+                    {auditActionLabel(locale, option.code)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </label>
         <label>
           {t("field.entity")}
@@ -199,7 +292,10 @@ function AuditView() {
                     <td title={a.actor_role || undefined}>
                       {a.actor_name || t("source.system")}
                     </td>
-                    <td>{a.action}</td>
+                    {/* `title` рамзи КАНОНИКИРО нигоҳ медорад: тарҷума матни
+                        техникиро иваз мекунад, вале оператори тафтишот бояд
+                        ҳамоно тавонад коди дақиқро нусхабардорӣ кунад. */}
+                    <td title={a.action}>{auditActionLabel(locale, a.action)}</td>
                     <td title={a.entity_id || undefined}>
                       {a.entity_label || a.entity_type}
                     </td>

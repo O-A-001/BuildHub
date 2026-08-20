@@ -96,6 +96,18 @@ import { fieldMessages } from "./field";
 // (`registry_anonymize`). Нусхаи тарҷумашудаи он дар ин ҷо рӯзи тағйири
 // реестр ба ваъдаи дурӯғ табдил меёфт.
 import { complianceMessages } from "./compliance";
+// Луғати ЖУРНАЛИ АУДИТ — `audit.*`. Он реестри `apps/audit/actions.py`-ро
+// мебандад: 533 коди маълум, ки худи backend барояшон `label_key` эълон
+// мекунад ва ҳеҷ матн надорад (ҳамон қарордоди `event_catalog.py` ва
+// `documents/registry.py`).
+//
+// *** ЧАРО ИН ҶО `translate()` КИФОЯ НЕСТ ***
+// Рӯйхати кодҳо КУШОДА аст — 56 ҷои backend феълро дар вақти иҷро месозад.
+// `translate()` калиди набударо худаш бармегардонад, яъне коди нав ба ҷои
+// `zzz_widget.exploded` матни БАДТАРи `audit.action.zzz_widget.exploded`
+// мегирифт. Аз ин рӯ домен ёвари ХУДРО дорад (`auditActionLabel`) бо
+// fallback-и сеқабата.
+import { auditMessages } from "./audit";
 
 export type Locale = "tg" | "ru" | "en";
 export const LOCALES: Locale[] = ["tg", "ru", "en"];
@@ -156,6 +168,15 @@ export {
   deletionStatusLabel,
   exportStatusLabel,
 } from "./compliance";
+// Ёварони ЖУРНАЛИ АУДИТ — ҳамон сабаб: `apps/dashboard` ва `apps/super-admin`
+// наметавонанд `@buildhub/i18n/audit`-ро ворид кунанд (пакет `exports`-и
+// зерроҳ надорад).
+export {
+  auditActionLabel,
+  auditMessages,
+  auditModuleName,
+  splitAuditAction,
+} from "./audit";
 
 type Dict = Record<string, string>;
 
@@ -1784,6 +1805,13 @@ export const DOMAIN_DICTIONARIES: readonly (readonly [string, Record<Locale, Dic
   // `mergeDomains` луғати охиринро болои қаблӣ мегузорад ва домени нав ҳеҷ
   // гоҳ калиди домени кӯҳнаро напӯшонад.
   ["compliance", complianceMessages],
+  // Phase 19 — ОХИРИН: домени аудит префикси `audit.`-и худро дорад
+  // (`audit.action.`, `audit.object.`, `audit.verb.`, `audit.module.`) ва бо
+  // ҳеҷ домени боло бархӯрд намекунад. Он ба `DICTS` дохил мешавад, то
+  // `hasTranslation`/`localeKeys` ва тестҳои умумии parity онро БИБИНАНД —
+  // вале худи UI тамғаро аз `auditActionLabel` мегирад, на аз `translate()`:
+  // танҳо ёвар fallback дорад.
+  ["audit", auditMessages],
 ];
 
 const mergeDomains = (locale: Locale, base: Dict): Dict => {

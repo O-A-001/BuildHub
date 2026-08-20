@@ -2273,6 +2273,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/PublicSitemapResponse'
           description: ''
+  /api/v1/audit-events/actions/:
+    get:
+      operationId: audit_events_actions_list
+      description: |-
+        ``GET /api/v1/audit-events/actions/`` — каталоги филтри «Амал».
+
+        *** ЧАРО ИН САРҲАД ЛОЗИМ ШУД ***
+
+        ``AuditEventFilter.action`` мутобиқати ДАҚИҚ ва ҲАРФҲАССОС мекунад, вале
+        ҳарду UI майдони матни ОЗОД доштанд. Ченкунӣ дар пойгоҳи зинда:
+        ``?action=crm_contact.created`` → 1 544 сатр; ``?action=crm_contact`` → 0;
+        ``?action=CRM_CONTACT.CREATED`` → 0. Ҳар се ҷавоб «200 OK» буданд ва ҳеҷ
+        паём набуд, ки код нодуруст навишта шудааст — оператор рӯйхати холиро
+        ҳамчун «чунин рӯйдод набуд» мехонд. Интихобкунанда ин ҳолатро аз реша
+        мебарорад: қимат аз ҳамон пойгоҳ меояд, аз ин рӯ ҳамеша дуруст аст.
+
+        *** ЧАРО САҲИФАБАНДӢ НЕСТ ***
+
+        Ин каталог аст, на журнал: дар пойгоҳи зинда 442 коди ягона барои 48 334
+        сатр ҳаст ва ``<select>`` наметавонад «саҳифаи дуюм»-ро бор кунад.
+        Саҳифабандии он интихобкунандаи НОПУРРА месохт — маҳз ҳамон камбудие, ки
+        баста мешавад.
+
+        *** ЧАРО ҲАМОН ИҶОЗАТ ***
+
+        ``audit.view``: рӯйхати кодҳо аз худи сатрҳои ҳамон ширкат сохта мешавад,
+        пас ҳар кас, ки журналро дида метавонад, аллакай ҳамаи ин кодҳоро мебинад.
+        Иҷозати ҷудогона маънои сарҳади нави беасос мебуд.
+
+        *** ЧАРО ``audit.viewed`` САБТ НАМЕШАВАД ***
+
+        Ин сарҳад маълумоти рӯйдодро (кӣ, кай, чӣ) НАМЕДИҲАД — танҳо луғати
+        кодҳоро. Сабти он ҳар кушодани саҳифаро ду сатр мекард ва ҷадвали
+        ТАҒЙИРНОПАЗИРи аудитро бо садои холӣ пур мекард, дар ҳоле ки худи
+        ``GET /audit-events/`` аллакай сабт мешавад.
+      summary: Каталоги амалҳои журнали аудит (барои интихобкунандаи филтр)
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditAction'
+          description: ''
   /api/v1/audit-events/:
     get:
       operationId: audit_events_list
@@ -42193,6 +42243,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformAnalytics'
           description: ''
+  /api/v1/platform/audit/actions/:
+    get:
+      operationId: platform_audit_actions_list
+      description: |-
+        ``GET /api/v1/platform/audit/actions/`` — каталоги филтри «Амал».
+
+        *** ЧАРО ИН ҶО ТАКРОР МЕШАВАД, НА АЗ ``/audit-events/actions/`` ГИРИФТА ***
+
+        Он сарҳад дарвозаи tenant-ро талаб мекунад ва ТАНҲО рӯйдодҳои ЯК ширкатро
+        мебинад. Ин ҷо бошад сатрҳои ``company IS NULL`` ва сессияи дастгирӣ аз
+        ТАМОМИ ширкатҳо ҷамъ меоянд — ду маҷмӯи тамоман ҷудо. Оператори платформа
+        ҳеҷ ширкати ҷорӣ надорад ва аз он сарҳад 403 мегирифт.
+
+        *** ЧАРО САРЛАВҲАИ ФАЙЛ ЭЪЛОН МЕКАРД, КИ РАМЗ ХОМ МЕМОНАД ***
+
+        Қарори пешин («луғати амалҳо КУШОДА аст, луғати нопурра бадтар аз набудани
+        он») дуруст буд — то он даме, ки ёвари fallback пайдо шуд. Ҳоло ҳар код
+        матни хондашаванда мегирад (ибораи пурра → «объект + феъл» → шакли инсонии
+        худи код), пас ҳолати «як қисми сатрҳо тарҷума, қисми дигар не» вуҷуд
+        надорад. Эътирози дуюм — «матни тарҷумашуда бо қимати филтр рост намеояд»
+        — низ баста шуд: интихобкунанда ``value``-и КАНОНИКӢ мефиристад ва танҳо
+        матни намоишро тарҷума мекунад.
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditAction'
+          description: ''
   /api/v1/platform/audit/:
     get:
       operationId: platform_audit_list
@@ -69804,6 +69890,54 @@ components:
       - object_label
       - object_type
       - severity
+    AuditAction:
+      type: object
+      description: |-
+        Як банди интихобкунандаи филтр — ``GET /audit-events/actions/``.
+
+        *** ЧАРО ``code`` ВА ``label_key`` ҶУДОАНД ***
+
+        Филтри ``?action=`` мутобиқати ДАҚИҚ мекунад. Агар сарҳад матни тарҷумашуда
+        медод, UI маҷбур мешуд онро ба код баргардонад — ва ҳар нофаҳмии тарҷума ба
+        филтри «холӣ» меовард. Аз ин рӯ ``code`` қимати КАНОНИКӢ мемонад ва танҳо
+        ``label_key`` тарҷума мешавад (``<option value={code}>{label}</option>``).
+
+        *** ЧАРО ``count`` ҲАСТ ***
+
+        Рӯйхат то 442 сатр дорад. Бе шумора оператор намедонад, ки кадом амал дар
+        ин ширкат воқеан рух додааст ва кадом сатр ҳамеша холӣ мебарояд.
+
+        *** ЧАРО ``known`` ҲАСТ ***
+
+        Коди берун аз реестр ҲАМОНО бармегардад. Реестре, ки сатри ВОҚЕИИ пойгоҳро
+        аз интихобкунанда мепартояд, оператори тафтишотро ба хулосаи «чунин рӯйдод
+        набуд» мебарад — ҳамон камбудии саҳифаи 50-сатраи консоли платформа.
+      properties:
+        code:
+          type: string
+        label_key:
+          type: string
+        object_key:
+          type: string
+        verb_key:
+          type: string
+        module:
+          type: string
+        module_label_key:
+          type: string
+        known:
+          type: boolean
+        count:
+          type: integer
+      required:
+      - code
+      - count
+      - known
+      - label_key
+      - module
+      - module_label_key
+      - object_key
+      - verb_key
     AuditEvent:
       type: object
       description: |-

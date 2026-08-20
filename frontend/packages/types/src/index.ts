@@ -212,6 +212,31 @@ export interface AuditEvent {
   occurred_at: ISODateTime;
 }
 
+/**
+ * Як банди каталоги филтри «Амал» — `GET /audit-events/actions/`.
+ *
+ * *** ЧАРО МАТН ИН ҶО НЕСТ ***
+ * `label_key`/`object_key`/`verb_key` калидҳои ТАРҶУМАанд, ҳамон қарордоди
+ * `DocumentKind` ва `EventDefinition`: сарҳад ба забон вобаста нест. Матни
+ * ниҳоӣ аз `auditActionLabel` меояд, ки fallback-и сеқабата дорад.
+ *
+ * *** ЧАРО `code` ХОМ МЕМОНАД ***
+ * Маҳз ҳамин сатр ба `?action=` меравад. Филтр мутобиқати ДАҚИҚ мекунад, аз ин
+ * рӯ қимат ҳеҷ гоҳ тарҷума намешавад — танҳо матни намоиш.
+ */
+export interface AuditActionOption {
+  code: string;
+  label_key: string;
+  object_key: string;
+  /** Барои коди бе нуқта холӣ мемонад. */
+  verb_key: string;
+  module: string;
+  module_label_key: string;
+  /** `false` — код дар реестри backend нест, вале дар журнал ҲАСТ. */
+  known: boolean;
+  count: number;
+}
+
 export interface Paginated<T> {
   count: number;
   next: string | null;

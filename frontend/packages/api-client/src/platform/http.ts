@@ -121,6 +121,8 @@ export const PLATFORM_MEMBERS_ROOT = `${PLATFORM_ROOT}members/`;
 
 /** `GET /api/v1/platform/audit/` — `platform.audit_view`. */
 export const PLATFORM_AUDIT_ROOT = `${PLATFORM_ROOT}audit/`;
+/** `GET /api/v1/platform/audit/actions/` — ҳамон дарвозаи `platform.audit_view`. */
+export const PLATFORM_AUDIT_ACTIONS = `${PLATFORM_ROOT}audit/actions/`;
 
 /** `GET|POST /api/v1/platform/support-sessions/…` — `platform.impersonate`. */
 export const PLATFORM_SUPPORT_SESSIONS_ROOT = `${PLATFORM_ROOT}support-sessions/`;

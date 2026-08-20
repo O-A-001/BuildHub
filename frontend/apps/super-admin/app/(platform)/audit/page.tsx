@@ -16,22 +16,31 @@
 // намоиш нест — он ба хулосаи «чунин рӯйдод набуд» мебарад, дар ҳоле ки
 // рӯйдод буд ва танҳо аз тирезаи 50-сатра берун монд.
 //
-// *** ЧАРО СУТУНИ «АМАЛ» РАМЗИ ХОМ МЕМОНАД ***
-// Ин endpoint ҳамаи рӯйдодҳои `company IS NULL`-и ТАМОМИ доменҳоро мебарорад.
-// Ченкунӣ дар пойгоҳи зинда: дар паҳлӯи `platform.login` ҳамчунин
-// `purchase_order.created`, `construction_task.commented`, `supplier.created`,
-// `public_site.settings_updated` ва даҳҳои дигар меистанд — луғати амалҳо
-// КУШОДА аст ва ҳар домени нав онро дароз мекунад. Луғати НОПУРРА бадтар аз
-// набудани он мебуд: як қисми сатрҳо тарҷума мешуданд, қисми дигар не, ва
-// оператор роҳи фарқ кардани онҳоро надошт. Илова бар ин, майдони филтри
-// «Амал» мутобиқати ДАҚИҚ мекунад — матни тарҷумашуда бо қимате, ки ба филтр
-// даровардан лозим аст, рост намеомад.
+// *** ЧАРО СУТУНИ «АМАЛ» ДИГАР РАМЗИ ХОМ НЕСТ ***
+// Пештар ин ҷо навишта шуда буд, ки рамз хом мемонад. Ду сабаб оварда шуда
+// буд ва ҳарду он вақт ДУРУСТ буданд:
+//   1. луғати амалҳо КУШОДА аст (ин endpoint ҳамаи доменҳоро мебарорад) ва
+//      луғати НОПУРРА бадтар аз набудани он мебуд — як қисми сатрҳо тарҷума
+//      мешуданд, қисми дигар не;
+//   2. филтр мутобиқати ДАҚИҚ мекунад ва матни тарҷумашуда бо қимате, ки ба
+//      майдон даровардан лозим буд, рост намеомад.
+// Ҳарду сабаб ҳоло баста шудаанд. Якум — `auditActionLabel` fallback-и
+// сеқабата дорад (ибораи пурра → «объект + феъл» → шакли инсонии код), пас
+// ҳолати «як қисми сатрҳо бе тарҷума» вуҷуд НАДОРАД. Дуюм — майдони матн ба
+// интихобкунанда табдил ёфт ва `value` коди КАНОНИКӢ мемонад; корбар дигар
+// чизе намедарорад. Рамзи дақиқ дар `title`-и катак мемонад — оператори
+// тафтишот бояд онро нусхабардорӣ карда тавонад.
 //
 // ҲЕҶ export-и иловагӣ дар ин файл набошад (дарси Phase 8).
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { formatDateTime, platformStatusLabel } from "@buildhub/i18n";
-import type { PlatformAuditEvent } from "@buildhub/types";
+import {
+  auditActionLabel,
+  auditModuleName,
+  formatDateTime,
+  platformStatusLabel,
+} from "@buildhub/i18n";
+import type { AuditActionOption, PlatformAuditEvent } from "@buildhub/types";
 import { usePlatformAuth } from "../../auth";
 import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
@@ -57,6 +66,7 @@ function AuditTable(): React.ReactElement {
   const directory = useCompanyDirectory();
 
   const [rows, setRows] = useState<PlatformAuditEvent[]>([]);
+  const [actions, setActions] = useState<AuditActionOption[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -78,6 +88,26 @@ function AuditTable(): React.ReactElement {
     }),
     [action, company, page, severity]
   );
+
+  // Каталоги филтр ЯК бор бор мешавад ва ба филтрҳо вобаста НЕСТ.
+  //
+  // Хатои он саҳифаро НАМЕКУШАД: журнал худаш кор мекунад ва интихобкунандаи
+  // холӣ аз ҷадвали вайрон беҳтар аст. Қимати ҷории филтр ҳамоно дар рӯйхат
+  // мемонад (ниг. `actionOptions`), пас истиноди мустақим кор мекунад.
+  useEffect(() => {
+    let cancelled = false;
+    void client.platform.audit
+      .actions()
+      .then((data) => {
+        if (!cancelled) setActions(data);
+      })
+      .catch(() => {
+        if (!cancelled) setActions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,6 +133,39 @@ function AuditTable(): React.ReactElement {
       cancelled = true;
     };
   }, [client, filters, locale]);
+
+  // Қимати ҶОРӢ ҳатман дар рӯйхат мемонад — ҳатто агар каталог онро надиҳад
+  // (истиноди мустақим, коди кӯҳна, ё каталог бор нашуд). Бе ин сатр `<select>`
+  // қимати ношиносро НАДИДА мегирифт ва браузер ба банди аввал мепарид: филтри
+  // оператор хомӯшона гум мешуд, дар ҳоле ки URL ҳанӯз онро дошт.
+  const actionOptions = useMemo(() => {
+    if (action === "" || actions.some((option) => option.code === action)) return actions;
+    return [
+      ...actions,
+      {
+        code: action,
+        label_key: `audit.action.${action}`,
+        object_key: "",
+        verb_key: "",
+        module: "unknown",
+        module_label_key: "audit.module.unknown",
+        known: false,
+        count: 0,
+      } satisfies AuditActionOption,
+    ];
+  }, [actions, action]);
+
+  // Гурӯҳбандӣ бо тартиби ОМАДАНИ сарҳад: backend модулҳоро бо тартиби
+  // маънодор мефиристад (аз дастрасӣ ба доменҳои корӣ), на бо алифбо.
+  const actionGroups = useMemo(() => {
+    const groups: { module: string; options: AuditActionOption[] }[] = [];
+    for (const option of actionOptions) {
+      const last = groups[groups.length - 1];
+      if (last && last.module === option.module) last.options.push(option);
+      else groups.push({ module: option.module, options: [option] });
+    }
+    return groups;
+  }, [actionOptions]);
 
   /**
    * Номи ширкат ё нишонаи ҳақиқати ҷорӣ.
@@ -132,24 +195,34 @@ function AuditTable(): React.ReactElement {
         <div className="field">
           <label htmlFor="audit-action">{t("platform.audit.filter.action")}</label>
           {/*
-            Филтри матнӣ бо `defaultValue` + `onBlur`/Enter кор мекунад, на бо
-            `value`-и идорашаванда: ҳар ҳарфи навишташуда як дархости
-            `platform_read` мехӯрад ва рӯйхатро дар мобайни навиштан иваз
-            мекунад. Ҳамон қарори майдони ҷустуҷӯи саҳифаи «Ширкатҳо».
+            Интихобкунанда ба ҷои майдони матнӣ.
+
+            Майдони матнӣ ду мушкил дошт. Якум — `?action=` мутобиқати ДАҚИҚ ва
+            ҲАРФҲАССОС мекунад: `crm_contact` (бе феъл) ва `CRM_CONTACT.CREATED`
+            ҳарду `count=0` медоданд ва ҳеҷ паём набуд, яъне оператор рӯйхати
+            холиро ҳамчун «чунин рӯйдод набуд» мехонд. Дуюм — он `defaultValue`
+            + `onBlur` буд, зеро ҳар ҳарфи навишташуда як дархости
+            `platform_read` мехӯрд. Интихобкунанда ҳарду мушкилро якбора
+            мебандад: як рӯйдоди `change` ба як дархост, ва қимат ҳамеша дуруст.
+
+            `value` коди КАНОНИКӢ мемонад — танҳо матни намоиш тарҷума мешавад.
           */}
-          <input
+          <select
             id="audit-action"
-            type="text"
-            key={`action-${query}`}
-            defaultValue={action}
-            onBlur={(event) => setParam("action", event.target.value.trim())}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                setParam("action", event.currentTarget.value.trim());
-              }
-            }}
-          />
+            value={action}
+            onChange={(event) => setParam("action", event.target.value)}
+          >
+            <option value="">{t("platform.common.all")}</option>
+            {actionGroups.map((group) => (
+              <optgroup key={group.module} label={auditModuleName(locale, group.module)}>
+                {group.options.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {auditActionLabel(locale, option.code)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
 
         <div className="field">
@@ -249,7 +322,9 @@ function AuditTable(): React.ReactElement {
                   <td data-label={t("platform.audit.column.occurredAt")}>
                     {formatDateTime(locale, row.occurred_at)}
                   </td>
-                  <td data-label={t("platform.audit.column.action")}>{row.action}</td>
+                  <td data-label={t("platform.audit.column.action")} title={row.action}>
+                    {auditActionLabel(locale, row.action)}
+                  </td>
                   <td data-label={t("platform.audit.column.severity")}>
                     {platformStatusLabel(locale, "auditSeverity", row.severity)}
                   </td>

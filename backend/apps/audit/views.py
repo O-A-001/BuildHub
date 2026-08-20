@@ -4,13 +4,16 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters
 from rest_framework.generics import ListAPIView
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.audit import services as audit
 from apps.common.permissions_drf import HasPermission
 
 from .filters import AuditEventFilter
 from .models import AuditEvent
-from .serializers import AuditEventSerializer
+from .serializers import AuditActionSerializer, AuditEventSerializer
+from .services_actions import action_options
 
 #: Параметрҳое, ки дар сабти ``audit.viewed`` нигоҳ дошта мешаванд.
 #:
@@ -80,3 +83,50 @@ class AuditEventListView(ListAPIView):
             metadata={"filters": query} if query else None,
         )
         return super().get(request, *args, **kwargs)
+
+
+class AuditActionListView(APIView):
+    """``GET /api/v1/audit-events/actions/`` — каталоги филтри «Амал».
+
+    *** ЧАРО ИН САРҲАД ЛОЗИМ ШУД ***
+
+    ``AuditEventFilter.action`` мутобиқати ДАҚИҚ ва ҲАРФҲАССОС мекунад, вале
+    ҳарду UI майдони матни ОЗОД доштанд. Ченкунӣ дар пойгоҳи зинда:
+    ``?action=crm_contact.created`` → 1 544 сатр; ``?action=crm_contact`` → 0;
+    ``?action=CRM_CONTACT.CREATED`` → 0. Ҳар се ҷавоб «200 OK» буданд ва ҳеҷ
+    паём набуд, ки код нодуруст навишта шудааст — оператор рӯйхати холиро
+    ҳамчун «чунин рӯйдод набуд» мехонд. Интихобкунанда ин ҳолатро аз реша
+    мебарорад: қимат аз ҳамон пойгоҳ меояд, аз ин рӯ ҳамеша дуруст аст.
+
+    *** ЧАРО САҲИФАБАНДӢ НЕСТ ***
+
+    Ин каталог аст, на журнал: дар пойгоҳи зинда 442 коди ягона барои 48 334
+    сатр ҳаст ва ``<select>`` наметавонад «саҳифаи дуюм»-ро бор кунад.
+    Саҳифабандии он интихобкунандаи НОПУРРА месохт — маҳз ҳамон камбудие, ки
+    баста мешавад.
+
+    *** ЧАРО ҲАМОН ИҶОЗАТ ***
+
+    ``audit.view``: рӯйхати кодҳо аз худи сатрҳои ҳамон ширкат сохта мешавад,
+    пас ҳар кас, ки журналро дида метавонад, аллакай ҳамаи ин кодҳоро мебинад.
+    Иҷозати ҷудогона маънои сарҳади нави беасос мебуд.
+
+    *** ЧАРО ``audit.viewed`` САБТ НАМЕШАВАД ***
+
+    Ин сарҳад маълумоти рӯйдодро (кӣ, кай, чӣ) НАМЕДИҲАД — танҳо луғати
+    кодҳоро. Сабти он ҳар кушодани саҳифаро ду сатр мекард ва ҷадвали
+    ТАҒЙИРНОПАЗИРи аудитро бо садои холӣ пур мекард, дар ҳоле ки худи
+    ``GET /audit-events/`` аллакай сабт мешавад.
+    """
+
+    permission_classes = [HasPermission]
+    required_permission = "audit.view"
+
+    @extend_schema(
+        tags=["audit"],
+        summary="Каталоги амалҳои журнали аудит (барои интихобкунандаи филтр)",
+        responses={200: AuditActionSerializer(many=True)},
+    )
+    def get(self, request):
+        queryset = AuditEvent.objects.filter(company=request.company)
+        return Response(action_options(queryset))

@@ -15,6 +15,7 @@ import type {
   LoginResponse,
   MeResponse,
   Membership,
+  AuditActionOption,
   AuditEvent,
   Paginated,
   Project,
@@ -1138,6 +1139,17 @@ export class ApiClient {
   }
   auditEvents(params?: QueryParams): Promise<Paginated<AuditEvent>> {
     return this.getList<AuditEvent>("/audit-events/", params);
+  }
+  /**
+   * Каталоги филтри «Амал».
+   *
+   * ҶАВОБ САҲИФАБАНДӢ НАДОРАД ва `getList` истифода НАМЕШАВАД: сарҳад рӯйхати
+   * ҳамворро медиҳад. `<select>` «саҳифаи дуюм»-ро бор карда наметавонад, ва
+   * интихобкунандаи нопурра маҳз ҳамон камбудиеро бармегардонд, ки барои
+   * бартараф кардани он сохта шудааст.
+   */
+  auditActions(): Promise<AuditActionOption[]> {
+    return this.getOne<AuditActionOption[]>("/audit-events/actions/");
   }
 
   // --- projects -------------------------------------------------------------

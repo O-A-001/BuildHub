@@ -1,7 +1,12 @@
 // Рӯйдодҳои сатҳи ПЛАТФОРМА — `GET /api/v1/platform/audit/`.
 
-import type { Paginated, PlatformAuditEvent, PlatformAuditFilters } from "@buildhub/types";
-import { PLATFORM_AUDIT_ROOT, type PlatformHttp } from "./http";
+import type {
+  AuditActionOption,
+  Paginated,
+  PlatformAuditEvent,
+  PlatformAuditFilters,
+} from "@buildhub/types";
+import { PLATFORM_AUDIT_ACTIONS, PLATFORM_AUDIT_ROOT, type PlatformHttp } from "./http";
 
 export function createPlatformAuditApi(http: PlatformHttp) {
   return {
@@ -21,6 +26,18 @@ export function createPlatformAuditApi(http: PlatformHttp) {
         page: filters.page,
         page_size: filters.page_size,
       });
+    },
+
+    /**
+     * Каталоги филтри «Амал» барои сатҳи ПЛАТФОРМА.
+     *
+     * Он аз `client.auditActions()` ҶУДОСТ ва ин қасдан аст: сарҳади tenant
+     * танҳо рӯйдодҳои ЯК ширкатро мебинад, дар ҳоле ки консол сатрҳои
+     * `company IS NULL` ва сессияи дастгириро аз ТАМОМИ ширкатҳо ҷамъ мекунад.
+     * Оператори платформа ширкати ҷорӣ надорад ва аз он сарҳад 403 мегирифт.
+     */
+    actions(): Promise<AuditActionOption[]> {
+      return http.get<AuditActionOption[]>(PLATFORM_AUDIT_ACTIONS);
     },
   };
 }

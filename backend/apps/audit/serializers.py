@@ -51,3 +51,35 @@ class AuditEventSerializer(serializers.ModelSerializer):
             "occurred_at",
         ]
         read_only_fields = fields
+
+
+class AuditActionSerializer(serializers.Serializer):
+    """Як банди интихобкунандаи филтр — ``GET /audit-events/actions/``.
+
+    *** ЧАРО ``code`` ВА ``label_key`` ҶУДОАНД ***
+
+    Филтри ``?action=`` мутобиқати ДАҚИҚ мекунад. Агар сарҳад матни тарҷумашуда
+    медод, UI маҷбур мешуд онро ба код баргардонад — ва ҳар нофаҳмии тарҷума ба
+    филтри «холӣ» меовард. Аз ин рӯ ``code`` қимати КАНОНИКӢ мемонад ва танҳо
+    ``label_key`` тарҷума мешавад (``<option value={code}>{label}</option>``).
+
+    *** ЧАРО ``count`` ҲАСТ ***
+
+    Рӯйхат то 442 сатр дорад. Бе шумора оператор намедонад, ки кадом амал дар
+    ин ширкат воқеан рух додааст ва кадом сатр ҳамеша холӣ мебарояд.
+
+    *** ЧАРО ``known`` ҲАСТ ***
+
+    Коди берун аз реестр ҲАМОНО бармегардад. Реестре, ки сатри ВОҚЕИИ пойгоҳро
+    аз интихобкунанда мепартояд, оператори тафтишотро ба хулосаи «чунин рӯйдод
+    набуд» мебарад — ҳамон камбудии саҳифаи 50-сатраи консоли платформа.
+    """
+
+    code = serializers.CharField()
+    label_key = serializers.CharField()
+    object_key = serializers.CharField()
+    verb_key = serializers.CharField(allow_blank=True)
+    module = serializers.CharField()
+    module_label_key = serializers.CharField()
+    known = serializers.BooleanField()
+    count = serializers.IntegerField()
