@@ -53,6 +53,11 @@ class BranchViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = BranchSerializer
     queryset = Branch.objects.all()
     permission_classes = [HasPermission]
+    #: Бе ин `?status=` хомӯшона партофта мешуд: `DjangoFilterBackend`
+    #: параметри эълоннашударо сарфи назар мекунад, ва `?status=inactive`
+    #: ҲАМАИ филиалҳоро бармегардонд — рӯйхате, ки маънои муқобилро
+    #: мефаҳмонад. Ҳамон намуна дар `/memberships/` низ буд.
+    filterset_fields = ["status"]
     required_permissions = {
         "list": "branch.view",
         "retrieve": "branch.view",

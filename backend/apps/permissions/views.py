@@ -38,6 +38,11 @@ class RoleViewSet(
 ):
     serializer_class = RoleSerializer
     permission_classes = [HasPermission]
+    #: `Role` майдони `status` надорад — вале `is_active` ва `is_system` дорад,
+    #: ва бе эълон ҳарду хомӯшона партофта мешуданд. Феҳристи нақшҳо ҳам
+    #: нақши системавӣ ва ҳам нақши фармоишии ширкатро дар бар мегирад, пас
+    #: ҷудо кардани онҳо дархости табиист.
+    filterset_fields = ["is_active", "is_system"]
     required_permissions = {
         "list": "role.view",
         "retrieve": "role.view",

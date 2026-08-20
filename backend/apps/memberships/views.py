@@ -12,6 +12,7 @@ from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.mixins import TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.constants import OWNER_ROLE_CODE
 from apps.permissions.services import assign_role, authz
 
 from . import services
@@ -29,13 +30,43 @@ class MembershipViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet)
     serializer_class = MembershipSerializer
     queryset = Membership.objects.select_related("user", "branch").all()
     permission_classes = [HasPermission]
+    #: 【ЧАРО ФИЛТР ЛОЗИМ ШУД】Ин сарҳад ҳеҷ `filterset_fields` надошт, ва
+    #: `DjangoFilterBackend` параметри эълоннашударо ХОМӮШОНА мепартояд.
+    #: Дар системаи зинда ин чунин менамуд:
+    #:
+    #:     GET /memberships/                      → count=30
+    #:     GET /memberships/?status=suspended     → count=30   ❌
+    #:     GET /memberships/?status=__nodurust__  → count=30   ❌
+    #:
+    #: Яъне мудир «боздошташуда»-ро мепурсид ва ҲАМАИ 30 аъзоро мегирифт —
+    #: рӯйхате, ки маънои тамоман муқобилро мефаҳмонад. Сарҳадҳои ҳамсоя
+    #: (`construction/tasks/`, `finance/invoices/`, `audit-events/`) барои
+    #: қимати нодуруст 400 медиҳанд; танҳо ин ҷо хомӯшӣ буд.
+    #:
+    #: Ҷадвали аъзоён `status`-ро ҳамчун СУТУН нишон медиҳад, пас филтр кардан
+    #: аз рӯи он интизории табиист. `branch` низ ҳамон ҷост.
+    filterset_fields = ["status", "branch"]
     required_permissions = {
         "list": "membership.view",
         "retrieve": "membership.view",
         "suspend": "membership.suspend",
-        "activate": "membership.update",
+        # 【ЧАРО `activate` ҲАМОН иҷозати `suspend`-ро мехоҳад】
+        # Пештар ин ҷо `membership.update` (хатари `medium`) буд, дар ҳоле ки
+        # `suspend` ва `revoke` `high`-анд. Дар системаи зинда исбот шуд:
+        #
+        #     OWNER          POST /memberships/{id}/suspend/  → 200 suspended
+        #     BRANCH_MANAGER POST /memberships/{id}/activate/ → 200 active
+        #
+        # Яъне қарори бехатарии соҳибро нақши поёнтар бекор мекард — ва ҳамин
+        # ба `hr_manager` ва `project_manager` низ дастрас буд. Бекор кардани
+        # як амал бояд ҳамон салоҳиятеро талаб кунад, ки худи амал талаб мекард;
+        # вагарна дарвозаи `high` танҳо як монеаи тезгузар мешавад.
+        "activate": "membership.suspend",
         "revoke": "membership.revoke",
         "roles": "role.assign",
+        # Бардоштан ҳамон салоҳиятро мехоҳад, ки додан: касе, ки нақшро дода
+        # наметавонад, набояд онро аз каси дигар гирад.
+        "remove_roles": "role.assign",
     }
 
     @action(detail=True, methods=["post"])
@@ -93,6 +124,94 @@ class MembershipViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet)
             severity="warning",
             request=request,
         )
+        return Response(MembershipSerializer(membership).data)
+
+    @extend_schema(
+        tags=["memberships"],
+        request=AssignRolesSerializer,
+        responses=MembershipSerializer,
+        summary="Нақшҳоро аз узвият мебардорад",
+    )
+    @action(detail=True, methods=["post"], url_path="roles/remove")
+    def remove_roles(self, request, pk=None):
+        """*** ЧАРО ИН САРҲАД ЛОЗИМ ШУД ***
+
+        Нақшро танҳо ИЛОВА кардан мумкин буд. ``DELETE``/``PATCH`` дар
+        ``/memberships/{id}/roles/`` ва дар худи узвият ``405`` медоданд, ва
+        ``accept_invitation`` ҳамеша ``employee``-и заминавиро медиҳад. Дар
+        натиҷа нақши хато таъиншуда ҳеҷ гоҳ ислоҳ намешуд: ягона роҳ бекор
+        кардани ТАМОМИ узвият ва аз нав даъват кардани одам буд.
+
+        Дар системаи зинда ин чунин чен шуд: пудратчии беруна (``contractor``,
+        10 иҷозат) воқеан 21 иҷозат дошт — ``employee`` ∪ ``contractor`` — ва
+        тамоми феҳристи амлок, ҳуҷҷат ва медиаи объектҳоро мехонд, бе ҳеҷ роҳи
+        паст кардани ҳуқуқ.
+
+        Се муҳофиз:
+
+        1. ҳамон ``can_assign_role``, ки додан талаб мекунад — вагарна нақши
+           поёнтар нақши болотарро аз каси дигар мебардошт;
+        2. ``protect_last_owner`` — бардоштани ``owner`` аз охирин соҳиб
+           ширкатро абадан мебаст;
+        3. узвият бе ҳеҷ нақш намемонад — барои «парк кардани» одам
+           ``suspend`` ҳаст, ва он ҳолати ошкоро ва баргарданда аст.
+        """
+        from apps.permissions.models import MembershipRole, Role
+
+        membership = self.get_object()
+        data = AssignRolesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+
+        current = set(
+            MembershipRole.objects.filter(membership=membership).values_list(
+                "role__code", flat=True
+            )
+        )
+        removed: list[str] = []
+        refused: list[str] = []
+        for code in data.validated_data["roles"]:
+            role = (
+                Role.objects.filter(company=request.company, code=code).first()
+                or Role.objects.filter(company__isnull=True, code=code).first()
+            )
+            if (
+                role is None
+                or code not in current
+                or not authz.can_assign_role(
+                    request.membership, role, target_membership=membership
+                )
+            ):
+                refused.append(code)
+                continue
+            if code == OWNER_ROLE_CODE:
+                authz.protect_last_owner(membership)
+            removed.append(code)
+
+        if refused and not removed:
+            raise err.PermissionDenied(
+                details={"refused_roles": refused, "reason": "role_removal_not_permitted"}
+            )
+        if removed and not (current - set(removed)):
+            raise err.BusinessRuleViolation(
+                "Узвият бе ҳеҷ нақш намемонад — барои маҳдуд кардани дастрасӣ "
+                "``suspend`` истифода баред.",
+                details={"rule": "membership.last_role_protected", "roles": sorted(current)},
+            )
+
+        MembershipRole.objects.filter(membership=membership, role__code__in=removed).delete()
+        audit.record(
+            "role.removed",
+            company=request.company,
+            actor=request.user,
+            membership=request.membership,
+            entity_type="membership",
+            entity_id=membership.pk,
+            old_values={"roles": sorted(current)},
+            new_values={"removed": removed, "refused": refused},
+            severity="warning",
+            request=request,
+        )
+        membership.refresh_from_db()
         return Response(MembershipSerializer(membership).data)
 
 

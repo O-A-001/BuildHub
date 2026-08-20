@@ -171,3 +171,46 @@ def test_invitation_email_without_base_logs_and_keeps_the_token(make_company, se
     assert any(record.message == "invitation_url_base_missing" for record in caplog.records), [
         record.message for record in caplog.records
     ]
+
+
+MEMBERSHIPS = "/api/v1/memberships/"
+
+
+def test_status_filter_actually_filters(make_company, make_user, auth_client):
+    """`?status=` бояд ВОҚЕАН маҳдуд кунад ва қимати нодуруст 400 гирад.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    `MembershipViewSet` ҳеҷ `filterset_fields` надошт, ва `DjangoFilterBackend`
+    параметри эълоннашударо ХОМӮШОНА мепартояд:
+
+        GET /memberships/                      → count=30
+        GET /memberships/?status=suspended     → count=30   ❌
+        GET /memberships/?status=__nodurust__  → count=30   ❌
+
+    Мудир «боздошташуда»-ро мепурсид ва ҲАМАИ аъзоёнро мегирифт — рӯйхате,
+    ки маънои тамоман муқобилро мефаҳмонад. Сарҳадҳои ҳамсоя
+    (`construction/tasks/`, `finance/invoices/`, `audit-events/`) барои қимати
+    нодуруст аллакай 400 медоданд; танҳо ин ҷо хомӯшӣ буд.
+    """
+    company, owner, _ = make_company("Филтр", slug="member-filter")
+    active_user, suspended_user = make_user(), make_user()
+    Membership.objects.create(
+        company=company, user=active_user, status=Membership.Status.ACTIVE
+    )
+    Membership.objects.create(
+        company=company, user=suspended_user, status=Membership.Status.SUSPENDED
+    )
+    client = auth_client(owner, company)
+
+    everyone = client.get(MEMBERSHIPS).json()["count"]
+    active = client.get(f"{MEMBERSHIPS}?status=active").json()["count"]
+    suspended = client.get(f"{MEMBERSHIPS}?status=suspended").json()["count"]
+
+    assert suspended == 1
+    assert active == everyone - 1
+    assert active + suspended == everyone
+
+    # Қимати нодуруст набояд «ҳамаро» бидиҳад.
+    bogus = client.get(f"{MEMBERSHIPS}?status=__nodurust__")
+    assert bogus.status_code == 400, bogus.json()
+    assert bogus.json()["error"]["details"][0]["field"] == "status"
