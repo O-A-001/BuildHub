@@ -28,7 +28,6 @@ from collections.abc import Callable, Iterable
 from datetime import date, datetime
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -51,7 +50,7 @@ from .models_defect import (
     DefectStatus,
     DefectVerification,
 )
-from .notifications import emit_defect
+from .notifications import emit_defect, resolve_users
 
 #: Slug-и entity барои аудит, таърих ва ``lock_and_check``.
 ENTITY = "construction_defect"
@@ -442,7 +441,30 @@ def create_defect(
             metadata={"severity": defect.severity, "short_code": defect.short_code},
         )
         # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
-        transaction.on_commit(lambda: emit_defect(defect, events.DEFECT_CREATED, actor=actor))
+        #
+        # *** ЧАРО НУҚСИ КРИТИКӢ ОГОҲИНОМАИ ҚУБУРРО НАМЕГИРАД ***
+        #
+        # Барои нуқси критикӣ ``notifications.defect_recipient_ids`` ва
+        # ``critical_recipient_ids``-и поён рӯйхати АЙНАН ЯКХЕЛА медиҳанд
+        # (``PROJECT_MANAGER``, ``SITE_MANAGER``, ``QUALITY_INSPECTOR`` ва
+        # иҷрокунанда). То ин ислоҳ ҳарду роҳ якбора кор мекарданд ва мудири
+        # лоиҳа барои ЯК нуқс ду сатри огоҳинома бо ду мактуб мегирифт;
+        # ``dedupe_key`` кӯмак намекард, зеро навъҳо фарқ мекунанд.
+        #
+        # Аз ду паём маҳз паёми БАЛАНД («Нуқси критикӣ: D-XXXX») мемонад, на
+        # «Нуқси нав»-и умумӣ: ҳамон паём ҳангоми БОЛОРАВИИ шиддат низ меравад
+        # (ниг. ``update_defect``), ва қубур барои болоравӣ рӯйдод НАДОРАД —
+        # яъне интихоби дигар матни огоҳиро вобаста ба роҳи расидан ду хел
+        # мекард.
+        #
+        # Хомӯш танҳо қабати ОГОҲИНОМА мешавад: пахши realtime ва webhook-и
+        # ``construction.defect.created`` ҳамон тавр мераванд.
+        notify_via_pipeline = defect.severity != DefectSeverity.CRITICAL
+        transaction.on_commit(
+            lambda: emit_defect(
+                defect, events.DEFECT_CREATED, actor=actor, notify=notify_via_pipeline
+            )
+        )
     _audit(
         "created",
         defect,
@@ -1305,8 +1327,19 @@ def notify_critical_defect(
     recipient_ids = critical_recipient_ids(defect, actor=actor)
     if not recipient_ids:
         return []
-    user_model = get_user_model()
-    recipients: Iterable[Any] = user_model.objects.filter(pk__in=recipient_ids)
+    # 【ЧАРО `resolve_users`, НА ПУРСИШИ ХОМИ `User`】
+    # Пештар ин ҷо `user_model.objects.filter(pk__in=recipient_ids)` буд — бе
+    # ҳеҷ пайванд ба узвият ва бе санҷиши `is_active`. Роҳи ҚУБУР
+    # (`notify_construction` → `resolve_users`) ҳамон рӯйхатро аз дарвозаи
+    # узвият мегузаронад, ва docstring-и худи `resolve_users` сабабро ошкоро
+    # мегӯяд: майдонҳои ба монанди `assigned_to`/`responsible_user` дар сатҳи
+    # БАЗА ба tenant баста НЕСТАНД, пас сатри вайроншуда ё воридоти нодуруст
+    # метавонист огоҳиномаи нуқси КРИТИКИИ як ширкатро ба корбари ширкати
+    # БЕГОНА расонад.
+    #
+    # Ду роҳ барои ҳамон объект набояд ду сиёсати гуногуни бехатарӣ дошта
+    # бошанд. Ҳамчунин корбари ғайрифаъол дигар огоҳинома намегирад.
+    recipients: Iterable[Any] = resolve_users(defect.company, recipient_ids)
     created: list[Any] = []
     for recipient in recipients:
         created.append(

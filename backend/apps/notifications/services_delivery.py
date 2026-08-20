@@ -316,7 +316,23 @@ def _email_payload(notification: Any) -> tuple[str, str]:
             context if isinstance(context, dict) else {},
             locale=_recipient_locale(notification),
         )
-    return notification.title, notification.body
+    # ``body``-и ХОЛӢ қасдан аст ва мемонад: ҳафт модули домен
+    # (``construction``, ``finance``, ``procurement``, ``warehouse``,
+    # ``workforce``, ``equipment``, ``executive``) матни озодро ба огоҳинома
+    # НАМЕГУЗОРАНД, зеро он аз назорати дастрасии худи объект намегузашт — ниг.
+    # бахши «ЧАРО ``body`` ҲАМЕША ХОЛӢ АСТ» дар
+    # ``apps/construction/notifications.py``.
+    #
+    # Вале мактуби БЕ БАДАН қарори ҳеҷ кас набуд — он танҳо натиҷаи ҳамин сатр
+    # буд, ки ``body``-ро айнан бармегардонд. Дар Mailpit чунин паём бо матни
+    # тамоман холӣ мерасид ва як қатор мизоҷи почта онро умуман холӣ нишон
+    # медиҳанд.
+    #
+    # Ивазкунӣ ҳеҷ маълумоти НАВ ошкор намекунад: ҳамон ``title``, ки аллакай
+    # ҳамчун Subject мебарояд. Яъне сарҳади махфият ҳамон ҷо мемонад, вале
+    # гиранда мактуби холӣ намегирад. Роҳи дурусти минбаъда (пайванди амиқ ба
+    # объект) реестри URL-и frontend мехоҳад, ки дар backend ҳанӯз нест.
+    return notification.title, notification.body or notification.title
 
 
 def _send_email(notification: Any) -> None:
