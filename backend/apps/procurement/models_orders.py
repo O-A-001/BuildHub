@@ -129,9 +129,32 @@ class PurchaseOrder(InventoryModel):
 
 
 class PurchaseOrderLine(InventoryModel):
-    """Сатри фармоиш; ``received_quantity``-ро GRN-и W3b навсозӣ мекунад."""
+    """Сатри фармоиш; ``received_quantity``-ро GRN-и W3b навсозӣ мекунад.
+
+    【ЧАРО КОДИ ХАРОҶОТ ДАР САТР, НА ДАР САРЛАВҲА】 як фармоиш метавонад ҳам
+    семент (мавод), ҳам иҷораи техника дошта бошад — кодҳои гуногуни хароҷот.
+    Коди сарлавҳа ҳамаи сатрҳоро ба як гурӯҳ мебурд ва план-факти лоиҳа аз рӯи
+    кодҳо ҳеҷ гоҳ намехонд. Сатр ягона сатҳест, ки корбар воқеан «ин пул ба
+    кадом кор меравад»-ро медонад.
+
+    【ЧАРО ``null=True``】 ин майдон баъд аз он ҷорӣ шуд, ки ҳазорон PO аллакай
+    навишта шуда буданд. Кӯчонидани онҳо ба коди «тахминӣ» хароҷотро ба гурӯҳи
+    нодуруст мебурд ва ҳеҷ кас фарқро намедид. Фармоиши кӯҳна бе код мемонад ва
+    роҳи ``goods_receipt.accrual_skipped`` барои ӯ фаъол мемонад — ниг.
+    ``finance.services_cost._receipt_cost_code``.
+    """
 
     order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name="lines")
+    #: Коди хароҷоти ин сатр. Ҳангоми сохтани ӯҳдадорӣ ҳамчун SNAPSHOT ба
+    #: ``Commitment.cost_code`` мекӯчад — ниг.
+    #: ``finance.services_commitment.purchase_order_cost_code``.
+    cost_code = models.ForeignKey(
+        "finance.CostCode",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="purchase_order_lines",
+    )
     material = models.ForeignKey("warehouse.Material", on_delete=models.PROTECT, related_name="+")
     quantity = models.DecimalField(max_digits=16, decimal_places=3)
     unit = models.ForeignKey("warehouse.UnitOfMeasure", on_delete=models.PROTECT, related_name="+")

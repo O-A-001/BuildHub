@@ -85,6 +85,7 @@ __all__ = [
     "post_transaction",
     "project_cost_summary",
     "project_currency",
+    "reject_multi_currency",
     "release_accrual",
     "release_actual_for_invoice",
     "release_cash_for_payment",
@@ -225,36 +226,98 @@ def project_currency(project) -> str:
     return (getattr(project, "currency", None) or "TJS").strip().upper()
 
 
+#: Сабаби ЯГОНАИ радкунии асъор дар молияи лоиҳа — ниг. ``reject_multi_currency``.
+MULTI_CURRENCY_REASON = "multi_currency_unsupported"
+
+#: Матни ЯГОНА. Он МАҲДУДИЯТи маҳсулотро эълон мекунад, на хатои майдонро.
+MULTI_CURRENCY_MESSAGE = (
+    "Дар версияи ҷорӣ ҳамаи ҳуҷҷатҳои лоиҳа бояд бо асъори ҳамон лоиҳа бошанд. "
+    "Кор бо якчанд асъор дастгирӣ намешавад."
+)
+
+
+def reject_multi_currency(
+    *,
+    requested: str,
+    ledger_currency: str,
+    check: str,
+    **context: Any,
+):
+    """ЯГОНА ҷои қарори «асъори бегона рад мешавад» дар молияи лоиҳа.
+
+    ***********************************************************************
+    *** ЧАРО ЯК АСЪОР ДАР v1 — ҚАРЗИ ОШКОР, НА «ҲАЛ ШУД» ***
+    ***********************************************************************
+
+    Дар BuildHub қабати табдили курс (нархи асъор аз рӯи сана, сарчашмаи
+    расмӣ, гирдкунӣ, таърихи курс) УМУМАН ВУҶУД НАДОРАД. Бе он ҷамъ кардани
+    маблағҳои гуногунасъора рақами НОДУРУСТ намедиҳад — он рақами БЕМАЪНО
+    медиҳад: ``Sum("amount")``-и Postgres сутуни ``currency``-ро намебинад ва
+    ``1 USD + 1 TJS`` ҳамеша ``2`` мешавад. Ҳамин «2» баъд ба буҷет, ба EAC/VAC,
+    ба ҳисоботи роҳбарият ва ба огоҳиномаи «аз буҷет гузашт» меравад.
+
+    Аз ин рӯ v1 ОШКОРО як маҳдудияти маҳсулот дорад: **як лоиҳа — як асъор**.
+    Ин на камбудии валидатсия, балки қарори эълоншуда аст, ва ҷавоби API низ
+    бояд маҳз инро бигӯяд. То даме ки қабати курс сохта нашавад, мулоим кардани
+    ин дарвоза маънои дубора кушодани ҳамон рақами бемаъноро дорад.
+
+    ***********************************************************************
+
+    *** ЧАРО ЯК ФУНКСИЯ, НА ПАЁМИ ХУДӢ ДАР ҲАР ҶО ***
+
+    Асъор дар ЧОР роҳи навишт рад мешавад: ``create_transaction``,
+    ``create_invoice``, ``create_payment`` ва тақсими пардохт
+    (``_normalise_allocations`` + ҳимояи дуюми ``_ensure_payable``). Ҳар кадоме
+    матни худро дошт ва се коди гуногун бармегардонд — UI наметавонист як
+    ҳолати маҳсулотро як хел нишон диҳад, ва ҳар роҳи НАВ ҳамон парокандагиро
+    такрор мекард. Акнун қарор як ҷост; роҳҳо танҳо контекст медиҳанд.
+
+    *** ЧАРО ``business_rule_violation``, НА ``validation_error`` ***
+
+    ``validation_error`` ба корбар мегӯяд «шумо майдонро нодуруст пур кардед»
+    — вале ин ҷо сохти дархост ДУРУСТ аст ва корбар ҳеҷ чизро «ислоҳ карда»
+    наметавонад: маҳдудият дар маҳсулот аст. 422 ``business_rule_violation``
+    маҳз ҳамин маъноро дорад. (Пешниҳоди коди мушаххастар дар ҳисобот аст;
+    ``apps/common/api/errors.py`` дар доираи ин мавҷ нест.)
+    """
+    raise err.BusinessRuleViolation(
+        MULTI_CURRENCY_MESSAGE,
+        details={
+            "field": "currency",
+            "reason": MULTI_CURRENCY_REASON,
+            "check": check,
+            "currency": requested,
+            "project_currency": ledger_currency,
+            "supported": list(SUPPORTED_CURRENCIES),
+            **context,
+        },
+    )
+
+
 def ensure_ledger_currency(project, currency: str | None) -> str:
     """Асъори сатрро месанҷад: дастгиришаванда ва бо асъори лоиҳа якхела.
 
-    Ду санҷиш ҷудоянд, зеро ду хатои ГУНОГУНАНД: «EUR-ро мо умуман надорем»
-    (``unsupported_currency``) ва «USD дастгирӣ мешавад, вале ин лоиҳа бо TJS
-    ҳисоб мекунад» (``currency_mismatch``). Як паёми умумӣ муҳосибро маҷбур
-    мекард тахмин занад, ки кадомаш.
+    Ҳарду санҷиш аз ЯК қарор мегузаранд (``reject_multi_currency``) ва ҳамон
+    як кодро медиҳанд: барои корбар «EUR-ро мо надорем» ва «USD ҳаст, вале ин
+    лоиҳа бо TJS ҳисоб мекунад» ЯК маҳдудияти маҳсулотанд. Фарқи техникӣ дар
+    ``details["check"]`` мемонад, то дастгирӣ дар лог онро ҷудо кунад.
     """
     value = (currency or "").strip().upper()
-    if value not in SUPPORTED_CURRENCIES:
-        raise err.ValidationError(
-            "Асъор дастгирӣ намешавад.",
-            details={
-                "field": "currency",
-                "reason": "unsupported_currency",
-                "currency": value,
-                "supported": list(SUPPORTED_CURRENCIES),
-            },
-        )
     expected = project_currency(project)
+    project_id = str(getattr(project, "pk", project))
+    if value not in SUPPORTED_CURRENCIES:
+        reject_multi_currency(
+            requested=value,
+            ledger_currency=expected,
+            check="unsupported_currency",
+            project_id=project_id,
+        )
     if value != expected:
-        raise err.ValidationError(
-            "Асъори сабти хароҷот бо асъори лоиҳа мувофиқ нест.",
-            details={
-                "field": "currency",
-                "reason": "currency_mismatch",
-                "currency": value,
-                "project_currency": expected,
-                "project_id": str(getattr(project, "pk", project)),
-            },
+        reject_multi_currency(
+            requested=value,
+            ledger_currency=expected,
+            check="project_currency_mismatch",
+            project_id=project_id,
         )
     return value
 
@@ -1275,12 +1338,31 @@ def _receipt_accrual_amount(receipt) -> tuple[Decimal, Decimal]:
 
 
 def _receipt_cost_code(receipt, cost_code):
-    """Коди хароҷоти accrual: параметр -> ӯҳдадории PO -> хатои возеҳ.
+    """Коди хароҷоти accrual: параметр -> snapshot-и ӯҳдадорӣ -> сатрҳои PO.
 
-    GRN ва сатри PO-и Phase 6 коди хароҷот НАДОРАНД — ин пайванд дар он мавҷ
-    сохта нашуд. Ба ҷои тахмини хомӯш (ки хароҷотро ба коди тасодуфӣ мебурд)
-    мо ошкоро хато медиҳем: беҳтар аст сабт нашавад, назар ба он ки дар коди
-    нодуруст пайдо шавад ва план-факт бе сабаб каҷ гардад.
+    *** РОҲИ МАЪМУЛӢ АКНУН SNAPSHOT-И ӮҲДАДОРӢ АСТ ***
+
+    Коди хароҷот дар ``PurchaseOrderLine.cost_code`` зиндагӣ мекунад ва
+    ҳангоми сохтани ӯҳдадорӣ ба ``Commitment.cost_code`` мекӯчад
+    (``services_commitment.purchase_order_cost_code``). GRN маҳз ҳамон
+    snapshot-ро мехонад, на сатри ҷории PO: accrual бояд ҳамон кодеро гирад,
+    ки ваъдаи ин пул дар он захира шудааст — вагарна «ваъда дар коди A, мол
+    дар коди B» ва план-факти ҳеҷ як код намехонад.
+
+    *** ЧАРО ДУЮМИН РОҲ (сатрҳои PO) ЛОЗИМ АСТ ***
+
+    PO метавонад ӯҳдадории ХУДРО надошта бошад, зеро шартномаи зинда онро
+    мепӯшонад (``find_covering_contract_commitment``). Он ҷо snapshot нест,
+    вале сатрҳои PO код доранд ва тахмин лозим намешавад.
+
+    *** ЧАРО ХАТО ҲАНӮЗ ҲАСТ ***
+
+    Фармоиши КӮҲНА (то ҷорӣ шудани майдони код) ҳеҷ кадоме надорад. Ба ҷои
+    тахмини хомӯш — ки хароҷотро ба коди тасодуфӣ мебурд — хатои возеҳ:
+    беҳтар аст сабт нашавад, назар ба он ки дар коди нодуруст пайдо шавад.
+    Пости анборро ин хато боз НАМЕДОРАД (``warehouse.services_receiving``) ва
+    пас аз пур кардани код ``accrue_from_goods_receipt``-и идемпотентӣ онро
+    ҳар вақт сохта метавонад.
     """
     if cost_code is not None:
         return _load(receipt.company, CostCode, cost_code)
@@ -1291,6 +1373,11 @@ def _receipt_cost_code(receipt, cost_code):
     )
     if commitment is not None and commitment.cost_code_id is not None:
         return commitment.cost_code
+    order = receipt.order
+    if order is not None:
+        from_lines = services_commitment.purchase_order_cost_code(order)
+        if from_lines is not None:
+            return from_lines
     raise err.BusinessRuleViolation(
         "Коди хароҷоти ин қабул муайян нашуд — онро ошкоро нишон диҳед.",
         details={

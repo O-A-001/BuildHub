@@ -445,7 +445,10 @@ def test_payment_in_a_foreign_currency_is_rejected(scene):
         currency="USD",
     )
     assert denied.status_code in (400, 422), denied.data
-    assert denied.json()["error"]["details"]["reason"] == "currency_mismatch"
+    # ҚАРОРИ 3: ҳамаи роҳҳои асъор акнун ЯК кодро медиҳанд ва паём маҳдудияти
+    # маҳсулотро эълон мекунад — ниг. ``services_cost.reject_multi_currency``.
+    assert denied.json()["error"]["code"] == "business_rule_violation"
+    assert denied.json()["error"]["details"]["reason"] == "multi_currency_unsupported"
 
     row = VendorInvoice.objects.get(pk=invoice["id"])
     assert row.paid_amount == Decimal("0.00")
@@ -485,9 +488,10 @@ def test_payment_currency_must_match_the_invoice_currency(scene):
     )
 
     membership = Membership.objects.filter(company=company).first()
-    with pytest.raises(err.PaymentInvalid) as caught:
+    with pytest.raises(err.BusinessRuleViolation) as caught:
         services_payment.post_payment(payment, membership=membership)
-    assert caught.value.details["reason"] == "currency_mismatch"
+    assert caught.value.details["reason"] == "multi_currency_unsupported"
+    assert caught.value.details["check"] == "payment_post_currency_mismatch"
     assert VendorInvoice.objects.get(pk=invoice.pk).paid_amount == Decimal("0.00")
 
 
@@ -495,7 +499,7 @@ def test_cost_ledger_refuses_a_currency_the_project_does_not_use(scene):
     """Сабти 1000 USD ба лоиҳаи TJS ``actual``-ро 328 000 -> 329 000 мебурд."""
     from apps.finance import services_cost
 
-    with pytest.raises(err.ValidationError) as caught:
+    with pytest.raises(err.BusinessRuleViolation) as caught:
         services_cost.record_posted(
             scene["company"],
             project=scene["project"],
@@ -507,14 +511,15 @@ def test_cost_ledger_refuses_a_currency_the_project_does_not_use(scene):
             currency="USD",
             actor=scene["owner"],
         )
-    assert caught.value.details["reason"] == "currency_mismatch"
+    assert caught.value.details["reason"] == "multi_currency_unsupported"
+    assert caught.value.details["check"] == "project_currency_mismatch"
     assert _ledger(scene["project"], _BASIS.ACTUAL) == Decimal("0.00")
 
 
 def test_cost_ledger_refuses_an_unsupported_currency(scene):
     from apps.finance import services_cost
 
-    with pytest.raises(err.ValidationError) as caught:
+    with pytest.raises(err.BusinessRuleViolation) as caught:
         services_cost.record_posted(
             scene["company"],
             project=scene["project"],
@@ -526,7 +531,9 @@ def test_cost_ledger_refuses_an_unsupported_currency(scene):
             currency="EUR",
             actor=scene["owner"],
         )
-    assert caught.value.details["reason"] == "unsupported_currency"
+    # ҚАРОРИ 3: ҳамон КОД, фарқ танҳо дар ``check``.
+    assert caught.value.details["reason"] == "multi_currency_unsupported"
+    assert caught.value.details["check"] == "unsupported_currency"
 
 
 # =============================================================================

@@ -39,6 +39,7 @@ from apps.common.utils.money import to_money
 from apps.common.versioning import lock_and_check
 
 from .models_contract import LIVE_CONTRACT_STATUSES, Commitment, ProjectContract
+from .services_costcodes import dominant_cost_code
 
 if TYPE_CHECKING:  # pragma: no cover — танҳо барои type checker
     from apps.procurement.models_orders import PurchaseOrder
@@ -47,13 +48,16 @@ __all__ = [
     "ENTITY_TYPE",
     "adjust_amount",
     "cancel",
+    "commitment_for_invoice",
     "covers_amount",
     "create_for_source",
     "find_covering_contract_commitment",
     "for_source",
+    "purchase_order_cost_code",
     "release",
     "release_orders_covered_by_contract",
     "release_purchase_order_commitment",
+    "restore",
     "sync_purchase_order_commitment",
 ]
 
@@ -384,6 +388,79 @@ def release(
     return locked
 
 
+def restore(
+    commitment: Commitment,
+    amount: Decimal | int | str,
+    reason: str,
+    *,
+    expected_version: int | None = None,
+    actor=None,
+    membership=None,
+    request=None,
+) -> Commitment:
+    """Озодкунии қаблиро БАРМЕГАРДОНАД — ҷуфти ҳатмии ``release``.
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ АСТ ***
+
+    Ҳисобномаи тасдиқшуда ӯҳдадориро мисраф мекунад
+    (``services_invoice.approve_invoice``). Агар ҳамон ҳисобнома сторно шавад,
+    ваъда БОЗ кушода мешавад: мол ҳанӯз лозим аст ва пули он бояд дар буҷет
+    захира бимонад. Бе баргардонидан бекоркунии ҳисобнома пулро аз буҷет
+    БЕРУН мебаровард — ӯҳдадорӣ пӯшида мемонд, ҳисобнома нест шуд, ва лоиҳа
+    маблағи ваъдашударо дигар ҳеҷ ҷо намедид.
+
+    *** ЧАРО ``adjust_amount`` МУВОФИҚ НЕСТ ***
+
+    ``adjust_amount`` ``current_amount``-ро иваз мекунад, яъне «ваъда худаш
+    дигар шуд» мегӯяд. Ин ҷо ваъда ҳамон аст — танҳо мисрафи он бекор мешавад.
+    Ду ҳодисаи гуногун бояд ду сатри гуногуни аудит диҳанд.
+
+    Идемпотентӣ дар даъваткунанда аст (``VendorInvoice.commitment_released_amount``):
+    ин ҷо танҳо аз ``released_amount``-и ҷорӣ зиёд буда наметавонад — вагарна
+    сатр ба ``released < 0`` меафтод ва ``ck_commitment_amounts_gte0``
+    мешикаст.
+    """
+    value = to_money(amount)
+    if value <= _ZERO:
+        raise err.CommitmentInvalid(
+            "Маблағи баргардонидан бояд аз сифр зиёд бошад.", details={"amount": str(value)}
+        )
+
+    with transaction.atomic():
+        locked = _locked(commitment, expected_version=expected_version)
+        if locked.status == _STATUS.CANCELLED:
+            raise err.CommitmentInvalid(
+                "Ӯҳдадории бекоршуда барқарор намешавад.",
+                details={"status": locked.status, "commitment_id": str(locked.pk)},
+            )
+        if value > locked.released_amount:
+            raise err.CommitmentInvalid(
+                "Маблағи баргардонидан аз маблағи озодшуда зиёд аст.",
+                details={"amount": str(value), "released": str(locked.released_amount)},
+            )
+        old = {"released_amount": str(locked.released_amount), "status": locked.status}
+        locked.released_amount = locked.released_amount - value
+        locked.status = _status_for(locked.current_amount, locked.released_amount)
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(
+            update_fields=["released_amount", "status", "updated_by", "row_version", "updated_at"]
+        )
+
+    _audit(
+        "restored",
+        locked,
+        actor=actor,
+        membership=membership,
+        old=old,
+        new={"released_amount": str(locked.released_amount), "status": locked.status},
+        reason=reason,
+        severity="warning",
+        request=request,
+    )
+    return locked
+
+
 def release_remaining(
     commitment: Commitment,
     *,
@@ -528,6 +605,31 @@ def covers_amount(commitment: Commitment, *, amount: Decimal, currency: str) -> 
     return open_amount >= to_money(amount)
 
 
+def purchase_order_cost_code(order: PurchaseOrder):
+    """Коди хароҷоти PO — аз САТРҲОи он, бо қоидаи ягонаи ҳукмронӣ.
+
+    *** ЧАРО САТР МАНБАИ ҲАҚИҚАТ АСТ ***
+
+    Коди хароҷот дар сатри фармоиш зиндагӣ мекунад: маҳз он ҷо корбар медонад,
+    ки семент ба «Масолеҳ» меравад ва иҷораи кран ба «Техника». Сарлавҳа ин
+    маълумотро надорад ва ҳар кӯшиши тахмин хароҷотро ба коди тасодуфӣ мебурд.
+
+    *** ЧАРО ЯК КОД, НА ҲАМАИ КОДҲО ***
+
+    ``Commitment`` барои як манбаъ МАҲЗ ЯК сатр дорад
+    (``uq_commitment_company_source``) — маҳз ин ҳисоби дукаратаро мебандад.
+    Пас snapshot низ як код аст. Тақсими нозук кори ``CostAllocation``-и
+    хароҷоти воқеист, на кори ledger-и ваъда.
+
+    Вазн ``line_total`` аст (server-ҳисоб, аллакай бе тахфиф): «ин фармоиш
+    асосан чӣ буд». Қоида дар ``services_costcodes.dominant_cost_code`` — ҳамон
+    нусхае, ки коди сатри ``actual``-и ҳисобномаро интихоб мекунад.
+    """
+    return dominant_cost_code(
+        (line.cost_code, line.line_total) for line in order.lines.select_related("cost_code").all()
+    )
+
+
 def sync_purchase_order_commitment(
     order: PurchaseOrder,
     *,
@@ -546,6 +648,17 @@ def sync_purchase_order_commitment(
       (ниг. ``find_covering_contract_commitment``).
     - Сатри мавҷуда бо ``total_amount``-и ҷорӣ ҳамоҳанг карда мешавад
       (amendment маблағро иваз мекунад) — ҳамеша ``adjust``, ҳеҷ гоҳ сатри нав.
+
+    *** КОДИ ХАРОҶОТ SNAPSHOT АСТ, НА ПАЙВАНДИ ЗИНДА ***
+
+    Код МАҲЗ ҲАНГОМИ СОХТАНИ сатр аз сатрҳои PO гирифта мешавад ва баъд аз он
+    ҳеҷ гоҳ аз нав хонда НАМЕШАВАД. Тағйири баъдии коди сатр (ё amendment)
+    ӯҳдадории аллакай сохташударо ТАҒЙИР НАМЕДИҲАД. Сабаб: ба ин сатр аллакай
+    accrual-ҳои GRN ва хароҷоти воқеӣ часпидаанд ва онҳо дар ledger-и
+    тағйирнопазир бо КОДИ КӮҲНА хобидаанд. Агар snapshot «зинда» мешуд, як
+    таҳрири сатри PO ҳисоботи молҳои аллакай қабулшударо бе ҳеҷ ҳуҷҷат ба коди
+    дигар мекӯчонд — маҳз ҳамон дарси ``CostTransfer``: ислоҳ танҳо бо ҳуҷҷати
+    ошкоро меравад.
     """
     project = getattr(order, "project", None)
     if project is None:
@@ -562,6 +675,7 @@ def sync_purchase_order_commitment(
             source_id=order.pk,
             amount=order.total_amount,
             currency=order.currency,
+            cost_code=purchase_order_cost_code(order),
             actor=actor,
             membership=membership,
             request=request,
@@ -683,3 +797,48 @@ def release_purchase_order_commitment(
         membership=membership,
         request=request,
     )
+
+
+# =============================================================================
+# Ҳамгироӣ бо Phase 7.5 — ҳисобнома ӯҳдадориро МИСРАФ мекунад
+# =============================================================================
+def commitment_for_invoice(invoice) -> Commitment | None:
+    """Ӯҳдадорие, ки ин ҳисобнома аз он «мекашад» (ё ``None``).
+
+    *** ЧАРО ИН ҶУСТУҶӮ ЛОЗИМ АСТ — ҲИСОБИ ДУКАРАТА ***
+
+    То ин ислоҳ ``release_purchase_order_commitment`` ТАНҲО аз ``cancel_order``
+    даъват мешуд. Яъне PO-и пурра ҳисобномашуда ва пардохтшуда ӯҳдадории худро
+    АБАДӢ кушода нигоҳ медошт ва ``committed_open + actual`` ҳамон як пулро ДУ
+    БОР мешумурд: як бор ҳамчун «ваъда додаем», бори дуюм ҳамчун «харҷ кардем».
+    Ваъда ҳангоми posting-и ``actual`` мисраф мешавад, на ҳангоми бекоркунии PO.
+
+    *** ЧАРО ДУ РОҲ ***
+
+    1. ``invoice.purchase_order`` — роҳи МУҚАРРАРӢ: ``VendorInvoice`` ба PO FK-и
+       мустақим дорад, пас ҳеҷ тахмин лозим нест.
+    2. ``invoice.contract`` — PO метавонад ӯҳдадории худро НАДОШТА бошад, зеро
+       шартномаи зинда онро мепӯшонад (``find_covering_contract_commitment``).
+       Он гоҳ пул дар ӯҳдадории ШАРТНОМА захира шудааст ва маҳз онро мисраф
+       кардан лозим — вагарна ҳисобномаи зерпудрат ҳеҷ гоҳ ваъдаро намекушод.
+
+    Ҳисобномаи бе ҳарду пайванд (харидории мустақим бе ҳуҷҷати ваъда) ``None``
+    мегирад: ӯҳдадорие нест, ки мисраф шавад, ва ин ҳолати муқаррарист.
+    """
+    company = invoice.company
+    order_id = getattr(invoice, "purchase_order_id", None)
+    if order_id is not None:
+        found = for_source(company, source_type=_SOURCE.PURCHASE_ORDER, source_id=order_id)
+        if found is not None:
+            return found
+        # PO ӯҳдадории худро надорад — эҳтимол шартнома онро мепӯшонад.
+        order = getattr(invoice, "purchase_order", None)
+        if order is not None:
+            covering = find_covering_contract_commitment(order)
+            if covering is not None:
+                return covering
+
+    contract_id = getattr(invoice, "contract_id", None)
+    if contract_id is not None:
+        return for_source(company, source_type=_SOURCE.CONTRACT, source_id=contract_id)
+    return None

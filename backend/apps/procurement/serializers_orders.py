@@ -17,6 +17,7 @@ from typing import Any
 from rest_framework import serializers
 
 from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.finance.models_foundation import CostCode
 from apps.projects.models import Project
 from apps.warehouse.models import Material, UnitOfMeasure, Warehouse
 
@@ -61,6 +62,9 @@ class PurchaseOrderLineSerializer(serializers.ModelSerializer):
     """Сатри PO барои viewset-и сатрҳо; ҷамъ ва received танҳо read-only."""
 
     order = TenantPrimaryKeyRelatedField(PurchaseOrder)
+    #: Коди хароҷот ИХТИЁРӢ аст: фармоиши кӯҳна ва хариди хоҷагии умумӣ онро
+    #: надоранд — ниг. docstring-и ``PurchaseOrderLine``.
+    cost_code = TenantPrimaryKeyRelatedField(CostCode, required=False, allow_null=True)
     material = TenantPrimaryKeyRelatedField(Material)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
     quantity = serializers.DecimalField(**_QTY_KWARGS)
@@ -79,6 +83,7 @@ class PurchaseOrderLineSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "order",
+            "cost_code",
             "material",
             "quantity",
             "unit",
@@ -99,6 +104,7 @@ class PurchaseOrderLineSerializer(serializers.ModelSerializer):
 
 
 class PurchaseOrderLineNestedSerializer(serializers.Serializer):
+    cost_code = TenantPrimaryKeyRelatedField(CostCode, required=False, allow_null=True)
     material = TenantPrimaryKeyRelatedField(Material)
     quantity = serializers.DecimalField(**_QTY_KWARGS)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
@@ -215,8 +221,7 @@ class _StrictFieldsSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {
                         "fields": (
-                            f"Майдонҳои номаълум: {sorted(unknown)}; "
-                            f"иҷозат: {sorted(self.fields)}."
+                            f"Майдонҳои номаълум: {sorted(unknown)}; иҷозат: {sorted(self.fields)}."
                         )
                     }
                 )

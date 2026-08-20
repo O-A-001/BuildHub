@@ -288,14 +288,14 @@ def _normalise_allocations(
             )
         seen.add(key)
         if invoice.currency != currency:
-            raise err.PaymentInvalid(
-                "Асъори пардохт бо асъори ҳисобнома мувофиқ нест.",
-                details={
-                    "reason": "currency_mismatch",
-                    "invoice_id": key,
-                    "payment_currency": currency,
-                    "invoice_currency": invoice.currency,
-                },
+            # ЯГОНА қарори асъор — ниг. ``services_cost.reject_multi_currency``.
+            # Асъори ҳисобнома аз рӯи инварианти ``create_invoice`` маҳз асъори
+            # ЛОИҲА аст, пас ин ҷо ҳамон дарвозаи якасъораи v1 кор мекунад.
+            services_cost.reject_multi_currency(
+                requested=currency,
+                ledger_currency=invoice.currency,
+                check="payment_allocation_currency_mismatch",
+                invoice_id=key,
             )
         amount = to_money(row["amount"])
         if amount <= _ZERO:
@@ -511,14 +511,12 @@ def _ensure_payable(invoice: VendorInvoice, amount: Decimal, *, currency: str) -
     # 180 000 TJS-ро мепӯшонид. Ҳимояи дуюм болои ``_normalise_allocations``:
     # тақсим дар ``draft`` навишта мешавад ва пост баъдтар меояд.
     if invoice.currency != currency:
-        raise err.PaymentInvalid(
-            "Асъори пардохт бо асъори ҳисобнома мувофиқ нест.",
-            details={
-                "reason": "currency_mismatch",
-                "invoice_id": str(invoice.pk),
-                "payment_currency": currency,
-                "invoice_currency": invoice.currency,
-            },
+        # ҲАМОН қарор, ҳамон код — ниг. ``services_cost.reject_multi_currency``.
+        services_cost.reject_multi_currency(
+            requested=currency,
+            ledger_currency=invoice.currency,
+            check="payment_post_currency_mismatch",
+            invoice_id=str(invoice.pk),
         )
     if invoice.status == _INVOICE_STATUS.PAID:
         raise err.InvoiceAlreadyPaid(

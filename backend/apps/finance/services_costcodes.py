@@ -25,6 +25,8 @@ mutation ин ҷост: қулф -> version -> қоидаи домен -> нав
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -35,12 +37,15 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.utils.money import to_money
 from apps.common.versioning import lock_and_check
 
 from .models_foundation import MAX_COST_CODE_DEPTH, CostCategory, CostCode
 
 #: Slug-и ягона барои audit.
 ENTITY_TYPE = "finance_cost_code"
+
+_ZERO = Decimal("0.00")
 
 #: Майдонҳое, ки навсозии оддӣ иваз карда метавонад. ``parent``/``path``/
 #: ``depth`` қасдан НЕСТанд — онҳо инварианти дарахтанд ва амали худро
@@ -53,6 +58,48 @@ UPDATABLE_FIELDS: tuple[str, ...] = (
     "is_active",
     "display_order",
 )
+
+
+# --- интихоби коди ҲУКМРОН ---------------------------------------------------
+def _reverse_key(value: str) -> tuple[int, ...]:
+    """Калиди тартиби ТЕСКАРӢ барои ``max`` — то коди алифбоӣ хурдтар ғолиб шавад."""
+    return tuple(-ord(char) for char in value)
+
+
+def dominant_cost_code(rows: Iterable[tuple[CostCode | None, Any]]) -> CostCode | None:
+    """Аз ҷуфтҳои ``(код, вазн)`` коди ҲУКМРОНро бармегардонад.
+
+    *** ЧАРО ИН ҚОИДА ЯГОНА АСТ ***
+
+    Ҳам сатри ``actual``-и ledger (``services_invoice.actual_cost_code``), ҳам
+    snapshot-и ӯҳдадории PO (``services_commitment.purchase_order_cost_code``)
+    бояд аз ҳуҷҷати БИСЁРСАТРА ЯК коди сарлавҳа бигиранд. Ду нусхаи ҷудои
+    ҳамон қоида кафолат медод, ки рӯзе яке аз онҳо тағйир меёбад ва ҳамон як
+    ҳуҷҷат дар ду ҷои система ду коди гуногун мегирад — план-факт бе ҳеҷ
+    нишона аз ҳам мебарояд.
+
+    *** ҚОИДА ***
+
+    Коде ғолиб мешавад, ки ҶАМЪИ вазни сатрҳояш аз ҳама зиёд аст — «ин
+    хароҷот асосан чӣ буд». Ҳангоми баробарӣ коди аз рӯи ``code``-и алифбоӣ
+    ХУРДТАР ғолиб мешавад: натиҷа бояд ДЕТЕРМИНИСТӢ бошад, вагарна ду даъвати
+    ҳамон ҳуҷҷат ду коди гуногун медод ва ҳисоботи «хароҷот аз рӯи код» аз
+    тартиби тасодуфии сатрҳо вобаста мешуд.
+
+    Сатри бе код нодида гирифта мешавад (``None`` вазн надорад); агар ҳеҷ
+    сатри кододор набошад — ``None``.
+    """
+    totals: dict[Any, Decimal] = {}
+    codes: dict[Any, CostCode] = {}
+    for code, weight in rows:
+        if code is None:
+            continue
+        totals[code.pk] = totals.get(code.pk, _ZERO) + to_money(weight or _ZERO)
+        codes[code.pk] = code
+    if not totals:
+        return None
+    winner = max(totals.items(), key=lambda row: (row[1], _reverse_key(codes[row[0]].code)))
+    return codes[winner[0]]
 
 
 # --- ёридиҳандаҳои дарахт ----------------------------------------------------
