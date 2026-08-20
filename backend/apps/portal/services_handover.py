@@ -36,6 +36,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -60,6 +61,7 @@ from .models_handover import (
     HandoverChecklistItem,
     HandoverChecklistItemResult,
     HandoverChecklistTemplate,
+    HandoverChecklistTemplateItem,
     HandoverDefect,
     HandoverDefectReporter,
     HandoverDocument,
@@ -77,6 +79,7 @@ log = logging.getLogger("buildhub.portal")
 #: Slug-и audit.
 ENTITY_TYPE = "property_handover"
 DEFECT_ENTITY_TYPE = "handover_defect"
+#: Slug-и audit барои сиёсати супоридани ширкат (``PortalHandoverPolicy``).
 
 #: Матритсаи гузариш — нуқтаи ЯГОНАи ҳақиқат.
 #:
@@ -144,6 +147,22 @@ REASON_REQUIRED_STATUSES: frozenset[str] = frozenset({HandoverStatus.CANCELLED})
 
 #: Ҳолатҳое, ки бе омодагии тасдиқшуда гузошта намешаванд.
 READINESS_GATED_STATUSES: frozenset[str] = frozenset({HandoverStatus.READY})
+
+#: Ҳолатҳое, ки дарвозаи «нуқси кушода»-ро мегузаранд.
+#:
+#: 【ЧАРО ТАНҲО ИН ЯК ДАРВОЗА, НА ҲАМАИ ``evaluate_handover_readiness``】
+#: ``ready_for_acceptance`` дар МИЁНАИ ҷараён меистад: дарвозаи пурраи §63
+#: (шартнома, қарз, фоизи сохтмон, ҳуҷҷатҳо) аллакай ҳангоми ``ready``
+#: гузашта буд. Такрори пурраи он маънои онро дошт, ки қисти нави
+#: муҳлатгузашта раванди дар санҷиш бударо мебаст — сиёсате, ки ҳеҷ кас
+#: эълон накардааст. Нуқс бошад маҳз дар ҳамин марҳила пайдо мешавад
+#: (``POST defects/`` ҳолати супоридро тағйир НАМЕДИҲАД), бинобар ин танҳо
+#: ҳамон як дарвоза ин ҷо такрор мешавад.
+#:
+#: 【ЧАРО ҲАРДУ РОҲ】``inspection_in_progress`` ва ``awaiting_resolution``
+#: ҳарду ба ҲАМОН ҳолат мебаранд. Бастани танҳо якеаш роҳи дуюмро ба сӯрохи
+#: хомӯш табдил медод.
+DEFECT_GATED_STATUSES: frozenset[str] = frozenset({HandoverStatus.READY_FOR_ACCEPTANCE})
 
 #: Ҳолати шартнома, ки объектро «фурӯхташуда» мешуморад.
 ACTIVE_CONTRACT_STATUSES: frozenset[str] = frozenset(
@@ -227,6 +246,52 @@ def resolve_policy(company) -> dict[str, Any]:
     }
 
 
+POLICY_ENTITY_TYPE = "portal_handover_policy"
+
+
+def materialize_policy(company, *, actor=None) -> PortalHandoverPolicy:
+    """Сатри сиёсати ширкатро бармегардонад ва дар аввалин муроҷиат МЕСОЗАД.
+
+    *** ЧАРО САТР ДАР ХОНИШ СОХТА МЕШАВАД ***
+
+    ``PortalHandoverPolicy`` то ин мавҷ ҳеҷ endpoint надошт: ширкат сиёсати
+    ТИҶОРАТии худро танҳо аз Django admin ё seed иваз карда метавонист. Дар
+    натиҷа ширкате, ки модули WBS-и сохтмонро истифода намебарад, ҳеҷ гоҳ
+    фоизи НАШРШУДА надошт, ҳадди пешфарзи 100 ҳеҷ гоҳ иҷро намешуд ва
+    ``construction_not_ready`` абадӣ мемонд — яъне ҳеҷ объект супорида
+    намешуд. Роҳи ҳал endpoint аст, вале ``PATCH`` ба сатре лозим аст, ки
+    ``id`` ва ``row_version`` дошта бошад (қулфи оптимистӣ). Аз ин рӯ
+    ``GET`` сатрро lazily месозад — ҳамон намунаи
+    ``ProcurementSettingsViewSet.list``.
+
+    *** ЧАРО ПЕШФАРЗҲО АЗ ``resolve_policy``, НА АЗ ХУДИ МОДЕЛ ***
+
+    Пешфарзи майдонҳои модел ва ``settings.PORTAL_HANDOVER_*`` метавонанд
+    ФАРҚ кунанд (насби мушаххас ``PORTAL_HANDOVER_PROGRESS_THRESHOLD``-ро
+    иваз карда метавонад). Агар сатр бо пешфарзи МОДЕЛ сохта мешуд, худи
+    КУШОДАНИ саҳифа рафтори дарвозаро хомӯшона тағйир медод. Сатр ин ҷо
+    моддисозии ҳамон сиёсатест, ки АЛЛАКАЙ амал мекард: пас аз сохтан
+    ``evaluate_handover_readiness`` айнан ҳамон ҷавобро медиҳад.
+    """
+    effective = resolve_policy(company)
+    row, _created = PortalHandoverPolicy.objects.get_or_create(
+        company=company,
+        defaults={
+            "payment_policy": effective["payment_policy"],
+            "progress_threshold_percent": effective["progress_threshold_percent"],
+            "require_contract_documents": effective["require_contract_documents"],
+            "block_on_open_defects": effective["block_on_open_defects"],
+            "auto_start_warranty": effective["auto_start_warranty"],
+            "warranty_months": effective["warranty_months"],
+            "warranty_type": effective["warranty_type"],
+            "warranty_terms": effective["warranty_terms"],
+            "created_by": actor,
+            "updated_by": actor,
+        },
+    )
+    return row
+
+
 def published_progress_percent(link: CustomerProperty) -> Decimal | None:
     """Фоизи НАШРШУДАи сохтмон барои ин объект (ё ``None``).
 
@@ -261,6 +326,61 @@ def _blocker(code: str, message: str, **extra: Any) -> dict[str, Any]:
     row: dict[str, Any] = {"code": code, "message": message}
     row.update(extra)
     return row
+
+
+def open_defect_blocker(link: CustomerProperty, policy: dict[str, Any]) -> dict[str, Any] | None:
+    """Дарвозаи «нуқси кушода» — ЯК татбиқ барои ҳар се ҷои даъват.
+
+    *** ЧАРО ИН АЗ ``evaluate_handover_readiness`` БАРОВАРДА ШУД ***
+
+    Сиёсати ``block_on_open_defects`` то ин ислоҳ ТАНҲО дар дохили
+    ``evaluate_handover_readiness`` санҷида мешуд, ва он танҳо дарвозаи
+    ВОРУДи ҷараёнро мебаст (``… → ready``). Дар натиҷа маҳсулот ҳамзамон ду
+    гапи ба ҳам зидро мегуфт: ``readiness/`` ``open_defects``-ро нишон медод,
+    вале ``transition → ready_for_acceptance`` ҳамон лаҳза 200 мегирифт —
+    яъне сиёсат ОҒОЗи супоридани объектро мебаст ва АНҶОМи онро не, ки маънои
+    баръакс дорад.
+
+    Такрори ин пурсиш дар ду ҷои дигар маънои се манбаи ҳақиқатро дошт;
+    бинобар ин он ин ҷо ЯК ҷо мемонад ва ҳамон шакли ``_blocker``-ро
+    бармегардонад, то харитаи хатои UI ЯГОНА бошад.
+    """
+    if not policy["block_on_open_defects"]:
+        return None
+    # *** ЧАРО ДАРВОЗА ҲОЛАТИ ЗИНДА МЕХОНАД, НА ``status_cache`` ***
+    #
+    # ``status_cache`` қасдан вуҷуд дорад ва барои рӯйхати МУШТАРӢ дуруст аст
+    # (ниг. docstring-и ``models_handover``): он JOIN-и ҳар дархостро ба
+    # ``construction_defect`` бартараф мекунад, то хатои scope-и Phase 5
+    # фавран ба портал нарасад.
+    #
+    # Вале кэшро танҳо ``sync_handover_defects`` менависад, ва он аз
+    # ``GET /defects/`` даъват мешавад — на аз ``readiness``. Дар натиҷа
+    # корманд нуқсро дар модули сохтмон ҳал мекард, омодагиро мепурсид ва
+    # ҳамоно «баста» мегирифт, то даме ки ТАСОДУФАН tab-и нуқсҳоро мекушод.
+    # Санҷиши зинда: `readiness → ['open_defects']`, сипас `GET /defects/`
+    # (`resolved`), сипас ҳамон `readiness → []`.
+    #
+    # Дарвоза аз рӯйхати намоиш фарқ мекунад: он ҷавоби ҲА/НЕ медиҳад, ки
+    # гузаришро мебандад, ва ҷавоби кӯҳна ду ҳақиқати ба ҳам зидро месозад.
+    # Бинобар ин ин ҷо ҳолати ЗИНДА хонда мешавад; кэш барои намоиш даст
+    # нахӯрдааст. Дархост тарафи КОРМАНД аст ва аллакай бо ``company``
+    # маҳдуд шудааст, пас асоси «кэш JOIN-ро бартараф мекунад» ин ҷо амал
+    # намекунад.
+    open_statuses = sorted(OPEN_HANDOVER_DEFECT_STATUSES)
+    rows = HandoverDefect.objects.for_company_id(link.company_id).filter(
+        handover__property=link,
+        handover__status__in=sorted(ACTIVE_HANDOVER_STATUSES),
+    )
+    count = rows.filter(
+        # Нуқсе, ки ҷуфти воқеии Phase 5 дорад — ҳолати ЗИНДА;
+        # нуқси бе ҷуфт (масалан аз муштарӣ) — кэши худаш ягона манбаъ аст.
+        Q(construction_defect__isnull=False, construction_defect__status__in=open_statuses)
+        | Q(construction_defect__isnull=True, status_cache__in=open_statuses)
+    ).count()
+    if not count:
+        return None
+    return _blocker("open_defects", "Нуқсҳои бартарафнашуда мавҷуданд.", count=count)
 
 
 # =============================================================================
@@ -321,25 +441,40 @@ def evaluate_handover_readiness(link: CustomerProperty) -> dict[str, Any]:
         )
 
     # --- 3. Омодагии сохтмон --------------------------------------------------
+    #
+    # 【ЧАРО ҲАДДИ 0 ДАРВОЗАРО ХОМӮШ МЕКУНАД】Ҳар чор дарвозаи дигар калиди
+    # ОШКОРИ хомӯшкунӣ доранд (``payment_policy=none``,
+    # ``require_contract_documents=False``, ``block_on_open_defects=False``) —
+    # ин ЯГОНА дарвозае буд, ки надошт. Оқибаташ дар ширкати воқеӣ дида шуд:
+    # ширкате, ки модули WBS-и сохтмонро истифода намебарад, ҳеҷ гоҳ нашри
+    # пешрафт надорад, ``percent is None`` мешавад ва шохаи «нашр нест» ҳадди
+    # сиёсатро УМУМАН намепурсид — яъне ҳадро ба 0 фуровардан ҳам кӯмак
+    # намекард ва ҳеҷ объект ҳеҷ гоҳ супорида намешуд.
+    #
+    # Ҳадди 0 маънои «ман аз сохтмон ҳеҷ фоиз талаб намекунам»-ро дорад ва
+    # ҳамин тавр ҳам хонда мешавад. Барои сатрҳои мавҷуда ин рафторро танҳо
+    # дар ҳамон ҳолати вайрон (нашр нест) тағйир медиҳад: ҳадди 0 бо нашри
+    # мавҷуд аллакай ҳеҷ гоҳ намебаст (``percent < 0`` ғайриимкон аст).
     threshold = Decimal(str(policy["progress_threshold_percent"]))
-    percent = published_progress_percent(link)
-    if percent is None:
-        blockers.append(
-            _blocker(
-                "construction_not_ready",
-                "Пешрафти нашршудаи сохтмон барои ин объект вуҷуд надорад.",
-                required_percent=str(threshold),
+    if threshold > _ZERO:
+        percent = published_progress_percent(link)
+        if percent is None:
+            blockers.append(
+                _blocker(
+                    "construction_not_ready",
+                    "Пешрафти нашршудаи сохтмон барои ин объект вуҷуд надорад.",
+                    required_percent=str(threshold),
+                )
             )
-        )
-    elif percent < threshold:
-        blockers.append(
-            _blocker(
-                "construction_not_ready",
-                "Фоизи нашршудаи сохтмон аз ҳадди талабшуда камтар аст.",
-                required_percent=str(threshold),
-                current_percent=str(percent),
+        elif percent < threshold:
+            blockers.append(
+                _blocker(
+                    "construction_not_ready",
+                    "Фоизи нашршудаи сохтмон аз ҳадди талабшуда камтар аст.",
+                    required_percent=str(threshold),
+                    current_percent=str(percent),
+                )
             )
-        )
 
     # --- 4. Ҳуҷҷатҳои ҲАТМӢ ---------------------------------------------------
     #
@@ -370,17 +505,9 @@ def evaluate_handover_readiness(link: CustomerProperty) -> dict[str, Any]:
             )
 
     # --- 5. Нуқсҳои кушода ----------------------------------------------------
-    if policy["block_on_open_defects"]:
-        open_defects = HandoverDefect.objects.for_company_id(company.pk).filter(
-            handover__property=link,
-            handover__status__in=sorted(ACTIVE_HANDOVER_STATUSES),
-            status_cache__in=sorted(OPEN_HANDOVER_DEFECT_STATUSES),
-        )
-        count = open_defects.count()
-        if count:
-            blockers.append(
-                _blocker("open_defects", "Нуқсҳои бартарафнашуда мавҷуданд.", count=count)
-            )
+    defect_blocker = open_defect_blocker(link, policy)
+    if defect_blocker is not None:
+        blockers.append(defect_blocker)
 
     return {"ready": not blockers, "blockers": blockers, "warnings": warnings, "policy": policy}
 
@@ -537,6 +664,14 @@ def transition_handover(
                 "Барои ин гузариш сабаб ҳатмист.",
                 details=[{"field": "reason", "code": "required", "message": "Сабабро нависед."}],
             )
+
+        # Дарвозаи нуқс — ниг. ``DEFECT_GATED_STATUSES``.
+        if to_status in DEFECT_GATED_STATUSES:
+            defect_blocker = open_defect_blocker(locked.property, resolve_policy(locked.company))
+            if defect_blocker is not None:
+                raise err.HandoverNotReady(
+                    details={"blockers": [defect_blocker], "warnings": []},
+                )
 
         # Дарвозаи §63 — ``ready`` танҳо бо омодагии ТАСДИҚШУДА.
         if to_status in READINESS_GATED_STATUSES:
@@ -760,6 +895,644 @@ def schedule_appointment(
 
 
 # =============================================================================
+# Шаблони рӯйхати санҷиш
+# =============================================================================
+#
+# *** ЧАРО ИН БАХШ УМУМАН ПАЙДО ШУД ***
+#
+# ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+# сохта мешуд: на endpoint, на UI. Оқибаташ дар ширкати воқеӣ дида шуд —
+# ``POST /customers/handovers/{id}/checklist/`` бо 201 ҷавоб медод ва рӯйхати
+# ХОЛӢ месохт, зеро ҳеҷ шаблоне барои нусхабардорӣ набуд. Санҷиши супоридан
+# маънои худро гум мекард: нуқс аз куҷо ёфта мешавад, агар ҳеҷ банде барои
+# санҷидан набошад?
+#
+# *** ЧАРО МУҲАРРИКИ НАВ СОХТА НАШУД ***
+#
+# Семантикаи snapshot АЛЛАКАЙ дар сатҳи додаҳо буд: ``build_checklist``
+# бандҳоро ба ``HandoverChecklistItem`` НУСХА мебардорад ва
+# ``HandoverChecklist`` майдонҳои ``template``/``template_name``-ро нигоҳ
+# медорад. Камбудӣ на дар муҳаррик, балки дар НАБУДАНИ дарвозаи идора буд.
+# Ин бахш маҳз ҳамон дарвозаро мекушояд ва ба ҳамон ``build_checklist``
+# мерасонад — ҳеҷ роҳи дуюми сохтани рӯйхат пайдо намешавад.
+
+#: Slug-и audit.
+TEMPLATE_ENTITY_TYPE = "handover_checklist_template"
+TEMPLATE_ITEM_ENTITY_TYPE = "handover_checklist_template_item"
+
+#: Ҳолати шаблон нисбат ба ЯК раванди супоридан.
+#:
+#: 【ЧАРО СЕ ҲОЛАТ, НА РӮЙХАТИ ХОЛӢ】«Шаблон нест» ва «шаблон ҳаст, вале банд
+#: надорад» ду камбудии ГУНОГУНанд ва ду амали гуногун мехоҳанд: аввалӣ —
+#: «шаблон созед», дуюмӣ — «ба шаблон банд илова кунед». Рӯйхати холии
+#: хомӯшона ҳарду сабабро пинҳон мекард — маҳз ҳамин чиз камбудии аслиро
+#: чанд моҳ ноаён нигоҳ дошт.
+TEMPLATE_STATE_MISSING = "missing"
+TEMPLATE_STATE_EMPTY = "empty"
+TEMPLATE_STATE_READY = "ready"
+
+
+def template_queryset():
+    """Queryset-и пурраи шаблон — view ва сервисҳо ҳаминро истифода мебаранд."""
+    return HandoverChecklistTemplate.objects.select_related("project")
+
+
+def template_item_queryset():
+    """Queryset-и бандҳои шаблон (ҳамеша бо шаблони худ)."""
+    return HandoverChecklistTemplateItem.objects.select_related("template")
+
+
+def template_items(template: HandoverChecklistTemplate):
+    """Бандҳои ЗИНДАи шаблон бо тартиби ягона.
+
+    Ҳамон тартиб дар рӯйхати идора ва дар ``build_checklist`` истифода
+    мешавад — вагарна reorder дар экран кор мекард, вале дар рӯйхати воқеии
+    супоридан не.
+    """
+    return template.items.filter(deleted_at__isnull=True).order_by("sort_order", "created_at")
+
+
+def resolve_template(handover: PropertyHandover) -> HandoverChecklistTemplate | None:
+    """Шаблони ФАЪОЛи пешфарз барои ҳамин раванди супоридан.
+
+    Тартиб: пешфарзи ЛОИҲА → пешфарзи ШИРКАТ → ҳеҷ.
+
+    【ЧАРО ЛОИҲА АВВАЛ】Ширкате, ки ҳам манзили оддӣ ва ҳам маркази савдо
+    месозад, як рӯйхати ягонаи санҷиш дошта наметавонад. Доираи лоиҳа маҳз
+    ҳамин ҳолатро мебандад, вале ширкатҳои якнавъро маҷбур намекунад: агар
+    лоиҳа шаблони худро надошта бошад, шаблони умумиишкатӣ кор мекунад.
+    """
+    project_id = getattr(handover.property, "project_id", None)
+    base = (
+        template_queryset()
+        .for_company_id(handover.company_id)
+        .filter(is_active=True, is_default=True)
+    )
+    if project_id is not None:
+        scoped = base.filter(project_id=project_id).first()
+        if scoped is not None:
+            return scoped
+    return base.filter(project__isnull=True).first()
+
+
+def pending_template_state(
+    handover: PropertyHandover,
+) -> tuple[HandoverChecklistTemplate | None, str]:
+    """Ҳолати шаблон ПЕШ аз он ки рӯйхат сохта шавад."""
+    template = resolve_template(handover)
+    if template is None:
+        return None, TEMPLATE_STATE_MISSING
+    if not template_items(template).exists():
+        return template, TEMPLATE_STATE_EMPTY
+    return template, TEMPLATE_STATE_READY
+
+
+def checklist_template_state(checklist: HandoverChecklist) -> str:
+    """Ҳолати шаблон барои рӯйхати АЛЛАКАЙ сохташуда.
+
+    Санҷиш ба ``template_name`` такя мекунад, на ба ``template_id``: FK
+    ``SET_NULL`` аст ва шаблони нестшуда сатри кӯҳнаро ба «шаблон набуд»
+    табдил медод — ҳол он ки он вақт шаблон БУД ва номаш дар snapshot мондааст.
+    """
+    if not checklist.template_name and checklist.template_id is None:
+        return TEMPLATE_STATE_MISSING
+    if not checklist.items.filter(deleted_at__isnull=True).exists():
+        return TEMPLATE_STATE_EMPTY
+    return TEMPLATE_STATE_READY
+
+
+def _template_scope_conflict(
+    *, company, project, exclude_pk=None
+) -> HandoverChecklistTemplate | None:
+    """Шаблони пешфарзи ҲАМОН доира (агар бошад)."""
+    rows = (
+        HandoverChecklistTemplate.objects.for_company(company)
+        .filter(is_default=True)
+        .select_for_update()
+    )
+    rows = rows.filter(project__isnull=True) if project is None else rows.filter(project=project)
+    if exclude_pk is not None:
+        rows = rows.exclude(pk=exclude_pk)
+    return rows.order_by().first()
+
+
+def _demote_scope_default(*, company, project, exclude_pk=None, actor=None) -> None:
+    """Пешфарзи қаблии ҲАМОН доираро паст мекунад.
+
+    【ЧАРО ХОМӮШОНА, НА ХАТО】Дар база constraint-и «як пешфарз ба як доира»
+    ҳаст ва бе ин қадам ҳар «инро пешфарз кун» ба ``IntegrityError`` — яъне
+    500 — мебурд. Барои корбар «пешфарзро иваз кардан» ЯК амал аст, на ду.
+    """
+    previous = _template_scope_conflict(company=company, project=project, exclude_pk=exclude_pk)
+    if previous is None:
+        return
+    previous.is_default = False
+    previous.updated_by = actor
+    previous.bump_version()
+    previous.save(update_fields=["is_default", "updated_by", "row_version", "updated_at"])
+
+
+def assert_template_code_free(*, company, code: str, exclude_pk=None) -> None:
+    """``code`` дар доираи ШИРКАТ ягона аст — санҷиши ПЕШАКӢ.
+
+    【ЧАРО ШИРКАТ, НА ЛОИҲА】``code`` шиносаи МОШИНӢ аст (воридот, экспорт,
+    ҳисобот). Агар ду лоиҳа ҳар яке ``standard``-и худро дошта бошанд, ҳар
+    ҳавола ба ``standard`` номуайян мешуд. Ном (``name``) барои одам аст ва
+    ҳеҷ маҳдудияте надорад.
+
+    Constraint-и база шарти ``deleted_at`` дорад, бинобар ин DRF онро худаш
+    ба validator табдил намедиҳад — санҷиш ошкоро ин ҷо меистад, вагарна
+    такрор ба ``IntegrityError`` (500) мебурд.
+    """
+    rows = HandoverChecklistTemplate.objects.for_company(company).filter(code=code)
+    if exclude_pk is not None:
+        rows = rows.exclude(pk=exclude_pk)
+    if rows.exists():
+        raise err.ValidationError(
+            "Ин рамз аллакай дар ширкат истифода мешавад.",
+            details=[{"field": "code", "code": "duplicate", "message": "Рамзи дигар нависед."}],
+        )
+
+
+def create_template(
+    *,
+    company,
+    name: str,
+    code: str,
+    description: str = "",
+    project=None,
+    is_default: bool = False,
+    is_active: bool = True,
+    actor=None,
+    request: Any = None,
+) -> HandoverChecklistTemplate:
+    """Шаблони нав. ``is_default`` пешфарзи қаблии ҳамон доираро паст мекунад."""
+    check_tenant(company, project, label="project")
+    with transaction.atomic():
+        assert_template_code_free(company=company, code=code)
+        if is_default:
+            _demote_scope_default(company=company, project=project, actor=actor)
+        template = HandoverChecklistTemplate.objects.create(
+            company=company,
+            name=name,
+            code=code,
+            description=description,
+            project=project,
+            is_default=is_default,
+            is_active=is_active,
+            created_by=actor,
+            updated_by=actor,
+        )
+    audit.record(
+        f"{TEMPLATE_ENTITY_TYPE}.created",
+        company=company,
+        actor=actor,
+        entity_type=TEMPLATE_ENTITY_TYPE,
+        entity_id=template.pk,
+        entity_label=str(template),
+        # 【ЧАРО ``template_code``, НА ``code``】``mask_sensitive`` калиди
+        # ``code``-ро секрет мешуморад ва дар журнали аудит ``***`` менавишт —
+        # яъне «кадом шаблон сохта шуд» дар таърих гум мешуд.
+        new_values={
+            "template_code": code,
+            "is_default": is_default,
+            "project": str(project.pk) if project else None,
+        },
+        severity="notice",
+        request=request,
+    )
+    return template
+
+
+def update_template(
+    *,
+    template: HandoverChecklistTemplate,
+    expected_version: int,
+    changes: dict[str, Any],
+    actor=None,
+    request: Any = None,
+) -> HandoverChecklistTemplate:
+    """Таҳрири шаблон — version дар ДОХИЛи қулф санҷида мешавад."""
+    with transaction.atomic():
+        locked = lock_and_check(
+            HandoverChecklistTemplate,
+            pk=template.pk,
+            company=template.company,
+            expected_version=expected_version,
+            entity_type=TEMPLATE_ENTITY_TYPE,
+        )
+        before = {
+            "name": locked.name,
+            "template_code": locked.code,
+            "is_default": locked.is_default,
+            "is_active": locked.is_active,
+            "project": str(locked.project_id) if locked.project_id else None,
+        }
+        if "code" in changes and changes["code"] != locked.code:
+            assert_template_code_free(
+                company=locked.company, code=changes["code"], exclude_pk=locked.pk
+            )
+        if "project" in changes:
+            check_tenant(locked.company, changes["project"], label="project")
+
+        target_project = changes.get("project", locked.project)
+        target_default = changes.get("is_default", locked.is_default)
+        target_active = changes.get("is_active", locked.is_active)
+        # Шаблони ХОМӮШ пешфарз буда наметавонад: он гоҳ ҷои пешфарз банд
+        # мемонад, вале ``resolve_template`` (``is_active=True``) онро
+        # намеёбад — яъне ширкат бе пешфарз мемонад ва сабабашро намебинад.
+        if target_default and not target_active:
+            raise err.ValidationError(
+                "Шаблони ғайрифаъол пешфарз шуда наметавонад.",
+                details=[
+                    {
+                        "field": "is_default",
+                        "code": "inactive_default",
+                        "message": "Аввал шаблонро фаъол кунед.",
+                    }
+                ],
+            )
+        if target_default:
+            _demote_scope_default(
+                company=locked.company,
+                project=target_project,
+                exclude_pk=locked.pk,
+                actor=actor,
+            )
+
+        fields: list[str] = []
+        for name, value in changes.items():
+            setattr(locked, name, value)
+            fields.append(name)
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(update_fields=[*fields, "updated_by", "row_version", "updated_at"])
+
+    audit.record(
+        f"{TEMPLATE_ENTITY_TYPE}.updated",
+        company=locked.company,
+        actor=actor,
+        entity_type=TEMPLATE_ENTITY_TYPE,
+        entity_id=locked.pk,
+        entity_label=str(locked),
+        old_values=before,
+        new_values={
+            "name": locked.name,
+            "template_code": locked.code,
+            "is_default": locked.is_default,
+            "is_active": locked.is_active,
+        },
+        request=request,
+    )
+    return template_queryset().get(pk=locked.pk)
+
+
+def archive_template(
+    *,
+    template: HandoverChecklistTemplate,
+    expected_version: int,
+    actor=None,
+    request: Any = None,
+) -> HandoverChecklistTemplate:
+    """Шаблонро ба бойгонӣ мебарад — аз интихоби ХУДКОР мебарояд.
+
+    Бойгонӣ ``is_default``-ро низ пок мекунад: вагарна ҷои пешфарзи доира
+    банд мемонд ва шаблони нав пешфарз шуда наметавонист, ҳол он ки шаблони
+    бойгонишуда ҳеҷ гоҳ интихоб намешавад.
+
+    Ҳамон қарордоди ``BuildingViewSet.archive``: ``archived_at`` + байрақи
+    фаъолият дар ЯК транзаксия, version ҳатмӣ.
+    """
+    with transaction.atomic():
+        locked = lock_and_check(
+            HandoverChecklistTemplate,
+            pk=template.pk,
+            company=template.company,
+            expected_version=expected_version,
+            entity_type=TEMPLATE_ENTITY_TYPE,
+        )
+        if locked.archived_at is not None:
+            raise err.ValidationError(
+                "Шаблон аллакай дар бойгонӣ аст.",
+                details={"reason": "already_archived", "template": str(locked.pk)},
+            )
+        locked.archived_at = timezone.now()
+        locked.is_active = False
+        locked.is_default = False
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(
+            update_fields=[
+                "archived_at",
+                "is_active",
+                "is_default",
+                "updated_by",
+                "row_version",
+                "updated_at",
+            ]
+        )
+    audit.record(
+        f"{TEMPLATE_ENTITY_TYPE}.archived",
+        company=locked.company,
+        actor=actor,
+        entity_type=TEMPLATE_ENTITY_TYPE,
+        entity_id=locked.pk,
+        entity_label=str(locked),
+        severity="warning",
+        request=request,
+    )
+    return template_queryset().get(pk=locked.pk)
+
+
+def restore_template(
+    *,
+    template: HandoverChecklistTemplate,
+    expected_version: int,
+    actor=None,
+    request: Any = None,
+) -> HandoverChecklistTemplate:
+    """Шаблонро аз бойгонӣ бармегардонад — ФАЪОЛ, вале НЕ пешфарз.
+
+    Пешфарз барқарор НАМЕШАВАД: дар байни бойгонӣ ва баргардонидан шаблони
+    дигар пешфарз шуда метавонист ва баргардонидани хомӯшона онро мешикаст.
+    Пешфарз қарори ОШКОРи корбар аст (``PATCH is_default``).
+    """
+    with transaction.atomic():
+        locked = lock_and_check(
+            HandoverChecklistTemplate,
+            pk=template.pk,
+            company=template.company,
+            expected_version=expected_version,
+            entity_type=TEMPLATE_ENTITY_TYPE,
+        )
+        if locked.archived_at is None:
+            raise err.ValidationError(
+                "Шаблон дар бойгонӣ нест.",
+                details={"reason": "not_archived", "template": str(locked.pk)},
+            )
+        locked.archived_at = None
+        locked.is_active = True
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(
+            update_fields=["archived_at", "is_active", "updated_by", "row_version", "updated_at"]
+        )
+    audit.record(
+        f"{TEMPLATE_ENTITY_TYPE}.restored",
+        company=locked.company,
+        actor=actor,
+        entity_type=TEMPLATE_ENTITY_TYPE,
+        entity_id=locked.pk,
+        entity_label=str(locked),
+        severity="notice",
+        request=request,
+    )
+    return template_queryset().get(pk=locked.pk)
+
+
+def delete_template(
+    *,
+    template: HandoverChecklistTemplate,
+    expected_version: int,
+    actor=None,
+    request: Any = None,
+) -> None:
+    """Нест кардани шаблон — шаблони ПЕШФАРЗ рад мешавад.
+
+    *** ЧАРО МАҲЗ ``is_default`` ***
+
+    Дар ин модел «системавӣ» майдони алоҳида надорад ва дошта наметавонад:
+    ҳар шаблон ба ШИРКАТ тааллуқ дорад (``TenantOwnedModel``), сатри ҷаҳонӣ
+    вуҷуд надорад. Шаблони пешфарз бошад маҳз ҳамонест, ки ``resolve_template``
+    ба ҳар супоридани НАВ медиҳад — нест кардани он айнан ҳамон камбудиеро
+    бармегардонад, ки ин мавҷ мебандад (рӯйхати холӣ дар ҳар супоридани нав).
+    Бинобар ин нест кардан РАД мешавад ва корбар аввал бояд ошкоро пешфарзро
+    иваз кунад (``PATCH is_default=false`` ё пешфарз кардани шаблони дигар).
+    Барои «дигар истифода намешавад» роҳи дуруст БОЙГОНӢ аст, на нестшавӣ.
+    """
+    with transaction.atomic():
+        locked = lock_and_check(
+            HandoverChecklistTemplate,
+            pk=template.pk,
+            company=template.company,
+            expected_version=expected_version,
+            entity_type=TEMPLATE_ENTITY_TYPE,
+        )
+        if locked.is_default:
+            # ``Conflict`` (409), на коди НАВ: реестри хатоҳо се ҷой дорад
+            # (backend + i18n + types) ва барои як қоидаи ҳолатӣ кушодани
+            # ҳар се фоида надошт. Сабаб дар ``details.reason`` мемонад ва
+            # UI матни худро аз ҳамон мегирад.
+            raise err.Conflict(
+                "Шаблони пешфарз нест карда намешавад.",
+                details={
+                    "reason": "default_template_protected",
+                    "template": str(locked.pk),
+                    "hint": "Аввал шаблони дигарро пешфарз кунед ё инро ба бойгонӣ баред.",
+                },
+            )
+        locked.soft_delete(by=actor)
+    audit.record(
+        f"{TEMPLATE_ENTITY_TYPE}.deleted",
+        company=locked.company,
+        actor=actor,
+        entity_type=TEMPLATE_ENTITY_TYPE,
+        entity_id=locked.pk,
+        entity_label=str(locked),
+        severity="warning",
+        request=request,
+    )
+
+
+def assert_item_key_free(*, template: HandoverChecklistTemplate, key: str, exclude_pk=None) -> None:
+    """``key`` дар доираи ЯК шаблон ягона аст (constraint-и база)."""
+    rows = template.items.filter(deleted_at__isnull=True, key=key)
+    if exclude_pk is not None:
+        rows = rows.exclude(pk=exclude_pk)
+    if rows.exists():
+        raise err.ValidationError(
+            "Ин калид дар шаблон аллакай ҳаст.",
+            details=[{"field": "key", "code": "duplicate", "message": "Калиди дигар нависед."}],
+        )
+
+
+def add_template_item(
+    *,
+    template: HandoverChecklistTemplate,
+    key: str,
+    title: str,
+    sort_order: int | None = None,
+    requires_reading: bool = False,
+    actor=None,
+    request: Any = None,
+) -> HandoverChecklistTemplateItem:
+    """Банди нав. Бе ``sort_order`` ба ОХИРи рӯйхат меафтад."""
+    with transaction.atomic():
+        assert_item_key_free(template=template, key=key)
+        if sort_order is None:
+            last = template_items(template).order_by("-sort_order").first()
+            sort_order = (last.sort_order + 1) if last is not None else 1
+        row = HandoverChecklistTemplateItem.objects.create(
+            company=template.company,
+            template=template,
+            key=key,
+            title=title,
+            sort_order=sort_order,
+            requires_reading=requires_reading,
+            created_by=actor,
+            updated_by=actor,
+        )
+    audit.record(
+        f"{TEMPLATE_ITEM_ENTITY_TYPE}.created",
+        company=template.company,
+        actor=actor,
+        entity_type=TEMPLATE_ITEM_ENTITY_TYPE,
+        entity_id=row.pk,
+        entity_label=str(row),
+        new_values={"key": key, "title": title, "sort_order": sort_order},
+        request=request,
+    )
+    return row
+
+
+def update_template_item(
+    *,
+    item: HandoverChecklistTemplateItem,
+    expected_version: int,
+    changes: dict[str, Any],
+    actor=None,
+    request: Any = None,
+) -> HandoverChecklistTemplateItem:
+    """Таҳрири банд — version дар дохили қулф."""
+    with transaction.atomic():
+        locked = lock_and_check(
+            HandoverChecklistTemplateItem,
+            pk=item.pk,
+            company=item.company,
+            expected_version=expected_version,
+            entity_type=TEMPLATE_ITEM_ENTITY_TYPE,
+        )
+        before = {"key": locked.key, "title": locked.title, "sort_order": locked.sort_order}
+        if "key" in changes and changes["key"] != locked.key:
+            assert_item_key_free(template=locked.template, key=changes["key"], exclude_pk=locked.pk)
+        fields: list[str] = []
+        for name, value in changes.items():
+            setattr(locked, name, value)
+            fields.append(name)
+        locked.updated_by = actor
+        locked.bump_version()
+        locked.save(update_fields=[*fields, "updated_by", "row_version", "updated_at"])
+    audit.record(
+        f"{TEMPLATE_ITEM_ENTITY_TYPE}.updated",
+        company=locked.company,
+        actor=actor,
+        entity_type=TEMPLATE_ITEM_ENTITY_TYPE,
+        entity_id=locked.pk,
+        entity_label=str(locked),
+        old_values=before,
+        new_values={"key": locked.key, "title": locked.title, "sort_order": locked.sort_order},
+        request=request,
+    )
+    return template_item_queryset().get(pk=locked.pk)
+
+
+def delete_template_item(
+    *,
+    item: HandoverChecklistTemplateItem,
+    expected_version: int,
+    actor=None,
+    request: Any = None,
+) -> None:
+    """Банди шаблонро нест мекунад (soft-delete).
+
+    Рӯйхатҳои АЛЛАКАЙ сохташуда даст намерасанд — онҳо нусхаи ҷудогонаанд
+    (ниг. ``build_checklist``). Маҳз ҳамин чиз ин амалро бехатар мекунад.
+    """
+    with transaction.atomic():
+        locked = lock_and_check(
+            HandoverChecklistTemplateItem,
+            pk=item.pk,
+            company=item.company,
+            expected_version=expected_version,
+            entity_type=TEMPLATE_ITEM_ENTITY_TYPE,
+        )
+        locked.soft_delete(by=actor)
+    audit.record(
+        f"{TEMPLATE_ITEM_ENTITY_TYPE}.deleted",
+        company=locked.company,
+        actor=actor,
+        entity_type=TEMPLATE_ITEM_ENTITY_TYPE,
+        entity_id=locked.pk,
+        entity_label=str(locked),
+        severity="notice",
+        request=request,
+    )
+
+
+def reorder_template_items(
+    *,
+    template: HandoverChecklistTemplate,
+    items: list[dict[str, Any]],
+    actor=None,
+    request: Any = None,
+) -> list[HandoverChecklistTemplateItem]:
+    """Тартиби бандҳоро аз нав мегузорад — ҳамон қарордоди ``reorder_floors``.
+
+    Ҳар банд ``expected_version``-и худро дорад: тартиб додани рӯйхате, ки
+    дар браузери дигар аллакай тағйир ёфтааст, ба 409 мебарад, на ба «кӣ
+    охирин навишт, ҳамон ғолиб».
+
+    Банде, ки ба ин шаблон тааллуқ надорад (аз ҷумла шаблони ширкати дигар),
+    ``NotFound`` медиҳад — на 403: мавҷудияти сатр низ маълумот аст.
+    """
+    item_ids = [row["item"] for row in items]
+    if len(item_ids) != len(set(item_ids)):
+        raise err.ValidationError(
+            "Дар рӯйхати тартиб такрор ҳаст.",
+            details={"reason": "duplicate_item"},
+        )
+    with transaction.atomic():
+        rows = {
+            row.pk: row
+            for row in HandoverChecklistTemplateItem.objects.select_for_update()
+            .order_by()
+            .filter(company=template.company, template=template, pk__in=item_ids)
+        }
+        if len(rows) != len(items):
+            raise err.NotFound(
+                "Банди шаблон ёфт нашуд.",
+                details={"reason": "item_not_in_template"},
+            )
+        for payload in items:
+            row = rows[payload["item"]]
+            if row.row_version != payload["expected_version"]:
+                raise err.StaleVersion(
+                    entity_type=TEMPLATE_ITEM_ENTITY_TYPE,
+                    entity_id=row.pk,
+                    expected=payload["expected_version"],
+                    current=row.row_version,
+                )
+            row.sort_order = payload["sort_order"]
+            row.updated_by = actor
+            row.bump_version()
+            row.save(update_fields=["sort_order", "updated_by", "row_version", "updated_at"])
+    audit.record(
+        f"{TEMPLATE_ENTITY_TYPE}.items_reordered",
+        company=template.company,
+        actor=actor,
+        entity_type=TEMPLATE_ENTITY_TYPE,
+        entity_id=template.pk,
+        entity_label=str(template),
+        new_values={
+            "items": [{"item": str(row["item"]), "sort_order": row["sort_order"]} for row in items]
+        },
+        severity="notice",
+        request=request,
+    )
+    return list(template_items(template))
+
+
+# =============================================================================
 # Рӯйхати санҷиш
 # =============================================================================
 def build_checklist(
@@ -783,11 +1556,26 @@ def build_checklist(
         return existing
 
     if template is None:
-        template = (
-            HandoverChecklistTemplate.objects.for_company_id(handover.company_id)
-            .filter(is_active=True, is_default=True)
-            .first()
-        )
+        # Интихоби ХУДКОР: пешфарзи ЛОИҲА → пешфарзи ШИРКАТ (ниг.
+        # ``resolve_template``). Пештар ин ҷо танҳо як филтри ``is_default``-и
+        # умумиишкатӣ буд; ҳоло мантиқи интихоб як ҷо мемонад ва ҳам API-и
+        # идора, ҳам ин ҷо ҳамон ҷавобро мегиранд.
+        template = resolve_template(handover)
+    else:
+        # Шаблони ОШКОРО фиристодашуда бояд ФАЪОЛ бошад — вагарна «бойгонӣ
+        # шаблонро аз кор мебарорад» танҳо барои интихоби худкор рост меомад.
+        check_tenant(handover.company, template, label="template_id")
+        if not template.is_active:
+            raise err.ValidationError(
+                "Шаблони ғайрифаъол барои санҷиш истифода намешавад.",
+                details=[
+                    {
+                        "field": "template",
+                        "code": "inactive",
+                        "message": "Шаблони фаъолро интихоб кунед.",
+                    }
+                ],
+            )
     check_tenant(handover.company, template, label="template_id")
 
     with transaction.atomic():
@@ -800,9 +1588,12 @@ def build_checklist(
             updated_by=actor,
         )
         if template is not None:
-            rows = template.items.filter(deleted_at__isnull=True).order_by(
-                "sort_order", "created_at"
-            )
+            # 【SNAPSHOT】Маҳз ин ҳалқа рӯйхатро аз шаблон ҶУДО мекунад: ҳар
+            # банд сатри МУСТАҚИЛ мешавад ва тағйири баъдии шаблон (илова,
+            # ҳазф, номи нав, тартиби нав) ба рӯйхати аллакай сохташуда ҳеҷ
+            # дахл надорад. ``template_name`` низ маҳз барои ҳамин НУСХА
+            # гирифта мешавад, на аз FK хонда мешавад.
+            rows = template_items(template)
             for row in rows:
                 HandoverChecklistItem.objects.create(
                     company=handover.company,
@@ -1138,6 +1929,20 @@ def accept_handover(
                 },
             )
 
+        # *** ЧАРО ДАРВОЗАИ НУҚС ИН ҶО ТАКРОР МЕШАВАД ***
+        # Гузариш ба ``ready_for_acceptance`` акнун нуқси кушодаро мебандад,
+        # вале нуқс МЕТАВОНАД баъд аз он пайдо шавад: ``add_defect`` ҳолати
+        # супоридро тағйир НАМЕДИҲАД (қасдан — қарори «ин нуқс раванди
+        # супоридро бармегардонад ё не» аз они корманд аст). Бе ин такрор
+        # ҳамон сӯрохи қаблӣ як қадам поинтар мемонд: раванд то нуқс дар
+        # ``ready_for_acceptance`` меистод ва калид бо нуқси кушода дода
+        # мешуд.
+        defect_blocker = open_defect_blocker(locked.property, resolve_policy(locked.company))
+        if defect_blocker is not None:
+            raise err.HandoverNotReady(
+                details={"blockers": [defect_blocker], "warnings": []},
+            )
+
         acceptance, _created = HandoverAcceptance.objects.get_or_create(
             company=locked.company,
             handover=locked,
@@ -1274,27 +2079,53 @@ __all__ = [
     "ACTIVE_CONTRACT_STATUSES",
     "DEDICATED_TARGETS",
     "DEFECT_ENTITY_TYPE",
+    "DEFECT_GATED_STATUSES",
     "ENTITY_TYPE",
+    "POLICY_ENTITY_TYPE",
     "READINESS_GATED_STATUSES",
     "REASON_REQUIRED_STATUSES",
+    "TEMPLATE_ENTITY_TYPE",
+    "TEMPLATE_ITEM_ENTITY_TYPE",
+    "TEMPLATE_STATE_EMPTY",
+    "TEMPLATE_STATE_MISSING",
+    "TEMPLATE_STATE_READY",
     "TRANSITIONS",
     "accept_handover",
     "add_defect",
     "add_document",
+    "add_template_item",
+    "archive_template",
+    "assert_item_key_free",
+    "assert_template_code_free",
     "build_checklist",
     "check_tenant",
+    "checklist_template_state",
     "create_handover",
+    "create_template",
     "customer_handovers",
+    "delete_template",
+    "delete_template_item",
     "evaluate_handover_readiness",
     "handover_queryset",
     "handover_summary",
+    "materialize_policy",
+    "open_defect_blocker",
+    "pending_template_state",
     "published_progress_percent",
     "refresh_readiness",
+    "reorder_template_items",
     "resolve_policy",
+    "resolve_template",
     "resolve_unit_location",
+    "restore_template",
     "schedule_appointment",
     "set_checklist_result",
     "sync_defect_status",
     "sync_handover_defects",
+    "template_item_queryset",
+    "template_items",
+    "template_queryset",
     "transition_handover",
+    "update_template",
+    "update_template_item",
 ]

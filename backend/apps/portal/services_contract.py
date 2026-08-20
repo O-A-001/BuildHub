@@ -327,6 +327,70 @@ def _ensure_signature_evidence(contract: CustomerContract) -> None:
         )
 
 
+def _advance_property_link(
+    contract: CustomerContract, to_status: str, *, actor=None, request: Any = None
+) -> None:
+    """Ҳолати алоқаи объектро ҳамроҳи шартнома пеш мебарад.
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ ШУД ***
+
+    Матритсаи алоқа занҷири пурра дорад:
+
+        reserved → contract_pending → contracted → active → handover_pending
+                 → handed_over
+
+    ``convert_reservation_to_contract`` ҳалқаи ЯКУМро мебандад
+    (``reserved → contract_pending``), ва ``_sync_property_status``-и
+    ``services_handover`` ду ҳалқаи ОХИРро (``active → … → handed_over``).
+    Байни онҳо — ``contract_pending → contracted → active`` — ҲЕҶ ронанда
+    набуд: ``grep PropertyLinkStatus.ACTIVE`` берун аз ``services_property``
+    танҳо як ХОНИШ медод.
+
+    Оқибати воқеӣ, ки дар ширкати санҷишӣ ба даст омад: супоридан пурра
+    анҷом меёфт, давраи кафолат сохта мешуд ва муштарӣ онро дар кабинети худ
+    МЕДИД — вале ``POST /portal/warranty/`` ``422
+    property_not_handed_over`` медод, зеро алоқа ҳанӯз дар
+    ``contract_pending`` буд. ``_sync_property_status`` бошад танҳо аз
+    ``active`` оғоз мекунад ва дар ин ҳолат хомӯшона ҳеҷ кор намекард.
+
+    *** ЧАРО ДАР ҲАМИН ТРАНЗАКСИЯ, НА BEST-EFFORT ***
+
+    Ҳамон асосе, ки дар ``convert_reservation_to_contract`` навишта шудааст:
+    маҳз ин ҳолат ба муштарӣ дар портал нишон дода мешавад ва дарвозаи
+    кафолат аз он вобаста аст. Нокомии хомӯш маҳз ҳамон камбудиеро месозад,
+    ки ин функсия мебандад.
+
+    *** ЧАРО ДУ ҚАДАМИ ҶУДО ***
+
+    Матритса гузариши якбораи ``contract_pending → active``-ро иҷозат
+    намедиҳад. ``signed`` ҳуҷҷати имзошударо тасдиқ мекунад
+    (``contracted``), ва ``active`` шартномаи амалкунандаро (``active``).
+    """
+    from . import services_property
+
+    link = contract.property
+    if link is None:
+        return
+    Status = CustomerProperty.Status
+    targets = {
+        CustomerContractStatus.SIGNED: (Status.CONTRACT_PENDING, Status.CONTRACTED),
+        CustomerContractStatus.ACTIVE: (Status.CONTRACTED, Status.ACTIVE),
+    }
+    pair = targets.get(to_status)
+    if pair is None:
+        return
+    expected_from, target = pair
+    if link.status != expected_from:
+        return
+    services_property.transition_property(
+        link=link,
+        to_status=target,
+        expected_version=link.row_version,
+        actor=actor,
+        request=request,
+    )
+
+
 def transition_contract(
     *,
     contract: CustomerContract,
@@ -387,6 +451,8 @@ def transition_contract(
 
         if to_status == CustomerContractStatus.SENT_TO_CUSTOMER:
             _announce_contract(locked)
+
+        _advance_property_link(locked, to_status, actor=actor, request=request)
 
     audit.record(
         f"{ENTITY_TYPE}.status_changed",
