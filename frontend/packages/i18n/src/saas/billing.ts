@@ -32,7 +32,19 @@ export const billing: SaasNamespace = {
     "saas.billing.tax": "Андоз",
     "saas.billing.total": "Ҳамагӣ",
     "saas.billing.currency": "Асъор",
-    "saas.billing.download": "Боргирии PDF",
+
+    // --- чоп ва боргирӣ (P0-3) ---
+    // *** ЧАРО ИН ҶО «PDF» НЕСТ ***
+    // Дар лоиҳа рендери PDF ҚАСДАН вуҷуд надорад (`views_billing`-и backend
+    // ва `executive/services_reports` ҳарду ҳамин қарорро сабт кардаанд):
+    // `GET /billing/invoices/{id}/download/` HTML-и барои чоп омода медиҳад.
+    // Калиди пешина `saas.billing.download` дар ҳар се забон «Боргирии PDF»
+    // мегуфт ва тугма танҳо `window.print()`-ро даъват мекард — дурӯғи
+    // мустақим. Ҳамон намунаи `executive.review.print`/`printHint`.
+    "saas.billing.view": "Дидан",
+    "saas.billing.print": "Чоп",
+    "saas.billing.printHint":
+      "Чоп дар браузер иҷро мешавад — аз ҳамон ҷо ҳуҷҷатро ҳамчун PDF нигоҳ доштан мумкин аст. Худи система файли PDF намесозад.",
 
     // --- пардохт ва маълумоти ҳисоб ---
     "saas.billing.paymentMethod": "Тарзи пардохт",
@@ -41,6 +53,31 @@ export const billing: SaasNamespace = {
     "saas.billing.legalName": "Номи ҳуқуқӣ",
     "saas.billing.taxId": "РМА (рақами мушаххаси андозсупоранда)",
     "saas.billing.address": "Суроғаи ҳуқуқӣ",
+    "saas.billing.city": "Шаҳр",
+    "saas.billing.country": "Кишвар",
+    "saas.billing.notes": "Эзоҳ",
+
+    // --- формаи реквизитҳо (P0-2) ---
+    // Backend хатои МАХСУСИ `422 billing_profile_required` мебарорад маҳз
+    // барои он ки UI ҳамин формаро кушояд (`views_billing.BillingProfileView`).
+    // Бе форма он хато корбарро ба ҷои холӣ мебурд ва гардиши ҳисобнома баста
+    // мемонд: `services_billing.require_profile` ҳисобномаро намебарорад.
+    "saas.billing.profile": "Реквизитҳои ҳисоббаробаркунӣ",
+    "saas.billing.profileHint":
+      "Ҳамин маълумот ба ҳар ҳисобномаи обуна дохил мешавад ва аз профили намоишии ширкат ҶУДОст.",
+    "saas.billing.profileMissing": "Реквизитҳо ҳанӯз пур нашудаанд",
+    "saas.billing.profileMissingHint":
+      "То пур кардани онҳо ҳисобномаи обуна барорида намешавад.",
+    "saas.billing.profileEdit": "Тағйир додани реквизитҳо",
+    "saas.billing.profileFill": "Пур кардани реквизитҳо",
+    "saas.billing.profileSaved": "Реквизитҳо нигоҳ дошта шуданд.",
+    "saas.billing.legalNameHint":
+      "Ном маҳз ҳамон тавре, ки дар ҳуҷҷати бақайдгирӣ навишта шудааст.",
+    "saas.billing.contactEmailHint":
+      "Ҳисобнома ва огоҳии пардохт ба ҳамин суроға мераванд — он метавонад почтаи муҳосиб бошад, на почтаи соҳиб.",
+    "saas.billing.currencyHint":
+      "Коди сеҳарфаи асъор. Рӯйхати иҷозатдодашударо сервер месанҷад.",
+
     "saas.billing.overdue": "Мӯҳлати пардохт гузашт",
     "saas.billing.overdueHint": "Барои пешгирии боздошт ҳисобномаро пардохт кунед.",
 
@@ -103,7 +140,11 @@ export const billing: SaasNamespace = {
     "saas.billing.tax": "Налог",
     "saas.billing.total": "Итого",
     "saas.billing.currency": "Валюта",
-    "saas.billing.download": "Скачать PDF",
+
+    "saas.billing.view": "Просмотр",
+    "saas.billing.print": "Печать",
+    "saas.billing.printHint":
+      "Печать выполняется браузером — оттуда же документ можно сохранить в PDF. Сама система файл PDF не формирует.",
 
     "saas.billing.paymentMethod": "Способ оплаты",
     "saas.billing.nextCharge": "Следующее списание",
@@ -111,6 +152,26 @@ export const billing: SaasNamespace = {
     "saas.billing.legalName": "Юридическое наименование",
     "saas.billing.taxId": "ИНН (налоговый номер)",
     "saas.billing.address": "Юридический адрес",
+    "saas.billing.city": "Город",
+    "saas.billing.country": "Страна",
+    "saas.billing.notes": "Примечание",
+
+    "saas.billing.profile": "Платёжные реквизиты",
+    "saas.billing.profileHint":
+      "Эти данные попадают в каждый счёт по подписке и хранятся ОТДЕЛЬНО от карточки компании.",
+    "saas.billing.profileMissing": "Реквизиты ещё не заполнены",
+    "saas.billing.profileMissingHint":
+      "Пока они пустые, счёт по подписке не выставляется.",
+    "saas.billing.profileEdit": "Изменить реквизиты",
+    "saas.billing.profileFill": "Заполнить реквизиты",
+    "saas.billing.profileSaved": "Реквизиты сохранены.",
+    "saas.billing.legalNameHint":
+      "Название ровно так, как оно записано в регистрационных документах.",
+    "saas.billing.contactEmailHint":
+      "Счета и уведомления об оплате уходят на этот адрес — это может быть почта бухгалтера, а не владельца.",
+    "saas.billing.currencyHint":
+      "Трёхбуквенный код валюты. Список допустимых проверяет сервер.",
+
     "saas.billing.overdue": "Срок оплаты истёк",
     "saas.billing.overdueHint": "Оплатите счёт, чтобы избежать приостановки.",
 
@@ -163,7 +224,11 @@ export const billing: SaasNamespace = {
     "saas.billing.tax": "Tax",
     "saas.billing.total": "Total",
     "saas.billing.currency": "Currency",
-    "saas.billing.download": "Download PDF",
+
+    "saas.billing.view": "View",
+    "saas.billing.print": "Print",
+    "saas.billing.printHint":
+      "Printing happens in the browser — from there the document can be saved as a PDF. The system itself does not build a PDF file.",
 
     "saas.billing.paymentMethod": "Payment method",
     "saas.billing.nextCharge": "Next charge",
@@ -171,6 +236,26 @@ export const billing: SaasNamespace = {
     "saas.billing.legalName": "Legal name",
     "saas.billing.taxId": "Tax id",
     "saas.billing.address": "Legal address",
+    "saas.billing.city": "City",
+    "saas.billing.country": "Country",
+    "saas.billing.notes": "Note",
+
+    "saas.billing.profile": "Billing details",
+    "saas.billing.profileHint":
+      "These details go into every subscription invoice and are kept SEPARATE from the company card.",
+    "saas.billing.profileMissing": "Billing details are not filled in yet",
+    "saas.billing.profileMissingHint":
+      "While they are empty, no subscription invoice is issued.",
+    "saas.billing.profileEdit": "Edit billing details",
+    "saas.billing.profileFill": "Fill in billing details",
+    "saas.billing.profileSaved": "Billing details saved.",
+    "saas.billing.legalNameHint":
+      "The name exactly as it is written in the registration documents.",
+    "saas.billing.contactEmailHint":
+      "Invoices and payment notices go to this address — it can be the accountant's inbox rather than the owner's.",
+    "saas.billing.currencyHint":
+      "Three-letter currency code. The server checks the allowed list.",
+
     "saas.billing.overdue": "Payment is overdue",
     "saas.billing.overdueHint": "Pay the invoice to avoid suspension.",
 

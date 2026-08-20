@@ -48,6 +48,8 @@ import {
   INVOICE_STATUS_TONES,
   SUBSCRIPTION_STATUS_TONES,
 } from "../../../features/saas/shared/styles";
+import { SubscriptionActions } from "../../../features/saas/subscriptionActions";
+import { BillingProfileSection } from "../../../features/saas/billingProfile";
 
 export default function BillingPage() {
   return (
@@ -207,6 +209,17 @@ function BillingBody() {
           />
         ))}
       </section>
+
+      {/*
+        --- бекор кардан ва барқарор кардани обуна (P0-1) ---
+        Ҷавоби `cancel`/`reactivate` ҲАМОН `SubscriptionSerializer` аст,
+        бинобар ин он мустақим ба `query.setData` меафтад — саҳифа бе дархости
+        дуюм ва бе F5 ҳолати НАВРО нишон медиҳад.
+      */}
+      <SubscriptionActions subscription={data} onChanged={query.setData} />
+
+      {/* --- реквизитҳои ҳисоббаробаркунӣ (P0-2) --- */}
+      <BillingProfileSection />
 
       {/* --- рӯйхати КӮТОҲИ ҳисобномаҳо --- */}
       <RecentInvoices />

@@ -16,6 +16,7 @@ import type {
   BillingInvoiceDetail,
   BillingPayment,
   BillingPaymentDeclareBody,
+  BillingProfile,
   CompanyProfile,
   EntitlementSnapshot,
   Membership,
@@ -240,6 +241,30 @@ export function makeDeclaredPayment(overrides: Partial<BillingPayment> = {}): Bi
     refunded_at: null,
     refund_reason: "",
     created_at: "2026-08-10T00:00:00Z",
+    ...overrides,
+  };
+}
+
+/**
+ * Реквизитҳои ҳисоббаробаркунӣ — `BillingProfileSerializer`.
+ *
+ * ЯК сатр ба ҳар ширкат ва он аз `Company` ҚАСДАН ҷудост: суроғаи ҳисобнома
+ * метавонад аз суроғаи офис фарқ кунад ва ҳуҷҷат метавонад ба почтаи муҳосиб
+ * равад, на ба почтаи соҳиб (ниг. `models_billing.BillingProfile`).
+ */
+export function makeBillingProfile(overrides: Partial<BillingProfile> = {}): BillingProfile {
+  return {
+    id: "bprof-1",
+    legal_name: "ҶДММ BuildHub QA",
+    billing_email: "billing@qa.buildhub.local",
+    address: "х. Рӯдакӣ 12",
+    city: "Душанбе",
+    country: "TJ",
+    tax_id: "010012345",
+    currency: "TJS",
+    notes: "",
+    created_at: "2026-08-01T00:00:00Z",
+    updated_at: "2026-08-01T00:00:00Z",
     ...overrides,
   };
 }

@@ -17,8 +17,19 @@
 // меорад — саҳифаи ҷудо танҳо як гузариши иловагӣ мебуд. Тугмаи «Чоп»
 // ҳамон диалогро ба `window.print()` медиҳад.
 //
-// *** ЧӢ ИЛОВА ШУД: ТУГМАИ ПАРДОХТ (P0-1) ***
-// То ин мавҷ ин саҳифа ЯГОНА тугма дошт — «Боргирии PDF». Дар ҳамон вақт
+// *** ЧАРО ДИГАР ҲЕҶ ҶО «PDF» НАВИШТА НАМЕШАВАД (P0-3) ***
+// Ҳарду тугмаи ин саҳифа матни `saas.billing.download` = «Боргирии PDF»-ро
+// мегирифтанд: якум диалог мекушод, дуюм `window.print()` медод. Дар ҳамон
+// вақт дар лоиҳа рендери PDF ҚАСДАН вуҷуд надорад — қарори он ҳам дар
+// `views_billing` (`download` HTML медиҳад) ва ҳам дар
+// `executive/services_reports` сабт шудааст. Яъне тугма дар ҳар се забон
+// чизеро ваъда медод, ки система умуман сохта наметавонад. Ҳалли ростқавлона
+// иваз кардани НОМ буд, на сохтани PDF: «Дидан» ва «Чоп» + огоҳии ошкор
+// (ҳамон намунаи `executive.review.print`/`printHint`).
+//
+// *** ЧӢ ИЛОВА ШУД: ТУГМАИ ПАРДОХТ ***
+// То мавҷи пешин ин саҳифа ЯГОНА тугма дошт — ҳамон «Боргирии PDF»-и
+// болоӣ. Дар ҳамон вақт
 // `checkout` ва `declare-payment` — ду ЯГОНА сарҳади пули муштарӣ — дар
 // backend кор мекарданд, вале дар тамоми frontend ҳатто як ишора ба онҳо
 // набуд. Натиҷаи амалӣ: муштарӣ ҳисобномаи SaaS-и худро пардохт карда
@@ -157,7 +168,7 @@ function InvoicesBody() {
               data-testid={`invoice-open-${row.id}`}
               onClick={() => setOpenId(row.id)}
             >
-              {t("saas.billing.download")}
+              {t("saas.billing.view")}
             </button>
             {/*
               Тугма танҳо дар ҳуҷҷати воқеан пардохтшаванда пайдо мешавад.
@@ -225,10 +236,18 @@ function InvoicesBody() {
         open={openId !== null}
         title={detail.data?.number ?? t("saas.billing.invoices")}
         cancelLabel={t("saas.common.action.close")}
-        confirmLabel={t("saas.billing.download")}
+        confirmLabel={t("saas.billing.print")}
         onConfirm={onPrint}
         onCancel={() => setOpenId(null)}
       >
+        {/*
+          Огоҳии ошкор дар паҳлӯи тугма меистад, на дар ҳуҷҷат: маҳз ин ҷумла
+          интизории «файли PDF ҳозир меафтад»-ро пеш аз клик мебандад.
+        */}
+        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          {t("saas.billing.printHint")}
+        </p>
+
         {detail.loading && detail.data === null ? (
           <SaasLoadingState variant="inline" rows={4} />
         ) : detail.error !== null ? (
