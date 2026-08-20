@@ -83,7 +83,9 @@ const cache = new Map<string, Promise<CrmDictionaryData>>();
  */
 export function clearCrmDictionariesCache(companyId?: string | null): void {
   if (companyId === undefined || companyId === null) cache.clear();
-  else cache.delete(companyId);
+  // Калид акнун `${companyId}:${locale}` аст — ҳамаи забонҳои ҳамон ширкат
+  // тоза мешаванд, вагарна пас аз таҳрири луғат забони дигар кӯҳна мемонд.
+  else for (const key of [...cache.keys()]) if (key.startsWith(`${companyId}:`)) cache.delete(key);
 }
 
 /**
@@ -105,7 +107,7 @@ async function fetchAll<T>(
 }
 
 /** Ҳафт дархост ба таври параллел; хатои яке тамоми маҷмӯъро рад мекунад. */
-async function loadDictionaries(client: ApiClient): Promise<CrmDictionaryData> {
+async function loadDictionaries(client: ApiClient, locale: string): Promise<CrmDictionaryData> {
   const api = client.crm.dictionaries;
   const [leadSources, dealStages, lostReasons, activityTypes, salesTeams, enums, statuses] =
     await Promise.all([
@@ -114,8 +116,8 @@ async function loadDictionaries(client: ApiClient): Promise<CrmDictionaryData> {
       fetchAll<LostReason>((page) => api.lostReasons.list({ page, page_size: PAGE_SIZE })),
       fetchAll<ActivityType>((page) => api.activityTypes.list({ page, page_size: PAGE_SIZE })),
       fetchAll<SalesTeam>((page) => api.salesTeams.list({ page, page_size: PAGE_SIZE })),
-      api.meta.enums(),
-      api.meta.statuses(),
+      api.meta.enums(locale),
+      api.meta.statuses(locale),
     ]);
 
   return {
@@ -134,18 +136,32 @@ async function loadDictionaries(client: ApiClient): Promise<CrmDictionaryData> {
   };
 }
 
-/** Маълумоти кэшшуда ё дархости нав. */
-function getDictionaries(client: ApiClient, companyId: string): Promise<CrmDictionaryData> {
-  const cached = cache.get(companyId);
+/**
+ * Маълумоти кэшшуда ё дархости нав.
+ *
+ * *** ЧАРО КАЛИДИ КЭШ ЗАБОНРО ДАР БАР МЕГИРАД ***
+ *
+ * Ярлыкҳои enum-и CRM аз СЕРВЕР меоянд (`/crm/meta/enums/`) ва акнун ба забон
+ * вобастаанд. Бо калиди танҳо `companyId` забони БОРИ ЯКУМ то навсозии браузер
+ * мемонд: корбар забонро иваз мекард, тамоми интерфейс тарҷума мешуд, вале
+ * ҳолати lead, сарчашма ва навъи фаъолият дар забони пешина мемонданд.
+ */
+function getDictionaries(
+  client: ApiClient,
+  companyId: string,
+  locale: string
+): Promise<CrmDictionaryData> {
+  const key = `${companyId}:${locale}`;
+  const cached = cache.get(key);
   if (cached !== undefined) return cached;
 
-  const promise = loadDictionaries(client).catch((error: unknown) => {
+  const promise = loadDictionaries(client, locale).catch((error: unknown) => {
     // Дархости ноком набояд дар кэш монад, вагарна саҳифа то навсозии браузер
     // ҳеҷ гоҳ луғат намегирифт.
-    cache.delete(companyId);
+    cache.delete(key);
     throw error;
   });
-  cache.set(companyId, promise);
+  cache.set(key, promise);
   return promise;
 }
 
@@ -294,7 +310,7 @@ export function useCrmDictionaries(): CrmDictionariesState {
 
     let alive = true;
     setError(null);
-    getDictionaries(client, companyId).then(
+    getDictionaries(client, companyId, locale).then(
       (loaded) => {
         if (!alive) return;
         setData(loaded);
@@ -311,7 +327,7 @@ export function useCrmDictionaries(): CrmDictionariesState {
     return () => {
       alive = false;
     };
-  }, [client, companyId, reloadToken]);
+  }, [client, companyId, locale, reloadToken]);
 
   const hasKey = useCallback((key: string) => hasTranslation(locale, key), [locale]);
 

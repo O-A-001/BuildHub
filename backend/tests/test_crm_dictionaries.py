@@ -219,20 +219,25 @@ def test_meta_labels_are_translated_for_every_value():
 
     Агар тарҷума набошад, ``enum_items`` label-и англисии моделро бармегардонад
     ва ин камбудӣ ноаён мемонд; тест онро ошкор мекунад.
+
+    ``LABELS`` акнун се қабат дорад (``enum -> locale -> қимат``), бинобар ин
+    ин ҷо локали ЗАХИРА санҷида мешавад. Паритети ҳар се забон кафолати ҷудост
+    ва дар ``test_crm_meta_locale`` месанҷад.
     """
     missing: list[tuple[str, str]] = []
     for name, enum in crm_meta.ENUMS.items():
-        labels = crm_meta.LABELS.get(name, {})
+        labels = crm_meta.LABELS.get(name, {}).get(crm_meta.LABEL_FALLBACK_LOCALE, {})
         missing += [(name, str(value)) for value, _ in enum.choices if str(value) not in labels]
     assert missing == []
 
 
 def test_meta_labels_have_no_stale_keys():
     """``LABELS`` калиди «ятим» надорад — қимате, ки дар модел нест."""
-    stale: list[tuple[str, str]] = []
-    for name, labels in crm_meta.LABELS.items():
+    stale: list[tuple[str, str, str]] = []
+    for name, by_locale in crm_meta.LABELS.items():
         values = {str(value) for value, _ in crm_meta.ENUMS[name].choices}
-        stale += [(name, key) for key in labels if key not in values]
+        for locale, labels in by_locale.items():
+            stale += [(name, locale, key) for key in labels if key not in values]
     assert stale == []
 
 

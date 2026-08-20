@@ -146,11 +146,20 @@ export function createDictionariesApi(http: CrmHttp) {
      * бинобар ин ду endpoint — ва ҳеҷ кадоми онҳо дар frontend такрор намешавад.
      */
     meta: {
-      enums(): Promise<CrmMetaEnums> {
-        return http.get<CrmMetaEnums>("/crm/meta/enums/");
+      /**
+       * `locale` ИХТИЁРӢ аст, вале дар dashboard ҲАТМАН дода мешавад.
+       *
+       * ЧАРО ошкоро, на аз `Accept-Language`: забони dashboard дар
+       * `localStorage["bh.locale"]` зиндагӣ мекунад ва ба забони БРАУЗЕР
+       * ҳеҷ рабте надорад. Бе ин параметр сервер ба забони профили корбар
+       * бармегардад — яъне корбаре, ки забони интерфейсро иваз кард, ҳамоно
+       * ярлыкҳои кӯҳнаро мегирифт.
+       */
+      enums(locale?: string): Promise<CrmMetaEnums> {
+        return http.get<CrmMetaEnums>("/crm/meta/enums/", locale ? { locale } : undefined);
       },
-      statuses(): Promise<CrmMetaStatuses> {
-        return http.get<CrmMetaStatuses>("/crm/meta/statuses/");
+      statuses(locale?: string): Promise<CrmMetaStatuses> {
+        return http.get<CrmMetaStatuses>("/crm/meta/statuses/", locale ? { locale } : undefined);
       },
     },
   };

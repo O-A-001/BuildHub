@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -368,29 +368,54 @@ class _MetaView(APIView):
     required_permission = services.VIEW_PERMISSION
 
 
+#: Параметри ошкорои локал барои ҳар ду endpoint-и ``meta``.
+#:
+#: Ҳатто агар клиент онро нафиристад, ҷавоб ҳамоно локализатсия мешавад
+#: (забони корбар -> забони ширкат -> ``tg``) — ниг.
+#: ``apps.common.locale.resolve_locale``, ки ин ҷо ЯГОНА қоида барои тамоми
+#: сарҳади дохилист.
+#:
+#: ``Accept-Language`` дар ин тартиб НЕСТ ва қасдан бардошта шудааст: он
+#: танзимоти браузер аст ва интихоби ошкори худи корбарро дар профили ӯ бекор
+#: мекард (сабаби пурра — docstring-и ``apps.common.locale``).
+#:
+#: Рамзи ношинос хато НАМЕДИҲАД, балки ба зинаи навбатӣ мегузарад: ин сарҳади
+#: дохилист ва ҷадвали барчасп барои ҳар локал ҷавоби дуруст дорад.
+_LOCALE_PARAM = OpenApiParameter(
+    "locale",
+    str,
+    description="tg|ru|en. Бе он — забони корбар, баъд забони ширкат ва tg.",
+)
+
+
 class CRMEnumsView(_MetaView):
     """``GET /crm/meta/enums/`` — ҲАМАИ enum-ҳои CRM дар ЯК дархост."""
 
-    @extend_schema(tags=["crm-meta"], responses=EnumCatalogueSerializer)
+    @extend_schema(tags=["crm-meta"], responses=EnumCatalogueSerializer, parameters=[_LOCALE_PARAM])
     def get(self, request, *args, **kwargs):
         """Реестри enum-ҳо: ``{"enums": {"LeadStatus": [{"value","label"}, ...]}}``.
 
         Қиматҳо аз худи ``TextChoices``-и модел гирифта мешаванд (ниг.
         ``apps.crm.meta``), бинобар ин ин ҷавоб ҳеҷ гоҳ аз модел ҷудо намешавад
         ва frontend набояд ягон enum-ро hardcode кунад.
+
+        ``label`` ба локали дархост вобаста аст, ``value`` — НЕ. Бе ин ҷудоӣ
+        филтр ва форма пас аз иваз кардани забон мешикастанд.
         """
-        return Response({"enums": crm_meta.all_enums()})
+        return Response({"enums": crm_meta.all_enums(crm_meta.resolve_locale(request))})
 
 
 class CRMStatusesView(_MetaView):
     """``GET /crm/meta/statuses/`` — ҳолатҳо аз рӯи ДОМЕН."""
 
-    @extend_schema(tags=["crm-meta"], responses=StatusCatalogueSerializer)
+    @extend_schema(
+        tags=["crm-meta"], responses=StatusCatalogueSerializer, parameters=[_LOCALE_PARAM]
+    )
     def get(self, request, *args, **kwargs):
         """Ҳолатҳои lead, deal, фаъолият, намоиш, банд ва таваҷҷуҳ.
 
         Аз ``/meta/enums/`` ҷудост, зеро UI-и ҷадвал бояд бидонад, ки КАДОМ enum
         ба кадом объект тааллуқ дорад — «ҳамаи enum-ҳо» ба ин савол ҷавоб
-        намедиҳад.
+        намедиҳад. Локал ҳамон тавре ҳал мешавад, ки дар ``/meta/enums/``.
         """
-        return Response({"statuses": crm_meta.status_sets()})
+        return Response({"statuses": crm_meta.status_sets(crm_meta.resolve_locale(request))})
