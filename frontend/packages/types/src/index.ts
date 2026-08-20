@@ -41,8 +41,16 @@ export interface User {
   first_name: string;
   last_name: string;
   full_name: string;
-  /** Backend танҳо tg/ru-ро нигоҳ медорад; UI илова бар ин en дорад. */
-  preferred_language: "tg" | "ru";
+  /**
+   * Забони афзалиятноки корбар.
+   *
+   * ``en`` ин ҷо ИЛОВА шуд, зеро эзоҳи пешин («backend танҳо tg/ru-ро нигоҳ
+   * медорад») дигар ДУРУСТ НЕСТ: ``accounts.User.Language`` ҳар се забонро
+   * дорад ва ``PATCH /auth/me/preferences/`` онҳоро менависад. Бо навъи кӯҳна
+   * ҳар кӯшиши гузоштани ``"en"`` дар TypeScript хато медод — яъне интихоби
+   * забони англисӣ аз dashboard умуман compile намешуд.
+   */
+  preferred_language: "tg" | "ru" | "en";
   timezone: string;
   is_active: boolean;
 }

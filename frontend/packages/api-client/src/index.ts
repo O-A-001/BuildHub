@@ -977,6 +977,30 @@ export class ApiClient {
   me(): Promise<MeResponse> {
     return this.json("/auth/me/");
   }
+
+  /**
+   * `PATCH /api/v1/auth/me/preferences/` — афзалиятҳои ШАХСИИ корбари ҷорӣ.
+   *
+   * *** ЧАРО ИН МЕТОД ЛОЗИМ ШУД ***
+   * Интихобкунаки забони dashboard танҳо `localStorage["bh.locale"]`-ро
+   * менавишт, яъне сервер интихоби корбарро ҲЕҶ ГОҲ намедид. Занҷири
+   * `apps.common.locale.resolve_locale` зинаи 2-и худро аз
+   * `user.preferred_language` мегирад — ва он танҳо ҳангоми сабти ном
+   * гузошта мешуд. Натиҷа: ҳар канали БЕРУН аз ҳамон браузер (почта, SMS,
+   * PDF, огоҳинома) забони лаҳзаи сабти номро истифода мебурд, ҳарчанд корбар
+   * забонро дар интерфейс кайҳо иваз карда буд.
+   *
+   * *** ЧАРО ФАҚАТ ЯК МАЙДОН ***
+   * Сарҳади сервер рӯйхати САФЕД дорад ва ҳар калиди дигар (`email`,
+   * `is_staff`, `password`) ба модел УМУМАН намерасад. Имзои ин ҷо ҳамон
+   * маҳдудиятро такрор мекунад, то мизоҷ баданеро насозад, ки сервер хомӯшона
+   * як қисмашро мепартояд.
+   */
+  updateMyPreferences(preferences: {
+    preferred_language: MeResponse["user"]["preferred_language"];
+  }): Promise<{ user: MeResponse["user"] }> {
+    return this.patch("/auth/me/preferences/", preferences);
+  }
   selectCompany(
     company_id: string
   ): Promise<{ access: string; company: { id: string; name: string } }> {
