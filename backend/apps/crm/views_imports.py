@@ -106,7 +106,28 @@ class CRMImportJobViewSet(
             raise err.PermissionDenied(details={"required_permission": code})
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        """*** ЧАРО ТАНҲО JOB-ҲОИ ХУДӢ ***
+
+        `CRMImportJob` файли боркардашударо ДАРУНИ худ нигоҳ медорад
+        (`source_rows`) — яъне сатри job маълумоти хоми шахсиро дар бар
+        мегирад: ном, телефон, email-и даҳҳо тамос.
+
+        То ин ҷо доира танҳо аз рӯи `target` танг мешуд, на аз рӯи СОҲИБ.
+        Дар стеки зинда чунин чен шуд: ду директори ҲАМОН ширкат, ҳарду бо
+        `crm_contact.import` — директори дуюм job-и якумро мехонд, `preview`
+        мекард ва маълумоти боркардаи ӯро мегирифт, ва метавонист `confirm`
+        ё `cancel` кунад. Актёри бе иҷозати `import` (`sales_agent`) `404`
+        мегирифт — яъне дарвозаи иҷозат кор мекард, вале марзи ЭГАДОРӢ
+        умуман набуд.
+
+        `CRMExportJobViewSet` дар ҳамин домен аллакай `created_by`-ро филтр
+        мекунад, ва модел барои ҳамин индекси `(company, created_by,
+        created_at)` дорад. Яъне ин истисно буд, на қарор.
+
+        Филтр ба ҲАМАИ амалҳо зада мешавад, на танҳо ба `list`: job-и каси
+        дигар набояд на хонда шавад, на ҳолаташ иваз карда шавад.
+        """
+        queryset = super().get_queryset().filter(created_by=self.request.user)
         if self.action == "list":
             allowed = self._allowed_targets()
             if not allowed:
