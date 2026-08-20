@@ -19,7 +19,10 @@ import type {
   StaffCustomerPropertyLink,
   StaffCustomerRequest,
   StaffCustomerTimelineRow,
+  StaffHandoverPolicy,
   StaffHandoverReadiness,
+  StaffHandoverTemplate,
+  StaffHandoverTemplateItem,
   StaffInstallmentPlan,
   StaffInstallmentScheduleItem,
   StaffPaymentProof,
@@ -145,6 +148,16 @@ export const ROUTES = {
   handoverChecklist: (id: string) => `/customers/handovers/${id}/checklist/`,
   handoverAcceptance: (id: string) => `/customers/handovers/${id}/acceptance/`,
   handoverAccept: (id: string) => `/customers/handovers/${id}/accept/`,
+  // Сиёсат ва ШАБЛОН — ҳарду танзими сатҳи ШИРКАТ (`/settings/handover`).
+  handoverPolicy: "/customers/handover-policy/",
+  handoverPolicyRow: (id: string) => `/customers/handover-policy/${id}/`,
+  handoverTemplates: "/customers/handover-templates/",
+  handoverTemplate: (id: string) => `/customers/handover-templates/${id}/`,
+  handoverTemplateArchive: (id: string) => `/customers/handover-templates/${id}/archive/`,
+  handoverTemplateRestore: (id: string) => `/customers/handover-templates/${id}/restore/`,
+  handoverTemplateReorder: (id: string) => `/customers/handover-templates/${id}/reorder-items/`,
+  handoverTemplateItems: "/customers/handover-template-items/",
+  handoverTemplateItem: (id: string) => `/customers/handover-template-items/${id}/`,
   warrantyPeriods: "/customers/warranty-periods/",
   warrantyRequests: "/customers/warranty-requests/",
   timeline: (id: string) => `/customers/${id}/timeline/`,
@@ -521,5 +534,67 @@ export function makePublication(
     translations: [],
     media: [],
     ...overrides,
+  };
+}
+
+/** Сиёсати супоридани ШИРКАТ — singleton-и `/customers/handover-policy/`. */
+export function makeHandoverPolicy(
+  overrides: Partial<StaffHandoverPolicy> = {}
+): StaffHandoverPolicy {
+  return {
+    ...AUDIT,
+    id: "pol-1",
+    payment_policy: "no_overdue",
+    progress_threshold_percent: 100,
+    require_contract_documents: true,
+    block_on_open_defects: true,
+    auto_start_warranty: true,
+    warranty_months: 24,
+    warranty_type: "structure",
+    warranty_terms: "",
+    ...overrides,
+  };
+}
+
+/**
+ * Банди ШАБЛОН — `HandoverChecklistTemplateItemSerializer.Meta.fields`.
+ *
+ * `result`/`reading_value` ҚАСДАН НЕСТАНД: онҳо ба сатри рӯйхати ВОҚЕӢ
+ * тааллуқ доранд, на ба шаблон. Маҳз ҳамин ҷудоӣ snapshot-ро имконпазир
+ * мекунад.
+ */
+export function makeHandoverTemplateItem(
+  overrides: Partial<StaffHandoverTemplateItem> = {}
+): StaffHandoverTemplateItem {
+  return {
+    ...AUDIT,
+    id: "tpi-1",
+    template: "tpl-1",
+    key: "walls",
+    title: "Ҳолати деворҳо",
+    sort_order: 1,
+    requires_reading: false,
+    ...overrides,
+  };
+}
+
+/** Шаблони рӯйхати санҷиш — `HandoverChecklistTemplateSerializer.Meta.fields`. */
+export function makeHandoverTemplate(
+  overrides: Partial<StaffHandoverTemplate> = {}
+): StaffHandoverTemplate {
+  const items = overrides.items ?? [makeHandoverTemplateItem()];
+  return {
+    ...AUDIT,
+    id: "tpl-1",
+    name: "Рӯйхати стандартӣ",
+    code: "STD",
+    description: "",
+    project: null,
+    project_name: "",
+    is_default: true,
+    is_active: true,
+    ...overrides,
+    items,
+    items_count: overrides.items_count ?? items.length,
   };
 }

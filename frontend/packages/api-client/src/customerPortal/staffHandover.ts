@@ -30,8 +30,18 @@ import type {
   StaffHandoverDocument,
   StaffHandoverDocumentCreateBody,
   StaffHandoverFilters,
+  StaffHandoverPolicy,
+  StaffHandoverPolicyUpdateBody,
   StaffHandoverReadiness,
   StaffHandoverScheduleBody,
+  StaffHandoverTemplate,
+  StaffHandoverTemplateCreateBody,
+  StaffHandoverTemplateFilters,
+  StaffHandoverTemplateItem,
+  StaffHandoverTemplateItemCreateBody,
+  StaffHandoverTemplateItemUpdateBody,
+  StaffHandoverTemplateReorderBody,
+  StaffHandoverTemplateUpdateBody,
   StaffHandoverTransitionBody,
   StaffHandoverUpdateBody,
   StaffPropertyHandover,
@@ -40,6 +50,9 @@ import type {
 import { STAFF_ROOT, type CustomerPortalHttp } from "./http";
 
 const HANDOVERS = `${STAFF_ROOT}handovers/`;
+const POLICY = `${STAFF_ROOT}handover-policy/`;
+const TEMPLATES = `${STAFF_ROOT}handover-templates/`;
+const TEMPLATE_ITEMS = `${STAFF_ROOT}handover-template-items/`;
 
 function handoverPath(handoverId: UUID): string {
   return `${HANDOVERS}${handoverId}/`;
@@ -190,3 +203,149 @@ export function createStaffHandoversApi(http: CustomerPortalHttp) {
 }
 
 export type StaffHandoversApi = ReturnType<typeof createStaffHandoversApi>;
+
+/**
+ * `/customers/handover-policy/` — сиёсати супоридани ШИРКАТ (singleton).
+ *
+ * *** ЧАРО API-и ҶУДО, НА МЕТОДИ `createStaffHandoversApi` ***
+ * Ин ЯК сатри дигар бо ЯК роҳи дигар ва ЯК иҷозати дигар аст
+ * (`customers.manage_handover` барои навишт, `customers.view` барои хониш).
+ * Дар дохили API-и раванди супоридан гузоштани он маънои «ин ҳам як амали
+ * раванд аст»-ро медод — ҳол он ки он танзими сатҳи ШИРКАТ аст ва аз
+ * саҳифаи ТАНЗИМОТ даъват мешавад, на аз кортаи муштарӣ.
+ */
+export function createStaffHandoverPolicyApi(http: CustomerPortalHttp) {
+  return {
+    /**
+     * `GET handover-policy/` singleton-ро БЕ рӯйхат бармегардонад ва дар
+     * аввалин хониш онро аз сиёсати АЛЛАКАЙ АМАЛКУНАНДА месозад — бе он
+     * `PATCH` ба `id`/`row_version`-и мавҷуднабуда такя мекард.
+     */
+    get(): Promise<StaffHandoverPolicy> {
+      return http.get<StaffHandoverPolicy>(POLICY);
+    },
+
+    /** `PATCH handover-policy/{id}/` — версия ҳатмист (`InventoryViewSetMixin`). */
+    update(
+      policyId: UUID,
+      body: StaffHandoverPolicyUpdateBody,
+      expectedVersion: number
+    ): Promise<StaffHandoverPolicy> {
+      return http.patch<StaffHandoverPolicy>(
+        `${POLICY}${policyId}/`,
+        http.withVersion(body, expectedVersion)
+      );
+    },
+  };
+}
+
+export type StaffHandoverPolicyApi = ReturnType<typeof createStaffHandoverPolicyApi>;
+
+/**
+ * `/customers/handover-templates/` — ШАБЛОНи рӯйхати санҷиш.
+ *
+ * *** ЧАРО ИН API УМУМАН ПАЙДО ШУД ***
+ * `HandoverChecklistTemplate` аз рӯзи сохта шуданаш ТАНҲО аз `seed_portal`
+ * сохта мешуд. Дар ҳар ширкати ВОҚЕӢ ин маънои ҳамин буд: `POST
+ * …/checklist/` бо 201 ҷавоб медод ва рӯйхати ХОЛӢ месохт. Санҷиши супоридан
+ * бе ҳеҷ банд маънои худро гум мекард.
+ *
+ * *** ЧАРО БАНДҲО API-и ҶУДО ДОРАНД ***
+ * Дар backend онҳо ДУ route-и ҳамворанд (`handover-templates` ва
+ * `handover-template-items`), на роҳи тудартУ: `DefaultRouter` action-ҳои
+ * иловагиро аз рӯи НОМИ метод ба тартиб медарорад ва `items/reorder/` ба
+ * намунаи умумии `items/{item_id}/` меафтод. Ин ҷо ҳамон сарҳад такрор
+ * мешавад — ҳар функсия роҳи ВОҚЕИи серверро месозад.
+ *
+ * `reorder` бошад ҚАСДАН аз рӯи ШАБЛОН (`detail`) меравад: маҳз ҳамин ҷои
+ * шаблонро дар сарҳади tenant дуруст мегузорад — шаблони ширкати бегона 404
+ * мегирад, на 400.
+ */
+export function createStaffHandoverTemplatesApi(http: CustomerPortalHttp) {
+  return {
+    list(params?: StaffHandoverTemplateFilters): Promise<Paginated<StaffHandoverTemplate>> {
+      return http.getList<StaffHandoverTemplate>(TEMPLATES, { ...params });
+    },
+
+    get(templateId: UUID): Promise<StaffHandoverTemplate> {
+      return http.get<StaffHandoverTemplate>(`${TEMPLATES}${templateId}/`);
+    },
+
+    /** Версия НЕСТ — сатр ҳанӯз вуҷуд надорад. */
+    create(body: StaffHandoverTemplateCreateBody): Promise<StaffHandoverTemplate> {
+      return http.post<StaffHandoverTemplate>(TEMPLATES, body);
+    },
+
+    update(
+      templateId: UUID,
+      body: StaffHandoverTemplateUpdateBody,
+      expectedVersion: number
+    ): Promise<StaffHandoverTemplate> {
+      return http.patch<StaffHandoverTemplate>(
+        `${TEMPLATES}${templateId}/`,
+        http.withVersion(body, expectedVersion)
+      );
+    },
+
+    /**
+     * Шаблони ПЕШФАРЗ 409 `conflict` бо
+     * `details.reason = "default_template_protected"` медиҳад — UI бояд
+     * матни «аввал пешфарзро иваз кунед»-ро нависад, на хатои техникӣ.
+     */
+    remove(templateId: UUID, expectedVersion: number): Promise<void> {
+      return http.del(`${TEMPLATES}${templateId}/`, { expected_version: expectedVersion });
+    },
+
+    /** Бойгонӣ — шаблон аз интихоби ХУДКОР мебарояд ва пешфарз пок мешавад. */
+    archive(templateId: UUID, expectedVersion: number): Promise<StaffHandoverTemplate> {
+      return http.post<StaffHandoverTemplate>(
+        `${TEMPLATES}${templateId}/archive/`,
+        http.withVersion({}, expectedVersion)
+      );
+    },
+
+    /** Баргардонидан — ФАЪОЛ, вале пешфарз барқарор НАМЕШАВАД. */
+    restore(templateId: UUID, expectedVersion: number): Promise<StaffHandoverTemplate> {
+      return http.post<StaffHandoverTemplate>(
+        `${TEMPLATES}${templateId}/restore/`,
+        http.withVersion({}, expectedVersion)
+      );
+    },
+
+    /**
+     * `POST …/reorder-items/` — ҳар банд `expected_version`-и ХУД дорад,
+     * бинобар ин `http.withVersion` ин ҷо истифода НАМЕШАВАД.
+     */
+    reorderItems(
+      templateId: UUID,
+      body: StaffHandoverTemplateReorderBody
+    ): Promise<StaffHandoverTemplate> {
+      return http.post<StaffHandoverTemplate>(`${TEMPLATES}${templateId}/reorder-items/`, body);
+    },
+
+    items(templateId: UUID): Promise<Paginated<StaffHandoverTemplateItem>> {
+      return http.getList<StaffHandoverTemplateItem>(TEMPLATE_ITEMS, { template: templateId });
+    },
+
+    addItem(body: StaffHandoverTemplateItemCreateBody): Promise<StaffHandoverTemplateItem> {
+      return http.post<StaffHandoverTemplateItem>(TEMPLATE_ITEMS, body);
+    },
+
+    updateItem(
+      itemId: UUID,
+      body: StaffHandoverTemplateItemUpdateBody,
+      expectedVersion: number
+    ): Promise<StaffHandoverTemplateItem> {
+      return http.patch<StaffHandoverTemplateItem>(
+        `${TEMPLATE_ITEMS}${itemId}/`,
+        http.withVersion(body, expectedVersion)
+      );
+    },
+
+    removeItem(itemId: UUID, expectedVersion: number): Promise<void> {
+      return http.del(`${TEMPLATE_ITEMS}${itemId}/`, { expected_version: expectedVersion });
+    },
+  };
+}
+
+export type StaffHandoverTemplatesApi = ReturnType<typeof createStaffHandoverTemplatesApi>;

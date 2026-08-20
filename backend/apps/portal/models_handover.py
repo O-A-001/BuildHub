@@ -209,6 +209,24 @@ class PortalHandoverPolicy(InventoryModel):
     Сатр ИХТИЁРӢ аст: агар набошад, пешфарзи ``settings`` кор мекунад
     (``services_handover.resolve_policy``). Ин муҳим аст, зеро ҳеҷ migration-и
     маълумот барои даҳҳо tenant лозим намешавад.
+
+    *** ENDPOINT ***
+
+    ``GET`` ва ``PATCH /api/v1/customers/handover-policy/``
+    (``views_staff_handover.PortalHandoverPolicyViewSet``). То ин мавҷ модел
+    ҳеҷ endpoint НАДОШТ ва «қарори ТИҶОРАТии ҳар ширкат»-и ҳамин docstring
+    амалан танҳо аз Django admin ё seed иваз мешуд. ``GET`` сатрро дар
+    аввалин муроҷиат аз сиёсати АЛЛАКАЙ АМАЛКУНАНДА месозад
+    (``services_handover.materialize_policy``), то ``PATCH`` ``id`` ва
+    ``row_version``-и қулфи оптимистӣ дошта бошад.
+
+    *** ҲАДДИ 0 = ДАРВОЗАИ СОХТМОН ХОМӮШ ***
+
+    ``progress_threshold_percent=0`` маънои «аз сохтмон ҳеҷ фоиз талаб
+    намекунам»-ро дорад ва дарвозаи сеюми ``evaluate_handover_readiness``-ро
+    ПУРРА хомӯш мекунад — аз ҷумла ҳолати «нашри пешрафт умуман нест». Бе ин
+    ширкате, ки модули WBS-ро истифода намебарад, ҳеҷ гоҳ ҳеҷ объект супорида
+    наметавонист.
     """
 
     PaymentPolicy = HandoverPaymentPolicy
@@ -409,6 +427,20 @@ class HandoverChecklistTemplate(InventoryModel):
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=64)
     description = models.TextField(blank=True, default="")
+    #: Доираи амал: ``NULL`` = тамоми ШИРКАТ, вагарна ТАНҲО ҳамин лоиҳа.
+    #:
+    #: 【ЧАРО МАЙДОНИ НАВ, НА ҶАДВАЛИ АЛОҚА】Як шаблон ба як лоиҳа тааллуқ
+    #: дорад ё ба тамоми ширкат — муносибати M2M ҳеҷ ҳолати воқеиро ифода
+    #: намекунад ва «кадом шаблони пешфарз»-ро дубора номуайян мекард.
+    #: ``PROTECT`` ҳамон қарори ``WarrantyPeriod.project``: лоиҳае, ки
+    #: шаблони худро дорад, хомӯшона нест намешавад.
+    project = models.ForeignKey(
+        "projects.Project",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="handover_checklist_templates",
+    )
     is_default = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
 
@@ -421,15 +453,30 @@ class HandoverChecklistTemplate(InventoryModel):
                 condition=models.Q(deleted_at__isnull=True),
                 name="uq_handover_template_code",
             ),
-            # Як шаблони ПЕШФАРЗ ба як ширкат: ду пешфарз маънои «кадомашро
+            # Як шаблони ПЕШФАРЗи УМУМИИШИРКАТӢ: ду пешфарз маънои «кадомашро
             # гирем»-и тасодуфиро дошт.
+            #
+            # 【ЧАРО ДУ CONSTRAINT, НА ЯК】Дар PostgreSQL ``NULL != NULL``,
+            # бинобар ин ``UniqueConstraint(["company", "project"])`` ба
+            # шаблонҳои умумиишкатӣ (``project IS NULL``) УМУМАН татбиқ
+            # намешавад ва ду пешфарзи ширкат иҷозат дода мешуд — маҳз ҳамон
+            # номуайяние, ки constraint-и аслӣ мебаст. Аз ин рӯ доира ошкоро
+            # ба ду шарти ҶУДО тақсим мешавад.
             models.UniqueConstraint(
                 fields=["company"],
-                condition=models.Q(deleted_at__isnull=True, is_default=True),
+                condition=models.Q(deleted_at__isnull=True, is_default=True, project__isnull=True),
                 name="uq_handover_template_default",
             ),
+            models.UniqueConstraint(
+                fields=["company", "project"],
+                condition=models.Q(deleted_at__isnull=True, is_default=True, project__isnull=False),
+                name="uq_handover_template_default_project",
+            ),
         ]
-        indexes = [models.Index(fields=["company", "is_active"])]
+        indexes = [
+            models.Index(fields=["company", "is_active"]),
+            models.Index(fields=["company", "project", "is_active"]),
+        ]
 
     def __str__(self) -> str:
         return f"handover-template:{self.code}"

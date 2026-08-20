@@ -54,6 +54,14 @@ export const customersRoutes = {
    * иҷозат мекард.
    */
   progressPublications: "/customers/progress-publications",
+  /**
+   * Сиёсати супоридан дар `/settings/`, на дар `/customers/`.
+   *
+   * Сабаб: он ба ҲЕҶ як муштарӣ тааллуқ надорад — он танзими сатҳи ШИРКАТ
+   * аст (як сатр барои tenant). Гузоштани он дар кортаи муштарӣ маънои онро
+   * медод, ки корманд онро аз рӯи як муштарии тасодуфӣ ҷустуҷӯ мекунад.
+   */
+  handoverPolicy: "/settings/handover",
 } as const;
 
 // =============================================================================
@@ -97,6 +105,9 @@ export const CUSTOMERS_NAMESPACES = {
   warrantyRequestStatus: "customerPortal.warranty.status",
   warrantyRequestCategory: "customerPortal.warranty.category",
   timelineKind: "customers.timelineKind",
+  // Сиёсати пардохти супоридан — луғати МАҲАЛЛӢ (`labels.ts`), зеро муштарӣ
+  // онро ҳеҷ гоҳ намебинад ва дар `customerPortal.*` ҷои он нест.
+  handoverPaymentPolicy: "customers.handoverPolicy.payment",
 } as const;
 
 // =============================================================================

@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, viewsets
 from rest_framework import status as http_status
-from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -38,6 +38,7 @@ from .models_handover import (
     HandoverChecklistItem,
     HandoverDefectReporter,
     HandoverDocument,
+    PortalHandoverPolicy,
 )
 from .models_warranty import WarrantyPeriod
 from .serializers_staff_handover import (
@@ -46,7 +47,15 @@ from .serializers_staff_handover import (
     HandoverAppointmentSerializer,
     HandoverChecklistCreateSerializer,
     HandoverChecklistItemUpdateSerializer,
+    HandoverChecklistMissingSerializer,
     HandoverChecklistSerializer,
+    HandoverChecklistTemplateCreateSerializer,
+    HandoverChecklistTemplateItemCreateSerializer,
+    HandoverChecklistTemplateItemSerializer,
+    HandoverChecklistTemplateItemUpdateSerializer,
+    HandoverChecklistTemplateReorderSerializer,
+    HandoverChecklistTemplateSerializer,
+    HandoverChecklistTemplateUpdateSerializer,
     HandoverDefectCreateSerializer,
     HandoverDefectSerializer,
     HandoverDocumentCreateSerializer,
@@ -54,6 +63,7 @@ from .serializers_staff_handover import (
     HandoverReadinessSerializer,
     HandoverScheduleSerializer,
     HandoverTransitionSerializer,
+    PortalHandoverPolicySerializer,
     PropertyHandoverCreateSerializer,
     PropertyHandoverSerializer,
     PropertyHandoverUpdateSerializer,
@@ -270,7 +280,24 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
         if request.method == "GET":
             row = getattr(handover, "checklist", None)
             if row is None:
-                return Response({"detail": None, "items": []})
+                # *** ЧАРО ИН ҶАВОБ АКНУН ``template_state`` ДОРАД ***
+                # Пештар ин ҷо ``{"detail": None, "items": []}``-и холӣ буд ва
+                # корманд то пахши «Сохтан» намедонист, ки рӯйхат холӣ мебарояд
+                # ё не. Маҳз ҳамин хомӯшӣ камбудии аслиро пинҳон мекард. Ҳоло
+                # ҳолати шаблон ПЕШАКӢ дода мешавад ва «шаблон нест» аз
+                # «шаблон холӣ» фарқ мекунад.
+                template, state = services_handover.pending_template_state(handover)
+                return Response(
+                    HandoverChecklistMissingSerializer(
+                        {
+                            "detail": None,
+                            "items": [],
+                            "template_state": state,
+                            "template": template.pk if template is not None else None,
+                            "template_name": template.name if template is not None else "",
+                        }
+                    ).data
+                )
             return Response(safe_json(HandoverChecklistSerializer(row).data))
 
         # POST бо ``item`` натиҷаро мегузорад; POST бе он рӯйхатро месозад.
@@ -412,6 +439,344 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
         if row is None:
             raise err.HandoverNotFound("Санади қабул ҳанӯз сохта нашудааст.")
         return Response(safe_json(HandoverAcceptanceSerializer(row).data))
+
+
+class PortalHandoverPolicyViewSet(
+    AuditContextMixin,
+    InventoryViewSetMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """``/api/v1/customers/handover-policy/`` — сиёсати супоридани ШИРКАТ.
+
+    *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+    ``PortalHandoverPolicy`` аз рӯзи сохта шуданаш сиёсати ТИҶОРАТии
+    «кай калидро додан мумкин аст»-ро нигоҳ медошт, вале ҳеҷ роҳи маҳсулотии
+    тағйир надошт — танҳо Django admin ё seed. Оқибаташ дар ширкати воқеӣ
+    дида шуд: ширкате, ки модули WBS-и сохтмонро истифода намебарад, ҳеҷ гоҳ
+    фоизи НАШРШУДА надорад, ҳадди пешфарзи 100 ҳеҷ гоҳ иҷро намешавад ва
+    ``construction_not_ready`` абадӣ мемонад — ҳеҷ объект супорида намешавад.
+
+    *** ЧАРО ``GET`` РӮЙХАТ НЕСТ ***
+
+    Сатр singleton аст ва клиент ``id``-и онро пешакӣ намедонад. ``GET
+    handover-policy/`` ХУДИ объектро медиҳад (ҳамон қарори
+    ``ProcurementSettingsViewSet``), ва дар аввалин хониш онро lazily аз
+    сиёсати АЛЛАКАЙ АМАЛКУНАНДА месозад (``services_handover
+    .materialize_policy``) — бе ин ``PATCH`` ба ``id``/``row_version``-и
+    мавҷуднабуда такя мекард.
+
+    *** ЧАРО ХОНИШ ВА НАВИШТ ДУ ИҶОЗАТИ ҶУДО ***
+
+    Ҳадди омодагӣ, дарвозаи пардохт ва мӯҳлати кафолат қарори ТИҶОРАТианд, на
+    танзими техникӣ: ҳамон ``customers.manage_handover``, ки калиди квартираро
+    медиҳад. Хониш бошад ба ҳар корманди ``customers.view`` лозим аст —
+    вагарна фурӯшанда сабаби «чаро объект супорида намешавад»-ро дида
+    наметавонист. Ҳеҷ иҷозати НАВ сохта нашуд.
+    """
+
+    queryset = PortalHandoverPolicy.objects.all()
+    serializer_class = PortalHandoverPolicySerializer
+    detail_serializer_class = PortalHandoverPolicySerializer
+    audit_entity = services_handover.POLICY_ENTITY_TYPE
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
+    http_method_names = ["get", "patch", "head", "options"]
+    filter_backends: list = []
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "update": MANAGE_HANDOVER,
+        "partial_update": MANAGE_HANDOVER,
+        "default": _PERMISSION_DENY_ALL,
+    }
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Сиёсати супоридани ширкат (singleton)",
+        responses={200: PortalHandoverPolicySerializer},
+    )
+    def list(self, request, *args, **kwargs):
+        instance = services_handover.materialize_policy(request.company, actor=request.user)
+        return Response(safe_json(self.get_serializer(instance).data))
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Тағйири сиёсати супоридан",
+        request=PortalHandoverPolicySerializer,
+        responses={200: PortalHandoverPolicySerializer},
+    )
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
+
+
+class HandoverChecklistTemplateViewSet(
+    AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
+    """``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+    *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+    ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+    сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+    ҳамин буд:
+
+        POST /customers/handovers/{id}/checklist/  → 201
+        GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+    Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+    мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+    *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+    Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+    ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+    action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+    ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+    route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+    ``InventoryViewSetMixin`` пурра рост меоянд.
+
+    *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+    Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+    ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+    холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+    иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+    """
+
+    queryset = services_handover.template_queryset()
+    serializer_class = HandoverChecklistTemplateSerializer
+    detail_serializer_class = HandoverChecklistTemplateSerializer
+    audit_entity = services_handover.TEMPLATE_ENTITY_TYPE
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    filterset_fields = ["project", "is_active", "is_default"]
+    search_fields = ["name", "code"]
+    ordering_fields = ["name", "code", "created_at"]
+    ordering = ["name"]
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "create": MANAGE_HANDOVER,
+        "partial_update": MANAGE_HANDOVER,
+        "destroy": MANAGE_HANDOVER,
+        "archive": MANAGE_HANDOVER,
+        "restore": MANAGE_HANDOVER,
+        "reorder_items": MANAGE_HANDOVER,
+        "default": _PERMISSION_DENY_ALL,
+    }
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Шаблони нави рӯйхати санҷиш",
+        request=HandoverChecklistTemplateCreateSerializer,
+        responses={201: HandoverChecklistTemplateSerializer},
+    )
+    def create(self, request, *args, **kwargs):
+        write = HandoverChecklistTemplateCreateSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        write.is_valid(raise_exception=True)
+        row = services_handover.create_template(
+            company=request.company,
+            name=write.validated_data["name"],
+            code=write.validated_data["code"],
+            description=write.validated_data.get("description", ""),
+            project=write.validated_data.get("project"),
+            is_default=write.validated_data.get("is_default", False),
+            is_active=write.validated_data.get("is_active", True),
+            actor=request.user,
+            request=request,
+        )
+        # *** ЧАРО ИН ҶО ``safe_json`` НЕСТ ***
+        # ``mask_sensitive`` калиди ``code``-ро СЕКРЕТ мешуморад (он барои
+        # ``otp_code``/``recovery_code`` навишта шудааст) ва ҷавоби ``POST``
+        # ``code: "***"`` бармегардонд — ҳол он ки ҳамон сатр дар ``GET`` рамзи
+        # ВОҚЕИРО медод. Дар стенди зинда маҳз ҳамин фарқ дида шуд. Ин ҷавоб
+        # ҳеҷ сирр надорад: ном, рамзи шаблон ва рӯйхати бандҳо. Ҳамон қарори
+        # ``readiness``-и ҳамин файл.
+        body = HandoverChecklistTemplateSerializer(row).data
+        return Response(body, status=201, headers=self.get_success_headers(body))
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Таҳрири шаблон",
+        request=HandoverChecklistTemplateUpdateSerializer,
+        responses={200: HandoverChecklistTemplateSerializer},
+    )
+    def partial_update(self, request, *args, **kwargs):
+        expected = self.get_expected_version()
+        write = HandoverChecklistTemplateUpdateSerializer(
+            data=request.data, context=self.get_serializer_context(), partial=True
+        )
+        write.is_valid(raise_exception=True)
+        row = services_handover.update_template(
+            # ``get_object`` доираи tenant-ро мегузорад: шаблони ширкати
+            # бегона ба ин ҷо намерасад ва 404 мегирад, на 403.
+            template=self.get_object(),
+            expected_version=expected,
+            changes=dict(write.validated_data),
+            actor=request.user,
+            request=request,
+        )
+        # ``safe_json`` НЕСТ — ниг. эзоҳи ``create`` (калиди ``code``).
+        return Response(HandoverChecklistTemplateSerializer(row).data)
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Нест кардани шаблон (шаблони ПЕШФАРЗ рад мешавад)",
+        responses={204: None},
+    )
+    def destroy(self, request, *args, **kwargs):
+        services_handover.delete_template(
+            template=self.get_object(),
+            expected_version=self.get_expected_version(),
+            actor=request.user,
+            request=request,
+        )
+        return Response(status=http_status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Бойгонӣ — шаблон аз интихоби ХУДКОР мебарояд",
+        request=None,
+        responses={200: HandoverChecklistTemplateSerializer},
+    )
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        row = services_handover.archive_template(
+            template=self.get_object(),
+            expected_version=self.get_expected_version(),
+            actor=request.user,
+            request=request,
+        )
+        # ``safe_json`` НЕСТ — ниг. эзоҳи ``create`` (калиди ``code``).
+        return Response(HandoverChecklistTemplateSerializer(row).data)
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Баргардонидан аз бойгонӣ (пешфарз барқарор НАМЕШАВАД)",
+        request=None,
+        responses={200: HandoverChecklistTemplateSerializer},
+    )
+    @action(detail=True, methods=["post"])
+    def restore(self, request, pk=None):
+        row = services_handover.restore_template(
+            template=self.get_object(),
+            expected_version=self.get_expected_version(),
+            actor=request.user,
+            request=request,
+        )
+        # ``safe_json`` НЕСТ — ниг. эзоҳи ``create`` (калиди ``code``).
+        return Response(HandoverChecklistTemplateSerializer(row).data)
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Тартиби нави бандҳо (ҳар банд version-и ХУД дорад)",
+        request=HandoverChecklistTemplateReorderSerializer,
+        responses={200: HandoverChecklistTemplateSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="reorder-items")
+    def reorder_items(self, request, pk=None):
+        template = self.get_object()
+        payload = HandoverChecklistTemplateReorderSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        services_handover.reorder_template_items(
+            template=template,
+            items=list(payload.validated_data["items"]),
+            actor=request.user,
+            request=request,
+        )
+        template.refresh_from_db()
+        # ``safe_json`` НЕСТ — ниг. эзоҳи ``create`` (калиди ``code``).
+        return Response(HandoverChecklistTemplateSerializer(template).data)
+
+
+class HandoverChecklistTemplateItemViewSet(
+    AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
+    """``/api/v1/customers/handover-template-items/`` — бандҳои шаблон.
+
+    Route-и ҳамвор бо филтри ҳатмии ``?template=`` дар UI. Сарҳади tenant
+    ҳамон сарҳади ``TenantScopedViewSetMixin`` аст: банди ширкати бегона дар
+    queryset нест → 404.
+    """
+
+    queryset = services_handover.template_item_queryset()
+    serializer_class = HandoverChecklistTemplateItemSerializer
+    detail_serializer_class = HandoverChecklistTemplateItemSerializer
+    audit_entity = services_handover.TEMPLATE_ITEM_ENTITY_TYPE
+    permission_classes = [HasPermission, RequiresFeature]
+    required_feature = Feature.CUSTOMER_PORTAL
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    filterset_fields = ["template"]
+    ordering_fields = ["sort_order", "created_at"]
+    ordering = ["sort_order", "created_at"]
+    required_permissions = {
+        "list": VIEW_PERMISSION,
+        "retrieve": VIEW_PERMISSION,
+        "create": MANAGE_HANDOVER,
+        "partial_update": MANAGE_HANDOVER,
+        "destroy": MANAGE_HANDOVER,
+        "default": _PERMISSION_DENY_ALL,
+    }
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Банди нави шаблон (бе `sort_order` ба ОХИР меафтад)",
+        request=HandoverChecklistTemplateItemCreateSerializer,
+        responses={201: HandoverChecklistTemplateItemSerializer},
+    )
+    def create(self, request, *args, **kwargs):
+        write = HandoverChecklistTemplateItemCreateSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        write.is_valid(raise_exception=True)
+        row = services_handover.add_template_item(
+            template=write.validated_data["template"],
+            key=write.validated_data["key"],
+            title=write.validated_data["title"],
+            sort_order=write.validated_data.get("sort_order"),
+            requires_reading=write.validated_data.get("requires_reading", False),
+            actor=request.user,
+            request=request,
+        )
+        body = safe_json(HandoverChecklistTemplateItemSerializer(row).data)
+        return Response(body, status=201, headers=self.get_success_headers(body))
+
+    @extend_schema(
+        tags=[STAFF_HANDOVER_TAG],
+        summary="Таҳрири банд",
+        request=HandoverChecklistTemplateItemUpdateSerializer,
+        responses={200: HandoverChecklistTemplateItemSerializer},
+    )
+    def partial_update(self, request, *args, **kwargs):
+        expected = self.get_expected_version()
+        write = HandoverChecklistTemplateItemUpdateSerializer(
+            data=request.data, context=self.get_serializer_context(), partial=True
+        )
+        write.is_valid(raise_exception=True)
+        row = services_handover.update_template_item(
+            item=self.get_object(),
+            expected_version=expected,
+            changes=dict(write.validated_data),
+            actor=request.user,
+            request=request,
+        )
+        return Response(safe_json(HandoverChecklistTemplateItemSerializer(row).data))
+
+    @extend_schema(tags=[STAFF_HANDOVER_TAG], responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        services_handover.delete_template_item(
+            item=self.get_object(),
+            expected_version=self.get_expected_version(),
+            actor=request.user,
+            request=request,
+        )
+        return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
 class WarrantyPeriodViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -602,5 +967,8 @@ __all__ = [
     "STAFF_WARRANTY_TAG",
     "CustomerHandoverViewSet",
     "CustomerWarrantyRequestViewSet",
+    "HandoverChecklistTemplateItemViewSet",
+    "HandoverChecklistTemplateViewSet",
+    "PortalHandoverPolicyViewSet",
     "WarrantyPeriodViewSet",
 ]

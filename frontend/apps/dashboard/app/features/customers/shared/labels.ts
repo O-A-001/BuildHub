@@ -462,6 +462,256 @@ const MESSAGES: Readonly<Record<string, Triple>> = {
     "The checklist requires the `customers.manage_handover` permission.",
   ],
 
+  // --- Сиёсати супоридани ШИРКАТ (`/settings/handover`) -----------------------
+  //
+  // Ин экран ба ЯК муштарӣ тааллуқ надорад — он танзими сатҳи ширкат аст.
+  // Матнҳо ошкоро мегӯянд, ки ҳар калид ЧӢ КОР мекунад, зеро ҳар яке
+  // дарвозаи воқеии супоридани квартираро мекушояд ё мебандад.
+  "customers.handoverPolicy.title": [
+    "Сиёсати супоридани объект",
+    "Политика передачи объекта",
+    "Handover policy",
+  ],
+  "customers.handoverPolicy.subtitle": [
+    "Кай калиди квартира дода мешавад — қарори тиҷоратии ширкати шумо",
+    "Когда выдаются ключи — коммерческое решение вашей компании",
+    "When keys are handed over — your company's commercial decision",
+  ],
+  "customers.handoverPolicy.gates": ["Дарвозаҳои омодагӣ", "Ворота готовности", "Readiness gates"],
+  "customers.handoverPolicy.warranty": ["Кафолати худкор", "Автогарантия", "Automatic warranty"],
+  "customers.handoverPolicy.save": ["Нигоҳ доштан", "Сохранить", "Save"],
+  "customers.handoverPolicy.saving": ["Нигоҳ дошта истодааст…", "Сохранение…", "Saving…"],
+  "customers.handoverPolicy.saved": ["Сиёсат нигоҳ дошта шуд", "Политика сохранена", "Policy saved"],
+  "customers.handoverPolicy.readOnly": [
+    "Барои тағйир иҷозати `customers.manage_handover` лозим аст.",
+    "Для изменения нужно разрешение `customers.manage_handover`.",
+    "Changing this requires the `customers.manage_handover` permission.",
+  ],
+
+  "customers.handoverPolicy.paymentPolicy": [
+    "Дарвозаи пардохт",
+    "Ворота оплаты",
+    "Payment gate",
+  ],
+  "customers.handoverPolicy.paymentPolicyHint": [
+    "Оё қарзи муштарӣ супоридани объектро мебандад.",
+    "Блокирует ли долг клиента передачу объекта.",
+    "Whether the customer's debt blocks the handover.",
+  ],
+  // Се қимати `HandoverPaymentPolicy`. Онҳо дар луғати `customerPortal.*`
+  // НЕСТАНД ва набояд бошанд: муштарӣ сиёсати ширкатро ҳеҷ гоҳ намебинад —
+  // танҳо натиҷаи онро («омода/омода не»).
+  "customers.handoverPolicy.payment.none": [
+    "Қарз халал намерасонад",
+    "Долг не мешает",
+    "Debt does not block",
+  ],
+  "customers.handoverPolicy.payment.no_overdue": [
+    "Танҳо қисти муҳлатгузашта мебандад",
+    "Блокирует только просроченный платёж",
+    "Only an overdue instalment blocks",
+  ],
+  "customers.handoverPolicy.payment.fully_paid": [
+    "Танҳо пас аз пардохти пурра",
+    "Только после полной оплаты",
+    "Only after full payment",
+  ],
+
+  "customers.handoverPolicy.threshold": [
+    "Ҳадди фоизи нашршудаи сохтмон",
+    "Порог опубликованного прогресса стройки",
+    "Published construction progress threshold",
+  ],
+  "customers.handoverPolicy.thresholdHint": [
+    "0..100. Қимати 0 ин дарвозаро ПУРРА хомӯш мекунад — онро ширкате истифода мебарад, ки пешрафти сохтмонро дар система нашр намекунад.",
+    "0..100. Значение 0 ПОЛНОСТЬЮ отключает это условие — его используют компании, которые не публикуют прогресс стройки в системе.",
+    "0..100. A value of 0 turns this gate OFF entirely — for companies that do not publish construction progress in the system.",
+  ],
+  "customers.handoverPolicy.requireDocuments": [
+    "Ҳуҷҷатҳои ҳатмии шартнома пур бошанд",
+    "Обязательные документы договора заполнены",
+    "Required contract documents are complete",
+  ],
+  "customers.handoverPolicy.blockOnDefects": [
+    "Нуқси кушода супоридани объектро мебандад",
+    "Открытый дефект блокирует передачу",
+    "An open defect blocks the handover",
+  ],
+  "customers.handoverPolicy.blockOnDefectsHint": [
+    "Ин дарвоза ҳам ба оғози раванд ва ҳам ба гузариш «омода барои қабул» ва худи қабул васл аст.",
+    "Это условие действует и на начало процесса, и на переход «готово к приёмке», и на саму приёмку.",
+    "This gate applies to the start of the process, to the \"ready for acceptance\" transition and to the acceptance itself.",
+  ],
+  "customers.handoverPolicy.autoStartWarranty": [
+    "Пас аз анҷоми супоридан кафолатро худкор оғоз кун",
+    "После завершения передачи запускать гарантию автоматически",
+    "Start the warranty automatically once the handover completes",
+  ],
+  "customers.handoverPolicy.warrantyMonths": [
+    "Давомнокии кафолат (моҳ)",
+    "Длительность гарантии (мес.)",
+    "Warranty duration (months)",
+  ],
+  "customers.handoverPolicy.warrantyMonthsHint": [
+    "Ҳадди ақал 1 моҳ. Кафолати сифр-моҳа маънои надорад — онро бо хомӯш кардани оғози худкор ифода кунед.",
+    "Минимум 1 месяц. Нулевая гарантия не имеет смысла — выключите автозапуск.",
+    "At least 1 month. A zero-month warranty is meaningless — switch the automatic start off instead.",
+  ],
+  "customers.handoverPolicy.warrantyType": ["Навъи кафолат", "Тип гарантии", "Warranty type"],
+  "customers.handoverPolicy.warrantyTerms": ["Шартҳои кафолат", "Условия гарантии", "Warranty terms"],
+  "customers.handoverPolicy.warrantyTermsHint": [
+    "Айнан он матне, ки дар шартномаи ширкати шумо навишта шудааст. Система онро ТАФСИР намекунад.",
+    "Ровно тот текст, что записан в договоре вашей компании. Система его НЕ интерпретирует.",
+    "Exactly the text written in your company's contract. The system does not interpret it.",
+  ],
+
+  // --- Шаблони рӯйхати санҷиши супоридан --------------------------------------
+  //
+  // *** ЧАРО ИН БЛОК УМУМАН ПАЙДО ШУД ***
+  // `HandoverChecklistTemplate` ТАНҲО аз `seed_portal` сохта мешуд: на
+  // endpoint, на экран. Дар ҳар ширкати ВОҚЕӢ `POST …/checklist/` бо 201
+  // ҷавоб медод ва рӯйхати ХОЛӢ месохт — санҷиши супоридан маънои худро гум
+  // мекард.
+  "customers.handoverTemplate.title": [
+    "Шаблони рӯйхати санҷиш",
+    "Шаблон чек-листа приёмки",
+    "Handover checklist template",
+  ],
+  "customers.handoverTemplate.subtitle": [
+    "Бандҳое, ки ба ҳар супоридани НАВ нусхабардорӣ мешаванд",
+    "Пункты, которые копируются в каждую НОВУЮ приёмку",
+    "The items copied into every NEW handover",
+  ],
+  "customers.handoverTemplate.snapshotHint": [
+    "Тағйири шаблон ба рӯйхатҳои АЛЛАКАЙ сохташуда дахл надорад: ҳар супоридан нусхаи ҷудогонаи худро мегирад.",
+    "Изменение шаблона не затрагивает УЖЕ созданные чек-листы: каждая приёмка получает собственную копию.",
+    "Changing the template does not touch checklists that already exist: every handover keeps its own copy.",
+  ],
+  "customers.handoverTemplate.readOnly": [
+    "Барои тағйири шаблон иҷозати `customers.manage_handover` лозим аст.",
+    "Для изменения шаблона нужно разрешение `customers.manage_handover`.",
+    "Changing the template requires the `customers.manage_handover` permission.",
+  ],
+  "customers.handoverTemplate.caption": [
+    "Шаблонҳои рӯйхати санҷиши ин ширкат",
+    "Шаблоны чек-листа приёмки этой компании",
+    "Handover checklist templates of this company",
+  ],
+  "customers.handoverTemplate.empty": [
+    "Ҳанӯз ягон шаблон нест",
+    "Шаблонов пока нет",
+    "No template yet",
+  ],
+  "customers.handoverTemplate.emptyHint": [
+    "То он даме ки шаблон нест, ҳар супоридани нав рӯйхати санҷиши ХОЛӢ мегирад ва нуқс ёфта намешавад.",
+    "Пока шаблона нет, каждая новая приёмка получает ПУСТОЙ чек-лист и дефекты не находятся.",
+    "Until a template exists, every new handover gets an EMPTY checklist and no defect is ever found.",
+  ],
+
+  "customers.handoverTemplate.column.name": ["Ном", "Название", "Name"],
+  "customers.handoverTemplate.column.code": ["Рамз", "Код", "Code"],
+  "customers.handoverTemplate.column.scope": ["Доира", "Область", "Scope"],
+  "customers.handoverTemplate.column.items": ["Бандҳо", "Пункты", "Items"],
+  "customers.handoverTemplate.column.state": ["Ҳолат", "Состояние", "State"],
+  "customers.handoverTemplate.column.actions": ["Амалҳо", "Действия", "Actions"],
+
+  "customers.handoverTemplate.scope.company": ["Тамоми ширкат", "Вся компания", "Whole company"],
+  "customers.handoverTemplate.state.default": ["Пешфарз", "По умолчанию", "Default"],
+  "customers.handoverTemplate.state.active": ["Фаъол", "Активен", "Active"],
+  "customers.handoverTemplate.state.archived": ["Дар бойгонӣ", "В архиве", "Archived"],
+
+  "customers.handoverTemplate.action.create": ["Шаблони нав", "Новый шаблон", "New template"],
+  "customers.handoverTemplate.action.addItem": ["Илова кардани банд", "Добавить пункт", "Add item"],
+  "customers.handoverTemplate.action.archive": ["Ба бойгонӣ", "В архив", "Archive"],
+  "customers.handoverTemplate.action.restore": ["Аз бойгонӣ", "Из архива", "Restore"],
+  "customers.handoverTemplate.action.delete": ["Нест кардан", "Удалить", "Delete"],
+  "customers.handoverTemplate.action.makeDefault": [
+    "Пешфарз кардан",
+    "Сделать основным",
+    "Make default",
+  ],
+  "customers.handoverTemplate.action.up": ["Боло", "Вверх", "Up"],
+  "customers.handoverTemplate.action.down": ["Поён", "Вниз", "Down"],
+  "customers.handoverTemplate.action.select": ["Кушодани шаблон", "Открыть шаблон", "Open template"],
+
+  "customers.handoverTemplate.field.name": ["Номи шаблон", "Название шаблона", "Template name"],
+  "customers.handoverTemplate.field.code": ["Рамз", "Код", "Code"],
+  "customers.handoverTemplate.field.codeHint": [
+    "Шиносаи МОШИНӢ дар доираи ширкат — ҳарф, рақам ва аломатҳои `-`, `_`, `.`.",
+    "МАШИННЫЙ идентификатор в пределах компании — буквы, цифры и знаки `-`, `_`, `.`.",
+    "A MACHINE identifier, unique per company — letters, digits and `-`, `_`, `.`.",
+  ],
+  "customers.handoverTemplate.field.description": ["Тавсиф", "Описание", "Description"],
+  "customers.handoverTemplate.field.default": [
+    "Ин шаблонро ПЕШФАРЗ кун",
+    "Сделать шаблон ОСНОВНЫМ",
+    "Make this the DEFAULT template",
+  ],
+  "customers.handoverTemplate.field.defaultHint": [
+    "Маҳз ҳамин шаблон ба ҳар супоридани нав меафтад. Дар як доира як пешфарз мешавад — қаблӣ худкор паст мешавад.",
+    "Именно этот шаблон попадает в каждую новую приёмку. В одной области один основной — предыдущий понижается автоматически.",
+    "This is the template every new handover picks up. One default per scope — the previous one is demoted automatically.",
+  ],
+  "customers.handoverTemplate.field.itemKey": ["Калид", "Ключ", "Key"],
+  "customers.handoverTemplate.field.itemKeyHint": [
+    "Ҳарфи хурд, рақам ва `_` — калид дар доираи шаблон ягона аст.",
+    "Строчные буквы, цифры и `_` — ключ уникален в пределах шаблона.",
+    "Lower-case letters, digits and `_` — the key is unique within the template.",
+  ],
+  "customers.handoverTemplate.field.itemTitle": ["Матни банд", "Текст пункта", "Item text"],
+  "customers.handoverTemplate.field.requiresReading": [
+    "Нишондоди ҳисобкунакро талаб мекунад",
+    "Требует показания счётчика",
+    "Requires a meter reading",
+  ],
+
+  "customers.handoverTemplate.dialog.create": [
+    "Шаблони нави рӯйхати санҷиш",
+    "Новый шаблон чек-листа",
+    "New checklist template",
+  ],
+  "customers.handoverTemplate.dialog.addItem": [
+    "Банди нави шаблон",
+    "Новый пункт шаблона",
+    "New template item",
+  ],
+  "customers.handoverTemplate.dialog.archive": [
+    "Шаблонро ба бойгонӣ барем?",
+    "Отправить шаблон в архив?",
+    "Archive the template?",
+  ],
+  "customers.handoverTemplate.dialog.archiveHint": [
+    "Шаблони бойгонишуда ба супоридани нав дигар намеафтад. Рӯйхатҳои аллакай сохташуда бетағйир мемонанд.",
+    "Архивный шаблон больше не попадает в новые приёмки. Уже созданные чек-листы не меняются.",
+    "An archived template is no longer picked up by new handovers. Existing checklists are untouched.",
+  ],
+  "customers.handoverTemplate.dialog.delete": [
+    "Шаблонро нест кунем?",
+    "Удалить шаблон?",
+    "Delete the template?",
+  ],
+  "customers.handoverTemplate.dialog.deleteHint": [
+    "Шаблони ПЕШФАРЗ нест карда намешавад — аввал шаблони дигарро пешфарз кунед ё инро ба бойгонӣ баред.",
+    "ОСНОВНОЙ шаблон удалить нельзя — сначала назначьте основным другой или отправьте этот в архив.",
+    "The DEFAULT template cannot be deleted — make another one default first, or archive this one.",
+  ],
+
+  "customers.handoverTemplate.items.caption": [
+    "Бандҳои шаблон бо тартиби иҷро",
+    "Пункты шаблона в порядке выполнения",
+    "Template items in execution order",
+  ],
+  "customers.handoverTemplate.items.empty": [
+    "Шаблон ҳаст, вале ягон банд надорад",
+    "Шаблон есть, но в нём нет ни одного пункта",
+    "The template exists but has no items",
+  ],
+  "customers.handoverTemplate.items.emptyHint": [
+    "Рӯйхати санҷиш сохта мешавад, вале ХОЛӢ мемонад — банд илова кунед.",
+    "Чек-лист создастся, но останется ПУСТЫМ — добавьте пункты.",
+    "The checklist will be created but stay EMPTY — add items.",
+  ],
+
   // --- Кафолат (Phase 9.8) ----------------------------------------------------
   //
   // Кодҳои enum (навъ, ҳолат, мавзӯъ) ин ҷо НЕСТАНД — онҳо аз
