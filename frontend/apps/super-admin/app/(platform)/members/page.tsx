@@ -10,30 +10,57 @@
 // такрор НАМЕКУНЕМ (он дар сервер аст), вале банди меню бе иҷозат нишон
 // дода намешавад ва хатои 403 матни фаҳмо мегирад.
 //
-// *** ЧАРО UUID-и КОРБАР ДАСТӢ ВОРИД МЕШАВАД ***
-// Backend ҳеҷ endpoint-и ҷустуҷӯи корбари ГЛОБАЛӢ надорад: `/memberships/`
-// дар доираи як tenant кор мекунад ва консол tenant надорад. Интихобгари
-// «зебо» маънои дархости номавҷудро медошт. Ин қарзи ошкор аст — то пайдо
-// шудани ҷустуҷӯи глобалӣ оператор ID-ро аз саҳифаи ширкат мегирад.
+// *** ЧАРО UUID-и КОРБАР ҲАМОНО ДАСТӢ ВОРИД МЕШАВАД ***
+// Ин ЯГОНА майдони дастии боқимондаи консол аст ва он қарзи backend мебошад,
+// на камбудии UI. Ҳамаи феҳристҳои корбар дар система дар доираи ЯК tenant
+// кор мекунанд (`/memberships/` бо `X-Company-ID`), ва консол мафҳуми tenant
+// надорад — ҳамаи дархостҳои он cross-tenant мебошанд. Ягона рӯйхати глобалӣ
+// `GET /platform/members/`-и ҲАМИН саҳифа аст, вале он маҳз онҳоеро дорад, ки
+// АЛЛАКАЙ ҳақи платформа доранд — яъне барои «ба кӣ ҳақ диҳем?» ҷавоб надорад.
+// Интихобгар сохтан маънои дархости номавҷудро медошт. То пайдо шудани
+// ҷустуҷӯи глобалӣ матни ёрирасон ошкоро мегӯяд, ки рамзро аз куҷо гирифтан
+// мумкин аст (`platform.team.form.userIdHint`).
+//
+// *** ЧАРО САҲИФАБАНДӢ ИЛОВА ШУД ***
+// Саҳифа `page_size: 50`-и САХТ навишташуда мефиристод ва сатрҳои 51+
+// хомӯшона нопадид мешуданд. Дар рӯйхати онҳое, ки ҳақи cross-tenant доранд,
+// сатри ноаён маънои ҳисоби фаромӯшшударо дорад — маҳз ҳамон чизе, ки аудити
+// амниятӣ бояд бинад.
 //
 // ҲЕҶ export-и иловагӣ дар ин файл набошад (дарси Phase 8).
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { formatDateTime, platformRoleLabel } from "@buildhub/i18n";
 import { PLATFORM_ROLES, type PlatformMembership, type PlatformRole } from "@buildhub/types";
 import { usePlatformAuth } from "../../auth";
-import { orDash, shortId } from "../../components/platformValue";
+import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
+import {
+  PlatformEmptyView,
+  PlatformPager,
+  PlatformTechnicalId,
+} from "../../features/pageStates";
+import { PLATFORM_PAGE_SIZE, optionalFlag, useUrlFilters } from "../../features/urlFilters";
 import { useLocale } from "../../locale";
 
-export default function MembersPage() {
+function MembersTable(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
+  const { params, page, setParam, goToPage } = useUrlFilters("/members");
 
   const [rows, setRows] = useState<PlatformMembership[]>([]);
-  const [activeOnly, setActiveOnly] = useState(false);
+  const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  /**
+   * Ҳисобаки навсозӣ.
+   *
+   * Баъди `grant`/`revoke` рӯйхат бояд аз нав хонда шавад, вале ҳеҷ филтр
+   * иваз намешавад — яъне `filters` ҳамон шахсиятро нигоҳ медорад ва
+   * `useEffect` худ ба худ оташ намегирад. Ҳисобак вобастагии ОШКОРИ
+   * «аз нав хон» аст.
+   */
+  const [reloadToken, setReloadToken] = useState(0);
 
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState<PlatformRole>("support");
@@ -42,25 +69,46 @@ export default function MembersPage() {
   const [formErrorKey, setFormErrorKey] = useState<string | null>(null);
   const [successKey, setSuccessKey] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setErrorKey(null);
-    try {
-      const data = await client.platform.members.list(
-        activeOnly ? { active: true, page_size: 50 } : { page_size: 50 }
-      );
-      setRows(data.results);
-    } catch (error) {
-      setRows([]);
-      setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
-    } finally {
-      setLoading(false);
-    }
-  }, [activeOnly, client, locale]);
+  const activeOnly = optionalFlag(params, "active") === true;
+
+  const filters = useMemo(
+    () => ({
+      // `active=false` дар backend ҲЕҶ маъно надорад
+      // (`request.query_params.get("active") == "true"`), бинобар ин чекбокси
+      // холӣ параметрро УМУМАН намефиристад — ниг. `optionalFlag`.
+      ...(activeOnly ? { active: true as const } : {}),
+      page,
+      page_size: PLATFORM_PAGE_SIZE,
+    }),
+    [activeOnly, page]
+  );
 
   useEffect(() => {
+    let cancelled = false;
+    const load = async (): Promise<void> => {
+      setLoading(true);
+      setErrorKey(null);
+      try {
+        const data = await client.platform.members.list(filters);
+        if (cancelled) return;
+        setRows(data.results);
+        setCount(data.count);
+      } catch (error) {
+        if (cancelled) return;
+        setRows([]);
+        setCount(0);
+        setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
     void load();
-  }, [load]);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, filters, locale, reloadToken]);
+
+  const reload = useCallback(() => setReloadToken((value) => value + 1), []);
 
   const onGrant = useCallback(async () => {
     if (userId.trim() === "") {
@@ -79,13 +127,13 @@ export default function MembersPage() {
       setSuccessKey("platform.team.form.success");
       setUserId("");
       setNote("");
-      await load();
+      reload();
     } catch (error) {
       setFormErrorKey(platformErrorKey(locale, error, "platform.common.error"));
     } finally {
       setSubmitting(false);
     }
-  }, [client, load, locale, note, role, userId]);
+  }, [client, locale, note, reload, role, userId]);
 
   const onRevoke = useCallback(
     async (membershipId: string) => {
@@ -93,12 +141,12 @@ export default function MembersPage() {
       try {
         // Сабаб дар БАДАН меравад — view `?reason=`-и query-ро намехонад.
         await client.platform.members.revoke(membershipId, { reason: "revoked from console" });
-        await load();
+        reload();
       } catch (error) {
         setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
       }
     },
-    [client, load, locale]
+    [client, locale, reload]
   );
 
   return (
@@ -123,6 +171,13 @@ export default function MembersPage() {
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
           />
+          {/*
+            Матни ёрирасон қарзи ошкорро НОМ мебарад: ҳеҷ ҷустуҷӯи глобалии
+            корбар дар backend нест, бинобар ин ин ҷо интихобгар вуҷуд надорад
+            ва оператор бояд бидонад, ки рамзро аз куҷо гирад. Бе он майдон
+            ҳамчун «сӯрохи бе шарҳ» менамуд.
+          */}
+          <span className="muted">{t("platform.team.form.userIdHint")}</span>
         </div>
 
         <div className="field">
@@ -173,10 +228,10 @@ export default function MembersPage() {
             id="member-active"
             type="checkbox"
             checked={activeOnly}
-            onChange={(event) => setActiveOnly(event.target.checked)}
+            onChange={(event) => setParam("active", event.target.checked ? "true" : "")}
           />
         </div>
-        <button type="button" onClick={() => void load()}>
+        <button type="button" onClick={reload}>
           {t("platform.common.action.refresh")}
         </button>
       </div>
@@ -190,7 +245,7 @@ export default function MembersPage() {
       {loading ? <p className="muted">{t("platform.common.loading")}</p> : null}
 
       {!loading && rows.length === 0 && errorKey === null ? (
-        <p className="muted">{t("platform.common.empty")}</p>
+        <PlatformEmptyView filtered={activeOnly} t={t} />
       ) : null}
 
       {rows.length > 0 ? (
@@ -212,17 +267,37 @@ export default function MembersPage() {
                 const live = row.is_active && row.revoked_at === null;
                 return (
                   <tr key={row.id}>
-                    <td title={row.user_id}>
-                      {row.user_email === "" ? shortId(row.user_id) : row.user_email}
+                    {/*
+                      `user_email` `source="user.email"` аст ва метавонад холӣ
+                      бошад. Дар он ҳолат ба ҷои порчаи буридашуда рамзи ПУРРА
+                      нишон дода мешавад: маҳз ҳамон рамз ба формаи болоӣ
+                      («Додани ҳақи платформа») ворид мешавад, пас он бояд
+                      қобили нусхабардорӣ бошад.
+                    */}
+                    <td data-label={t("platform.team.column.email")}>
+                      {row.user_email === "" ? (
+                        <PlatformTechnicalId
+                          value={row.user_id}
+                          label={t("platform.common.technicalId")}
+                        />
+                      ) : (
+                        row.user_email
+                      )}
                     </td>
-                    <td>{platformRoleLabel(locale, row.role)}</td>
-                    <td>
+                    <td data-label={t("platform.team.column.role")}>
+                      {platformRoleLabel(locale, row.role)}
+                    </td>
+                    <td data-label={t("platform.team.column.state")}>
                       {live ? t("platform.team.state.live") : t("platform.team.state.revoked")}
                     </td>
-                    <td>{formatDateTime(locale, row.granted_at)}</td>
-                    <td>{orDash(formatDateTime(locale, row.revoked_at))}</td>
-                    <td>{orDash(row.note)}</td>
-                    <td>
+                    <td data-label={t("platform.team.column.grantedAt")}>
+                      {formatDateTime(locale, row.granted_at)}
+                    </td>
+                    <td data-label={t("platform.team.column.revokedAt")}>
+                      {orDash(formatDateTime(locale, row.revoked_at))}
+                    </td>
+                    <td data-label={t("platform.team.column.note")}>{orDash(row.note)}</td>
+                    <td data-label={t("platform.common.actions")}>
                       <button type="button" disabled={!live} onClick={() => void onRevoke(row.id)}>
                         {t("platform.team.revoke.action")}
                       </button>
@@ -234,6 +309,24 @@ export default function MembersPage() {
           </table>
         </div>
       ) : null}
+
+      <PlatformPager
+        page={page}
+        count={count}
+        pageSize={PLATFORM_PAGE_SIZE}
+        onGo={goToPage}
+        t={t}
+      />
     </section>
+  );
+}
+
+export default function MembersPage(): React.ReactElement {
+  // `useSearchParams()` ҳатман дар дохили `Suspense` — вагарна `next build`
+  // меафтад ва `tsc` инро НАМЕБИНАД (дарси Phase 8/9).
+  return (
+    <Suspense fallback={null}>
+      <MembersTable />
+    </Suspense>
   );
 }

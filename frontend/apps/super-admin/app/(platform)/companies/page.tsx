@@ -33,6 +33,8 @@ import {
 import { usePlatformAuth } from "../../auth";
 import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
+import { PlatformEmptyView } from "../../features/pageStates";
+import { hasActiveFilters } from "../../features/urlFilters";
 import { useLocale } from "../../locale";
 
 /** Андозаи саҳифа — ҳамон пешфарзи `DefaultPageNumberPagination`. */
@@ -252,7 +254,7 @@ function CompaniesTable() {
       {loading ? <p className="muted">{t("platform.common.loading")}</p> : null}
 
       {!loading && errorKey === null && rows.length === 0 ? (
-        <p className="muted">{t("platform.common.noResults")}</p>
+        <PlatformEmptyView filtered={hasActiveFilters(new URLSearchParams(query))} t={t} />
       ) : null}
 
       {rows.length > 0 ? (
@@ -275,18 +277,20 @@ function CompaniesTable() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>
+                  <td data-label={t("platform.companies.column.name")}>
                     <Link href={`/companies/${row.id}`}>{row.name}</Link>
                   </td>
-                  <td>{row.slug}</td>
-                  <td>{platformStatusLabel(locale, "companyStatus", row.status)}</td>
-                  <td>
+                  <td data-label={t("platform.companies.column.slug")}>{row.slug}</td>
+                  <td data-label={t("platform.companies.column.status")}>
+                    {platformStatusLabel(locale, "companyStatus", row.status)}
+                  </td>
+                  <td data-label={t("platform.companies.column.owner")}>
                     {row.owner_email === ""
                       ? t("platform.companies.noOwner")
                       : row.owner_email}
                   </td>
-                  <td>{orDash(row.plan_code)}</td>
-                  <td>
+                  <td data-label={t("platform.companies.column.plan")}>{orDash(row.plan_code)}</td>
+                  <td data-label={t("platform.companies.column.subscription")}>
                     {row.subscription_status === ""
                       ? t("platform.companies.noSubscription")
                       : platformStatusLabel(
@@ -295,10 +299,14 @@ function CompaniesTable() {
                           row.subscription_status
                         )}
                   </td>
-                  <td>{row.user_count}</td>
-                  <td>{row.project_count}</td>
-                  <td>{formatDateTime(locale, row.created_at)}</td>
-                  <td>{orDash(formatDateTime(locale, row.last_activity_at))}</td>
+                  <td data-label={t("platform.companies.column.users")}>{row.user_count}</td>
+                  <td data-label={t("platform.companies.column.projects")}>{row.project_count}</td>
+                  <td data-label={t("platform.companies.column.createdAt")}>
+                    {formatDateTime(locale, row.created_at)}
+                  </td>
+                  <td data-label={t("platform.companies.column.lastActivity")}>
+                    {orDash(formatDateTime(locale, row.last_activity_at))}
+                  </td>
                 </tr>
               ))}
             </tbody>

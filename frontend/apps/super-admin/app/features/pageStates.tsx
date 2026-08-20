@@ -52,6 +52,73 @@ export function PlatformErrorView({ state, t }: PlatformErrorViewProps): React.R
   );
 }
 
+export interface PlatformEmptyViewProps {
+  /**
+   * Оё ҳоло ақаллан ЯК филтр фаъол аст.
+   *
+   * Ин на «зебоӣ», балки ду ҳолати комилан ҷудо мебошанд ва оператор аз рӯи
+   * онҳо қарори МУХОЛИФ мегирад: «маълумот нест» маънои «ин ҷо ҳанӯз ҳеҷ чиз
+   * рӯй надод»-ро дорад ва кор ин ҷо тамом мешавад, «филтр ҳамаро бурид»
+   * бошад маънои «маълумот ҲАСТ, шумо онро пинҳон кардед»-ро дорад ва кор
+   * маҳз аз тоза кардани филтр давом мекунад. То ин мавҷ ҳарду як матн
+   * («Ҳоло ягон сабт нест») мегирифтанд ва дар таҳқиқи ҳодиса ин ба хулосаи
+   * «рӯйдод сабт нашуд» мебурд, дар ҳоле ки рӯйдод буд.
+   */
+  filtered: boolean;
+  t: (key: string) => string;
+}
+
+/**
+ * Ҳолати «рӯйхат холист» бо фарқи ОШКОРИ ду сабаб.
+ *
+ * Калидҳои `platform.common.emptyHint`/`noResultsHint` дар луғат аз аввал
+ * буданд ва ҲЕҶ ҶО истифода намешуданд — ин компонент маҳз онҳоро ба кор
+ * меандозад.
+ */
+export function PlatformEmptyView({ filtered, t }: PlatformEmptyViewProps): React.ReactElement {
+  return (
+    <div>
+      <p className="muted">{t(filtered ? "platform.common.noResults" : "platform.common.empty")}</p>
+      <p className="muted">
+        {t(filtered ? "platform.common.noResultsHint" : "platform.common.emptyHint")}
+      </p>
+    </div>
+  );
+}
+
+export interface PlatformTechnicalIdProps {
+  value: string | null | undefined;
+  /** Матни «ин идентификатори техникист» — аз луғат меояд. */
+  label: string;
+}
+
+/**
+ * Идентификатори техникӣ, ки ба НОМ табдил дода НАМЕШАВАД.
+ *
+ * *** ЧАРО ПУРРА, НА БУРИДА ***
+ * `shortId()` «414d0c50…» медод. Он ҳам ном НЕСТ, ҳам ҳамчун идентификатор
+ * бефоида аст: оператор наметавонад онро ба формаи дигар нусхабардорӣ кунад ва
+ * маҷбур мешавад қиматро аз DevTools ё аз `title`-и hover бигирад — дар
+ * телефон `title` умуман вуҷуд надорад. Агар қимат ба ном табдил дода
+ * НАШАВАД, ягона шакли фоиданоки он ПУРРА будани он аст.
+ *
+ * `<code>` ва `aria-label` ошкоро мегӯянд, ки ин рамзи МОШИНӢ аст — маҳз
+ * ҳамон истиснои «UUID-и қасдан техникӣ».
+ */
+export function PlatformTechnicalId({
+  value,
+  label,
+}: PlatformTechnicalIdProps): React.ReactElement {
+  if (value === null || value === undefined || value.trim() === "") {
+    return <span>—</span>;
+  }
+  return (
+    <code className="tech-id" aria-label={`${label}: ${value}`}>
+      {value}
+    </code>
+  );
+}
+
 export interface PlatformPagerProps {
   page: number;
   count: number;

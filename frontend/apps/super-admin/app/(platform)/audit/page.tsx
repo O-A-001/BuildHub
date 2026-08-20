@@ -8,54 +8,120 @@
 // оператор фикр мекард, ки филтр кор кард — рӯйхати ноқис бошад ба хулосаи
 // нодуруст дар таҳқиқи ҳодиса мебурд. Аз ин рӯ форма маҳз ҳамон серо дорад.
 //
+// *** ЧАРО САҲИФАБАНДӢ ИЛОВА ШУД ***
+// То ин мавҷ саҳифа `page_size: 50` -и САХТ навишташуда мефиристод ва ҳеҷ
+// идоракунандаи саҳифа надошт. Backend бошад пагинатсияи пурра дорад
+// (`DefaultPageNumberPagination`) ва `count` -ро мефиристад. Натиҷа: сатри
+// 51-ум ва баъдӣ ХОМӮШОНА партофта мешуданд. Дар журнали аудит ин камбудии
+// намоиш нест — он ба хулосаи «чунин рӯйдод набуд» мебарад, дар ҳоле ки
+// рӯйдод буд ва танҳо аз тирезаи 50-сатра берун монд.
+//
+// *** ЧАРО СУТУНИ «АМАЛ» РАМЗИ ХОМ МЕМОНАД ***
+// Ин endpoint ҳамаи рӯйдодҳои `company IS NULL`-и ТАМОМИ доменҳоро мебарорад.
+// Ченкунӣ дар пойгоҳи зинда: дар паҳлӯи `platform.login` ҳамчунин
+// `purchase_order.created`, `construction_task.commented`, `supplier.created`,
+// `public_site.settings_updated` ва даҳҳои дигар меистанд — луғати амалҳо
+// КУШОДА аст ва ҳар домени нав онро дароз мекунад. Луғати НОПУРРА бадтар аз
+// набудани он мебуд: як қисми сатрҳо тарҷума мешуданд, қисми дигар не, ва
+// оператор роҳи фарқ кардани онҳоро надошт. Илова бар ин, майдони филтри
+// «Амал» мутобиқати ДАҚИҚ мекунад — матни тарҷумашуда бо қимате, ки ба филтр
+// даровардан лозим аст, рост намеомад.
+//
 // ҲЕҶ export-и иловагӣ дар ин файл набошад (дарси Phase 8).
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { formatDateTime, platformStatusLabel } from "@buildhub/i18n";
 import type { PlatformAuditEvent } from "@buildhub/types";
 import { usePlatformAuth } from "../../auth";
-import { orDash, shortId } from "../../components/platformValue";
+import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
+import { useCompanyDirectory } from "../../features/companyDirectory";
+import {
+  PlatformEmptyView,
+  PlatformPager,
+  PlatformTechnicalId,
+} from "../../features/pageStates";
+import {
+  PLATFORM_PAGE_SIZE,
+  hasActiveFilters,
+  useUrlFilters,
+} from "../../features/urlFilters";
 import { useLocale } from "../../locale";
 
 const SEVERITIES = ["info", "notice", "warning", "critical"] as const;
 
-export default function AuditPage() {
+function AuditTable(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
+  const { query, params, page, setParam, reset, goToPage } = useUrlFilters("/audit");
+  const directory = useCompanyDirectory();
 
   const [rows, setRows] = useState<PlatformAuditEvent[]>([]);
-  const [action, setAction] = useState("");
-  const [severity, setSeverity] = useState("");
-  const [company, setCompany] = useState("");
+  const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setErrorKey(null);
-    try {
-      const data = await client.platform.audit.list({
-        action: action.trim() === "" ? undefined : action.trim(),
-        severity: severity === "" ? undefined : severity,
-        company: company.trim() === "" ? undefined : company.trim(),
-        page_size: 50,
-      });
-      setRows(data.results);
-    } catch (error) {
-      setRows([]);
-      setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
-    } finally {
-      setLoading(false);
-    }
-  }, [action, client, company, locale, severity]);
+  const action = params.get("action") ?? "";
+  const severity = params.get("severity") ?? "";
+  const company = params.get("company") ?? "";
+
+  /** Фарқи «холӣ» аз «филтр ҳамаро бурид» — `page` ҳисоб намешавад. */
+  const filtered = hasActiveFilters(params);
+
+  const filters = useMemo(
+    () => ({
+      action: action === "" ? undefined : action,
+      severity: severity === "" ? undefined : severity,
+      company: company === "" ? undefined : company,
+      page,
+      page_size: PLATFORM_PAGE_SIZE,
+    }),
+    [action, company, page, severity]
+  );
 
   useEffect(() => {
+    let cancelled = false;
+    const load = async (): Promise<void> => {
+      setLoading(true);
+      setErrorKey(null);
+      try {
+        const data = await client.platform.audit.list(filters);
+        if (cancelled) return;
+        setRows(data.results);
+        setCount(data.count);
+      } catch (error) {
+        if (cancelled) return;
+        setRows([]);
+        setCount(0);
+        setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
     void load();
-    // Танҳо ҳангоми боркунӣ: филтрҳо бо тугмаи ошкор татбиқ мешаванд, то ҳар
-    // ҳарфи навишташуда як дархости `platform_read` нахӯрад.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client]);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, filters, locale]);
+
+  /**
+   * Номи ширкат ё нишонаи ҳақиқати ҷорӣ.
+   *
+   * СЕ ҳолати ҶУДО: рӯйдод ба ҳеҷ ширкат тааллуқ надорад (`null` — ҳолати
+   * МУНТАЗИРИ ин endpoint, зеро он маҳз рӯйдодҳои `company IS NULL`-ро низ
+   * мебарорад); ном ёфт шуд; ва ID ҳаст, вале дар феҳрист нест (ширкати
+   * ҳазфшуда ё феҳристи нопурра) — он гоҳ рамзи ПУРРАИ техникӣ нишон дода
+   * мешавад, на порчаи «414d0c50…», ки на ном аст ва на қобили нусхабардорӣ.
+   */
+  const companyCell = useCallback(
+    (id: string | null): React.ReactElement => {
+      if (id === null) return <span>{t("platform.audit.noCompany")}</span>;
+      const name = directory.nameOf(id);
+      if (name !== null) return <span>{name}</span>;
+      return <PlatformTechnicalId value={id} label={t("platform.common.technicalId")} />;
+    },
+    [directory, t]
+  );
 
   return (
     <section>
@@ -65,11 +131,24 @@ export default function AuditPage() {
       <div className="filters">
         <div className="field">
           <label htmlFor="audit-action">{t("platform.audit.filter.action")}</label>
+          {/*
+            Филтри матнӣ бо `defaultValue` + `onBlur`/Enter кор мекунад, на бо
+            `value`-и идорашаванда: ҳар ҳарфи навишташуда як дархости
+            `platform_read` мехӯрад ва рӯйхатро дар мобайни навиштан иваз
+            мекунад. Ҳамон қарори майдони ҷустуҷӯи саҳифаи «Ширкатҳо».
+          */}
           <input
             id="audit-action"
             type="text"
-            value={action}
-            onChange={(event) => setAction(event.target.value)}
+            key={`action-${query}`}
+            defaultValue={action}
+            onBlur={(event) => setParam("action", event.target.value.trim())}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                setParam("action", event.currentTarget.value.trim());
+              }
+            }}
           />
         </div>
 
@@ -78,7 +157,7 @@ export default function AuditPage() {
           <select
             id="audit-severity"
             value={severity}
-            onChange={(event) => setSeverity(event.target.value)}
+            onChange={(event) => setParam("severity", event.target.value)}
           >
             <option value="">{t("platform.common.all")}</option>
             {SEVERITIES.map((code) => (
@@ -91,16 +170,49 @@ export default function AuditPage() {
 
         <div className="field">
           <label htmlFor="audit-company">{t("platform.audit.filter.company")}</label>
-          <input
-            id="audit-company"
-            type="text"
-            value={company}
-            onChange={(event) => setCompany(event.target.value)}
-          />
+          {/*
+            Интихобгар ба ҷои майдони UUID.
+
+            Пештар оператор маҷбур буд рамзи 36-ҳарфаро аз саҳифаи дигар
+            нусхабардорӣ карда, ДАСТӢ ин ҷо гузорад — як хатои ҳарф филтри
+            «холӣ» медод ва ҳеҷ паём набуд. Феҳрист аз ҳамон
+            `GET /platform/companies/` меояд, ки дарвозаи он
+            `platform.company_view` аст — ҳақи ҳар СЕ нақши платформа.
+
+            Агар феҳрист бор нашавад (масалан 403-и ғайримунтазир), майдони
+            матнӣ бармегардад: рӯйхати ширкатҳо ороиши намоиш аст ва набудани
+            он набояд филтрро УМУМАН аз даст диҳад.
+          */}
+          {directory.unavailable ? (
+            <>
+              <input
+                id="audit-company"
+                type="text"
+                key={`company-${query}`}
+                defaultValue={company}
+                onBlur={(event) => setParam("company", event.target.value.trim())}
+              />
+              <span className="muted">{t("platform.common.company.directoryUnavailable")}</span>
+            </>
+          ) : (
+            <select
+              id="audit-company"
+              value={company}
+              disabled={directory.loading}
+              onChange={(event) => setParam("company", event.target.value)}
+            >
+              <option value="">{t("platform.common.all")}</option>
+              {directory.companies.map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
-        <button type="button" onClick={() => void load()}>
-          {t("platform.common.action.apply")}
+        <button type="button" onClick={reset}>
+          {t("platform.common.action.reset")}
         </button>
       </div>
 
@@ -113,7 +225,7 @@ export default function AuditPage() {
       {loading ? <p className="muted">{t("platform.common.loading")}</p> : null}
 
       {!loading && rows.length === 0 && errorKey === null ? (
-        <p className="muted">{t("platform.common.noResults")}</p>
+        <PlatformEmptyView filtered={filtered} t={t} />
       ) : null}
 
       {rows.length > 0 ? (
@@ -134,24 +246,68 @@ export default function AuditPage() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>{formatDateTime(locale, row.occurred_at)}</td>
-                  <td>{row.action}</td>
-                  <td>{platformStatusLabel(locale, "auditSeverity", row.severity)}</td>
-                  <td>{platformStatusLabel(locale, "auditSource", row.source)}</td>
-                  <td title={row.company_id ?? ""}>
-                    {row.company_id === null
-                      ? t("platform.audit.noCompany")
-                      : shortId(row.company_id)}
+                  <td data-label={t("platform.audit.column.occurredAt")}>
+                    {formatDateTime(locale, row.occurred_at)}
                   </td>
-                  <td title={row.actor_id ?? ""}>{shortId(row.actor_id)}</td>
-                  <td>{orDash(row.entity_label === "" ? row.entity_type : row.entity_label)}</td>
-                  <td>{orDash(row.reason)}</td>
+                  <td data-label={t("platform.audit.column.action")}>{row.action}</td>
+                  <td data-label={t("platform.audit.column.severity")}>
+                    {platformStatusLabel(locale, "auditSeverity", row.severity)}
+                  </td>
+                  <td data-label={t("platform.audit.column.source")}>
+                    {platformStatusLabel(locale, "auditSource", row.source)}
+                  </td>
+                  <td data-label={t("platform.audit.column.company")}>
+                    {companyCell(row.company_id)}
+                  </td>
+                  {/*
+                    Иҷрокунанда ба ном табдил дода НАМЕШАВАД ва ин қарори
+                    ошкор аст. Ченкунии зинда нишон дод, ки дар ин рӯйхат
+                    иҷрокунандагон на танҳо операторони платформа, балки
+                    корбарони ОДДИИ ширкатҳо низ ҳастанд (рӯйдодҳои
+                    `auth.login`). Ягона феҳристи глобалӣ дар backend
+                    `/platform/members/` мебошад ва он ТАНҲО узвияти платформаро
+                    дорад — яъне барои қисми зиёди сатрҳо ҷавоб намедиҳад, ва
+                    дарвозаи он `platform.company_manage` аст, ки танҳо
+                    `super_admin` дорад. Ҷадвале, ки як қисми сатрҳоро бо ном
+                    ва қисми дигарро бо рамз нишон медиҳад, аз ҷадвали яксон
+                    БАДТАР аст. Аз ин рӯ рамзи ПУРРАИ техникӣ чоп мешавад.
+                  */}
+                  <td data-label={t("platform.audit.column.actor")}>
+                    <PlatformTechnicalId
+                      value={row.actor_id}
+                      label={t("platform.common.technicalId")}
+                    />
+                  </td>
+                  <td data-label={t("platform.audit.column.entity")}>
+                    {orDash(row.entity_label === "" ? row.entity_type : row.entity_label)}
+                  </td>
+                  <td data-label={t("platform.audit.column.reason")}>{orDash(row.reason)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : null}
+
+      <PlatformPager
+        page={page}
+        count={count}
+        pageSize={PLATFORM_PAGE_SIZE}
+        onGo={goToPage}
+        t={t}
+      />
     </section>
+  );
+}
+
+export default function AuditPage(): React.ReactElement {
+  // `useSearchParams()` дар саҳифаи пешрендершаванда ҳатман дар дохили
+  // `Suspense` бошад — вагарна `next build` меафтад ва `tsc` инро НАМЕБИНАД
+  // (дарси Phase 8/9). `fallback` матни тарҷумашуда надорад: `useLocale()`
+  // дар дохили сарҳад ҳанӯз дастрас нест.
+  return (
+    <Suspense fallback={null}>
+      <AuditTable />
+    </Suspense>
   );
 }
