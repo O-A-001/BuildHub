@@ -295,6 +295,11 @@ def validate_inspector(*, company, user):
     return user
 
 
+#: Ҳолатҳое, ки дар онҳо шаблон ҳанӯз иваз шуда метавонад — то ``start``
+#: snapshot-ро ба сатрҳои натиҷа моддӣ кунад.
+PRE_START_STATUSES = frozenset({InspectionStatus.DRAFT, InspectionStatus.SCHEDULED})
+
+
 def _assert_mutable(inspection: Inspection) -> None:
     """Санҷиши анҷомёфта тағйирнопазир аст — танҳо ``reopen``."""
     if inspection.status in FINAL_STATUSES:
@@ -309,6 +314,29 @@ def _assert_mutable(inspection: Inspection) -> None:
 
 
 # --- шаблонҳо ----------------------------------------------------------------
+
+def _snapshot_for(*, company, template, inspection_type: str) -> tuple[dict, int, str]:
+    """Шаблонро тасдиқ карда, ``(snapshot, version, inspection_type)`` бармегардонад.
+
+    Ҷудо шуд, зеро ду ҷой ба он ниёз доранд: ``create_inspection`` ва
+    ``update_inspection``. То ин ҷудоӣ мантиқ ТАНҲО дар create буд, ва натиҷа
+    ин буд, ки санҷиши бе шаблон сохташуда ба бунбаст меафтод — ниг. эзоҳи
+    ``editable`` дар ``update_inspection``.
+    """
+    if template is None:
+        return {}, 0, inspection_type
+    if template.company_id != company.id:
+        raise err.CrossTenantReference(
+            details={"entity": "inspection_template", "entity_id": str(template.pk)}
+        )
+    if template.archived_at is not None or not template.is_active:
+        raise err.ValidationError(
+            "Шаблони ғайрифаъол барои санҷиши нав истифода намешавад.",
+            details={"field": "template", "template_id": str(template.pk)},
+        )
+    return build_snapshot(template), template.version, (inspection_type or template.inspection_type)
+
+
 def _validate_template_items(items: list[dict]) -> list[dict]:
     """Бандҳои шаблонро месанҷад: коди ягона, шумораи маҳдуд, унвони пур."""
     if not items:
@@ -539,21 +567,9 @@ def create_inspection(
     location = resolve_location(company=company, project=project, location=location)
     inspector = validate_inspector(company=company, user=inspector)
 
-    snapshot: dict = {}
-    template_version = 0
-    if template is not None:
-        if template.company_id != company.id:
-            raise err.CrossTenantReference(
-                details={"entity": "inspection_template", "entity_id": str(template.pk)}
-            )
-        if template.archived_at is not None or not template.is_active:
-            raise err.ValidationError(
-                "Шаблони ғайрифаъол барои санҷиши нав истифода намешавад.",
-                details={"field": "template", "template_id": str(template.pk)},
-            )
-        snapshot = build_snapshot(template)
-        template_version = template.version
-        inspection_type = inspection_type or template.inspection_type
+    snapshot, template_version, inspection_type = _snapshot_for(
+        company=company, template=template, inspection_type=inspection_type
+    )
 
     # Навъ ё аз payload меояд, ё аз шаблон — вале ҳеҷ гоҳ холӣ намемонад:
     # ҳисоботи сифат маҳз аз рӯи навъ гурӯҳбандӣ мешавад.
@@ -626,7 +642,18 @@ def update_inspection(
     # ``conditional`` дар ``submit_results`` таъин мешавад ва пас аз он санҷиш
     # ниҳоӣ (тағйирнопазир) аст — майдони «таҳриршавандаи» ҳеҷ гоҳ
     # нарасидан API-и дурӯғин мебуд.
-    editable = {"title", "notes", "location", "inspector", "scheduled_at"}
+    #: ``template`` то ОҒОЗ таҳриршаванда аст. Ин аз рӯи ҳавас нест: docstring-и
+    #: ``start_inspection`` маҳз ҳаминро ваъда мекунад — «то оғоз шаблон ҳанӯз
+    #: иваз шуда метавонад», ва сатрҳои натиҷа қасдан дар ``start`` сохта
+    #: мешаванд, на ҳангоми сохтани санҷиш.
+    #:
+    #: 【КАМБУДИЕ, КИ ИН МЕБАНДАД】``InspectionUpdateSerializer`` майдони
+    #: ``template`` надошт, ва serializer калиди номаълумро ХОМӮШОНА мепартофт.
+    #: Натиҷа: санҷиши бе шаблон сохташуда HTTP 200-и дурӯғин мегирифт, вале
+    #: ҳеҷ гоҳ оғоз намешуд (``start`` → 400 ``field=template``) ва роҳи
+    #: барқароршавӣ надошт — объекти мурда. Ягона чораи корбар бекор кардан ва
+    #: аз нав сохтан буд.
+    editable = {"title", "notes", "location", "inspector", "scheduled_at", "template"}
     unknown = sorted(set(data) - editable)
     if unknown:
         raise err.ValidationError(
@@ -643,6 +670,28 @@ def update_inspection(
         )
         _assert_mutable(locked)
         fields = ["updated_by", "row_version", "updated_at"]
+        if "template" in data:
+            # Пас аз оғоз snapshot ба сатрҳои НАТИҶА кӯчидааст; иваз кардани
+            # шаблон дар он ҷо ҷавобҳои додашударо аз бандҳояшон ҷудо мекард.
+            if locked.status not in PRE_START_STATUSES:
+                raise err.Conflict(
+                    "Шаблон танҳо то оғози санҷиш иваз мешавад.",
+                    details={
+                        "reason": "template_locked_after_start",
+                        "status": locked.status,
+                        "allowed_statuses": sorted(PRE_START_STATUSES),
+                    },
+                )
+            snapshot, template_version, inspection_type = _snapshot_for(
+                company=locked.company,
+                template=data["template"],
+                inspection_type=locked.inspection_type,
+            )
+            locked.template = data["template"]
+            locked.template_snapshot = snapshot
+            locked.template_version = template_version
+            locked.inspection_type = inspection_type
+            fields += ["template", "template_snapshot", "template_version", "inspection_type"]
         if "location" in data:
             locked.location = resolve_location(
                 company=locked.company, project=locked.project, location=data["location"]
