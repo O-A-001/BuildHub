@@ -232,8 +232,17 @@ class RFQCreateSerializer(serializers.Serializer):
     currency = serializers.RegexField(**_CURRENCY_KWARGS)
     response_deadline = serializers.DateField(required=False, allow_null=True)
     terms = serializers.CharField(required=False, allow_blank=True, default="")
-    lines = RFQLineNestedSerializer(many=True, required=False, default=list)
-    suppliers = TenantPrimaryKeyRelatedField(Supplier, many=True, required=False, default=list)
+    # 【ЧАРО ҲАТМӢ ВА НОХОЛӢ】`RFQViewSet.http_method_names` `patch` НАДОРАД ва
+    # ҳеҷ сарҳади «сатр илова кун» вуҷуд надорад — сохтан ЯГОНА лаҳзаест, ки
+    # сатр ва таъминкунанда дода мешавад. Вақте инҳо ихтиёрӣ буданд,
+    # `POST /procurement/rfqs/ {}` HTTP 201 медод ва объекти МУРДА месохт:
+    # `issue_rfq` онро абадан бо `lines_and_suppliers_required` рад мекард ва
+    # роҳи пур кардан набуд. Ягона чораи корбар ҳазф ва аз нав сохтан буд.
+    #
+    # Дарвоза дар `issue` дуруст аст ва бетағйир мемонад; ин ҷо танҳо гузоштани
+    # объекте манъ мешавад, ки ҳеҷ гоҳ ба он дарвоза расида наметавонад.
+    lines = RFQLineNestedSerializer(many=True, allow_empty=False)
+    suppliers = TenantPrimaryKeyRelatedField(Supplier, many=True, allow_empty=False)
 
 
 class RFQSerializer(serializers.ModelSerializer):

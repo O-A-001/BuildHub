@@ -329,7 +329,9 @@ function RfqNewContent() {
           <button
             type="submit"
             className="bhp-focusable"
-            disabled={create.loading || filledLines.length === 0}
+            disabled={
+              create.loading || filledLines.length === 0 || suppliers.length === 0
+            }
             style={{
               background: procurementColors.accent,
               borderColor: procurementColors.accent,
