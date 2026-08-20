@@ -260,6 +260,9 @@ export function makeBillingProfile(overrides: Partial<BillingProfile> = {}): Bil
     address: "х. Рӯдакӣ 12",
     city: "Душанбе",
     country: "TJ",
+    // Реквизити ҳисобнома ҳуҷҷати молиявист ва `PUT` `expected_version`-ро
+    // ҲАТМӢ талаб мекунад (§32) — пас нусхаи санҷишӣ низ версия дорад.
+    row_version: 1,
     tax_id: "010012345",
     currency: "TJS",
     notes: "",

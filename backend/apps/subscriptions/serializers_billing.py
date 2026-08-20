@@ -64,6 +64,10 @@ class BillingProfileSerializer(serializers.ModelSerializer):
             "tax_id",
             "currency",
             "notes",
+            # `row_version` ба ХОНИШ дохил мешавад, зеро мизоҷ бе он
+            # `expected_version`-и навбатиро сохта наметавонад — ҳамон
+            # қарордоди `subscriptions/current/`.
+            "row_version",
             "created_at",
             "updated_at",
         ]
@@ -76,8 +80,18 @@ class BillingProfileWriteSerializer(serializers.Serializer):
     ``ModelSerializer`` истифода НАМЕШАВАД: сохтан/навсозӣ аз ``services_billing.
     upsert_profile`` мегузарад (аудит + санҷиши валюта дар ЯК ҷо), ва
     ``ModelSerializer.save()`` роҳи дуюми навиштанро мекушод.
+
+    *** ЧАРО ``expected_version`` ҲАТМИСТ ***
+
+    Ин ҳуҷҷати молиявист ва қоидаи §32 ба он дахл дорад. Бе он ду маъмури
+    ҳамзамон хомӯшона аз болои ҳам менавиштанд ва ҳисобномаи навбатӣ бо
+    реквизити нодуруст мебаромад.
+
+    ``0`` маънои «ҳанӯз профил НЕСТ»-ро дорад — ҳамин тавр аввалин навиштан ва
+    навсозӣ ЯК қарордод доранд ва мизоҷ ду роҳи ҷудо намесозад.
     """
 
+    expected_version = serializers.IntegerField(min_value=0)
     legal_name = serializers.CharField(max_length=255, required=False, allow_blank=True)
     billing_email = serializers.EmailField(required=False, allow_blank=True)
     address = serializers.CharField(max_length=255, required=False, allow_blank=True)

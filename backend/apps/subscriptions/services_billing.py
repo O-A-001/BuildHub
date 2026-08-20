@@ -175,11 +175,31 @@ def require_profile(company) -> BillingProfile:
 
 
 @transaction.atomic
-def upsert_profile(company, *, actor=None, request=None, **fields: Any) -> BillingProfile:
+def upsert_profile(
+    company, *, expected_version: int | None = None, actor=None, request=None, **fields: Any
+) -> BillingProfile:
     """Профилро месозад ё нав мекунад (як сатр ба ҳар ширкат).
 
     ``currency`` бо ``SUPPORTED_CURRENCIES`` санҷида мешавад: валютаи
     ношинос дар ҳисобномаи баромада дигар ислоҳшаванда набуд.
+
+    *** ЧАРО ``expected_version`` ***
+
+    Реквизити ҳисобнома ҳуҷҷати молиявист (§32). То ин ҷо ду маъмури ҳамзамон
+    хомӯшона аз болои ҳам менавиштанд: дуюмаш кори аввалро мебурд ва ҳеҷ кас
+    инро намедид, то даме ки ҳисобнома бо суроғаи нодуруст ба муштарӣ мерафт.
+
+    ``0`` = «профил ҳанӯз НЕСТ». Аз ин рӯ аввалин навиштан ва навсозӣ ЯК
+    қарордод доранд.
+
+    Санҷиш ДАРУНИ ҳамон транзаксия ва пас аз ``select_for_update`` меравад —
+    вагарна ду дархост ҳарду версияи якхеларо мехонданд ва ҳарду мегузаштанд.
+
+    ``None`` санҷишро мегузаронад ва ҚАСДАН барои даъваткунандаи ДОХИЛӢ аст
+    (seed, миграция) — он якрежима иҷро мешавад ва ҳеҷ версияи «интизорӣ»
+    надорад. Роҳи HTTP (``BillingProfileView.put``) онро ҲАМЕША медиҳад, зеро
+    ``BillingProfileWriteSerializer`` майдонро ҳатмӣ кардааст. Пас рақобат
+    танҳо аз он ҷо меояд ва маҳз он ҷо баста мешавад.
     """
     from apps.audit import services as audit
 
@@ -194,15 +214,26 @@ def upsert_profile(company, *, actor=None, request=None, **fields: Any) -> Billi
     if currency:
         fields["currency"] = currency
 
-    existing = get_profile(company)
-    old_values = None if existing is None else _profile_snapshot(existing)
-    if existing is None:
-        profile = BillingProfile.objects.create(company=company, **fields)
-    else:
-        profile = existing
-        for key, value in fields.items():
-            setattr(profile, key, value)
-        profile.save()
+    with transaction.atomic():
+        existing = (
+            BillingProfile.objects.select_for_update().filter(company=company).first()
+        )
+        if expected_version is not None:
+            actual = 0 if existing is None else existing.row_version
+            if int(expected_version) != actual:
+                raise err.SaasStaleVersion(
+                    details={"expected": int(expected_version), "actual": actual}
+                )
+
+        old_values = None if existing is None else _profile_snapshot(existing)
+        if existing is None:
+            profile = BillingProfile.objects.create(company=company, **fields)
+        else:
+            profile = existing
+            for key, value in fields.items():
+                setattr(profile, key, value)
+            profile.bump_version()
+            profile.save()
 
     audit.record(
         "saas.billing_profile_updated",

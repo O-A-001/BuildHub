@@ -122,6 +122,19 @@ export function BillingProfileSection() {
 
   const onSubmit = useCallback(() => {
     void save.mutate({
+      // *** ЧАРО ВЕРСИЯ АЗ `query.data` МЕОЯД, НА АЗ ҲОЛАТИ ФОРМА ***
+      //
+      // Реквизити ҳисобнома ҳуҷҷати молиявист ва backend `expected_version`-ро
+      // ҲАТМӢ талаб мекунад (§32): бе он ду маъмури ҳамзамон хомӯшона аз болои
+      // ҳам менавиштанд.
+      //
+      // Профили ҳанӯз НАБУДА `0` мегирад — ҳамон қарордоди сервер, ки барои
+      // «сохтан» ва «навсозӣ» ЯК роҳ мемонад.
+      //
+      // Қимат аз ҷавоби ОХИРИНИ сервер гирифта мешавад, на аз нусхаи вақти
+      // кушодани форма: пас аз ҳар нигоҳдорӣ `query.setData` версияи навро
+      // мегузорад, ва таҳрири дуюм бе аз нав боркунӣ кор мекунад.
+      expected_version: query.data?.profile?.row_version ?? 0,
       legal_name: form.legal_name.trim(),
       tax_id: form.tax_id.trim(),
       billing_email: form.billing_email.trim(),
@@ -133,7 +146,7 @@ export function BillingProfileSection() {
       currency: form.currency.trim().toUpperCase(),
       notes: form.notes.trim(),
     });
-  }, [form, save]);
+  }, [form, query.data, save]);
 
   const fieldErrors = errors.fieldErrors(save.error);
   // Ҳисобномаи бе номи ҳуқуқӣ ҳуҷҷати нопурра аст — ҳамон ҷумлаи

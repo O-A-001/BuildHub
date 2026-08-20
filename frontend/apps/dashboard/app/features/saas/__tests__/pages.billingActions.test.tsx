@@ -278,6 +278,10 @@ describe("saas · профили ҳисоббаробаркунӣ", () => {
 
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
     expect(updateProfile.mock.calls[0]?.[0]).toMatchObject({
+      // `0` = профил ҳанӯз НЕСТ (ин ҳолат маҳз `422 billing_profile_required`
+      // аст). Бе он backend `400`-и `expected_version` медиҳад — қоидаи §32
+      // барои ҳуҷҷати молиявӣ.
+      expected_version: 0,
       legal_name: "ҶДММ Сохтмон",
       tax_id: "020099887",
       billing_email: "hisob@sokhtmon.tj",

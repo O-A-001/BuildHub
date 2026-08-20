@@ -66,7 +66,7 @@ from decimal import Decimal
 
 from django.db import models
 
-from apps.common.models import TenantOwnedModel, TimeStampedModel, UUIDModel
+from apps.common.models import TenantOwnedModel, TimeStampedModel, UUIDModel, VersionedModel
 
 __all__ = [
     "BillingInvoice",
@@ -133,7 +133,7 @@ class BillingSequence(TimeStampedModel):
         return f"{self.prefix}-{self.year}:{self.last_number}"
 
 
-class BillingProfile(TenantOwnedModel):
+class BillingProfile(TenantOwnedModel, VersionedModel):
     """Реквизитҳои ҳисобу китоби ширкат — ЯК сатр ба ҳар ширкат.
 
     Ин маълумот ҚАСДАН аз ``Company`` ҷудост, гарчанде як қисми он (номи
@@ -142,6 +142,18 @@ class BillingProfile(TenantOwnedModel):
     реквизити ҳисобнома ҳуҷҷати молиявист — суроғаи ҳисобнома метавонад аз
     суроғаи офис фарқ кунад, ва ширкат метавонад ҳисобномаро ба почтаи
     муҳосиб, на ба почтаи соҳиб хоҳад.
+
+    *** ЧАРО `VersionedModel` ***
+
+    Ин ҳуҷҷати МОЛИЯВИСТ: ҳар майдони он ба ҳар ҳисобномаи баромада дохил
+    мешавад. То ин ҷо `PUT /billing/profile/` ҳеҷ дарвозаи версия надошт, дар
+    ҳоле ки `change-plan` дар ҳамон модул онро дорад ва қоидаи §32 ошкоро
+    мегӯяд, ки ҳуҷҷати молиявӣ бе `expected_version` навишта намешавад.
+
+    Оқибати амалӣ: ду маъмури ширкат, ки ҳамзамон реквизитро таҳрир мекунанд,
+    хомӯшона аз болои ҳам менависанд — дуюмаш кори аввалро мебарад ва ҳеҷ кас
+    инро намебинад, то даме ки ҳисобномаи бо суроғаи нодуруст ба муштарӣ
+    равад.
     """
 
     legal_name = models.CharField(max_length=255, blank=True, default="")

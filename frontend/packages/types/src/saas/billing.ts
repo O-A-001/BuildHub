@@ -76,6 +76,16 @@ export interface BillingProfile {
   tax_id: string;
   currency: string;
   notes: string;
+  /**
+   * Версияи сатр. Аз ҳамин ҷо `expected_version`-и навбатӣ гирифта мешавад.
+   *
+   * *** ЧАРО ИН ҶО ҲАСТ, ВАЛЕ ДАР `saas/company.ts` НЕСТ ***
+   * Реквизити ҳисобнома ҳуҷҷати МОЛИЯВИСТ ва қоидаи §32 ба он дахл дорад:
+   * ду маъмури ҳамзамон хомӯшона аз болои ҳам менавиштанд. Моделҳои
+   * `Company`/`CompanyOnboarding` бошад версия надоранд ва фиристодани
+   * `expected_version` ба онҳо хатои `serializer` медод.
+   */
+  row_version: number;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }
@@ -88,6 +98,13 @@ export interface BillingProfile {
  * месозад ва ҳам навсозӣ мекунад.
  */
 export interface BillingProfileWriteBody {
+  /**
+   * ҲАТМӢ (§32). `0` маънои «профил ҳанӯз НЕСТ»-ро дорад — ҳамин тавр
+   * аввалин навиштан ва навсозӣ ЯК қарордод доранд.
+   *
+   * Номувофиқӣ → `409 saas_stale_version` бо `details.expected`/`.actual`.
+   */
+  expected_version: number;
   legal_name?: string;
   billing_email?: string;
   address?: string;

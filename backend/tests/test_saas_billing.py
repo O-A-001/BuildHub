@@ -818,12 +818,92 @@ def test_billing_manage_can_write_the_profile(seeded_plans, make_company, auth_c
 
     response = auth_client(owner, company).put(
         PROFILE_URL,
-        {"legal_name": "ҶДММ Сохтмон", "billing_email": "b@example.com", "currency": "USD"},
+        {
+            # `0` = «профил ҳанӯз НЕСТ». Сохтан ва навсозӣ ЯК қарордод доранд.
+            "expected_version": 0,
+            "legal_name": "ҶДММ Сохтмон",
+            "billing_email": "b@example.com",
+            "currency": "USD",
+        },
         format="json",
     )
     assert response.status_code == 200
     assert response.json()["currency"] == "USD"
     assert BillingProfile.objects.filter(company=company).count() == 1
+
+
+@pytest.mark.django_db
+def test_two_admins_editing_the_profile_do_not_overwrite_each_other(
+    seeded_plans, make_company, auth_client
+):
+    """【ХАТОИ ВОҚЕӢ】Реквизити ҳисобнома ҳеҷ дарвозаи версия надошт.
+
+    `PUT /billing/profile/` `expected_version` намегирифт, дар ҳоле ки
+    `change-plan` дар ҲАМОН модул онро дорад ва қоидаи §32 ошкоро мегӯяд, ки
+    ҳуҷҷати молиявӣ бе он навишта намешавад.
+
+    Оқибат хомӯш буд: ду маъмури ширкат ҳамзамон таҳрир мекарданд ва дуюмаш
+    кори аввалро мебурд. Ҳеҷ кас инро намедид, то даме ки ҳисобнома бо суроғаи
+    нодуруст ба муштарӣ равад.
+    """
+    company, owner, _m = make_company()
+    client = auth_client(owner, company)
+
+    created = client.put(
+        PROFILE_URL, {"expected_version": 0, "legal_name": "Аввал"}, format="json"
+    )
+    assert created.status_code == 200
+    version = created.json()["row_version"]
+
+    # Маъмури А мехонад ва менависад — версия боло меравад.
+    first = client.put(
+        PROFILE_URL,
+        {"expected_version": version, "legal_name": "Аз ҷониби А", "city": "Душанбе"},
+        format="json",
+    )
+    assert first.status_code == 200
+    assert first.json()["row_version"] == version + 1
+
+    # Маъмури Б ҲАМОН версияи кӯҳнаро дар даст дорад.
+    second = client.put(
+        PROFILE_URL,
+        {"expected_version": version, "legal_name": "Аз ҷониби Б"},
+        format="json",
+    )
+    assert second.status_code == 409, second.data
+    assert error_code(second) == "saas_stale_version"
+    assert second.json()["error"]["details"] == {"expected": version, "actual": version + 1}
+
+    # Кори А ҷои худро нигоҳ дошт — ва маҳз ин чизест, ки пеш аз ислоҳ гум мешуд.
+    profile = BillingProfile.objects.get(company=company)
+    assert profile.legal_name == "Аз ҷониби А"
+    assert profile.city == "Душанбе"
+
+
+@pytest.mark.django_db
+def test_the_first_write_refuses_a_made_up_version(seeded_plans, make_company, auth_client):
+    """Профили НАБУДА танҳо `0`-ро қабул мекунад."""
+    company, owner, _m = make_company()
+
+    response = auth_client(owner, company).put(
+        PROFILE_URL, {"expected_version": 1, "legal_name": "Аввал"}, format="json"
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["details"] == {"expected": 1, "actual": 0}
+    assert not BillingProfile.objects.filter(company=company).exists()
+
+
+@pytest.mark.django_db
+def test_the_version_is_readable_so_a_client_can_send_it_back(
+    seeded_plans, make_company, auth_client
+):
+    """Бе `row_version` дар ХОНИШ мизоҷ `expected_version`-ро сохта наметавонад."""
+    company, owner, _m = make_company()
+    services_billing.upsert_profile(company, expected_version=0, legal_name="ҶДММ")
+
+    body = auth_client(owner, company).get(PROFILE_URL).json()
+
+    assert body["row_version"] == 1
 
 
 @pytest.mark.django_db

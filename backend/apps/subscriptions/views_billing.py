@@ -112,11 +112,17 @@ class BillingProfileView(APIView):
     def put(self, request):
         serializer = BillingProfileWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # `expected_version` ОШКОРО ҷудо карда мешавад: он майдони МОДЕЛ нест,
+        # ва бо `**validated_data` рафтанаш ба як номивазкунии оянда вобаста
+        # мешуд — он гоҳ он хомӯшона ба `fields` меафтод ва қулф нест мешуд.
+        payload = dict(serializer.validated_data)
+        expected_version = payload.pop("expected_version")
         profile = services_billing.upsert_profile(
             request.company,
+            expected_version=expected_version,
             actor=request.user,
             request=request,
-            **serializer.validated_data,
+            **payload,
         )
         return Response(BillingProfileSerializer(profile).data)
 
