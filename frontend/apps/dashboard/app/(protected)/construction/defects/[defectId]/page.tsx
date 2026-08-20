@@ -600,7 +600,7 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
               <input
                 type="checkbox"
-                style={{ width: 16, height: 16, minWidth: 16, margin: 0 }}
+                style={{ margin: 0 }}
                 checked={internal}
                 disabled={addComment.loading}
                 onChange={(event) => setInternal(event.target.checked)}
@@ -734,7 +734,7 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
               <input
                 type="checkbox"
-                style={{ width: 16, height: 16, minWidth: 16, margin: 0 }}
+                style={{ margin: 0 }}
                 checked={passed}
                 onChange={(event) => setPassed(event.target.checked)}
               />

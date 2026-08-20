@@ -62,7 +62,7 @@ export default function EditUnitPage() {
     return <div className="error">{t("error.permission_denied")}</div>;
   }
   if (loading && !unit) return <div>{t("common.loading")}</div>;
-  if (!unit) return <div className="error">{error ?? t("error.not_found")}</div>;
+  if (!unit) return <div role="alert" className="error">{error ?? t("error.not_found")}</div>;
 
   return (
     <div className="stack">
@@ -72,7 +72,7 @@ export default function EditUnitPage() {
         </h1>
         <Link href={`/units/${unit.id}`}>{t("common.back")}</Link>
       </div>
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
       {stale && (
         <div className="row">
           <span className="muted">{t("units.form.staleReloaded")}</span>

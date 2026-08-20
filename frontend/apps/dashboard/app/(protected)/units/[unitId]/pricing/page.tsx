@@ -175,7 +175,7 @@ export default function UnitPricingPage() {
     return <div className="error">{t("error.permission_denied")}</div>;
   }
   if (loading && !unit) return <div>{t("common.loading")}</div>;
-  if (!unit) return <div className="error">{error ?? t("error.not_found")}</div>;
+  if (!unit) return <div role="alert" className="error">{error ?? t("error.not_found")}</div>;
 
   const dash = t("units.common.notSet");
   const money = (value: string | null | undefined) =>
@@ -190,7 +190,7 @@ export default function UnitPricingPage() {
         <Link href={`/units/${unit.id}`}>{t("common.back")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
       {unit.price_locked_until && <div className="error">{t("units.pricing.locked")}</div>}
 
       <Section title={t("units.pricing.current")}>

@@ -284,7 +284,7 @@ export function DocumentWorkflow({ document: row, onChanged }: DocumentWorkflowP
                 type="checkbox"
                 checked={withComments}
                 onChange={(event) => setWithComments(event.target.checked)}
-                style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+                style={{ padding: 0, margin: 0 }}
               />
               <span>{t("construction.decision.approved_with_comments")}</span>
             </label>

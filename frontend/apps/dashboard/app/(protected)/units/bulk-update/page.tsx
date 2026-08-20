@@ -137,7 +137,7 @@ export default function BulkUpdatePage() {
         <Link href="/units">{t("units.common.backToList")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       <Section title={t("units.bulkUpdate.scope")}>
         <div className="row">

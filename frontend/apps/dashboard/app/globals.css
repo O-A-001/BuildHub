@@ -20,6 +20,27 @@ input, select {
   border-radius: 8px;
   font-size: 14px;
 }
+/*
+ * `checkbox`/`radio` аз қоидаи боло ҶУДО карда мешаванд.
+ *
+ * ЧАРО: `width: 100%` ба қуттии интихоб ҳам мерасид ва он дар ҳар ҷо
+ * 366×13px мешуд (ченкунӣ дар 390px) — сатри дарозу борики бемаъно.
+ * Барои ҳамин 23 ҷои `app/**` ин мушкилро ДАСТӢ бо `style={{ width: 16,
+ * height: 16, minWidth: 16 }}` мебастанд — такрори як ислоҳ дар 23 файл ва,
+ * муҳимтараш, БЛОКИ ҳар ислоҳи минбаъда: услуби inline аз ҳар қоидаи CSS
+ * бартарӣ дорад, бинобар ин media query-и «ҳадафи ламс»-и поён ба онҳо
+ * умуман намерасид ва ҳадаф дар телефон 16×16 мемонд.
+ *
+ * Ҳоло андоза ЯК ҷо эълон мешавад: 16px дар мизи корӣ (айнан ҳамон намуде,
+ * ки муаллифон дастӣ месохтанд) ва 24px дар экрани ламсӣ. Услубҳои inline аз
+ * ҳамон 23 ҷо бардошта шуданд ва гейти статикӣ бозгашти онҳоро мебандад
+ * (`app/__tests__/touch-target.test.ts`).
+ */
+input[type="checkbox"], input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 th { color: var(--muted); font-weight: 600; }
@@ -123,6 +144,65 @@ th { color: var(--muted); font-weight: 600; }
   .nav a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; border-radius: 8px; }
   .nav button { min-height: 44px; }
 }
+/*
+ * ҲАДАФИ ЛАМС барои ҲАМАИ унсурҳои идоракунӣ, на танҳо навбар.
+ *
+ * *** ЧАРО МАВҶИ ПЕШИН КИФОЯ НАБУД ***
+ * Мавҷи пешин танҳо `.nav`-ро ислоҳ кард ва он ҷо 44px гирифт. Вале худи
+ * қоидаҳои поёни ҳамин файл (`button { padding: 8px 12px; font-size: 14px }`
+ * ва `input, select { padding: 8px 10px }`) ба ҲАР саҳифа дахл доранд ва
+ * қуттии ҳосилшуда аз 44px хеле пасттар аст. Ченкунӣ бо ҳамин `globals.css`
+ * дар Chromium, viewport 390×844, `isMobile: false` (ҳамон танзиме, ки
+ * shrink-to-fit-ро хомӯш мекунад):
+ *
+ *   button                  366×34
+ *   input[type=text]        366×34
+ *   input[type=date]        366×37
+ *   select                  366×36
+ *   textarea                366×36
+ *   input[type=checkbox]     13×13
+ *   input[type=radio]        13×13
+ *
+ * Яъне ҳар тугмаи «Сабт», ҳар майдони филтр ва ҳар қуттии интихоб дар телефон
+ * аз ҳадди ламс паст буд — `.nav`-и ислоҳшуда танҳо як сатри болои саҳифаро
+ * мепӯшонд.
+ *
+ * *** ЧАРО ҲАМОН MEDIA QUERY, НА ЯК ҚОИДАИ УМУМӢ ***
+ * Шарт айнан ҳамонест, ки `.nav` истифода мебарад — `max-width: 900px` ё
+ * `pointer: coarse`. Дар мизи корӣ бо муш ҳеҷ чиз тағйир намеёбад: зичии
+ * ҷадвалҳои корӣ (даҳҳо тугма дар як экран) қасдан нигоҳ дошта мешавад, зеро
+ * он ҷо ҳадафи 34px бо муш мушкил нест ва 44px рӯйхатҳоро дароз мекард.
+ *
+ * *** ЧАРО `min-height`, НА `height` ***
+ * `height` матни дусатрии тугмаро мебурид. `min-height` танҳо КАФ мегузорад ва
+ * ҳар тугмаи баландтар ҳамон қадар мемонад.
+ *
+ * *** ЧАРО CHECKBOX/RADIO 24px, НА 44px — ва ин ҷо ҳеҷ чиз пинҳон намешавад ***
+ * Барои `checkbox`/`radio` худи қуттӣ ҲАМ намуди визуалӣ ва ҲАМ ҳадафи ламс
+ * аст: 44×44 як мураббаи азими сиёҳ дар назди матни 14px месохт. 24×24 ҳадди
+ * ҲАТМИИ WCAG 2.5.8 (AA) аст, дар ҳоле ки 44×44 талаботи 2.5.5 (AAA) мебошад.
+ * Яъне ин ҷо AA қаноатманд мешавад, AAA НЕ — ва ин дар ҳисоботи мавҷ ошкоро
+ * сабт шудааст, на ҳамчун «иҷрошуда» нишон дода шудааст. Ҳадафи васеътар аз
+ * ҳисоби `<label>`-и печонанда меояд, ки аллакай дар аксари ҷойҳо ҳаст.
+ *
+ * ЧЕНКУНИИ ПАС (ҳамон харнесс, 390px): 366×44 / 366×44 / 366×44 / 366×44 /
+ * 366×44 / 24×24 / 24×24.
+ */
+@media (max-width: 900px), (pointer: coarse) {
+  button,
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+  button { min-width: 44px; }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+  }
+}
 .muted { color: var(--muted); }
 button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
 button:disabled { opacity: 0.5; cursor: default; }
@@ -136,10 +216,38 @@ button:disabled { opacity: 0.5; cursor: default; }
 .cells { display: flex; gap: 6px; flex-wrap: wrap; }
 .cell { min-width: 56px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; text-align: center; color: #fff; }
 .cell .num { font-weight: 600; }
-.cell .px { opacity: 0.9; }
-.st-draft { background: #94a3b8; }
-.st-available { background: #16a34a; }
-.st-reserved { background: #f59e0b; }
+/*
+ * *** КОНТРАСТИ КАТАКҲОИ ҲОЛАТ (§15) ***
+ *
+ * Матни катак 12px аст, яъне «матни оддӣ»-и WCAG 1.4.3 ва ҳадди он 4.5:1
+ * мебошад (сатҳи «матни калон» аз 18.66px ғафс ё 24px сар мешавад). Ҳисоби
+ * ВОҚЕИИ ratio барои палитраи пешин:
+ *
+ *   .st-draft      #94a3b8 + сафед  2.56:1   ← аз ҳад дур
+ *   .st-reserved   #f59e0b + сафед  2.15:1   ← бадтарин катаки саҳифа
+ *   .st-available  #16a34a + сафед  3.30:1
+ *
+ * Илова бар ин `.cell .px { opacity: 0.9 }` сафедро бо замина омехта мекард ва
+ * ratio-и ҲАМАИ катакҳоро боз паст менамуд — ҳатто онҳое, ки дар рақами хом
+ * мегузаштанд: `.st-sold` 4.83 -> 4.13 ва `.st-booked` 5.17 -> 4.49. Яъне
+ * шаффофият ду катаки СОЗГОРро ҳам ба зери ҳад мебурд. Он бардошта шуд; фарқи
+ * визуалии сатри нарх аз рақами хона тавассути `font-weight: 600`-и `.num`
+ * нигоҳ дошта мешавад — ҳамон тавре ки пештар низ буд.
+ *
+ * *** ЧАРО `reserved` РАНГАШРО НАГУМ КАРД ***
+ * Барои каҳрабо матни сафед дар ҳеҷ сояи қобили қабул ба 4.5 намерасад
+ * (#d97706 -> 3.19, #b45309 -> 5.02 вале дигар «каҳрабо» нест). Ба ҷои
+ * хароб кардани ранги ҲОЛАТ, матн торик карда шуд — маҳз ҳамон роҳе, ки
+ * `.st-archived` аллакай истифода мебарад. Ratio 8.31:1 ва ранги «интизор»
+ * барои корбар ҳамон қадар шинос мемонад.
+ *
+ * ЧЕНКУНИИ ПАС (матн + замина): draft 4.76 · available 5.02 · reserved 8.31 ·
+ * booked 5.17 · sold 4.83 · blocked 5.70 · unavailable 7.58 · archived 12.02.
+ * Гейт: `app/__tests__/contrast.test.ts`.
+ */
+.st-draft { background: #64748b; }
+.st-available { background: #15803d; }
+.st-reserved { background: #f59e0b; color: #0f172a; }
 .st-booked { background: #2563eb; }
 .st-sold { background: #dc2626; }
 .st-blocked { background: #7c3aed; }

@@ -29,7 +29,7 @@ export default function MembersPage() {
   }, [client, locale]);
 
   if (loading) return <div>{t("common.loading")}</div>;
-  if (error) return <div className="error">{error}</div>;
+  if (error) return <div role="alert" className="error">{error}</div>;
 
   return (
     <div className="stack">

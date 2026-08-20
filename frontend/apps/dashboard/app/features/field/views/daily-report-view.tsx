@@ -1141,7 +1141,11 @@ function RowsSection<T extends { key: string }>({
         <button
           type="button"
           className="bhfl-btn"
-          style={{ width: "auto", minHeight: 40, padding: "6px 12px" }}
+          // `minHeight: 40` бардошта шуд (§15): `.bhfl-btn` худаш
+          // `FIELD_TOUCH_TARGET_MIN` = 48px медиҳад ва ҳамин модул онро
+          // ҳамчун қарордоди худ эълон мекунад. Услуби inline онро ба 40px
+          // мебурид — 8px зери қарордоди худи модул ва зери ҳадди 44px-и §15.
+          style={{ width: "auto", padding: "6px 12px" }}
           disabled={disabled}
           onClick={onAdd}
         >
@@ -1167,7 +1171,6 @@ function RowsSection<T extends { key: string }>({
               <button
                 type="button"
                 className="bhfl-btn"
-                style={{ minHeight: 40 }}
                 disabled={disabled}
                 onClick={() => onRemove(row.key)}
               >

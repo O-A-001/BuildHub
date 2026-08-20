@@ -87,7 +87,7 @@ function HistoryInner() {
         </button>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       {loading ? (
         <div>{t("common.loading")}</div>

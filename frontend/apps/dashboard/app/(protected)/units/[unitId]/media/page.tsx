@@ -126,7 +126,7 @@ function MediaInner() {
         <Link href={`/units/${unitId}`}>{t("common.back")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       {canUpload && (
         <Section title={t("units.media.attach")}>

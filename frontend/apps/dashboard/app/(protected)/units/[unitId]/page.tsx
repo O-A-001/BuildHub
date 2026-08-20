@@ -79,7 +79,7 @@ export default function UnitDetailPage() {
   const hierarchy = useHierarchy(unit?.project ?? "", unit?.building ?? "");
 
   if (loading && !unit) return <div>{t("common.loading")}</div>;
-  if (!unit) return <div className="error">{error ?? t("error.not_found")}</div>;
+  if (!unit) return <div role="alert" className="error">{error ?? t("error.not_found")}</div>;
 
   const dash = t("units.common.notSet");
   const projectName = hierarchy.projects.find((item) => item.id === unit.project)?.name ?? dash;
@@ -125,7 +125,7 @@ export default function UnitDetailPage() {
         </span>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       <div className="row">
         <Link href={`/units/${unit.id}/history`}>{t("units.detail.openHistory")}</Link>

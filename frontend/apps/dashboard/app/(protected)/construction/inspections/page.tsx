@@ -16,7 +16,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
-import { formatDateTime } from "@buildhub/i18n";
+import { formatDateTime, hasTranslation } from "@buildhub/i18n";
 import {
   INSPECTION_STATUSES,
   INSPECTION_TYPES,
@@ -88,9 +88,19 @@ function InspectionsContent() {
       header: t("construction.inspections.field.resultSummary"),
       render: (row) => {
         const counts = resultSummaryCounts(row.result_summary);
-        const parts = Object.entries(counts).map(
-          ([key, value]) => `${t(`${QUALITY_NAMESPACES.itemResult}.${key}`)}: ${value}`
-        );
+        // `result_summary` калидҳои ИХТИЁРИИ серверро дорад
+        // (`resultSummaryCounts` ҳар майдони рақамиро мегузаронад), бинобар ин
+        // калиди НОШИНОС ҳатмист: бе ин муҳофиз саҳифа матни хоми
+        // «construction.itemResult.total: 3»-ро ба корбар нишон медод — ва дар
+        // ҲАР СЕ забон якхела. Реестри сервер метавонад аз мизоҷ пеш равад,
+        // пас калиди набуда ба шакли хондашаванда меафтад, на ба калиди хом.
+        const parts = Object.entries(counts).map(([key, value]) => {
+          const messageKey = `construction.inspections.resultCount.${key}`;
+          const label = hasTranslation(locale, messageKey)
+            ? t(messageKey)
+            : key.replaceAll("_", " ");
+          return `${label}: ${value}`;
+        });
         return parts.length === 0 ? t("construction.common.notSet") : parts.join(" · ");
       },
     },

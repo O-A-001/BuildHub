@@ -154,7 +154,7 @@ function ImportInner() {
         <Link href="/units">{t("units.common.backToList")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       <Section title={t("units.import.pickBuilding")}>
         <div className="row" style={{ alignItems: "flex-start" }}>

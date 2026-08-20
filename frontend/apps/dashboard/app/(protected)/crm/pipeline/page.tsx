@@ -145,7 +145,7 @@ export default function PipelinePage() {
                   <input
                     type="radio"
                     name="pipeline-view"
-                    style={{ width: 16, height: 16, minWidth: 16, margin: 0 }}
+                    style={{ margin: 0 }}
                     checked={boardView}
                     onChange={() => setState({ view: "board" })}
                   />
@@ -155,7 +155,7 @@ export default function PipelinePage() {
                   <input
                     type="radio"
                     name="pipeline-view"
-                    style={{ width: 16, height: 16, minWidth: 16, margin: 0 }}
+                    style={{ margin: 0 }}
                     checked={!boardView}
                     onChange={() => setState({ view: "table" })}
                   />

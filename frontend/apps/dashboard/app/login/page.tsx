@@ -62,7 +62,7 @@ export default function LoginPage() {
               />
             </Field>
             {error ? (
-              <div className="error">
+              <div role="alert" className="error">
                 {error}
                 {requestId ? <div className="muted">request_id: {requestId}</div> : null}
               </div>

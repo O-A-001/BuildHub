@@ -602,7 +602,6 @@ function ShiftsContent() {
               type="checkbox"
               aria-describedby={describedBy}
               checked={tplNight}
-              style={{ width: 16, height: 16 }}
               onChange={(event) => setTplNight(event.target.checked)}
             />
           )}

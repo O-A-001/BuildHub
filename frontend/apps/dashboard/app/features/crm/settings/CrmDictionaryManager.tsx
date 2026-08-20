@@ -424,7 +424,7 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
               onChange={(event) =>
                 setFilters({ include_inactive: event.target.checked ? "1" : "" })
               }
-              style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+              style={{ padding: 0, margin: 0 }}
             />
             <span>{t("crm.settings.showInactive")}</span>
           </label>
@@ -508,9 +508,13 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
                 // ошкоро рад мекунад.
                 disabled={editing !== null || saving}
                 aria-invalid={duplicateCode || serverFields.code !== undefined ? true : undefined}
-                aria-describedby={
-                  duplicateCode ? `${codeId}-hint ${codeId}-error` : `${codeId}-hint`
-                }
+                aria-describedby={[
+                  `${codeId}-hint`,
+                  duplicateCode ? `${codeId}-error` : undefined,
+                  serverFields.code === undefined ? undefined : `${codeId}-server`,
+                ]
+                  .filter((value): value is string => value !== undefined)
+                  .join(" ")}
                 onChange={(event) => patch({ code: event.target.value })}
               />
               {duplicateCode ? (
@@ -519,7 +523,7 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
                 </span>
               ) : null}
               {serverFields.code === undefined ? null : (
-                <span className="error" style={{ fontSize: 12 }}>
+                <span id={`${codeId}-server`} className="error" style={{ fontSize: 12 }}>
                   {serverFields.code}
                 </span>
               )}
@@ -540,11 +544,15 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
                 value={form.name}
                 disabled={saving}
                 aria-invalid={serverFields.name === undefined ? undefined : true}
-                aria-describedby={`${nameId}-hint`}
+                aria-describedby={
+                  serverFields.name === undefined
+                    ? `${nameId}-hint`
+                    : `${nameId}-hint ${nameId}-error`
+                }
                 onChange={(event) => patch({ name: event.target.value })}
               />
               {serverFields.name === undefined ? null : (
-                <span className="error" style={{ fontSize: 12 }}>
+                <span id={`${nameId}-error`} className="error" style={{ fontSize: 12 }}>
                   {serverFields.name}
                 </span>
               )}
@@ -609,7 +617,7 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
                 disabled={saving || systemLocked}
                 aria-describedby={`${activeId}-hint`}
                 onChange={(event) => patch({ isActive: event.target.checked })}
-                style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+                style={{ padding: 0, margin: 0 }}
               />
               <label htmlFor={activeId}>{t("crm.dictionaries.active")}</label>
             </div>
@@ -695,7 +703,18 @@ function CrmDictionaryExtraField({
   // ба номи дастраси майдон меафтад.
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
-  const describedBy = field.hint === undefined ? undefined : hintId;
+  // *** ЧАРО ХАТО ҲАМ БА `aria-describedby` МЕАФТАД (§15) ***
+  // То ин ҷо `aria-invalid` гузошта мешуд, вале матни худи хато ба ҳеҷ ҷо
+  // баста набуд: корбари screen reader мешунид «нодуруст», вале САБАБро не —
+  // матн танҳо ба чашм дида мешуд. Ҳоло `errorId` дар ҳамон рӯйхати
+  // `aria-describedby` меистад, ки шарҳ дар он аст, ва фокус ба майдон ҳарду
+  // сатрро мехонад. `role="alert"` ин ҷо ҚАСДАН НЕСТ: он ҳангоми ҳар зарбаи
+  // клавиша (валидатсия дар `onChange` кор мекунад) хондани ҷориро мебурид.
+  const errorId = `${fieldId}-error`;
+  const describedBy =
+    [field.hint === undefined ? undefined : hintId, error === undefined ? undefined : errorId]
+      .filter((value): value is string => value !== undefined)
+      .join(" ") || undefined;
 
   if (field.kind === "checkbox") {
     return (
@@ -708,7 +727,7 @@ function CrmDictionaryExtraField({
             disabled={disabled}
             aria-describedby={describedBy}
             onChange={(event) => onChange(event.target.checked)}
-            style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+            style={{ padding: 0, margin: 0 }}
           />
           <label htmlFor={fieldId} style={{ fontWeight: 600 }}>
             {field.label}
@@ -720,7 +739,7 @@ function CrmDictionaryExtraField({
           </span>
         )}
         {error === undefined ? null : (
-          <span className="error" style={{ fontSize: 12 }}>
+          <span id={errorId} className="error" style={{ fontSize: 12 }}>
             {error}
           </span>
         )}
@@ -767,7 +786,7 @@ function CrmDictionaryExtraField({
         />
       )}
       {error === undefined ? null : (
-        <span className="error" style={{ fontSize: 12 }}>
+        <span id={errorId} className="error" style={{ fontSize: 12 }}>
           {error}
         </span>
       )}

@@ -355,7 +355,7 @@ function UnitsInner() {
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       <div className="row" style={{ alignItems: "flex-start" }}>
         <LabeledField label={t("common.search")} htmlFor="bh-search">
@@ -737,7 +737,6 @@ function UnitsInner() {
                     aria-label={t("units.list.selectAll")}
                     checked={allChecked}
                     onChange={toggleAll}
-                    style={{ width: 16 }}
                   />
                 </th>
                 <SortHeader
@@ -783,7 +782,6 @@ function UnitsInner() {
                       aria-label={row.number}
                       checked={selected.includes(row.id)}
                       onChange={() => toggle(row.id)}
-                      style={{ width: 16 }}
                     />
                   </td>
                   <td>
