@@ -158,6 +158,20 @@ class ShiftBulkScheduleSerializer(serializers.Serializer):
 class AttendanceRecordSerializer(serializers.ModelSerializer):
     worker_number = serializers.CharField(source="worker.worker_number", read_only=True)
     worker_display = serializers.CharField(source="worker.display_name", read_only=True)
+    #: 【ЧАРО ИЛОВА ШУД】`shift` калиди бегона аст ва ин сериализатор ҳеҷ майдони
+    #: НАМОИШӢ барои он надошт — баръакси `worker_display`, ки ҳамин ҷост. Дар
+    #: натиҷа PWA-и саҳроӣ ба коргар UUID-и хом чоп мекард:
+    #:
+    #:     Смена: ead5e969-e528-4403-a277-6b3f54b8e009
+    #:
+    #: Мизоҷ маҷбур мешуд `workforce/shifts/`-и алоҳидаро кашад ва харитаи
+    #: `id → template_name` созад — дархости иловагӣ барои маълумоте, ки сервер
+    #: аллакай дар даст дошт. `WorkShiftSerializer.template_name` ҳамин намунаро
+    #: аллакай дорад; ин ҷо танҳо ҳамон ном як зина болотар бароварда мешавад.
+    #:
+    #: `SerializerMethodField`, на `CharField(source=…)`: `shift` nullable аст ва
+    #: сатри NULL `AttributeError` медод.
+    shift_name = serializers.SerializerMethodField()
 
     class Meta:
         model = AttendanceRecord
@@ -168,6 +182,7 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
             "worker_display",
             "project",
             "shift",
+            "shift_name",
             "date",
             "check_in",
             "check_out",
@@ -183,6 +198,12 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
             *_AUDIT_FIELDS,
         ]
         read_only_fields = fields
+
+    def get_shift_name(self, obj: AttendanceRecord) -> str | None:
+        shift = obj.shift if obj.shift_id else None
+        template = getattr(shift, "template", None) if shift else None
+        return template.name if template else None
+
 
 
 class AttendanceCorrectionSerializer(serializers.ModelSerializer):

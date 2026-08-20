@@ -105,7 +105,7 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers_attendance.py", "ShiftTemplateSerializer", "ShiftTemplate", ["id","name","start_time","end_time","break_minutes","crosses_midnight","grace_minutes","created_by","updated_by",...AUDIT]],
   ["serializers_attendance.py", "WorkShiftSerializer", "WorkShift", ["id","worker","worker_number","worker_display","team","team_code","team_name","project","template","template_name","date","planned_start","planned_end","status","created_by","updated_by",...AUDIT]],
   ["serializers_attendance.py", "WorkShiftWriteSerializer", "WorkShiftWriteBody", ["worker","team","project","template","date"]],
-  ["serializers_attendance.py", "AttendanceRecordSerializer", "AttendanceRecord", ["id","worker","worker_number","worker_display","project","shift","date","check_in","check_out","worked_minutes","break_minutes","late_minutes","early_leave_minutes","overtime_minutes","status","source","created_by","updated_by",...AUDIT]],
+  ["serializers_attendance.py", "AttendanceRecordSerializer", "AttendanceRecord", ["id","worker","worker_number","worker_display","project","shift","shift_name","date","check_in","check_out","worked_minutes","break_minutes","late_minutes","early_leave_minutes","overtime_minutes","status","source","created_by","updated_by",...AUDIT]],
   ["serializers_attendance.py", "AttendanceCorrectionSerializer", "AttendanceCorrection", ["id","record","field","old_value","new_value","reason","corrected_by","created_at"]],
   // --- 8.6–8.7 корвақт ва рухсатӣ ---
   ["serializers_time.py", "TimesheetSerializer", "Timesheet", ["id","worker","worker_display","worker_number","period_start","period_end","status","regular_minutes","overtime_minutes","approved_by","created_by","updated_by",...AUDIT]],

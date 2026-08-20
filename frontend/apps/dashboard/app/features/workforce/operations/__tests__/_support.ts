@@ -250,6 +250,7 @@ export function makeAttendanceRecord(
     worker_display: "Далер Раҳимов",
     project: "prj-1",
     shift: "shift-1",
+    shift_name: "Басти рӯзона",
     date: "2026-08-10",
     check_in: "2026-08-10T08:05:00+05:00",
     check_out: null,

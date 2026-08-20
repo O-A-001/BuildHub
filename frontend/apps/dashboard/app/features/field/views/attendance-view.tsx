@@ -56,6 +56,7 @@ import type {
   ProjectRoster,
   SiteAccessEvaluation,
   WorkerAssignment,
+  WorkShift,
 } from "@buildhub/types";
 
 import { useLocale } from "../../../locale";
@@ -124,6 +125,43 @@ export function FieldAttendanceView() {
   const today = useFieldLoad<AttendanceTodayResponse>(
     () => client.workforce.attendance.today(projectId ? { project: projectId } : {}),
     { deps: [projectId] }
+  );
+
+  // --- номи БАСТҲО ------------------------------------------------------------
+  //
+  // `AttendanceRecord.shift_name` аз худи сервер меояд (`shift.template.name`).
+  //
+  // 【ТАЪРИХ — ЧАРО ИН ЭЗОҲ ҲАСТ】То ин ҷо серверайзери
+  // `/workforce/attendance/today/` барои `shift` ҳеҷ майдони намоиш надошт —
+  // танҳо UUID-и хом, баръакси `worker_display`, ки ҳамон ҷо буд. Дар санҷиши
+  // ЗИНДА экран ба коргар маҳз инро чоп мекард:
+  //
+  //     Смена: ead5e969-e528-4403-a277-6b3f54b8e009
+  //
+  // Ҳалли муваққатӣ ЯК дархости иловагӣ ба `shifts/` ва харитаи
+  // `id -> template_name` буд. Он кор мекард, вале қарзи мизоҷ мемонд.
+  //
+  // Ҳоло сабаби решагӣ дар backend ислоҳ шуд: `shift_name` дар
+  // `AttendanceRecordSerializer` пайдо шуд ва queryset-и `today` низ
+  // `select_related("shift__template")` гирифт, то N+1 набошад. Дархости
+  // иловагӣ бартараф карда шуд — ин workaround набояд боқӣ монад.
+
+  /**
+   * Матни БАСТ барои як сатр.
+   *
+   * Се ҳолат ва ҳеҷ яке аз онҳо UUID нест:
+   *   * баст умуман нест -> матни «бе баст»;
+   *   * баст ҳаст, вале шаблон ном надорад -> ҲАМОН матни «бе баст», зеро
+   *     «ном номаълум» ва «баст нест» барои коргар як маъно доранд ва ҳарду
+   *     ҳеҷ амалро талаб намекунанд;
+   *   * ном ҳаст -> номи шаблон.
+   */
+  const shiftLabel = useCallback(
+    (record: AttendanceRecord): string => {
+      const name = record.shift_name?.trim() ?? "";
+      return name === "" ? t("field.attendance.shiftNone") : name;
+    },
+    [t]
   );
 
   // --- бригада (танҳо барои касе, ки қайд мегузорад) --------------------------
@@ -299,8 +337,7 @@ export function FieldAttendanceView() {
                 {t("field.attendance.checkOut")}: {fieldTime(record.check_out)}
               </div>
               <div style={{ fontSize: 13, color: fieldColors.textMuted }}>
-                {t("field.attendance.shift")}:{" "}
-                {record.shift === null ? t("field.attendance.shiftNone") : record.shift}
+                {t("field.attendance.shift")}: {shiftLabel(record)}
               </div>
               {record.late_minutes > 0 ? (
                 <div style={{ fontSize: 13, color: fieldColors.warning }}>

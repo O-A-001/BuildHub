@@ -218,6 +218,14 @@ export interface AttendanceRecord extends WorkforceAuditFields {
   worker_display: string;
   project: UUID;
   shift: UUID | null;
+  /**
+   * Номи намоишии баст (аз `shift.template.name`).
+   *
+   * Бе ин майдон PWA-и саҳроӣ ба коргар UUID-и хом чоп мекард — `shift` калиди
+   * бегона аст ва сериализатор ҳеҷ номи намоишӣ надошт. `null` = баст нест ё
+   * қолаб ном надорад; ҳаргиз UUID нест.
+   */
+  shift_name: string | null;
   /** Санаи ОҒОЗи баст, на санаи check-out (марзи нимашаб). */
   date: ISODate;
   check_in: ISODateTime | null;
