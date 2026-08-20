@@ -49,6 +49,7 @@ from apps.properties.import_units import sanitize_cell
 from . import events as finance_events
 from . import notifications as finance_notifications
 from .models_budget import BudgetLine, BudgetLineSource, BudgetSnapshot, ProjectBudget
+from .services_invoice import finance_settings
 from .models_foundation import CostCategory, CostCode
 
 #: Slug-ҳои audit.
@@ -660,7 +661,11 @@ def approve(budget: ProjectBudget, *, membership, reason: str = "", request=None
             # қадами охирин дар ``submitted`` мемонад.
             return budget
     else:
-        services_approvals.ensure_decision_guards(budget, membership)
+        services_approvals.ensure_decision_guards(
+            budget,
+            membership,
+            settings_row=finance_settings(budget.company),
+        )
 
     budget.approved_at = timezone.now()
     budget.approved_by = membership.user

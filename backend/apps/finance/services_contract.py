@@ -53,6 +53,7 @@ from .models_contract import (
     ProjectContract,
     ProjectContractLine,
 )
+from .services_invoice import finance_settings
 from .models_foundation import CostCode
 
 __all__ = [
@@ -760,7 +761,11 @@ def approve_contract(
             # Имзои қадам сабт шуд; шартнома то имзои охирин submitted мемонад.
             return contract
     else:
-        services_approvals.ensure_decision_guards(contract, membership)
+        services_approvals.ensure_decision_guards(
+            contract,
+            membership,
+            settings_row=finance_settings(contract.company),
+        )
 
     saved = _save_status(
         contract,

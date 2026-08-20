@@ -833,6 +833,80 @@ def test_invoice_author_cannot_self_approve(make_company, make_user, auth_client
     assert denied.json()["error"]["details"]["reason"] == "self_approval_forbidden"
 
 
+def test_procurement_self_approval_flag_does_not_leak_into_finance(
+    make_company, make_user, auth_client
+):
+    """Танзимоти ТАЪМИНОТ дарвозаи МОЛИЯро накушояд.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    `ensure_decision_guards` аз ЧОР домен даъват мешавад, вале ҳамеша
+    `ProcurementSettings.self_approval_allowed`-ро мехонд.
+    `FinanceSettings.self_approval_allowed` вуҷуд дорад, дар `/finance/settings/`
+    намоён ва ТАҲРИРШАВАНДА аст — ва ҳеҷ ҷо хонда намешуд.
+
+    Дар системаи зинда дуҷониба исбот шуд (муаллиф = тасдиқкунанда):
+        finance=False, procurement=True  → approve → 200 approved   ❌
+        procurement=False                → approve → 422            ✅
+
+    Яъне ҳар ширкате, ки худтасдиқкуниро барои харидҳои ХУРД мекушояд,
+    бехабар ҳамон дарвозаро дар МОЛИЯ низ мекушод — ҳисобнома, шартнома,
+    смета, фармони тағйирот. Ду танзимоти мустақил дар UI, як рафтор дар амал.
+
+    `test_invoice_author_cannot_self_approve`-и мавҷуд инро НАМЕДИД, зеро он
+    ҳарду танзимотро дар пешфарзи `False` мегузошт — дарзи байнидоменӣ маҳз
+    дар ҳолати НОБАРОБАР зоҳир мешавад.
+    """
+    from apps.procurement.models_foundation import ProcurementSettings
+
+    company, _owner, _ = make_company()
+    director = make_user()
+    _member(company, director, role="director")
+    project = _project(company)
+    code = _cost_code(company)
+    client = auth_client(director, company)
+
+    # Таъминот кушода, молия баста — ҳолати НОБАРОБАР.
+    ProcurementSettings.objects.update_or_create(
+        company=company, defaults={"self_approval_allowed": True}
+    )
+    _settings(company, self_approval_allowed=False)
+
+    created = _create(client, project, lines=[_line(code)])
+    submitted = _run(client, created["id"], "submit", created["row_version"])
+    denied = _run(client, created["id"], "approve", submitted.data["row_version"])
+
+    assert denied.status_code == 422, denied.data
+    assert denied.json()["error"]["details"]["reason"] == "self_approval_forbidden"
+
+
+def test_finance_self_approval_flag_is_the_one_that_counts(make_company, make_user, auth_client):
+    """Ва баръакс: агар МОЛИЯ кушода бошад, тасдиқ мегузарад.
+
+    Ҷуфти тести боло — бе ин, ислоҳ метавонист танҳо «ҳамеша манъ кун» бошад
+    ва тест боз сабз мемонд.
+    """
+    from apps.procurement.models_foundation import ProcurementSettings
+
+    company, _owner, _ = make_company(name="Молия кушода", slug="fin-self-open")
+    director = make_user()
+    _member(company, director, role="director")
+    project = _project(company)
+    code = _cost_code(company)
+    client = auth_client(director, company)
+
+    ProcurementSettings.objects.update_or_create(
+        company=company, defaults={"self_approval_allowed": False}
+    )
+    _settings(company, self_approval_allowed=True)
+
+    created = _create(client, project, lines=[_line(code)])
+    submitted = _run(client, created["id"], "submit", created["row_version"])
+    approved = _run(client, created["id"], "approve", submitted.data["row_version"])
+
+    assert approved.status_code == 200, approved.data
+    assert approved.data["status"] == "approved"
+
+
 def test_invoice_is_isolated_between_tenants(make_company, make_user, auth_client):
     company, _owner, _ = make_company()
     other, _other_owner, _ = make_company(name="Дигар ҶДММ", slug="digar-inv")

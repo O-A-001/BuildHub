@@ -1255,7 +1255,11 @@ def approve_invoice(
                 )
             return invoice
     else:
-        services_approvals.ensure_decision_guards(invoice, membership)
+        services_approvals.ensure_decision_guards(
+            invoice,
+            membership,
+            settings_row=finance_settings(invoice.company),
+        )
 
     old_status = _transition(invoice, _STATUS.APPROVED)
     saved = _save_status(
