@@ -175,7 +175,11 @@ docker compose exec -T backend python manage.py rebuild_document_index
 
 * `backend/docker-entrypoint.sh` онро **иҷро намекунад** (ҷадвали қадамҳои
   поён ↓ пурра аст — ин фармон дар он НЕСТ);
-* `infrastructure/backup/restore-postgres.sh` онро **иҷро намекунад**;
+* `infrastructure/backup/restore-postgres.sh` — **аз 20.08.2026 иҷро мекунад**
+  (қадами 6). Барои барқарорсозии ЗИНДА (`--force-live`) фармонро худаш
+  медавонад ва нокомии он деплойро мешиканад; барои базаи САНҶИШӢ фармони
+  дақиқро чоп мекунад, зеро Django ба базаи корӣ пайваст аст ва индекси базаи
+  дигарро аз нав сохта наметавонад. `--skip-index-rebuild` роҳи ошкори гурез;
 * `infrastructure/backup/verify-restore.sh` онро **намесанҷад**.
 
 Ин **холигии ҳозира** аст, на тавсифи як тарҳ. Дар ҳоле ки
@@ -202,7 +206,7 @@ docker compose exec -T backend python manage.py rebuild_document_index
 |---|---|
 | Деплойи оддӣ (миграция, коди нав, бе тағйири реестр) | не |
 | **Ҳар тағйири `DOCUMENT_KINDS`** — навъи нав, `model_path`/`owner_id`/`title_field`-и иваз | **ҲА, фавран пас аз деплой** |
-| **Ҳар барқарорсозии Postgres** (`restore-postgres.sh`) | **ҲА, фавран пас аз restore** |
+| **Ҳар барқарорсозии Postgres** (`restore-postgres.sh`) | **ҲА** — барои `--force-live` скрипт худаш иҷро мекунад; барои базаи санҷишӣ дастӣ |
 | Шубҳа: ҳуҷҷат ҳаст, вале дар ҷустуҷӯ намебарояд | ҳа (бехатар аст) |
 
 Ниг. низ [PHASE_18_BACKUP_RESTORE_TJ.md](./PHASE_18_BACKUP_RESTORE_TJ.md) ва
@@ -219,9 +223,23 @@ docker compose exec -T backend python manage.py rebuild_document_index
 |---|---|---|---|
 | 1 | интизори Postgres (`DB_WAIT_RETRIES`, пешфарз 60 × 2с = 2 дақ) | ҳамеша | **контейнер меафтад** (exit 1) |
 | 2 | `migrate` таҳти **қулфи маслиҳатии Postgres** (поён ↓) | `RUN_MIGRATIONS=1` | **контейнер меафтад — app УМУМАН сар намешавад** |
-| 3 | `manage.py seed_foundation` | `SEED_ON_START=1` (дар prod **`0`**) | `|| echo` — **бехатар**, нокомӣ фоҷиа нест |
-| 4 | `manage.py collectstatic --noinput` | `COLLECTSTATIC=1` (дар prod **`1`**) | **контейнер меафтад** |
-| 5 | `exec "$@"` → **gunicorn + uvicorn worker** | — | — |
+| 3 | `manage.py bootstrap_buildhub` | `BOOTSTRAP_ON_START=1` (**пешфарз**, аз ҷумла дар prod) | **контейнер меафтад** — насби бе иҷозат ва бе план набояд «сабз» намояд |
+| 4 | `manage.py seed_foundation` | `SEED_ON_START=1` (дар prod **`0`**) | `|| echo` — бехатар; ин қадами МЕРОСӢ аст, қадами 3 ҳамон корро мекунад |
+| 5 | `manage.py collectstatic --noinput` | `COLLECTSTATIC=1` (дар prod **`1`**) | **контейнер меафтад** |
+| 6 | `exec "$@"` → **gunicorn + uvicorn worker** | — | — |
+
+Қадами 3 аз 20.08.2026 илова шуд. Бе он `migrate`-и оддӣ пойгоҳро комилан холӣ
+мемонад (`permissions 0 · roles 0 · plans 0`) ва аввалин `POST /signup/`
+`422 signup_plan_invalid` мегирад — ниг. банди 9.10. Логи ВОҚЕИИ насби тоза:
+
+```
+[entrypoint] bootstrapping system foundation (idempotent, no demo)...
+Ҳолати ҷорӣ: иҷозат=0  нақш=0  план=0
+Иҷозатҳо: 286  ·  нақшҳои системавӣ: 19
+Каталоги план навсозӣ мешавад (каталог холӣ буд)…
+Ҳолати нав:   иҷозат=286  нақш=19  план=5
+BuildHub барои аввалин сабти ном омода аст.
+```
 
 Хулоса: **ҳар `docker compose up -d`-и production як деплойи миграция аст.**
 Нусхаи пеш аз деплой ихтиёрӣ нест. `celery-worker` ва `celery-beat`
