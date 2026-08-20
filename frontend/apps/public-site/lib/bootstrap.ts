@@ -101,8 +101,29 @@ export function resolutionHeaders(
 /**
  * Bootstrap-и сайти ҷорӣ ё `null` (tenant ёфт нашуд / нашр нашуда / хомӯш).
  *
- * `null` маънои экрани «сайт дастнорас»-ро дорад; фарқи сабабҳо барои корбари
- * беруна муҳим нест ва backend ҳамаашро 404 бармегардонад.
+ * Барои БОЗДИДКУНАНДА `null` ҳамеша як маъно дорад — экрани «сайт дастрас
+ * нест». Фарқи сабабҳоро ба омма нишон додан лозим нест ва хатарнок аст.
+ *
+ * *** ЧАРО САБАБ БА ЛОГ МЕРАВАД ***
+ *
+ * То ин ҷо ин ҷо танҳо `if (!result.ok) return null` буд, ва docstring
+ * мегуфт «backend ҳамаашро 404 бармегардонад». Ин НОДУРУСТ буд: `400`,
+ * `500` ва хатои шабака ҳамон роҳро мерафтанд.
+ *
+ * 【ЧЕНИ ВОҚЕӢ дар стеки production-монанд】`DJANGO_ALLOWED_HOSTS` номи
+ * дохилии `backend`-ро надошт, ва SSR ин ҷавобро мегирифт:
+ *
+ *     GET http://backend:8000/api/public/v1/site/bootstrap/
+ *     -> 400 DisallowedHost: Invalid HTTP_HOST header: 'backend:8000'
+ *
+ * Ширкат 17 хонаро нашр карда буд ва `/api/public/v1/apartments/`
+ * `count=17` медод, вале `/c/<slug>/tg` ба харидор «Сайт ҳоло дастрас нест»
+ * мегуфт. Оператор ҳеҷ роҳе надошт, ки «ман нашр накардаам»-ро аз «backend
+ * моро рад кард» фарқ кунад — ин ҳолат 40 дақиқа ташхис карда шуд.
+ *
+ * `404` ҳолати МУНТАЗИРА аст (сайт нашр нашудааст) ва хомӯш мемонад. Ҳар
+ * чизи дигар нуқсони КОНФИГУРАТСИЯ ё БУЗУРГ аст ва бояд дар логи сервер
+ * дида шавад.
  */
 export async function fetchBootstrap(): Promise<SiteBootstrap | null> {
   const context = await publicRequestContext();
@@ -111,7 +132,18 @@ export async function fetchBootstrap(): Promise<SiteBootstrap | null> {
     headers: resolutionHeaders(context),
     revalidate: BOOTSTRAP_REVALIDATE_SECONDS,
   });
-  if (!result.ok) return null;
+  if (!result.ok) {
+    if (result.error.status !== 404) {
+      console.error("public-site: bootstrap rejected by the API", {
+        status: result.error.status,
+        code: result.error.code,
+        message: result.error.message,
+        slug: context.slug ?? null,
+        host: context.host ?? null,
+      });
+    }
+    return null;
+  }
   return isSiteBootstrap(result.data) ? result.data : null;
 }
 
