@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
-import { errorMessage } from "@buildhub/i18n";
+import { LOCALES, errorMessage } from "@buildhub/i18n";
 import { Button, Card, Field } from "@buildhub/ui";
 import { useLocale } from "../locale";
 
@@ -79,13 +79,30 @@ export default function LoginPage() {
               {t("auth.forgotPassword")}
             </Link>
           </div>
-          <div className="row" style={{ marginTop: 12 }}>
-            <button onClick={() => setLocale("tg")} className="muted">
-              TJ
-            </button>
-            <button onClick={() => setLocale("ru")} className="muted">
-              RU
-            </button>
+          {/*
+            *** ЧАРО ИН ҶО `LOCALES`, НА ДУ ТУГМАИ САХТКОДШУДА ***
+            Ин экран ду тугма дошт — `TJ` ва `RU`. Маҳсулот СЕ забон дорад
+            (`packages/i18n::LOCALES`), ва ҳам сарлавҳаи `(protected)/layout`,
+            ҳам `signup` ҳар серо нишон медиҳанд. Танҳо саҳифаи ВУРУД англисиро
+            надошт — маҳз ҳамон экране, ки корбари англисзабон ПЕШ аз ҳама
+            мебинад ва дар он ҳанӯз ҳеҷ профил надорад, ки забонашро эълон
+            кунад. Натиҷа: то вуруд роҳи гузаштан ба англисӣ УМУМАН набуд.
+            Рӯйхат акнун аз ҳамон манбаи ягона меояд ва забони чорум ин ҷоро
+            худ ба худ мегирад. Матни тугма низ аз луғат (`locale.<code>`)
+            гирифта мешавад, на аз сатри сахткодшудаи `TJ`/`RU`.
+          */}
+          <div className="row" role="group" aria-label={t("nav.language")} style={{ marginTop: 12 }}>
+            {LOCALES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                className="muted"
+                aria-pressed={code === locale}
+                onClick={() => setLocale(code)}
+              >
+                {t(`locale.${code}`)}
+              </button>
+            ))}
           </div>
         </Card>
       </div>

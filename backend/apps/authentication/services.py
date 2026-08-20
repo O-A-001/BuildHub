@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.locale import DEFAULT_LOCALE, locale_for_recipient, normalize_locale
 from apps.common.utils import (
     client_ip,
     generate_token,
@@ -547,7 +548,87 @@ def _password_reset_link(challenge: OTPChallenge, raw_token: str, base: str) -> 
     return f"{base}{separator}{query}"
 
 
-def _deliver_password_reset(challenge: OTPChallenge, raw_token: str, base: str) -> None:
+#: Матни номаи БАРҚАРОРСОЗӢ дар ҳар се забони маҳсулот.
+#:
+#: *** ЧАРО ЛУҒАТ, НА ЯК САТРИ ТОҶИКӢ ***
+#: То ин ҷо ҳам ин нома ва ҳам номаи OTP матни ТАНҲО тоҷикӣ доштанд, дар ҳоле
+#: ки ``User.preferred_language`` аллакай се қимат дорад ва ``/crm/meta/*``
+#: ҳамон корбарро бо забони ӯ ҷавоб медиҳад. Яъне корбари русзабон
+#: интерфейсро бо забони худ мебинад, вале дар қуттии почта матни бегона
+#: мегирад — маҳз дар лаҳзае, ки ӯ ба система ворид шуда НАМЕТАВОНАД ва ҳеҷ
+#: роҳи дигари фаҳмиш надорад.
+#:
+#: 【ЧАРО РЕЕСТРИ ``notifications.templates`` НЕ】Он реестр ба ``EmailTemplate``-и
+#: ШИРКАТ баста аст, вале сарҳади аутентификатсия ширкатро умуман намедонад:
+#: корбар метавонад узви чанд ширкат бошад ё ҳанӯз ҳеҷ яке (даъвати
+#: қабулнашуда). Ҳамон қарори ``portal.notifications.INVITE_EMAIL_TEXTS``:
+#: се сатри константа дар ҷои даъват.
+PASSWORD_RESET_EMAIL_TEXTS: dict[str, tuple[str, str]] = {
+    "tg": (
+        "BuildHub — барқарорсозии парол",
+        "Салом!\n\n"
+        "Барои ҳисоби BuildHub дархости барқарорсозии парол қабул шуд.\n"
+        "Барои гузоштани пароли нав ба ин истинод гузаред:\n\n"
+        "{link}\n\n"
+        "Истинод {minutes} дақиқа эътибор дорад ва ТАНҲО ЯК БОР кор мекунад.\n"
+        "Агар шумо дархост накарда бошед, ин номаро нодида гиред — "
+        "пароли шумо бетағйир мемонад.\n",
+    ),
+    "ru": (
+        "BuildHub — восстановление пароля",
+        "Здравствуйте!\n\n"
+        "Для вашей учётной записи BuildHub запрошено восстановление пароля.\n"
+        "Чтобы задать новый пароль, перейдите по ссылке:\n\n"
+        "{link}\n\n"
+        "Ссылка действует {minutes} мин. и срабатывает ТОЛЬКО ОДИН раз.\n"
+        "Если запрос отправляли не вы, просто проигнорируйте письмо — "
+        "пароль останется прежним.\n",
+    ),
+    "en": (
+        "BuildHub — password reset",
+        "Hello,\n\n"
+        "A password reset was requested for your BuildHub account.\n"
+        "Follow this link to set a new password:\n\n"
+        "{link}\n\n"
+        "The link is valid for {minutes} min and works ONCE only.\n"
+        "If you did not request it, just ignore this email — "
+        "your password stays unchanged.\n",
+    ),
+}
+
+#: Матни рамзи якдафъаина. Ҳамон матн ба SMS низ меравад, бинобар ин он
+#: ҚАСДАН кӯтоҳ аст: як ҷумла, бе саловот ва бе истинод.
+OTP_TEXTS: dict[str, tuple[str, str]] = {
+    "tg": ("BuildHub — рамзи тасдиқ", "Рамзи BuildHub: {code}"),
+    "ru": ("BuildHub — код подтверждения", "Код BuildHub: {code}"),
+    "en": ("BuildHub — verification code", "BuildHub code: {code}"),
+}
+
+
+def _locale_for_target(channel: str, target_normalized: str) -> str:
+    """Забони соҳиби ин почта/телефон — ё забони пешфарзи маҳсулот.
+
+    *** ЧАРО ИН ҶУСТУҶӮ ОРАКЛИ МАВҶУДИЯТ НАМЕСОЗАД ***
+
+    Дархост БЕҚАЙД аз он иҷро мешавад, ки корбар ҳаст ё не: ҳамон як
+    ``filter().first()`` дар ҳарду роҳ, ва натиҷаи ``None`` ба ҳамон
+    ``DEFAULT_LOCALE`` мебарад. Ба клиент ҳеҷ фарқе намерасад — на дар матн,
+    на дар вақт, зеро худи нома дар ҳарду ҳолат бо ҳамон қолаб сохта мешавад.
+
+    ``channel`` майдонро интихоб мекунад: ``target_normalized`` барои SMS
+    рақами НОРМАЛИЗОНИДАШУДА аст, бинобар ин ``phone_normalized`` пурсида
+    мешавад, на ``phone`` (майдони ХОМ, ки корбар онро бо ҳар шакл менависад —
+    ``+992 90 123-45-67``). Ҷустуҷӯ дар майдони нодуруст ҳамеша холӣ мебуд ва
+    забон хомӯшона ба ``tg`` мефаромад — яъне камбудӣ ноаён мемонд.
+    """
+    field = "phone_normalized" if channel == OTPChallenge.Channel.SMS else "email"
+    user = User.objects.filter(**{field: target_normalized}).first()
+    return locale_for_recipient(user=user)
+
+
+def _deliver_password_reset(
+    challenge: OTPChallenge, raw_token: str, base: str, locale: str | None = None
+) -> None:
     """Номаи барқарорсозиро ПАС АЗ commit мефиристад — ҳеҷ гоҳ истисно намепартояд.
 
     *** ЧАРО ``on_commit`` ***
@@ -582,20 +663,14 @@ def _deliver_password_reset(challenge: OTPChallenge, raw_token: str, base: str) 
         return
 
     minutes = max(int((challenge.expires_at - timezone.now()).total_seconds()) // 60, 1)
-    body = (
-        "Салом!\n\n"
-        "Барои ҳисоби BuildHub дархости барқарорсозии парол қабул шуд.\n"
-        "Барои гузоштани пароли нав ба ин истинод гузаред:\n\n"
-        f"{link}\n\n"
-        f"Истинод {minutes} дақиқа эътибор дорад ва ТАНҲО ЯК БОР кор мекунад.\n"
-        "Агар шумо дархост накарда бошед, ин номаро нодида гиред — "
-        "пароли шумо бетағйир мемонад.\n"
-    )
+    code = normalize_locale(locale) or DEFAULT_LOCALE
+    subject, template = PASSWORD_RESET_EMAIL_TEXTS[code]
+    body = template.format(link=link, minutes=minutes)
     recipient = challenge.target_normalized
-    transaction.on_commit(lambda: _send_password_reset_mail(recipient, body))
+    transaction.on_commit(lambda: _send_password_reset_mail(recipient, subject, body))
 
 
-def _send_password_reset_mail(recipient: str, body: str) -> None:
+def _send_password_reset_mail(recipient: str, subject: str, body: str) -> None:
     """Худи фиристодан — ҳеҷ гоҳ истисно намепартояд.
 
     Хатои SMTP набояд ба клиент бирасад: ҷавоби «ноком» барои почтаи мавҷуда
@@ -607,7 +682,7 @@ def _send_password_reset_mail(recipient: str, body: str) -> None:
 
     try:
         send_mail(
-            "BuildHub — барқарорсозии парол",
+            subject,
             body,
             settings.DEFAULT_FROM_EMAIL,
             [recipient],
@@ -713,7 +788,12 @@ def request_password_reset(email: str, *, request=None) -> None:
         )
         # Асос МАҲЗ ин ҷо ҳисоб мешавад — дар дохили шохаи «корбар вуҷуд
         # дорад», ки аллакай пас аз ҷавоби ягона меистад.
-        _deliver_password_reset(challenge, raw_token, password_reset_url_base_for(user))
+        _deliver_password_reset(
+            challenge,
+            raw_token,
+            password_reset_url_base_for(user),
+            locale_for_recipient(user=user),
+        )
 
 
 def _load_reset_challenge(challenge_id) -> OTPChallenge:
@@ -956,7 +1036,9 @@ def _deliver_otp(challenge: OTPChallenge, code: str) -> None:
     ``password_reset_cooldown``-ро нигоҳ медорад: журнали кориро доираи васеи
     кормандон мехонад, ва он набояд ба рӯйхати почта/телефон табдил ёбад.
     """
-    text = f"BuildHub код: {code}"
+    locale = _locale_for_target(challenge.channel, challenge.target_normalized)
+    subject, template = OTP_TEXTS[locale]
+    text = template.format(code=code)
     is_sms = challenge.channel == OTPChallenge.Channel.SMS
     try:
         if is_sms:
@@ -971,7 +1053,7 @@ def _deliver_otp(challenge: OTPChallenge, code: str) -> None:
 
             delivered = bool(
                 send_mail(
-                    "BuildHub код",
+                    subject,
                     text,
                     settings.DEFAULT_FROM_EMAIL,
                     [challenge.target_normalized],
