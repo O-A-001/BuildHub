@@ -99,7 +99,8 @@ describe("саҳифаи аудит", () => {
     await user.type(within(filters).getByLabelText(t("field.dateTo")), "2026-08-31");
 
     await waitFor(() => {
-      const last = calls[calls.length - 1];
+      const last = calls.at(-1);
+      if (last === undefined) throw new Error("ҳеҷ дархост сабт нашуд");
       expect(last.action).toBe("unit.status_changed");
       expect(last.severity).toBe("critical");
       // Канори поёнӣ аз ОҒОЗи рӯз, канори болоӣ то ОХИРи рӯз — вагарна
@@ -123,7 +124,7 @@ describe("саҳифаи аудит", () => {
     const user = userEvent.setup();
     await user.click(within(pager).getByRole("button", { name: t("common.next") }));
 
-    await waitFor(() => expect(calls[calls.length - 1].page).toBe(2));
+    await waitFor(() => expect(calls.at(-1)?.page).toBe(2));
     expect(await screen.findByText("Дилшод Назаров")).toBeInTheDocument();
   });
 

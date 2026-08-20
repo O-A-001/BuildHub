@@ -66,7 +66,9 @@ class AuditEventListView(ListAPIView):
         # ҷойгир кунад. 200 аломат аз ҳар филтри воқеӣ (UUID, коди амал, ISO-и
         # сана) хеле зиёд аст.
         query = {
-            key: value[:200] for key in _LOGGED_QUERY_KEYS if (value := request.query_params.get(key))
+            key: value[:200]
+            for key in _LOGGED_QUERY_KEYS
+            if (value := request.query_params.get(key))
         }
         audit.record(
             "audit.viewed",

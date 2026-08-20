@@ -83,9 +83,9 @@ def test_occurred_after_drops_everything_older(make_company, auth_client):
     cutoff = (now - dt.timedelta(days=5)).isoformat()
     actions = {
         row["action"]
-        for row in auth_client(owner, company).get(AUDIT, {"occurred_after": cutoff}).json()[
-            "results"
-        ]
+        for row in auth_client(owner, company)
+        .get(AUDIT, {"occurred_after": cutoff})
+        .json()["results"]
     }
     assert "new.event" in actions
     assert "old.event" not in actions
@@ -100,9 +100,9 @@ def test_occurred_before_drops_everything_newer(make_company, auth_client):
     cutoff = (now - dt.timedelta(days=5)).isoformat()
     actions = {
         row["action"]
-        for row in auth_client(owner, company).get(AUDIT, {"occurred_before": cutoff}).json()[
-            "results"
-        ]
+        for row in auth_client(owner, company)
+        .get(AUDIT, {"occurred_before": cutoff})
+        .json()["results"]
     }
     assert "old.event" in actions
     assert "new.event" not in actions

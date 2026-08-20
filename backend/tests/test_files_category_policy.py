@@ -143,8 +143,8 @@ def test_every_portal_upload_category_is_domain_owned():
         for category in PORTAL_UPLOAD_CATEGORIES
         if not category.startswith(DOMAIN_OWNED_CATEGORY_PREFIXES)
     }
-    assert not missing, (
-        "категорияи портал дар DOMAIN_OWNED_CATEGORY_PREFIXES нест: " + ", ".join(sorted(missing))
+    assert not missing, "категорияи портал дар DOMAIN_OWNED_CATEGORY_PREFIXES нест: " + ", ".join(
+        sorted(missing)
     )
 
 
