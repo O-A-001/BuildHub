@@ -106,6 +106,12 @@ FORBIDDEN_TARGETS = [
     ("https://[fc00::1]/hook", ForbidReason.PRIVATE_IP),
     # --- «худи ин мошин» ---
     ("https://0.0.0.0/hook", ForbidReason.UNSPECIFIED),
+    # --- CGNAT / Shared Address Space (RFC 6598) ---
+    # ``ipaddress`` инро на ``is_private`` мешуморад ва на ``is_reserved``:
+    # то ислоҳ ``https://100.64.0.1/`` дарвозаро ПУРРА мегузашт. Дар шабакаи
+    # pod-и Kubernetes ва дар CGNAT-и провайдер маҳз ин диапазон дохилист.
+    ("https://100.64.0.1/hook", ForbidReason.SHARED_ADDRESS_SPACE),
+    ("https://100.127.255.254/hook", ForbidReason.SHARED_ADDRESS_SPACE),
     # --- схемаҳои умуман бегона ---
     ("file:///etc/passwd", ForbidReason.SCHEME),
     ("gopher://127.0.0.1:6379/_INFO", ForbidReason.SCHEME),
@@ -283,3 +289,30 @@ def test_production_settings_hardcode_the_flag():
     source = path.read_text(encoding="utf-8")
     assert "WEBHOOK_ALLOW_LOCAL = False" in source
     assert 'env.bool("WEBHOOK_ALLOW_LOCAL"' not in source
+
+
+@pytest.mark.security
+def test_shared_address_space_edges_stay_open(literal_dns):
+    """Контроли МАНФӢ барои ``100.64.0.0/10``: ҳамсояҳо ИҶОЗАТ мемонанд.
+
+    Бе ин тест «ислоҳ»-и аз ҳад васеъ (масалан тамоми ``100.0.0.0/8``)
+    хомӯшона мегузашт ва webhook-ҳои ҳақиқиро мешикаст.
+    """
+    validate_webhook_url("https://100.63.255.255/hook")
+    validate_webhook_url("https://100.128.0.1/hook")
+
+
+@pytest.mark.security
+def test_non_global_address_is_rejected_by_the_catch_all(literal_dns):
+    """Тӯрбанди охирин: суроғаи ғайри-глобалии беном ҳам рад мешавад.
+
+    ``192.0.0.0/24`` (IETF Protocol Assignments) ва ``2001::/32`` (Teredo)
+    ҳамчун намуна: онҳо ба категорияи «loopback/link-local/multicast»-и мо
+    намеафтанд, вале ҳадафи ҷамъиятӣ низ нестанд.
+    """
+    for url in ("https://192.0.0.1/hook", "https://[2001::1]/hook"):
+        assert _reason(url) in (
+            ForbidReason.PRIVATE_IP,
+            ForbidReason.RESERVED,
+            ForbidReason.NOT_GLOBAL,
+        )

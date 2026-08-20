@@ -75,15 +75,20 @@ def _member_with_permissions(company, user, codes):
 
 
 def _token_for(user, company) -> str:
-    from rest_framework_simplejwt.tokens import RefreshToken
+    """Эътимодномаи handshake — ws-ticket, на JWT.
 
-    token = RefreshToken.for_user(user).access_token
-    token["company_id"] = str(company.id)
-    return str(token)
+    Ном нигоҳ дошта шуд, то даъватгоҳҳо бетағйир монанд. Роҳи ``?token=<JWT>``
+    аз ``channels_auth`` БАРТАРАФ шудааст (JWT ба ``error_log``-и nginx ва ба
+    логи ASGI меафтод) — ниг. docstring-и ``apps/authentication/channels_auth``.
+    """
+    from apps.notifications.ws_tickets import issue_ticket
+
+    ticket, _ = issue_ticket(str(user.id), str(company.id))
+    return ticket
 
 
 def _connect(token: str):
-    return WebsocketCommunicator(APP, f"/ws/notifications/?token={token}")
+    return WebsocketCommunicator(APP, f"/ws/notifications/?ticket={token}")
 
 
 async def _open(token):

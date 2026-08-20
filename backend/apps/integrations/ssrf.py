@@ -138,6 +138,10 @@ class ForbidReason:
     UNSPECIFIED = "unspecified"
     MULTICAST = "multicast"
     RESERVED = "reserved"
+    #: ``100.64.0.0/10`` (RFC 6598) — ниг. ``_SHARED_ADDRESS_SPACE``.
+    SHARED_ADDRESS_SPACE = "shared_address_space"
+    #: Ҳар суроғаи ғайри-глобалӣ, ки ба категорияи мушаххаси боло нафтод.
+    NOT_GLOBAL = "not_global"
     #: Дархост redirect гирифт — ниг. ``http_client.post_webhook``.
     REDIRECT = "redirect"
 
@@ -187,6 +191,17 @@ def _forbid(reason: str) -> err.WebhookUrlForbidden:
     return err.WebhookUrlForbidden(details={"field": "url", "reason": reason})
 
 
+#: ``100.64.0.0/10`` — «Shared Address Space» (RFC 6598), фазои CGNAT.
+#:
+#: 【ЧАРО САТРИ ҶУДО ЛОЗИМ АСТ】``ipaddress`` инро на ``is_private`` мешуморад
+#: ва на ``is_reserved`` — ҳарду ``False`` бармегардонанд (санҷида шуд дар
+#: Python 3.11). Дар натиҷа дарвоза ``https://100.64.0.1/`` -ро ИҶОЗАТ медод.
+#: Ин диапазон назариявӣ нест: маҳз он дар як қатор муҳити абрӣ ва Kubernetes
+#: (CNI-и AWS VPC, шабакаи pod-ҳо, CGNAT-и провайдер) шабакаи ДОХИЛӢ аст,
+#: яъне ҳамон синфи ҳадаф, ки ``10.x`` ва ``192.168.x``.
+_SHARED_ADDRESS_SPACE: Final = ipaddress.ip_network("100.64.0.0/10")
+
+
 def _check_address(raw: str) -> None:
     """Як суроғаи ҳалшударо месанҷад; аввалин вайронӣ — истисно.
 
@@ -233,6 +248,15 @@ def _check_address(raw: str) -> None:
         raise _forbid(ForbidReason.PRIVATE_IP)
     if address.is_reserved:
         raise _forbid(ForbidReason.RESERVED)
+    if address.version == 4 and address in _SHARED_ADDRESS_SPACE:
+        raise _forbid(ForbidReason.SHARED_ADDRESS_SPACE)
+    if not address.is_global:
+        # Тӯрбанди ОХИРИН. Ҳар категорияи боло як диапазони НОМДОР аст, вале
+        # рӯйхати IANA бо ҳамон номҳо маҳдуд намешавад ва ``ipaddress`` бо ҳар
+        # версияи Python сабтҳои нав мегирад. Бе ин сатр ҳар диапазони наве,
+        # ки ба ``is_private``/``is_reserved`` дохил намешавад, хомӯшона
+        # мегузашт — маҳз ҳамон тавре ки ``100.64.0.0/10`` мегузашт.
+        raise _forbid(ForbidReason.NOT_GLOBAL)
 
 
 def _resolve(host: str, port: int) -> tuple[str, ...]:

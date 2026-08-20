@@ -436,7 +436,7 @@ export const deliveries: IntegrationsNamespace = {
 };
 
 /**
- * 15 сабаби `webhook_url_forbidden` — `ssrf.ForbidReason`.
+ * 17 сабаби `webhook_url_forbidden` — `ssrf.ForbidReason`.
  *
  * Ҳар ҷумла ду қисм дорад: ЧӢ рад шуд ва ЧӢ КОР кардан лозим. Ҷумлаи бе қадами
  * баъдӣ маъмурро дар доира мегардонд.
@@ -467,6 +467,10 @@ export const urlReasons: IntegrationsNamespace = {
       "Суроға 0.0.0.0 ё :: аст — он «худи ин мошин»-ро мефаҳмонад ва қабул намешавад.",
     "integrations.urlReason.multicast": "Суроғаи multicast барои webhook кор намекунад.",
     "integrations.urlReason.reserved": "Суроға ба фазои захирашуда меафтад.",
+    "integrations.urlReason.shared_address_space":
+      "Суроға ба фазои муштараки CGNAT (100.64.0.0/10) меафтад — дар абр ва Kubernetes ин шабакаи ДОХИЛӢ аст. Хости оммавиро гузоред.",
+    "integrations.urlReason.not_global":
+      "Суроға ҷамъиятӣ нест (диапазони махсуси IANA). Webhook танҳо ба суроғаи аз интернет дастрас фиристода мешавад.",
     "integrations.urlReason.redirect":
       "Сервери шумо ба redirect ҷавоб дод. Мо redirect-ро пайгирӣ намекунем — суроғаи НИҲОИРО гузоред.",
     "integrations.urlReason.unknown":
@@ -496,6 +500,10 @@ export const urlReasons: IntegrationsNamespace = {
       "Адрес 0.0.0.0 или :: — он означает «эта машина» и не принимается.",
     "integrations.urlReason.multicast": "Multicast-адрес для webhook не работает.",
     "integrations.urlReason.reserved": "Адрес попадает в зарезервированное пространство.",
+    "integrations.urlReason.shared_address_space":
+      "Адрес попадает в общее пространство CGNAT (100.64.0.0/10) — в облаке и Kubernetes это ВНУТРЕННЯЯ сеть. Укажите публичный хост.",
+    "integrations.urlReason.not_global":
+      "Адрес не является публичным (специальный диапазон IANA). Webhook отправляется только на адрес, доступный из интернета.",
     "integrations.urlReason.redirect":
       "Ваш сервер ответил редиректом. Мы не следуем за редиректами — укажите КОНЕЧНЫЙ адрес.",
     "integrations.urlReason.unknown":
@@ -525,6 +533,10 @@ export const urlReasons: IntegrationsNamespace = {
       "The address is 0.0.0.0 or :: — that means «this machine» and is not accepted.",
     "integrations.urlReason.multicast": "A multicast address does not work for webhooks.",
     "integrations.urlReason.reserved": "The address falls into reserved space.",
+    "integrations.urlReason.shared_address_space":
+      "The address falls into CGNAT shared space (100.64.0.0/10) — in cloud and Kubernetes that is an INTERNAL network. Use a public host.",
+    "integrations.urlReason.not_global":
+      "The address is not public (an IANA special-purpose range). A webhook is only sent to an internet-reachable address.",
     "integrations.urlReason.redirect":
       "Your server answered with a redirect. We never follow redirects — enter the FINAL address.",
     "integrations.urlReason.unknown":

@@ -22,15 +22,15 @@ APP = JWTAuthMiddleware(NotificationConsumer.as_asgi())
 
 
 def _token_for(user, company) -> str:
-    from rest_framework_simplejwt.tokens import RefreshToken
+    """Эътимодномаи handshake — ws-ticket, на JWT (ниг. ``channels_auth``)."""
+    from apps.notifications.ws_tickets import issue_ticket
 
-    token = RefreshToken.for_user(user).access_token
-    token["company_id"] = str(company.id)
-    return str(token)
+    ticket, _ = issue_ticket(str(user.id), str(company.id))
+    return ticket
 
 
 def _connect(token: str | None):
-    path = "/ws/notifications/" + (f"?token={token}" if token else "")
+    path = "/ws/notifications/" + (f"?ticket={token}" if token else "")
     return WebsocketCommunicator(APP, path)
 
 
