@@ -1097,6 +1097,12 @@ _REGISTRY: Final[tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], ...]
                     "activated",
                     "created",
                     "deleted",
+                    # Мактуби даъват ПАС аз commit меравад, пас ҷавоби
+                    # `invite/` дар бораи таҳвил чизе гуфта наметавонад. То
+                    # ин ҷо нокомӣ танҳо дар журнали ХИДМАТӢ буд ва ба худи
+                    # ширкат намерасид — менеҷер мутмаин буд, ки муштарӣ
+                    # даъватнома гирифт.
+                    "invite_delivery_failed",
                     "invited",
                     "portal_status_changed",
                 ),

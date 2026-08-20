@@ -50,6 +50,7 @@ from .filters_dictionaries import (
     LostReasonFilter,
     SalesTeamFilter,
 )
+from apps.crm.services_opportunities import ensure_system_deal_stages
 from .models import ActivityType, DealStage, LeadSource, LostReason, SalesTeam
 from .serializers_dictionaries import (
     ActivityTypeCreateSerializer,
@@ -251,6 +252,28 @@ class DealStageViewSet(_BaseDictionaryViewSet):
         "create": services.MANAGE_STAGES_PERMISSION,
         "partial_update": services.MANAGE_STAGES_PERMISSION,
     }
+
+    def list(self, request, *args, **kwargs):
+        """*** ЧАРО РӮЙХАТ ЛУҒАТРО ХУДАШ МЕСОЗАД ***
+
+        ``ensure_system_deal_stages`` қасдан танбал аст ва то ин ҷо танҳо
+        ҳангоми КОНВЕРСИЯ даъват мешуд. Натиҷаи барои корбар намоён чунин буд:
+
+            # фавран пас аз сабти номи ширкат
+            GET /api/v1/crm/deal-stages/  -> 200 {"count": 0, "results": []}
+            # пас аз аввалин POST /crm/leads/{id}/convert/
+            GET /api/v1/crm/deal-stages/  -> 200 count=12
+
+        Яъне тахтаи Kanban-и ширкати НАВ холӣ кушода мешавад ва чунин менамояд,
+        ки модули фурӯш умуман кор намекунад — маҳз дар лаҳзае, ки корбар
+        аввалин бор ба он менигарад.
+
+        Ин ҷо ``get_or_create`` бо калиди ``(company, code)`` истифода мешавад,
+        пас даъвати такрорӣ ҳеҷ сатри нав намесозад ва хондани рӯйхат
+        идемпотент мемонад.
+        """
+        ensure_system_deal_stages(request.company)
+        return super().list(request, *args, **kwargs)
 
 
 @extend_schema(tags=["crm-dictionaries"])

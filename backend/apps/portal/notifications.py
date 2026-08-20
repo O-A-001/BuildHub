@@ -401,7 +401,64 @@ def _local_stamp(company: Any, moment: Any) -> str:
         return str(moment)
 
 
-def _deliver_invitation_email(invitation_id: str, recipient: str, subject: str, body: str) -> bool:
+def _record_invite_delivery_failure(invitation_id: str, company_id: str) -> None:
+    """Нокомии таҳвилро ба ЖУРНАЛИ АУДИТ мебарорад.
+
+    *** ЧАРО ЛОГ КИФОЯ НЕСТ ***
+
+    Мактуб пас аз ``commit`` меравад, бинобар ин ҷавоби ``POST
+    /customers/{id}/invite/`` дар бораи таҳвил ҳеҷ чиз гуфта наметавонад ва
+    ҳамеша ``200`` мемонад. То ин ҷо ягона нишонаи нокомӣ як сатри
+    ``log.warning`` дар журнали ХИДМАТӢ буд — яъне ба худи ширкат намерасид.
+
+    【ЧЕНИ ВОҚЕӢ дар стеки production-монанд】
+
+        POST /api/v1/customers/{id}/invite/ -> 200
+             {"activation_token": null, "activation_url": null}
+        логи backend: WARNING portal_invite_email_failed
+
+    Менеҷер мутмаин буд, ки муштарӣ даъватнома гирифт; муштарӣ ҳеҷ чиз
+    нагирифт; ва дар истеҳсол токен ҳеҷ гоҳ ошкор намешавад, пас барқарор
+    кардани он ғайриимкон буд. Ягона роҳи дуруст — даъвати НАВ, вале касе
+    намедонист, ки он лозим аст.
+
+    *** ЧАРО ИН ҶО PII НЕСТ ***
+
+    Ҳамон қоидаи қатъии ``_deliver_invitation_email``: суроға ва матн ба ҳеҷ
+    журнал намераванд. Сатр танҳо ``invitation_id`` дорад — ин барои ёфтани
+    даъватнома ва фиристодани такрорӣ кифоя аст.
+
+    Нокомии худи сабт даъватро НАМЕШИКАНАД: даъватнома аллакай сохта шудааст
+    ва ин қадам танҳо намоён кардани ҳолат аст.
+    """
+    if not company_id:  # pragma: no cover — ``invite_customer`` ширкатро талаб мекунад
+        return
+    try:
+        from apps.audit import services as audit
+        from apps.companies.models import Company
+
+        company = Company.objects.filter(pk=company_id).first()
+        if company is None:  # pragma: no cover
+            return
+        audit.record(
+            "customer.invite_delivery_failed",
+            company=company,
+            entity_type="customer_invitation",
+            entity_id=invitation_id,
+            severity="warning",
+            source="portal",
+        )
+    except Exception:  # pragma: no cover — журнал набояд ҷараёнро кушад
+        log.warning("portal_invite_audit_failed", extra={"invitation_id": invitation_id})
+
+
+def _deliver_invitation_email(
+    invitation_id: str,
+    recipient: str,
+    subject: str,
+    body: str,
+    company_id: str = "",
+) -> bool:
     """Худи фиристодан. Ба ЛОГ танҳо ``invitation_id`` ва натиҷа мераванд.
 
     *** ҚОИДАИ ҚАТЪӢ ***
@@ -420,6 +477,7 @@ def _deliver_invitation_email(invitation_id: str, recipient: str, subject: str, 
         # ``str(exc)``-и ``SMTPRecipientsRefused`` суроғаро айнан такрор мекунад
         # — бинобар ин истисно НАВИШТА НАМЕШАВАД, танҳо коди устувор.
         log.warning("portal_invite_email_failed", extra={"invitation_id": invitation_id})
+        _record_invite_delivery_failure(invitation_id, company_id)
         return False
     log.info("portal_invite_email_sent", extra={"invitation_id": invitation_id})
     return True
@@ -476,8 +534,9 @@ def send_customer_invitation_email(*, invitation: Any, activation_url: str) -> N
             extra={"invitation_id": invitation_id, "provider": definition.provider_hint},
         )
 
+    company_id = str(getattr(company, "pk", "") or "")
     transaction.on_commit(
-        lambda: _deliver_invitation_email(invitation_id, recipient, subject, body)
+        lambda: _deliver_invitation_email(invitation_id, recipient, subject, body, company_id)
     )
 
 

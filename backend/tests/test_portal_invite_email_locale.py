@@ -95,3 +95,50 @@ def test_a_buyer_without_a_language_falls_back_to_the_company(
 
     assert message is not None
     assert message.subject == INVITE_EMAIL_TEXTS["ru"][0].format(company_name=company.name)
+
+
+def test_a_failed_invitation_becomes_visible_to_the_company(
+    make_company, django_capture_on_commit_callbacks, monkeypatch
+):
+    """【ХАТОИ ВОҚЕӢ】Нокомии таҳвил танҳо дар журнали ХИДМАТӢ мемонд.
+
+    Мактуб ПАС аз commit меравад, бинобар ин ҷавоби
+    ``POST /customers/{id}/invite/`` ҳамеша ``200`` аст ва дар бораи таҳвил
+    чизе гуфта наметавонад. Дар стеки production-монанд чунин чен шуд:
+
+        POST .../invite/ -> 200 {"activation_token": null}
+        логи backend    -> WARNING portal_invite_email_failed
+
+    Менеҷер мутмаин буд, ки муштарӣ даъватнома гирифт; муштарӣ ҳеҷ чиз
+    нагирифт; ва дар истеҳсол токен ҳеҷ гоҳ ошкор намешавад, пас барқарор
+    кардани он ғайриимкон буд.
+    """
+    from django.utils import timezone
+
+    from apps.audit.models import AuditEvent
+
+    company, owner, _m = make_company("Acme", slug="acme")
+    customer = make_customer(company, owner)
+
+    def _boom(*args, **kwargs):
+        raise OSError("SMTP unreachable")
+
+    monkeypatch.setattr("django.core.mail.send_mail", _boom)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        send_customer_invitation_email(
+            invitation=_Invitation(company, customer, timezone.now()),
+            activation_url="https://example.test/customer/activate?token=x",
+        )
+
+    event = AuditEvent.objects.filter(
+        company=company, action="customer.invite_delivery_failed"
+    ).first()
+    assert event is not None, "нокомии таҳвил дар журнал намоён нашуд"
+    assert event.severity == "warning"
+    assert str(event.entity_id) == "11111111-1111-1111-1111-111111111111"
+
+    # ҚОИДАИ ҚАТЪӢ: на суроға, на матн, на токен ба журнал намеравад.
+    blob = f"{event.old_values} {event.new_values} {event.entity_label}"
+    assert "buyer@example.com" not in blob
+    assert "token=x" not in blob

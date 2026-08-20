@@ -50,7 +50,7 @@ const NAMESPACE_PREFIXES: Record<string, string> = {
 // дигар мебарад, ва то он ислоҳ ҳеҷ сатри аудит намесохт — «мол гум шуд»
 // бе ҳеҷ пайраҳа мемонд. Лангари backend (`test_audit_actions.py`) низ
 // 533 -> 534 шуд; ин ду рақам бояд ҲАМЕША якҷоя ҳаракат кунанд.
-const EXPECTED_SIZES = { actions: 110, objects: 159, verbs: 208, modules: 17 };
+const EXPECTED_SIZES = { actions: 110, objects: 159, verbs: 209, modules: 17 };
 
 /** Кодҳое, ки шакли сепорчагӣ доранд — ҳамон 15 ҳолати реестр. */
 const THREE_PART_CODES = [

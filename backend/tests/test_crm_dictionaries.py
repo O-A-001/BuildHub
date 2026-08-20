@@ -474,6 +474,35 @@ def test_update_non_system_stage_code_is_allowed(make_company):
     assert stage.code == "demo-2"
 
 
+def test_a_brand_new_company_opens_a_full_pipeline(make_company, auth_client):
+    """【ХАТОИ ВОҚЕӢ】Тахтаи Kanban-и ширкати нав ХОЛӢ кушода мешавад.
+
+    `ensure_system_deal_stages` танбал аст ва то ин ҷо танҳо ҳангоми
+    КОНВЕРСИЯ даъват мешуд. Дар ширкати воқеан нав чен шуд:
+
+        GET /api/v1/crm/deal-stages/  -> 200 {"count": 0, "results": []}
+        POST /crm/leads/{id}/convert/ -> 201
+        GET /api/v1/crm/deal-stages/  -> 200 count=12
+
+    Яъне корбар модули фурӯшро аввалин бор ХОЛӢ мебинад ва фикр мекунад, ки
+    он кор намекунад.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    client = auth_client(owner, company)
+
+    assert DealStage.objects.filter(company=company).count() == 0
+
+    first = client.get("/api/v1/crm/deal-stages/?page_size=100")
+    assert first.status_code == 200
+    codes = {row["code"] for row in first.json()["results"]}
+    assert codes == set(DealStage.SYSTEM_CODES)
+
+    # Хондани такрорӣ ҳеҷ сатри нав намесозад — `get_or_create` аз рӯи
+    # `(company, code)`.
+    client.get("/api/v1/crm/deal-stages/?page_size=100")
+    assert DealStage.objects.filter(company=company).count() == len(DealStage.SYSTEM_CODES)
+
+
 def test_system_stage_names_are_not_frozen_english_in_the_database(make_company):
     """【ХАТОИ ВОҚЕӢ】Номи марҳила дар сатри пойгоҳ англисӣ яхбаста мешуд.
 

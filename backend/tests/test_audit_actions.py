@@ -185,12 +185,19 @@ def test_registry_size_is_anchored():
 
     533/207 → 534/208: ``stock_movement.transferred`` бо феъли нави
     ``transferred`` илова шуд (§9-F — интиқоли анбор ба анбор ҳеҷ сатри
-    аудит намесохт). Лангар маҳз барои он вуҷуд дорад, ки чунин илова
-    ҚАСДАН ва бо ҳуҷҷат бошад, на хомӯшона.
+    аудит намесохт).
+
+    534/208 → 535/209: ``customer.invite_delivery_failed``. Мактуби даъват
+    ПАС аз commit меравад, бинобар ин ҷавоби ``invite/`` ҳамеша ``200`` аст
+    ва дар бораи таҳвил чизе гуфта наметавонад; нокомӣ танҳо дар журнали
+    хидматӣ мемонд ва ба худи ширкат намерасид.
+
+    Лангар маҳз барои он вуҷуд дорад, ки чунин илова ҚАСДАН ва бо ҳуҷҷат
+    бошад, на хомӯшона.
     """
-    assert len(registry.AUDIT_ACTIONS) == 534
+    assert len(registry.AUDIT_ACTIONS) == 535
     assert len(registry.ACTION_OBJECTS) == 159
-    assert len(registry.ACTION_VERBS) == 208
+    assert len(registry.ACTION_VERBS) == 209
     assert len(registry.ACTION_MODULES) == 16
     # КОНТРОЛИ МАНФӢ: индекс ҳамон қадар банд дорад, яъне такрор нест.
     assert len(registry.ACTION_INDEX) == len(registry.AUDIT_ACTIONS)
