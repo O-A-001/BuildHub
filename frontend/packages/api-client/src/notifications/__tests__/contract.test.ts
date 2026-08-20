@@ -57,6 +57,7 @@ import {
   routerPrefixes,
   serializerFields,
   textChoices,
+  templateRegistryEntries,
   tsConstArray,
   typesFile,
   withoutPythonComments,
@@ -550,14 +551,52 @@ describe("эълони оммавӣ · рӯйхатҳо", () => {
   it("коди қолаб айнан `MessageTemplate.PORTAL_ANNOUNCEMENT` ва он МАРКЕТИНГӢ аст", () => {
     const match = /PORTAL_ANNOUNCEMENT:\s*Final\s*=\s*"([^"]*)"/.exec(templatesPy);
     expect(match?.[1]).toBe(MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE);
+
     // `plan_announcement` қолаби ғайримаркетингиро рад мекунад — агар категория
-    // иваз шавад, саҳифа ҳар бор 400 мегирифт ва ҳеҷ гейт инро намедид.
-    const definition = templatesPy.slice(
-      templatesPy.indexOf("MessageTemplate.PORTAL_ANNOUNCEMENT: TemplateDefinition(")
+    // иваз шавад, саҳифа ҳар бор 400 мегирифт.
+    //
+    // *** ЧАРО ТАҲЛИЛГАРИ ҶУДО, НА `indexOf` ***
+    // Гейти пешин сатри `… : TemplateDefinition(`-ро меҷуст. Backend ба
+    // ёридиҳандаи `_template(` гузашт (`templates.py:307`) ва он `indexOf`
+    // ҳамеша `-1` мегардонд: `slice(-1)` як ҳарф медод ва `slice(0, -1)` сатри
+    // ХОЛӢ — тест ХОЛӢ бо ХОЛӢ муқоиса мекард ва ҳеҷ гоҳ сурх намешуд.
+    // `templateRegistryEntries` КАЛИДИ сабтро мехонад, на шакли даъватро.
+    const announcement = templateRegistryEntries(templatesPy).get(
+      "MessageTemplate.PORTAL_ANNOUNCEMENT"
     );
-    expect(definition.slice(0, definition.indexOf("\n    ),"))).toContain(
-      "category=TemplateCategory.MARKETING"
-    );
+    expect(announcement).toBeDefined();
+    expect(announcement).toContain("category=TemplateCategory.MARKETING");
+  });
+
+  it("ҳар сабти `TEMPLATE_REGISTRY` коди эълоншуда ва ҳар се забон дорад", () => {
+    // Худсанҷии ТАҲЛИЛГАР: агар `templateRegistryEntries` боз кӯр шавад, вай
+    // сифр сабт мебинад ва ин тест фавран сурх мешавад — на хомӯшона сабз.
+    const entries = templateRegistryEntries(templatesPy);
+    const expectedKeys = [
+      ...Object.keys(pythonClassConstantMap(templatesPy, "EmailTemplate")).map(
+        (name) => `EmailTemplate.${name}`
+      ),
+      ...Object.keys(pythonClassConstantMap(templatesPy, "MessageTemplate")).map(
+        (name) => `MessageTemplate.${name}`
+      ),
+    ];
+    expect(expectedKeys.length).toBeGreaterThan(0);
+    expect([...entries.keys()].sort()).toEqual([...expectedKeys].sort());
+
+    // Ҳар сабт ҳар се забон дорад ва категорияи он аз `TemplateCategory` аст.
+    const categories = pythonClassConstants(templatesPy, "TemplateCategory");
+    const missing: string[] = [];
+    for (const [key, body] of entries) {
+      for (const locale of ["tg=", "ru=", "en="]) {
+        if (!body.includes(locale)) missing.push(`${key} → ${locale}`);
+      }
+      const category = /category=TemplateCategory\.([A-Z_0-9]+)/.exec(body);
+      // Пешфарзи `_template` `TRANSACTIONAL` аст — набудани сатр иҷозат дорад.
+      if (category !== null) {
+        expect(categories).toContain((category[1] ?? "").toLowerCase());
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it("префикси навъи огоҳинома ҳамон `BULK_TYPE_PREFIX` аст", () => {

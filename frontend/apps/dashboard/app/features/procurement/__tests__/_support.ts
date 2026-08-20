@@ -347,6 +347,9 @@ export function makeOrderLine(overrides: Partial<PurchaseOrderLine> = {}): Purch
     ...AUDIT,
     id: "pol-1",
     order: "po-1",
+    // Фармоиши кӯҳна коди хароҷот надорад — `models_orders.py:151`
+    // (`null=True`). Пешфарзи фикстура ҳамон ҳолати воқеиро мегирад.
+    cost_code: null,
     material: "mat-1",
     quantity: "100.000",
     unit: "unit-1",

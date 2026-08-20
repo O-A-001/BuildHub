@@ -260,6 +260,9 @@ export const WEBHOOK_EVENT_CODES = [
   // --- reservations (6) ---
   "reservation.cancelled",
   "reservation.confirmed",
+  // Банд ба шартнома гузашт — `apps/reservations/events.py:62`
+  // (`LIFECYCLE_EVENTS`, ниг. `:64`). Объект `booked` мемонад.
+  "reservation.converted",
   "reservation.created",
   "reservation.expired",
   "reservation.extended",

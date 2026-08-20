@@ -130,3 +130,52 @@ export function pythonSingleLineRefs(
     return value;
   });
 }
+
+/**
+ * Сабтҳои `TEMPLATE_REGISTRY` ҳамчун `{калид → бадани сабт}`.
+ *
+ * *** ЧАРО ИН ЁВАР ПАЙДО ШУД (ГЕЙТИ КӮР) ***
+ * Гейти пешин `indexOf("MessageTemplate.PORTAL_ANNOUNCEMENT: TemplateDefinition(")`
+ * мекард. Backend сипас ба ёридиҳандаи `_template(` гузашт
+ * (`templates.py:307`) ва ҳамон `indexOf` ҲАМЕША `-1` бармегардонд:
+ * `slice(-1)` як ҳарф медод, `indexOf("\n    ),")` низ `-1` мешуд ва
+ * `slice(0, -1)` сатри ХОЛӢ медод. Яъне тест дигар ҳеҷ чизро намесанҷид —
+ * категорияи қолаб метавонист хомӯшона ба `transactional` иваз шавад ва
+ * `plan_announcement` ҳар бор 400 медод.
+ *
+ * Ин таҳлилгар ба ШАКЛИ даъват вобаста нест: вай калиди сатҳи 4-ро мегирад ва
+ * баданро то сатри `    ),`-и ҳамон сатҳ мехонад. Ҳам `_template(`, ҳам
+ * `TemplateDefinition(` ва ҳам ҳар ёридиҳандаи ояндаи дигар кор мекунад.
+ */
+export function templateRegistryEntries(source: string): Map<string, string> {
+  const anchor = source.indexOf("TEMPLATE_REGISTRY");
+  if (anchor === -1) throw new Error("`TEMPLATE_REGISTRY` дар манбаи Python ёфт нашуд.");
+  const open = source.indexOf("= {", anchor);
+  if (open === -1) throw new Error("Оғози луғати `TEMPLATE_REGISTRY` хонда нашуд.");
+
+  const lines = source.slice(open).split("\n");
+  const entries = new Map<string, string>();
+  let key = "";
+  let body: string[] = [];
+
+  for (const line of lines.slice(1)) {
+    if (key === "") {
+      if (/^\}/.test(line)) break;
+      const head = /^ {4}([A-Za-z_][A-Za-z0-9_.]*):\s*\S/.exec(line);
+      if (head !== null) {
+        key = head[1] ?? "";
+        body = [line];
+      }
+      continue;
+    }
+    body.push(line);
+    if (line === "    ),") {
+      entries.set(key, body.join("\n"));
+      key = "";
+    }
+  }
+
+  if (key !== "") throw new Error(`Сабти «${key}» дар TEMPLATE_REGISTRY пӯшида нашуд.`);
+  if (entries.size === 0) throw new Error("`TEMPLATE_REGISTRY` холӣ хонда шуд.");
+  return entries;
+}

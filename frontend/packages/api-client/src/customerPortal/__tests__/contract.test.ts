@@ -690,6 +690,11 @@ describe("customer portal contract: роҳҳо", () => {
       "progress-publications",
       "requests",
       // --- 9.8 ---
+      // Реестри шаблони рӯйхати санҷиш (`urls_staff.py:66,78,83`) — ҳар се
+      // префикси СОБИТ ва ҳар се ПЕШ аз `handovers` сабт мешаванд.
+      "handover-policy",
+      "handover-templates",
+      "handover-template-items",
       "handovers",
       "warranty-periods",
       "warranty-requests",
@@ -834,7 +839,10 @@ describe("customer portal contract: роҳҳо", () => {
     // Сарлавҳа ҳеҷ `@action` надорад — танҳо `list`.
     expect(actionSegments(viewsPortalDashboardPy)).toEqual([]);
 
-    // Сарҳади КОРМАНД: ҳамаи 10 action-и супоридан/кафолат.
+    // Сарҳади КОРМАНД: ҳамаи 13 action-и супоридан/кафолат.
+    // Се action-и охирин аз `HandoverChecklistTemplateViewSet` меоянд
+    // (`views_staff_handover.py:649` archive, `:666` restore,
+    // `:682` reorder-items) — реестри шаблони рӯйхати санҷиш.
     expect(actionSegments(viewsStaffHandoverPy).sort()).toEqual(
       [
         "readiness",
@@ -847,6 +855,9 @@ describe("customer portal contract: роҳҳо", () => {
         "appointments",
         "acceptance",
         "history",
+        "archive",
+        "restore",
+        "reorder-items",
       ].sort()
     );
 

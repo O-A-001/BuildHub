@@ -446,7 +446,17 @@ describe("construction contract: self-check", () => {
     expect(serializerFields(backendFile("serializers_wbs.py"), "WbsTemplateApplyResultSerializer").length)
       .toBeGreaterThan(5);
     expect(textChoices(backendFile("models_task.py"), "ConstructionTask.Status").length).toBe(9);
-    expect(routerPrefixes(backendFile("urls.py")).length).toBeGreaterThan(15);
+    // *** ЧАРО 14 ВА НА «БЕШТАР АЗ 15» ***
+    // Ҳадд СУСТ КАРДА НАШУДААСТ — баръакс, вай ба шумораи ДАҚИҚ гузашт.
+    // Дар `apps/construction/urls.py` панҷ сабти ҳамвор (`schedules`,
+    // `schedule-entries`, `milestones`, `dependencies`, `baselines`) ҚАСДАН
+    // хориҷ шуданд: онҳо `ProjectScopedMixin` доранд ва роҳи ҳамвор
+    // `project_id` надорад, бинобар ин ҳар ~20 амалиёт ҳамеша 500 медод.
+    // Сабаби пурра дар шарҳи `urls.py:56`. Ҳамтоёни nested дар
+    // `SCHEDULE_URLPATTERNS` мемонанд, пас ҳеҷ функсия гум нашуд.
+    // Шумораи дақиқ ин ҷо аз `toBeGreaterThan` ҚАВӢТАР аст: ҳам рӯйхати
+    // холии таҳлилгарро мегирад, ҳам барқарор шудани роҳҳои ҳамешагӣ-500-ро.
+    expect(routerPrefixes(backendFile("urls.py"))).toHaveLength(14);
     expect(actionSegments(...ALL_VIEWS).length).toBeGreaterThan(40);
     expect(ALL_TYPES.length).toBeGreaterThan(20000);
   });

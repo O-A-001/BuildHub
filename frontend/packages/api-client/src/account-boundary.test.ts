@@ -31,9 +31,33 @@ interface Call {
 
 const calls: Call[] = [];
 
+/**
+ * Сарлавҳаи дархости №`index` — ё ПАРТОФТАНИ хато, агар он дархост НАБОШАД.
+ *
+ * *** ЧАРО ХАТО, НА `null` ***
+ * Шакли пешин `calls[index]?.init?.headers`-ро мегирифт ва барои даъвати
+ * МАВҶУДНАБУДА оромона `null` бармегардонд. Дар натиҷа тести «токени
+ * сессияро НАМЕФИРИСТАД» ҳатто вақте сабз мемонд, ки `calls` ХОЛӢ буд —
+ * яъне агар метод умуман ҳеҷ дархост намефиристод (ё партофта мешуд), гейт
+ * инро «сарлавҳа нест, аъло» мехонд. Ҳамон сабзии дурӯғе, ки ин файл маҳз
+ * барои гирифтани он навишта шудааст.
+ *
+ * Ҳамин мантиқ ба `headers`-и ғайри-`Headers` низ дахл дорад: агар мизоҷ
+ * рӯзе объекти оддӣ мефиристод, `instanceof` дурӯғ мешуд ва ҳар санҷиши
+ * `toBeNull()` бемаъно мегашт.
+ */
 function headerOf(index: number, name: string): string | null {
-  const headers = calls[index]?.init?.headers;
-  return headers instanceof Headers ? headers.get(name) : null;
+  const call = calls[index];
+  if (call === undefined) {
+    throw new Error(
+      `Дархости №${index} УМУМАН фиристода нашуд (ҳамагӣ ${calls.length} дархост).`
+    );
+  }
+  const headers = call.init?.headers;
+  if (!(headers instanceof Headers)) {
+    throw new Error(`Дархости №${index} сарлавҳаҳои \`Headers\` надорад.`);
+  }
+  return headers.get(name);
 }
 
 function bodyOf(index: number): Record<string, unknown> {
@@ -68,6 +92,11 @@ describe("қабули даъват — сарҳади ОММАВӢ", () => {
 
   it("токени сессияро НАМЕФИРИСТАД ва `X-Company-ID` намегузорад", async () => {
     await client.saas.members.accept({ token: "raw-2" }, "acc-key-2");
+
+    // ПЕШ аз санҷиши сарлавҳа: дархост ВОҚЕАН рух дод ва ба роҳи дуруст
+    // рафт. Бе ин лангар «сарлавҳа нест» ва «дархост нест» як хел менамуд.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toContain("/invitations/accept/");
 
     // `InvitationAcceptView.authentication_classes = []` — токен ин ҷо
     // хонда намешавад, вале фиристодани он сирри бефоида паҳн мекунад, ва

@@ -187,10 +187,39 @@ describe("ApiClient domain registry", () => {
   });
 
   it("leaves no API module factory unwired", () => {
-    const modules = import.meta.glob("./*.ts", { eager: true }) as Record<
-      string,
-      Record<string, unknown>
-    >;
+    // *** ЧАРО `!./*.test.ts` ИН ҶО ҲАЁТӢ АСТ ***
+    //
+    // `{ eager: true }` даъвати динамикӣ НЕСТ: Vite онро ба import-ҳои
+    // СТАТИКӢ табдил медиҳад ва ба САРИ модул мебарорад. Яъне ҳар файле, ки
+    // ба намуна мувофиқ ояд, ҳанӯз пеш аз иҷрои бадани `index.test.ts` ВОРИД
+    // ва ИҶРО мешавад — на дар дохили ин `it`.
+    //
+    // Бо намунаи васеи `"./*.ts"` ба ин доира бародарони ТЕСТӢ низ
+    // меафтоданд — `account-boundary.test.ts` ва `idempotency-key.test.ts`.
+    // Ҳардуи онҳо дар САТҲИ БОЛОИИ файл `beforeEach`-е эълон мекунанд, ки
+    // `global.fetch`-ро ба дубли ХУДАШ мебандад. Ҳангоми ворид шудан ин
+    // hook-ҳо ба решаи suite-и `index.test.ts` сабт мешуданд ва бо тартиби
+    // сабт иҷро мешуданд — аз ин рӯ `idempotency-key` (охирин) ҳамеша ғолиб
+    // мешуд ва `fetch` ба массиви ӯ менавишт. Дар натиҷа `calls`-и
+    // `account-boundary` ХОЛӢ мемонд ва 8 тест бо
+    // «the given combination of arguments (undefined and string)» меафтод —
+    // вале ТАНҲО дар иҷрои пурра, зеро дар ҷудогӣ ҳеҷ кас онҳоро ворид
+    // намекард. Ҳамин фарқи «ҷудогона сабз, маҷмӯа сурх»-ро ин ҷо сабаб буд.
+    //
+    // Худи гейт ҳеҷ гоҳ ба файлҳои тестӣ ниёз надошт: он танҳо
+    // `create*Api`-и модулҳои МАҲСУЛОТро меҷӯяд. Ҳоло ният ва амал як шуданд.
+    const modules = import.meta.glob(["./*.ts", "!./*.test.ts"], {
+      eager: true,
+    }) as Record<string, Record<string, unknown>>;
+
+    // Худсанҷӣ: намунаи танг набояд рӯйхатро ХОЛӢ кунад — вагарна гейт
+    // «сабз» мешавад, зеро чизе намебинад, на зеро ҳама чиз васл шудааст.
+    // Ин ҳамон доме буд, ки таваққуфи `!./*.test.ts`-ро хатарнок мекард.
+    const scanned = Object.keys(modules).map((path) => path.split("/").pop());
+    expect(scanned).toContain("index.ts");
+    expect(scanned).toContain("public-content.ts");
+    expect(scanned.filter((name) => name?.endsWith(".test.ts"))).toEqual([]);
+    expect(scanned.length).toBeGreaterThan(5);
 
     const orphans: string[] = [];
     for (const [path, module] of Object.entries(modules)) {
