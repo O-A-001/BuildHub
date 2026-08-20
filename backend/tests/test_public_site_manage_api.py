@@ -117,6 +117,55 @@ class TestSettingsEndpoint:
         assert response.status_code == 403
         assert _error(response)["code"] == "permission_denied"
 
+    def test_a_field_that_is_not_writable_is_refused_not_dropped(self, tenant):
+        """【ХАТОИ ВОҚЕӢ】`PATCH` як қисми баданро хомӯшона мепартофт.
+
+        `features` дар serializer-и ХОНИШ майдони ҳақиқист, вале `read_only`;
+        майдонҳои НАВИШТАН `feature_projects`, `feature_apartments` ва ғайра
+        мебошанд. Дар стеки зинда чунин чен шуд:
+
+            PATCH {"features": {"projects": true, …}, "tagline": "…"} -> 200
+            GET   -> "feature_projects": false
+
+        `tagline` навишта шуд, `features` партофта шуд, ҷавоб `200` буд.
+        Оператор мутмаин мешавад, ки бахшҳои сайтро фаъол кард.
+        """
+        company, _, client = tenant
+        first = client.get(SETTINGS_URL).json()
+
+        response = client.patch(
+            SETTINGS_URL,
+            {
+                "expected_version": first["row_version"],
+                "features": {"projects": True, "apartments": True},
+                "tagline": "Матни нав",
+            },
+            format="json",
+        )
+
+        assert response.status_code == 400, response.data
+        assert _error(response)["code"] == "validation_error"
+        assert _error(response)["details"]["fields"] == ["features"]
+
+        # Ҳеҷ чиз навишта НАШУД — дархости нимкора набояд нисфашро татбиқ кунад.
+        after = client.get(SETTINGS_URL).json()
+        assert after["row_version"] == first["row_version"]
+        assert after["tagline"] == first["tagline"]
+
+    def test_the_writable_feature_flags_still_work(self, tenant):
+        """КОНТРОЛИ МАНФӢ: номи ДУРУСТИ майдон бемонеа мегузарад."""
+        company, _, client = tenant
+        first = client.get(SETTINGS_URL).json()
+
+        response = client.patch(
+            SETTINGS_URL,
+            {"expected_version": first["row_version"], "feature_projects": True},
+            format="json",
+        )
+
+        assert response.status_code == 200, response.data
+        assert response.json()["feature_projects"] is True
+
     def test_patch_requires_expected_version(self, tenant):
         _, _, client = tenant
         client.get(SETTINGS_URL)
@@ -168,14 +217,24 @@ class TestSettingsEndpoint:
         assert response.status_code == 400
 
     def test_status_is_not_directly_writable(self, tenant):
-        """PATCH ҳолати publish-ро иваз карда наметавонад — танҳо endpoint-и махсус."""
+        """PATCH ҳолати publish-ро иваз карда наметавонад — танҳо endpoint-и махсус.
+
+        Пештар ин ҷо `200` интизор мешуд ва шарҳ ошкоро мегуфт: «майдони
+        номаълум — хомӯшона нодида». Маҳз ҳамон рафтор доме буд, ки дар
+        стеки зинда `features` -ро мебурд: дархост `200` мегирифт ва нисфи
+        он татбиқ намешуд.
+
+        Мақсади тест ҳамон мемонад — `status` бо `PATCH` иваз намешавад —
+        вале акнун дархост РАД мешавад, на нимкора қабул: клиент мефаҳмад,
+        ки коре нашуд.
+        """
         company, _, client = tenant
         client.get(SETTINGS_URL)
         response = client.patch(
             SETTINGS_URL, {"status": "published", "expected_version": 1}, format="json"
         )
-        # Майдони номаълум барои serializer — хомӯшона нодида; ҳолат бетағйир.
-        assert response.status_code == 200
+        assert response.status_code == 400
+        assert _error(response)["details"]["fields"] == ["status"]
         row = PublicSiteSettings.objects.get(company=company)
         assert row.status == PublicSiteSettings.Status.DRAFT
 

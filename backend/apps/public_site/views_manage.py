@@ -128,6 +128,23 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
         """GET — сатри танзимот (lazy сохта мешавад, ҳамеша draft оғоз)."""
         return self._render(self.get_object())
 
+    # *** ЧАРО `request=` ОШКОР АСТ ***
+    #
+    # Ин се амал `expected_version`-и ҲАТМӢ мехоҳанд — онро
+    # `LockedVersionMixin.get_expected_version()` мустақиман аз `request.data`
+    # мехонад, на аз serializer. Аз ин рӯ spectacular ҳеҷ баданро намедид ва
+    # дар `openapi.yaml` барои ҳар се `requestBody` УМУМАН набуд.
+    #
+    # 【ЧЕНИ ВОҚЕӢ】`POST /public-site/settings/publish/ {}` ->
+    # `400 expected_version_required`, дар ҳоле ки схема мегуфт бадан лозим
+    # нест. Ҳар мизоҷи аз схема ТАВЛИДШУДА маҳз дар ин се ҷо мешикаст.
+    #
+    # `LandingMutationVersionSerializer` ҳамон қарордодро дар ҳамин файл
+    # аллакай дуруст эълон мекунад (`LandingPageViewSet.publish`).
+    @extend_schema(
+        request=PublicSiteSettingsUpdateSerializer,
+        responses=PublicSiteSettingsSerializer,
+    )
     def partial_update(self, request, *args, **kwargs) -> Response:
         """PATCH бо ``expected_version`` — қулфи сатр + навсозӣ дар service."""
         payload = PublicSiteSettingsUpdateSerializer(data=request.data, partial=True)
@@ -139,6 +156,10 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
         )
         return self._render(updated)
 
+    @extend_schema(
+        request=LandingMutationVersionSerializer,
+        responses=PublicSiteSettingsSerializer,
+    )
     def publish(self, request, *args, **kwargs) -> Response:
         """POST settings/publish/ — transactional, бо валидатсияи пурраи §25."""
         updated = self.atomic_locked(
@@ -146,6 +167,10 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
         )
         return self._render(updated)
 
+    @extend_schema(
+        request=LandingMutationVersionSerializer,
+        responses=PublicSiteSettingsSerializer,
+    )
     def unpublish(self, request, *args, **kwargs) -> Response:
         """POST settings/unpublish/ — сайтро аз омма мегирад."""
         updated = self.atomic_locked(
