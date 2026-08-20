@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
-import { LOCALES, errorMessage } from "@buildhub/i18n";
+import { errorMessage } from "@buildhub/i18n";
 import { Button, Card, Field } from "@buildhub/ui";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const { t, locale, setLocale } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -80,30 +81,18 @@ export default function LoginPage() {
             </Link>
           </div>
           {/*
-            *** ЧАРО ИН ҶО `LOCALES`, НА ДУ ТУГМАИ САХТКОДШУДА ***
+            *** ЧАРО ИН ҶО `LocaleSwitcher`, НА ДУ ТУГМАИ САХТКОДШУДА ***
             Ин экран ду тугма дошт — `TJ` ва `RU`. Маҳсулот СЕ забон дорад
             (`packages/i18n::LOCALES`), ва ҳам сарлавҳаи `(protected)/layout`,
             ҳам `signup` ҳар серо нишон медиҳанд. Танҳо саҳифаи ВУРУД англисиро
             надошт — маҳз ҳамон экране, ки корбари англисзабон ПЕШ аз ҳама
             мебинад ва дар он ҳанӯз ҳеҷ профил надорад, ки забонашро эълон
-            кунад. Натиҷа: то вуруд роҳи гузаштан ба англисӣ УМУМАН набуд.
-            Рӯйхат акнун аз ҳамон манбаи ягона меояд ва забони чорум ин ҷоро
-            худ ба худ мегирад. Матни тугма низ аз луғат (`locale.<code>`)
-            гирифта мешавад, на аз сатри сахткодшудаи `TJ`/`RU`.
+            кунад.
+            Ҳоло худи разметка низ дар як ҷост (`app/LocaleSwitcher.tsx`):
+            ҳамон интихобкунанда ба ҳамаи экранҳои ТО-ВУРУД гузошта шуд ва
+            нусхабардорӣ дигар лозим нест.
           */}
-          <div className="row" role="group" aria-label={t("nav.language")} style={{ marginTop: 12 }}>
-            {LOCALES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                className="muted"
-                aria-pressed={code === locale}
-                onClick={() => setLocale(code)}
-              >
-                {t(`locale.${code}`)}
-              </button>
-            ))}
-          </div>
+          <LocaleSwitcher style={{ marginTop: 12 }} testId="login-locale-switcher" />
         </Card>
       </div>
     </div>

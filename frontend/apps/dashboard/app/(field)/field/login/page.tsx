@@ -6,6 +6,7 @@ import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import { fieldErrorMessage } from "@buildhub/i18n";
 
+import { LocaleSwitcher } from "../../../LocaleSwitcher";
 import { useLocale } from "../../../locale";
 import {
   FieldBanner,
@@ -188,6 +189,22 @@ export default function FieldLoginPage() {
         >
           {t("auth.forgotPassword")}
         </a>
+
+        {/*
+          *** ЧАРО ЗАБОН ИН ҶО, ДАР ЭКРАНИ ВУРУД ***
+          Корманди майдонӣ барномаро дар телефон бори аввал мекушояд ва то
+          вуруд ҳеҷ профиле надорад, ки забонашро эълон кунад. Ин ягона экрани
+          то-вуруди PWA аст — бе интихобкунанда корбари русзабон «Воридшавӣ»-ро
+          бо забони пешфарз мехонд ва ҳеҷ роҳи ивазкунӣ надошт.
+          `bhfl-touch` на ороиш аст: ҳадафи ламс дар барномаи майдонӣ ҳатман
+          ≥48px мешавад (`features/field/shared/constants.ts`,
+          WCAG 2.2 §2.5.8) — корбар бо дасткаш ва бо як даст кор мекунад.
+        */}
+        <LocaleSwitcher
+          testId="field-login-locale-switcher"
+          buttonClassName="bhfl-touch bhfl-btn"
+          style={{ display: "flex", gap: 8, justifyContent: "center" }}
+        />
       </form>
     </div>
   );

@@ -13,10 +13,11 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LOCALES, type Locale } from "@buildhub/i18n";
+import { type Locale } from "@buildhub/i18n";
 import type { PortalBranding } from "@buildhub/types";
 import { useCustomerAuth } from "../auth";
 import { setUnreadCount, useUnreadCount } from "../components/unreadNotifications";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 /**
@@ -386,26 +387,20 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             {t("customerPortal.notifications.nav")}
             {unread !== null && unread > 0 ? <span className="pill">{unread}</span> : null}
           </Link>
-          <label htmlFor="portal-locale" className="muted">
-            {t("customerPortal.common.language.label")}
-          </label>
-          <select
-            id="portal-locale"
-            value={locale}
-            // Ҳангоми навишт баста аст: ду дархости паиҳам метавонистанд бо
-            // тартиби дилхоҳ баргарданд ва профилро бо интихоби КӮҲНА банданд.
+          {/*
+            Ҳамон интихобкунанда, ки акнун дар экрани ВУРУД низ меистад
+            (`app/LocaleSwitcher.tsx`). Фарқ танҳо дар як чиз: ин ҷо сессия
+            ҳаст, бинобар ин интихоб ба ПРОФИЛ низ навишта мешавад.
+            `disabled` ҳангоми навишт: ду дархости паиҳам метавонистанд бо
+            тартиби дилхоҳ баргарданд ва профилро бо интихоби КӮҲНА банданд.
+          */}
+          <LocaleSwitcher
             disabled={languageSaving}
-            aria-describedby={languageFailed ? "portal-locale-error" : undefined}
-            onChange={(event) => {
-              void changeLanguage(event.target.value as Locale);
+            describedBy={languageFailed ? "portal-locale-error" : undefined}
+            onChange={(next) => {
+              void changeLanguage(next);
             }}
-          >
-            {LOCALES.map((code) => (
-              <option key={code} value={code}>
-                {t(`customerPortal.common.language.${code}`)}
-              </option>
-            ))}
-          </select>
+          />
           {/*
             Нокомии навишт бесадо намемонад. Худи интихобкунак ба `locale`
             баста аст, бинобар ин он худ ба худ ба забони пештара бармегардад —

@@ -14,6 +14,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCustomerAuth } from "../auth";
 import { portalErrorKey } from "../errors";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 function ActivateForm() {
@@ -116,6 +117,15 @@ function ActivateForm() {
             ? t("customerPortal.auth.activate.submitting")
             : t("customerPortal.auth.activate.submit")}
         </button>
+
+        {/*
+          Фаъолсозӣ ЯКУМИН экранест, ки харидори нав мебинад — рост аз истиноди
+          почта, бе ҳеҷ профил ва бе ҳеҷ сессия. Бе интихобкунанда ӯ маҷбур буд
+          формаи «Парол / Такрори парол»-ро бо забони пешфарз хонад.
+        */}
+        <div className="field">
+          <LocaleSwitcher id="portal-activate-locale" testId="portal-activate-locale-switcher" />
+        </div>
       </form>
     </div>
   );

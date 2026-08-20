@@ -46,6 +46,7 @@ import { useSearchParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import { Button, Card, Field } from "@buildhub/ui";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 /**
@@ -74,9 +75,19 @@ const REQUEST_ERROR_KEYS: Readonly<Record<string, string>> = {
 function BackToLogin() {
   const { t } = useLocale();
   return (
-    <p className="muted" style={{ marginTop: 12 }}>
-      <Link href="/login">{t("auth.reset.backToLogin")}</Link>
-    </p>
+    <>
+      <p className="muted" style={{ marginTop: 12 }}>
+        <Link href="/login">{t("auth.reset.backToLogin")}</Link>
+      </p>
+      {/*
+        Интихобкунандаи забон маҳз ин ҷо меистад, зеро `BackToLogin` дар ҲАР СЕ
+        ҳолати ин саҳифа render мешавад (дархост, тасдиқ, истиноди нопурра) —
+        як ҷой ба ҷои се нусха. То ин ҷо ин экран ҳеҷ роҳи иваз кардани забон
+        надошт: корбар аз истиноди почта меомад, ҳанӯз сессия надошт ва матни
+        «Пароли нав»-ро бо забони пешфарз мехонд.
+      */}
+      <LocaleSwitcher testId="reset-locale-switcher" style={{ marginTop: 8 }} />
+    </>
   );
 }
 

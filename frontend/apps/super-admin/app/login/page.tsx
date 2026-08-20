@@ -21,6 +21,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isNoAccess, usePlatformAuth } from "../auth";
 import { platformErrorKey } from "../errors";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 export default function LoginPage() {
@@ -149,6 +150,18 @@ export default function LoginPage() {
             {t("saas.security.twoFactorSetup")}
           </a>
         </p>
+
+        {/*
+          *** ЧАРО ЗАБОН ИН ҶО ***
+          Интихобкунанда танҳо дар `(platform)/layout.tsx` буд — паси вуруд.
+          Вале маҳз ин экран матнҳои нозуктаринро дорад: «рамзи TOTP»,
+          «шумо ҳақ надоред» ва хатоҳои вуруд. Админи нави платформа, ки ҳанӯз
+          профил надорад, онҳоро бо забони пешфарз мехонд ва то ворид шудан
+          роҳи ивазкунӣ надошт.
+        */}
+        <div className="field">
+          <LocaleSwitcher id="platform-login-locale" testId="platform-login-locale-switcher" />
+        </div>
       </form>
     </div>
   );
