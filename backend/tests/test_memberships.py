@@ -245,9 +245,7 @@ def test_status_filter_actually_filters(make_company, make_user, auth_client):
     """
     company, owner, _ = make_company("Филтр", slug="member-filter")
     active_user, suspended_user = make_user(), make_user()
-    Membership.objects.create(
-        company=company, user=active_user, status=Membership.Status.ACTIVE
-    )
+    Membership.objects.create(company=company, user=active_user, status=Membership.Status.ACTIVE)
     Membership.objects.create(
         company=company, user=suspended_user, status=Membership.Status.SUSPENDED
     )

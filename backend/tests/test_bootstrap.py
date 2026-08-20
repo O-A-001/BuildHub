@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """`bootstrap_buildhub` — маълумоти асосии система барои насби ТОЗА.
 
 【МАСЪАЛАИ ВОҚЕӢ, КИ ИН ФАЙЛ МЕБАНДАД】
@@ -84,9 +83,7 @@ def test_it_repairs_permission_drift():
 
     _run()
 
-    live = set(
-        RolePermission.objects.filter(role=role).values_list("permission__code", flat=True)
-    )
+    live = set(RolePermission.objects.filter(role=role).values_list("permission__code", flat=True))
     assert live == template
 
 
@@ -166,15 +163,11 @@ def test_signup_is_impossible_before_bootstrap_and_works_after(api):
         "plan_code": "starter",
     }
 
-    before = api.post(
-        "/api/v1/signup/", body, format="json", HTTP_IDEMPOTENCY_KEY="boot-before"
-    )
+    before = api.post("/api/v1/signup/", body, format="json", HTTP_IDEMPOTENCY_KEY="boot-before")
     assert before.status_code == 422, before.data
     assert before.json()["error"]["code"] == "signup_plan_invalid"
 
     _run()
 
-    after = api.post(
-        "/api/v1/signup/", body, format="json", HTTP_IDEMPOTENCY_KEY="boot-after"
-    )
+    after = api.post("/api/v1/signup/", body, format="json", HTTP_IDEMPOTENCY_KEY="boot-after")
     assert after.status_code == 201, after.data

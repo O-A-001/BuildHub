@@ -849,9 +849,7 @@ def test_two_admins_editing_the_profile_do_not_overwrite_each_other(
     company, owner, _m = make_company()
     client = auth_client(owner, company)
 
-    created = client.put(
-        PROFILE_URL, {"expected_version": 0, "legal_name": "Аввал"}, format="json"
-    )
+    created = client.put(PROFILE_URL, {"expected_version": 0, "legal_name": "Аввал"}, format="json")
     assert created.status_code == 200
     version = created.json()["row_version"]
 

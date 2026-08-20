@@ -70,9 +70,9 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.common import exceptions as err
-
 from apps.crm import meta as crm_meta
 from apps.crm.meta import LABEL_FALLBACK_LOCALE
+
 from .models import (
     CRMActivity,
     DealStage,

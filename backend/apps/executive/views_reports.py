@@ -28,9 +28,9 @@ from rest_framework.negotiation import BaseContentNegotiation
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.audit import services as audit
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import require_feature_gate
-from apps.audit import services as audit
 
 from . import services_reports as reports
 from .views_dashboard import EXECUTIVE_TAG, ExecutiveQueryParamsSerializer, _BaseExecutiveView

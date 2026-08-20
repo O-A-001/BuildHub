@@ -664,8 +664,8 @@ __all__ = [
     "LOCALES",
     "STATUS_SETS",
     "all_enums",
-    "enum_items",
     "deal_stage_name",
+    "enum_items",
     "enum_label",
     "normalize_locale",
     "resolve_locale",
@@ -699,7 +699,6 @@ def enum_items(name: str, locale: str = LABEL_FALLBACK_LOCALE) -> list[dict[str,
     ]
 
 
-
 def enum_label(name: str, value: str, locale: str = LABEL_FALLBACK_LOCALE) -> str:
     """Матни ЯК қимат — ҳамон се зинаи ``enum_items``, вале барои як унсур.
 
@@ -707,9 +706,9 @@ def enum_label(name: str, value: str, locale: str = LABEL_FALLBACK_LOCALE) -> st
     сохтани тамоми рӯйхат барои гирифтани як элемент кори беҳуда мебуд.
     """
     by_locale = LABELS.get(name, {})
-    label = by_locale.get(locale, {}).get(value) or by_locale.get(
-        LABEL_FALLBACK_LOCALE, {}
-    ).get(value)
+    label = by_locale.get(locale, {}).get(value) or by_locale.get(LABEL_FALLBACK_LOCALE, {}).get(
+        value
+    )
     if label:
         return label
     for choice_value, model_label in ENUMS[name].choices:
@@ -732,6 +731,7 @@ def deal_stage_name(stage, locale: str = LABEL_FALLBACK_LOCALE) -> str:
     англисӣ, балки САТРИ ХОЛӢ медиҳад — камбудии аз аввалааш бадтар.
     """
     return stage.name or enum_label("DealStageCode", stage.code, locale)
+
 
 def all_enums(locale: str = LABEL_FALLBACK_LOCALE) -> dict[str, list[dict[str, str]]]:
     """Ҳамаи enum-ҳои реестр — ҷавоби ``/meta/enums/``."""

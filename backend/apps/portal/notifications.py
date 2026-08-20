@@ -508,12 +508,8 @@ def send_customer_invitation_email(*, invitation: Any, activation_url: str) -> N
     }
     from apps.common.locale import DEFAULT_LOCALE, locale_for_recipient
 
-    locale = locale_for_recipient(
-        customer=getattr(invitation, "customer", None), company=company
-    )
-    subject_text, body_text = INVITE_EMAIL_TEXTS.get(
-        locale, INVITE_EMAIL_TEXTS[DEFAULT_LOCALE]
-    )
+    locale = locale_for_recipient(customer=getattr(invitation, "customer", None), company=company)
+    subject_text, body_text = INVITE_EMAIL_TEXTS.get(locale, INVITE_EMAIL_TEXTS[DEFAULT_LOCALE])
     subject = subject_text.format(**context)
     body = body_text.format(**context)
     recipient = str(invitation.target_normalized or "")

@@ -1500,9 +1500,9 @@ def test_critical_defect_never_reaches_a_user_outside_the_company(
             severity=DefectSeverity.CRITICAL,
         )
 
-    assert not Notification.objects.filter(recipient=outsider).exists(), (
-        "огоҳиномаи нуқси критикӣ ба корбари берун аз ширкат расид"
-    )
+    assert not Notification.objects.filter(
+        recipient=outsider
+    ).exists(), "огоҳиномаи нуқси критикӣ ба корбари берун аз ширкат расид"
 
 
 def test_non_critical_defect_sends_no_notification(env):

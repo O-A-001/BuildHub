@@ -38,6 +38,7 @@ from apps.common import exceptions as err
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.crm.services_opportunities import ensure_system_deal_stages
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -50,7 +51,6 @@ from .filters_dictionaries import (
     LostReasonFilter,
     SalesTeamFilter,
 )
-from apps.crm.services_opportunities import ensure_system_deal_stages
 from .models import ActivityType, DealStage, LeadSource, LostReason, SalesTeam
 from .serializers_dictionaries import (
     ActivityTypeCreateSerializer,

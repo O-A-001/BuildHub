@@ -53,8 +53,8 @@ from .models_contract import (
     ProjectContract,
     ProjectContractLine,
 )
-from .services_invoice import finance_settings
 from .models_foundation import CostCode
+from .services_invoice import finance_settings
 
 __all__ = [
     "CONTRACT_TRANSITIONS",

@@ -28,10 +28,10 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.crm import meta as crm_meta
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
-from apps.crm import meta as crm_meta
 from . import analytics_crm as analytics
 from .models import DealStage, LeadSource, SalesTeam
 from .serializers_analytics import (

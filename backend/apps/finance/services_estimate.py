@@ -38,10 +38,10 @@ from apps.procurement import services_approvals, services_sequences
 from apps.procurement.models_foundation import ApprovalDocumentType, DocumentType
 from apps.properties.import_units import sanitize_cell
 
-from .services_invoice import finance_settings
 from . import services_budget
 from .models_budget import BudgetLine, BudgetLineSource, ProjectBudget
 from .models_estimate import Estimate, EstimateItem, EstimateSection
+from .services_invoice import finance_settings
 
 #: Slug-ҳои audit.
 ESTIMATE_ENTITY = "finance_estimate"

@@ -112,7 +112,9 @@ class Command(BaseCommand):
 
             n_perms = seed_permissions()
             n_roles = seed_system_roles()
-        self.stdout.write(self.style.SUCCESS(f"Иҷозатҳо: {n_perms}  ·  нақшҳои системавӣ: {n_roles}"))
+        self.stdout.write(
+            self.style.SUCCESS(f"Иҷозатҳо: {n_perms}  ·  нақшҳои системавӣ: {n_roles}")
+        )
 
         # --- каталоги план ------------------------------------------------------
         catalogue_empty = not Plan.objects.exists()
@@ -136,9 +138,7 @@ class Command(BaseCommand):
         # аввалин сабти ном бо `422` меафтад.
         empty = [name for name, count in after.items() if count == 0]
         if empty:
-            self.stderr.write(
-                self.style.ERROR("Пас аз bootstrap ҳанӯз холӣ: " + ", ".join(empty))
-            )
+            self.stderr.write(self.style.ERROR("Пас аз bootstrap ҳанӯз холӣ: " + ", ".join(empty)))
             raise SystemExit(1)
         self.stdout.write(self.style.SUCCESS("BuildHub барои аввалин сабти ном омода аст."))
 

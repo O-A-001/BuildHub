@@ -431,6 +431,7 @@ class OpportunityListSerializer(serializers.ModelSerializer):
             else crm_meta.LABEL_FALLBACK_LOCALE
         )
         return crm_meta.deal_stage_name(obj.stage, locale)
+
     assigned_to_name = UserNameField(source="assigned_to")
     sales_team_name = serializers.CharField(source="sales_team.name", read_only=True, default="")
     primary_project_name = serializers.CharField(

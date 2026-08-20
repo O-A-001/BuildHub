@@ -215,9 +215,7 @@ def upsert_profile(
         fields["currency"] = currency
 
     with transaction.atomic():
-        existing = (
-            BillingProfile.objects.select_for_update().filter(company=company).first()
-        )
+        existing = BillingProfile.objects.select_for_update().filter(company=company).first()
         if expected_version is not None:
             actual = 0 if existing is None else existing.row_version
             if int(expected_version) != actual:

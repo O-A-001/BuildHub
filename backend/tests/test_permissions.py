@@ -287,9 +287,7 @@ def test_seeding_removes_permissions_that_left_the_template(db):
     seed_system_roles()
 
     assert not RolePermission.objects.filter(role=role, permission=intruder).exists()
-    live = set(
-        RolePermission.objects.filter(role=role).values_list("permission__code", flat=True)
-    )
+    live = set(RolePermission.objects.filter(role=role).values_list("permission__code", flat=True))
     assert live == template
 
 
@@ -310,9 +308,7 @@ def test_seeding_does_not_touch_company_custom_roles(db, make_company):
         company=company, code="qa_custom_role", name="Нақши QA", is_system=False, is_custom=True
     )
     granted = list(Permission.objects.all()[:3])
-    RolePermission.objects.bulk_create(
-        [RolePermission(role=custom, permission=p) for p in granted]
-    )
+    RolePermission.objects.bulk_create([RolePermission(role=custom, permission=p) for p in granted])
 
     seed_system_roles()
 

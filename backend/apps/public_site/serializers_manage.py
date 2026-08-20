@@ -177,8 +177,7 @@ class PublicSiteSettingsUpdateSerializer(serializers.ModelSerializer):
         )
         extra_kwargs = {name: {"required": False} for name in fields}
 
-
-# --- Доменҳо -------------------------------------------------------------------
+    # --- Доменҳо -------------------------------------------------------------------
 
     def validate(self, attrs):
         """Майдони НОМАЪЛУМ рад мешавад, на хомӯшона партофта.
@@ -213,6 +212,8 @@ class PublicSiteSettingsUpdateSerializer(serializers.ModelSerializer):
                 details={"fields": sorted(unknown), "reason": "unknown_field"},
             )
         return super().validate(attrs)
+
+
 class CompanyDomainSerializer(serializers.ModelSerializer):
     """Намоиши домейн бо натиҷаи санҷиш ва дастури DNS.
 

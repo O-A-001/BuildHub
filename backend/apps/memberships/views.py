@@ -177,9 +177,7 @@ class MembershipViewSet(TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet)
             if (
                 role is None
                 or code not in current
-                or not authz.can_assign_role(
-                    request.membership, role, target_membership=membership
-                )
+                or not authz.can_assign_role(request.membership, role, target_membership=membership)
             ):
                 refused.append(code)
                 continue

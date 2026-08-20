@@ -49,8 +49,8 @@ from apps.properties.import_units import sanitize_cell
 from . import events as finance_events
 from . import notifications as finance_notifications
 from .models_budget import BudgetLine, BudgetLineSource, BudgetSnapshot, ProjectBudget
-from .services_invoice import finance_settings
 from .models_foundation import CostCategory, CostCode
+from .services_invoice import finance_settings
 
 #: Slug-ҳои audit.
 BUDGET_ENTITY = "finance_project_budget"

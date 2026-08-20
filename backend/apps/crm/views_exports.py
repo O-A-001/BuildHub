@@ -30,8 +30,7 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import require_feature_gate
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresFeature, require_feature_gate
 
 from . import services_exports as services
 from .export_models import CRMExportJob

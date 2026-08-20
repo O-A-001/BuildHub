@@ -76,8 +76,8 @@ from . import (
 from .models_budget import ProjectBudget
 from .models_change_order import ChangeOrder, ChangeOrderImpact, ChangeOrderLine
 from .models_contract import Commitment, ProjectContract
-from .services_invoice import finance_settings
 from .models_foundation import CostCode
+from .services_invoice import finance_settings
 
 __all__ = [
     "CHANGE_ORDER_TRANSITIONS",

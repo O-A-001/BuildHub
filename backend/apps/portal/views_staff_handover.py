@@ -22,8 +22,8 @@ from rest_framework import status as http_status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.common.api.schema import SingletonAutoSchema
 from apps.common import exceptions as err
+from apps.common.api.schema import SingletonAutoSchema
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
@@ -487,7 +487,6 @@ class PortalHandoverPolicyViewSet(
     # `apps/common/api/schema.py`.
     schema = SingletonAutoSchema()
     pagination_class = None
-
 
     queryset = PortalHandoverPolicy.objects.all()
     serializer_class = PortalHandoverPolicySerializer

@@ -25,12 +25,12 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import LEAD_THROTTLE_SCOPES, CompanyScopedRateThrottle
 from apps.common.utils import safe_json
+from apps.crm import meta as crm_meta
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import matching, services_leads, services_opportunities
 from .filters_leads import LeadFilter, OpportunityFilter
-from apps.crm import meta as crm_meta
 from .models import CRMHistorySource, Lead, LeadStatusHistory, Opportunity
 from .serializers_leads import (
     AssignLeadSerializer,

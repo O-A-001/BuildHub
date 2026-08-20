@@ -28,8 +28,8 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
-
 from apps.crm import meta as crm_meta
+
 from .models import (
     CRMHistorySource,
     DealStage,
@@ -991,9 +991,7 @@ def mark_lost(
     return locked, history
 
 
-def allowed_actions(
-    opportunity: Opportunity, *, has_permission, locale: str | None = None
-) -> dict:
+def allowed_actions(opportunity: Opportunity, *, has_permission, locale: str | None = None) -> dict:
     """Амалҳо ва марҳилаҳои дастрас — ҳамон қарордоди ``properties``.
 
     Ҳар марҳилаи дастрас бо талаботи ИҶРОНАШУДАИ худ бармегардад
