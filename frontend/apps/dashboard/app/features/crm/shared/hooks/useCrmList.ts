@@ -23,6 +23,40 @@ import { useCrmQuery, type CrmQueryState } from "./useCrmQuery";
 /** Пешфарзи backend барои `page_size` дар рӯйхатҳои CRM. */
 export const DEFAULT_PAGE_SIZE = 25;
 
+/**
+ * Калидҳое, ки дар `defaults` мешинанд, вале ФИЛТР НЕСТАНД.
+ *
+ * *** ЧАРО ИН РӮЙХАТ ВУҶУД ДОРАД ***
+ * `ordering` ба ҳамон объекти `defaults` меафтад, зеро он низ бояд дар URL
+ * бошад (пайванди мубодилашаванда). Вале ҷобаҷокунӣ ҲЕҶ сатрро НАМЕБУРАД —
+ * он танҳо тартибро иваз мекунад. То ин ҷо `hasActiveFilters` онро ҳамчун
+ * филтр мешумурд ва як клик ба сарсутун ду чизро мешикаст:
+ *   1. ҳолати холӣ ба «филтр ҳамаро бурид, филтрҳоро тоза кунед» иваз мешуд,
+ *      дар ҳоле ки рӯйхат воқеан холӣ буд;
+ *   2. ҳамон ҷо тугмаи «Лид нав»/«Контакти нав» ПИНҲОН мешуд
+ *      (`crm/leads/page.tsx:459`, `crm/contacts/page.tsx:368`) — яъне корбар
+ *      дар рӯйхати холӣ пас аз як клики ҷобаҷокунӣ роҳи сохтани сатри навро
+ *      гум мекард.
+ * `page`/`page_size` ин ҷо лозим нестанд: онҳо ба `defaults` дохил намешаванд
+ * (ниг. `CrmListOptions.defaults` — «БЕ `page`/`page_size`»).
+ */
+const NON_FILTER_KEYS: ReadonlySet<string> = new Set(["ordering"]);
+
+/**
+ * Шумораи филтрҳои ФАЪОЛ бо ҳамон қоида, ки `hasActiveFilters` истифода
+ * мебарад. Панелҳо рақамро дар `<summary>` нишон медиҳанд ва бе ин ёридиҳанда
+ * онҳо қоидаро нусхабардорӣ мекарданд — ва ҳамон камбудии `ordering`-ро низ
+ * бо худ мебурданд (`crm/opportunities/page.tsx`).
+ */
+export function countActiveFilters<TFilters extends CrmFilterValues>(
+  values: TFilters,
+  defaults: TFilters
+): number {
+  return Object.keys(defaults).filter(
+    (key) => !NON_FILTER_KEYS.has(key) && values[key] !== defaults[key]
+  ).length;
+}
+
 /** Филтрҳо ҳамеша қиматҳои ҲАМВОРанд — маҳз онҳо ба query string мераванд. */
 export type CrmFilterValues = Record<string, QueryStateValue>;
 
@@ -163,7 +197,10 @@ export function useCrmList<TItem, TFilters extends CrmFilterValues>(
   }, [setFilters]);
 
   const hasActiveFilters = useMemo(
-    () => Object.keys(defaultsRef.current).some((key) => state[key] !== defaultsRef.current[key]),
+    () =>
+      Object.keys(defaultsRef.current)
+        .filter((key) => !NON_FILTER_KEYS.has(key))
+        .some((key) => state[key] !== defaultsRef.current[key]),
     [state]
   );
 

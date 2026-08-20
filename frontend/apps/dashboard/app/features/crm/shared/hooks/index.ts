@@ -25,6 +25,7 @@ export {
 
 export {
   DEFAULT_PAGE_SIZE,
+  countActiveFilters,
   useCrmList,
   type CrmFilterValues,
   type CrmListOptions,

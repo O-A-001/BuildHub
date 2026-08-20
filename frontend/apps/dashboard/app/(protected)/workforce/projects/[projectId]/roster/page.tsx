@@ -26,6 +26,37 @@ import {
   type WorkforceColumn,
 } from "../../../../../features/workforce/operations";
 
+/**
+ * Номи лоиҳа барои сарлавҳа.
+ *
+ * *** ЧАРО НА `project_id` ***
+ * Сарлавҳа UUID-и ПУРРА нишон медод (`a3f1c8e2-...-9b71`) — 36 аломат, ки на
+ * хонда мешавад ва на дар 390px ҷо мегирад. Ин ҳамон қоидаеро мешикаст, ки
+ * худи модул эълон кардааст: `features/workforce/people/safety-views.tsx`
+ * («ҳеҷ гоҳ UUID-и ПУРРА») ва `workforce/analytics/page.tsx` (`ProjectCell`).
+ *
+ * `ProjectRoster` худаш `project_name` НАДОРАД (ниг.
+ * `packages/types/src/workforce/assignment.ts`), вале ҲАР сатри он дорад —
+ * `WorkerAssignmentSerializer.project_name` ва `TeamAssignmentSerializer`
+ * (`backend/apps/workforce/serializers_assignment.py`). Roster ҳамеша аз ЯК
+ * лоиҳа аст, бинобар ин сатри аввали ҳар кадоме ҳамон номро медиҳад.
+ *
+ * Фолбэк — ҳашт аломати аввали UUID, ҳамон тавре ки `workerCell`/`projectCell`
+ * дар `safety-views.tsx` мекунанд: roster-и ХОЛӢ (на корманд, на даста) ягон
+ * сатр надорад, ки аз он ном гирифт.
+ */
+function projectLabel(data: ProjectRoster): string {
+  const hasName = (name: string): boolean => typeof name === "string" && name !== "";
+  const named =
+    data.workers.find((row) => hasName(row.project_name)) ??
+    data.teams.find((row) => hasName(row.project_name));
+  // `typeof` дар `hasName` қасдан аст — ҳамон эҳтиёт, ки
+  // `safety-views.tsx::workerCell` мекунад: сатри КӮҲНАи кэш метавонад майдони
+  // навро тамоман надошта бошад ва он гоҳ муқоисаи танҳо `!== ""` сатри
+  // «undefined»-ро ба сарлавҳа мебаровард.
+  return named === undefined ? data.project_id.slice(0, 8) : named.project_name;
+}
+
 function RosterContent({ projectId }: { projectId: string }) {
   const { t } = useLocale();
   const { client } = useAuth();
@@ -134,7 +165,11 @@ function RosterContent({ projectId }: { projectId: string }) {
           { label: t("workforce.roster.title") },
         ]}
         backHref={workforceOperationsRoutes.assignments}
-        meta={<span title={data.project_id}>{`${t("workforce.common.field.project")}: ${data.project_id}`}</span>}
+        meta={
+          <span title={data.project_id}>
+            {`${t("workforce.common.field.project")}: ${projectLabel(data)}`}
+          </span>
+        }
       />
 
       <WorkforceMetricGrid>
