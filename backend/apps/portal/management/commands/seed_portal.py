@@ -1438,18 +1438,42 @@ class Command(BaseCommand):
 
     # --- кафолат -------------------------------------------------------------
     def _seed_warranty(self) -> None:
-        """Давраи кафолати ФАЪОЛ + як даъвои ``under_review`` (муштарии 3)."""
+        """Давраи кафолати ФАЪОЛ + як даъвои ``under_review`` (муштарии 3).
+
+        *** ЧАРО ДАВРА ИН ҶО ДИГАР СОХТА НАМЕШАВАД ***
+
+        То ``03e1fee`` ``WarrantyPeriod`` ду роҳи сохтан дошт: endpoint-и
+        кормандӣ ва маҳз ҳамин сид. Он commit роҳи СЕЮМ ва ҲОЗИР асосиро
+        илова кард — ``services_warranty.start_period_for_handover``, ки аз
+        ``transition_handover(... COMPLETED)`` даъват мешавад ва бо сиёсати
+        ``auto_start_warranty`` (пешфарз ``True``) кор мекунад. ``_seed_handovers``
+        супоридани ҳамин алоқаро (``index = 2``) ба ``completed`` мебарад, яъне
+        давра АЛЛАКАЙ сохта шудааст. Даъвати кӯҳнаи ``create_period`` сатри
+        ДУЮМро болои он мегузошт.
+
+        Ду давраи фаъол барои ЯК объект қасдан НОДУРУСТ аст ва инро худи
+        ``start_period_for_handover`` эълон мекунад: ``active_period`` сатри
+        бо ``ends_at``-и ДАРОЗТАРИНро мегирад, бинобар ин муштарӣ ду мӯҳлати
+        гуногунро мебинад ва кадомаш «ваъда» будани он ба тасодуф вобаста
+        мемонад. Худи он функсия ҳам маҳз бо ҳамин сабаб идемпотентӣ аст.
+
+        Аз ин рӯ сид акнун давраи ВОҚЕИИ супориданро мегирад. Даъват танҳо
+        ҳамчун ЗАХИРА мемонад — агар насбе ``auto_start_warranty``-ро хомӯш
+        карда бошад, намоиш бе кафолат намемонад.
+        """
         index = 2
         link = self.links[index]
-        services_warranty.create_period(
-            company=self.company,
-            starts_at=self.today,
-            ends_at=self.today + dt.timedelta(days=730),
-            warranty_type=WarrantyType.ENGINEERING,
-            property=link,
-            terms="Кафолати системаҳои муҳандисӣ — 24 моҳ аз рӯзи супоридан.",
-            actor=self.actor,
-        )
+        period = services_warranty.active_period(link, on=self.today)
+        if period is None:
+            services_warranty.create_period(
+                company=self.company,
+                starts_at=self.today,
+                ends_at=self.today + dt.timedelta(days=730),
+                warranty_type=WarrantyType.ENGINEERING,
+                property=link,
+                terms="Кафолати системаҳои муҳандисӣ — 24 моҳ аз рӯзи супоридан.",
+                actor=self.actor,
+            )
         self._bump("warranty_periods")
         row = services_warranty.create_request(
             company=self.company,

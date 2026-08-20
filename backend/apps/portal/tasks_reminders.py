@@ -306,8 +306,11 @@ def notify_installments_due_soon(
 def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> int:
     """Сатри огоҳинома барои МУШТАРӢ + пахши realtime.
 
-    Дафтари Phase 5 калиди ``dedup_key``-ро мехонад, бинобар ин он ошкоро дар
-    ``data`` мемонад. Маблағ дар ҳеҷ ҷои payload нест — ниг. ``events.py``.
+    Дафтари Phase 5 калиди идемпотентиро аз ``Notification.data`` мехонад,
+    бинобар ин ``payload`` онро ошкоро мебарад — вале ба ``Notification`` он
+    НА аз ``data``, балки аз аргументи ``dedupe_key``-и ``notify_customer``
+    мерасад (ниг. эзоҳи поёнтар: ``scrub_payload`` калидро мепартояд).
+    Маблағ дар ҳеҷ ҷои payload нест — ниг. ``events.py``.
     """
     customer = _customer_of(item)
     live_payload = {
@@ -343,7 +346,19 @@ def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> 
     decisions = notifications.customer_decisions(customer, event)
     if not any(decision.allowed for decision in decisions):
         return 0
-    notifications.notify_customer(customer=customer, event=event, data=payload)
+    # 【ЧАРО КАЛИД АРГУМЕНТИ ҶУДО АСТ, НА ТАНҲО САТРИ ``payload``】
+    # ``notify_customer`` ``data``-ро аз ``events.scrub_payload`` мегузаронад ва
+    # он рӯйхати САФЕД аст: ``dedup_key`` дар ``ALLOWED_PAYLOAD_KEYS`` нест ва
+    # ХОМӮШОНА партофта мешавад. Пас аз он ``notification_ledger`` дар
+    # ``Notification.data`` ҳеҷ калид намеёфт — яъне дафтари идемпотентӣ
+    # МУРДА буд ва ҳамон ёддиҳонӣ дар як рӯз ҳар иҷро такрор мерафт.
+    # ``dedupe_key=`` калидро ПАС аз филтр, бо имлои канонӣ, бармегардонад.
+    notifications.notify_customer(
+        customer=customer,
+        event=event,
+        data=payload,
+        dedupe_key=str(payload.get("dedup_key") or ""),
+    )
     return 1
 
 
