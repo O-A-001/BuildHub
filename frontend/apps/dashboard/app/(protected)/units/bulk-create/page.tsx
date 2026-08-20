@@ -361,26 +361,28 @@ export default function BulkCreatePage() {
             </div>
           </div>
           {invalidItems.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("units.common.index")}</th>
-                  <th>{t("field.number")}</th>
-                  <th>{t("units.common.errors")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invalidItems.slice(0, 100).map((item) => (
-                  <tr key={item.index}>
-                    <td>{item.index}</td>
-                    <td>{item.number ?? t("units.common.notSet")}</td>
-                    <td>
-                      <ErrorCell errors={item.errors} />
-                    </td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("units.common.index")}</th>
+                    <th>{t("field.number")}</th>
+                    <th>{t("units.common.errors")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {invalidItems.slice(0, 100).map((item) => (
+                    <tr key={item.index}>
+                      <td>{item.index}</td>
+                      <td>{item.number ?? t("units.common.notSet")}</td>
+                      <td>
+                        <ErrorCell errors={item.errors} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Section>
       )}

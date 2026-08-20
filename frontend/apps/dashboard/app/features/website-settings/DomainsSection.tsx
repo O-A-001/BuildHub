@@ -81,59 +81,61 @@ export function DomainsSection({
       {domains.length === 0 ? (
         <p>{t("websiteSettings.domain.empty")}</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("websiteSettings.domain.name")}</th>
-              <th>{t("websiteSettings.domain.type")}</th>
-              <th>{t("websiteSettings.domain.state")}</th>
-              <th>{t("websiteSettings.domain.tls")}</th>
-              <th>{t("websiteSettings.domain.primary")}</th>
-              <th>{t("common.actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {domains.map((row) => (
-              <tr key={row.id}>
-                <td>{row.domain}</td>
-                <td>{t(`websiteSettings.domain.type.${row.domain_type}`)}</td>
-                <td>
-                  {t(`websiteSettings.domain.status.${row.status}`)}
-                  {row.failure_reason !== "" ? (
-                    <>
-                      {" — "}
-                      <span>{t(`websiteSettings.domain.reason.${row.failure_reason}`)}</span>
-                    </>
-                  ) : null}
-                </td>
-                <td>{t(`websiteSettings.domain.tls.${row.tls_status}`)}</td>
-                <td>{row.is_primary ? t("common.yes") : t("common.no")}</td>
-                <td>
-                  {canManage && (row.status === "pending" || row.status === "failed") ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={`${t("websiteSettings.domain.verify")}: ${row.domain}`}
-                      onClick={() => onVerify(row.id)}
-                    >
-                      {t("websiteSettings.domain.verify")}
-                    </button>
-                  ) : null}
-                  {canManage && row.status === "verified" ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={`${t("websiteSettings.domain.activate")}: ${row.domain}`}
-                      onClick={() => onActivate(row.id)}
-                    >
-                      {t("websiteSettings.domain.activate")}
-                    </button>
-                  ) : null}
-                </td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("websiteSettings.domain.name")}</th>
+                <th>{t("websiteSettings.domain.type")}</th>
+                <th>{t("websiteSettings.domain.state")}</th>
+                <th>{t("websiteSettings.domain.tls")}</th>
+                <th>{t("websiteSettings.domain.primary")}</th>
+                <th>{t("common.actions")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {domains.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.domain}</td>
+                  <td>{t(`websiteSettings.domain.type.${row.domain_type}`)}</td>
+                  <td>
+                    {t(`websiteSettings.domain.status.${row.status}`)}
+                    {row.failure_reason !== "" ? (
+                      <>
+                        {" — "}
+                        <span>{t(`websiteSettings.domain.reason.${row.failure_reason}`)}</span>
+                      </>
+                    ) : null}
+                  </td>
+                  <td>{t(`websiteSettings.domain.tls.${row.tls_status}`)}</td>
+                  <td>{row.is_primary ? t("common.yes") : t("common.no")}</td>
+                  <td>
+                    {canManage && (row.status === "pending" || row.status === "failed") ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`${t("websiteSettings.domain.verify")}: ${row.domain}`}
+                        onClick={() => onVerify(row.id)}
+                      >
+                        {t("websiteSettings.domain.verify")}
+                      </button>
+                    ) : null}
+                    {canManage && row.status === "verified" ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`${t("websiteSettings.domain.activate")}: ${row.domain}`}
+                        onClick={() => onActivate(row.id)}
+                      >
+                        {t("websiteSettings.domain.activate")}
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {needSetup.length > 0 ? (

@@ -4,6 +4,7 @@ import axe from "axe-core";
 import { API } from "../../support/backend";
 import {
   expect,
+  expectNoViewportOverflow,
   manageHeaders,
   publicFetch,
   publicTest as test,
@@ -1045,10 +1046,10 @@ test.describe("Phase 4.3 — каталоги оммавӣ ва тафсилот
     await ensureProject(publicSite.request, publicSite);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${publicSite.origin}/tg/projects`);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(overflow).toBe(false);
+    // Ҳамон сабаб, ки дар `landing-page.spec.ts`: `scrollWidth` зери
+    // `overflow-x: clip` ҳеҷ гоҳ аз `clientWidth` калон намешуд ва ин
+    // assertion ҳеҷ гоҳ сурх шуда наметавонист.
+    await expectNoViewportOverflow(page, "/tg/projects", 390);
   });
 });
 
@@ -1307,11 +1308,9 @@ test.describe("Phase 4.4 — биноҳои оммавӣ ва ошёнаҳо", (
     await page.goto(
       `${publicSite.origin}/tg/projects/${state.project.public_slug}/buildings/${state.profile.public_slug}`,
     );
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      ),
-    ).toBe(false);
+    // Ҳамон сабаб: зери `overflow-x: clip` муқоисаи `scrollWidth` ҳеҷ гоҳ
+    // сурх шуда наметавонист (гейти кӯр).
+    await expectNoViewportOverflow(page, "/tg/projects/…/buildings/…", 390);
 
     const unknown = await publicFetch(
       publicSite.request,

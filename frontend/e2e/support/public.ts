@@ -19,7 +19,7 @@
 // мераванд ва танҳо сарлавҳаи `Host` иваз мешавад — nginx маҳз аз рӯи он
 // server block-и зерсоҳаро интихоб мекунад.
 
-import { test as base, type APIRequestContext } from "@playwright/test";
+import { expect, test as base, type APIRequestContext } from "@playwright/test";
 import { API, apiLogin, type Session } from "./backend";
 
 /** Slug-и tenant-и demo (аз seed_foundation) — барои режими роҳ `/c/<slug>`. */
@@ -498,4 +498,88 @@ export const publicTest = base.extend<
   ],
 });
 
-export { expect } from "@playwright/test";
+/**
+ * Ченкунии лағжиши уфуқӣ, ки БЕҲУДА КАРДА НАМЕШАВАД.
+ *
+ * *** ЧАРО `scrollWidth` ИН ҶО КОР НАМЕКУНАД — ИН ҶОИ ДОМ БУД ***
+ * `apps/public-site/app/public.css` ба `html, body` `overflow-x: clip` медод.
+ * `clip` қуттии лағжиши элементро УМУМАН намесозад, бинобар ин
+ * `documentElement.scrollWidth` ҲАМЕША ба `clientWidth` баробар мемонад — ҳатто
+ * агар унсуре 900px аз viewport берун барояд. Ду тест
+ * (`landing-page.spec.ts`, `projects-catalog.spec.ts`) маҳз ҳамин муқоисаро
+ * мекарданд ва аз ин рӯ ҳамеша «сабз» буданд: ГЕЙТИ КӮР.
+ *
+ * ЧЕНКУНИИ ЗИНДА (Chromium 390px, `isMobile: false`, стеки корӣ), контроли
+ * манфӣ — як `div` бо `width: 900px` ба `body` илова карда шуд:
+ *   гейти КӮҲНА  scrollWidth=390, clientWidth=390 -> НАДИД (сабз)
+ *   ин ченкунӣ   beyond=510px                    -> ДИД (сурх)
+ *
+ * Ин ҷо ба ҷои `scrollWidth` худи ҚУТТИҲОИ унсурҳо нисбат ба viewport ченида
+ * мешаванд (`getBoundingClientRect().right`). Онҳо аз `overflow-x` ВОБАСТА
+ * НЕСТАНД: `clip` танҳо лағжишро мебандад, на ҷойгиршавии қуттиро.
+ *
+ * `position: fixed` истисно мешавад: чунин унсур (мас. панели пӯшидашудаи
+ * меню) аз viewport берун меистад ва ба лағжиши ҳуҷҷат сабаб намешавад.
+ */
+export interface ViewportOverflow {
+  /** Чанд пиксел тарафи рости васеътарин унсур аз viewport берун аст. */
+  beyond: number;
+  /** Худи унсури айбдор — барои паёми хатои фаҳмо. */
+  culprit: string;
+  /** Паҳноии воқеии viewport — муҳофиз аз shrink-to-fit-и режими мобилӣ. */
+  clientWidth: number;
+}
+
+export async function measureViewportOverflow(
+  page: import("@playwright/test").Page,
+): Promise<ViewportOverflow> {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    let beyond = 0;
+    let culprit = "(ёфт нашуд)";
+    for (const element of Array.from(document.querySelectorAll("body *"))) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      if (getComputedStyle(element).position === "fixed") continue;
+      const over = rect.right + window.scrollX - width;
+      if (over > beyond) {
+        beyond = over;
+        const cls =
+          typeof element.className === "string" && element.className.trim() !== ""
+            ? `.${element.className.trim().split(/\s+/).join(".")}`
+            : "";
+        culprit =
+          `${element.tagName.toLowerCase()}${cls} ` +
+          `(паҳнои ${Math.round(rect.width)}px, канори рост ${Math.round(rect.right)}px)`;
+      }
+    }
+    return { beyond: Math.round(beyond), culprit, clientWidth: width };
+  });
+}
+
+/**
+ * Assert-и «дар ин паҳноӣ ҳеҷ чиз аз viewport берун намебарояд».
+ *
+ * `expectedWidth` ошкоро санҷида мешавад: агар браузер режими мобилиро фаъол
+ * карда, саҳифаро shrink-to-fit кунад, ҳамаи муқоисаҳои дигар бемаъно
+ * мешаванд ва тест бояд маҳз ҳаминро бигӯяд, на «ҳама чиз хуб аст».
+ */
+export async function expectNoViewportOverflow(
+  page: import("@playwright/test").Page,
+  label: string,
+  expectedWidth: number,
+): Promise<void> {
+  const { beyond, culprit, clientWidth } = await measureViewportOverflow(page);
+  expect(
+    clientWidth,
+    `viewport «шино кард» (clientWidth=${clientWidth}, интизор ${expectedWidth}): ` +
+      `эҳтимол emulation-и мобилӣ фаъол шуд ва санҷиш маънои худро гум кард`,
+  ).toBe(expectedWidth);
+  expect(
+    beyond,
+    `${label}: контент дар ${expectedWidth}px аз viewport берун меравад ` +
+      `(зиёдатии ${beyond}px). Унсури айбдор: ${culprit}.`,
+  ).toBeLessThanOrEqual(1);
+}
+
+export { expect };

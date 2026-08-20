@@ -281,47 +281,49 @@ function ChessboardView() {
           <ErrorBox message={unitError} />
           {unitLoading && <Loading />}
           {unit && (
-            <table>
-              <tbody>
-                <tr>
-                  <th scope="row">{t("field.number")}</th>
-                  <td>{unit.number}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{t("field.status")}</th>
-                  <td>{statusLabel(locale, unit.status)}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{t("field.rooms")}</th>
-                  <td>{formatDecimal(locale, String(unit.rooms), 0)}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{t("field.floorNumber")}</th>
-                  <td>
-                    {unit.floor_number === null
-                      ? "—"
-                      : formatDecimal(locale, String(unit.floor_number), 0)}
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">{t("field.totalArea")}</th>
-                  <td>{formatDecimal(locale, unit.total_area, 2)}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{t("field.currentPrice")}</th>
-                  <td>{formatMoney(locale, unit.current_price, unit.currency)}</td>
-                </tr>
-                {allowed && (
+            <div className="table-wrap">
+              <table>
+                <tbody>
                   <tr>
-                    <th scope="row">{t("common.actions")}</th>
+                    <th scope="row">{t("field.number")}</th>
+                    <td>{unit.number}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t("field.status")}</th>
+                    <td>{statusLabel(locale, unit.status)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t("field.rooms")}</th>
+                    <td>{formatDecimal(locale, String(unit.rooms), 0)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t("field.floorNumber")}</th>
                     <td>
-                      {/* Танҳо аз backend — рӯйхати сахткодшуда мамнӯъ. */}
-                      {allowed.actions.map((action) => t(`action.${action}`)).join(", ") || "—"}
+                      {unit.floor_number === null
+                        ? "—"
+                        : formatDecimal(locale, String(unit.floor_number), 0)}
                     </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                  <tr>
+                    <th scope="row">{t("field.totalArea")}</th>
+                    <td>{formatDecimal(locale, unit.total_area, 2)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{t("field.currentPrice")}</th>
+                    <td>{formatMoney(locale, unit.current_price, unit.currency)}</td>
+                  </tr>
+                  {allowed && (
+                    <tr>
+                      <th scope="row">{t("common.actions")}</th>
+                      <td>
+                        {/* Танҳо аз backend — рӯйхати сахткодшуда мамнӯъ. */}
+                        {allowed.actions.map((action) => t(`action.${action}`)).join(", ") || "—"}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
           <p style={{ marginBottom: 0 }}>
             <Link href={`/inventory?building=${buildingId}`}>{t("nav.inventory")}</Link>

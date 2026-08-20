@@ -350,28 +350,30 @@ export default function BulkUpdatePage() {
             </div>
           </div>
           {preview.errors.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  <th>{t("field.number")}</th>
-                  <th>{t("units.history.from")}</th>
-                  <th>{t("units.history.to")}</th>
-                  <th>{t("units.common.errors")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.errors.slice(0, 100).map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <Link href={`/units/${item.id}`}>{item.id.slice(0, 8)}</Link>
-                    </td>
-                    <td>{statusLabel(locale, item.from)}</td>
-                    <td>{statusLabel(locale, item.to)}</td>
-                    <td className="error">{t(`error.${item.error}`)}</td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("field.number")}</th>
+                    <th>{t("units.history.from")}</th>
+                    <th>{t("units.history.to")}</th>
+                    <th>{t("units.common.errors")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {preview.errors.slice(0, 100).map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <Link href={`/units/${item.id}`}>{item.id.slice(0, 8)}</Link>
+                      </td>
+                      <td>{statusLabel(locale, item.from)}</td>
+                      <td>{statusLabel(locale, item.to)}</td>
+                      <td className="error">{t(`error.${item.error}`)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Section>
       )}

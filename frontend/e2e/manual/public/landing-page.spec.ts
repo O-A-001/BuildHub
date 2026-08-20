@@ -2,6 +2,7 @@ import { API } from "../../support/backend";
 import {
   LANDING_HERO,
   PUBLIC_TENANT_SLUG,
+  expectNoViewportOverflow,
   manageHeaders,
   publicHost,
   expect,
@@ -20,12 +21,14 @@ test.describe("Phase 4.2 landing page", () => {
         LANDING_HERO[locale],
       );
     }
-    const overflows = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth,
-    );
-    expect(overflows).toBe(false);
+    // *** ЧАРО НА `scrollWidth` ***
+    // `public.css` ба `html, body` `overflow-x: clip` медод ва `clip` қуттии
+    // лағжишро умуман намесозад: `scrollWidth` ҳамеша ба `clientWidth` баробар
+    // мемонд ва ин assertion ҲАМЕША сабз буд — гейти КӮР. Контроли манфии
+    // зинда: як `div` бо `width: 900px` ба `body` илова шуд —
+    // `scrollWidth` 390 монд (надид), дар ҳоле ки ченкунии қуттиҳо 510px-и
+    // зиёдатиро дид. Худи `clip` низ бардошта шуд (ниг. `public.css`).
+    await expectNoViewportOverflow(page, "/ (landing)", 390);
   });
 
   test("serves tenant-aware fallback favicons in subdomain and path modes", async ({
