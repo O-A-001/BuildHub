@@ -30,6 +30,7 @@ from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import matching, services_leads, services_opportunities
 from .filters_leads import LeadFilter, OpportunityFilter
+from apps.crm import meta as crm_meta
 from .models import CRMHistorySource, Lead, LeadStatusHistory, Opportunity
 from .serializers_leads import (
     AssignLeadSerializer,
@@ -483,7 +484,11 @@ class OpportunityViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
     def allowed_actions(self, request, pk=None):
         opportunity = self.get_object()
         return Response(
-            services_opportunities.allowed_actions(opportunity, has_permission=self._has_permission)
+            services_opportunities.allowed_actions(
+                opportunity,
+                has_permission=self._has_permission,
+                locale=crm_meta.resolve_locale(request),
+            )
         )
 
     @extend_schema(

@@ -50,6 +50,7 @@ from .models import (
     CRMContact,
     CRMHistorySource,
     CRMPriority,
+    DealStage,
     Lead,
     LeadSource,
     Opportunity,
@@ -100,6 +101,29 @@ ENUMS: dict[str, Any] = {
     # ва маҷбур мешуд онҳоро hardcode кунад — маҳз ҳамон камбудие, ки ин модул
     # мебандад.
     "CRMAttachmentType": CRMAttachmentType,
+    # *** ЧАРО МАРҲИЛАИ ҚУБУР ДАР РЕЕСТР АСТ ***
+    #
+    # ``DealStage`` луғати ПОЙГОҲ аст ва ширкат метавонад сатрҳои худро илова
+    # кунад — вале 12 марҳилаи СИСТЕМАВӢ аз ``DealStage.Code`` меоянд ва
+    # ``ensure_system_deal_stages`` номи онҳоро месохт:
+    #
+    #     "name": code.replace("_", " ").title()
+    #
+    # Яъне ҳар ширкат — тоҷикӣ, русӣ, фарқ надорад — қубури худро чунин
+    # мебинад:
+    #
+    #     New · Contacted · Qualified · Needs Analysis · Unit Selection ·
+    #     Showing · Negotiation · Reservation · Ready For Contract ·
+    #     Won · Lost · Cancelled
+    #
+    # Дар стеки зинда чен шуд: `?locale=tg`, `?locale=ru` ва `?locale=en` ҳар
+    # сеяш ҲАМОН рӯйхати англисиро медоданд, зеро матн дар сатри пойгоҳ
+    # яхбаста буд.
+    #
+    # Ҳоло номи марҳилаи системавӣ дар пойгоҳ ХОЛӢ мемонад ва аз ҳамин ҷадвал
+    # ҳал мешавад; сатре, ки ширкат ХУДАШ номашро иваз кардааст, ҳамон номро
+    # нигоҳ медорад (ниг. ``DealStageSerializer.get_name``).
+    "DealStageCode": DealStage.Code,
 }
 
 #: Матни намоиш: номи enum -> локал -> {қимат: матн}.
@@ -557,6 +581,50 @@ LABELS: dict[str, dict[str, dict[str, str]]] = {
             "other": "Other",
         },
     },
+    "DealStageCode": {
+        "tg": {
+            "new": "Нав",
+            "contacted": "Тамос гирифта шуд",
+            "qualified": "Тасдиқшуда",
+            "needs_analysis": "Таҳлили эҳтиёҷ",
+            "unit_selection": "Интихоби воҳид",
+            "showing": "Намоиши объект",
+            "negotiation": "Гуфтушунид",
+            "reservation": "Банд кардан",
+            "ready_for_contract": "Барои шартнома омода",
+            "won": "Бурд",
+            "lost": "Гумшуда",
+            "cancelled": "Бекоршуда",
+        },
+        "ru": {
+            "new": "Новая",
+            "contacted": "Контакт установлен",
+            "qualified": "Квалифицирована",
+            "needs_analysis": "Анализ потребности",
+            "unit_selection": "Подбор помещения",
+            "showing": "Показ объекта",
+            "negotiation": "Переговоры",
+            "reservation": "Бронирование",
+            "ready_for_contract": "Готова к договору",
+            "won": "Выиграна",
+            "lost": "Проиграна",
+            "cancelled": "Отменена",
+        },
+        "en": {
+            "new": "New",
+            "contacted": "Contacted",
+            "qualified": "Qualified",
+            "needs_analysis": "Needs analysis",
+            "unit_selection": "Unit selection",
+            "showing": "Showing",
+            "negotiation": "Negotiation",
+            "reservation": "Reservation",
+            "ready_for_contract": "Ready for contract",
+            "won": "Won",
+            "lost": "Lost",
+            "cancelled": "Cancelled",
+        },
+    },
 }
 
 #: Домени CRM -> номи enum-и ҲОЛАТи он.
@@ -597,6 +665,8 @@ __all__ = [
     "STATUS_SETS",
     "all_enums",
     "enum_items",
+    "deal_stage_name",
+    "enum_label",
     "normalize_locale",
     "resolve_locale",
     "status_sets",
@@ -628,6 +698,40 @@ def enum_items(name: str, locale: str = LABEL_FALLBACK_LOCALE) -> list[dict[str,
         for value, model_label in choices
     ]
 
+
+
+def enum_label(name: str, value: str, locale: str = LABEL_FALLBACK_LOCALE) -> str:
+    """Матни ЯК қимат — ҳамон се зинаи ``enum_items``, вале барои як унсур.
+
+    Ба ``DealStageSerializer`` лозим аст: он барои як сатр матн мехоҳад ва
+    сохтани тамоми рӯйхат барои гирифтани як элемент кори беҳуда мебуд.
+    """
+    by_locale = LABELS.get(name, {})
+    label = by_locale.get(locale, {}).get(value) or by_locale.get(
+        LABEL_FALLBACK_LOCALE, {}
+    ).get(value)
+    if label:
+        return label
+    for choice_value, model_label in ENUMS[name].choices:
+        if str(choice_value) == value:
+            return str(model_label)
+    return value
+
+
+def deal_stage_name(stage, locale: str = LABEL_FALLBACK_LOCALE) -> str:
+    """Номи НАМОИШИИ як марҳилаи қубур — ЯГОНА ҷои ин қоида.
+
+    Тартиб: номи ХУДИ ширкат -> ҷадвали барчасп барои локали дархост ->
+    локали захира -> label-и англисии модел.
+
+    *** ЧАРО ЯК ЁВАР, НА ЧОР НУСХА ***
+    Номи марҳила аз чор ҷо ба корбар мерасад: луғати марҳилаҳо, сатри ҷадвали
+    deal (``stage_name``), analytics-и қубур ва рӯйхати ``allowed-actions``.
+    Марҳилаи системавӣ дар пойгоҳ номи ХОЛӢ дорад (ниг.
+    ``ensure_system_deal_stages``), бинобар ин ҳар ҷои фаромӯшшуда на матни
+    англисӣ, балки САТРИ ХОЛӢ медиҳад — камбудии аз аввалааш бадтар.
+    """
+    return stage.name or enum_label("DealStageCode", stage.code, locale)
 
 def all_enums(locale: str = LABEL_FALLBACK_LOCALE) -> dict[str, list[dict[str, str]]]:
     """Ҳамаи enum-ҳои реестр — ҷавоби ``/meta/enums/``."""

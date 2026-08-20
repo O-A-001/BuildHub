@@ -92,6 +92,30 @@ class DealStageSerializer(_DictionaryReadSerializer):
     хомӯшкунӣ дар ин сатр дастнорасанд (ниг. ``services_dictionaries.guard_system``).
     """
 
+    # *** ЧАРО `name` ҲИСОБ КАРДА МЕШАВАД ***
+    #
+    # 12 марҳилаи системавӣ аз `DealStage.Code` меоянд ва номи онҳо дар
+    # пойгоҳ ХОЛӢ нигоҳ дошта мешавад — вагарна матн дар сатр яхбаста
+    # мемонад ва ширкати тоҷикӣ «Needs Analysis / Ready For Contract»
+    # мебинад, дар ҳар се локал якхела (чени зинда, 20.08.2026).
+    #
+    # Тартиб: номи ХУДИ ширкат (агар онро гузошта бошад) -> ҷадвали
+    # `crm.meta` барои локали дархост -> локали захира -> label-и англисии
+    # модел. Яъне сатри аз нав номгузоришуда ҳеҷ гоҳ бознависӣ намешавад ва
+    # коди нави тарҷуманашуда низ матни хондашаванда мегирад.
+    name = serializers.SerializerMethodField()
+
+    def get_name(self, obj) -> str:
+        from apps.crm import meta as crm_meta
+
+        request = self.context.get("request")
+        locale = (
+            crm_meta.resolve_locale(request)
+            if request is not None
+            else crm_meta.LABEL_FALLBACK_LOCALE
+        )
+        return crm_meta.deal_stage_name(obj, locale)
+
     class Meta:
         model = DealStage
         fields = [*_BASE_READ_FIELDS, "is_closed", "is_system", "color", "icon"]

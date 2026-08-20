@@ -31,6 +31,7 @@ from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
+from apps.crm import meta as crm_meta
 from . import analytics_crm as analytics
 from .models import DealStage, LeadSource, SalesTeam
 from .serializers_analytics import (
@@ -126,6 +127,9 @@ class _BaseCRMAnalyticsView(APIView):
             assigned_to=data.get("assigned_to"),
             lead_source=self._resolve_dictionary(LeadSource, data.get("lead_source"), company),
             deal_stage=self._resolve_dictionary(DealStage, data.get("deal_stage"), company),
+            # Локал ба ҳисоб ва филтр ҳеҷ таъсир надорад — танҳо номи марҳила
+            # аз он вобаста аст (`crm_meta.deal_stage_name`).
+            locale=crm_meta.resolve_locale(request),
         )
 
     def _respond(self, request: Request) -> Response:

@@ -412,8 +412,25 @@ class OpportunityListSerializer(serializers.ModelSerializer):
 
     contact_name = serializers.CharField(source="contact.display_name", read_only=True, default="")
     lead_title = serializers.CharField(source="lead.title", read_only=True, default="")
-    stage_name = serializers.CharField(source="stage.name", read_only=True, default="")
+    # `stage.name`-и хом хонда НАМЕШАВАД: марҳилаи СИСТЕМАВӢ дар пойгоҳ номи
+    # холӣ дорад ва матни он аз ҷадвали `crm.meta` барои локали дархост меояд
+    # (ниг. `crm.meta.deal_stage_name`). `stage_code` бетағйир мемонад — маҳз
+    # он устувор аст ва мантиқи frontend ба он такя мекунад.
+    stage_name = serializers.SerializerMethodField()
     stage_code = serializers.CharField(source="stage.code", read_only=True, default="")
+
+    def get_stage_name(self, obj) -> str:
+        from apps.crm import meta as crm_meta
+
+        if obj.stage_id is None:
+            return ""
+        request = self.context.get("request")
+        locale = (
+            crm_meta.resolve_locale(request)
+            if request is not None
+            else crm_meta.LABEL_FALLBACK_LOCALE
+        )
+        return crm_meta.deal_stage_name(obj.stage, locale)
     assigned_to_name = UserNameField(source="assigned_to")
     sales_team_name = serializers.CharField(source="sales_team.name", read_only=True, default="")
     primary_project_name = serializers.CharField(

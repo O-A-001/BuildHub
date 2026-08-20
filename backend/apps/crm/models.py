@@ -219,6 +219,21 @@ class DealStage(_DictionaryModel):
     #: Марҳилаҳое, ки ҳангоми сохтани ширкат seed мешаванд.
     SYSTEM_CODES = tuple(c.value for c in Code)
 
+    # *** ЧАРО МАҲЗ ИН ҶО `blank=True`, НА ДАР СИНФИ БАЗАВӢ ***
+    #
+    # Сатри холӣ маънои «ширкат ном НАДОДААСТ»-ро дорад ва танҳо барои 12
+    # марҳилаи СИСТЕМАВӢ ҳолати оддист: матни онҳо аз ҷадвали тарҷумаи
+    # `crm.meta.LABELS["DealStageCode"]` барои локали дархост ҳал мешавад.
+    # То ин ҷо `ensure_system_deal_stages` номи АНГЛИСИРО дар сатри пойгоҳ
+    # яхбаста мекард, ва ширкати тоҷикӣ қубури худро «New · Contacted ·
+    # Qualified · Needs Analysis …» медид — дар ҳар се локал якхела.
+    #
+    # `LeadSource`, `LostReason` ва `ActivityType` ин иҷозатро НАМЕГИРАНД:
+    # онҳо ҷадвали тарҷума надоранд ва номи холӣ дар онҳо танҳо сатри холӣ
+    # мебуд. Аз ин рӯ майдон дар ҳамин ҷо бекор карда мешавад, на дар
+    # `_DictionaryModel` (Django ин корро барои синфи ABSTRACT иҷозат медиҳад).
+    name = models.CharField(max_length=120, blank=True, default="")
+
     code = models.SlugField(max_length=40)
     #: Марҳилаи хотимавӣ (won/lost/cancelled) — deal баъди он ҳаракат намекунад.
     is_closed = models.BooleanField(default=False)
