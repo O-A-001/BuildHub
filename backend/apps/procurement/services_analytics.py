@@ -41,6 +41,8 @@ from django.db.models import (
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
+from apps.permissions.services import authz
+
 from .models_orders import PurchaseOrder
 from .models_requests import PurchaseRequest, RequestForQuotation, SupplierQuotation
 from .models_suppliers import Supplier, SupplierContract
@@ -132,6 +134,10 @@ class AnalyticsQuery:
     date_to: dt.date | None = None
     project_id: Any | None = None
     supplier_id: Any | None = None
+    #: Доираи авторизатсия — ``authz.project_scope_ids``. ``None`` = бе ҳад,
+    #: ``()`` = ҲЕҶ лоиҳа (ҷамъбандии сифр). Ин ``project_id``-и филтри
+    #: корбар НЕСТ: ҳарду дар ``_project_q`` бо ``AND`` мепайванданд.
+    project_scope: tuple[Any, ...] | None = None
 
 
 def build_query(
@@ -142,6 +148,7 @@ def build_query(
     date_to: dt.date | None = None,
     project: Any = None,
     supplier: Any = None,
+    project_scope: tuple[Any, ...] | None = None,
 ) -> AnalyticsQuery:
     moment = now or timezone.now()
     return AnalyticsQuery(
@@ -152,6 +159,7 @@ def build_query(
         date_to=date_to,
         project_id=getattr(project, "pk", project),
         supplier_id=getattr(supplier, "pk", supplier),
+        project_scope=project_scope,
     )
 
 
@@ -182,8 +190,28 @@ def _window(field: str, query: AnalyticsQuery) -> Q:
     return condition
 
 
-def _project_q(query: AnalyticsQuery) -> Q:
-    return Q(project_id=query.project_id) if query.project_id is not None else Q()
+def _project_q(query: AnalyticsQuery, field: str = "project_id", *, nullable: bool = False) -> Q:
+    """Филтри ``?project=`` ВА доираи авторизатсия дар ЯК шарт.
+
+    *** ЧАРО ҲАМАИ ПУРСИШҲО МАҲЗ АЗ ИН ҶО МЕГУЗАРАНД ***
+
+    То даме ки ҳар пурсиши базавӣ ``_project_q``-ро даъват мекунад,
+    «FILTER FIRST → THEN AGGREGATE» на қоидаи иродавӣ, балки хосияти
+    сохторист: ҳеҷ ҷамъе нест, ки шартро аз даст диҳад.
+
+    ``nullable=True`` барои ҳамон ҷадвалҳое, ки viewset-ашон
+    ``project_scope_nullable`` дорад (PR, PO, анбори марказӣ) — экран ва
+    ҳисобот бояд ЯК маҷмӯи сатрро бинанд, вагарна ҷамъ бо рӯйхат мувофиқат
+    намекард. Санҷиши ``is not None`` ҳатмист: ``Q() | Q(isnull=True)`` дар
+    Django ба ``Q(isnull=True)`` печонда мешавад ва доираи «бе маҳдудият»-ро
+    ба «танҳо сатрҳои бе лоиҳа» табдил медод.
+    """
+    condition = Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    scope = authz.project_scope_q(query.project_scope, field)
+    if nullable and query.project_scope is not None:
+        relation = field[:-3] if field.endswith("_id") else field
+        scope |= Q(**{f"{relation}__isnull": True})
+    return condition & scope
 
 
 def _supplier_q(query: AnalyticsQuery, field: str = "supplier_id") -> Q:
@@ -194,6 +222,14 @@ def _supplier_q(query: AnalyticsQuery, field: str = "supplier_id") -> Q:
 # Кэш (танҳо summary — ҳамон қарори Phase 5)
 # =============================================================================
 def summary_cache_key(query: AnalyticsQuery) -> str:
+    # *** ДОИРА ҲАТМАН ҶУЗЪИ КАЛИД АСТ ***
+    # Бе ``project_scope`` соҳиб ва мудири лоиҳа бо ҳамон филтрҳо ЯК калид
+    # медоштанд ва dashboard-и соҳиб ба мудир дода мешуд — холигоҳе, ки ҳеҷ
+    # тести queryset намебинад, зеро он на дар SQL, балки дар Redis мешавад.
+    # ``None`` (тамоми ширкат) ва ``()`` (ҳеҷ лоиҳа) ду сатри ГУНОГУН медиҳанд.
+    scope = (
+        "all" if query.project_scope is None else ",".join(sorted(map(str, query.project_scope)))
+    )
     raw = "|".join(
         (
             "procurement-summary",
@@ -203,6 +239,7 @@ def summary_cache_key(query: AnalyticsQuery) -> str:
             str(query.date_to),
             str(query.project_id),
             str(query.supplier_id),
+            scope,
         )
     )
     return f"procurement:analytics:{hashlib.sha256(raw.encode()).hexdigest()}"
@@ -234,12 +271,17 @@ def _summary_fresh(query: AnalyticsQuery) -> dict[str, Any]:
 
     requests = (  # пурсиши №1
         PurchaseRequest.objects.for_company(company_id)
-        .filter(_project_q(query) & _window("required_date", query))
+        .filter(_project_q(query, nullable=True) & _window("required_date", query))
         .aggregate(
             open=Count("pk", filter=Q(status__in=OPEN_PR_STATUSES)),
             pending_approval=Count("pk", filter=Q(status=PurchaseRequest.Status.IN_REVIEW)),
         )
     )
+    # ``rfqs``/``quotations`` доира НАМЕГИРАНД: ин ду ҷадвал ченаки лоиҳа
+    # надоранд ва як RFQ қасдан сатрҳои чанд лоиҳаро якҷоя мекунад (ниг.
+    # docstring-и ``RFQViewSet``). Ин холигоҳи ҲУҶҶАТШУДА аст ва танҳо ду
+    # ШУМОРАИ умумиширкатист — маблағ ва нархи лоиҳа дар PR/PO мемонанд, ки
+    # ҳарду доира гирифтаанд.
     rfqs = (  # пурсиши №2
         RequestForQuotation.objects.for_company(company_id)
         .filter(_window("issue_date", query))
@@ -254,7 +296,11 @@ def _summary_fresh(query: AnalyticsQuery) -> dict[str, Any]:
     )
     orders = (  # пурсиши №4
         PurchaseOrder.objects.for_company(company_id)
-        .filter(_project_q(query) & _supplier_q(query) & _window("created_at__date", query))
+        .filter(
+            _project_q(query, nullable=True)
+            & _supplier_q(query)
+            & _window("created_at__date", query)
+        )
         .aggregate(
             total_amount=Sum("total_amount", filter=Q(status__in=COUNTABLE_PO_STATUSES)),
             pending_approval=Count("pk", filter=Q(status=PurchaseOrder.Status.SUBMITTED)),
@@ -268,7 +314,7 @@ def _summary_fresh(query: AnalyticsQuery) -> dict[str, Any]:
     overdue = (
         PurchaseOrder.objects.for_company(company_id)
         .filter(
-            _project_q(query)
+            _project_q(query, nullable=True)
             & _supplier_q(query)
             & Q(status__in=OVERDUE_PO_STATUSES)
             & Q(delivery_schedules__expected_date__lt=query.today)
@@ -279,9 +325,16 @@ def _summary_fresh(query: AnalyticsQuery) -> dict[str, Any]:
     # пурсиши №6: қабулҳои радшуда — аз GRN-и анбор ДЕРИВАТИВӢ (домени 6.9).
     from apps.warehouse.models_receiving import GoodsReceipt
 
+    # GRN майдони лоиҳа надорад — доира аз АНБОРИ қабул меояд (анбори бе
+    # лоиҳа марказист ва умумиширкатӣ мемонад, ҳамон қоидаи
+    # ``WarehouseViewSet``).
     rejected_receipts = (
         GoodsReceipt.objects.for_company(company_id)
-        .filter(_supplier_q(query) & Q(status=GoodsReceipt.Status.REJECTED))
+        .filter(
+            _project_q(query, "warehouse__project_id", nullable=True)
+            & _supplier_q(query)
+            & Q(status=GoodsReceipt.Status.REJECTED)
+        )
         .count()
     )
     return {
@@ -313,6 +366,13 @@ def suppliers(query: AnalyticsQuery) -> dict[str, Any]:
     * ``expiring_contracts`` — шартномаи фаъол, ки то ``end_date`` камтар аз
       30 рӯз мондааст (ва ҳанӯз нагузаштааст).
 
+    *** ДОИРАИ ЛОИҲА ***
+
+    Метрикаҳои GRN (``receipts``/``on_time``/қабул/рад/lead time) аз рӯи
+    АНБОРИ қабул доира мегиранд. ``SupplierContract`` бошад НАМЕГИРАД:
+    шартнома бо ТАЪМИНКУНАНДА баста мешавад, на бо лоиҳа, ва майдони лоиҳа
+    надорад — вай маълумоти умумиширкатист, ҳамон гурӯҳи феҳрист/луғат.
+
     БУҶЕТИ ПУРСИШ: 4 (сатрҳои GRN, GRN+lead, шартнома, рӯйхати таъминкунанда)
     — аз шумораи таъминкунанда вобаста НЕСТ.
     """
@@ -328,6 +388,7 @@ def suppliers(query: AnalyticsQuery) -> dict[str, Any]:
             .filter(
                 posted
                 & Q(receipt__supplier_id__isnull=False)
+                & _project_q(query, "receipt__warehouse__project_id", nullable=True)
                 & _supplier_q(query, "receipt__supplier_id")
                 & _window("receipt__posted_at__date", query)
             )
@@ -359,6 +420,7 @@ def suppliers(query: AnalyticsQuery) -> dict[str, Any]:
             .filter(
                 Q(status=GoodsReceipt.Status.POSTED)
                 & Q(supplier_id__isnull=False)
+                & _project_q(query, "warehouse__project_id", nullable=True)
                 & _supplier_q(query)
                 & _window("posted_at__date", query)
             )
@@ -449,7 +511,7 @@ def purchase_orders(query: AnalyticsQuery) -> dict[str, Any]:
     """
     company_id = query.company_id
     base = PurchaseOrder.objects.for_company(company_id).filter(
-        _project_q(query) & _supplier_q(query) & _window("created_at__date", query)
+        _project_q(query, nullable=True) & _supplier_q(query) & _window("created_at__date", query)
     )
     by_status = base.aggregate(  # пурсиши №1
         total=Count("pk"),
@@ -482,11 +544,21 @@ def purchase_orders(query: AnalyticsQuery) -> dict[str, Any]:
 # Ёридиҳандаи вазифаҳои даврӣ (reuse аз views ҳам мумкин)
 # =============================================================================
 def overdue_order_ids(query: AnalyticsQuery) -> list[Any]:
-    """PO-ҳои зинда бо интиқоли гузашта — ҳамон таърифи ``summary``."""
+    """PO-ҳои зинда бо интиқоли гузашта — ҳамон таърифи ``summary``.
+
+    ``_project_q`` ин ҷо низ ҳатмист, гарчанде имрӯз танҳо вазифаи даврӣ
+    инро даъват мекунад (он ``project_scope=None`` медиҳад, яъне рафтор
+    сатр ба сатр ҳамон аст). Функсия дар ``__all__`` содир шудааст ва
+    рӯзе, ки касе онро ба endpoint васл мекунад, набояд ягона пурсише
+    бошад, ки доираро аз даст медиҳад — ҳамон сабабе, ки ``summary``-и
+    ҳамин файл ``rejected_receipts``-ро ҳам аз ин ҷо мегузаронад.
+    """
     return list(
         PurchaseOrder.objects.for_company(query.company_id)
         .filter(
-            Q(status__in=OVERDUE_PO_STATUSES) & Q(delivery_schedules__expected_date__lt=query.today)
+            _project_q(query, nullable=True)
+            & Q(status__in=OVERDUE_PO_STATUSES)
+            & Q(delivery_schedules__expected_date__lt=query.today)
         )
         .distinct()
         .values_list("pk", flat=True)

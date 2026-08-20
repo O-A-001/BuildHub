@@ -27,10 +27,11 @@ from rest_framework import status as http_status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -91,7 +92,14 @@ _MOVEMENT_TYPE_PERMISSION: dict[str, str] = {
 # =============================================================================
 # Анбор ва ҷойгирҳо — CRUD-и муқаррарӣ (manage)
 # =============================================================================
-class WarehouseViewSet(_CatalogViewSet):
+class WarehouseViewSet(ProjectScopedViewSetMixin, _CatalogViewSet):
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``). FK ихтиёрист ва
+    #: анбори БЕ лоиҳа МАРКАЗӢ аст — вай ба ҳама дида мешавад, вагарна
+    #: модули анбор барои ҳар касе ғайр аз соҳиб холӣ мешуд (аксари ширкатҳо
+    #: як анбори марказӣ доранд). Ҳамон қарори ``finance.CostCenter``.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
+
     queryset = Warehouse.objects.select_related("branch", "project").all()
     serializer_class = WarehouseSerializer
     audit_entity = "warehouse"
@@ -114,7 +122,12 @@ class WarehouseViewSet(_CatalogViewSet):
 _PARENT_CHAIN = "__".join(["parent"] * max(MAX_LOCATION_DEPTH - 1, 1))
 
 
-class WarehouseLocationViewSet(_CatalogViewSet):
+class WarehouseLocationViewSet(ProjectScopedViewSetMixin, _CatalogViewSet):
+    #: Ҷойгир ба анбор баста аст — доираро аз ҳамон ҷо мегирад. Бе ин,
+    #: сохтори анбори лоиҳаи бегона аз ин сарҳад мебаромад.
+    project_scope_field = "warehouse__project_id"
+    project_scope_nullable = True
+
     queryset = WarehouseLocation.objects.select_related("warehouse", _PARENT_CHAIN).all()
     serializer_class = WarehouseLocationSerializer
     audit_entity = "warehouse_location"
@@ -139,12 +152,19 @@ class WarehouseLocationViewSet(_CatalogViewSet):
 # =============================================================================
 class StockItemViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
     """Балансро танҳо ҳаракат тағйир медиҳад — PUT/PATCH/DELETE 405."""
+
+    #: ``StockItem`` майдони лоиҳа НАДОРАД — банди он ба лоиҳа тавассути
+    #: анбор меравад (ҳамон роҳе, ки ``services_analytics.stock_value``
+    #: истифода мебарад).
+    project_scope_field = "warehouse__project_id"
+    project_scope_nullable = True
 
     queryset = StockItem.objects.select_related(
         "warehouse", "location", "material", "batch", "serial"
@@ -172,11 +192,19 @@ class StockItemViewSet(
 # =============================================================================
 class StockMovementViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: Ҳаракат ба анбори МАНБАЪ баста аст. ``destination_warehouse``
+    #: ҚАСДАН санҷида намешавад: ҷуфти интиқол ду сатр месозад ва ҳар
+    #: тарафи он дар анбори худ намоён мемонад — вагарна нимаи ledger аз
+    #: соҳиби анбори қабулкунанда пинҳон мешуд.
+    project_scope_field = "warehouse__project_id"
+    project_scope_nullable = True
+
     queryset = (
         StockMovement.objects.select_related(
             "warehouse", "destination_warehouse", "reversed_movement"
@@ -305,7 +333,26 @@ class StockMovementViewSet(
 # Интиқол — ҷуфти атомӣ
 # =============================================================================
 class TransferViewSet(AuditContextMixin, viewsets.ViewSet):
-    """POST /warehouse/transfers/ — transfer_out + transfer_in дар як transaction."""
+    """POST /warehouse/transfers/ — transfer_out + transfer_in дар як transaction.
+
+    *** ЧАРО ИН ҶО САБТИ АУДИТИ ХУДРО ДОРАД ***
+
+    Ин ягона роҳи навиштани захира аст, ки аз ``InventoryViewSetMixin``
+    намегузарад: вай ``ViewSet``-и оддист, queryset надорад ва бинобар ин
+    ҳеҷ гоҳ ба ``_record`` намерасид. ``services_stock`` низ ягон
+    ``audit.record`` надорад. Дар натиҷа ЯГОНА амалиёте, ки миқдорро аз як
+    ҷои ҷисмонӣ ба ҷои дигар мебарад, дар журнал ҲЕҶ пайраҳа намемонд —
+    дар стеки зинда интиқоли воқеии ``TRF-2026-000003/000004`` (30 кг) сохта
+    шуд ва ``/api/v1/audit-events/?page_size=20`` ягон сатр нишон надод, дар
+    ҳоле ки ҳамон қабули оддӣ ду сатр (``created`` + ``posted``) медод.
+    Аз нигоҳи тафтишот ин маънои «мол гум шуд ва ҳеҷ кас ҳеҷ чиз накард»-ро
+    дошт.
+
+    Сатр ПАС аз transaction навишта мешавад: интиқоли нокомшуда набояд дар
+    журнал бошад. ``old_values``/``new_values`` маҳз ҳамон чизеро мегиранд,
+    ки тафтишотчӣ мепурсад — аз КАДОМ анбор, ба КАДОМ анбор, кадом мол,
+    чанд.
+    """
 
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.WAREHOUSE
@@ -313,12 +360,27 @@ class TransferViewSet(AuditContextMixin, viewsets.ViewSet):
         "create": TRANSFER_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    #: Ҳамон slug-и ``StockMovementViewSet`` — ҳарду тарафи ledger дар
+    #: журнал зери ЯК навъи объект ҷамъ мешаванд ва филтри ``?entity_type=``
+    #: интиқолро аз ҳаракати оддӣ ҷудо намекунад.
+    audit_entity = services_stock.AUDIT_ENTITY_MOVEMENT
 
     def get_serializer_context(self) -> dict:
         return {
             "request": self.request,
             "company": getattr(self.request, "company", None),
             "membership": getattr(self.request, "membership", None),
+        }
+
+    @staticmethod
+    def _warehouse_snapshot(warehouse, movement) -> dict:
+        return {
+            "warehouse_id": str(warehouse.pk),
+            "warehouse_code": warehouse.code,
+            "warehouse_name": warehouse.name,
+            "project_id": str(warehouse.project_id) if warehouse.project_id else None,
+            "movement_number": movement.number,
+            "movement_id": str(movement.pk),
         }
 
     @extend_schema(
@@ -331,13 +393,39 @@ class TransferViewSet(AuditContextMixin, viewsets.ViewSet):
         write = TransferSerializer(data=request.data, context=self.get_serializer_context())
         write.is_valid(raise_exception=True)
         data = dict(write.validated_data)
+        source = data["source_warehouse"]
+        destination = data["destination_warehouse"]
         with transaction.atomic():
             out_movement, in_movement = services_stock.transfer(
-                data["source_warehouse"],
-                data["destination_warehouse"],
+                source,
+                destination,
                 data["lines"],
                 actor=request.user,
             )
+        audit.record(
+            "stock_movement.transferred",
+            company=request.company,
+            actor=request.user,
+            membership=getattr(request, "membership", None),
+            entity_type=self.audit_entity,
+            entity_id=out_movement.pk,
+            entity_label=f"{out_movement.number} → {in_movement.number}"[:255],
+            old_values=self._warehouse_snapshot(source, out_movement),
+            new_values={
+                **self._warehouse_snapshot(destination, in_movement),
+                "lines": [
+                    {
+                        "material_id": str(line["material"].pk),
+                        "material_sku": line["material"].sku,
+                        "quantity": str(line["quantity"]),
+                        "unit": line["unit"].code,
+                    }
+                    for line in data["lines"]
+                ],
+            },
+            severity="notice",
+            request=request,
+        )
         serializer = StockMovementSerializer(
             [out_movement, in_movement], many=True, context=self.get_serializer_context()
         )
@@ -349,11 +437,18 @@ class TransferViewSet(AuditContextMixin, viewsets.ViewSet):
 # =============================================================================
 class StockReservationViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: Банд майдони ХУДИ лоиҳа дорад — ҳамон майдонро мегирем, на роҳи
+    #: анбор: банди лоиҳаи A дар анбори марказӣ бояд ба лоиҳаи A тааллуқ
+    #: дошта бошад. FK ихтиёрист (банди бе лоиҳа = захираи умумиширкатӣ).
+    project_scope_field = "project_id"
+    project_scope_nullable = True
+
     queryset = StockReservation.objects.select_related("warehouse", "material", "batch").all()
     serializer_class = StockReservationSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -422,11 +517,16 @@ class StockReservationViewSet(
 # =============================================================================
 class StockCountViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: Барӯйхатгирӣ ҳамеша дар як анбор мегузарад — доира аз ҳамон ҷо.
+    project_scope_field = "warehouse__project_id"
+    project_scope_nullable = True
+
     queryset = StockCount.objects.select_related("warehouse").prefetch_related("lines").all()
     serializer_class = StockCountSerializer
     permission_classes = [HasPermission, RequiresFeature]

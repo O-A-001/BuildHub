@@ -27,6 +27,7 @@ from rest_framework.views import APIView
 
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -136,16 +137,36 @@ class _BaseProcurementAnalyticsView(APIView):
             raise err.NotFound()
         return row
 
+    def project_scope(self) -> tuple[Any, ...] | None:
+        """Доираи лоиҳаи даъваткунанда — ``None`` = тамоми ширкат."""
+        return authz.project_scope_ids(getattr(self.request, "membership", None))
+
+    def _resolve_project(self, raw_id: Any, scope: tuple[Any, ...] | None) -> Any:
+        """``?project=`` дар доираи даъваткунанда; берун аз доира → **404**.
+
+        *** ЧАРО 404, НА 403 ***
+        Ҳамон қарордоди ҷудокунии tenant (06-api/errors.md §14): 403 тасдиқ
+        мекард, ки лоиҳаи бо ин ID ВУҶУД ДОРАД. ``get_queryset`` ба ин
+        сарҳад намерасад — лоиҳа аз ПАРАМЕТР меояд, бинобар ин санҷиш ин ҷо
+        ошкоро аст.
+        """
+        project = self._resolve(Project, raw_id)
+        if project is not None and not authz.scope_contains(scope, project.pk):
+            raise err.NotFound()
+        return project
+
     def build_query(self, request: Request) -> analytics.AnalyticsQuery:
         params = ProcurementAnalyticsQuerySerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         data = params.validated_data
+        scope = self.project_scope()
         return analytics.build_query(
             request.company,
             date_from=data.get("date_from"),
             date_to=data.get("date_to"),
-            project=self._resolve(Project, data.get("project")),
+            project=self._resolve_project(data.get("project"), scope),
             supplier=self._resolve(Supplier, data.get("supplier")),
+            project_scope=scope,
         )
 
     def _respond(self, request: Request) -> Response:

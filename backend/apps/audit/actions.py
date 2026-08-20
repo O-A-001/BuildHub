@@ -870,6 +870,10 @@ _REGISTRY: Final[tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], ...]
                     "created",
                     "posted",
                     "reversed",
+                    # Интиқоли анбор ба анбор ҷуфти ҳаракат месозад ва
+                    # ``TransferViewSet`` онро бо ҳамин феъл менависад —
+                    # ниг. docstring-и он.
+                    "transferred",
                 ),
             ),
             (

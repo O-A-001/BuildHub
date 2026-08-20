@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -135,17 +136,52 @@ class _BaseWarehouseAnalyticsView(APIView):
             raise err.NotFound()
         return row
 
+    def project_scope(self) -> tuple[Any, ...] | None:
+        """Доираи лоиҳаи даъваткунанда — ``None`` = тамоми ширкат."""
+        return authz.project_scope_ids(getattr(self.request, "membership", None))
+
+    def _resolve_project(self, raw_id: Any, scope: tuple[Any, ...] | None) -> Any:
+        """``?project=`` дар доираи даъваткунанда; берун аз доира → **404**.
+
+        403 тасдиқ мекард, ки лоиҳаи бо ин ID ВУҶУД ДОРАД — ҳамон қарордоди
+        ҷудокунии tenant (06-api/errors.md §14). ``get_queryset`` ба ин
+        сарҳад намерасад: лоиҳа аз ПАРАМЕТР меояд.
+        """
+        project = self._resolve(Project, raw_id)
+        if project is not None and not authz.scope_contains(scope, project.pk):
+            raise err.NotFound()
+        return project
+
+    def _resolve_warehouse(self, raw_id: Any, scope: tuple[Any, ...] | None) -> Any:
+        """``?warehouse=`` низ бояд дар доира бошад.
+
+        Бе ин санҷиш филтри анбор роҳи ГИРДИ доира мешуд: ``?warehouse=<анбори
+        лоиҳаи бегона>`` рақамҳои ҳамон анборро медод, гарчанде худи анбор дар
+        ``/warehouse/warehouses/`` 404 мекард. Анбори БЕ лоиҳа марказист ва ба
+        ҳама кушода мемонад — ҳамон қоидаи ``WarehouseViewSet``.
+        """
+        warehouse = self._resolve(Warehouse, raw_id)
+        if (
+            warehouse is not None
+            and warehouse.project_id is not None
+            and not authz.scope_contains(scope, warehouse.project_id)
+        ):
+            raise err.NotFound()
+        return warehouse
+
     def build_query(self, request: Request) -> analytics.AnalyticsQuery:
         params = WarehouseAnalyticsQuerySerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         data = params.validated_data
+        scope = self.project_scope()
         return analytics.build_query(
             request.company,
             date_from=data.get("date_from"),
             date_to=data.get("date_to"),
-            warehouse=self._resolve(Warehouse, data.get("warehouse")),
-            project=self._resolve(Project, data.get("project")),
+            warehouse=self._resolve_warehouse(data.get("warehouse"), scope),
+            project=self._resolve_project(data.get("project"), scope),
             material=self._resolve(Material, data.get("material")),
+            project_scope=scope,
         )
 
     def _respond(self, request: Request) -> Response:

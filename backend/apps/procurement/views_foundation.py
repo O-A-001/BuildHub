@@ -59,7 +59,6 @@ class ProcurementSettingsViewSet(
     schema = SingletonAutoSchema()
     pagination_class = None
 
-
     queryset = ProcurementSettings.objects.all()
     serializer_class = ProcurementSettingsSerializer
     permission_classes = [HasPermission, RequiresFeature]

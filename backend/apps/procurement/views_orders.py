@@ -21,7 +21,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
@@ -56,8 +56,18 @@ from .views_requests import (
 )
 
 
-class PurchaseOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class PurchaseOrderViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """PO: create бо сатрҳо, lifecycle ва amendment."""
+
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``). FK ихтиёрист:
+    #: фармоиши БЕ лоиҳа хариди умумиширкатист (пуркунии анбори марказӣ,
+    #: маводи идора) ва ба ҳама дида мешавад — ҳамон қарори
+    #: ``finance.CostCenter``. Дар стеки зинда то ин ислоҳ мудири лоиҳа
+    #: фармоишҳои ҳамаи лоиҳаҳоро мегирифт.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
 
     queryset = (
         PurchaseOrder.objects.select_related("supplier", "warehouse")
@@ -225,8 +235,14 @@ class PurchaseOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         )
 
 
-class PurchaseOrderLineViewSet(_ProcurementChildViewSet):
+class PurchaseOrderLineViewSet(ProjectScopedViewSetMixin, _ProcurementChildViewSet):
     """Сатрҳои PO: mutation танҳо дар draft; ҳар тағйир ҷамъро аз нав ҳисоб мекунад."""
+
+    #: Роҳи ВОБАСТА то лоиҳа — сатр майдони худ надорад. Бе ин, нарх ва
+    #: миқдори ҳар лоиҳа аз сарҳади сатрҳо мебаромад, гарчанде худи PO
+    #: пӯшида буд.
+    project_scope_field = "order__project_id"
+    project_scope_nullable = True
 
     queryset = PurchaseOrderLine.objects.select_related("order", "material", "unit").all()
     serializer_class = PurchaseOrderLineSerializer
@@ -288,7 +304,11 @@ class PurchaseOrderLineViewSet(_ProcurementChildViewSet):
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class DeliveryScheduleViewSet(_ProcurementChildViewSet):
+class DeliveryScheduleViewSet(ProjectScopedViewSetMixin, _ProcurementChildViewSet):
+    #: Ҷадвали интиқол ба фармоиш баста аст — доираро аз ҳамон ҷо мегирад.
+    project_scope_field = "order__project_id"
+    project_scope_nullable = True
+
     queryset = DeliverySchedule.objects.select_related("order").all()
     serializer_class = DeliveryScheduleSerializer
     audit_entity = "delivery_schedule"
@@ -299,12 +319,18 @@ class DeliveryScheduleViewSet(_ProcurementChildViewSet):
     ordering = ["expected_date"]
 
 
-class SupplierDeliveryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class SupplierDeliveryViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Интиқолҳои таъминкунанда: сабти расиши бор (GRN дар W3b аст).
 
     ``received_quantity``-и сатрҳои PO ин ҷо ТАҒЙИР намеёбад — онро танҳо
     қабули анбории W3b менависад.
     """
+
+    #: Доира аз фармоиш меояд (интиқол майдони лоиҳа надорад).
+    project_scope_field = "order__project_id"
+    project_scope_nullable = True
 
     queryset = SupplierDelivery.objects.select_related("order").prefetch_related("lines").all()
     serializer_class = SupplierDeliverySerializer

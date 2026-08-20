@@ -24,7 +24,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -65,11 +65,18 @@ _PERMISSION_DENY_ALL = "warehouse.__unmapped_action__"
 
 class GoodsReceiptViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: GRN майдони лоиҳа надорад ва ``order`` ихтиёрист (қабули бе фармоиш
+    #: ҳаст) — доира аз АНБОРи қабул меравад, ки ҳатмист. Анбори бе лоиҳа
+    #: марказист ва умумиширкатӣ мемонад.
+    project_scope_field = "warehouse__project_id"
+    project_scope_nullable = True
+
     queryset = (
         GoodsReceipt.objects.select_related("order", "supplier", "warehouse", "movement")
         .prefetch_related("lines", "attachments__file")
@@ -320,12 +327,17 @@ class GoodsReceiptViewSet(
 
 class ReceivingInspectionViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
     """Санҷишҳо танҳо хониш: онҳоро амали `inspect`-и GRN месозад."""
+
+    #: Санҷиш ба GRN баста аст — ҳамон роҳи анбор, як зина дуртар.
+    project_scope_field = "receipt__warehouse__project_id"
+    project_scope_nullable = True
 
     queryset = ReceivingInspection.objects.select_related("receipt").prefetch_related("lines").all()
     serializer_class = ReceivingInspectionSerializer
@@ -345,11 +357,17 @@ class ReceivingInspectionViewSet(
 
 class SupplierReturnViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: Баргардонӣ ба таъминкунанда ҳамеша аз ҳуҷҷати қабул мебарояд —
+    #: ҳамон роҳи анбор, як зина дуртар.
+    project_scope_field = "receipt__warehouse__project_id"
+    project_scope_nullable = True
+
     queryset = (
         SupplierReturn.objects.select_related("receipt", "supplier", "movement")
         .prefetch_related("lines")

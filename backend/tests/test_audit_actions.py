@@ -181,10 +181,16 @@ def test_label_keys_are_derived_from_the_code_never_typed_by_hand():
 
 
 def test_registry_size_is_anchored():
-    """Ҳаҷм лангар аст: кӯтоҳшавии тасодуфӣ бояд ошкор бошад."""
-    assert len(registry.AUDIT_ACTIONS) == 533
+    """Ҳаҷм лангар аст: кӯтоҳшавии тасодуфӣ бояд ошкор бошад.
+
+    533/207 → 534/208: ``stock_movement.transferred`` бо феъли нави
+    ``transferred`` илова шуд (§9-F — интиқоли анбор ба анбор ҳеҷ сатри
+    аудит намесохт). Лангар маҳз барои он вуҷуд дорад, ки чунин илова
+    ҚАСДАН ва бо ҳуҷҷат бошад, на хомӯшона.
+    """
+    assert len(registry.AUDIT_ACTIONS) == 534
     assert len(registry.ACTION_OBJECTS) == 159
-    assert len(registry.ACTION_VERBS) == 207
+    assert len(registry.ACTION_VERBS) == 208
     assert len(registry.ACTION_MODULES) == 16
     # КОНТРОЛИ МАНФӢ: индекс ҳамон қадар банд дорад, яъне такрор нест.
     assert len(registry.ACTION_INDEX) == len(registry.AUDIT_ACTIONS)

@@ -26,7 +26,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
@@ -108,7 +108,13 @@ class _ProcurementChildViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class MaterialRequirementViewSet(_ProcurementChildViewSet):
+class MaterialRequirementViewSet(ProjectScopedViewSetMixin, _ProcurementChildViewSet):
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``). FK ихтиёрист —
+    #: талаботи БЕ лоиҳа захираи умумиширкатист (пуркунии анбори марказӣ) ва
+    #: ба ҳама дида мешавад, ҳамон тавре ки ``finance.CostCenter``.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
+
     queryset = MaterialRequirement.objects.select_related("material", "unit").all()
     serializer_class = MaterialRequirementSerializer
     audit_entity = "material_requirement"
@@ -119,12 +125,20 @@ class MaterialRequirementViewSet(_ProcurementChildViewSet):
     ordering = ["-created_at"]
 
 
-class PurchaseRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class PurchaseRequestViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """PR: create бо сатрҳои nested + гузаришҳои lifecycle.
 
     Ҳолат танҳо аз action-ҳо тағйир меёбад; PATCH-и одӣ statusро намебинад
     ва танҳо дар draft/rejected иҷозат аст.
     """
+
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``). Дар стеки зинда то
+    #: ин ислоҳ ``/procurement/purchase-requests/`` барои соҳиб, мудири лоиҳа
+    #: ва корбари БЕ ягон таъинот ЯК ХЕЛ рӯйхат медод.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
 
     queryset = PurchaseRequest.objects.prefetch_related("lines").all()
     serializer_class = PurchaseRequestSerializer
@@ -269,8 +283,12 @@ class PurchaseRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
         return self._transition(request, services_requests.close_request)
 
 
-class PurchaseRequestLineViewSet(_ProcurementChildViewSet):
+class PurchaseRequestLineViewSet(ProjectScopedViewSetMixin, _ProcurementChildViewSet):
     """Сатрҳои PR: ҳар mutation волидайнро қулф карда, ба draft бармегардонад."""
+
+    #: Роҳи ВОБАСТА то лоиҳа — сатр майдони худ надорад.
+    project_scope_field = "request__project_id"
+    project_scope_nullable = True
 
     queryset = PurchaseRequestLine.objects.select_related("request", "material", "unit").all()
     serializer_class = PurchaseRequestLineSerializer
@@ -344,6 +362,20 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
     Award маҳз аз рӯи қулфи RFQ concurrency-safe аст: ду award-и ҳамзамон
     паси ҳам мегузаранд ва дуюмӣ ҷамъи awarded-и наверо мебинад (over-award
     422). Comparison ТАНҲО маълумот аст — auto-award вуҷуд надорад.
+
+    *** ЧАРО ИН ҶО ``ProjectScopedViewSetMixin`` НЕСТ ***
+
+    ``RequestForQuotation`` ченаки лоиҳа НАДОРАД: он ҳуҷҷати ХАРИДИ ширкат
+    аст ва як RFQ метавонад сатрҳои чанд дархости лоиҳаҳои гуногунро якҷоя
+    кунад (маҳз барои ҳамин нархи беҳтар мегирад). Ягона роҳи ғайримустақим
+    ``lines__source_request_line__request__project_id`` мебуд — ва он ду
+    камбудӣ меовард: (1) FK ихтиёрист, яъне RFQ-и мустақим (бе PR) ҳамеша
+    берун мемонд; (2) JOIN-и many-to-one рӯйхатро fan-out мекард ва
+    ``ProjectScopedViewSetMixin`` ``.distinct()`` намегузорад — як RFQ дар
+    саҳифа чанд бор пайдо мешуд. Ин ҳолатро mixin ифода карда наметавонад,
+    бинобар ин ин ҷо ҚАСДАН доира нест ва ин холигоҳи ҲУҶҶАТШУДА аст.
+    Маълумоти ҳассоси лоиҳа (нарх/маблағи он лоиҳа) дар PR ва PO аст —
+    ҳарду доира гирифтаанд.
     """
 
     queryset = RequestForQuotation.objects.prefetch_related("lines", "suppliers__supplier").all()
@@ -485,7 +517,12 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
 
 
 class SupplierQuotationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
-    """Нархномаҳо: create бо сатрҳо; ҳолат аз флоуи RFQ идора мешавад."""
+    """Нархномаҳо: create бо сатрҳо; ҳолат аз флоуи RFQ идора мешавад.
+
+    Доираи лоиҳа НЕСТ бо ҳамон сабаби ``RFQViewSet`` (ниг. docstring-и он):
+    нархнома ҷавоби таъминкунанда ба RFQ аст ва ба лоиҳа не, балки ба RFQ
+    баста мешавад.
+    """
 
     queryset = (
         SupplierQuotation.objects.select_related("rfq", "supplier").prefetch_related("lines").all()
