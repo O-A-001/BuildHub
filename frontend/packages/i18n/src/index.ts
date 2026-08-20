@@ -151,6 +151,7 @@ export {
 export {
   notificationChannelHint,
   notificationChannelName,
+  notificationEventTitle,
   notificationsErrorMessage,
   notificationsMessages,
 } from "./notifications";

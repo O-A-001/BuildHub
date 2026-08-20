@@ -41,6 +41,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
+import { notificationEventTitle } from "@buildhub/i18n";
 import type {
   Notification,
   NotificationFilterCapability,
@@ -298,7 +299,7 @@ interface NotificationRowProps {
 }
 
 function NotificationRow({ row, busy, onRead }: NotificationRowProps): ReactNode {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const context = notificationContext(row.data);
 
   return (
@@ -311,7 +312,11 @@ function NotificationRow({ row, busy, onRead }: NotificationRowProps): ReactNode
           gap: 8,
         }}
       >
-        <strong style={{ fontSize: 15 }}>{row.title}</strong>
+        {/* Сарлавҳа аз рӯи КОДи рӯйдод — backend онро ба ЯК забон дар база
+            «мепазад»; ниг. `packages/i18n/src/notifications/events.ts`. */}
+        <strong style={{ fontSize: 15 }}>
+          {notificationEventTitle(locale, row.type, row.title)}
+        </strong>
         {row.is_read ? null : (
           <FieldBadge tone="info" label={t("field.notifications.unread")} />
         )}

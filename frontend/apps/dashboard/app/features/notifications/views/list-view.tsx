@@ -37,6 +37,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { notificationEventTitle } from "@buildhub/i18n";
 import type { Notification, NotificationFilterCapability } from "@buildhub/types";
 import { NOTIFICATION_STATUSES } from "@buildhub/types";
 import { useLocale } from "../../../locale";
@@ -388,7 +389,12 @@ export function NotificationListView() {
                   const target = notificationTarget(row.data);
                   return (
                     <span className="stack" style={{ gap: 2 }}>
-                      <strong style={{ fontSize: 14 }}>{row.title}</strong>
+                      {/* Сарлавҳа аз рӯи КОДи рӯйдод тарҷума мешавад: backend
+                          онро ба ЯК забон (тоҷикӣ) дар база «мепазад» —
+                          ниг. `packages/i18n/src/notifications/events.ts`. */}
+                      <strong style={{ fontSize: 14 }}>
+                        {notificationEventTitle(locale, row.type, row.title)}
+                      </strong>
                       {row.body === "" ? null : (
                         <span className="muted" style={{ fontSize: 13 }}>
                           {row.body}

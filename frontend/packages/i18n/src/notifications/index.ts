@@ -17,13 +17,14 @@ import { bulk } from "./bulk";
 import { channels } from "./channels";
 import { common } from "./common";
 import { errors } from "./errors";
+import { events } from "./events";
 import { list } from "./list";
 import { settings } from "./settings";
 import { unsubscribe } from "./unsubscribe";
 
 export type { NotificationsNamespace, NotificationsNamespaceEntry } from "./types";
 
-export { bulk, channels, common, errors, list, settings, unsubscribe };
+export { bulk, channels, common, errors, events, list, settings, unsubscribe };
 
 /**
  * Ҳамаи namespace-ҳои модул бо ном.
@@ -42,6 +43,10 @@ export const notificationsNamespaces: readonly NotificationsNamespaceEntry[] = [
   ["common", common],
   ["errors", errors],
   ["channels", channels],
+  // Реестри номи РӮЙДОД пеш аз саҳифаҳо меистад: ҳам рӯйхати `/notifications`
+  // ва ҳам экрани `/field/notifications` ба он такя мекунанд, яъне он мисли
+  // `channels` муштарак аст, на моли як саҳифа.
+  ["events", events],
   ["list", list],
   ["settings", settings],
   // Эълони ОММАВӢ ОХИРИН аст ва ин ҚАСДАН: он саҳифаи нодиртарин ва
@@ -126,4 +131,32 @@ export function notificationChannelName(locale: Locale, code: string): string {
 /** Тавсифи кӯтоҳи канал; барои коди ношинос — сатри холӣ (тавсиф ихтиёрист). */
 export function notificationChannelHint(locale: Locale, code: string): string {
   return notificationsMessages[locale][`notifications.channel.${code}.hint`] ?? "";
+}
+
+/**
+ * Сарлавҳаи огоҳинома аз рӯи КОДи рӯйдод.
+ *
+ * *** ЧАРО `title`-и СЕРВЕР ЯКУМ НЕСТ ***
+ * Backend сарлавҳаро ҳангоми сохтан ба ЯК забон (тоҷикӣ) «мепазад» ва дар
+ * база нигоҳ медорад — ниг. эзоҳи `./events`. Аз ин рӯ тартиб чунин аст:
+ * тарҷумаи `type` → худи `title`-и сервер → «маълумот нест».
+ *
+ * Рӯйдоди БЕ калид `title`-и серверро мегирад ва ин ҚАСДАН аст: рӯйдодҳои
+ * доменӣ маълумоти сатрро ба сарлавҳа медӯзанд («Ҳуҷҷат тасдиқ шуд:
+ * QA-DOC-1787220697 — Нақшаи ошёнаи 1») ва калиди статикӣ ҳамон номро гум
+ * мекард. Коди ХОМ ҳеҷ гоҳ ба экран намебарояд.
+ *
+ * `fallback` барои ҳолати «сервер ҳам сатри холӣ дод» аст — даъваткунанда
+ * матни «маълумот нест»-и худро медиҳад, зеро он дар ҳар апп фарқ мекунад.
+ */
+export function notificationEventTitle(
+  locale: Locale,
+  type: string,
+  title: string,
+  fallback = ""
+): string {
+  const key = `notifications.event.${type}`;
+  const translated = type === "" ? undefined : notificationsMessages[locale][key];
+  if (translated !== undefined) return translated;
+  return title.trim() === "" ? fallback : title;
 }

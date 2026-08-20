@@ -64,6 +64,21 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.field.completedAt": "Анҷом ёфт",
     "construction.inspections.field.conditionsDueAt": "Мӯҳлати иҷрои шартҳо",
     "construction.inspections.field.resultSummary": "Хулосаи натиҷа",
+    // Нишонаҳои ШУМОРИШи `result_summary`-и САТРи ҷадвал.
+    //
+    // Ду реестри ҳамсоя ин ҷо кор НАМЕКАРДАНД: `construction.itemResult.*`
+    // ҳукми ЯК бандро нигоҳ медорад ва тести parity онро ба enum-и backend
+    // қатъӣ мебандад (калиди зиёдатӣ сурх мешавад), ва
+    // `construction.inspections.summary.*` аллакай ба панели ҶАМЪБАСТи дигар
+    // тааллуқ дорад (`title`/`criticalFailed`/`completion`, camelCase).
+    // Пеш аз ин ҳеҷ калиди мувофиқ набуд ва ҷадвал матни ХОМи
+    // «construction.itemResult.total: 3 · construction.itemResult.failed: 1»-ро
+    // дар ҲАР СЕ забон нишон медод.
+    "construction.inspections.resultCount.total": "Ҳамагӣ",
+    "construction.inspections.resultCount.passed": "Мувофиқ",
+    "construction.inspections.resultCount.failed": "Номувофиқ",
+    "construction.inspections.resultCount.critical_failed": "Номувофиқи ҷиддӣ",
+    "construction.inspections.resultCount.corrective_actions": "Чораҳои ислоҳӣ",
     "construction.inspections.field.reopenedCount": "Шумораи такрор",
     "construction.inspections.field.notes": "Эзоҳҳо",
     "construction.inspections.field.approvedBy": "Тасдиқ кардааст",
@@ -204,6 +219,11 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.field.completedAt": "Завершена",
     "construction.inspections.field.conditionsDueAt": "Срок выполнения условий",
     "construction.inspections.field.resultSummary": "Итог результата",
+    "construction.inspections.resultCount.total": "Всего",
+    "construction.inspections.resultCount.passed": "Соответствует",
+    "construction.inspections.resultCount.failed": "Не соответствует",
+    "construction.inspections.resultCount.critical_failed": "Критических несоответствий",
+    "construction.inspections.resultCount.corrective_actions": "Корректирующих действий",
     "construction.inspections.field.reopenedCount": "Количество повторов",
     "construction.inspections.field.notes": "Заметки",
     "construction.inspections.field.approvedBy": "Утвердил",
@@ -344,6 +364,11 @@ export const inspections: ConstructionNamespace = {
     "construction.inspections.field.completedAt": "Completed at",
     "construction.inspections.field.conditionsDueAt": "Conditions due by",
     "construction.inspections.field.resultSummary": "Result summary",
+    "construction.inspections.resultCount.total": "Total",
+    "construction.inspections.resultCount.passed": "Passed",
+    "construction.inspections.resultCount.failed": "Failed",
+    "construction.inspections.resultCount.critical_failed": "Critical failures",
+    "construction.inspections.resultCount.corrective_actions": "Corrective actions",
     "construction.inspections.field.reopenedCount": "Reopen count",
     "construction.inspections.field.notes": "Notes",
     "construction.inspections.field.approvedBy": "Approved by",

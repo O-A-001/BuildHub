@@ -37,7 +37,7 @@ export const operations: PlatformNamespace = {
     "platform.operations.summary.title": "Ҷамъбаст",
     "platform.operations.summary.endpoints": "Webhook-и муштариён",
     "platform.operations.summary.endpointsTotal": "Ҳамагӣ",
-    "platform.operations.summary.endpointsDisabled": "Системa хомӯш кард",
+    "platform.operations.summary.endpointsDisabled": "Система хомӯш кард",
     "platform.operations.summary.endpointsDisabledHint":
       "Пас аз нокомии пайдарпай худи система хомӯш кард — рӯйдодҳо аллакай гум мешаванд.",
     "platform.operations.summary.endpointsPaused": "Соҳиб таваққуф кард",

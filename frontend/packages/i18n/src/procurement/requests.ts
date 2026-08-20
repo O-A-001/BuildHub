@@ -79,7 +79,7 @@ export const requests: ProcurementNamespace = {
     "procurement.rfq.comparison.score": "Балл",
     "procurement.rfq.comparison.formula": "Формула",
     "procurement.rfq.comparison.noAutoAward":
-      "Интихоб ҳамеша аз они одам аст — системa худаш ғолиб намегузинад.",
+      "Интихоб ҳамеша аз они одам аст — система худаш ғолиб намегузинад.",
     "procurement.rfq.award.warehouse": "Анбори фармоиш",
     "procurement.rfq.award.ordersCreated": "Фармоишҳои сохташуда",
 

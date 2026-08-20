@@ -121,7 +121,7 @@ export const sections: ExecutiveNamespace = {
     // --- сохтмон ---
     "executive.sections.construction.title": "Сохтмон",
     "executive.sections.construction.subtitle":
-      "Пешрафт, қафомонӣ, marra, вазифаҳо ва нуқсҳо аз рӯи лоиҳаҳо",
+      "Пешрафт, қафомонӣ, марра, вазифаҳо ва нуқсҳо аз рӯи лоиҳаҳо",
     "executive.sections.construction.progress": "Пешрафт",
     "executive.sections.construction.progressHint":
       "Миёнаи СОДДА аз рӯи лоиҳа; миёнаи вазндор қасдан истифода намешавад.",
@@ -489,7 +489,7 @@ export const sections: ExecutiveNamespace = {
     "executive.sections.quality.snagsOpen": "Открытые",
     "executive.sections.quality.snagsResolved": "Устранённые",
     "executive.sections.quality.openDefinition":
-      "«Открытые» здесь — определение доменa портала: для клиента «устранено» значит закрыто.",
+      "«Открытые» здесь — определение домена портала: для клиента «устранено» значит закрыто.",
 
     "executive.sections.customers.title": "Клиенты",
     "executive.sections.customers.subtitle":

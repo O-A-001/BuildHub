@@ -332,7 +332,22 @@ def _email_payload(notification: Any) -> tuple[str, str]:
     # ҳамчун Subject мебарояд. Яъне сарҳади махфият ҳамон ҷо мемонад, вале
     # гиранда мактуби холӣ намегирад. Роҳи дурусти минбаъда (пайванди амиқ ба
     # объект) реестри URL-и frontend мехоҳад, ки дар backend ҳанӯз нест.
-    return notification.title, notification.body or notification.title
+    #
+    # *** САРЛАВҲА АЗ РӮИ КОДИ РӮЙДОД ***
+    # Сатри болотар мегуфт: «ин ҷо ҳеҷ калиди тарҷума нест — танҳо ду сатри
+    # тайёр». Ин НОДУРУСТ буд: ``notification.type`` маҳз ҳамон калид аст ва
+    # ҳеҷ гоҳ тарҷума нашудааст. Сатри тайёр ҳамоно «тарҷума» намешавад —
+    # аз рӯи КОД матни забони гиранда интихоб мегардад, ва рӯйдоди БЕ тарҷума
+    # (``None``) сарлавҳаи кӯҳнаро нигоҳ медорад. Сабаби пурра ва далели зинда
+    # (Mailpit: як гиранда, як сония, ду забон) дар ``event_titles``.
+    from .event_titles import subject_for
+
+    subject = subject_for(
+        str(notification.type or ""),
+        notification.title or "",
+        _recipient_locale(notification),
+    )
+    return subject, notification.body or subject
 
 
 def _send_email(notification: Any) -> None:
