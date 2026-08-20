@@ -124,6 +124,57 @@ describe("saas · қабули даъват", () => {
     expect(screen.queryByText("invitation_expired")).toBeNull();
   }, SLOW);
 
+  it("ба ҳисоби МАВҶУД парол намепурсад ва онро намефиристад", async () => {
+    // 【ХАТОИ ВОҚЕӢ, КИ ИН ТЕСТ МЕБАНДАД】Дар стеки зинда чен карда шуд:
+    //     қабул бо пароли НАВ   -> 201 «шумо ҳамроҳ шудед»
+    //     вуруд бо пароли НАВ   -> 401
+    //     вуруд бо пароли КӮҲНА -> 200
+    // Яъне формаи ҳатман пароли ҳатмиро талабкунанда чизе мегирифт, ки
+    // backend хомӯшона мепартофт.
+    const accept = vi
+      .fn()
+      .mockRejectedValueOnce(apiError(409, "invitation_account_exists"))
+      .mockResolvedValueOnce({ membership_id: "m-9", company_id: "c-9" });
+    auth.state = makeSaasAuth({ saas: { members: { accept } } as never });
+    setTestLocation("/accept-invitation?token=raw-token-9");
+    const user = userEvent.setup();
+
+    renderWithLocale(<AcceptInvitationPage />);
+    await user.type(screen.getByLabelText(/Ном/), "Аҳмад");
+    await user.type(screen.getByLabelText(/^Парол/), "N3w-Str0ng-Passw0rd!");
+    await user.type(screen.getByLabelText(/Такрори парол/), "N3w-Str0ng-Passw0rd!");
+    await act(async () => {
+      await user.click(screen.getByTestId("accept-submit"));
+    });
+
+    // 409 хато НЕСТ, балки маълумот: майдонҳо мераванд ва сабаб гуфта мешавад.
+    expect(await screen.findByTestId("accept-existing-account")).toHaveTextContent(
+      t("saas.members.accept.existing.notice")
+    );
+    expect(screen.queryByTestId("accept-error")).toBeNull();
+    expect(screen.queryByLabelText(/^Парол/)).toBeNull();
+    expect(screen.queryByLabelText(/Такрори парол/)).toBeNull();
+
+    await act(async () => {
+      await user.click(screen.getByTestId("accept-submit"));
+    });
+
+    await waitFor(() => expect(accept).toHaveBeenCalledTimes(2));
+    const [second] = accept.mock.calls[1] as unknown as [Record<string, unknown>, string];
+    // Дархости дуюм ТАНҲО токен дорад: на парол ва на ном — профил ба ҳамаи
+    // ширкатҳои ҳамон одам тааллуқ дорад.
+    expect(second).toEqual({ token: "raw-token-9" });
+
+    // Матни муваффақият низ дигар аст: «бо пароли ҲАМЕШАГИИ худ ворид шавед».
+    expect(await screen.findByTestId("accept-success")).toBeInTheDocument();
+    expect(
+      screen.getByText(t("saas.members.accept.existing.successHint"))
+    ).toBeInTheDocument();
+    expect(t("saas.members.accept.existing.successHint")).not.toBe(
+      t("saas.members.accept.successHint")
+    );
+  }, SLOW);
+
   it("бе токен формаро умуман намефиристад", async () => {
     const accept = vi.fn(async () => ({ membership_id: "m-1", company_id: "c-1" }));
     auth.state = makeSaasAuth({ saas: { members: { accept } } as never });

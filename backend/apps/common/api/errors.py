@@ -50,6 +50,10 @@ class ErrorCode:
     # invitations
     INVITATION_INVALID = "invitation_invalid"
     INVITATION_EXPIRED = "invitation_expired"
+    # Даъватнома дуруст аст, вале ба email-и он аллакай ҳисоб мувофиқат мекунад
+    # ва даъватшаванда парол фиристод. Он парол на гузошта мешавад (ин
+    # рабудани ҳисоб мебуд) ва на хомӯшона партофта мешавад.
+    INVITATION_ACCOUNT_EXISTS = "invitation_account_exists"
 
     # idempotency
     IDEMPOTENCY_KEY_MISSING = "idempotency_key_missing"
@@ -1047,6 +1051,7 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.TOKEN_REFRESH_REUSE: 401,
     ErrorCode.INVITATION_INVALID: 400,
     ErrorCode.INVITATION_EXPIRED: 409,
+    ErrorCode.INVITATION_ACCOUNT_EXISTS: 409,
     ErrorCode.IDEMPOTENCY_KEY_MISSING: 400,
     ErrorCode.IDEMPOTENCY_KEY_CONFLICT: 409,
     ErrorCode.IDEMPOTENCY_IN_PROGRESS: 409,

@@ -52,6 +52,57 @@ def test_double_accept_is_idempotent(make_company, api):
     assert Membership.objects.filter(company=company, user=first.user).count() == 1
 
 
+def test_a_password_for_an_existing_account_is_refused_not_ignored(make_company, api):
+    """【ХАТОИ ВОҚЕӢ】Пароли ҳисоби МАВҶУД хомӯшона партофта мешуд.
+
+    Дар стеки зинда чен карда шуд: соҳиби ширкати дуюм корбари аллакай
+    сабтшударо даъват кард, он одам дар форма пароли НАВ навишт —
+
+        POST /invitations/accept/  (password: нав)  -> 201 «шумо ҳамроҳ шудед»
+        POST /auth/login/          (пароли НАВ)     -> 401
+        POST /auth/login/          (пароли КӮҲНА)   -> 200
+
+    ``password`` танҳо дар шохаи ``User.objects.create_user`` истифода мешуд.
+    Формаи ``accept-invitation`` бошад паролро ҲАТМӢ талаб мекард, яъне ҳар
+    корбари мавҷуд маҷбур буд чизе нависад, ки ҳеҷ гоҳ гузошта намешуд.
+
+    Гузоштани он пароли нав роҳи ҳал НЕСТ: он гоҳ ҳар кас, ки токени даъватро
+    дошта бошад, пароли ҳисоби мавҷудро иваз мекард.
+    """
+    from apps.common import exceptions as err
+
+    company, owner, _ = make_company("Acme", slug="acme")
+    other, _, _ = make_company("Beta", slug="beta")
+
+    # Корбари АЛЛАКАЙ мавҷуд — соҳиби ширкати аввал.
+    _, raw = services.create_invitation(other, invited_by=owner, email=owner.email)
+
+    with pytest.raises(err.AppError) as raised:
+        services.accept_invitation(raw, first_name="Ivan", password="Brand!New!2026")
+    assert raised.value.code == "invitation_account_exists"
+    assert raised.value.http_status == 409
+
+    # Пароли кӯҳна даст нахӯрд ва ҳеҷ узвият сохта нашуд.
+    owner.refresh_from_db()
+    assert not owner.check_password("Brand!New!2026")
+    assert not Membership.objects.filter(company=other, user=owner).exists()
+
+    # БЕ парол ҳамон даъват қабул мешавад — роҳи баромад вуҷуд дорад.
+    membership = services.accept_invitation(raw)
+    assert membership.company_id == other.id
+    assert membership.user_id == owner.id
+
+
+def test_a_password_still_works_for_a_brand_new_account(make_company):
+    """Контроли манфӣ: шохаи муқаррарӣ набояд шиканад."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    _, raw = services.create_invitation(company, invited_by=owner, email="fresh@example.com")
+
+    membership = services.accept_invitation(raw, first_name="Fresh", password="Xy!23456pass")
+
+    assert membership.user.check_password("Xy!23456pass")
+
+
 def test_last_owner_cannot_be_revoked(make_company):
     from apps.common import exceptions as err
 

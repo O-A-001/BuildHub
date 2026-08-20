@@ -33,6 +33,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 import {
   SaasField,
@@ -80,6 +81,21 @@ function AcceptInvitationScreen() {
   const [done, setDone] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
+  // *** ЧАРО ҲОЛАТИ ҶУДОГОНАИ «ҲИСОБ АЛЛАКАЙ ҲАСТ» ***
+  // Форма пароли ҲАТМӢ мепурсид. Барои касе, ки аллакай ҳисоби BuildHub
+  // дорад (масалан ба ширкати ДУЮМ даъват шудааст), он парол ҳеҷ гоҳ
+  // гузошта намешуд: backend онро танҳо ҳангоми СОХТАНИ корбари нав
+  // истифода мебарад. Дар санҷиши зинда ин чунин буд —
+  //
+  //     қабул (пароли нав) -> 201 «шумо ҳамроҳ шудед»
+  //     вуруд (пароли нав) -> 401
+  //     вуруд (пароли кӯҳна) -> 200
+  //
+  // Ҳоло backend чунин дархостро бо `409 invitation_account_exists` рад
+  // мекунад (гузоштани парол аз рӯи токени даъват рабудани ҳисоб мебуд), ва
+  // ин экран ба ҳолати бе парол мегузарад ва сабабро мефаҳмонад.
+  const [existingAccount, setExistingAccount] = useState(false);
+
   // *** КАЛИДИ ИДЕМПОТЕНТӢ БА ПАЙКАРАИ БАДАН БАСТА МЕШАВАД ***
   // Ҳамон ду доми `app/signup/page.tsx`:
   //   * калиди НАВ дар ҳар кӯшиш маънои онро дошт, ки такрори шабакавӣ
@@ -97,21 +113,28 @@ function AcceptInvitationScreen() {
       setErrorKey("saas.members.accept.error.missingToken");
       return;
     }
-    if (firstName.trim() === "" || password === "") {
-      setErrorKey("saas.members.accept.error.required");
-      return;
-    }
-    if (password !== confirm) {
-      setErrorKey("saas.members.accept.error.mismatch");
-      return;
+    if (!existingAccount) {
+      if (firstName.trim() === "" || password === "") {
+        setErrorKey("saas.members.accept.error.required");
+        return;
+      }
+      if (password !== confirm) {
+        setErrorKey("saas.members.accept.error.mismatch");
+        return;
+      }
     }
 
-    const body = {
-      token,
-      first_name: firstName.trim(),
-      last_name: lastName.trim(),
-      password,
-    };
+    // Барои ҳисоби мавҷуд ТАНҲО токен фиристода мешавад: на парол (онро
+    // backend рад мекунад) ва на ном — профил ба ҳамаи ширкатҳои ҳамон одам
+    // тааллуқ дорад ва даъвати як ширкат набояд онро аз нав нависад.
+    const body = existingAccount
+      ? { token }
+      : {
+          token,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          password,
+        };
     const signature = JSON.stringify(body);
     if (idempotency.current === null || idempotency.current.signature !== signature) {
       idempotency.current = { signature, key: newIdempotencyKey() };
@@ -125,12 +148,22 @@ function AcceptInvitationScreen() {
       setDone(true);
     } catch (raised: unknown) {
       const code = raised instanceof ApiClientError ? raised.code : "";
-      setErrorKey(ERROR_KEYS[code] ?? "saas.members.accept.error.failed");
+      if (code === "invitation_account_exists") {
+        // Ин хато НЕСТ, балки маълумот: форма ба ҳолати бе парол мегузарад.
+        // Худкор аз нав фиристода НАМЕШАВАД — вагарна майдонҳо бе ҳеҷ
+        // фаҳмоиш нопадид мешуданд ва корбар намедонист, ки чаро.
+        setExistingAccount(true);
+        setPassword("");
+        setConfirm("");
+        setErrorKey(null);
+      } else {
+        setErrorKey(ERROR_KEYS[code] ?? "saas.members.accept.error.failed");
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
     }
-  }, [client, confirm, firstName, lastName, password, token]);
+  }, [client, confirm, existingAccount, firstName, lastName, password, token]);
 
   if (done) {
     return (
@@ -141,11 +174,16 @@ function AcceptInvitationScreen() {
             {t("saas.members.accept.success")}
           </p>
           <p className="muted" style={{ margin: 0 }}>
-            {t("saas.members.accept.successHint")}
+            {t(
+              existingAccount
+                ? "saas.members.accept.existing.successHint"
+                : "saas.members.accept.successHint"
+            )}
           </p>
           <p style={{ margin: 0 }}>
             <Link href="/login">{t("saas.members.accept.toLogin")}</Link>
           </p>
+          <LocaleSwitcher testId="accept-locale-switcher" />
         </div>
       </div>
     );
@@ -176,72 +214,85 @@ function AcceptInvitationScreen() {
             void submit();
           }}
         >
-          <SaasField label={t("saas.members.accept.firstName")} htmlFor="accept-first-name" required>
-            {({ describedBy, invalid }) => (
-              <input
-                id="accept-first-name"
-                value={firstName}
-                autoComplete="given-name"
-                aria-describedby={describedBy}
-                aria-invalid={invalid}
-                style={saasControlStyle(invalid)}
-                onChange={(event) => setFirstName(event.target.value)}
-              />
-            )}
-          </SaasField>
+          {existingAccount ? (
+            <p
+              role="status"
+              className="muted"
+              style={{ margin: 0 }}
+              data-testid="accept-existing-account"
+            >
+              {t("saas.members.accept.existing.notice")}
+            </p>
+          ) : (
+            <>
+            <SaasField label={t("saas.members.accept.firstName")} htmlFor="accept-first-name" required>
+              {({ describedBy, invalid }) => (
+                <input
+                  id="accept-first-name"
+                  value={firstName}
+                  autoComplete="given-name"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={saasControlStyle(invalid)}
+                  onChange={(event) => setFirstName(event.target.value)}
+                />
+              )}
+            </SaasField>
 
-          <SaasField label={t("saas.members.accept.lastName")} htmlFor="accept-last-name">
-            {({ describedBy, invalid }) => (
-              <input
-                id="accept-last-name"
-                value={lastName}
-                autoComplete="family-name"
-                aria-describedby={describedBy}
-                aria-invalid={invalid}
-                style={saasControlStyle(invalid)}
-                onChange={(event) => setLastName(event.target.value)}
-              />
-            )}
-          </SaasField>
+            <SaasField label={t("saas.members.accept.lastName")} htmlFor="accept-last-name">
+              {({ describedBy, invalid }) => (
+                <input
+                  id="accept-last-name"
+                  value={lastName}
+                  autoComplete="family-name"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={saasControlStyle(invalid)}
+                  onChange={(event) => setLastName(event.target.value)}
+                />
+              )}
+            </SaasField>
 
-          <SaasField
-            label={t("saas.members.accept.password")}
-            htmlFor="accept-password"
-            hint={t("saas.members.accept.passwordHint")}
-            required
-          >
-            {({ describedBy, invalid }) => (
-              <input
-                id="accept-password"
-                type="password"
-                value={password}
-                autoComplete="new-password"
-                aria-describedby={describedBy}
-                aria-invalid={invalid}
-                style={saasControlStyle(invalid)}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            )}
-          </SaasField>
+            <SaasField
+              label={t("saas.members.accept.password")}
+              htmlFor="accept-password"
+              hint={t("saas.members.accept.passwordHint")}
+              required
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="accept-password"
+                  type="password"
+                  value={password}
+                  autoComplete="new-password"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={saasControlStyle(invalid)}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              )}
+            </SaasField>
 
-          <SaasField
-            label={t("saas.members.accept.passwordConfirm")}
-            htmlFor="accept-password-confirm"
-            required
-          >
-            {({ describedBy, invalid }) => (
-              <input
-                id="accept-password-confirm"
-                type="password"
-                value={confirm}
-                autoComplete="new-password"
-                aria-describedby={describedBy}
-                aria-invalid={invalid}
-                style={saasControlStyle(invalid)}
-                onChange={(event) => setConfirm(event.target.value)}
-              />
-            )}
-          </SaasField>
+            <SaasField
+              label={t("saas.members.accept.passwordConfirm")}
+              htmlFor="accept-password-confirm"
+              required
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="accept-password-confirm"
+                  type="password"
+                  value={confirm}
+                  autoComplete="new-password"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={saasControlStyle(invalid)}
+                  onChange={(event) => setConfirm(event.target.value)}
+                />
+              )}
+            </SaasField>
+            </>
+          )}
 
           {errorKey !== null ? (
             <p role="alert" className="error" style={{ margin: 0 }} data-testid="accept-error">
@@ -259,6 +310,14 @@ function AcceptInvitationScreen() {
         <p className="muted" style={{ margin: 0 }}>
           {t("saas.signup.haveAccount")} <Link href="/login">{t("saas.signup.login")}</Link>
         </p>
+
+        {/*
+          Даъватшаванда ин саҳифаро аз истиноди почта мекушояд ва ҳанӯз ҳеҷ
+          профил надорад, ки забонашро эълон кунад. То ин ҷо роҳи иваз кардани
+          забон умуман набуд — корбари русзабон формаи «Ном / Насаб / Парол»-ро
+          бо забони пешфарз мехонд.
+        */}
+        <LocaleSwitcher testId="accept-locale-switcher" />
       </div>
     </div>
   );

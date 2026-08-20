@@ -124,6 +124,14 @@ export const company: SaasNamespace = {
     "saas.members.accept.successHint":
       "Акнун бо почта ва пароли худ ворид шавед — қабули даъват сессия намедиҳад.",
     "saas.members.accept.toLogin": "Ба саҳифаи вуруд",
+    // --- ҲОЛАТИ «ҳисоб аллакай ҳаст» ---
+    // Backend `409 invitation_account_exists` медиҳад, вақте ки email-и
+    // даъватнома ҳисоби мавҷуд дорад. То ин ҷо форма аз чунин одам пароли
+    // ҲАТМӢ мепурсид, ва он парол хомӯшона партофта мешуд.
+    "saas.members.accept.existing.notice":
+      "Ин суроға аллакай ҳисоби BuildHub дорад. Барои қабули даъват парол лозим нест — тугмаро зер кунед ва баъд бо пароли ҲАМЕШАГИИ худ ворид шавед.",
+    "saas.members.accept.existing.successHint":
+      "Ҳоло бо пароли ҳамешагии худ ворид шавед ва ширкати навро интихоб кунед.",
     "saas.members.accept.error.required": "Ном ва паролро нависед.",
     "saas.members.accept.error.mismatch": "Паролҳо мувофиқ нестанд.",
     "saas.members.accept.error.missingToken":
@@ -302,6 +310,10 @@ export const company: SaasNamespace = {
     "saas.members.accept.successHint":
       "Теперь войдите со своей почтой и паролем — принятие приглашения не создаёт сессию.",
     "saas.members.accept.toLogin": "На страницу входа",
+    "saas.members.accept.existing.notice":
+      "У этого адреса уже есть учётная запись BuildHub. Пароль для принятия приглашения не нужен — нажмите кнопку, а затем войдите со своим обычным паролем.",
+    "saas.members.accept.existing.successHint":
+      "Теперь войдите со своим обычным паролем и выберите новую компанию.",
     "saas.members.accept.error.required": "Укажите имя и пароль.",
     "saas.members.accept.error.mismatch": "Пароли не совпадают.",
     "saas.members.accept.error.missingToken":
@@ -463,6 +475,10 @@ export const company: SaasNamespace = {
     "saas.members.accept.successHint":
       "Now sign in with your email and password — accepting an invitation does not create a session.",
     "saas.members.accept.toLogin": "Go to sign in",
+    "saas.members.accept.existing.notice":
+      "This address already has a BuildHub account. No password is needed to accept the invitation — press the button, then sign in with your usual password.",
+    "saas.members.accept.existing.successHint":
+      "Now sign in with your usual password and pick the new company.",
     "saas.members.accept.error.required": "Enter your name and a password.",
     "saas.members.accept.error.mismatch": "The passwords do not match.",
     "saas.members.accept.error.missingToken":
