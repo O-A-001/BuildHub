@@ -59,6 +59,33 @@
 // Аз ин рӯ: ҳангоми набудани шабака гузариш УМУМАН намешавад ва экрани
 // ростқавлонаи `FieldOfflineState` нишон дода мешавад. Ҳамин ки шабака
 // баргашт, `useEffect` аз нав кор мекунад ва гузариши воқеӣ рух медиҳад.
+//
+// =============================================================================
+// *** ЧАРО `navigator.onLine` ЯГОНА МАНБАИ ҲАҚИҚАТ НЕСТ ***
+// =============================================================================
+//
+// Матни боло дуруст буд, вале ДАРВОЗА нодуруст: он танҳо `navigator.onLine`-ро
+// мепурсид — маҳз ҳамон сигнале, ки `serviceWorker.ts` ошкоро мегӯяд «`true`-и
+// он кафолат НЕСТ».
+//
+// Дар объекти сохтмонӣ ҳолати маъмултарин ин аст: телефон ба Wi-Fi васл аст,
+// вале интернет нест — портали captive, роутери мурда, SIM-и тамомшуда.
+// `navigator.onLine` `true` мемонад, ҳеҷ ҳодисаи `offline` намеояд, ва дарвоза
+// корбарро мустақим ба `/field/login` мепартояд. Яъне маҳз он камбудӣ рух
+// медод, ки тамоми ин сарлавҳа барои пешгирии он навишта шудааст — коргар
+// паролро дуруст менавишт, дархост боз меафтод, ва ӯ ба админ занг мезад.
+//
+// Ҳақиқати воқеӣ дар реҷаи хатои `refreshSession()` мехобад: **хатои шабака
+// ҳеҷ гоҳ 401 нест**. Ҳоло `AuthProvider` маҳз ҳаминро таснифи мекунад ва
+// `sessionError`-ро медиҳад (`packages/auth/src/index.tsx`):
+//
+//   * `"network"` — ба сервер нарасидем. Сессия эҳтимол ЗИНДА аст, гузариш
+//     МАНЪ, экрани ростқавлона нишон дода мешавад;
+//   * `"expired"` — сервер ошкоро гуфт «токен қабул нашуд». Ин ҳолати ВОҚЕИИ
+//     баромад аст ва он бетағйир ба саҳифаи вуруд мебарад.
+//
+// `navigator.onLine === false` ҳамоно эътимоднок мемонад ва истифода мешавад:
+// `false`-и он кафолат ҲАСТ. Ду сигнал ҷамъ мешаванд, на иваз.
 
 import { useEffect } from "react";
 import type { ReactNode } from "react";
@@ -95,7 +122,7 @@ export interface FieldShellProps {
 }
 
 export function FieldShell({ children }: FieldShellProps) {
-  const { me, loading, companyId, hasPermission } = useAuth();
+  const { me, loading, companyId, hasPermission, sessionError } = useAuth();
   const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -110,6 +137,16 @@ export function FieldShell({ children }: FieldShellProps) {
   // саҳифаи вуруд мебурд — ҳалқаи беохир.
   const isLoginScreen = normalizePath(pathname) === fieldRoutes.login;
 
+  /**
+   * «Алоқа нест» — ҷамъи ДУ сигнали мустақил.
+   *
+   * `!online` — эътирофи худи браузер (`false`-и он кафолат аст).
+   * `sessionError === "network"` — далели ВОҚЕӢ: дархости сессия ба сервер
+   * нарасид. Маҳз ин узв ҳолати портали captive-ро мегирад, ки дар он сигнали
+   * якум хомӯш мемонад.
+   */
+  const connectionDown = !online || sessionError === "network";
+
   useEffect(() => {
     if (loading || isLoginScreen) return;
     // Бе шабака ҳеҷ ҷо намебарем — сабаб дар сарлавҳаи файл.
@@ -122,13 +159,19 @@ export function FieldShell({ children }: FieldShellProps) {
     // маҳз он чизе, ки тамоми ин тарҳ барои пешгирии он вуҷуд дорад. Қарори
     // гузариш бояд ҳақиқати ҲАМОН ЛАҲЗАро бипурсад.
     if (!isOnlineNow()) return;
+    // Дархости сессия ба сервер НАРАСИД — ин ҳеҷ чиз дар бораи худи сессия
+    // намегӯяд. Гузариш ба вуруд ин ҷо хулосаи БЕАСОС мебуд, ва маҳз он
+    // хулоса коргарро ба «маро бароварданд» мебурд. `AuthProvider` худаш
+    // кӯшиши такрорӣ мекунад (`online` / `visibilitychange`), ва вақте ҷавоби
+    // ВОҚЕИИ сервер омад, ҳамин эффект аз нав кор мекунад.
+    if (sessionError === "network") return;
     if (!me) router.replace(fieldRoutes.login);
     else if (!companyId) router.replace(SELECT_COMPANY_ROUTE);
-  }, [loading, isLoginScreen, online, me, companyId, router]);
+  }, [loading, isLoginScreen, online, sessionError, me, companyId, router]);
 
   const banners = (
     <>
-      {online ? null : <FieldOfflineState variant="banner" />}
+      {connectionDown ? <FieldOfflineState variant="banner" /> : null}
       {updateReady ? (
         <FieldBanner
           tone="info"
@@ -191,7 +234,7 @@ export function FieldShell({ children }: FieldShellProps) {
   //
   // Ин ҳолати САХТТАРИН аст ва маҳз ин ҷо матн ҳал мекунад. Гузариш намешавад;
   // корбар мефаҳмад, ки ӯ НАбаромадааст ва барнома танҳо шабака интизор аст.
-  if (!online && (!me || !companyId)) {
+  if (connectionDown && (!me || !companyId)) {
     return (
       <div className="bhfl-app">
         <main className="bhfl-main" aria-label={t("field.shell.mainContent")}>

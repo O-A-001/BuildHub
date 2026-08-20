@@ -45,6 +45,11 @@ interface MountOptions {
   companyId?: string | null;
   loading?: boolean;
   path?: string;
+  /**
+   * Сабаби дастрас набудани сессия — маҳз ин майдон ҳолати «Wi-Fi ҳаст,
+   * интернет нест»-ро аз «сессия тамом шуд» ҷудо мекунад.
+   */
+  sessionError?: AuthState["sessionError"];
 }
 
 /**
@@ -73,6 +78,7 @@ function mount(options: MountOptions = {}) {
     companyId = "company-1",
     loading = false,
     path = fieldRoutes.today,
+    sessionError = null,
   } = options;
 
   setOnline(online);
@@ -83,6 +89,7 @@ function mount(options: MountOptions = {}) {
     me,
     loading,
     companyId,
+    sessionError,
   };
 
   return renderWithLocale(
@@ -211,6 +218,62 @@ describe("қабати майдонӣ · офлайн", () => {
     // Ҳадаф `/field/login` аст, на `/login`: доираи PWA `/field/` мебошад ва
     // гузариш ба берун барномаро тарк мекунад.
     mount({ me: null, companyId: null });
+
+    const calls = routerCalls();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("replace");
+    expect(calls[0]?.url).toBe(fieldRoutes.login);
+  });
+});
+
+// =============================================================================
+// 2b. ПОРТАЛИ CAPTIVE — Wi-Fi ҲАСТ, интернет НЕСТ
+// =============================================================================
+//
+// *** ЧАРО ИН БАХШ АЗ БАХШИ 2 ҶУДОСТ ***
+//
+// Бахши боло аз `navigator.onLine === false` меояд — яъне аз ҳолате, ки худи
+// браузер набудани шабакаро эътироф мекунад. Дар объекти сохтмонӣ ҳолати
+// маъмултар ДИГАР аст: телефон ба Wi-Fi васл аст (портали captive, роутери
+// мурда, SIM-и тамомшуда), бинобар ин `navigator.onLine` `true` мемонад, вале
+// ҳар дархост меафтад.
+//
+// То ин ислоҳ дарвоза танҳо `navigator.onLine`-ро мепурсид, ва маҳз дар ҳамин
+// ҳолат он `true` медод — коргар ба саҳифаи ВУРУД партофта мешуд ва ба хулосаи
+// «маро аз система бароварданд» меомад, дар ҳоле ки сессияаш комилан дуруст
+// буд. Ҳақиқати воқеӣ дар реҷаи хатои `refreshSession()` мехобад: хатои шабака
+// ҳеҷ гоҳ 401 нест.
+
+describe("қабати майдонӣ · портали captive (Wi-Fi бе интернет)", () => {
+  it("бо `navigator.onLine === true` ва хатои ШАБАКА ба вуруд НАМЕБАРАД", () => {
+    mount({ online: true, me: null, companyId: null, sessionError: "network" });
+    expect(routerCalls()).toEqual([]);
+  });
+
+  it("ба ҷои саҳифаи вуруд экрани ростқавлонаи «пайваст нест»-ро нишон медиҳад", () => {
+    mount({ online: true, me: null, companyId: null, sessionError: "network" });
+
+    expect(screen.getByTestId("field-offline-blocked")).toBeInTheDocument();
+    const body = document.body.textContent ?? "";
+    expect(body).toMatch(/набаромадаед/);
+    expect(body).not.toMatch(/сессия тамом/i);
+  });
+
+  it("бо сессияи зинда мазмун ва навор мемонанд, вале хабари пайваст пайдо мешавад", () => {
+    // Маълумоти захирашуда арзиши худро гум намекунад — коргар бояд онро
+    // бинад ва дар айни замон бифаҳмад, ки алоқа нест.
+    mount({ online: true, sessionError: "network" });
+
+    expect(screen.getByTestId("field-offline-banner")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent("мазмуни экран");
+    expect(screen.getByRole("navigation", { name: t("field.nav.label") })).toBeInTheDocument();
+    expect(routerCalls()).toEqual([]);
+  });
+
+  it("сессияи ВОҚЕАН тамомшуда ҳамоно ба вуруд мебарад", () => {
+    // Контроли муқобил: ислоҳ набояд роҳи 401-ро бибандад. Вақте сервер
+    // ҷавоби возеҳи «токен қабул нашуд» медиҳад, корбар бояд ба вуруд равад.
+    mount({ online: true, me: null, companyId: null, sessionError: "expired" });
 
     const calls = routerCalls();
     expect(calls).toHaveLength(1);

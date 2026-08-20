@@ -4,6 +4,10 @@
   "private": true,
   "main": "src/index.tsx",
   "types": "src/index.tsx",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@buildhub/api-client": "*",
     "@buildhub/types": "*"

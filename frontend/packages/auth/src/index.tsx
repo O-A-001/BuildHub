@@ -15,8 +15,16 @@
 //
 // Сервер ҳамоно манбаи ҳақиқат аст: ҳар дархост аз нав авторизатсия мешавад.
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ApiClient, type Tokens } from "@buildhub/api-client";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ApiClient, ApiClientError, type Tokens } from "@buildhub/api-client";
 import type { MeResponse } from "@buildhub/types";
 
 const COMPANY_KEY = "bh.company";
@@ -83,9 +91,67 @@ function readCsrfCookie(): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
+/**
+ * Сабаби дастрас набудани сессия.
+ *
+ * *** ЧАРО ИН ТИП УМУМАН ВУҶУД ДОРАД ***
+ *
+ * То ин ҷо `AuthProvider` хатои `refreshSession()`-ро БУТУН фурӯ мебурд ва ба
+ * истеъмолкунанда танҳо `me === null` медод. Вале дар паси ин як қимат ДУ
+ * ҳолати комилан гуногун мехобанд:
+ *
+ *   * сервер гуфт «токени ту қабул нашуд» (401) — сессия воқеан тамом шуд;
+ *   * дархост УМУМАН ба сервер нарасид — сессия эҳтимол зинда аст.
+ *
+ * Дар объекти сохтмонӣ ҳолати дуюм маъмул аст: телефон ба Wi-Fi васл мешавад,
+ * ки интернет надорад (портали captive, роутери мурда, SIM-и тамомшуда).
+ * `navigator.onLine` `true` мемонад, вале ҳар дархост меафтад. Бе ин тасниф
+ * барномаи майдонӣ коргари сессияаш ДУРУСТро ба саҳифаи вуруд мепартофт ва ӯ
+ * ба хулосаи «маро аз система бароварданд» меомад.
+ */
+export type SessionErrorKind = "network" | "expired";
+
+/**
+ * Хатои барқарорсозии сессияро ба ду ҳолати воқеӣ тақсим мекунад.
+ *
+ * *** ҚОИДА: ТАНҲО СЕРВЕРИ МО МЕТАВОНАД БИГӮЯД, КИ СЕССИЯ МУРД ***
+ *
+ * `expired` танҳо он гоҳ, ки ҷавоб АЗ САРҲАДИ МО омада бошад ва он ошкоро
+ * дархостро рад карда бошад: 401 (токен қабул нашуд) ё 403 (масалан
+ * `csrf_token_mismatch` — сессия дигар барқарорнашаванда аст).
+ *
+ * Санҷиши `code !== "internal_error"` тасодуфӣ нест. `ApiClient.parse` маҳз
+ * ҳамин рамзро ҳангоми бадани ҒАЙРИ-JSON месозад — яъне ҳангоми саҳифаи HTML-и
+ * портал ё прокси. Сарҳади мо ҳеҷ гоҳ 401/403-ро бо `internal_error`
+ * намедиҳад (`apps/common/exceptions.py`: `AUTHENTICATION_REQUIRED`,
+ * `PERMISSION_DENIED`), бинобар ин ин ҷуфт ҷавоби ВОҚЕИИ моро аз саҳифаи
+ * бегона ҷудо мекунад.
+ *
+ * Ҳар чизи дигар — радшавии `fetch`, 5xx-и шлюз, 511, вақти тамомшуда, бадани
+ * HTML-и портал — «шабака» аст. Ин пешфарзи ЭҲТИЁТКОР аст: хатои тасниф дар ин
+ * тараф корбарро дар экрани ростқавлонаи «пайваст нест» мемонад, дар ҳоле ки
+ * хатои тасниф дар тарафи муқобил маҳз ҳамон камбудиро барқарор мекард, ки ин
+ * код барои бастани он навишта шудааст.
+ */
+function classifySessionError(error: unknown): SessionErrorKind {
+  if (error instanceof ApiClientError && (error.status === 401 || error.status === 403)) {
+    return error.code === "internal_error" ? "network" : "expired";
+  }
+  return "network";
+}
+
 export interface AuthState {
   me: MeResponse | null;
   loading: boolean;
+  /**
+   * Чаро сессия дастрас нест — ё `null`, агар ҳеҷ хато набошад.
+   *
+   * `"network"` маънои «ба сервер нарасидем»-ро дорад ва истеъмолкунанда
+   * набояд онро ҳамчун баромад шарҳ диҳад. `"expired"` маънои ҷавоби возеҳи
+   * сервер «токен қабул нашуд»-ро дорад — маҳз ин ҳолат ба саҳифаи вуруд
+   * мебарад.
+   */
+  sessionError: SessionErrorKind | null;
   companyId: string | null;
   client: ApiClient;
   login: (identifier: string, password: string, totp?: string) => Promise<void>;
@@ -112,6 +178,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [companyId, setCompanyId] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<SessionErrorKind | null>(null);
+
+  /**
+   * Нусхаи `sessionError` берун аз render.
+   *
+   * ЧАРО: кӯшиши такрорӣ аз ОБУНАИ ҳодиса (`online`, `visibilitychange`) сар
+   * мешавад. Агар обуна ба худи `sessionError` вобаста мешуд, ҳар тағйири он
+   * эффектро аз нав месохт; агар вобаста намешуд, closure қимати КӮҲНАро
+   * медид. Ref ҳарду мушкилро мебандад — ҳамон қароре, ки `isOnlineNow()` дар
+   * қабати майдонӣ гирифтааст.
+   */
+  const sessionErrorRef = useRef<SessionErrorKind | null>(null);
+
+  const applySessionError = useCallback((kind: SessionErrorKind | null) => {
+    sessionErrorRef.current = kind;
+    setSessionError(kind);
+  }, []);
 
   const client = useMemo(
     () =>
@@ -131,12 +214,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshMe = useCallback(async () => {
     try {
       setMe(await client.me());
-    } catch {
+      applySessionError(null);
+    } catch (error) {
+      // *** ЧАРО `setMe(null)` ДАР ҲАР ДУ ҲОЛАТ МЕМОНАД ***
+      // Ин рафтори ПЕШТАРАИ ин метод аст ва ҳар истеъмолкунандаи `AuthState`
+      // (пеш аз ҳама `(protected)/layout.tsx`) ба он такя мекунад. Ислоҳи
+      // ҳозира бояд ТАНҲО маълумоти нав илова кунад, на рафтори бахшҳои
+      // дигарро иваз. Қабати майдонӣ қарори худро аз рӯи `sessionError`
+      // мегирад, на аз рӯи `me`.
       setMe(null);
+      applySessionError(classifySessionError(error));
     } finally {
       setLoading(false);
     }
-  }, [client]);
+  }, [client, applySessionError]);
 
   // Барқарорсозии сессия ҳангоми боркунӣ: access дар хотира нест, вале
   // cookie-и refresh метавонад боқӣ монда бошад — аввал refresh, баъд me.
@@ -147,25 +238,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
     const restore = async () => {
+      setLoading(true);
       try {
         const res = await client.refreshSession();
         if (cancelled) return;
         accessTokenInMemory = res.access;
         if (res.csrf_token) csrfTokenInMemory = res.csrf_token;
         await refreshMe();
-      } catch {
-        if (!cancelled) {
+      } catch (error) {
+        if (cancelled) return;
+        const kind = classifySessionError(error);
+        // Токенро ТАНҲО он гоҳ мепартоем, ки сервер ошкоро онро рад карда
+        // бошад. Ҳангоми хатои шабака ҳеҷ далеле нест, ки он мурдааст —
+        // партофтани он сессияи ЗИНДАро бе сабаб мекушт.
+        if (kind === "expired") {
           accessTokenInMemory = null;
           setMe(null);
-          setLoading(false);
         }
+        applySessionError(kind);
+        setLoading(false);
       }
     };
     void restore();
+
+    // --- кӯшиши такрорӣ -----------------------------------------------------
+    //
+    // Бе ин ҳолати `network` ДОИМӢ мешуд: қабати майдонӣ гузаришро мебандад ва
+    // касе онро дигар намекушояд — яъне ислоҳ як камбудиро ба камбудии дигар
+    // иваз мекард.
+    //
+    // ДУ ҳодиса лозим аст, зеро ду сенария вуҷуд дорад:
+    //
+    //   * `online` — браузер худаш набудани шабакаро дида буд ва ҳоло
+    //     бозгашти онро эълон мекунад;
+    //   * `visibilitychange` — портали captive ҳодисаи `online` ҲЕҶ ГОҲ
+    //     намедиҳад (`navigator.onLine` ҳеҷ гоҳ `false` набуд). Ягона лаҳзаи
+    //     ошкоре, ки мо дорем, бозгашти корбар ба барнома пас аз вуруд ба
+    //     портал дар табчаи дигар аст.
+    //
+    // Посбон `sessionErrorRef.current === "network"` ҲАТМИСТ: ҳар
+    // `refreshSession` токени refresh-ро ГАРДИШ медиҳад, ва кӯшиши беасос дар
+    // ҳар бозгашт ба таб гардиши беҳуда (ва хатари `token_refresh_reuse`)
+    // медод.
+    const retryIfOffline = (): void => {
+      if (cancelled) return;
+      if (sessionErrorRef.current !== "network") return;
+      void restore();
+    };
+    const onVisible = (): void => {
+      if (document.visibilityState !== "visible") return;
+      retryIfOffline();
+    };
+
+    window.addEventListener("online", retryIfOffline);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      window.removeEventListener("online", retryIfOffline);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [client, refreshMe]);
+  }, [client, refreshMe, applySessionError]);
 
   const login = useCallback(
     async (identifier: string, password: string, totp?: string) => {
@@ -201,7 +333,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearClientStorage();
     setCompanyId(null);
     setMe(null);
-  }, [client]);
+    // Баромад қарори ОШКОРи корбар аст, на хато: ҳеҷ сабаби боқимонда
+    // намемонад. Бе ин тозакунӣ `"network"`-и пешин кӯшишҳои такрориро зинда
+    // мемонд ва барнома пас аз баромад худ ба худ сессияро барқарор мекард.
+    applySessionError(null);
+  }, [client, applySessionError]);
 
   const hasPermission = useCallback(
     (code: string) => Boolean(me?.permissions.includes(code)),
@@ -211,6 +347,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value: AuthState = {
     me,
     loading,
+    sessionError,
     companyId,
     client,
     login,
