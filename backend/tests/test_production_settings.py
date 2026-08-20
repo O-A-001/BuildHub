@@ -52,9 +52,26 @@ VALID_PRODUCTION_ENV: dict[str, str] = {
     "DJANGO_ALLOWED_HOSTS": "app.buildhub.tj",
     "TOTP_ENCRYPTION_KEY": "Qm9nUzR2WHkwTjhLcDNNZjdSdDJWdzE=",
     "WEBHOOK_ENCRYPTION_KEY": "THg0UjduQm0yWXAwVnMzS3ExOFdmNWM=",
-    # --- линкҳои ба муштарӣ фиристодашаванда ---
+    # --- линкҳои ба ҳисоб фиристодашаванда ---
+    #
+    # 【ЧАРО СЕ КАЛИДИ ҶУДО】(Phase 19, коммити `bff0cbc`) То он ҷо
+    # `PASSWORD_RESET_URL_BASE` ЯГОНА калид буд ва ба `/customer/reset-password`
+    # ишора мекард — маҳз ҳамон қимате, ки ин фикстура пештар дошт. Акнун ҳар
+    # шунаванда асоси ХУДРО дорад:
+    #
+    #   * `PASSWORD_RESET_URL_BASE`        → dashboard-и КОРМАНД (бе префикс);
+    #   * `PORTAL_PASSWORD_RESET_URL_BASE` → кабинети МУШТАРӢ (`/customer`);
+    #   * `INVITATION_URL_BASE`            → саҳифаи қабули даъвати КОРМАНД.
+    #
+    # `production.py` кӯчонидани хомӯшро ҳамчун хатои ОҒОЗ мебандад: калиди
+    # кормандӣ бо `/customer` рад мешавад, ва набудани ду калиди нав низ. Пас
+    # фикстураи «муҳити ДУРУСТ» бояд ҳамон шакли НАВРО дошта бошад — вагарна
+    # `test_valid_production_env_boots` ва ҳамаи `_assert_blocked`-ҳо ба ҷои
+    # калиди санҷидашаванда ба ҳамин дарвозаи кӯчонидан мезаданд.
     "PORTAL_ACTIVATION_URL_BASE": "https://portal.buildhub.tj/customer/activate",
-    "PASSWORD_RESET_URL_BASE": "https://portal.buildhub.tj/customer/reset-password",
+    "PASSWORD_RESET_URL_BASE": "https://app.buildhub.tj/reset-password",
+    "PORTAL_PASSWORD_RESET_URL_BASE": "https://portal.buildhub.tj/customer/reset-password",
+    "INVITATION_URL_BASE": "https://app.buildhub.tj/accept-invitation",
     # --- каналҳои таҳвил ---
     "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
     "EMAIL_HOST": "smtp.buildhub.tj",
@@ -274,6 +291,73 @@ def test_shared_redis_database_blocks_startup():
         {"CELERY_BROKER_URL": "redis://redis:6379/0", "CACHE_URL": "redis://redis:6379/0"},
         mentions="CELERY_BROKER_URL",
     )
+
+
+# --- Масъалаи 2а: асосҳои линк (Phase 19) -----------------------------------
+# *** ЧАРО ИН БАХШ ДЕР ПАЙДО ШУД ***
+# Муҳофизони `PASSWORD_RESET_URL_BASE`/`PORTAL_ACTIVATION_URL_BASE` дар
+# `production.py` буданд, вале дар ин файл ЯГОН тест надоштанд. Вақте Phase 19
+# калидро ба ду тақсим кард, фикстураи боло дар шакли КӮҲНА монд ва хатогӣ на
+# ҳамчун «як тести асоси линк афтод», балки ҳамчун 32 афтидани бемаъно дар
+# ҳамаи тестҳои дигар зоҳир шуд. Ин бахш маҳз ҳамон холигиро мебандад.
+
+
+def test_password_reset_base_pointing_at_the_customer_portal_blocks_startup():
+    """Дарвозаи КӮЧОНИДАН: калиди бепрефикс акнун ба КОРМАНД тааллуқ дорад.
+
+    Ҳар насби пеш аз Phase 19 маҳз `/customer/reset-password`-ро дар ин калид
+    дорад. Бе ин муҳофиз кӯчонидан ХОМӮШ мешикаст: корманд линки кабинети
+    муштариро мегирифт ва ҳеҷ хато сабт намешуд.
+    """
+    _assert_blocked(
+        {"PASSWORD_RESET_URL_BASE": "https://portal.buildhub.tj/customer/reset-password"},
+        mentions="PORTAL_PASSWORD_RESET_URL_BASE",
+    )
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "PORTAL_ACTIVATION_URL_BASE",
+        "PASSWORD_RESET_URL_BASE",
+        "PORTAL_PASSWORD_RESET_URL_BASE",
+        "INVITATION_URL_BASE",
+    ],
+)
+def test_missing_link_base_blocks_startup(key):
+    """Набудани ҳар асос = ҳазор мактуби мурда; пешфарзи `base.py` dev-ӣ аст."""
+    _assert_blocked({key: ""}, mentions=key)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "PORTAL_ACTIVATION_URL_BASE",
+        "PASSWORD_RESET_URL_BASE",
+        "PORTAL_PASSWORD_RESET_URL_BASE",
+        "INVITATION_URL_BASE",
+    ],
+)
+def test_localhost_link_base_blocks_startup(key):
+    _assert_blocked({key: "http://localhost:8081/x"}, mentions=key)
+
+
+def test_staff_and_portal_reset_bases_stay_separate_after_boot():
+    """Ҳарду қимат бояд АЙНАН он чи гузошта шуд бимонанд — бе фолбэк.
+
+    Фолбэки хомӯш аз портал ба асоси кормандӣ маҳз ҳамон камбудӣ буд, ки
+    Phase 19 ислоҳ кард; ин ҷо натиҷаи ҲИСОБШУДА санҷида мешавад, на танҳо
+    «наафтод».
+    """
+    staff = _boot(show="PASSWORD_RESET_URL_BASE")
+    assert staff.returncode == 0, staff.stderr[-3000:]
+    assert "SETTING='https://app.buildhub.tj/reset-password'" in staff.stdout, staff.stdout
+
+    portal = _boot(show="PORTAL_PASSWORD_RESET_URL_BASE")
+    assert portal.returncode == 0, portal.stderr[-3000:]
+    assert (
+        "SETTING='https://portal.buildhub.tj/customer/reset-password'" in portal.stdout
+    ), portal.stdout
 
 
 # --- Масъалаи 3: калидҳои нигоҳдорӣ бояд аз МУҲИТ дастрас бошанд ------------

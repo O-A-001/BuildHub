@@ -7,7 +7,8 @@ in-flight request -> 409 ``idempotency_in_progress``.
 
 Ҷавобе, ки сирри якдафъаина дорад (калиди API, сирри webhook, токени
 дастрасӣ), НИҚОБ шуда нигоҳ дошта мешавад ва такрор ба ҷои бадан 409
-``idempotency_secret_not_replayable`` мегирад — ниг. ``_SECRET_FIELDS``.
+``idempotency_secret_not_replayable`` мегирад — ниг. ``_SECRET_FIELDS`` ва
+``_SECRET_FIELDS_TOP_LEVEL``.
 """
 
 from __future__ import annotations
@@ -57,7 +58,6 @@ _SECRET_FIELDS = frozenset(
     {
         "access",
         "csrf_token",
-        "key",
         "password",
         "raw_key",
         "raw_secret",
@@ -68,22 +68,64 @@ _SECRET_FIELDS = frozenset(
     }
 )
 
+# *** ЧАРО ``key`` ДАР РӮЙХАТИ ҶУДО ВА ТАНҲО ДАР САТҲИ БОЛОӢ ***
+#
+# Рӯйхати боло аз рӯи НОМ ва дар ҲАМАИ сатҳҳо кор мекунад. Барои
+# ``access``/``token``/``secret`` ин бехатар аст: дар ин махзани код чунин ном
+# ҳамеша эътимоднома аст. Барои ``key`` баръакс — он калимаи СОХТОРИСТ ва дар
+# даҳҳо бадани домен ҳамчун ШИНОСАИ сатр меистад:
+#
+#   * ``apps/construction/services_inspection.build_snapshot`` →
+#     ``template_snapshot.items[].key`` = коди банди рӯйхати санҷиш;
+#   * ``apps/compliance/services_export`` → ``datasets[].key``;
+#   * ``apps/public_site/landing_services`` → ``sections[].key``;
+#   * ``apps/projects``/``apps/properties`` → ``rows[].key``.
+#
+# 【КАМБУДИИ ВОҚЕӢ, КИ ИН ТАҚСИМ ИСЛОҲ МЕКУНАД】Бо як рӯйхати рекурсивӣ
+# ``POST /construction/inspections/{id}/start/`` баданеро нигоҳ медошт, ки дар
+# он ҳар коди банд бо ``__redacted_secret__`` иваз шуда буд. Ҳангоми такрор
+# ``_redacted_fields`` ҳамон нишонаро меёфт ва ба ҷои ҷавоби 200 хатои 409
+# ``idempotency_secret_not_replayable`` бармегардонд — дар сарҳаде, ки ҲЕҶ
+# сирре надорад. Барои мизоҷи офлайни Phase 15 ин маҳз ҳамон ҳолатест, ки
+# идемпотентӣ барои пешгирии он вуҷуд дорад: телефон дар шабакаи ноустувор
+# ҳамон калидро такрор мефиристад ва ба ҷои ҷавоби кӯҳна хатои ҳамешагӣ
+# мегирад. Ҳамин намуна ба ``compliance_export_create`` ва ба ҳар сарҳади
+# ояндае, ки бадани сохтории ``key`` дорад, дахл мекунад.
+#
+# Сирри ВОҚЕИИ бо номи ``key`` ЯГОНА ҷой дорад — ``ApiKeyCreatedSerializer``,
+# ки онро дар РЕШАИ бадан бармегардонад (``{"id": …, "name": …, "key": …}``).
+# Ҳамин тавр маҳдудияти «танҳо сатҳи болоӣ» ҳеҷ ҳолати ВОҚЕИИ сиррро кушода
+# намемонад, вале ҳамаи бархӯрдҳои сохториро аз байн мебарад. Сирри
+# якдафъаина ҳеҷ гоҳ дар чуқурии объекти домен намеистад: маънои чунин
+# сарҳад маҳз ЯК БОР ба даст додани эътимоднома аст.
+_SECRET_FIELDS_TOP_LEVEL = frozenset({"key"})
+
 # Нишонае, ки ба ҷои қимати сиррӣ навишта мешавад. Он ҳамзамон ҳамчун ПАРЧАМ
 # кор мекунад: ҳангоми такрор мо маҳз ҳаминро меҷӯем, то фаҳмем, ки ҷавоб
 # такрорнашаванда аст. Ин майдони нави модел ва миграцияро талаб намекунад.
 _REDACTED = "__redacted_secret__"
 
 
-def _redact(value):
+def _redact(value, *, top: bool = True):
     """Қимати ҳар майдони сирриро бо ``_REDACTED`` иваз мекунад.
 
     Рекурсивӣ кор мекунад: сирр метавонад дар объекти дарунӣ ҷойгир бошад
     (масалан ``{"company": {...}, "tokens": {"access": ...}}``).
+
+    ``top`` — оё мо ҳанӯз дар САТҲИ БОЛОИИ бадани ҷавоб ҳастем. Танҳо ин ҷо
+    номҳои сохтории ``_SECRET_FIELDS_TOP_LEVEL`` (яъне ``key``) ҳамчун сирр
+    ҳисоб мешаванд; сабаб дар эзоҳи ҳамон рӯйхат. Рӯйхати аз рӯи ном дар
+    ҳамаи сатҳҳо (``_SECRET_FIELDS``) бетағйир мемонад.
     """
     if isinstance(value, dict):
-        return {k: (_REDACTED if k in _SECRET_FIELDS else _redact(v)) for k, v in value.items()}
+        secret_here = _SECRET_FIELDS | _SECRET_FIELDS_TOP_LEVEL if top else _SECRET_FIELDS
+        return {
+            k: (_REDACTED if k in secret_here else _redact(v, top=False)) for k, v in value.items()
+        }
     if isinstance(value, list):
-        return [_redact(item) for item in value]
+        # Рӯйхат сатҳро чуқур намекунад: ``[{"key": …}]`` ҳамоно решаи ҷавоб
+        # аст. Ин интихоб САХТТАР аст, на мулоимтар.
+        return [_redact(item, top=top) for item in value]
     return value
 
 

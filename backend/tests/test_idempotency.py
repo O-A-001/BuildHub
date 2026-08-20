@@ -168,6 +168,39 @@ def test_a_replay_of_a_secret_bearing_response_is_refused(make_company, auth_cli
     assert ApiKey.objects.filter(company=company, name="audit").count() == 1
 
 
+def test_a_structural_key_deep_in_a_domain_body_is_not_treated_as_a_secret():
+    """``key``-и дохили бадани домен ШИНОСА аст, на эътимоднома.
+
+    *** КАМБУДИИ ВОҚЕӢ, КИ ИН ТЕСТ МЕБАНДАД ***
+
+    Сипари сирр аз рӯи НОМ ва дар ҳамаи сатҳҳо кор мекард. Дар натиҷа
+    ``POST /construction/inspections/{id}/start/`` — сарҳаде, ки ҳеҷ сирре
+    надорад — баданеро нигоҳ медошт, ки дар он ҳар коди банди рӯйхати санҷиш
+    (``template_snapshot.items[].key``, ниг. ``build_snapshot``) ниқоб шуда
+    буд, ва ҳар ТАКРОР ба ҷои ҷавоби кӯҳна 409
+    ``idempotency_secret_not_replayable`` мегирифт. Барои мизоҷи офлайни
+    саҳроӣ ин маҳз ҳамон ҳолатест, ки идемпотентӣ барои пешгирии он ҳаст.
+
+    Дар айни замон сирри ВОҚЕИИ бо номи ``key`` (``ApiKeyCreatedSerializer``,
+    решаи бадан) бояд ҳамоно ниқоб шавад — ҳарду тараф ин ҷо санҷида мешавад.
+    """
+    from apps.common.idempotency import _REDACTED, _redact, _redacted_fields
+
+    domain_body = {
+        "id": "d3ad",
+        "status": "in_progress",
+        "template_snapshot": {"items": [{"key": "SAFETY-01", "title": "Ҳалқаи бехатарӣ"}]},
+    }
+    safe = _redact(domain_body)
+    assert safe["template_snapshot"]["items"][0]["key"] == "SAFETY-01"
+    assert _redacted_fields(safe) == set(), "бадани бе сирр набояд такрорнашаванда шавад"
+
+    secret_body = {"id": "cafe", "name": "audit", "key": "raw-api-key-value"}
+    masked = _redact(secret_body)
+    assert masked["key"] == _REDACTED
+    assert _redacted_fields(masked) == {"key"}
+
+
 def test_a_response_without_secrets_still_replays_normally(make_company, auth_client):
     """Муҳофиз аз ислоҳи аз ҳад васеъ: ниқоб набояд роҳи муқаррариро бишиканад."""
     company, owner, _ = make_company("Acme", slug="acme")
