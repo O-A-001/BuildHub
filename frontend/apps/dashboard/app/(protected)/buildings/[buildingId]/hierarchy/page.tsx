@@ -379,46 +379,48 @@ function BlocksSection({
           )}
         </form>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>{t("field.name")}</th>
-            <th>{t("field.code")}</th>
-            <th>{t("field.description")}</th>
-            <th>{t("field.sortOrder")}</th>
-            {canManage && <th>{t("common.actions")}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {blocks.map((block) => (
-            <tr key={block.id}>
-              <td>{block.name}</td>
-              <td>{block.code}</td>
-              <td>{block.description || "—"}</td>
-              <td>{formatDecimal(locale, String(block.sort_order), 0)}</td>
-              {canManage && (
-                <td>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button type="button" onClick={() => startEdit(block)} disabled={busy}>
-                      {t("common.edit")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("dialog.confirmDelete"))) void onDelete(block);
-                      }}
-                    >
-                      {t("common.delete")}
-                    </button>
-                  </div>
-                </td>
-              )}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("field.name")}</th>
+              <th>{t("field.code")}</th>
+              <th>{t("field.description")}</th>
+              <th>{t("field.sortOrder")}</th>
+              {canManage && <th>{t("common.actions")}</th>}
             </tr>
-          ))}
-          {blocks.length === 0 && <TableEmpty colSpan={canManage ? 5 : 4} />}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {blocks.map((block) => (
+              <tr key={block.id}>
+                <td>{block.name}</td>
+                <td>{block.code}</td>
+                <td>{block.description || "—"}</td>
+                <td>{formatDecimal(locale, String(block.sort_order), 0)}</td>
+                {canManage && (
+                  <td>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button type="button" onClick={() => startEdit(block)} disabled={busy}>
+                        {t("common.edit")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(t("dialog.confirmDelete"))) void onDelete(block);
+                        }}
+                      >
+                        {t("common.delete")}
+                      </button>
+                    </div>
+                  </td>
+                )}
+              </tr>
+            ))}
+            {blocks.length === 0 && <TableEmpty colSpan={canManage ? 5 : 4} />}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -562,58 +564,60 @@ function EntrancesSection({
           )}
         </form>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>{t("field.name")}</th>
-            <th>{t("field.code")}</th>
-            <th>{t("field.block")}</th>
-            <th>{t("field.minFloor")}</th>
-            <th>{t("field.maxFloor")}</th>
-            <th>{t("field.sortOrder")}</th>
-            {canManage && <th>{t("common.actions")}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {entrances.map((entrance) => (
-            <tr key={entrance.id}>
-              <td>{entrance.name}</td>
-              <td>{entrance.code}</td>
-              <td>{blockName(entrance.block)}</td>
-              <td>
-                {entrance.min_floor === null
-                  ? "—"
-                  : formatDecimal(locale, String(entrance.min_floor), 0)}
-              </td>
-              <td>
-                {entrance.max_floor === null
-                  ? "—"
-                  : formatDecimal(locale, String(entrance.max_floor), 0)}
-              </td>
-              <td>{formatDecimal(locale, String(entrance.sort_order), 0)}</td>
-              {canManage && (
-                <td>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button type="button" onClick={() => startEdit(entrance)} disabled={busy}>
-                      {t("common.edit")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("dialog.confirmDelete"))) void onDelete(entrance);
-                      }}
-                    >
-                      {t("common.delete")}
-                    </button>
-                  </div>
-                </td>
-              )}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("field.name")}</th>
+              <th>{t("field.code")}</th>
+              <th>{t("field.block")}</th>
+              <th>{t("field.minFloor")}</th>
+              <th>{t("field.maxFloor")}</th>
+              <th>{t("field.sortOrder")}</th>
+              {canManage && <th>{t("common.actions")}</th>}
             </tr>
-          ))}
-          {entrances.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {entrances.map((entrance) => (
+              <tr key={entrance.id}>
+                <td>{entrance.name}</td>
+                <td>{entrance.code}</td>
+                <td>{blockName(entrance.block)}</td>
+                <td>
+                  {entrance.min_floor === null
+                    ? "—"
+                    : formatDecimal(locale, String(entrance.min_floor), 0)}
+                </td>
+                <td>
+                  {entrance.max_floor === null
+                    ? "—"
+                    : formatDecimal(locale, String(entrance.max_floor), 0)}
+                </td>
+                <td>{formatDecimal(locale, String(entrance.sort_order), 0)}</td>
+                {canManage && (
+                  <td>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button type="button" onClick={() => startEdit(entrance)} disabled={busy}>
+                        {t("common.edit")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(t("dialog.confirmDelete"))) void onDelete(entrance);
+                        }}
+                      >
+                        {t("common.delete")}
+                      </button>
+                    </div>
+                  </td>
+                )}
+              </tr>
+            ))}
+            {entrances.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -771,50 +775,52 @@ function FloorsSection({
           )}
         </form>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>{t("field.number")}</th>
-            <th>{t("field.label")}</th>
-            <th>{t("field.floorType")}</th>
-            <th>{t("field.block")}</th>
-            <th>{t("field.entrance")}</th>
-            <th>{t("field.sortOrder")}</th>
-            {canManage && <th>{t("common.actions")}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {floors.map((floor) => (
-            <tr key={floor.id}>
-              <td>{formatDecimal(locale, String(floor.number), 0)}</td>
-              <td>{floor.label || "—"}</td>
-              <td>{t(`floorType.${floor.floor_type}`)}</td>
-              <td>{blockName(floor.block)}</td>
-              <td>{entranceName(floor.entrance)}</td>
-              <td>{formatDecimal(locale, String(floor.sort_order), 0)}</td>
-              {canManage && (
-                <td>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button type="button" onClick={() => startEdit(floor)} disabled={busy}>
-                      {t("common.edit")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t("dialog.confirmDelete"))) void onDelete(floor);
-                      }}
-                    >
-                      {t("common.delete")}
-                    </button>
-                  </div>
-                </td>
-              )}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("field.number")}</th>
+              <th>{t("field.label")}</th>
+              <th>{t("field.floorType")}</th>
+              <th>{t("field.block")}</th>
+              <th>{t("field.entrance")}</th>
+              <th>{t("field.sortOrder")}</th>
+              {canManage && <th>{t("common.actions")}</th>}
             </tr>
-          ))}
-          {floors.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {floors.map((floor) => (
+              <tr key={floor.id}>
+                <td>{formatDecimal(locale, String(floor.number), 0)}</td>
+                <td>{floor.label || "—"}</td>
+                <td>{t(`floorType.${floor.floor_type}`)}</td>
+                <td>{blockName(floor.block)}</td>
+                <td>{entranceName(floor.entrance)}</td>
+                <td>{formatDecimal(locale, String(floor.sort_order), 0)}</td>
+                {canManage && (
+                  <td>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button type="button" onClick={() => startEdit(floor)} disabled={busy}>
+                        {t("common.edit")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(t("dialog.confirmDelete"))) void onDelete(floor);
+                        }}
+                      >
+                        {t("common.delete")}
+                      </button>
+                    </div>
+                  </td>
+                )}
+              </tr>
+            ))}
+            {floors.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
