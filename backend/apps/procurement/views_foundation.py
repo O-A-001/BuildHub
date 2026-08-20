@@ -19,6 +19,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 
+from apps.common.api.schema import SingletonAutoSchema
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
@@ -48,6 +49,17 @@ class ProcurementSettingsViewSet(
     ва қулфи сатр (``InventoryViewSetMixin.update``).
     """
 
+    # *** ЧАРО `SingletonAutoSchema` ВА `pagination_class = None` ***
+    #
+    # Ин сарҳад singleton аст ва ҶАВОБИ ҲАМВОР медиҳад, вале схема
+    # `PaginatedXList` бо параметрҳои `page`/`page_size` ваъда медод — яъне
+    # ҳар мизоҷи аз схема ТАВЛИДШУДА маҳз дар ин ҷо мешикаст. Сабаб ва чаро
+    # `@extend_schema(responses=…)` кифоя набуд — дар
+    # `apps/common/api/schema.py`.
+    schema = SingletonAutoSchema()
+    pagination_class = None
+
+
     queryset = ProcurementSettings.objects.all()
     serializer_class = ProcurementSettingsSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -62,7 +74,15 @@ class ProcurementSettingsViewSet(
     filter_backends: list = []
     audit_entity = "procurement_settings"
 
-    @extend_schema(tags=["procurement-settings"], responses=ProcurementSettingsSerializer)
+    @extend_schema(
+        tags=["procurement-settings"],
+        # `operation_id` ОШКОР аст: пас аз `SingletonAutoSchema` ин GET дигар
+        # `…_list` ном намегирад ва бо GET-и `{id}/` бархӯрд мекард —
+        # spectacular ба ном рақам мечаспонд ва мизоҷи тавлидшуда методи
+        # `…Retrieve2` мегирифт.
+        operation_id="procurement_settings_current",
+        responses=ProcurementSettingsSerializer,
+    )
     def list(self, request, *args, **kwargs):
         instance, _created = ProcurementSettings.objects.get_or_create(
             company=request.company,

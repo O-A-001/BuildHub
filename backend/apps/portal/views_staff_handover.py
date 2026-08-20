@@ -22,6 +22,7 @@ from rest_framework import status as http_status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.common.api.schema import SingletonAutoSchema
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
@@ -477,6 +478,17 @@ class PortalHandoverPolicyViewSet(
     наметавонист. Ҳеҷ иҷозати НАВ сохта нашуд.
     """
 
+    # *** ЧАРО `SingletonAutoSchema` ВА `pagination_class = None` ***
+    #
+    # Ин сарҳад singleton аст ва ҶАВОБИ ҲАМВОР медиҳад, вале схема
+    # `PaginatedXList` бо параметрҳои `page`/`page_size` ваъда медод — яъне
+    # ҳар мизоҷи аз схема ТАВЛИДШУДА маҳз дар ин ҷо мешикаст. Сабаб ва чаро
+    # `@extend_schema(responses=…)` кифоя набуд — дар
+    # `apps/common/api/schema.py`.
+    schema = SingletonAutoSchema()
+    pagination_class = None
+
+
     queryset = PortalHandoverPolicy.objects.all()
     serializer_class = PortalHandoverPolicySerializer
     detail_serializer_class = PortalHandoverPolicySerializer
@@ -496,6 +508,11 @@ class PortalHandoverPolicyViewSet(
     @extend_schema(
         tags=[STAFF_HANDOVER_TAG],
         summary="Сиёсати супоридани ширкат (singleton)",
+        # `operation_id` ОШКОР аст: пас аз `SingletonAutoSchema` ин GET дигар
+        # `…_list` ном намегирад ва бо GET-и `{id}/` бархӯрд мекард —
+        # spectacular ба ном рақам мечаспонд ва мизоҷи тавлидшуда методи
+        # `…Retrieve2` мегирифт.
+        operation_id="customers_handover_policy_current",
         responses={200: PortalHandoverPolicySerializer},
     )
     def list(self, request, *args, **kwargs):

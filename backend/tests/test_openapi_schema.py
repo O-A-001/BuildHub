@@ -135,6 +135,41 @@ def test_allowed_action_item_component_is_shared(schema_and_stderr):
     }
 
 
+# Сарҳадҳои SINGLETON: GET дар URL-и КОЛЛЕКСИЯ як объекти ҲАМВОР медиҳад,
+# зеро клиент ID-и сатри ягонаро пешакӣ намедонад.
+#
+# 【ХАТОИ ВОҚЕӢ, КИ ИН РӮЙХАТ МЕБАНДАД】Схема барои ҳамаи онҳо
+# `PaginatedXList` + параметрҳои `page`/`page_size` эълон мекард, дар ҳоле ки
+# ҷавоби зинда объекти ҳамвор буд. Ҳар мизоҷи аз схема ТАВЛИДШУДА маҳз дар ин
+# ҷо мешикаст. Сабаб: `AutoSchema._is_list_view()` қарорро аз рӯи НОМИ амал
+# мегирад, ва router GET-и коллексияро ҳамеша ба `list` мебандад — бинобар ин
+# `@extend_schema(responses=…)` ин корро ислоҳ карда наметавонист.
+#
+# Сарҳади нави singleton ба ин ҷо илова карда мешавад.
+SINGLETON_PATHS = (
+    "/api/v1/customers/handover-policy/",
+    "/api/v1/procurement/settings/",
+)
+
+
+def test_singleton_endpoints_are_not_documented_as_paginated_lists(schema_and_stderr):
+    schema, _stderr = schema_and_stderr
+    for path in SINGLETON_PATHS:
+        operation = schema["paths"][path]["get"]
+        declared = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        name = declared.get("$ref", "").rsplit("/", 1)[-1]
+
+        assert declared.get("type") != "array", f"GET {path} ҳамчун массив эълон шуд"
+        assert not name.startswith("Paginated"), f"GET {path} конверти саҳифабандӣ эълон кард"
+
+        body = _resolve(schema, declared)
+        assert body.get("properties"), f"GET {path} схемаи объект надорад"
+        assert "results" not in body["properties"], f"GET {path} калиди `results` эълон кард"
+
+        params = {q["name"] for q in operation.get("parameters", [])}
+        assert not params & {"page", "page_size"}, f"GET {path} параметрҳои саҳифабандӣ дорад"
+
+
 def test_all_auth_endpoints_are_present_in_schema(schema_and_stderr):
     """Ҳамаи 13 endpoint-и authentication бояд дар схема ҳуҷҷатгузорӣ шаванд."""
     schema, _stderr = schema_and_stderr
