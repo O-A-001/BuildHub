@@ -3531,6 +3531,16 @@ paths:
         description: A search term.
         schema:
           type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
       tags:
       - branches
       security:
@@ -41280,6 +41290,11 @@ paths:
         A subclass that overrides ``get_queryset`` without ``super()`` opts out of
         this and must enforce the scope itself — see the module docstring.
       parameters:
+      - in: query
+        name: branch
+        schema:
+          type: string
+          format: uuid
       - name: ordering
         required: false
         in: query
@@ -41304,6 +41319,22 @@ paths:
         description: A search term.
         schema:
           type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - invited
+          - left
+          - revoked
+          - suspended
+        description: |-
+          * `invited` - Invited
+          * `active` - Active
+          * `suspended` - Suspended
+          * `left` - Left
+          * `revoked` - Revoked
       tags:
       - memberships
       security:
@@ -41438,6 +41469,64 @@ paths:
         required: true
       tags:
       - memberships
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+          description: ''
+  /api/v1/memberships/{id}/roles/remove/:
+    post:
+      operationId: memberships_roles_remove_create
+      description: |-
+        *** ЧАРО ИН САРҲАД ЛОЗИМ ШУД ***
+
+        Нақшро танҳо ИЛОВА кардан мумкин буд. ``DELETE``/``PATCH`` дар
+        ``/memberships/{id}/roles/`` ва дар худи узвият ``405`` медоданд, ва
+        ``accept_invitation`` ҳамеша ``employee``-и заминавиро медиҳад. Дар
+        натиҷа нақши хато таъиншуда ҳеҷ гоҳ ислоҳ намешуд: ягона роҳ бекор
+        кардани ТАМОМИ узвият ва аз нав даъват кардани одам буд.
+
+        Дар системаи зинда ин чунин чен шуд: пудратчии беруна (``contractor``,
+        10 иҷозат) воқеан 21 иҷозат дошт — ``employee`` ∪ ``contractor`` — ва
+        тамоми феҳристи амлок, ҳуҷҷат ва медиаи объектҳоро мехонд, бе ҳеҷ роҳи
+        паст кардани ҳуқуқ.
+
+        Се муҳофиз:
+
+        1. ҳамон ``can_assign_role``, ки додан талаб мекунад — вагарна нақши
+           поёнтар нақши болотарро аз каси дигар мебардошт;
+        2. ``protect_last_owner`` — бардоштани ``owner`` аз охирин соҳиб
+           ширкатро абадан мебаст;
+        3. узвият бе ҳеҷ нақш намемонад — барои «парк кардани» одам
+           ``suspend`` ҳаст, ва он ҳолати ошкоро ва баргарданда аст.
+      summary: Нақшҳоро аз узвият мебардорад
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      tags:
+      - memberships
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRolesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignRolesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignRolesRequest'
+        required: true
       security:
       - jwtAuth: []
       - apiKeyAuth: []
@@ -47391,6 +47480,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/RFQCreateRequest'
+        required: true
       security:
       - jwtAuth: []
       - apiKeyAuth: []
@@ -52835,6 +52925,14 @@ paths:
     get:
       operationId: roles_list
       parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_system
+        schema:
+          type: boolean
       - name: ordering
         required: false
         in: query
@@ -69320,6 +69418,16 @@ components:
       required:
       - assigned_to
       - expected_version
+    AssignRolesRequest:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - roles
     AssignmentTransitionRequest:
       type: object
       description: 'Payload-и action-ҳои гузариш: version ҳатмӣ, reason ихтиёрӣ (audit).'
@@ -69538,6 +69646,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        shift_name:
+          type: string
+          nullable: true
+          readOnly: true
         date:
           type: string
           format: date
@@ -69616,6 +69728,7 @@ components:
       - project
       - row_version
       - shift
+      - shift_name
       - source
       - status
       - updated_at
@@ -83844,6 +83957,7 @@ components:
         started_at:
           type: string
           format: date-time
+          nullable: true
         ended_at:
           type: string
           format: date-time
@@ -83885,7 +83999,6 @@ components:
       - id
       - reason
       - row_version
-      - started_at
       - status
       - updated_at
     EquipmentDowntimeAttachment:
@@ -83973,6 +84086,7 @@ components:
         started_at:
           type: string
           format: date-time
+          nullable: true
         reason:
           type: string
           minLength: 1
@@ -83985,7 +84099,6 @@ components:
       required:
       - equipment
       - reason
-      - started_at
     EquipmentDowntimeSeverityEnum:
       enum:
       - low
@@ -105706,6 +105819,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        template:
+          type: string
+          format: uuid
+          nullable: true
     PatchedKPITargetWriteRequest:
       type: object
       description: |-
@@ -121522,6 +121639,9 @@ components:
           items:
             type: string
             format: uuid
+      required:
+      - lines
+      - suppliers
     RFQLine:
       type: object
       properties:
