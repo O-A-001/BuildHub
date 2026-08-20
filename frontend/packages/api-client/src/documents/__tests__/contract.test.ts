@@ -212,12 +212,22 @@ describe("қарордоди иҷозат", () => {
   const assigns = (source: string, name: string): boolean =>
     new RegExp(`^\\s*${name}\\s*(?::[^=]+)?=`, "m").test(source);
 
-  it("маркази ҳуҷҷат гейти ПЛАН надорад", () => {
-    // Он рӯи ҲАМАИ модулҳо кор мекунад; бастани он ба як имконият маънои «бе
-    // плани сохтмон ҳуҷҷатҳои CRM-ро ҳам намебинӣ»-ро медошт.
+  it("маркази ҳуҷҷат гейти МОДУЛ надорад, вале СОДИРОТ дорад", () => {
+    // ХОНИШ рӯи ҲАМАИ модулҳо кор мекунад; бастани он ба як имконият маънои
+    // «бе плани сохтмон ҳуҷҷатҳои CRM-ро ҳам намебинӣ»-ро медошт.
     expect(assigns(VIEWS, "required_feature")).toBe(false);
     expect(assigns(VIEWS_INBOX, "required_feature")).toBe(false);
-    expect(VIEWS).not.toContain("from apps.subscriptions");
+
+    // Пештар ин ҷо `not.toContain("from apps.subscriptions")` буд — санҷиши
+    // сатрии дағал ҳамчун ивазкунандаи «гейти план нест». Он дарвозаи
+    // СОДИРОТро низ мегирифт, ки қасдан илова шуд: `exports` имконияти
+    // ҷудогонаи фурӯхташаванда аст (`starter` онро надорад), дар ҳоле ки
+    // ХОНДАНИ феҳрист кушода мемонад.
+    //
+    // Ҳоло қарордод ошкоро сабт мешавад, на бо набудани як сатри import.
+    expect(VIEWS).toContain("@require_feature_gate(Feature.EXPORTS)");
+    const exportGates = VIEWS.match(/@require_feature_gate\(/g) ?? [];
+    expect(exportGates).toHaveLength(1);
   });
 
   it("узвияти МУШТАРӢ ба маркази ҳуҷҷат роҳ надорад", () => {

@@ -574,7 +574,11 @@ const MODEL_CASES: readonly FieldCase[] = [
     "BillingProfileSerializer",
     modelSerializerFields(BILLING_SERIALIZERS, "BillingProfileSerializer"),
     "BillingProfile",
-    ["id","legal_name","billing_email","address","city","country","tax_id","currency","notes","created_at","updated_at"],
+    // `row_version` илова шуд: реквизити ҳисобнома ҳуҷҷати МОЛИЯВИСТ ва
+    // `PUT` акнун `expected_version`-и ҳатмӣ мехоҳад (§32) — бе он ду маъмури
+    // ҳамзамон хомӯшона аз болои ҳам менавиштанд. Мизоҷ версияро маҳз аз
+    // ҳамин ҷавоб мегирад.
+    ["id","legal_name","billing_email","address","city","country","tax_id","currency","notes","row_version","created_at","updated_at"],
   ],
   [
     "BillingInvoiceLineSerializer",
@@ -665,7 +669,9 @@ const PLAIN_CASES: readonly FieldCase[] = [
     "BillingProfileWriteSerializer",
     serializerFields(BILLING_SERIALIZERS, "BillingProfileWriteSerializer"),
     "BillingProfileWriteBody",
-    ["legal_name","billing_email","address","city","country","tax_id","currency","notes"],
+    // `expected_version` ҲАТМӢ шуд (§32): `0` = «профил ҳанӯз НЕСТ», пас
+    // сохтан ва навсозӣ ЯК қарордод доранд.
+    ["expected_version","legal_name","billing_email","address","city","country","tax_id","currency","notes"],
   ],
   [
     "BillingProviderSerializer",

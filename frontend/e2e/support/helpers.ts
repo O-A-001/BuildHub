@@ -148,7 +148,11 @@ export async function filtersReady(page: Page): Promise<void> {
  */
 export async function applyFilter(
   page: Page,
-  action: () => Promise<void>,
+  // `Promise<unknown>`, на `Promise<void>`: амали воқеӣ аксар вақт қимат
+  // бармегардонад — `selectOption()` `Promise<string[]>` медиҳад. Имзои танг
+  // даъватгарро маҷбур мекард, ки натиҷаро бо `void`-и сунъӣ пинҳон кунад, ва
+  // `tsc` дар `units-filters.spec.ts` рост дар ҳамин ҷо мешикаст.
+  action: () => Promise<unknown>,
   paramFragment: string
 ): Promise<void> {
   const answered = page.waitForResponse(
@@ -168,9 +172,13 @@ export async function applyFilter(
  */
 export async function saveAndOpen(
   page: Page,
-  save: () => Promise<void>,
+  save: () => Promise<unknown>,
   apiPathFragment: string,
-  targetUrl: string
+  // Playwright-и `waitForURL` ҳам сатр, ҳам `RegExp`, ҳам предикат қабул
+  // мекунад. Имзои танҳо-сатрӣ воқеиятро инъикос намекард: сафҳаи детали
+  // воҳид бо ID-и тасодуфӣ кушода мешавад, пас даъватгар ҳатман `RegExp`
+  // медиҳад — ва `tsc` дар `unit-create.spec.ts` рост дар ҳамин ҷо мешикаст.
+  targetUrl: string | RegExp | ((url: URL) => boolean)
 ): Promise<void> {
   const answered = page.waitForResponse(
     (r) => r.url().includes(apiPathFragment) && r.request().method() !== "GET"
