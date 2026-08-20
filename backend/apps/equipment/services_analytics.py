@@ -7,6 +7,26 @@
 Эндпоинт ЯКТО аст (``GET /equipment/analytics/``): парки таҷҳизот аз ҳашт
 домени сохтмон хурдтар аст ва тақсим ба чор endpoint танҳо чор бор permission
 ва чор бор serializer медод.
+
+*** ДОИРАИ ЛОИҲА: АВВАЛ ФИЛТР, БАЪД ҶАМЪБАНДӢ ***
+
+То ин тағйир ``overview`` ҳар панҷ ``aggregate``-ро рӯи ТАМОМИ ширкат ҳисоб
+мекард: мудири як лоиҳа ҳамон ``fleet_total``/``utilization_rate``-и соҳибро
+мегирифт. Ҳоло ``AnalyticsQuery`` майдони ``project_scope``-и ҷудо дорад ва
+ҳар панҷ пурсиш маҳз аз ``_scope_q`` мегузарад — яъне «филтр пеш аз ҷамъ» на
+қоидаи иродавӣ, балки хосияти сохторист (ҳамон намунаи
+``apps/finance/services_analytics.py::_project_q``).
+
+``project_id`` (филтри ихтиёрии ``?project=``) ва ``project_scope`` (доираи
+авторизатсия) ДУ чизи гуногунанд ва бо ``AND`` мепайванданд — ва онҳо ҳатто
+аз майдонҳои ГУНОГУН мехонанд. Филтри корбар ``current_project`` (ҷойгиршавии
+ҲОЗИРА) аст, доираи авторизатсия бошад ``warehouse.project`` (соҳибият).
+Сабаби пурраи ин ҷудоӣ дар docstring-и ``views.py`` — интихоби
+``current_project`` барои доира панҷ тести мавҷударо сурх карда буд.
+
+**Кэш.** ``project_scope`` ҷузъи КАЛИДи кэш аст. Бе он ҷавоби соҳиб дар кэш
+меафтод ва мудири лоиҳа ҳамон сатрро мегирифт — роҳи хомӯши гузаштан аз
+тамоми қабати доира.
 """
 
 from __future__ import annotations
@@ -21,6 +41,8 @@ from django.conf import settings as django_settings
 from django.core.cache import cache
 from django.db.models import Count, DurationField, ExpressionWrapper, F, Q, Sum
 from django.utils import timezone
+
+from apps.permissions.services import authz
 
 from .models_equipment import (
     Equipment,
@@ -91,6 +113,9 @@ class AnalyticsQuery:
     date_to: dt.date | None = None
     project_id: Any | None = None
     category_id: Any | None = None
+    #: Доираи авторизатсия — ``authz.project_scope_ids``. ``None`` = тамоми
+    #: ширкат, ``tuple`` = маҳз ҳамин лоиҳаҳо, ``()`` = ҲЕҶ лоиҳа (ҷамъи сифр).
+    project_scope: tuple[Any, ...] | None = None
 
 
 def build_query(
@@ -101,6 +126,7 @@ def build_query(
     date_to: dt.date | None = None,
     project: Any = None,
     category: Any = None,
+    project_scope: tuple[Any, ...] | None = None,
 ) -> AnalyticsQuery:
     moment = now or timezone.now()
     return AnalyticsQuery(
@@ -111,7 +137,31 @@ def build_query(
         date_to=date_to,
         project_id=getattr(project, "pk", project),
         category_id=getattr(category, "pk", category),
+        project_scope=project_scope,
     )
+
+
+def _scope_q(query: AnalyticsQuery, field: str, *, nullable: bool) -> Q:
+    """Доираи авторизатсия ҳамчун ``Q`` — ЯГОНА ҷои маҳдудкунӣ дар модул.
+
+    ``nullable=True`` он ҷо гузошта мешавад, ки сатри БЕ лоиҳа воқеан
+    умумиширкатӣ бошад (техникаи анбор ва ҳар чизи ба он баста) — ҳамон
+    қарори ``apps/equipment/views.py``.
+
+    ДОМ: ``authz.project_scope_q(None)`` ``Q()``-и ХОЛӢ медиҳад, ва
+    ``Q() | Q(...__isnull=True)`` дар Django ба ҳамон ``isnull`` фурӯ мерафт —
+    яъне корбари БЕ маҳдудият танҳо техникаи анборро медид ва тамоми парки
+    лоиҳаҳо хомӯшона нопадид мешуд. Барои ҳамин ``None`` ин ҷо ошкоро зудтар
+    бармегардад (ҳамон доме, ки ``executive/services_search.py::risk_scope_q``
+    ҳуҷҷат кардааст).
+    """
+    if query.project_scope is None:
+        return Q()
+    condition = authz.project_scope_q(query.project_scope, field)
+    if nullable:
+        relation = field[:-3] if field.endswith("_id") else field
+        condition |= Q(**{f"{relation}__isnull": True})
+    return condition
 
 
 def filters_echo(query: AnalyticsQuery) -> dict[str, Any]:
@@ -122,6 +172,12 @@ def filters_echo(query: AnalyticsQuery) -> dict[str, Any]:
 
 
 def overview_cache_key(query: AnalyticsQuery) -> str:
+    """Доира ҷузъи КАЛИД аст — вагарна ҷавоби соҳиб ба мудири лоиҳа мерасид."""
+    scope = (
+        "all"
+        if query.project_scope is None
+        else ",".join(sorted(str(pk) for pk in query.project_scope))
+    )
     raw = "|".join(
         (
             "equipment-overview",
@@ -129,6 +185,7 @@ def overview_cache_key(query: AnalyticsQuery) -> str:
             str(query.company_id),
             str(query.project_id),
             str(query.category_id),
+            scope,
         )
     )
     return f"equipment:analytics:{hashlib.sha256(raw.encode()).hexdigest()}"
@@ -158,7 +215,7 @@ def overview(query: AnalyticsQuery, *, use_cache: bool = False) -> dict[str, Any
 
 def _overview_fresh(query: AnalyticsQuery) -> dict[str, Any]:
     company_id = query.company_id
-    equipment_scope = Q()
+    equipment_scope = _scope_q(query, "warehouse__project_id", nullable=True)
     if query.project_id is not None:
         equipment_scope &= Q(current_project_id=query.project_id)
     if query.category_id is not None:
@@ -175,7 +232,9 @@ def _overview_fresh(query: AnalyticsQuery) -> dict[str, Any]:
         )
     )
 
-    assignment_scope = Q()
+    # Доира аз АНБОРИ техника меояд, на аз ``EquipmentAssignment.project``:
+    # лоиҳаи таъин ҷойгиршавии МУВАҚҚАТист (ниг. docstring-и ``views.py``).
+    assignment_scope = _scope_q(query, "equipment__warehouse__project_id", nullable=True)
     if query.project_id is not None:
         assignment_scope &= Q(project_id=query.project_id)
     if query.category_id is not None:
@@ -195,7 +254,11 @@ def _overview_fresh(query: AnalyticsQuery) -> dict[str, Any]:
         )
     )
 
-    downtime_scope = Q()
+    # Корношоямӣ/нақша/сабт майдони лоиҳа НАДОРАНД — онҳо доираи ТЕХНИКА-и
+    # худро мегиранд, ҳамон қарори viewset-ҳо (ниг. docstring-и ``views.py``).
+    downtime_scope = _scope_q(query, "equipment__warehouse__project_id", nullable=True)
+    if query.project_id is not None:
+        downtime_scope &= Q(equipment__current_project_id=query.project_id)
     if query.category_id is not None:
         downtime_scope &= Q(equipment__category_id=query.category_id)
     duration = ExpressionWrapper(F("ended_at") - F("started_at"), output_field=DurationField())
@@ -217,7 +280,11 @@ def _overview_fresh(query: AnalyticsQuery) -> dict[str, Any]:
         )
     )
 
-    plan_scope = Q(is_active=True)
+    plan_scope = Q(is_active=True) & _scope_q(
+        query, "equipment__warehouse__project_id", nullable=True
+    )
+    if query.project_id is not None:
+        plan_scope &= Q(equipment__current_project_id=query.project_id)
     if query.category_id is not None:
         plan_scope &= Q(equipment__category_id=query.category_id)
     plans = (  # пурсиши №4
@@ -228,7 +295,11 @@ def _overview_fresh(query: AnalyticsQuery) -> dict[str, Any]:
             overdue=Count("pk", filter=Q(next_due_at__isnull=False) & Q(next_due_at__lt=query.now)),
         )
     )
-    record_scope = Q(status__in=OPEN_MAINTENANCE_STATUSES)
+    record_scope = Q(status__in=OPEN_MAINTENANCE_STATUSES) & _scope_q(
+        query, "equipment__warehouse__project_id", nullable=True
+    )
+    if query.project_id is not None:
+        record_scope &= Q(equipment__current_project_id=query.project_id)
     if query.category_id is not None:
         record_scope &= Q(equipment__category_id=query.category_id)
     records = (  # пурсиши №5

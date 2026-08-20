@@ -56,12 +56,27 @@ EXPORTER = ("document.register_view", "document.export", "unit_document.view")
 # ёридиҳандаҳо
 # =============================================================================
 def member(company, user, codes, *, role_code=None):
-    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо — ҳамон намунаи ``test_documents_registry``."""
+    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо — ҳамон намунаи ``test_documents_registry``.
+
+    *** ЧАРО ``project.view_all`` ҲАМЕША ИЛОВА МЕШАВАД ***
+
+    Ин файл дарвозаҳои НАВЪ, МАХФИЯТ ва TENANT-ро мустаҳкам мекунад. Пас аз
+    мавҷи доираи ЛОИҲА ба ҳамон сарҳад қабати сеюм илова шуд, ва сатрҳои
+    ``entry()`` (ки ҚАСДАН бе объекти домен сохта мешаванд) ``project_id``
+    надоранд → барои навъи ба лоиҳа баста «маълум нест → пинҳон» мешаванд.
+    Бе ин сатр 13 тести ин файл ба сабаби доира сурх мешуданд ва дарвозаҳое,
+    ки онҳо мепоянд, дигар САНҶИДА НАМЕШУДАНД.
+
+    Роҳи интихобшуда доираро ХОМӮШ НАМЕКУНАД, балки актёрро ошкоро
+    УМУМИШИРКАТӢ мекунад — ҳамон чизе, ки ин тестҳо ҳамеша фарз мекарданд.
+    Худи доираи лоиҳа ҷои ХУДРО дорад:
+    ``tests/test_documents_project_scope.py``.
+    """
     role_code = role_code or f"role-{uuid.uuid4().hex[:8]}"
     role = Role.objects.create(
         company=company, code=role_code, name=role_code, is_system=False, is_custom=True
     )
-    for code in codes:
+    for code in (*codes, "project.view_all"):
         RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code))
     membership = Membership.objects.create(
         company=company, user=user, status=Membership.Status.ACTIVE

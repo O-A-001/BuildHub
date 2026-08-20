@@ -11,6 +11,53 @@
 он ҷо илова намешавад (қарори W3). Таҷҳизот амалан дороии анбор аст:
 дидан — `warehouse.view`, идора — `warehouse.manage`, додан ба лоиҳа
 (assignment) — ҳамон `warehouse.issue`, ки мавод медиҳад.
+
+*** ДОИРАИ ЛОИҲА — ҚАБАТИ ДУЮМ ПАС АЗ TENANT ***
+
+То ин тағйир ҳар viewset-и ин модул танҳо ба саволи «кадом ШИРКАТ?» ҷавоб
+медод: мудири лоиҳае, ки МАҲЗ ба як лоиҳа таъин шудааст, дар
+``/equipment/equipment/`` техникаи ҲАМАИ лоиҳаҳоро мегирифт (ҳамон камбудӣ,
+ки дар молия бо ``invoices owner=9 pm=9 engineer=9`` чен шуда буд).
+
+*** ЧАРО РОҲ АЗ ``warehouse``, ВА НА АЗ ``current_project`` ***
+
+Кӯшиши аввал ``current_project_id`` буд — ва он ПАНҶ тести МАВҶУДАРО сурх
+кард. Ин рақамҳо ҳадс нестанд, балки иҷрои воқеии
+``tests/test_equipment.py`` мебошанд::
+
+    test_return_makes_available                        404 != 200
+    test_double_assignment_conflict                    404 != 409
+    test_equipment_destroy_with_active_assignment…     404 != 409
+    test_maintenance_record_start_blocked_when_assigned 404 != 409
+    test_assignments_read_only_endpoint            count 0 != 1
+
+Сабаб ЯК ҷумла аст: ``current_project`` ҶОЙГИРШАВИИ МУВАҚҚАТист, на
+соҳибият. Анбордор техникаро ба лоиҳа медиҳад (``/assign/`` маҳз ҳамин
+майдонро мегузорад) — ва ҳамон лаҳза онро ГУМ мекунад, зеро худаш ба ҳеҷ
+лоиҳа таъин нашудааст. Яъне ӯ метавонад техника ДИҲАД, вале ҳеҷ гоҳ
+ПАС ГИРИФТА наметавонад. Ин на «сиёсати сахт», балки шикастани корҷараён аст.
+
+Соҳибияти техника дар ``warehouse`` аст — ҳамон майдоне, ки docstring-и боло
+«дороии анбор» меномад ва ҳамон роҳе, ки ``apps/warehouse/views_stock.py``
+барои захира интихоб кардааст (``warehouse__project_id`` +
+``nullable=True``). Аз ин рӯ ТАМОМИ модул ЯК роҳ дорад:
+
+* ``warehouse__project_id`` — худи техника;
+* ``equipment__warehouse__project_id`` — ҳар чизи ба техника баста (таъин,
+  сабти соат, нақша/сабти хизматрасонӣ, корношоямӣ, ҳуҷҷат). Касе, ки
+  таҷҳизотро мебинад, таърихи онро низ мебинад, ва баръакс — нусхабардории
+  лоиҳа ба ҳар ҷадвал ду манбаи ҳақиқат месохт.
+
+``project_scope_nullable = True`` дар ҳама ҷо: анбори МАРКАЗӢ
+(``warehouse.project IS NULL``) ва техникаи ҳанӯз ба ҳеҷ анбор набаста
+дороии УМУМИШИРКАТӢ мебошанд ва ба ҳама намоён мемонанд.
+
+⚠️ **ҚАРЗИ ОШКОР.** Техникаи ба анбори лоиҳаи B баста, вале ҲОЗИР дар
+майдони лоиҳаи A кор карда истода, ба мудири A намоён НЕСТ. Барои ин шарти
+дуюм (``current_project_id IN scope``) лозим аст ва он ``Q``-и ду-шохаро
+талаб мекунад, ки ``ProjectScopedViewSetMixin`` (дар ``apps/common``, берун
+аз доираи ин мавҷ) ҳоло надорад. Дар маълумоти ҳозира ин ҳолат вуҷуд надорад:
+ҳар техника ё анбори марказӣ дорад, ё умуман анбор надорад.
 """
 
 from __future__ import annotations
@@ -28,7 +75,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -152,7 +199,14 @@ class EquipmentCategoryViewSet(_EquipmentCrudViewSet):
 # =============================================================================
 # Таҷҳизот + actions
 # =============================================================================
-class EquipmentViewSet(_EquipmentCrudViewSet):
+class EquipmentViewSet(ProjectScopedViewSetMixin, _EquipmentCrudViewSet):
+    #: Доираи лоиҳа — аз АНБОРИ ХОНАГӢ, на аз ҷойгиршавии ҷорӣ.
+    #: Ниг. блоки «ДОИРАИ ЛОИҲА» дар docstring-и модул: ``current_project``
+    #: ҳолати МУВАҚҚАТист ва техникаро аз худи анбордор пинҳон мекард.
+    #: ``nullable=True`` — анбори марказӣ (``warehouse.project IS NULL``) ва
+    #: техникаи бе анбор дороии УМУМИШИРКАТианд.
+    project_scope_field = "warehouse__project_id"
+    project_scope_nullable = True
     queryset = Equipment.objects.select_related("category", "warehouse", "current_project").all()
     serializer_class = EquipmentSerializer
     audit_entity = services_equipment.ENTITY_EQUIPMENT
@@ -262,9 +316,17 @@ class EquipmentViewSet(_EquipmentCrudViewSet):
 # =============================================================================
 # Таъинҳо — танҳо хониш (сохтан аз тариқи assign)
 # =============================================================================
-class EquipmentAssignmentViewSet(_ReadOnlyViewSet):
+class EquipmentAssignmentViewSet(ProjectScopedViewSetMixin, _ReadOnlyViewSet):
     """Таъин танҳо аз `/equipment/{id}/assign/` пайдо мешавад — ин ҷо хониш."""
 
+    #: Доира аз ХУДИ ТЕХНИКА меояд, на аз ``EquipmentAssignment.project``.
+    #:
+    #: ``project`` ин ҷо ҳатмист, вале он ҳамон ҷойгиршавии муваққатист —
+    #: филтр аз рӯи он рӯйхати «кӣ чиро гирифт»-ро барои АНБОРДОР холӣ
+    #: мекард (``test_assignments_read_only_endpoint``: 0 ба ҷои 1). Сабаби
+    #: пурра дар docstring-и модул.
+    project_scope_field = "equipment__warehouse__project_id"
+    project_scope_nullable = True
     queryset = EquipmentAssignment.objects.select_related(
         "equipment", "project", "task", "responsible"
     ).all()
@@ -280,6 +342,7 @@ class EquipmentAssignmentViewSet(_ReadOnlyViewSet):
 # =============================================================================
 class EquipmentUsageLogViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -287,6 +350,11 @@ class EquipmentUsageLogViewSet(
 ):
     """Изи append-only: сохтан ҳаст, таҳрир/ҳазф нест (ҳамон қоидаи ledger)."""
 
+    #: Ҳамон қарори ``EquipmentAssignmentViewSet``: сабти соат ба ТЕХНИКА
+    #: тааллуқ дорад. ``EquipmentUsageLog.project`` ихтиёрист ва танҳо
+    #: маълумоти иловагист — доира аз анбори худи техника меояд.
+    project_scope_field = "equipment__warehouse__project_id"
+    project_scope_nullable = True
     queryset = EquipmentUsageLog.objects.select_related("equipment", "project", "task").all()
     serializer_class = EquipmentUsageLogSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -331,7 +399,12 @@ class EquipmentUsageLogViewSet(
 # =============================================================================
 # Нақшаҳои хизматрасонӣ — CRUD
 # =============================================================================
-class EquipmentMaintenancePlanViewSet(_EquipmentCrudViewSet):
+class EquipmentMaintenancePlanViewSet(ProjectScopedViewSetMixin, _EquipmentCrudViewSet):
+    #: Нақша лоиҳа НАДОРАД — он ба ТЕХНИКА баста аст. Доира ҳамон доираи
+    #: техника аст (ниг. docstring-и модул); ``nullable=True``, зеро анбори
+    #: марказӣ лоиҳа надорад ва нақшаи чунин техника умумиширкатист.
+    project_scope_field = "equipment__warehouse__project_id"
+    project_scope_nullable = True
     queryset = EquipmentMaintenancePlan.objects.select_related("equipment").all()
     serializer_class = EquipmentMaintenancePlanSerializer
     audit_entity = "equipment_maintenance_plan"
@@ -345,12 +418,17 @@ class EquipmentMaintenancePlanViewSet(_EquipmentCrudViewSet):
 # =============================================================================
 class EquipmentMaintenanceRecordViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: Ҳамон қарори ``EquipmentMaintenancePlanViewSet`` — сабт ба техника
+    #: баста аст, на ба лоиҳа.
+    project_scope_field = "equipment__warehouse__project_id"
+    project_scope_nullable = True
     queryset = EquipmentMaintenanceRecord.objects.select_related("equipment", "plan").all()
     serializer_class = EquipmentMaintenanceRecordSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -454,11 +532,15 @@ class EquipmentMaintenanceRecordViewSet(
 # =============================================================================
 class EquipmentDowntimeViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
+    #: Корношоямӣ ҳодисаи ТЕХНИКА аст — ҳамон қарори нақша/сабт.
+    project_scope_field = "equipment__warehouse__project_id"
+    project_scope_nullable = True
     queryset = (
         EquipmentDowntime.objects.select_related("equipment", "maintenance")
         .prefetch_related("attachments__file")
@@ -632,7 +714,11 @@ class EquipmentDowntimeViewSet(
 # =============================================================================
 # Ҳуҷҷатҳо
 # =============================================================================
-class EquipmentDocumentViewSet(_EquipmentCrudViewSet):
+class EquipmentDocumentViewSet(ProjectScopedViewSetMixin, _EquipmentCrudViewSet):
+    #: Ҳуҷҷати техника (шиноснома, суғурта, иҷозатнома) ба ТЕХНИКА тааллуқ
+    #: дорад — ҳамон қарори нақша/сабт/корношоямӣ.
+    project_scope_field = "equipment__warehouse__project_id"
+    project_scope_nullable = True
     queryset = EquipmentDocument.objects.select_related("equipment", "file").all()
     serializer_class = EquipmentDocumentSerializer
     audit_entity = "equipment_document"

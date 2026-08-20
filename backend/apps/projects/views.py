@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
 from apps.public_site import services as public_site_services
@@ -31,7 +32,23 @@ from .serializers import (
 )
 
 
-class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectViewSet(ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+    """Реестри лоиҳаҳо — САРЧАШМАИ доираи ҳамаи доменҳои дигар.
+
+    *** ЧАРО МАҲЗ ИН ҶО ``project_scope_field = "id"`` ***
+
+    Дар ҳамаи ҷадвалҳои дигар роҳ ба лоиҳа FK аст (``project_id``,
+    ``building__project_id``). Дар ҷадвали ХУДИ лоиҳа роҳ калиди ибтидоист.
+    Бе ин сатр мудири лоиҳае, ки МАҲЗ ба як лоиҳа таъин шудааст, дар
+    ``/projects/`` ҳамаи лоиҳаҳои ширкатро мегирифт ва бо ҳар ``?project=``-и
+    домени дигар ном ва рамзи лоиҳаи бегонаро мехонд — яъне тамоми қабати
+    доира дар як endpoint кушода мемонд.
+
+    ``nullable`` ГУЗОШТА НАМЕШАВАД: «лоиҳаи бе лоиҳа» вуҷуд надорад.
+    """
+
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "id"
     audit_entity = "project"
     detail_serializer_class = ProjectSerializer
     queryset = Project.objects.all()

@@ -54,11 +54,23 @@ SEARCH_URL = "/api/v1/documents/search/"
 # ёридиҳандаҳо
 # =============================================================================
 def _member_with_permissions(company, user, codes, *, role_code="doc-custom"):
-    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо — ҳамон намунаи ``test_crm_notes``."""
+    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо — ҳамон намунаи ``test_crm_notes``.
+
+    *** ЧАРО ``project.view_all`` ҲАМЕША ИЛОВА МЕШАВАД ***
+
+    Ин файл дарвозаи НАВЪ ва МАХФИЯТро мустаҳкам мекунад, на доираи лоиҳаро.
+    Сатрҳои ``_entry()`` ҚАСДАН бе объекти домен сохта мешаванд ва
+    ``project_id`` надоранд — пас аз мавҷи доира онҳо барои навъи ба лоиҳа
+    баста «маълум нест → пинҳон» мешаванд ва чор тести ин файл ба сабаби
+    доира сурх мешуданд, яъне дарвозаи навъ дигар санҷида намешуд.
+
+    Актёр ошкоро УМУМИШИРКАТӢ карда мешавад — доира ҳеҷ ҷо хомӯш намешавад.
+    Худи доира дар ``tests/test_documents_project_scope.py`` санҷида мешавад.
+    """
     role = Role.objects.create(
         company=company, code=role_code, name=role_code, is_system=False, is_custom=True
     )
-    for code in codes:
+    for code in (*codes, "project.view_all"):
         RolePermission.objects.create(role=role, permission=Permission.objects.get(code=code))
     membership = Membership.objects.create(
         company=company, user=user, status=Membership.Status.ACTIVE

@@ -318,7 +318,10 @@ def parse_filters(params: Any) -> ExportFilters:
 # Queryset
 # =============================================================================
 def export_queryset(
-    company: Any, allowed_kinds: dict[str, bool], filters: ExportFilters
+    company: Any,
+    allowed_kinds: dict[str, bool],
+    filters: ExportFilters,
+    project_scope: tuple[Any, ...] | None = None,
 ) -> QuerySet[DocumentIndexEntry]:
     """Сатрҳои содирот — ҳамон ҳастаи амниятии феҳрист + филтрҳо.
 
@@ -328,8 +331,13 @@ def export_queryset(
     Ҳангоми ``q`` дар PostgreSQL тартиби ``SearchRank`` даст НАМЕХӮРАД (ниг.
     ``services_index.search_index``), вагарна натиҷаи ҷустуҷӯ маънои худро
     гум мекард.
+
+    ``project_scope`` рост ба ``index_queryset`` мегузарад ва ин ҷо ҲЕҶ
+    такрор намешавад — маҳз ҳамин кафолат медиҳад, ки файли CSV ҳамон
+    маҷмӯаро дорад, ки экран. Ҳар филтри доираи «худсохта» дар ин функсия
+    рӯзе аз феҳрист ҷудо мешуд ва содирот ба роҳи ором табдил меёфт.
     """
-    queryset = services_index.index_queryset(company, allowed_kinds)
+    queryset = services_index.index_queryset(company, allowed_kinds, project_scope)
     if filters.kinds:
         queryset = queryset.filter(kind__in=list(filters.kinds))
     if filters.modules:

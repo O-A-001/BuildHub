@@ -103,6 +103,17 @@ class DocumentIndexEntry(TenantOwnedModel):
     module = models.CharField(max_length=32, db_index=True)
     #: Оё сатр иҷозати ``confidential_permission``-и навъро талаб мекунад.
     is_confidential = models.BooleanField(default=False)
+    #: ID-и ЛОИҲАи ҳуҷҷат — доираи лоиҳа (ниг. ``registry.project_field``).
+    #:
+    #: FK НЕСТ, ҳамон сабаби ``file_id``/``owner_id``: индекс сатри ҳосилавист
+    #: ва набояд ҳазфи лоиҳаро бо ``PROTECT`` банд кунад ё бо ``CASCADE``
+    #: сатрҳои навъҳои дигарро бо худ бибарад.
+    #:
+    #: ``NULL`` ДУ маънои гуногун дорад ва фарқи онҳо аз реестр меояд, на аз
+    #: худи сутун: барои навъи ``project_field=None`` — «ба лоиҳа баста нест,
+    #: умумиширкатӣ»; барои навъи ``project_nullable=False`` — «маълум нест,
+    #: ПИНҲОН». Мантиқ ЯК ҷо аст: ``services_index.index_queryset``.
+    project_id = models.UUIDField(null=True, blank=True)
     status = models.CharField(max_length=32, blank=True, default="")
     #: Санаи КОРИИ ҳуҷҷат (аз ``DocumentKind.date_field``), вагарна санаи
     #: сохтани объект. Ҳамеша пур аст, то тартиби рӯйхат «сӯрохӣ» надошта бошад.
@@ -137,6 +148,9 @@ class DocumentIndexEntry(TenantOwnedModel):
             # Филтри ``?kind=`` ва ҳамчунин ҷустуҷӯи сатр ҳангоми reindex.
             models.Index(fields=["company", "kind"], name="ix_docindex_company_kind"),
             models.Index(fields=["company", "owner_id"], name="ix_docindex_company_owner"),
+            # Доираи лоиҳа ба ҲАР пурсиши реестр/ҷустуҷӯ/содирот зада мешавад
+            # (``kind`` + ``project_id``), бинобар ин ҷуфти он индекс мегирад.
+            models.Index(fields=["company", "project_id"], name="ix_docindex_company_project"),
         ]
         # ДИҚҚАТ: ``GinIndex(fields=["search_vector"])`` ҚАСДАН ин ҷо НЕСТ —
         # он дар мигратсия бо санҷиши vendor сохта мешавад (ниг. docstring).

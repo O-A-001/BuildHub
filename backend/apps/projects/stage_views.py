@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers, viewsets
 
 from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.serializers import TenantPrimaryKeyRelatedField
 
@@ -41,7 +42,13 @@ class ConstructionStageWriteSerializer(ConstructionStageSerializer):
             )
 
 
-class ConstructionStageViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class ConstructionStageViewSet(
+    ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
+    #: Доираи лоиҳа. ``ConstructionStage.project`` FK-и ҲАТМист (``CASCADE``,
+    #: бе ``null=True``) — марҳилаи бе лоиҳа вуҷуд надорад, аз ин рӯ
+    #: ``nullable`` гузошта намешавад.
+    project_scope_field = "project_id"
     audit_entity = "construction_stage"
     queryset = ConstructionStage.objects.select_related("project").all()
     permission_classes = [HasPermission]

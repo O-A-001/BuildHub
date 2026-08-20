@@ -34,6 +34,35 @@ PII нигоҳ медорад ва мӯҳлат месанҷад. Сохтани
 ``tests/test_documents_registry.py::test_kind_permission_filters_rows`` маҳз
 ҳаминро месанҷад.
 
+*** ДОИРАИ ЛОИҲА: ``project_field`` ВА ``project_nullable`` ***
+
+Маркази ҳуҷҷат рӯи ЯК ҷадвали индекс кор мекунад, бинобар ин доираи лоиҳа
+наметавонад «дар viewset як сатр» бошад: ҳар навъ роҳи ХУДРО то лоиҳа дорад
+(``project``, ``unit.building.project``, ``downtime.equipment.current_project``),
+ва се навъ умуман роҳ надорад.
+
+Аз ин рӯ ҳар навъ ДУ майдони нав эълон мекунад ва ``services_index`` шарти
+филтрро аз ҳамин ҷо мегирад:
+
+* ``project_field=None`` — навъ ба лоиҳа баста НЕСТ. Ҳуҷҷати таъминкунанда,
+  ҳуҷҷати корманд ва замимаи CRM ба ҳеҷ лоиҳа тааллуқ надоранд ва бастани
+  онҳо ба доира маънои пинҳон кардани ҳуҷҷате мебуд, ки ҲЕҶ ГОҲ ба ҳеҷ
+  лоиҳа намерасад — яъне онҳо барои ҳама нопадид мешуданд.
+* ``project_field="…"`` ва ``project_nullable=False`` — навъ ҳамеша лоиҳа
+  дорад. Сатри индекси бе лоиҳа (масалан пас аз тағйири модел, ё сатри
+  КӮҲНАИ то ин мавҷ индексшуда) ПИНҲОН мемонад. Ин ҚАСДАН «fail closed» аст:
+  ҷавоби нодурусти «намебинад» аз ҷавоби нодурусти «ҳамаро мебинад» бехатартар
+  аст, ва ``rebuild_document_index`` ҳамеша онро ислоҳ мекунад.
+* ``project_field="…"`` ва ``project_nullable=True`` — пайванд ИХТИЁРист ва
+  сатри бе лоиҳа воқеан умумиширкатист: ҳуҷҷати техникаи дар анбор истода,
+  акти қабули анбори МАРКАЗӢ, шартномаи муштарии ҳанӯз ба объект набаста.
+  Барои чунин навъ ``project_id IS NULL`` ба ҳама намоён мемонад — ҳамон
+  қарори ``ProjectScopedViewSetMixin.project_scope_nullable``.
+
+⚠️ Доира дар маркази ҳуҷҷат ба иҷозати навъ ИЛОВА мешавад, на ба ҷои он:
+корбар бояд ҳам ``view_permission``-и навъро дошта бошад ва ҳам лоиҳа дар
+доираи ӯ бошад.
+
 *** ИНВАРИАНТҲОИ ВАҚТИ IMPORT (fail fast) ***
 
 Ҳамон намунаи ``apps/integrations/event_catalog.py::_build``: реестр ҳангоми
@@ -134,6 +163,16 @@ class DocumentKind:
     url_template: str
     #: Оё навъ занҷири тасдиқ дорад (мавҷи 1 — васл ба муҳаррики тасдиқ).
     has_approval: bool
+    #: Роҳи нуқтадор аз объекти домен то ``projects.Project``.
+    #: ``None`` = навъ ба лоиҳа УМУМАН баста нест (ҳуҷҷати таъминкунанда,
+    #: ҳуҷҷати корманд, замимаи CRM) — чунин сатр УМУМИШИРКАТист ва доираи
+    #: лоиҳа ба он зада НАМЕШАВАД.
+    project_field: str | None
+    #: ``True`` агар роҳ ҳадди аққал як ҳалқаи ``null=True`` дошта бошад ВА
+    #: сатри бе лоиҳа воқеан умумиширкатӣ бошад (анбори марказӣ, техникаи
+    #: озод). Ниг. ``services_index.index_queryset`` — маҳз ин парчам қарор
+    #: медиҳад, ки ``project_id IS NULL`` «ба ҳама намоён» аст ё «пинҳон».
+    project_nullable: bool
 
     def is_confidential(self, obj: Any) -> bool:
         """Оё ин сатри КОНКРЕТ махфӣ аст (ниг. мантиқи ``confidential_field``)."""
@@ -186,6 +225,8 @@ def _kind(
     date_field: str | None = None,
     status_field: str | None = None,
     has_approval: bool = False,
+    project_field: str | None = None,
+    project_nullable: bool = False,
 ) -> DocumentKind:
     """Калиди i18n аз рӯи ҚОИДА сохта мешавад, на дастӣ.
 
@@ -210,6 +251,8 @@ def _kind(
         confidential_values=confidential_values,
         url_template=url_template,
         has_approval=has_approval,
+        project_field=project_field,
+        project_nullable=project_nullable,
     )
 
 
@@ -232,6 +275,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # endpoint-и домен ҳамоно манбаи ҳақиқати дастрасии дақиқ мемонад.
     _kind(
         "construction_document",
+        project_field="project",
         model_path="apps.construction.models_document.ConstructionDocument",
         module="construction",
         view_permission="construction.view",
@@ -249,6 +293,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "daily_report_attachment",
+        project_field="report.project",
         model_path="apps.construction.models_daily.DailyReportAttachment",
         module="construction",
         view_permission="construction.view",
@@ -259,6 +304,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "construction_task_attachment",
+        project_field="task.project",
         model_path="apps.construction.models_task.ConstructionTaskAttachment",
         module="construction",
         view_permission="construction.view",
@@ -269,6 +315,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "defect_evidence",
+        project_field="defect.project",
         model_path="apps.construction.models_defect.DefectEvidence",
         module="construction",
         view_permission="construction.view",
@@ -280,6 +327,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "inspection_evidence",
+        project_field="inspection.project",
         model_path="apps.construction.models_inspection.InspectionEvidence",
         module="construction",
         view_permission="construction.view",
@@ -302,6 +350,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # `/construction/projects/{id}` сертификат намедиҳад.
     _kind(
         "quality_certificate",
+        project_field="project",
         model_path="apps.construction.models_inspection.QualityCertificate",
         module="construction",
         view_permission="construction.view",
@@ -315,6 +364,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "progress_evidence",
+        project_field="project",
         model_path="apps.construction.models_progress.ProgressEvidence",
         module="construction",
         view_permission="construction.view",
@@ -341,6 +391,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # мекунанд. Реестр 5 сол «мантиқи URL»-и худро дошт, на роҳи ВОҚЕИРО.
     _kind(
         "project_document",
+        project_field="project",
         model_path="apps.properties.attachment_models.ProjectDocument",
         module="properties",
         view_permission="project_document.view",
@@ -353,6 +404,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "building_document",
+        project_field="building.project",
         model_path="apps.properties.attachment_models.BuildingDocument",
         module="properties",
         view_permission="project_document.view",
@@ -365,6 +417,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "unit_document",
+        project_field="unit.building.project",
         model_path="apps.properties.models.UnitDocument",
         module="properties",
         view_permission="unit_document.view",
@@ -393,6 +446,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # пас аз деплой ``manage.py rebuild_document_index`` ҳатмист.
     _kind(
         "project_public_document",
+        project_field="profile.project",
         model_path="apps.projects.models.ProjectPublicDocument",
         module="properties",
         view_permission="projects.public_view_config",
@@ -404,6 +458,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "building_public_document",
+        project_field="profile.building.project",
         model_path="apps.properties.models.BuildingPublicDocument",
         module="properties",
         view_permission="buildings.public_view_config",
@@ -432,6 +487,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ба ҳамон route меравад ва таби ДУРУСТро дар query мегузорад.
     _kind(
         "customer_contract_document",
+        project_field="property.project",
+        project_nullable=True,
         model_path="apps.portal.models_contract.CustomerContractDocument",
         module="portal",
         view_permission="customers.manage_documents",
@@ -454,6 +511,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # муштариро нишон медиҳад.
     _kind(
         "handover_document",
+        project_field="handover.property.project",
         model_path="apps.portal.models_handover.HandoverDocument",
         module="portal",
         view_permission="customers.manage_handover",
@@ -470,6 +528,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # индекс барои ҶУСТУҶӮ аст, на барои ҳисоботи молиявӣ.
     _kind(
         "payment_proof",
+        project_field="property.project",
+        project_nullable=True,
         model_path="apps.portal.models_payment.PaymentProof",
         module="portal",
         view_permission="customers.manage_payments",
@@ -493,6 +553,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # кории муштарӣ ҳаст ва он бо `customer` филтр мешавад.
     _kind(
         "customer_request_attachment",
+        project_field="message.request.property.project",
+        project_nullable=True,
         model_path="apps.portal.models_request.CustomerRequestAttachment",
         module="portal",
         view_permission="customers.manage_requests",
@@ -509,6 +571,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # `WarrantyRequest` саҳифаи худро надорад.
     _kind(
         "warranty_request_evidence",
+        project_field="request.property.project",
         model_path="apps.portal.models_warranty.WarrantyRequestEvidence",
         module="portal",
         view_permission="customers.manage_warranty",
@@ -520,6 +583,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # --- Таъминот (Phase 6) ---------------------------------------------------
     _kind(
         "supplier_document",
+        # Ба лоиҳа баста НЕСТ — сатр умумиширкатист (ниг. `project_field`).
+        project_field=None,
         model_path="apps.procurement.models_suppliers.SupplierDocument",
         module="procurement",
         view_permission="procurement.view",
@@ -540,6 +605,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # `/procurement/suppliers/{owner_id}/contracts/{id}` ҳеҷ гоҳ вуҷуд надошт.
     _kind(
         "supplier_contract",
+        # Ба лоиҳа баста НЕСТ — сатр умумиширкатист (ниг. `project_field`).
+        project_field=None,
         model_path="apps.procurement.models_suppliers.SupplierContract",
         module="procurement",
         view_permission="procurement.view",
@@ -554,6 +621,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # --- Молия (Phase 7) ------------------------------------------------------
     _kind(
         "invoice_attachment",
+        project_field="invoice.project",
         model_path="apps.finance.models_invoice.InvoiceAttachment",
         module="finance",
         view_permission="finance.view",
@@ -565,6 +633,7 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "project_contract",
+        project_field="project",
         model_path="apps.finance.models_contract.ProjectContract",
         module="finance",
         view_permission="finance.view",
@@ -584,6 +653,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ҳамон ҳақиқатро такрор мекунад ва коди нав ихтироъ намекунад.
     _kind(
         "equipment_document",
+        project_field="equipment.current_project",
+        project_nullable=True,
         model_path="apps.equipment.models_equipment.EquipmentDocument",
         module="equipment",
         view_permission="warehouse.view",
@@ -610,6 +681,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ҳамин ҳолат навишта шудааст ва онро дар Phase 18 гирифт.
     _kind(
         "equipment_downtime_attachment",
+        project_field="downtime.equipment.current_project",
+        project_nullable=True,
         model_path="apps.equipment.models_equipment.EquipmentDowntimeAttachment",
         module="equipment",
         # Ҳамон қарори ``equipment_document``-и боло: апп коди иҷозати ХУДРО
@@ -625,6 +698,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "goods_receipt_attachment",
+        project_field="receipt.warehouse.project",
+        project_nullable=True,
         model_path="apps.warehouse.models_receiving.GoodsReceiptAttachment",
         module="warehouse",
         view_permission="warehouse.view",
@@ -653,6 +728,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # парвандаи соҳиби он барад.
     _kind(
         "worker_document",
+        # Ба лоиҳа баста НЕСТ — сатр умумиширкатист (ниг. `project_field`).
+        project_field=None,
         model_path="apps.workforce.models_safety.WorkerDocument",
         module="workforce",
         view_permission="workforce.view",
@@ -667,6 +744,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     ),
     _kind(
         "worker_certification",
+        # Ба лоиҳа баста НЕСТ — сатр умумиширкатист (ниг. `project_field`).
+        project_field=None,
         model_path="apps.workforce.models_qualification.WorkerCertification",
         module="workforce",
         view_permission="workforce.view",
@@ -696,6 +775,8 @@ _KINDS: Final[tuple[DocumentKind, ...]] = (
     # ростқавлона аст — саҳифаи корӣ ба ҷои 404.
     _kind(
         "crm_attachment",
+        # Ба лоиҳа баста НЕСТ — сатр умумиширкатист (ниг. `project_field`).
+        project_field=None,
         model_path="apps.crm.attachment_models.CRMAttachment",
         module="crm",
         view_permission="crm_attachment.view",
@@ -863,6 +944,40 @@ def _check_file_path(model: Any, kind: DocumentKind) -> None:
         )
 
 
+def _check_project_path(model: Any, kind: DocumentKind) -> None:
+    """``project_field`` бояд ВОҚЕАН ба ``projects.Project`` бирасад.
+
+    *** ЧАРО ИН САНҶИШ ВАҚТИ IMPORT АСТ, НА ВАҚТИ ПУРСИШ ***
+
+    Роҳи нодуруст (``unit.projekt``, ё роҳе, ки ба модели дигар мерасад) дар
+    ``resolve_path`` ХОМӮШОНА ``None`` медиҳад — ва ``None`` дар индекс маънои
+    «ҳуҷҷати бе лоиҳа» дорад, яъне барои навъи ба лоиҳа баста ЯКБОРА тамоми
+    сатрҳо аз доира берун меафтоданд ё (бо ``project_nullable``) ба ҲАМА
+    намоён мешуданд. Ҳарду оқибат хомӯшанд ва танҳо дар истеҳсол дида
+    мешаванд. Аз ин рӯ роҳ ҳамон тавре тафтиш мешавад, ки ``file_field``.
+    """
+    if not kind.project_field:
+        if kind.project_nullable:
+            raise RuntimeError(
+                f"documents.registry: навъи «{kind.code}» ``project_nullable`` дорад, "
+                "вале ``project_field`` надорад — ин ҷуфт маъно надорад"
+            )
+        return
+    _check_field_path(model, kind.project_field, kind, "project_field")
+    current = model
+    for part in kind.project_field.split("."):
+        field = current._meta.get_field(part)
+        related = getattr(field, "related_model", None)
+        if related is not None:
+            current = related
+    label = getattr(current, "_meta", None)
+    if label is None or label.label != "projects.Project":
+        raise RuntimeError(
+            f"documents.registry: навъи «{kind.code}» майдони «{kind.project_field}»-ро "
+            f"ҳамчун роҳи лоиҳа эълон мекунад, вале он ба «projects.Project» намерасад"
+        )
+
+
 def _build() -> dict[str, DocumentKind]:
     from apps.permissions.constants import ALL_CODES
 
@@ -883,6 +998,7 @@ def _build() -> dict[str, DocumentKind]:
                     f"apps/permissions/constants.py НЕСТ"
                 )
         _check_file_path(model, kind)
+        _check_project_path(model, kind)
         for label, path in (
             ("title_field", kind.title_field),
             ("number_field", kind.number_field),
