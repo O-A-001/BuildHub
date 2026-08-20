@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -303,9 +303,14 @@ class CostCodeViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
         return Response(self._render(node))
 
 
-class CostCenterViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class CostCenterViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Марказҳои хароҷот — ҳадаф дар лаҳзаи сохтан валид ва баста мешавад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
+    project_scope_nullable = True
     queryset = CostCenter.objects.select_related(
         "project", "building", "block", "floor", "wbs_node", "task", "warehouse"
     ).all()

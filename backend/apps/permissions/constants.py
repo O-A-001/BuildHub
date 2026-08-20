@@ -43,6 +43,19 @@ PERMISSIONS: list[tuple[str, str, str, str, str]] = [
     ),
     # --- Property inventory (Phase 2) ---
     ("project.view", "project", "view", "low", "Дидани лоиҳаҳо"),
+    # 【Доираи лоиҳа】 `project.view` мегӯяд «реестри лоиҳаҳоро мебинад»;
+    # `project.view_all` мегӯяд «дар ҲАМАИ модулҳо маҳдудияти лоиҳа надорад».
+    # Ин ду чизи ГУНОГУНанд ва маҳз барои ҳамин коди ҷудо доранд.
+    #
+    # Бе ин код ҳар корбар танҳо лоиҳаҳои таъиноти ХУДРО мебинад
+    # (`construction.ConstructionRoleAssignment` — манбаи ЯГОНАИ ҳақиқат), ва
+    # корбари БЕ таъинот рӯйхати ХОЛӢ мегирад, на тамоми ширкатро. Ниг.
+    # `apps/permissions/services/authz.py::COMPANY_WIDE_PROJECT_CODES`.
+    #
+    # Хатар `high` аст: он маҳдудияти асосии ҳар домени лоиҳавиро мебардорад —
+    # ҳамон сатҳи `executive.view_company`, ки ҳамин маъноро дар Маркази
+    # роҳбарият дорад.
+    ("project.view_all", "project", "view_all", "high", "Дидани ҲАМАИ лоиҳаҳои ширкат"),
     ("project.create", "project", "create", "medium", "Сохтани лоиҳа"),
     ("project.update", "project", "update", "medium", "Таҳрири лоиҳа"),
     ("project.archive", "project", "archive", "high", "Бойгонии лоиҳа"),
@@ -1952,6 +1965,30 @@ _ENGINEERING = _merge(_ENGINEERING, ["file.upload"])
 # парчамро эҳтиром кунанд, БАЪД `construction.view` ба `employee` дода шавад.
 # То он вақт коргаре, ки бояд вазифаҳоро бинад, нақши `foreman`/`engineer` ё
 # нақши фармоишии ширкат мегирад.
+
+# --- Доираи лоиҳа: кӣ ҲАМАИ лоиҳаҳоро мебинад --------------------------------
+# 【ЧАРО МАҲЗ ДАР ОХИРИ ФАЙЛ】 Ҳамон сабаби блоки Phase 15 боло: бандлҳо дар
+# ҷараёни файл чанд бор аз нав баста мешаванд, ва илова бояд ба ҲОЛАТИ
+# НИҲОИИ онҳо расад.
+#
+# 【ЧАРО МАҲЗ ИН ДУ БАНДЛ】
+#   * `_MANAGER` (`director`, `sales_director`) — онҳо аллакай
+#     `executive.view_company`-ро доранд, яъне қарори «ин нақш тамоми
+#     ширкатро мебинад» ПЕШТАР қабул шудааст. Иловаи `project.view_all`
+#     ҳамон қарорро ба забони домен-нейтралӣ такрор мекунад ва ҳеҷ дари
+#     наверо намекушояд.
+#   * `_ACCOUNTING` (`accountant`, `cashier`) — китоби МОЛИЯВИИ ширкат аз
+#     рӯи табиати худ ягона аст: давра, CBS, ҳисобномаи таъминкунанда ва
+#     мутобиқати бонк байнилоиҳавӣ баста мешаванд. Муҳосибе, ки
+#     `ConstructionRoleAssignment` надорад (ва ҳеҷ гоҳ намегирад — ӯ дар
+#     майдон нақши сохтмонӣ надорад), бе ин код рӯйхати ХОЛӢ мегирифт.
+#
+# 【БА КӢ ҚАСДАН ДОДА НАМЕШАВАД】 `project_manager`, `engineer`, `foreman`,
+# `contractor`, `procurement_manager`, `branch_manager` — маҳз ҳамон
+# нақшҳое, ки корашон ба лоиҳаи МУШАХХАС баста аст. Онҳо лоиҳаҳои таъиноти
+# худро мебинанд ва бе таъинот ҲЕҶ ЧИЗ.
+_MANAGER = _merge(_MANAGER, ["project.view_all"])
+_ACCOUNTING = _merge(_ACCOUNTING, ["project.view_all"])
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {

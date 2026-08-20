@@ -37,7 +37,7 @@ from rest_framework.response import Response
 
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
@@ -87,9 +87,13 @@ _CONTRACT_CRUD_PERMISSIONS: dict[str, str] = {
 }
 
 
-class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectContractViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Шартномаи лоиҳа: CRUD-и draft + lifecycle + revision."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ProjectContract.objects.select_related(
             "project", "counterparty_supplier", "file", "source_supplier_contract"
@@ -311,9 +315,13 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
         return Response(json_safe(services_contract.contract_summary(self.get_object())))
 
 
-class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectContractLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои шартнома: mutation танҳо дар ``draft``; ``amount`` СЕРВЕР-ҳисоб."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "contract__project_id"
     queryset = ProjectContractLine.objects.select_related("contract", "cost_code", "wbs_node").all()
     serializer_class = ProjectContractLineSerializer
     detail_serializer_class = ProjectContractLineSerializer
@@ -391,6 +399,7 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
 
 class ContractRevisionViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
@@ -404,6 +413,8 @@ class ContractRevisionViewSet(
     ҳикояи дилхоҳ табдил меёфт.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "contract__project_id"
     queryset = ContractRevision.objects.select_related("contract", "approved_by").all()
     serializer_class = ContractRevisionSerializer
     detail_serializer_class = ContractRevisionSerializer
@@ -451,9 +462,13 @@ class ContractRevisionViewSet(
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
 
-class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ContractMilestoneViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Ҷадвали марҳилаҳои пардохт; ``status`` аз матритсаи гузариш мегузарад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "contract__project_id"
     queryset = ContractMilestone.objects.select_related("contract").all()
     serializer_class = ContractMilestoneSerializer
     detail_serializer_class = ContractMilestoneSerializer
@@ -529,6 +544,7 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
 
 class CommitmentViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -536,6 +552,8 @@ class CommitmentViewSet(
 ):
     """Ledger-и ӯҳдадорӣ — хондан + ``release`` (ниг. шарҳи модул)."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = Commitment.objects.select_related("project", "cost_code").all()
     serializer_class = CommitmentSerializer
     detail_serializer_class = CommitmentSerializer

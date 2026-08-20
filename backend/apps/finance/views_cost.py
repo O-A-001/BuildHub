@@ -37,9 +37,10 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -80,10 +81,12 @@ _COST_CRUD_PERMISSIONS: dict[str, str] = {
 
 
 class ProjectCostTransactionViewSet(
-    AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
 ):
     """Ledger-и хароҷот: CRUD-и ``pending`` + ``post``/``reverse``/``allocations``."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ProjectCostTransaction.objects.select_related(
             "project", "cost_code", "category", "wbs_node", "building", "reversed_by"
@@ -298,12 +301,22 @@ class ProjectCostTransactionViewSet(
         project = Project.objects.for_company(request.company).filter(pk=project_id).first()
         if project is None:
             raise err.FinanceWrongTenant()
+        # ``detail=False`` аст ва бинобар ин ``get_queryset`` ба он ҲЕҶ
+        # даст намерасонад: лоиҳа рост аз параметр меояд. Бе ин санҷиш
+        # ҳамон холигоҳе мемонд, ки дар analytics буд — рақамҳои лоиҳаи
+        # бегона бо ЯК параметр.
+        if not authz.project_in_scope(getattr(request, "membership", None), project.pk):
+            raise err.FinanceWrongTenant()
         return Response(json_safe(services_cost.project_cost_summary(project)))
 
 
-class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class CostAllocationViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Реестри тақсимҳо: mutation танҳо то пости транзаксия (гейт дар service)."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "transaction__project_id"
     queryset = CostAllocation.objects.select_related(
         "transaction", "cost_code", "wbs_node", "building", "task"
     ).all()
@@ -381,6 +394,7 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
 
 class CostTransferViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
@@ -395,6 +409,8 @@ class CostTransferViewSet(
     мешавад — ҳамон мантиқи сторно.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = CostTransfer.objects.select_related(
         "project",
         "from_cost_code",

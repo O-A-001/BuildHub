@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
@@ -66,9 +66,13 @@ _ESTIMATE_CRUD: dict[str, str] = {
 }
 
 
-class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class EstimateViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Смета/BOQ: CRUD, lifecycle, муқоиса ва табдил ба буҷети draft."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         Estimate.objects.select_related("project", "prepared_by", "reviewed_by", "approved_by")
         .prefetch_related("items", "sections")
@@ -276,9 +280,13 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
         return Response(data, status=201)
 
 
-class EstimateSectionViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class EstimateSectionViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Бахшҳои смета — CRUD-и оддии versioned бо дарвозаи таҳриршавандагӣ."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "estimate__project_id"
     queryset = EstimateSection.objects.select_related("estimate").all()
     serializer_class = EstimateSectionSerializer
     detail_serializer_class = EstimateSectionSerializer
@@ -334,9 +342,13 @@ class EstimateSectionViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class EstimateItemViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои смета — ҳар mutation сарлавҳаро қулф ва ``total``-ро аз нав ҳисоб мекунад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "estimate__project_id"
     queryset = EstimateItem.objects.select_related(
         "estimate", "section", "cost_code", "building", "wbs_node"
     ).all()

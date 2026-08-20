@@ -37,7 +37,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
@@ -88,9 +88,13 @@ _INVOICE_CRUD_PERMISSIONS: dict[str, str] = {
 }
 
 
-class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class VendorInvoiceViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Ҳисобномаи таъминкунанда: CRUD-и draft + lifecycle + мутобиқат."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         VendorInvoice.objects.select_related("project", "supplier", "contract", "purchase_order")
         .prefetch_related("lines", "attachments")
@@ -341,9 +345,13 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         return Response(json_safe(InvoiceAttachmentSerializer(attachment).data), status=201)
 
 
-class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class VendorInvoiceLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои ҳисобнома: mutation танҳо дар ``draft``; ``amount`` СЕРВЕР-ҳисоб."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "invoice__project_id"
     queryset = VendorInvoiceLine.objects.select_related(
         "invoice", "cost_code", "po_line", "contract_line", "goods_receipt_line", "wbs_node"
     ).all()
@@ -421,6 +429,7 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
 
 class PaymentRecordViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -433,6 +442,8 @@ class PaymentRecordViewSet(
     мемонанд, дар ҳоле ки PATCH таърихи пулро хомӯшона иваз мекард.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         PaymentRecord.objects.select_related("project", "supplier", "invoice", "reversed_by")
         .prefetch_related("allocations")
@@ -587,6 +598,7 @@ class PaymentRecordViewSet(
 
 class PaymentAllocationViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -599,6 +611,8 @@ class PaymentAllocationViewSet(
     тағйир ёбад — ва қарзи таъминкунанда аз ҳаракати пул ҷудо мешуд.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "payment__project_id"
     queryset = PaymentAllocation.objects.select_related("payment", "invoice").all()
     serializer_class = PaymentAllocationSerializer
     detail_serializer_class = PaymentAllocationSerializer

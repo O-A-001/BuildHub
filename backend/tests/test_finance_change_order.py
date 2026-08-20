@@ -177,6 +177,23 @@ def _stage(make_company, make_user, auth_client, *, budget_amount="100000.00"):
     }
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ сатрро НАМЕБИНАД.
+
+    Пас аз ``ProjectScopedViewSetMixin`` (ниг.
+    ``tests/test_finance_project_scope.py``) хониши молия ду қабат дорад:
+    ширкат ВА лоиҳа. Муҳандиси бе ``ConstructionRoleAssignment`` дар доираи
+    худ СИФР лоиҳа дорад ва 404 мегирад — ин рафтори ДУРУСТ аст. Ин тест
+    матритсаи ИҶОЗАТ-ро месанҷад, на доираро, бинобар ин актёр бояд ба
+    лоиҳаи саҳна воқеан таъин шуда бошад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 # =============================================================================
 # Сохтан ва ҳисоби СЕРВЕР
 # =============================================================================
@@ -748,6 +765,7 @@ def test_change_order_permission_matrix(make_company, make_user, auth_client):
     stage = _stage(make_company, make_user, auth_client)
     engineer = make_user()
     _member(stage["company"], engineer, role="engineer")
+    _assign_to_project(stage["company"], engineer, stage["project"])
     engineer_client = auth_client(engineer, stage["company"])
 
     denied = engineer_client.post(CHANGE_ORDERS_URL, _payload(stage["project"]), format="json")

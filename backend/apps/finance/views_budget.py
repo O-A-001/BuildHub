@@ -29,7 +29,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
@@ -68,9 +68,13 @@ _BUDGET_CRUD: dict[str, str] = {
 }
 
 
-class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectBudgetViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Буҷет: CRUD, lifecycle, ревизия, импорт ва snapshot-ҳо."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ProjectBudget.objects.select_related("project", "approved_by")
         .prefetch_related("lines")
@@ -303,9 +307,13 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         return Response(BudgetSnapshotSerializer(rows, many=True).data)
 
 
-class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class BudgetLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои буҷет — ҳар mutation сарлавҳаро қулф ва ҷамъро аз нав ҳисоб мекунад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "budget__project_id"
     queryset = BudgetLine.objects.select_related(
         "budget", "cost_code", "category", "building", "wbs_node"
     ).all()
