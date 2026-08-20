@@ -2,7 +2,7 @@
 
 import React from "react";
 import { AuthProvider } from "@buildhub/auth";
-import { LocaleProvider } from "./locale";
+import { LocaleProfileSync, LocaleProvider } from "./locale";
 import { SaasEntitlementProvider } from "./features/saas/shared/entitlements";
 
 // *** ЧАРО `SaasEntitlementProvider` МАҲЗ ИН ҶО ***
@@ -15,6 +15,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <LocaleProvider>
       <AuthProvider>
+        {/*
+          *** ЧАРО `LocaleProfileSync` ИН ҶО, ДОХИЛИ `AuthProvider` ***
+          Забони интерфейс акнун ба профили корбар низ навишта мешавад
+          (`PATCH /auth/me/preferences/`), вале худи `LocaleProvider` БЕРУН аз
+          сессия меистад — саҳифаи вуруд ва барқарорсозии парол ҳам тарҷума
+          мехоҳанд. Ин компонент ҳамон пул аст: вай `useAuth()`-ро дошта
+          метавонад ва функсияи навиштро ба provider медиҳад. Бе он ҳеҷ чиз
+          намешиканад — забон танҳо дар `localStorage` мемонад.
+        */}
+        <LocaleProfileSync />
         <SaasEntitlementProvider>{children}</SaasEntitlementProvider>
       </AuthProvider>
     </LocaleProvider>

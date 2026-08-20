@@ -8,6 +8,8 @@ urlpatterns = [
     path("logout/", views.LogoutView.as_view(), name="auth-logout"),
     path("logout-all/", views.LogoutAllView.as_view(), name="auth-logout-all"),
     path("me/", views.MeView.as_view(), name="auth-me"),
+    # Ягона роҳи НАВИШТи профили худи корбар — ниг. ``MePreferencesView``.
+    path("me/preferences/", views.MePreferencesView.as_view(), name="auth-me-preferences"),
     path("companies/", views.CompaniesView.as_view(), name="auth-companies"),
     path("select-company/", views.SelectCompanyView.as_view(), name="auth-select-company"),
     path("password/change/", views.ChangePasswordView.as_view(), name="auth-password-change"),
