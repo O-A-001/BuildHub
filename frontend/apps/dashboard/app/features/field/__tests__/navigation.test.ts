@@ -11,11 +11,16 @@
 //      режими `standalone` браузерро мекушояд ва корбарро аз барномаи худ
 //      берун мебарорад.
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 import { hasTranslation, LOCALES } from "@buildhub/i18n";
 
 import {
   FIELD_HOME,
+  FIELD_MORE_ITEMS,
   FIELD_NAV_ITEMS,
   FIELD_NAV_PERMISSIONS,
   canSeeFieldNavItem,
@@ -24,8 +29,10 @@ import {
   isFieldNavItemActive,
   normalizePath,
   showFieldNav,
+  visibleFieldMoreItems,
   visibleFieldNavItems,
 } from "../navigation";
+import { FIELD_TODAY_SECTION_DEFS } from "../views/today-view";
 import { FIELD_PERMISSIONS, FIELD_PWA_SCOPE, fieldRoutes, isFieldPath } from "../shared/constants";
 
 const all = (): ((code: string) => boolean) => () => true;
@@ -168,5 +175,106 @@ describe("реестри навигатсияи майдонӣ · роҳ ва ҳ
     expect(isFieldPath("/field/tasks")).toBe(true);
     expect(isFieldPath("/fieldwork")).toBe(false);
     expect(isFieldPath("/dashboard")).toBe(false);
+  });
+});
+
+// =============================================================================
+// РӮЙХАТИ «БЕШТАР» — ДАРВОЗАИ ЭКРАНҲОИ БЕРУН АЗ НАВОР
+// =============================================================================
+//
+// *** ЧАРО ИН БЛОК ВУҶУД ДОРАД ***
+// Санҷиши ЗИНДА ошкор кард, ки се экрани корӣ (`/field/daily-report`,
+// `/field/progress`, `/field/documents`) дар ТАМОМИ барнома ягон истиноди
+// даромад надоштанд. Онҳо мавҷуд буданд, бор мешуданд ва маълумоти воқеӣ
+// нишон медоданд — вале ба онҳо расидан танҳо бо навиштани ДАСТИИ суроға
+// имконпазир буд.
+//
+// Тести зерин рӯйхати экранҳоро аз СИСТЕМАИ ФАЙЛҲО мегирад, на аз рӯйхати
+// дастӣ. Маҳз ин фарқи ҳалкунанда аст: экрани НАВ, ки касе фардо илова
+// мекунад ва дар ҳеҷ реестр қайд намекунад, ҳамин тестро МЕШИКАНАД. Рӯйхати
+// дастӣ дар ин ҷо ҳамон холигоҳро такрор мекард, ки ошкор шудааст.
+
+/** Ҳамаи роҳҳои `app/(field)/field/*` — манбаи ҲАҚИҚИИ экранҳо. */
+function screenRoutesOnDisk(): string[] {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const root = path.resolve(here, "..", "..", "..", "(field)", "field");
+  return fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    // Сегменти динамикӣ (`[id]`) экрани мустақил нест — ба он аз рӯйхати
+    // волидайн мераванд, на аз меню.
+    .filter((entry) => !entry.name.startsWith("["))
+    .map((entry) => `/field/${entry.name}`)
+    .sort();
+}
+
+/** Ҳар роҳе, ки корбар бо ЛАМС расида метавонад. */
+function reachableRoutes(): Set<string> {
+  const reachable = new Set<string>();
+  for (const item of FIELD_NAV_ITEMS) reachable.add(item.href);
+  for (const item of FIELD_MORE_ITEMS) reachable.add(item.href);
+  for (const section of FIELD_TODAY_SECTION_DEFS) {
+    if (section.route !== null) reachable.add(section.route);
+  }
+  return reachable;
+}
+
+describe("реестри навигатсияи майдонӣ · рӯйхати «Бештар»", () => {
+  it("ҲАР экрани дискӣ ҳадди аққал ЯК роҳи ламсӣ дорад", () => {
+    const reachable = reachableRoutes();
+    // `/field/login` истисно аст ва ин ҳолати ВОҚЕӢ мебошад, на фаромӯшӣ:
+    // ба он корбари БЕ сессия аз ҷониби `FieldShell` бурда мешавад, ва
+    // корбари воридшуда ҳеҷ гоҳ набояд банди «Вуруд»-ро бинад.
+    const orphans = screenRoutesOnDisk().filter(
+      (route) => route !== "/field/login" && !reachable.has(route)
+    );
+    expect(orphans).toEqual([]);
+  });
+
+  it("бандҳои «Бештар» бо навори поёнӣ такрор намешаванд", () => {
+    // Такрор корбарро ба шубҳа мебурд: як экран дар ду ҷои гуногуни як саҳифа.
+    const navHrefs = new Set(FIELD_NAV_ITEMS.map((item) => item.href));
+    const duplicates = FIELD_MORE_ITEMS.filter((item) => navHrefs.has(item.href));
+    expect(duplicates).toEqual([]);
+  });
+
+  it("ҳеҷ матни сахткодшуда надорад — танҳо калиди i18n дар ҳар се забон", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const item of FIELD_MORE_ITEMS) {
+        if (!hasTranslation(locale, item.labelKey)) missing.push(`${locale}: ${item.labelKey}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("ҳар банд иҷозат талаб мекунад ва бе он пинҳон мешавад", () => {
+    // Дар «Бештар» банди ШАХСӢ нест: ҳар сатр маълумоти ШИРКАТро мекушояд.
+    expect(FIELD_MORE_ITEMS.every((item) => item.permission !== undefined)).toBe(true);
+    expect(visibleFieldMoreItems(none())).toEqual([]);
+    expect(visibleFieldMoreItems(all())).toEqual(FIELD_MORE_ITEMS);
+  });
+
+  it("иҷозати як домен экранҳои домени ДИГАРро намекушояд", () => {
+    const construction = visibleFieldMoreItems(only(FIELD_PERMISSIONS.tasks));
+    expect(construction.map((item) => item.href)).toEqual([
+      "/field/daily-report",
+      "/field/progress",
+      "/field/inspections",
+      "/field/defects",
+      "/field/documents",
+    ]);
+
+    const warehouse = visibleFieldMoreItems(only(FIELD_PERMISSIONS.warehouse));
+    expect(warehouse.map((item) => item.href)).toEqual(["/field/materials", "/field/equipment"]);
+  });
+
+  it("ҳар роҳ дар доираи PWA мемонад", () => {
+    // Роҳи берун аз `/field/` дар режими `standalone` браузерро мекушояд ва
+    // корбарро аз барномаи худ берун мебарорад.
+    for (const item of FIELD_MORE_ITEMS) {
+      expect(item.href.startsWith(FIELD_PWA_SCOPE)).toBe(true);
+      expect(isFieldPath(item.href)).toBe(true);
+    }
   });
 });

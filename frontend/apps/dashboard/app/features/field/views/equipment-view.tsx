@@ -73,6 +73,7 @@ import { EQUIPMENT_DOWNTIME_SEVERITIES } from "@buildhub/types";
 
 import { useLocale } from "../../../locale";
 import {
+  FIELD_PERMISSIONS,
   FieldBadge,
   FieldEmptyState,
   FieldErrorState,
@@ -99,8 +100,14 @@ import {
 // `materials-view.tsx`. Нусхаи дуюм сохта намешавад.
 import { readFieldPresignedUpload } from "./reporting-shared";
 
-/** Кодҳои `apps/equipment/views.py` — маҳз `warehouse.*`, на `equipment.*`. */
-export const EQUIPMENT_VIEW_PERMISSION = "warehouse.view";
+/**
+ * Кодҳои `apps/equipment/views.py` — маҳз `warehouse.*`, на `equipment.*`.
+ *
+ * Гейти ХОНИШ ба `FIELD_PERMISSIONS.warehouse` ишора мекунад: ҳамон кодро
+ * реестри навигатсия (`FIELD_MORE_ITEMS`) ва «Имрӯз» низ талаб мекунанд, ва
+ * такрори сатрӣ дар чор ҷой рӯзе аз ҳам ҷудо мешуд.
+ */
+export const EQUIPMENT_VIEW_PERMISSION: string = FIELD_PERMISSIONS.warehouse;
 export const EQUIPMENT_USAGE_PERMISSION = "warehouse.issue";
 export const EQUIPMENT_DOWNTIME_PERMISSION = "warehouse.manage";
 

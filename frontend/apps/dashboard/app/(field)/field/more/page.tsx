@@ -6,6 +6,7 @@ import { useAuth } from "@buildhub/auth";
 import { LOCALES } from "@buildhub/i18n";
 
 import { useLocale } from "../../../locale";
+import { visibleFieldMoreItems } from "../../../features/field/navigation";
 import {
   FieldBadge,
   FieldGuard,
@@ -31,16 +32,44 @@ import {
 // умуман нест — ҷои он ба сарлавҳаи экран дода шудааст. Танзимоти нодир ба
 // «Бештар» меравад, ҳамон тавре ки дар ҳар барномаи мобилӣ.
 export default function FieldMorePage() {
-  const { me, logout } = useAuth();
+  const { me, logout, hasPermission } = useAuth();
   const { t, locale, setLocale } = useLocale();
   const router = useRouter();
   const online = useOnline();
+
+  // Экранҳое, ки дар навори панҷбандаи поёнӣ ҷой надоранд. Сабаби пурраи
+  // мавҷудияти ин рӯйхат дар `features/field/navigation.ts` навишта шудааст:
+  // бе он се экран (`daily-report`, `progress`, `documents`) дар ТАМОМИ барнома
+  // ягон истиноди даромад надоштанд ва танҳо бо навиштани дастии суроға кушода
+  // мешуданд.
+  const screens = visibleFieldMoreItems(hasPermission);
 
   return (
     <FieldGuard>
       <FieldPageHeader title={t("field.more.title")} />
 
       <div style={{ display: "grid", gap: 16 }}>
+        {screens.length === 0 ? null : (
+          <section style={fieldCardStyle} data-testid="field-more-screens">
+            <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
+              {t("field.nav.label")}
+            </h2>
+            <nav aria-label={t("field.nav.label")} style={{ display: "grid", gap: 8 }}>
+              {screens.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="bhfl-btn"
+                  style={{ display: "block" }}
+                  data-testid={`field-more-link-${item.href}`}
+                >
+                  {t(item.labelKey)}
+                </Link>
+              ))}
+            </nav>
+          </section>
+        )}
+
         <section style={fieldCardStyle}>
           <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
             {t("field.more.account")}

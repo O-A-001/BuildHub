@@ -123,8 +123,8 @@ export const FIELD_TODAY_SECTION_DEFS: readonly FieldTodaySectionDef[] = [
   { code: "tasks", permission: "construction.view", route: fieldRoutes.tasks },
   { code: "inspections", permission: "construction.view", route: "/field/inspections" },
   { code: "defects", permission: "construction.view", route: "/field/defects" },
-  { code: "deliveries", permission: "warehouse.view", route: "/field/materials" },
-  { code: "equipment", permission: "warehouse.view", route: "/field/equipment" },
+  { code: "deliveries", permission: FIELD_PERMISSIONS.warehouse, route: "/field/materials" },
+  { code: "equipment", permission: FIELD_PERMISSIONS.warehouse, route: "/field/equipment" },
   { code: "notifications", permission: "notification.view", route: fieldRoutes.notifications },
   { code: "approvals", permission: "approval.inbox_view", route: null },
 ];

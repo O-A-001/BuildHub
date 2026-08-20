@@ -165,10 +165,26 @@ export default function FieldLoginPage() {
             ОШКОРИ ҳуҷҷат ростқавлонатар аст, ва ин ҷараён нодир мебошад.
             Саҳифаи ҷудои барқарорсозӣ дар доираи `/field/` ин мавҷ сохта
             намешавад: он нусхаи сеюми ҳамон ду форма мебуд. */}
+        {/*
+          `bhfl-touch` ин ҷо на ороиш, балки ислоҳи камбудии ЧЕНШУДА аст: дар
+          390px ин истинод 358×20px буд, яъне баландии ҳадафи ламс 20px — камтар
+          аз ду карат назар ба `FIELD_TOUCH_TARGET_MIN` (48px, WCAG 2.2 §2.5.8).
+          Истиснои «истиноди дохили ҷумла»-и ҳамон меъёр ба ин ҷо ТААЛЛУҚ
+          НАДОРАД: он унсури мустақили сатҳи блок аст, на калимаи дохили матн.
+          Дар майдон корбар бо дасткаш ва бо як даст кор мекунад — маҳз ин
+          ҳисоб дар `shared/constants.ts` навишта шудааст.
+        */}
         <a
           href="/reset-password"
           data-testid="field-login-forgot-password"
-          style={{ fontSize: 15, color: "#2563eb", textAlign: "center" }}
+          className="bhfl-touch"
+          style={{
+            fontSize: 15,
+            color: "#2563eb",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
           {t("auth.forgotPassword")}
         </a>

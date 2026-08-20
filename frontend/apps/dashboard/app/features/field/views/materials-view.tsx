@@ -67,6 +67,7 @@ import type {
 
 import { useLocale } from "../../../locale";
 import {
+  FIELD_PERMISSIONS,
   FieldBadge,
   FieldBanner,
   FieldEmptyState,
@@ -99,13 +100,18 @@ import { readFieldPresignedUpload } from "./reporting-shared";
 /**
  * Гейти ХОНИШ ва гейти НАВИШТ — ҳамон кодҳои `views_receiving.py`.
  *
- * *** ЧАРО ИН ҶО, НА ДАР `shared/constants.ts` ***
- * `FIELD_PERMISSIONS`-и пойдевор танҳо се банди навори поёниро дорад ва он
- * файл ба мавҷи ПОЙДЕВОР тааллуқ дорад. Экранҳое, ки берун аз навор мемонанд,
- * коди худро дар паҳлуи худи экран эълон мекунанд — ҳамин тавр хонанда дарҳол
- * мебинад, ки ин экран кадом сарҳадро мекушояд.
+ * *** ЧАРО ГЕЙТИ ХОНИШ ДИГАР САТРИ ХОМ НЕСТ ***
+ * Пеш ин ҷо `"warehouse.view"`-и дастӣ меистод, зеро `FIELD_PERMISSIONS` танҳо
+ * се банди навори поёниро медонист. Ҳоло реестри навигатсия рӯйхати «Бештар»-ро
+ * низ дорад (`FIELD_MORE_ITEMS`) ва ҲАМОН кодро талаб мекунад — сатри хом чорум
+ * мешуд ва рӯзе яке аз чор аз се дигар ҷудо мегашт. НОМИ содирот бетағйир
+ * мемонад: он ҳанӯз ҳам мегӯяд, ки ин экран кадом сарҳадро мекушояд — акнун
+ * танҳо ба манбаи ЯГОНА ишора мекунад.
+ *
+ * Гейти НАВИШТ (`warehouse.receive`) ин ҷо мемонад: онро ҳеҷ ҷои дигар талаб
+ * намекунад ва ба реестри навигатсия дахл надорад.
  */
-export const MATERIALS_VIEW_PERMISSION = "warehouse.view";
+export const MATERIALS_VIEW_PERMISSION: string = FIELD_PERMISSIONS.warehouse;
 export const MATERIALS_RECEIVE_PERMISSION = "warehouse.receive";
 
 const RECEIPT_TONES: Readonly<Record<string, FieldTone>> = {
