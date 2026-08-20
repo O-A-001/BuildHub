@@ -172,7 +172,7 @@ function safeImageUrl(value: string | null | undefined): string | null {
 }
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
-  const { me, loading, logout, client } = useCustomerAuth();
+  const { me, loading, logout, client, refreshMe } = useCustomerAuth();
   const { locale, setLocale, t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -180,10 +180,70 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const [branding, setBranding] = useState<PortalBranding | null>(null);
   //: Логотипи ширкат бор нашуд — ниг. шарҳи `onError` дар `header`.
   const [logoBroken, setLogoBroken] = useState(false);
+  //: Интихоби забон ба сервер фиристода шуда истодааст.
+  const [languageSaving, setLanguageSaving] = useState(false);
+  //: Навишти забон ноком шуд — ниг. `role="alert"`-и зери интихобкунак.
+  const [languageFailed, setLanguageFailed] = useState(false);
 
   useEffect(() => {
     if (!loading && me === null) router.replace("/login");
   }, [loading, me, router]);
+
+  // ===========================================================================
+  // *** ЗАБОН: САРЧАШМАИ ҲАҚИҚАТ ПРОФИЛИ СЕРВЕР АСТ, НА `localStorage` ***
+  // ===========================================================================
+  //
+  // *** НУҚСИ ВОҚЕӢ, КИ ИН ДУ БЛОК ОНРО МЕБАНДАНД ***
+  //
+  // Интихобкунаки забони ҳамин сарлавҳа то ин мавҷ ТАНҲО `setLocale`-ро даъват
+  // мекард ва он танҳо ба `localStorage["bh.locale"]` менавишт. Дар натиҷа:
+  //
+  //     харидор дар сарлавҳа «Русӣ»-ро интихоб мекунад
+  //     -> матни экран русӣ мешавад
+  //     -> `CustomerProfile.preferred_language` ҳамоно `tg` мемонад
+  //     -> `GET /portal/progress/` матни ТОҶИКӢ бармегардонад
+  //        (`views_portal_progress._row` -> `profile.preferred_language`)
+  //
+  // Яъне пас аз навсозии саҳифа интерфейс русӣ ва маълумоти сервер тоҷикӣ
+  // мешуд — ду забон дар ЯК экран. Ва ваъдаи ошкори худи мо
+  // (`customerPortal.profile.languageHint` — «Забон дар ҳамаи дастгоҳҳои шумо
+  // нигоҳ дошта мешавад») аз сарлавҳа ДУРӮҒ мебаромад: дар телефони дуюм
+  // ҳамон харидор боз тоҷикиро мегирифт.
+  //
+  // Форма дар `/profile` ин корро аллакай ДУРУСТ мекард
+  // (`ProfileSettings.onSubmit` -> `PATCH /portal/me/`). Яъне портал ДУ роҳи
+  // ивази забон дошт ва танҳо якеаш ҳақиқӣ буд.
+  //
+  // *** ҚАРОР: ЯК САРЧАШМА ***
+  // 1. Профил ба забони интерфейс ҲОКИМ аст (эффекти зерин) — сессия ҳар бор,
+  //    ки барқарор мешавад, `localStorage`-ро бо қимати сервер ҳамоҳанг
+  //    мекунад. `localStorage` намемонад, вале вазифаи он акнун танҳо
+  //    ПЕШГИРИИ ҷаҳиши забон то расидани `GET /portal/me/` аст.
+  // 2. Интихобкунак АВВАЛ ба сервер менависад ва танҳо баъди тасдиқ забони
+  //    экранро иваз мекунад (ҳамон тартиби `ProfileSettings`). Агар дархост
+  //    ноком шавад, ҳеҷ чиз тағйир намеёбад ва харидор инро мебинад — вагарна
+  //    ҳамон ҷудошавии боло бесадо бармегашт.
+  useEffect(() => {
+    if (me === null) return;
+    setLocale(me.preferred_language as Locale);
+  }, [me, setLocale]);
+
+  const changeLanguage = async (next: Locale): Promise<void> => {
+    if (next === locale) return;
+    setLanguageFailed(false);
+    setLanguageSaving(true);
+    try {
+      await client.customerPortal.me.patch({ preferred_language: next });
+      setLocale(next);
+      // Профили нав ҳамон қиматро тасдиқ мекунад — эффекти боло баъд аз он
+      // бетағйир мемонад ва ҳалқа ба вуҷуд намеояд.
+      await refreshMe();
+    } catch {
+      setLanguageFailed(true);
+    } finally {
+      setLanguageSaving(false);
+    }
+  };
 
   // *** БРЕНДИНГИ ШИРКАТ: ЯК БОР, БЕ ГЕЙТ ***
   // Кабинет то ин мавҷ номи СОБИТи «Кабинети харидор»-ро нишон медод — яъне
@@ -332,7 +392,13 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
           <select
             id="portal-locale"
             value={locale}
-            onChange={(event) => setLocale(event.target.value as Locale)}
+            // Ҳангоми навишт баста аст: ду дархости паиҳам метавонистанд бо
+            // тартиби дилхоҳ баргарданд ва профилро бо интихоби КӮҲНА банданд.
+            disabled={languageSaving}
+            aria-describedby={languageFailed ? "portal-locale-error" : undefined}
+            onChange={(event) => {
+              void changeLanguage(event.target.value as Locale);
+            }}
           >
             {LOCALES.map((code) => (
               <option key={code} value={code}>
@@ -340,6 +406,17 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               </option>
             ))}
           </select>
+          {/*
+            Нокомии навишт бесадо намемонад. Худи интихобкунак ба `locale`
+            баста аст, бинобар ин он худ ба худ ба забони пештара бармегардад —
+            вале БЕ ин ҷумла харидор танҳо мебинад, ки интихобаш «нагирифт», ва
+            сабабашро намедонад (§28).
+          */}
+          {languageFailed ? (
+            <span id="portal-locale-error" className="error" role="alert">
+              {t("customerPortal.common.language.saveFailed")}
+            </span>
+          ) : null}
           <button type="button" onClick={() => void logout()}>
             {t("customerPortal.auth.logout.action")}
           </button>

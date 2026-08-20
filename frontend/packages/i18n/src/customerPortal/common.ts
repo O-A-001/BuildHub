@@ -52,6 +52,11 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.common.language.tg": "Тоҷикӣ",
     "customerPortal.common.language.ru": "Русӣ",
     "customerPortal.common.language.en": "Англисӣ",
+    // Забон дар ҳисоби СЕРВЕР нигоҳ дошта мешавад, бинобар ин интихоб дархост
+    // мефиристад ва метавонад ноком шавад. Ҷумла ба харидор мегӯяд, ки чӣ шуд
+    // ва чӣ кор кунад — на танҳо «хато».
+    "customerPortal.common.language.saveFailed":
+      "Забонро иваз карда нашуд. Пайвастро санҷед ва аз нав кӯшиш кунед.",
 
     // --- ёрӣ ---
     "customerPortal.common.help.title": "Ёрӣ лозим аст?",
@@ -97,6 +102,8 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.common.language.tg": "Таджикский",
     "customerPortal.common.language.ru": "Русский",
     "customerPortal.common.language.en": "Английский",
+    "customerPortal.common.language.saveFailed":
+      "Не удалось сменить язык. Проверьте соединение и попробуйте снова.",
 
     "customerPortal.common.help.title": "Нужна помощь?",
     "customerPortal.common.help.text":
@@ -140,6 +147,8 @@ export const common: CustomerPortalNamespace = {
     "customerPortal.common.language.tg": "Tajik",
     "customerPortal.common.language.ru": "Russian",
     "customerPortal.common.language.en": "English",
+    "customerPortal.common.language.saveFailed":
+      "Could not change the language. Check your connection and try again.",
 
     "customerPortal.common.help.title": "Need help?",
     "customerPortal.common.help.text":

@@ -105,6 +105,10 @@ const COMMON_KEYS = [
   "customerPortal.common.language.tg",
   "customerPortal.common.language.ru",
   "customerPortal.common.language.en",
+  // Забон дар профили СЕРВЕР нигоҳ дошта мешавад, бинобар ин интихоб
+  // метавонад ноком шавад — ва он гоҳ харидор сабабро мебинад, на танҳо
+  // интихобкунаки «баргаштаистода».
+  "customerPortal.common.language.saveFailed",
   "customerPortal.common.help.title",
   "customerPortal.common.help.text",
   // навигатсияи мобилӣ — 11 бахши қарордоди Phase 9 + номи худи меню.

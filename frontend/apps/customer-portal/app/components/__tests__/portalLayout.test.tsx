@@ -4,15 +4,16 @@
 // мавҷи оянда худ ба худ кушода мешавад.
 
 import React from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@buildhub/i18n";
+import type { CustomerPortalMe, PortalLanguage } from "@buildhub/types";
 import PortalLayout from "../../(portal)/layout";
 import { resetUnreadCount } from "../unreadNotifications";
 import { resetNavigation, routerCalls, setTestLocation } from "./_harness/nextNavigation";
-import { apiError, installFetch } from "./_harness/portalFetch";
-import { fakeMe, renderPortal } from "./_harness/render";
+import { apiError, installFetch, type FakeReply } from "./_harness/portalFetch";
+import { fakeMe, LOCALE_STORAGE_KEY, renderPortal } from "./_harness/render";
 
 const t = (key: string): string => translate("tg", key);
 
@@ -85,6 +86,28 @@ function contrastBetween(first: string, second: string): number {
   const lum = (hex: string): number => 1.05 / contrastWithWhite(hex) - 0.05;
   const [a, b] = [lum(first), lum(second)];
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/**
+ * `/portal/me/`-и ЗИНДА: GET профили ҷориро медиҳад, PATCH онро ИВАЗ мекунад.
+ *
+ * ЧАРО ҷавоби СОБИТ кофӣ нест: тест бояд исбот кунад, ки пас аз навсозии
+ * саҳифа ҳамон забон бармегардад — яъне маҳз он чизе, ки сервер НИГОҲ ДОШТ.
+ * Бо ҷавоби собит ҳар «reload» ҳамон fixture-и аввалро медод ва тест навишти
+ * воқеиро умуман намесанҷид.
+ */
+function liveMe(initial: PortalLanguage = "tg") {
+  let profile = fakeMe({ preferred_language: initial });
+  return {
+    route: (body: unknown): FakeReply => {
+      const patch = body as { preferred_language?: PortalLanguage } | undefined;
+      if (patch?.preferred_language !== undefined) {
+        profile = fakeMe({ preferred_language: patch.preferred_language });
+      }
+      return { status: 200, body: profile };
+    },
+    stored: (): CustomerPortalMe => profile,
+  };
 }
 
 /** Ҷавоби брендинг бо ранги додашуда. */
@@ -195,7 +218,14 @@ describe("protected portal layout", () => {
   });
 
   it("renders every label in the chosen locale", async () => {
-    installFetch(ACTIVE_SESSION);
+    // Забон дар ҲАРДУ ҷо русист: интихоби нигоҳдошташудаи браузер ва профили
+    // сервер. То ин мавҷ ин ҷо танҳо `localStorage` буд ва `preferred_language`
+    // -и fixture тоҷикӣ мемонд — яъне тест худи ҳамон ҷудошавиеро, ки акнун
+    // манъ аст, ҳамчун ҳолати муқаррарӣ сабт мекард.
+    installFetch({
+      ...ACTIVE_SESSION,
+      "/portal/me/": { status: 200, body: fakeMe({ preferred_language: "ru" }) },
+    });
     renderPortal(
       <PortalLayout>
         <p>content</p>
@@ -208,6 +238,98 @@ describe("protected portal layout", () => {
     ).toBeInTheDocument();
     // Калиди хом ҳеҷ гоҳ ба экран намебарояд.
     expect(document.body.textContent).not.toContain("customerPortal.nav.");
+  });
+
+  // ===========================================================================
+  // ЗАБОН: интихоб бояд ба СЕРВЕР расад, вагарна экран ва маълумот ҷудо мешаванд
+  // ===========================================================================
+
+  it("writes the header language choice to the profile, not only to the browser", async () => {
+    const me = liveMe("tg");
+    const installed = installFetch({ ...ACTIVE_SESSION, "/portal/me/": me.route });
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    const select = await screen.findByLabelText(t("customerPortal.common.language.label"));
+    expect(select).toHaveValue("tg");
+
+    fireEvent.change(select, { target: { value: "ru" } });
+
+    // 1. Дархости НАВИШТ ба худи профил рафт.
+    await waitFor(() => {
+      const writes = installed.calls.filter(
+        (call) => call.method === "PATCH" && call.url.endsWith("/portal/me/")
+      );
+      expect(writes).toHaveLength(1);
+      expect(writes[0]?.body).toEqual({ preferred_language: "ru" });
+    });
+
+    // 2. Сервер онро нигоҳ дошт.
+    expect(me.stored().preferred_language).toBe("ru");
+
+    // 3. Ва танҳо баъд аз он забони экран иваз шуд.
+    expect(
+      await screen.findByRole("link", { name: translate("ru", "customerPortal.nav.units") })
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("ru");
+  });
+
+  it("brings the same language back after a reload in a browser that stored nothing", async () => {
+    const me = liveMe("tg");
+    installFetch({ ...ACTIVE_SESSION, "/portal/me/": me.route });
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    const select = await screen.findByLabelText(t("customerPortal.common.language.label"));
+    fireEvent.change(select, { target: { value: "en" } });
+    await screen.findByRole("link", { name: translate("en", "customerPortal.nav.units") });
+
+    // «Reload» — ва ҚАСДАН дар браузери ТОЗА: интихоби маҳаллӣ пок мешавад.
+    // Агар забон танҳо дар `localStorage` мезист, ин ҷо тоҷикӣ бармегашт ва
+    // ваъдаи «дар ҳамаи дастгоҳҳои шумо» дурӯғ мебуд.
+    cleanup();
+    window.localStorage.clear();
+    resetUnreadCount();
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    expect(
+      await screen.findByRole("link", { name: translate("en", "customerPortal.nav.units") })
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the old language on screen when the profile write fails", async () => {
+    installFetch({
+      ...ACTIVE_SESSION,
+      "/portal/me/": (body: unknown): FakeReply =>
+        body === undefined ? { status: 200, body: fakeMe() } : apiError(500, "internal_error"),
+    });
+    renderPortal(
+      <PortalLayout>
+        <p>мазмуни ҳимояшуда</p>
+      </PortalLayout>
+    );
+
+    const select = await screen.findByLabelText(t("customerPortal.common.language.label"));
+    fireEvent.change(select, { target: { value: "ru" } });
+
+    // Сабаб гуфта мешавад — интихоби «нагирифта» бе шарҳ намемонад.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      t("customerPortal.common.language.saveFailed")
+    );
+    // Ва экран ба забони пештара мемонад: ҷудошавии экран/сервер сохта нашуд.
+    expect(select).toHaveValue("tg");
+    expect(screen.getByRole("link", { name: t("customerPortal.nav.units") })).toBeInTheDocument();
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("tg");
   });
 
   it("hides the protected content and redirects to /login without a session", async () => {
