@@ -149,6 +149,7 @@ def test_allowed_action_item_component_is_shared(schema_and_stderr):
 SINGLETON_PATHS = (
     "/api/v1/customers/handover-policy/",
     "/api/v1/procurement/settings/",
+    "/api/v1/finance/settings/",
 )
 
 

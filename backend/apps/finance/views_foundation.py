@@ -22,6 +22,7 @@ from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.common.api.schema import SingletonAutoSchema
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
@@ -90,6 +91,17 @@ class FinanceSettingsViewSet(
     ва қулфи сатр.
     """
 
+    # *** ЧАРО `SingletonAutoSchema` ВА `pagination_class = None` ***
+    #
+    # Ин сарҳад ҶАВОБИ ҲАМВОР медиҳад, вале схема `PaginatedFinanceSettingsList`
+    # бо параметрҳои `page`/`page_size` эълон мекард — яъне ҳар мизоҷи аз схема
+    # ТАВЛИДШУДА маҳз дар ин ҷо мешикаст. `@extend_schema(responses=…)` инро
+    # ислоҳ карда наметавонист: drf-spectacular қарорро аз рӯи НОМИ амал
+    # мегирад ва router GET-и коллексияро ҳамеша ба `list` мебандад.
+    # Сабаби пурра — `apps/common/api/schema.py`.
+    schema = SingletonAutoSchema()
+    pagination_class = None
+
     queryset = FinanceSettings.objects.all()
     serializer_class = FinanceSettingsSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -105,7 +117,15 @@ class FinanceSettingsViewSet(
     filter_backends: list = []
     audit_entity = "finance_settings"
 
-    @extend_schema(tags=["finance-settings"], responses=FinanceSettingsSerializer)
+    @extend_schema(
+        tags=["finance-settings"],
+        # `operation_id` ОШКОР аст: пас аз `SingletonAutoSchema` ин GET дигар
+        # `…_list` ном намегирад ва бо GET-и `{id}/` бархӯрд мекард —
+        # spectacular ба ном рақам мечаспонд ва мизоҷи тавлидшуда методи
+        # `…Retrieve2` мегирифт.
+        operation_id="finance_settings_current",
+        responses=FinanceSettingsSerializer,
+    )
     def list(self, request, *args, **kwargs):
         instance, _created = FinanceSettings.objects.get_or_create(
             company=request.company,
