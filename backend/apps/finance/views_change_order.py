@@ -37,7 +37,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -134,7 +134,7 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
             request=request,
             **data,
         )
-        rendered = safe_json(self._render(change_order))
+        rendered = json_safe(self._render(change_order))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -156,7 +156,7 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(change_order)))
+        return Response(json_safe(self._render(change_order)))
 
     @extend_schema(tags=["finance-change-orders"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -183,7 +183,7 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(change_order)))
+        return Response(json_safe(self._render(change_order)))
 
     @extend_schema(
         tags=["finance-change-orders"],
@@ -265,13 +265,13 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
                 membership=request.membership,
                 request=request,
             )
-        return Response(safe_json(self._render(change_order)))
+        return Response(json_safe(self._render(change_order)))
 
     @extend_schema(tags=["finance-change-orders"], responses=None)
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР: таъсир + буҷети аслӣ/ҷорӣ."""
-        return Response(safe_json(services_change_order.change_order_summary(self.get_object())))
+        return Response(json_safe(services_change_order.change_order_summary(self.get_object())))
 
 
 class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -317,7 +317,7 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(line))
+        rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -338,7 +338,7 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(line)))
+        return Response(json_safe(self._render(line)))
 
     @extend_schema(tags=["finance-change-orders"], responses={204: None})
     def destroy(self, request, *args, **kwargs):

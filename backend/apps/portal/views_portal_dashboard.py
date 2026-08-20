@@ -16,7 +16,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.response import Response
 
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 
 from . import services_dashboard
 from .mixins import CustomerScopedViewSetMixin
@@ -42,7 +42,7 @@ class PortalDashboardViewSet(CustomerScopedViewSetMixin, viewsets.GenericViewSet
     def list(self, request, *args, **kwargs):
         profile = self.get_customer_profile()
         data = services_dashboard.build_dashboard(profile)
-        return Response(safe_json(PortalDashboardSerializer(data).data))
+        return Response(json_safe(PortalDashboardSerializer(data).data))
 
 
 __all__ = ["PORTAL_DASHBOARD_TAG", "PortalDashboardViewSet"]

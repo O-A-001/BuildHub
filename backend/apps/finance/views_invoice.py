@@ -39,7 +39,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -167,7 +167,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
             request=request,
             **data,
         )
-        rendered = safe_json(self._render(invoice))
+        rendered = json_safe(self._render(invoice))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -192,7 +192,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 request=request,
                 **data,
             )
-        return Response(safe_json(self._render(invoice)))
+        return Response(json_safe(self._render(invoice)))
 
     @extend_schema(tags=["finance-invoices"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -219,7 +219,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(invoice)))
+        return Response(json_safe(self._render(invoice)))
 
     @extend_schema(
         tags=["finance-invoices"],
@@ -289,13 +289,13 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         """
         invoice = self.get_object()  # tenant scope: cross-tenant -> 404
         result = services_invoice.match(invoice)
-        return Response(safe_json(result))
+        return Response(json_safe(result))
 
     @extend_schema(tags=["finance-invoices"], responses=None)
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР: ҷамъҳо, қарзи боқимонда ва натиҷаи мутобиқат."""
-        return Response(safe_json(services_invoice.invoice_summary(self.get_object())))
+        return Response(json_safe(services_invoice.invoice_summary(self.get_object())))
 
     @extend_schema(
         tags=["finance-invoices"],
@@ -308,7 +308,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         invoice = self.get_object()  # tenant scope: cross-tenant -> 404
         if request.method == "GET":
             rows = InvoiceAttachment.objects.for_company(request.company).filter(invoice=invoice)
-            return Response(safe_json(InvoiceAttachmentSerializer(rows, many=True).data))
+            return Response(json_safe(InvoiceAttachmentSerializer(rows, many=True).data))
 
         if request.method == "DELETE":
             remove = InvoiceAttachmentRemoveSerializer(data=request.data)
@@ -338,7 +338,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(InvoiceAttachmentSerializer(attachment).data), status=201)
+        return Response(json_safe(InvoiceAttachmentSerializer(attachment).data), status=201)
 
 
 class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -385,7 +385,7 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(line))
+        rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -406,7 +406,7 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(line)))
+        return Response(json_safe(self._render(line)))
 
     @extend_schema(tags=["finance-invoices"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -500,7 +500,7 @@ class PaymentRecordViewSet(
         )
         # ``get_success_headers`` аз ``CreateModelMixin`` меояд, ки ин viewset
         # қасдан НАДОРАД: пардохт танҳо аз ин як роҳ сохта мешавад.
-        return Response(safe_json(self._render(payment)), status=201)
+        return Response(json_safe(self._render(payment)), status=201)
 
     def _transition(self, request, service):
         payload = PaymentTransitionSerializer(data=request.data)
@@ -515,7 +515,7 @@ class PaymentRecordViewSet(
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(payment)))
+        return Response(json_safe(self._render(payment)))
 
     @extend_schema(
         tags=["finance-payments"],
@@ -561,7 +561,7 @@ class PaymentRecordViewSet(
             existing = PaymentAllocation.objects.for_company(request.company).filter(
                 payment=payment
             )
-            return Response(safe_json(PaymentAllocationSerializer(existing, many=True).data))
+            return Response(json_safe(PaymentAllocationSerializer(existing, many=True).data))
 
         payload = PaymentAllocateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -576,13 +576,13 @@ class PaymentRecordViewSet(
                 membership=request.membership,
                 request=request,
             )
-        return Response(safe_json(PaymentAllocationSerializer(written, many=True).data), status=201)
+        return Response(json_safe(PaymentAllocationSerializer(written, many=True).data), status=201)
 
     @extend_schema(tags=["finance-payments"], responses=None)
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР — бе ҳеҷ маълумоти махфӣ."""
-        return Response(safe_json(services_payment.payment_summary(self.get_object())))
+        return Response(json_safe(services_payment.payment_summary(self.get_object())))
 
 
 class PaymentAllocationViewSet(

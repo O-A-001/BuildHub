@@ -33,7 +33,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -134,7 +134,7 @@ class CustomerProgressPublicationViewSet(
             updated_by=request.user,
         )
         self._record("created", publication, new={"project_id": str(publication.project_id)})
-        body = safe_json(self._render(publication))
+        body = json_safe(self._render(publication))
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_TAG], responses={204: None})
@@ -175,7 +175,7 @@ class CustomerProgressPublicationViewSet(
             body=write.validated_data["body"],
             actor=request.user,
         )
-        return Response(safe_json(ProgressTranslationSerializer(row).data))
+        return Response(json_safe(ProgressTranslationSerializer(row).data))
 
     # --- медиа ----------------------------------------------------------------
     @extend_schema(
@@ -209,7 +209,7 @@ class CustomerProgressPublicationViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(ProgressMediaSerializer(row).data), status=201)
+        return Response(json_safe(ProgressMediaSerializer(row).data), status=201)
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -273,7 +273,7 @@ class CustomerProgressPublicationViewSet(
             expected_version=payload.validated_data["expected_version"],
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -292,7 +292,7 @@ class CustomerProgressPublicationViewSet(
             reason=payload.validated_data["reason"],
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
 
 __all__ = ["STAFF_TAG", "CustomerProgressPublicationViewSet"]

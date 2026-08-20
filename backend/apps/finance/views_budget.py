@@ -31,7 +31,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -133,7 +133,7 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(budget))
+        rendered = json_safe(self._render(budget))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -254,7 +254,7 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-            data = safe_json(self._render(revision))
+            data = json_safe(self._render(revision))
         return Response(data, status=201)
 
     # --- импорт --------------------------------------------------------------
@@ -350,7 +350,7 @@ class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
             line = services_budget.add_line(budget, actor=request.user, **data)
             services_budget.recalc_totals(budget)
             self._record("created", line, new=safe_json(self._render(line)), severity="notice")
-            rendered = safe_json(self._render(line))
+            rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -371,7 +371,7 @@ class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
             services_budget.recalc_totals(budget)
             line.refresh_from_db()
             self._record("updated", line, old=before, new=safe_json(self._render(line)))
-            rendered = safe_json(self._render(line))
+            rendered = json_safe(self._render(line))
         return Response(rendered)
 
     @extend_schema(tags=["finance-budgets"], responses={204: None})

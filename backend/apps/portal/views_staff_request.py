@@ -25,7 +25,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -165,7 +165,7 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             # Ҳадди §56 худсарпоии ПОРТАЛро мебандад, на кори корманд.
             enforce_rate_limit=False,
         )
-        body = safe_json(self._render(row))
+        body = json_safe(self._render(row))
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_TAG], responses={204: None})
@@ -221,7 +221,7 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(CustomerRequestMessageSerializer(message).data), status=201)
+        return Response(json_safe(CustomerRequestMessageSerializer(message).data), status=201)
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -236,7 +236,7 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             side=RequestAuthorKind.STAFF,
             actor=request.user,
         )
-        return Response(safe_json(self._render(row)))
+        return Response(json_safe(self._render(row)))
 
     # --- таъинот ва гузариш ---------------------------------------------------
     @extend_schema(
@@ -267,7 +267,7 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(row)))
+        return Response(json_safe(self._render(row)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -288,7 +288,7 @@ class CustomerRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             reason=payload.validated_data["reason"],
             request=request,
         )
-        return Response(safe_json(self._render(row)))
+        return Response(json_safe(self._render(row)))
 
     @extend_schema(
         tags=[STAFF_TAG],

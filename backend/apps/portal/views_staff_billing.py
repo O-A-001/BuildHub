@@ -37,7 +37,7 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -182,7 +182,7 @@ class CustomerContractViewSet(
             actor=request.user,
             request=request,
         )
-        body = safe_json(self._render(contract))
+        body = json_safe(self._render(contract))
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     def perform_update(self, serializer):
@@ -223,7 +223,7 @@ class CustomerContractViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -243,7 +243,7 @@ class CustomerContractViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(fresh)), status=201)
+        return Response(json_safe(self._render(fresh)), status=201)
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -266,7 +266,7 @@ class CustomerContractViewSet(
             request=request,
         )
         contract.refresh_from_db()
-        return Response(safe_json(self._render(contract)), status=201)
+        return Response(json_safe(self._render(contract)), status=201)
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -287,7 +287,7 @@ class CustomerContractViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(contract)), status=201)
+        return Response(json_safe(self._render(contract)), status=201)
 
 
 class CustomerDocumentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -337,7 +337,7 @@ class CustomerDocumentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             actor=request.user,
             request=request,
         )
-        body = safe_json(self._render(document))
+        body = json_safe(self._render(document))
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_TAG], responses={204: None})
@@ -366,7 +366,7 @@ class CustomerDocumentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
 
 # =============================================================================
@@ -428,7 +428,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        body = safe_json(self._render(plan))
+        body = json_safe(self._render(plan))
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_TAG], responses={204: None})
@@ -484,7 +484,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(plan)))
+        return Response(json_safe(self._render(plan)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -503,7 +503,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(plan)))
+        return Response(json_safe(self._render(plan)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -521,7 +521,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(plan)))
+        return Response(json_safe(self._render(plan)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -542,7 +542,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(fresh)), status=201)
+        return Response(json_safe(self._render(fresh)), status=201)
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -561,7 +561,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(plan)))
+        return Response(json_safe(self._render(plan)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -595,7 +595,7 @@ class InstallmentPlanViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(InstallmentScheduleItemSerializer(updated).data))
+        return Response(json_safe(InstallmentScheduleItemSerializer(updated).data))
 
 
 # =============================================================================
@@ -662,7 +662,7 @@ class CustomerPaymentViewSet(
             actor=request.user,
             request=request,
         )
-        body = safe_json(self._render(payment))
+        body = json_safe(self._render(payment))
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     def _resolve_allocations(self, request, rows) -> list[dict[str, Any]]:
@@ -722,7 +722,7 @@ class CustomerPaymentViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -741,7 +741,7 @@ class CustomerPaymentViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -760,7 +760,7 @@ class CustomerPaymentViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -779,7 +779,7 @@ class CustomerPaymentViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
 
 class PaymentProofViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -824,4 +824,4 @@ class PaymentProofViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))

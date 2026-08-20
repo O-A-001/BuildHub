@@ -41,7 +41,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -151,7 +151,7 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(shift))
+        rendered = json_safe(self._render(shift))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -168,7 +168,7 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             # Хато ин ҷо тамоми transaction-ро бармегардонад.
             services_attendance.revalidate_shift_update(updated)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-attendance"], responses={204: None})
@@ -199,7 +199,7 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             dates=payload.validated_data["dates"],
             request=request,
         )
-        return Response(safe_json(result))
+        return Response(json_safe(result))
 
 
 class AttendanceRecordFilter(filters.FilterSet):
@@ -327,7 +327,7 @@ class AttendanceRecordViewSet(
                 membership=request.membership,
                 request=request,
             )
-        return Response(safe_json(self._render(record)))
+        return Response(json_safe(self._render(record)))
 
     @extend_schema(
         tags=["workforce-attendance"], responses=AttendanceCorrectionSerializer(many=True)
@@ -336,7 +336,7 @@ class AttendanceRecordViewSet(
     def corrections(self, request, pk=None):
         record = self.get_object()
         rows = record.corrections.order_by("-created_at")
-        return Response(safe_json(AttendanceCorrectionSerializer(rows, many=True).data))
+        return Response(json_safe(AttendanceCorrectionSerializer(rows, many=True).data))
 
 
 # =============================================================================
@@ -387,7 +387,7 @@ class AttendanceCheckInView(APIView):
             request=request,
             moment=data.get("at"),
         )
-        return Response(safe_json(AttendanceRecordSerializer(record).data), status=201)
+        return Response(json_safe(AttendanceRecordSerializer(record).data), status=201)
 
 
 class AttendanceCheckOutView(APIView):
@@ -414,7 +414,7 @@ class AttendanceCheckOutView(APIView):
             request=request,
             moment=data.get("at"),
         )
-        return Response(safe_json(AttendanceRecordSerializer(record).data))
+        return Response(json_safe(AttendanceRecordSerializer(record).data))
 
 
 class AttendanceTodayView(APIView):
@@ -433,7 +433,10 @@ class AttendanceTodayView(APIView):
         rows = (
             AttendanceRecord.objects.for_company(request.company)
             .filter(date=today)
-            .select_related("worker", "project", "shift")
+            # `shift__template` барои `shift_name` — бе он ҳар сатр як дархости
+            # иловагӣ мезад, ва маҳз ин рӯйхат дар PWA-и саҳроӣ дар як экран
+            # даҳҳо сатр нишон медиҳад.
+            .select_related("worker", "project", "shift", "shift__template")
             .order_by("worker__worker_number", "pk")
         )
         project_id = request.query_params.get("project")
@@ -443,7 +446,7 @@ class AttendanceTodayView(APIView):
         if worker_id:
             rows = rows.filter(worker_id=worker_id)
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "date": today.isoformat(),
                     "results": AttendanceRecordSerializer(rows, many=True).data,
@@ -463,7 +466,7 @@ class SitePresenceView(APIView):
     def get(self, request):
         project = _resolve_project(request)
         rows = services_attendance.site_presence(project, moment=timezone.now())
-        return Response(safe_json({"project_id": str(project.pk), "results": rows}))
+        return Response(json_safe({"project_id": str(project.pk), "results": rows}))
 
 
 class DailyReportComparisonView(APIView):
@@ -485,4 +488,4 @@ class DailyReportComparisonView(APIView):
             raise err.ValidationError(
                 "Санаи нодуруст (YYYY-MM-DD).", details={"field": "date", "received": raw_date}
             ) from None
-        return Response(safe_json(services_attendance.daily_report_comparison(project, day)))
+        return Response(json_safe(services_attendance.daily_report_comparison(project, day)))

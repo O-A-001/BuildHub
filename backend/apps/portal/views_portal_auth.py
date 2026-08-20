@@ -297,6 +297,33 @@ class PortalMeView(APIView):
             profile.preferred_language = language
             profile.bump_version()
             profile.save(update_fields=["preferred_language", "row_version", "updated_at"])
+            # *** ЧАРО ҲИСОБ НИЗ НАВИШТА МЕШАВАД (камбудии ВОҚЕИИ санҷиши QA) ***
+            #
+            # ``common.locale.locale_for_recipient`` ``user.preferred_language``-ро
+            # БОЛОТАР аз ``customer.preferred_language`` мегузорад, ва он далел
+            # дуруст аст: интихоби шахсии соҳиби ҳисоб аз пуркунии корманд боло
+            # меистад. Вале то ин ҷо харидор ба сатри ``User`` ҳеҷ роҳ надошт —
+            # портал ТАНҲО ``CustomerProfile``-ро менавишт, ва
+            # ``/auth/me/preferences/`` сарҳади кормандист. Натиҷа дар стенди
+            # зинда чен карда шуд:
+            #
+            #     харидор дар сарлавҳаи портал «Русӣ»-ро интихоб мекунад
+            #     -> CustomerProfile.preferred_language = "ru"
+            #     -> User.preferred_language ҳамоно "tg" (пешфарзи фаъолсозӣ)
+            #     -> ҳар мактуб (барқарорсозии парол, OTP, огоҳинома) ТОҶИКӢ
+            #
+            # Яъне ваъдаи «забон нигоҳ дошта мешавад» дар экран рост ва дар
+            # қуттии почта дурӯғ мебаромад. Ҳамон корро dashboard аллакай
+            # мекунад (`LocaleProfileSync` -> `PATCH /auth/me/preferences/`);
+            # ин ҷо ҳамон қоида барои харидор такрор мешавад.
+            #
+            # ``CustomerProfile.preferred_language`` НАМЕМУРАД: он забони
+            # даъвати ПЕШ АЗ фаъолсозӣ аст, вақте ҳанӯз ҳеҷ ``User`` вуҷуд
+            # надорад (``portal.notifications.send_customer_invitation_email``).
+            user = request.user
+            if getattr(user, "preferred_language", None) != language:
+                user.preferred_language = language
+                user.save(update_fields=["preferred_language", "updated_at"])
 
         services_customer.update_preference(
             customer=profile,

@@ -39,7 +39,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -159,7 +159,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             request=request,
             **data,
         )
-        rendered = safe_json(self._render(contract))
+        rendered = json_safe(self._render(contract))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -181,7 +181,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(contract)))
+        return Response(json_safe(self._render(contract)))
 
     @extend_schema(tags=["finance-contracts"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -206,7 +206,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             if with_reason:
                 kwargs["reason"] = payload.validated_data.get("reason", "")
             service(contract, **kwargs)
-        return Response(safe_json(self._render(contract)))
+        return Response(json_safe(self._render(contract)))
 
     @extend_schema(
         tags=["finance-contracts"],
@@ -295,7 +295,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
             )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "revision": ContractRevisionSerializer(revision).data,
                     "contract": self._render(contract),
@@ -308,7 +308,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР: ҷамъи сатрҳо/марҳилаҳо ва ӯҳдадории кушода."""
-        return Response(safe_json(services_contract.contract_summary(self.get_object())))
+        return Response(json_safe(services_contract.contract_summary(self.get_object())))
 
 
 class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -355,7 +355,7 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(line))
+        rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -376,7 +376,7 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(line)))
+        return Response(json_safe(self._render(line)))
 
     @extend_schema(tags=["finance-contracts"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -447,7 +447,7 @@ class ContractRevisionViewSet(
                 value_delta=data["value_delta"],
                 request=request,
             )
-        rendered = safe_json(ContractRevisionSerializer(revision).data)
+        rendered = json_safe(ContractRevisionSerializer(revision).data)
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
 
@@ -492,7 +492,7 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(milestone))
+        rendered = json_safe(self._render(milestone))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -515,7 +515,7 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **data,
             )
-        return Response(safe_json(self._render(milestone)))
+        return Response(json_safe(self._render(milestone)))
 
     @extend_schema(tags=["finance-contracts"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -577,4 +577,4 @@ class CommitmentViewSet(
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))

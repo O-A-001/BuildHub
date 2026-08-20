@@ -37,7 +37,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -107,7 +107,7 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(assignment))
+        rendered = json_safe(self._render(assignment))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -124,7 +124,7 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             # Хато ин ҷо тамоми transaction-ро бармегардонад.
             services_assignment.revalidate_assignment_update(updated)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-assignments"], responses={204: None})
@@ -154,7 +154,7 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(assignment)))
+        return Response(json_safe(self._render(assignment)))
 
     @extend_schema(
         tags=["workforce-assignments"],
@@ -255,7 +255,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(assignment))
+        rendered = json_safe(self._render(assignment))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -277,7 +277,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             )
             services_assignment.ensure_dates_valid(updated.start_date, updated.end_date)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-assignments"], responses={204: None})
@@ -306,7 +306,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             services_assignment.activate_team_assignment(
                 assignment, membership=request.membership, request=request
             )
-        return Response(safe_json(self._render(assignment)))
+        return Response(json_safe(self._render(assignment)))
 
     def _transition(self, request, new_status: str):
         payload = AssignmentTransitionSerializer(data=request.data)
@@ -322,7 +322,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(assignment)))
+        return Response(json_safe(self._render(assignment)))
 
     @extend_schema(
         tags=["workforce-assignments"],
@@ -377,7 +377,7 @@ class ProjectRosterView(APIView):
             .order_by("team__code", "pk")
         )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "project_id": str(project.pk),
                     "workers": WorkerAssignmentSerializer(

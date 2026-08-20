@@ -27,7 +27,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -146,7 +146,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             actor=request.user,
             request=request,
         )
-        body = safe_json(PropertyHandoverSerializer(row).data)
+        body = json_safe(PropertyHandoverSerializer(row).data)
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_HANDOVER_TAG], responses={204: None})
@@ -195,7 +195,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             reason=payload.validated_data.get("reason", ""),
             request=request,
         )
-        return Response(safe_json(PropertyHandoverSerializer(row).data))
+        return Response(json_safe(PropertyHandoverSerializer(row).data))
 
     @extend_schema(
         tags=[STAFF_HANDOVER_TAG],
@@ -235,7 +235,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(HandoverAppointmentSerializer(appointment).data), status=201)
+        return Response(json_safe(HandoverAppointmentSerializer(appointment).data), status=201)
 
     @extend_schema(
         tags=[STAFF_HANDOVER_TAG],
@@ -258,7 +258,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             note=payload.validated_data.get("note", ""),
             request=request,
         )
-        return Response(safe_json(PropertyHandoverSerializer(row).data))
+        return Response(json_safe(PropertyHandoverSerializer(row).data))
 
     # --- рӯйхати санҷиш --------------------------------------------------------
     @extend_schema(
@@ -298,7 +298,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
                         }
                     ).data
                 )
-            return Response(safe_json(HandoverChecklistSerializer(row).data))
+            return Response(json_safe(HandoverChecklistSerializer(row).data))
 
         # POST бо ``item`` натиҷаро мегузорад; POST бе он рӯйхатро месозад.
         if "item" in request.data:
@@ -318,7 +318,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
                 request=request,
             )
             handover.refresh_from_db()
-            return Response(safe_json(HandoverChecklistSerializer(handover.checklist).data))
+            return Response(json_safe(HandoverChecklistSerializer(handover.checklist).data))
 
         create = HandoverChecklistCreateSerializer(
             data=request.data, context=self.get_serializer_context()
@@ -329,7 +329,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             template=create.validated_data.get("template"),
             actor=request.user,
         )
-        return Response(safe_json(HandoverChecklistSerializer(checklist).data), status=201)
+        return Response(json_safe(HandoverChecklistSerializer(checklist).data), status=201)
 
     # --- нуқсҳо ---------------------------------------------------------------
     @extend_schema(
@@ -351,7 +351,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
         if request.method == "GET":
             services_handover.sync_handover_defects(handover)
             rows = handover.defects.filter(deleted_at__isnull=True).order_by("-created_at")
-            return Response(safe_json(HandoverDefectSerializer(rows, many=True).data))
+            return Response(json_safe(HandoverDefectSerializer(rows, many=True).data))
 
         payload = HandoverDefectCreateSerializer(
             data=request.data, context=self.get_serializer_context()
@@ -367,7 +367,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(HandoverDefectSerializer(row).data), status=201)
+        return Response(json_safe(HandoverDefectSerializer(row).data), status=201)
 
     # --- ҳуҷҷатҳо --------------------------------------------------------------
     @extend_schema(
@@ -393,7 +393,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
                 .filter(handover=handover)
                 .order_by("-created_at")
             )
-            return Response(safe_json(HandoverDocumentSerializer(rows, many=True).data))
+            return Response(json_safe(HandoverDocumentSerializer(rows, many=True).data))
 
         payload = HandoverDocumentCreateSerializer(
             data=request.data, context=self.get_serializer_context()
@@ -408,7 +408,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(HandoverDocumentSerializer(row).data), status=201)
+        return Response(json_safe(HandoverDocumentSerializer(row).data), status=201)
 
     @extend_schema(
         tags=[STAFF_HANDOVER_TAG],
@@ -422,7 +422,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             .filter(handover=self.get_object())
             .order_by("-scheduled_at")
         )
-        return Response(safe_json(HandoverAppointmentSerializer(rows, many=True).data))
+        return Response(json_safe(HandoverAppointmentSerializer(rows, many=True).data))
 
     @extend_schema(
         tags=[STAFF_HANDOVER_TAG],
@@ -438,7 +438,7 @@ class CustomerHandoverViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
         )
         if row is None:
             raise err.HandoverNotFound("Санади қабул ҳанӯз сохта нашудааст.")
-        return Response(safe_json(HandoverAcceptanceSerializer(row).data))
+        return Response(json_safe(HandoverAcceptanceSerializer(row).data))
 
 
 class PortalHandoverPolicyViewSet(
@@ -500,7 +500,7 @@ class PortalHandoverPolicyViewSet(
     )
     def list(self, request, *args, **kwargs):
         instance = services_handover.materialize_policy(request.company, actor=request.user)
-        return Response(safe_json(self.get_serializer(instance).data))
+        return Response(json_safe(self.get_serializer(instance).data))
 
     @extend_schema(
         tags=[STAFF_HANDOVER_TAG],
@@ -744,7 +744,7 @@ class HandoverChecklistTemplateItemViewSet(
             actor=request.user,
             request=request,
         )
-        body = safe_json(HandoverChecklistTemplateItemSerializer(row).data)
+        body = json_safe(HandoverChecklistTemplateItemSerializer(row).data)
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(
@@ -766,7 +766,7 @@ class HandoverChecklistTemplateItemViewSet(
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(HandoverChecklistTemplateItemSerializer(row).data))
+        return Response(json_safe(HandoverChecklistTemplateItemSerializer(row).data))
 
     @extend_schema(tags=[STAFF_HANDOVER_TAG], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -851,7 +851,7 @@ class WarrantyPeriodViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             actor=request.user,
             request=request,
         )
-        body = safe_json(WarrantyPeriodSerializer(row).data)
+        body = json_safe(WarrantyPeriodSerializer(row).data)
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_WARRANTY_TAG], responses={204: None})
@@ -915,7 +915,7 @@ class CustomerWarrantyRequestViewSet(
             allow_expired=write.validated_data.get("allow_expired", False),
             request=request,
         )
-        body = safe_json(WarrantyRequestSerializer(row).data)
+        body = json_safe(WarrantyRequestSerializer(row).data)
         return Response(body, status=201, headers=self.get_success_headers(body))
 
     @extend_schema(tags=[STAFF_WARRANTY_TAG], responses={204: None})
@@ -947,7 +947,7 @@ class CustomerWarrantyRequestViewSet(
             create_internal_defect=payload.validated_data.get("create_internal_defect", False),
             request=request,
         )
-        return Response(safe_json(WarrantyRequestSerializer(row).data))
+        return Response(json_safe(WarrantyRequestSerializer(row).data))
 
     @extend_schema(
         tags=[STAFF_WARRANTY_TAG],

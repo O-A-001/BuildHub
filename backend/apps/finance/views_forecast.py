@@ -48,7 +48,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -154,7 +154,7 @@ class ProjectForecastView(_ProjectScopedView):
         payload = ProjectForecastDetailSerializer(
             {"forecast": forecast, "calculation": numbers}
         ).data
-        return safe_json(payload)
+        return json_safe(payload)
 
 
 class ProjectForecastSnapshotView(_ProjectScopedView):
@@ -190,7 +190,7 @@ class ProjectForecastSnapshotView(_ProjectScopedView):
         if period:
             query = query.filter(period=services_forecast.normalize_period(period))
         rows = list(query[: params.validated_data["limit"]])
-        return Response(safe_json(ProjectForecastSnapshotSerializer(rows, many=True).data))
+        return Response(json_safe(ProjectForecastSnapshotSerializer(rows, many=True).data))
 
     @extend_schema(
         tags=[TAG],
@@ -210,7 +210,7 @@ class ProjectForecastSnapshotView(_ProjectScopedView):
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(ProjectForecastSnapshotSerializer(snapshot).data))
+        return Response(json_safe(ProjectForecastSnapshotSerializer(snapshot).data))
 
 
 class ProjectCashFlowView(_ProjectScopedView):
@@ -234,7 +234,7 @@ class ProjectCashFlowView(_ProjectScopedView):
         params.is_valid(raise_exception=True)
         rows = services_forecast.cash_flow(project, params.validated_data["months"])
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "project_id": str(project.pk),
                     "months": params.validated_data["months"],

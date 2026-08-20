@@ -31,7 +31,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -162,9 +162,11 @@ class SupplierViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
             request=request,
             **data,
         )
-        # ``safe_json``: ҷавоб metavonad дар IdempotencyRecord (JSONField) захира
+        # ``json_safe``: ҷавоб метавонад дар IdempotencyRecord (JSONField) захира
         # шавад — UUID/Decimal-ҳои хоми serializer он ҷо TypeError медоданд.
-        rendered = safe_json(self._render(supplier))
+        # Ин ҷо ``safe_json`` (ниқоби аудит) НЕСТ: он ``code``-и таъминкунандаро
+        # ба ``***`` табдил медод ва такрори идемпотентӣ маълумоти ДИГАР медод.
+        rendered = json_safe(self._render(supplier))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def destroy(self, request, *args, **kwargs):
@@ -196,9 +198,9 @@ class SupplierViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                     reason=reason,
                     request=request,
                 )
-        # Ҳамон сабаби ``safe_json``-и create: submit-for-review idempotent аст
+        # Ҳамон сабаби ``json_safe``-и create: submit-for-review idempotent аст
         # ва ҷавобаш ба JSONField-и IdempotencyRecord меравад.
-        return Response(safe_json(self._render(supplier)))
+        return Response(json_safe(self._render(supplier)))
 
     @extend_schema(
         tags=["procurement-suppliers"],

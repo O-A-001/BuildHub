@@ -39,7 +39,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -148,7 +148,7 @@ class ProjectCostTransactionViewSet(
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(txn))
+        rendered = json_safe(self._render(txn))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -170,7 +170,7 @@ class ProjectCostTransactionViewSet(
             request=request,
             **write.validated_data,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(tags=["finance-costs"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -221,7 +221,7 @@ class ProjectCostTransactionViewSet(
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(self._render(posted)))
+        return Response(json_safe(self._render(posted)))
 
     @extend_schema(
         tags=["finance-costs"],
@@ -244,7 +244,7 @@ class ProjectCostTransactionViewSet(
             request=request,
         )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "reversal": self._render(reversal),
                     "transaction": self._render(
@@ -282,7 +282,7 @@ class ProjectCostTransactionViewSet(
             request=request,
         )
         fresh = services_cost.load_transaction(request.company, txn.pk)
-        return Response(safe_json(self._render(fresh)), status=201)
+        return Response(json_safe(self._render(fresh)), status=201)
 
     @extend_schema(tags=["finance-costs"], responses=None)
     @action(detail=False, methods=["get"])
@@ -298,7 +298,7 @@ class ProjectCostTransactionViewSet(
         project = Project.objects.for_company(request.company).filter(pk=project_id).first()
         if project is None:
             raise err.FinanceWrongTenant()
-        return Response(safe_json(services_cost.project_cost_summary(project)))
+        return Response(json_safe(services_cost.project_cost_summary(project)))
 
 
 class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
@@ -342,7 +342,7 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             membership=request.membership,
             request=request,
         )
-        rendered = safe_json(self._render(created[0]))
+        rendered = json_safe(self._render(created[0]))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -363,7 +363,7 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             request=request,
             **write.validated_data,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(tags=["finance-costs"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -448,7 +448,7 @@ class CostTransferViewSet(
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(transfer))
+        rendered = json_safe(self._render(transfer))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -466,7 +466,7 @@ class CostTransferViewSet(
             reason=payload.validated_data.get("reason", ""),
             request=request,
         )
-        return Response(safe_json(self._render(approved)))
+        return Response(json_safe(self._render(approved)))
 
     @extend_schema(
         tags=["finance-costs"], request=CostVersionSerializer, responses=CostTransferSerializer
@@ -484,4 +484,4 @@ class CostTransferViewSet(
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(self._render(applied)))
+        return Response(json_safe(self._render(applied)))

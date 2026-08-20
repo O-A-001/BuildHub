@@ -31,7 +31,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -144,9 +144,11 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
             request=request,
             **write.validated_data,
         )
-        # ``safe_json``: ҷавоб метавонад дар IdempotencyRecord (JSONField)
+        # ``json_safe``: ҷавоб метавонад дар IdempotencyRecord (JSONField)
         # захира шавад — UUID/date-ҳои хоми serializer он ҷо TypeError медоданд.
-        rendered = safe_json(self._render(worker))
+        # Ниқоби ``safe_json`` ин ҷо НАДУРУСТ буд: он ``code``-и корманд ва
+        # монандашро ба ``***`` табдил медод.
+        rendered = json_safe(self._render(worker))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def perform_update(self, serializer):
@@ -189,7 +191,7 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
                 reason=reason,
                 request=request,
             )
-        return Response(safe_json(self._render(worker)))
+        return Response(json_safe(self._render(worker)))
 
     @extend_schema(
         tags=["workforce-workers"],
@@ -241,7 +243,7 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
         with transaction.atomic():
             worker = self.locked_instance(expected_version=expected)
             services_worker.restore_worker(worker, membership=request.membership, request=request)
-        return Response(safe_json(self._render(worker)))
+        return Response(json_safe(self._render(worker)))
 
 
 class _WorkerPiiChildViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):

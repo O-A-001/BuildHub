@@ -29,7 +29,7 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.notifications.models import Notification
 
 from . import services_request, services_upload
@@ -191,7 +191,7 @@ class PortalRequestViewSet(
             actor=request.user,
             request=request,
         )
-        body = safe_json(
+        body = json_safe(
             PortalRequestDetailSerializer(
                 build_request_detail(row, messages_count=row.messages.count())
             ).data
@@ -246,7 +246,7 @@ class PortalRequestViewSet(
             request=request,
         )
         return Response(
-            safe_json(PortalRequestMessageSerializer(build_message_row(message)).data), 201
+            json_safe(PortalRequestMessageSerializer(build_message_row(message)).data), 201
         )
 
     # --- хонда шуд -----------------------------------------------------------
@@ -264,7 +264,7 @@ class PortalRequestViewSet(
             actor=request.user,
         )
         return Response(
-            safe_json(
+            json_safe(
                 PortalRequestDetailSerializer(
                     build_request_detail(row, messages_count=row.messages.count())
                 ).data
@@ -298,7 +298,7 @@ class PortalRequestViewSet(
             request=request,
         )
         return Response(
-            safe_json(
+            json_safe(
                 PortalRequestDetailSerializer(
                     build_request_detail(row, messages_count=row.messages.count())
                 ).data

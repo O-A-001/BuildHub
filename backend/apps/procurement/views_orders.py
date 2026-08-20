@@ -23,7 +23,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -107,7 +107,7 @@ class PurchaseOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 request.company, actor=request.user, lines=lines, request=request, **data
             )
             services_orders.verify_client_totals(order, request.data)
-        rendered = safe_json(self._render(order))
+        rendered = json_safe(self._render(order))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -151,7 +151,7 @@ class PurchaseOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
             if with_reason:
                 kwargs["reason"] = reason
             service(order, **kwargs)
-        return Response(safe_json(self._render(order)))
+        return Response(json_safe(self._render(order)))
 
     @extend_schema(
         tags=["procurement-orders"],
@@ -215,7 +215,7 @@ class PurchaseOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 request=request,
             )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "amendment": PurchaseOrderAmendmentSerializer(amendment).data,
                     "order": self._render(order),
@@ -357,7 +357,7 @@ class SupplierDeliveryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             new={"order": str(delivery.order_id), "reference": delivery.delivery_reference},
             severity="notice",
         )
-        rendered = safe_json(self._render(delivery))
+        rendered = json_safe(self._render(delivery))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def destroy(self, request, *args, **kwargs):

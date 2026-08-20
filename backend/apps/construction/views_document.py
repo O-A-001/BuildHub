@@ -33,7 +33,7 @@ from rest_framework.response import Response
 from apps.common.idempotency import idempotent
 from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.common.versioning import parse_expected_version
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -173,16 +173,20 @@ class ConstructionDocumentViewSet(
         return ConstructionDocumentSerializer
 
     def _render(self, document: ConstructionDocument, *, status_code: int = 200) -> Response:
-        """Ҷавоби ҳуҷҷат — ҲАМЕША аз `safe_json` мегузарад.
+        """Ҷавоби ҳуҷҷат — ҲАМЕША аз `json_safe` мегузарад.
 
         `ModelSerializer` барои FK-ҳо объекти хоми `UUID` бармегардонад: барои
         renderer-и JSON фарқ надорад, вале `@idempotent` ҳамин `response.data`-ро
         ба `JSONField` менависад ва он ҷо `UUID` `TypeError` медод (500 ба ҷои
-        такрори ҷавоб). `safe_json` ҳамон қарордоди `procurement`/`finance`/
+        такрори ҷавоб). `json_safe` ҳамон қарордоди `procurement`/`finance`/
         `portal` аст ва мазмуни ҷавобро тағйир намедиҳад.
+
+        Маҳз `json_safe`, на `safe_json`: дуюмӣ ниқобкунандаи АУДИТ аст ва
+        калиди `code`-ро ба `***` табдил медод — яъне бадани ҷавобро вайрон
+        мекард (ниг. `apps/common/utils/masking.py`).
         """
         return Response(
-            safe_json(
+            json_safe(
                 ConstructionDocumentSerializer(document, context=self.get_serializer_context()).data
             ),
             status=status_code,

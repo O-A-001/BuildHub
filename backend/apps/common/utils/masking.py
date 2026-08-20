@@ -70,8 +70,48 @@ def mask_sensitive(value: Any) -> Any:
     return value
 
 
+def json_safe(value: Any) -> Any:
+    """Шакли JSON-хондашаванда БЕ ниқобпӯшӣ — барои ҶАВОБИ HTTP.
+
+    *** ЧАРО ИН АЗ ``safe_json`` ҶУДОСТ ***
+
+    ``safe_json`` ду кори гуногунро дар як функсия ҷамъ карда буд: ниқобпӯшии
+    калидҳои ҳассос ва табдил ба JSON. Барои журнали аудит ҳарду дурустанд.
+    Вале 117 view онро ҳамчун сериализатори ҶАВОБ истифода мебурданд, ва он ҷо
+    ниқобпӯшӣ маълумоти маҳсулотро вайрон мекард.
+
+    ``mask_sensitive`` муқоисаи ДАҚИҚи ном мекунад, ва ``SENSITIVE_KEYS`` калимаи
+    умумии ``code``-ро дар бар мегирад (он ҷо барои ``otp_code`` лозим аст).
+    Натиҷа дар системаи зинда чунин буд:
+
+        GET  /workforce/teams/{id}/            → {"code": "BRG-164616"}   ✅
+        POST /workforce/teams/{id}/set-leader/ → {"code": "***"}          ❌
+
+    ҲАМОН объект аз ду сарҳад ду қимати гуногун медод. Оқибати ҷиддитар дар
+    сарҳади дастрасии объект буд:
+
+        GET /workforce/access/evaluate/?worker=…
+        → {"allowed": false, "blocked": [{"code": "***", "kind": "induction"},
+                                         {"code": "***", "kind": "certification"}]}
+
+    Сабабҳои воқеӣ ``induction_missing`` ва ``certification_missing_or_inactive``
+    буданд (``services_safety.py:282,290``). Мизоҷ — чи UI, чи интегратсияи
+    чекпости объект — ҳеҷ гоҳ намедонист ЧАРО дастрасӣ манъ шуд, ва ҳеҷ роҳи
+    фаҳмидан надошт.
+
+    Ҷавоб маҳз ҳамон чизест, ки мизоҷ дархост кардааст; ниқобпӯшии он ҳеҷ гоҳ
+    дуруст нест. Ҷои ниқоб дар журнал ва лог аст — ва ``safe_json`` он ҷо
+    бетағйир мемонад.
+    """
+    return json.loads(json.dumps(value, default=str, ensure_ascii=False))
+
+
 def safe_json(value: Any) -> Any:
-    """JSON-serialisable, masked representation suitable for audit old/new values."""
+    """JSON-serialisable, MASKED — танҳо барои журнали аудит ва лог.
+
+    Барои бадани ҷавоби HTTP ``json_safe`` истифода бар: ниқобпӯшӣ он ҷо
+    маълумоти дархостшударо вайрон мекунад (ниг. docstring-и ``json_safe``).
+    """
     masked = mask_sensitive(value)
     # Round-trip through json to guarantee serialisability (dates -> str, etc.).
     return json.loads(json.dumps(masked, default=str, ensure_ascii=False))

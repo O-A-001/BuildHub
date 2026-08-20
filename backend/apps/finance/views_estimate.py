@@ -27,7 +27,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -128,7 +128,7 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(estimate))
+        rendered = json_safe(self._render(estimate))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -270,7 +270,7 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                 name=payload.validated_data.get("name", ""),
                 request=request,
             )
-            data = safe_json(
+            data = json_safe(
                 ProjectBudgetSerializer(budget, context=self.get_serializer_context()).data
             )
         return Response(data, status=201)
@@ -373,7 +373,7 @@ class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             item = services_estimate.add_item(estimate, actor=request.user, **data)
             services_estimate.recalc(estimate)
             self._record("created", item, new=safe_json(self._render(item)), severity="notice")
-            rendered = safe_json(self._render(item))
+            rendered = json_safe(self._render(item))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -394,7 +394,7 @@ class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             services_estimate.recalc(estimate)
             item.refresh_from_db()
             self._record("updated", item, old=before, new=safe_json(self._render(item)))
-            rendered = safe_json(self._render(item))
+            rendered = json_safe(self._render(item))
         return Response(rendered)
 
     @extend_schema(tags=["finance-estimates"], responses={204: None})

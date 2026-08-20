@@ -42,7 +42,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.common.versioning import lock_and_check
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -133,7 +133,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(timesheet))
+        rendered = json_safe(self._render(timesheet))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -169,7 +169,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
                     details={"field": "period_start", "reason": "entries_out_of_period"},
                 )
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -199,7 +199,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             services_time.generate_from_attendance(
                 timesheet, membership=request.membership, request=request
             )
-        return Response(safe_json(self._render(timesheet)))
+        return Response(json_safe(self._render(timesheet)))
 
     def _transition(self, request, new_status: str):
         payload = TimeTransitionSerializer(data=request.data)
@@ -215,7 +215,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(timesheet)))
+        return Response(json_safe(self._render(timesheet)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=TimesheetSerializer
@@ -316,7 +316,7 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             )
             services_time.recompute_timesheet_totals(timesheet)
             self._record("created", entry, new={"date": entry.date.isoformat()}, severity="notice")
-            rendered = safe_json(self._render(entry))
+            rendered = json_safe(self._render(entry))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -356,7 +356,7 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             updated = write.save(**kwargs_save)
             services_time.recompute_timesheet_totals(timesheet)
             self._record("updated", updated, new={"fields": sorted(data.keys())})
-            rendered = safe_json(self._render(updated))
+            rendered = json_safe(self._render(updated))
         return Response(rendered)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -437,7 +437,7 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             kwargs_save["row_version"] = instance.row_version + 1
             updated = write.save(**kwargs_save)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -464,7 +464,7 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(overtime)))
+        return Response(json_safe(self._render(overtime)))
 
     @extend_schema(
         tags=["workforce-time"],
@@ -588,7 +588,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(leave))
+        rendered = json_safe(self._render(leave))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -609,7 +609,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                     details={"field": "end_date"},
                 )
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -642,7 +642,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                 reason=data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=LeaveRequestSerializer
@@ -653,7 +653,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
         with transaction.atomic():
             leave = self.locked_instance(expected_version=data["expected_version"])
             services_time.approve_leave(leave, membership=request.membership, request=request)
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=LeaveRequestSerializer
@@ -670,7 +670,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                 reason=data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=LeaveRequestSerializer
@@ -686,7 +686,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                 reason=data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
 
 # =============================================================================
@@ -737,4 +737,4 @@ class WorkerAvailabilityView(APIView):
                 # Tenant isolation: ID-и бегона 404, на рӯйхати холии гумроҳкунанда.
                 raise err.NotFound("Корманд ёфт нашуд.", details={"worker_id": raw_worker})
         results = [services_time.worker_availability(worker, on_date) for worker in workers]
-        return Response(safe_json({"date": on_date.isoformat(), "results": results}))
+        return Response(json_safe({"date": on_date.isoformat(), "results": results}))

@@ -29,7 +29,7 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.files.models import FileObject
 
 from . import services_upload
@@ -156,7 +156,7 @@ class PortalUploadViewSet(CustomerScopedViewSetMixin, viewsets.GenericViewSet):
         body = PortalUploadPresignResponseSerializer(
             {"file": build_file_row(file_object), "upload": upload}
         ).data
-        return Response(safe_json(body), status=201)
+        return Response(json_safe(body), status=201)
 
     @extend_schema(
         tags=[PORTAL_UPLOADS_TAG],
@@ -180,7 +180,7 @@ class PortalUploadViewSet(CustomerScopedViewSetMixin, viewsets.GenericViewSet):
             checksum=write.validated_data.get("checksum", ""),
             request=request,
         )
-        return Response(safe_json(PortalUploadFileSerializer(build_file_row(row)).data))
+        return Response(json_safe(PortalUploadFileSerializer(build_file_row(row)).data))
 
 
 __all__ = [

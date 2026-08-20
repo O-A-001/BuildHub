@@ -28,7 +28,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -169,7 +169,7 @@ class PurchaseRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             request_doc = services_requests.create_purchase_request(
                 request.company, actor=request.user, lines=lines, request=request, **data
             )
-        rendered = safe_json(self._render(request_doc))
+        rendered = json_safe(self._render(request_doc))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -217,7 +217,7 @@ class PurchaseRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             if reason_from_payload:
                 kwargs["reason"] = reason
             service(request_doc, **kwargs)
-        return Response(safe_json(self._render(request_doc)))
+        return Response(json_safe(self._render(request_doc)))
 
     @extend_schema(
         tags=["procurement-requests"],
@@ -386,7 +386,7 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(rfq))
+        rendered = json_safe(self._render(rfq))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def check_destroy_allowed(self, instance) -> None:
@@ -417,7 +417,7 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
         with transaction.atomic():
             rfq = self.locked_instance(expected_version=payload.validated_data["expected_version"])
             services_requests.issue_rfq(rfq, membership=request.membership, request=request)
-        return Response(safe_json(self._render(rfq)))
+        return Response(json_safe(self._render(rfq)))
 
     @extend_schema(
         tags=["procurement-rfq"],
@@ -439,7 +439,7 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
                 quotation=payload.validated_data.get("quotation"),
                 request=request,
             )
-        return Response(safe_json(self._render(rfq)))
+        return Response(json_safe(self._render(rfq)))
 
     @extend_schema(tags=["procurement-rfq"], request=RFQAwardSerializer, responses=RFQSerializer)
     @action(detail=True, methods=["post"])
@@ -457,7 +457,7 @@ class RFQViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
                 request=request,
             )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "rfq": self._render(rfq),
                     # Танҳо маълумоти асосии PO — намояндагии пурра дар
@@ -534,7 +534,7 @@ class SupplierQuotationViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 )
             services_requests.recalc_quotation(quotation)
         self._record("created", quotation, severity="notice")
-        rendered = safe_json(self._render(quotation))
+        rendered = json_safe(self._render(quotation))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def check_destroy_allowed(self, instance) -> None:

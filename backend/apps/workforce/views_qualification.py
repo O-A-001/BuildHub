@@ -28,7 +28,7 @@ from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -302,7 +302,7 @@ class WorkerCertificationViewSet(_QualificationCrudViewSet):
             services_qualification.verify_certification(
                 certification, membership=request.membership, request=request
             )
-        return Response(safe_json(self._render(certification)))
+        return Response(json_safe(self._render(certification)))
 
 
 # =============================================================================

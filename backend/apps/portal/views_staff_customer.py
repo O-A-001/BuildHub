@@ -47,7 +47,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -160,7 +160,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
             notes=write.validated_data.get("notes", ""),
             request=request,
         )
-        rendered = safe_json(self._render(customer))
+        rendered = json_safe(self._render(customer))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def perform_update(self, serializer):
@@ -209,7 +209,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
             "activation_token": raw_token if exposed else None,
             "activation_url": build_activation_url(raw_token) if exposed else None,
         }
-        return Response(safe_json(CustomerInviteResponseSerializer(body).data))
+        return Response(json_safe(CustomerInviteResponseSerializer(body).data))
 
     # --- ҳолати портал --------------------------------------------------------
     @extend_schema(
@@ -233,7 +233,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(customer)))
+        return Response(json_safe(self._render(customer)))
 
     # --- timeline (§77) -------------------------------------------------------
     @extend_schema(
@@ -251,7 +251,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
         корманд, зеро ҳамон endpoint пагоҳ ба нақши поёнтар кушода мешавад.
         """
         rows = services_dashboard.build_customer_timeline(self.get_object())
-        return Response(safe_json(CustomerTimelineRowSerializer(rows, many=True).data))
+        return Response(json_safe(CustomerTimelineRowSerializer(rows, many=True).data))
 
     # --- алоқаи объект --------------------------------------------------------
     def _links_queryset(self, customer):
@@ -303,7 +303,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
             actor=request.user,
             request=request,
         )
-        return Response(safe_json(CustomerPropertySerializer(link).data), status=201)
+        return Response(json_safe(CustomerPropertySerializer(link).data), status=201)
 
     @extend_schema(
         tags=[STAFF_TAG],
@@ -338,7 +338,7 @@ class CustomerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
             reason=payload.validated_data.get("reason", ""),
             request=request,
         )
-        return Response(safe_json(CustomerPropertySerializer(updated).data))
+        return Response(json_safe(CustomerPropertySerializer(updated).data))
 
 
 class CustomerPropertyViewSet(

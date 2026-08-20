@@ -32,7 +32,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.files import services as file_services
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
@@ -237,7 +237,7 @@ class WorkerDocumentViewSet(_SafetyCrudViewSet):
                 expected_version=payload.validated_data["expected_version"]
             )
             handler(document, payload.validated_data["reason"])
-        return Response(safe_json(self._render(document)))
+        return Response(json_safe(self._render(document)))
 
     @extend_schema(
         tags=["workforce-safety"],
@@ -377,5 +377,5 @@ class SiteAccessEvaluateView(APIView):
             raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project_id)})
         result = services_safety.evaluate_site_access(worker, project, moment=timezone.now())
         return Response(
-            safe_json({"worker_id": str(worker.pk), "project_id": str(project.pk), **result})
+            json_safe({"worker_id": str(worker.pk), "project_id": str(project.pk), **result})
         )
