@@ -2170,18 +2170,54 @@ LOGGING: dict[str, Any] = {
         "json": {"()": "apps.common.logging.JsonLogFormatter"},
         "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"},
     },
-    "filters": {"request_context": {"()": "apps.common.logging.RequestContextFilter"}},
+    "filters": {
+        "request_context": {"()": "apps.common.logging.RequestContextFilter"},
+        # Логи access-и ASGI роҳро бо query-и ПУРРА чоп мекунад. `?token=`
+        # дар WebSocket аллакай рад мешавад, вале худи токен ба лог меафтад
+        # ва барои REST кор мекунад — ниг. docstring-и филтр.
+        "scrub_query": {"()": "apps.common.logging.QueryStringScrubber"},
+    },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": env("LOG_FORMATTER", default="json"),
             "filters": ["request_context"],
         },
+        # Ҳамон handler + тозакунии query. Ҷудо аст, зеро тозакунӣ танҳо ба
+        # логи access-и ASGI дахл дорад: дар логи худи барнома `?` дар
+        # аргумент маънои дигар дошта метавонад.
+        "console_scrubbed": {
+            "class": "logging.StreamHandler",
+            "formatter": env("LOG_FORMATTER", default="json"),
+            "filters": ["request_context", "scrub_query"],
+        },
     },
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
     "loggers": {
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "buildhub": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        # *** ЧАРО ДУ ЛОГГЕРИ БЕГОНА ИН ҶО ЭЪЛОН МЕШАВАНД ***
+        #
+        # Ҳеҷ кадоми онҳо то ин ҷо танзим нашуда буданд ва бо пешфарзи худи
+        # китобхона кор мекарданд — яъне ҳеҷ филтр надоштанд.
+        #
+        # `uvicorn.error` номи гумроҳкунанда дорад: маҳз ӯ сатри
+        # `'%s - "WebSocket %s" [accepted]'`-ро дар сатҳи INFO менависад
+        # (`uvicorn/protocols/websockets/websockets_impl.py`), яъне роҳи
+        # ПУРРА бо query. `uvicorn.access` бошад ҷараёни HTTP-ро мебарад.
+        #
+        # `propagate: False` ҳатмист: вагарна ҳамон сатр аз нав ба root
+        # мерафт ва бе тозакунӣ чоп мешуд.
+        "uvicorn.error": {
+            "handlers": ["console_scrubbed"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "uvicorn.access": {
+            "handlers": ["console_scrubbed"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
     },
 }
 
