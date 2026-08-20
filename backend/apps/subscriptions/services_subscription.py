@@ -677,10 +677,12 @@ def suspend(subscription: Subscription, *, reason: str = "unpaid", actor=None) -
         data={"subscription_id": str(subscription.pk)},
         dedupe_key=f"{saas_notify.COMPANY_SUSPENDED}:{subscription.pk}:{result.row_version}",
     )
+    suspend_to = _billing_email(subscription.company)
     emails.send_email_after_commit(
         template_code=emails.EmailTemplate.COMPANY_SUSPENDED,
-        to=_billing_email(subscription.company),
+        to=suspend_to,
         context={"company_name": subscription.company.name},
+        locale=_billing_locale(subscription.company, suspend_to),
     )
     return result
 
@@ -813,9 +815,10 @@ def cancel(
             },
         )
 
+    cancel_to = _billing_email(locked.company)
     emails.send_email_after_commit(
         template_code=emails.EmailTemplate.SUBSCRIPTION_CANCELLED,
-        to=_billing_email(locked.company),
+        to=cancel_to,
         context={
             "company_name": locked.company.name,
             "access_until": (
@@ -824,6 +827,7 @@ def cancel(
                 else now.date().isoformat()
             ),
         },
+        locale=_billing_locale(locked.company, cancel_to),
     )
     return locked
 
@@ -1128,3 +1132,18 @@ def _billing_email(company) -> str:
 
     profile = get_profile(company)
     return (profile.billing_email if profile else "") or ""
+
+
+def _billing_locale(company, email: str) -> str:
+    """Забони гирандаи мактуби биллинг — вогузор ба ``services_billing``.
+
+    Занҷир ин ҷо ТАКРОР карда намешавад: ``billing_locale`` ягона ҷои қарор аст
+    ва ҳар чор роҳи мактуби биллинг маҳз онро мехонад. Нусхаи дуюми занҷир
+    маънои онро дошт, ки тағйири тартиби зинаҳо дар як файл ва фаромӯш шудани
+    он дар дигаре ду ширкатро ба ду забони гуногун мебурд.
+
+    Ҳамон import-и дохилӣ бо ҳамон далели ``_billing_email``: даври import.
+    """
+    from .services_billing import billing_locale
+
+    return billing_locale(company, email)

@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from apps.common import exceptions as err
 from apps.common.api.errors import DEFAULT_HTTP_STATUS, ErrorCode
+from apps.companies.models import Company
 from apps.subscriptions import notifications as saas_notify
 from apps.subscriptions import services_billing, services_email, tasks_billing
 from apps.subscriptions.company_time import company_localdate
@@ -523,6 +524,253 @@ def test_invoice_email_goes_to_the_billing_contact(
         make_invoice(company)
 
     assert any("buh@example.com" in message.to for message in mail.outbox)
+
+
+# =============================================================================
+# 6a. ЗАБОНИ мактуби биллинг
+# =============================================================================
+# *** КАМБУДИИ ЗИНДАЕ, КИ ИН БАХШ МЕБАНДАД ***
+#
+# Реестри қолаб аз Phase 14 боз ҳашт мактуби биллингро дар ҳар се забон дорад,
+# вале ҳеҷ кадоме аз чор даъваткунандаи маҳсулот ``locale=``-ро намедод. Пешфарзи
+# ``render_email`` бошад ``None`` аст ва ба ``tg`` мефарояд — яъне тарҷумаҳо коди
+# МУРДА буданд ва муштарии русзабон ҳисобномаи тоҷикӣ мегирифт.
+#
+# 【ЧАРО ТЕСТҲО МАТНИ ВОҚЕИРО МЕСАНҶАНД, НА ``locale``-и ДОДАШУДА】
+# ``assert kwargs["locale"] == "ru"`` бо ``monkeypatch`` кӯтоҳтар мебуд, вале он
+# ҳамон қулфи хомӯшро мебаст, ки ин мавҷ мекушояд: локал метавонад дода шавад ва
+# дар роҳ гум гардад (``normalize_locale``-и closure, fallback-и ``text_for``,
+# коди нодурусти қолаб). Ин ҷо ҳамон чизе санҷида мешавад, ки гиранда МЕБИНАД —
+# сатри воқеии мавзӯъ ва матн.
+
+#: Нишонаҳои матн барои ҳар забон: ``(мавзӯъ, бадан)``. Ҳарду ҲАТМӢ — қолабе, ки
+#: мавзӯи русӣ ва матни тоҷикӣ дорад, бо санҷиши танҳо-мавзӯъ сабз мешуд.
+INVOICE_MARKERS = {
+    "tg": ("— ҳисобномаи BINV-", "Мӯҳлати пардохт:"),
+    "ru": ("— счёт BINV-", "Срок оплаты:"),
+    "en": ("— invoice BINV-", "Due date:"),
+}
+PAYMENT_MARKERS = {
+    "tg": ("— пардохт қабул шуд", "Ташаккур!"),
+    "ru": ("— платёж получен", "Благодарим вас!"),
+    "en": ("— payment received", "Thank you!"),
+}
+
+
+def billing_company(make_company, make_user, *, contact_language=None, company_language=None):
+    """Ширкат бо контакти ҳисобу китоб — ду тағйирёбандаи занҷир.
+
+    ``contact_language`` — забони ҳисоби BuildHub-и ҲАМОН суроға (зинаи 1);
+    ``company_language`` — забони эълоншудаи ширкат (зинаи 4). ``None`` маънои
+    «ин зина умуман сигнал надорад» дорад — маҳз ҳолате, ки муҳосиби беруна дар
+    платформа ҳисоб надорад.
+    """
+    counter = getattr(billing_company, "_n", 0) + 1
+    billing_company._n = counter
+    company, _owner, _m = make_company(name=f"Loc {counter} LLC", slug=f"loc-{counter}-llc")
+    if company_language is not None:
+        Company.objects.filter(pk=company.pk).update(default_language=company_language)
+        company.refresh_from_db(fields=["default_language"])
+    email = f"buh{counter}@example.com"
+    if contact_language is not None:
+        make_user(email=email, preferred_language=contact_language)
+    services_billing.upsert_profile(company, billing_email=email, legal_name="ҶДММ")
+    return company
+
+
+def only_letter(outbox):
+    """ЯГОНА мактуби ҷамъшуда — вагарна тест саволи ДИГАРро ҷавоб медиҳад."""
+    assert len(outbox) == 1, f"интизори 1 мактуб, воқеан {len(outbox)}"
+    return outbox[0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["tg", "ru", "en"])
+def test_the_invoice_email_speaks_the_billing_contacts_language(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks, language
+):
+    """Ҳисобнома бо забони ГИРАНДА мебарояд — на ҳамеша бо тоҷикӣ."""
+    from django.core import mail
+
+    company = billing_company(make_company, make_user, contact_language=language)
+    with django_capture_on_commit_callbacks(execute=True):
+        make_invoice(company)
+
+    letter = only_letter(mail.outbox)
+    subject_marker, body_marker = INVOICE_MARKERS[language]
+    assert subject_marker in letter.subject
+    assert body_marker in letter.body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["tg", "ru", "en"])
+def test_the_payment_email_speaks_the_billing_contacts_language(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks, language
+):
+    """Навъи ДУЮМи мактуб — ҳамон занҷир аз роҳи ``record_payment``.
+
+    Як навъи мактуб кофӣ набуд: ``_email_billing_contact`` се коди гуногунро
+    мебарад ва «ҳисобнома дуруст, пардохт не» ҳолати комилан имконпазир аст,
+    агар касе ``locale=``-ро танҳо ба як шоха гузорад.
+    """
+    from django.core import mail
+
+    company = billing_company(make_company, make_user, contact_language=language)
+    with django_capture_on_commit_callbacks(execute=True):
+        invoice = make_invoice(company)
+    mail.outbox.clear()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_billing.record_payment(
+            company, invoice=invoice, external_id=f"pay-{language}", amount=invoice.total
+        )
+
+    letter = only_letter(mail.outbox)
+    subject_marker, body_marker = PAYMENT_MARKERS[language]
+    assert subject_marker in letter.subject
+    assert body_marker in letter.body
+
+
+@pytest.mark.django_db
+def test_the_three_languages_produce_three_different_letters(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks
+):
+    """Се забон = се матни ҶУДО.
+
+    Санҷиши «нишона ҳаст» -ро луғати бо се нусхаи як матн пуркардашуда низ
+    мегузаронд. Ин тест маҳз онро мебандад: ҳам мавзӯъ ва ҳам бадан бояд дар ҳар
+    се забон ФАРҚ кунанд.
+    """
+    from django.core import mail
+
+    letters = {}
+    for language in ("tg", "ru", "en"):
+        company = billing_company(make_company, make_user, contact_language=language)
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            make_invoice(company)
+        letters[language] = only_letter(mail.outbox)
+
+    subjects = {code: letter.subject for code, letter in letters.items()}
+    # Рақами ҳисобнома дар ҳар мавзӯъ ҳаст ва он ҳархела аст — бинобар ин
+    # муқоиса ба ҚИСМИ СОБИТи мавзӯъ мешавад, на ба сатри пурра.
+    heads = {subject.split("BINV-")[0] for subject in subjects.values()}
+    assert len(heads) == 3, subjects
+    bodies = {letter.body for letter in letters.values()}
+    assert len(bodies) == 3
+
+
+@pytest.mark.django_db
+def test_an_outside_accountant_gets_the_companys_language(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks
+):
+    """Суроғаи бе ҳисоби BuildHub → забони ЭЪЛОНШУДАИ ширкат, на ``tg``.
+
+    Ин зинаи ВОҚЕИТАРИН аст: ``BillingProfile.billing_email`` қасдан аз почтаи
+    соҳиб ҷудост ва аксаран ба муҳосиби беруна тааллуқ дорад.
+    """
+    from django.core import mail
+
+    company = billing_company(make_company, make_user, company_language="ru")
+    with django_capture_on_commit_callbacks(execute=True):
+        make_invoice(company)
+
+    letter = only_letter(mail.outbox)
+    assert INVOICE_MARKERS["ru"][0] in letter.subject
+    assert INVOICE_MARKERS["ru"][1] in letter.body
+
+
+@pytest.mark.django_db
+def test_the_contacts_own_choice_beats_the_company_setting(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks
+):
+    """Интихоби ШАХСИИ соҳиби почта аз танзимоти ширкат боло меистад.
+
+    Ҳамон тартиби ``locale_for_recipient``: ``User.preferred_language``-ро худи
+    одам мегузорад, ``Company.default_language``-ро шахси сеюм.
+    """
+    from django.core import mail
+
+    company = billing_company(make_company, make_user, contact_language="en", company_language="ru")
+    with django_capture_on_commit_callbacks(execute=True):
+        make_invoice(company)
+
+    letter = only_letter(mail.outbox)
+    assert INVOICE_MARKERS["en"][0] in letter.subject
+    assert INVOICE_MARKERS["ru"][0] not in letter.subject
+
+
+@pytest.mark.django_db
+def test_the_contact_is_found_whatever_the_letter_case(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks
+):
+    """``Buh@Example.COM``-и дар профил навишташуда ҳамон корбарро меёбад.
+
+    ``User.save`` почтаро ба ҳарфи хурд меорад, вале ``BillingProfile.
+    billing_email``-ро корманд бо ҳар шакл менависад. Бе нормализатсия ҷустуҷӯ
+    ҳамеша холӣ мешуд ва занҷир ХОМӮШОНА ба зинаи ширкат мефаромад — камбудие,
+    ки ҳеҷ гоҳ хато намедиҳад.
+    """
+    from django.core import mail
+
+    company, _owner, _m = make_company(name="Case LLC", slug="case-llc")
+    make_user(email="mixed.case@example.com", preferred_language="en")
+    services_billing.upsert_profile(company, billing_email="Mixed.Case@EXAMPLE.com")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        make_invoice(company)
+
+    letter = only_letter(mail.outbox)
+    assert INVOICE_MARKERS["en"][0] in letter.subject
+
+
+@pytest.mark.django_db
+def test_a_cancelled_subscription_email_speaks_the_contacts_language(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks
+):
+    """Роҳи ``services_subscription`` — даъваткунандаи ДУЮМи ҳамон занҷир.
+
+    ``_email_billing_contact`` танҳо се коди ``services_billing``-ро мебарад;
+    ``suspend``/``cancel`` мактуби худро МУСТАҚИМ мефиристанд ва маҳз онҳо
+    метавонанд ҳангоми ислоҳи як файл фаромӯш шаванд.
+    """
+    from django.core import mail
+
+    from apps.subscriptions import services_subscription
+
+    company = billing_company(make_company, make_user, contact_language="ru")
+    subscription = attach_plan(company, "starter")
+    mail.outbox.clear()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services_subscription.cancel(subscription, at_period_end=False, reason="тест")
+
+    letter = only_letter(mail.outbox)
+    assert "— подписка отменена" in letter.subject
+    assert "Ваши данные не удаляются." in letter.body
+
+
+@pytest.mark.django_db
+def test_the_trial_reminder_task_speaks_the_contacts_language(
+    seeded_plans, make_company, make_user, django_capture_on_commit_callbacks
+):
+    """Роҳи ``tasks_billing`` — даъваткунандаи ЧОРУМ (Celery, бе ``request``)."""
+    from django.core import mail
+
+    company = billing_company(make_company, make_user, contact_language="en")
+    subscription = attach_plan(company, "starter")
+    Subscription.objects.filter(pk=subscription.pk).update(
+        status=Subscription.Status.TRIAL,
+        trial_ends_at=timezone.now() + dt.timedelta(days=3),
+    )
+    mail.outbox.clear()
+
+    with django_capture_on_commit_callbacks(execute=True):
+        tasks_billing.notify_trials_ending()
+
+    letter = only_letter(mail.outbox)
+    assert "— your trial is ending" in letter.subject
+    assert "Choose a plan" in letter.body
 
 
 # =============================================================================

@@ -324,6 +324,37 @@ def test_the_template_locales_track_the_product_locales():
     assert TEMPLATE_FALLBACK_LOCALE == DEFAULT_LOCALE
 
 
+def test_the_django_language_setting_tracks_the_product_locales():
+    """``settings.LANGUAGES`` ҳамон се забони ``LOCALES``-ро мешуморад.
+
+    *** ЧАРО ИН ТЕСТ ЛОЗИМ АСТ, АГАР ТАНЗИМОТ ҲОЗИР ХОНДА НАМЕШАВАД ***
+
+    ``LANGUAGES``-ро танҳо ``LocaleMiddleware`` ва ``django.views.i18n.
+    set_language`` мехонанд, ва ҳарду дар BuildHub НЕСТанд — матни маҳсулот дар
+    ҷадвалҳои маълумот зиндагӣ мекунад, на дар ``.po``. То ин мавҷ рӯйхат ду
+    забон дошт (``tg``, ``ru``), дар ҳоле ки маҳсулот се дорад.
+
+    Маҳз бинобар БЕЗАРАР буданаш ин доми хомӯш буд: рӯзе, ки касе
+    ``LocaleMiddleware``-ро васл мекунад, забони ``en`` бе ҳеҷ хато ва бе ҳеҷ
+    log рад мешуд ва сабабро дар ``config/settings/base.py`` ҳеҷ кас
+    намеҷуст. Танзимот бо ``LOCALES`` ҳамоҳанг карда шуд, ва ин тест ҳамон
+    ҳамоҳангиро нигоҳ медорад — вагарна ислоҳ то забони ЧОРУМ зинда мемонд ва
+    боз ҳамон ҷо мешикаст.
+
+    Паритет дар ТЕСТ баста мешавад, на бо ``import``-и ``LOCALES`` дар
+    ``settings``: ``settings`` пеш аз реестри аппҳо иҷро мегардад ва вобаста
+    кардани он ба модули ``apps.*`` як ``import``-и ояндаи ``django.db`` дар
+    ҳамон модулро ба шикастани тамоми танзимот табдил медод.
+    """
+    from django.conf import settings
+
+    assert tuple(code for code, _label in settings.LANGUAGES) == LOCALES
+    assert settings.LANGUAGE_CODE == DEFAULT_LOCALE
+    # Номи ҳар забон бо ХУДИ ҳамон забон — рӯйхати интихоб ҳамеша барои касе
+    # намоиш дода мешавад, ки забони ҷориро НАМЕФАҲМАД.
+    assert dict(settings.LANGUAGES) == {"tg": "Тоҷикӣ", "ru": "Русский", "en": "English"}
+
+
 def test_every_template_renders_in_every_language_without_a_raw_key():
     """``{...}``-и render-нашуда ҳеҷ гоҳ ба гиранда намеравад."""
     for code in KNOWN_TEMPLATES:

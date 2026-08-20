@@ -1465,17 +1465,85 @@ def invoice_html(invoice: BillingInvoice) -> str:
 # =============================================================================
 # Ёрирасон
 # =============================================================================
+def billing_locale(company, email: str = "") -> str:
+    """Забони ГИРАНДАИ мактуби биллинг — ЯГОНА ҷои қарор барои ҳар чор роҳ.
+
+    *** КАМБУДИЕ, КИ ИН ФУНКСИЯ МЕБАНДАД ***
+
+    Ҳашт қолаби биллинг аз Phase 14 инҷониб ҳар се забонро доранд, вале ҳеҷ
+    кадоме аз чор даъваткунанда (``_email_billing_contact``,
+    ``services_subscription.suspend``/``cancel``, ``tasks_billing``-и trial)
+    аргументи ``locale=``-ро намедод. ``render_email`` бошад пешфарзи ``None``
+    дорад ва он ба ``TEMPLATE_FALLBACK_LOCALE`` = ``tg`` мефарояд — яъне
+    тарҷумаҳо коди МУРДА буданд ва муштарии русзабон ҳисобномаи тоҷикӣ
+    мегирифт.
+
+    *** ЧАРО МАҲЗ ``user=`` + ``company=``, НА ``customer=``/``contact=`` ***
+
+    Гирандаи ин мактуб суроғаи ``BillingProfile.billing_email`` аст ва он
+    ҚАСДАН аз почтаи соҳиби ҳисоб ҷудост (ниг. docstring-и ``BillingProfile``):
+    ширкат ҳисобномаро аксаран ба муҳосиб мефиристад. Пас саволи «ин ОДАМ бо
+    кадом забон мехонад?» ду ҷавоби имконпазир дорад:
+
+    1. Агар ҳамон суроға ба ҳисоби BuildHub тааллуқ дошта бошад —
+       ``User.preferred_language``, яъне интихоби ШАХСИИ худи ӯ. Ҳамон зинаи 1-и
+       ``locale_for_recipient`` ва ҳамон намунаи ``notifications.tasks.
+       _invitation_locale``: он низ гирандаро бо почта меёбад, зеро даъватшуда
+       ҳанӯз узви ширкат нест.
+    2. Вагарна — ``Company.default_language``: муҳосиби беруна дар BuildHub
+       ҳисоб надорад ва ягона сигнали мавҷуда забони ХУДИ ширкат аст. Ин аз
+       пешфарзи кӯри ``tg`` беҳтар аст ва маҳз он чизест, ки соҳиби ширкат дар
+       танзимот эълон кардааст.
+
+    ``customer=`` ва ``contact=`` ҚАСДАН гузашта намешаванд ва ин на фаромӯшӣ:
+    ``portal.CustomerProfile`` ва ``crm.CRMContact`` карточкаҳои МИЗОҶОНИ
+    ширкатанд (харидори квартира, лидди CRM). Ҳисобномаи ОБУНАИ платформа ба
+    онҳо ҳеҷ рабте надорад — гузоштани забони харидори тасодуфӣ ба мактуби
+    муҳосиб хатои ҷиддитар аз пешфарз мебуд. Ҳарду аргумент дар занҷир барои
+    ҳамон қабатҳо мемонанд, ки воқеан ба мизоҷ менависанд
+    (``portal.notifications``, ``notifications.services_delivery``).
+
+    *** ЧАРО ҶУСТУҶӮИ КОРБАР БЕҚАЙД АСТ (бе филтри узвият) ***
+
+    Муҳосиби беруна метавонад дар ширкати ДИГАР ҳисоб дошта бошад. Маҳдуд
+    кардани ҷустуҷӯ ба узвони ҳамин ширкат ӯро аз интихоби ошкори худаш маҳрум
+    мекард, дар ҳоле ки ягон маълумот аз ин ҷустуҷӯ ба ҳеҷ ҷо намебарояд:
+    натиҷа танҳо забони ҳамон мактубест, ки ба ҲАМОН суроға меравад. Ҳеҷ
+    оракли мавҷудият сохта намешавад — ниг. ``authentication.services.
+    _locale_for_target``.
+
+    Почта пеш аз ҷустуҷӯ ``normalize_email`` мешавад, зеро ``User.save`` худи
+    ҳамон корро мекунад: ``Buh@Firma.TJ``-и дар профил навишташуда вагарна ҳеҷ
+    гоҳ ба сатри базаи ``buh@firma.tj`` намерасид ва занҷир хомӯшона ба зинаи
+    ширкат мефаромад.
+    """
+    from django.contrib.auth import get_user_model
+
+    from apps.common.locale import locale_for_recipient
+    from apps.common.utils.text import normalize_email
+
+    address = normalize_email(email)
+    user = get_user_model().objects.filter(email=address).first() if address else None
+    return locale_for_recipient(user=user, company=company)
+
+
 def _email_billing_contact(company, *, template_code: str, context: dict[str, Any]) -> None:
     """Мактуб ба почтаи ҲИСОБУ КИТОБ (агар он пур бошад).
 
     Ба почтаи соҳиб бармегардад НЕ: реквизити ҳисобнома қасдан ҷудост ва
     фиристодани ҳуҷҷати молиявӣ ба суроғаи дигар қарори МО набояд бошад.
     Профили нопур маънои «мактуб намеравад» дорад ва ин дар UI намоён аст.
+
+    Забон аз ``billing_locale`` меояд — ҳамон суроғае, ки мактуб ба он меравад,
+    гирандаро низ муайян мекунад.
     """
     profile = get_profile(company)
     target = (profile.billing_email if profile else "") or ""
     if not target:
         return
     emails.send_email_after_commit(
-        template_code=template_code, to=target, context={"company_name": company.name, **context}
+        template_code=template_code,
+        to=target,
+        context={"company_name": company.name, **context},
+        locale=billing_locale(company, target),
     )
