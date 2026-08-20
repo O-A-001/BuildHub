@@ -361,6 +361,29 @@ def env(make_company, make_user, auth_client):
     inspector = make_user(f"inspector{_next()}@example.com")
     _member_with_permissions(company, inspector, FULL_CODES)
 
+    # *** ЧАРО ТАЪИНОТИ ЛОИҲА ЛОЗИМ АСТ ***
+    # ``FULL_CODES`` ҳамаи иҷозатҳои НУҚСро медиҳад, вале ``project.view_all``-ро
+    # НЕ — ва аз лаҳзаи ба кор даромадани доираи ЛОИҲА корбари бе
+    # ``ConstructionRoleAssignment`` доираи ``()`` мегирад, яъне ҳар нуқс
+    # барояш 404 мешавад. Ин fixture ЯГОНА лоиҳа дорад ва саволи ҳамаи
+    # тестҳояш «оё ИҶОЗАТ ҳаст?» мебошад, на «оё лоиҳа аз они ӯст?» —
+    # бинобар ин ҳарду корбар ба ҳамон лоиҳа таъин мешаванд ва доира ҳеҷ
+    # чизро пинҳон намекунад.
+    #
+    # *** ЧАРО МАҲЗ ``FOREMAN`` ВА ``SAFETY_OFFICER`` ***
+    # Огоҳиномаи нуқси КРИТИКӢ маҳз ба се нақш меравад: ``PROJECT_MANAGER``,
+    # ``SITE_MANAGER``, ``QUALITY_INSPECTOR``. Агар доира бо яке аз онҳо
+    # кушода мешуд, ҳар тести огоҳинома як гирандаи ИЛОВАГӢ мегирифт ва
+    # рақамҳои он бе ҳеҷ алоқа ба ин тағйирот меларзиданд. Ду нақши берун аз
+    # он рӯйхат доираро мекушоянд ва ба ҳисоби огоҳинома ҳеҷ дахл надоранд.
+    for user, role in (
+        (foreman, ConstructionRoleAssignment.Role.FOREMAN),
+        (inspector, ConstructionRoleAssignment.Role.SAFETY_OFFICER),
+    ):
+        ConstructionRoleAssignment.objects.create(
+            company=company, project=project, user=user, role=role
+        )
+
     return SimpleNamespace(
         company=company,
         owner=owner,
@@ -862,6 +885,15 @@ def test_reject_requires_approve_permission(env, make_user, auth_client):
     defect = _defect(env.company, env.project, env.location, env.foreman)
     worker = make_user(f"worker{_next()}@example.com")
     _member_with_permissions(env.company, worker, WORKER_CODES)
+    # ``WORKER_CODES`` иҷозати амали ``status``-ро медиҳад, бинобар ин дархост
+    # то ``get_object`` мерасад — ва бе таъиноти лоиҳа он ҷо 404 мешуд. Тест
+    # маҳз дарвозаи ``approve``-ро месанҷад, на доираро.
+    ConstructionRoleAssignment.objects.create(
+        company=env.company,
+        project=env.project,
+        user=worker,
+        role=ConstructionRoleAssignment.Role.CONTRACTOR,
+    )
     response = auth_client(worker, env.company).post(
         f"{URL}{defect.pk}/status/",
         {

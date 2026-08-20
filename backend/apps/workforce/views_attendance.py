@@ -39,9 +39,10 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -54,6 +55,7 @@ from .models_attendance import (
     ShiftTemplate,
     WorkShift,
 )
+from .scope import require_project_in_scope
 from .serializers_attendance import (
     AttendanceCheckInSerializer,
     AttendanceCheckOutSerializer,
@@ -72,6 +74,9 @@ MANAGE_ATTENDANCE = "workforce.manage_attendance"
 CORRECT_ATTENDANCE = "workforce.correct_attendance"
 
 
+# *** ЧАРО ``ShiftTemplateViewSet`` ДОИРА НАМЕГИРАД ***
+# Шаблони баст («смена 08:00–17:00») танзимоти УМУМИШИРКАТӢ аст ва майдони
+# ``project`` надорад. Худи БАСТ (``WorkShift``) доира мегирад.
 class ShiftTemplateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Қолиби баст: CRUD-и одӣ (валидатсияи соатҳо дар serializer)."""
 
@@ -106,9 +111,13 @@ class ShiftTemplateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkShiftViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Баст: сохтан аз service (planned_* ҳисобшуда) + bulk-schedule."""
 
+    #: Басти нақшавӣ ҳамеша дар ЯК объект аст — ``project`` ҳатмист.
+    project_scope_field = "project_id"
     queryset = WorkShift.objects.select_related("worker", "team", "project", "template").all()
     serializer_class = WorkShiftSerializer
     detail_serializer_class = WorkShiftSerializer
@@ -278,7 +287,10 @@ class AttendanceRecordFilter(filters.FilterSet):
 
 
 class AttendanceRecordViewSet(
-    AuditContextMixin, InventoryViewSetMixin, viewsets.ReadOnlyModelViewSet
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    InventoryViewSetMixin,
+    viewsets.ReadOnlyModelViewSet,
 ):
     """Сабти ҳозирӣ: танҳо хондан + action-и ``correct``.
 
@@ -286,6 +298,9 @@ class AttendanceRecordViewSet(
     (service) пайдо мешавад ва танҳо тавассути correction тағйир меёбад.
     """
 
+    #: ҲОЗИРИИ КОРГАР — вақти омад/рафт, яъне PII-и рӯзона. Сабт ҳамеша ба
+    #: як объект баста аст, бинобар ин роҳ бевосита ``project_id``.
+    project_scope_field = "project_id"
     queryset = AttendanceRecord.objects.select_related(
         "worker", "project", "shift", "shift__template"
     ).all()
@@ -350,6 +365,10 @@ def _resolve_project(request) -> Project:
     project = Project.objects.for_company(request.company).filter(pk=project_id).first()
     if project is None:
         raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project_id)})
+    # ``?project=`` аз ПАРАМЕТР меояд — ``get_queryset`` ба ``presence/`` ва
+    # ``daily-report-comparison/`` намерасад. Ҳарду рӯйхати номи коргаронро
+    # медиҳанд, бинобар ин доира ҳамин ҷо гузошта мешавад.
+    require_project_in_scope(request, project)
     return project
 
 
@@ -430,8 +449,15 @@ class AttendanceTodayView(APIView):
     @extend_schema(tags=["workforce-attendance"], responses=AttendanceRecordSerializer(many=True))
     def get(self, request):
         today = timezone.localdate()
+        # ``today/`` рӯйхати сабтҳои ҳозирист (номи коргар + вақти омад).
+        # Он ``?project=``-ро ИХТИЁРӢ мегирад, яъне бе доира рӯйхати ПУРРАИ
+        # ширкатро медод. Доира аз ҳамон эвалюатори ягона гирифта мешавад.
+        scope_q = authz.project_scope_q(
+            authz.project_scope_ids(getattr(request, "membership", None))
+        )
         rows = (
             AttendanceRecord.objects.for_company(request.company)
+            .filter(scope_q)
             .filter(date=today)
             # `shift__template` барои `shift_name` — бе он ҳар сатр як дархости
             # иловагӣ мезад, ва маҳз ин рӯйхат дар PWA-и саҳроӣ дар як экран

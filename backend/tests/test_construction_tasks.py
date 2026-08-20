@@ -26,7 +26,11 @@ from django.utils import timezone
 
 from apps.common import exceptions as err
 from apps.construction import services_task
-from apps.construction.models import ConstructionLocation, ConstructionStatusHistory
+from apps.construction.models import (
+    ConstructionLocation,
+    ConstructionRoleAssignment,
+    ConstructionStatusHistory,
+)
 from apps.construction.models import WorkBreakdownNode as Node
 from apps.construction.models_task import (
     ConstructionTask,
@@ -818,6 +822,15 @@ def test_verified_requires_approve_permission(make_company, make_user, auth_clie
     project = _project(company)
     engineer = make_user("eng@example.com")
     _member(company, engineer, "engineer")  # construction.manage, вале approve НЕ
+    # Иҷозати ``status`` ҳаст, бинобар ин дархост то ``get_object`` мерасад —
+    # ва бе таъиноти лоиҳа он ҷо 404 мешуд. Тест дарвозаи ``approve``-ро
+    # месанҷад, на доираро.
+    ConstructionRoleAssignment.objects.create(
+        company=company,
+        project=project,
+        user=engineer,
+        role=ConstructionRoleAssignment.Role.ENGINEER,
+    )
     task = _force(_task(company, project), S.COMPLETED)
     client = auth_client(engineer, company)
     resp = _transition(client, task, S.VERIFIED)

@@ -31,7 +31,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common.idempotency import idempotent
-from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
+from apps.common.mixins import (
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+)
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.common.versioning import parse_expected_version
@@ -95,6 +99,7 @@ class _PermissionCheckMixin:
 class ConstructionDocumentViewSet(
     _PermissionCheckMixin,
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -102,6 +107,8 @@ class ConstructionDocumentViewSet(
 ):
     """Ҳуҷҷатҳои сохтмон: ревизия, баррасӣ, тасдиқ, барорад ва боркашӣ."""
 
+    #: Ҳуҷҷати иҷроия (нақша, схема, акт) ба лоиҳа мебандад.
+    project_scope_field = "project_id"
     queryset = ConstructionDocument.objects.all()
     serializer_class = ConstructionDocumentSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -512,6 +519,7 @@ class ConstructionDocumentViewSet(
 class DocumentTransmittalViewSet(
     _PermissionCheckMixin,
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -519,6 +527,8 @@ class DocumentTransmittalViewSet(
 ):
     """Мактубҳои ҳамроҳӣ — ЯГОНА роҳи расмии тақсимоти ҳуҷҷат."""
 
+    #: Мактуби фиристодани ҳуҷҷат низ сатри лоиҳавист.
+    project_scope_field = "project_id"
     queryset = DocumentTransmittal.objects.all()
     serializer_class = DocumentTransmittalSerializer
     permission_classes = [HasPermission, RequiresFeature]

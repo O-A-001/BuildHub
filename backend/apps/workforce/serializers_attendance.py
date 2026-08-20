@@ -205,7 +205,6 @@ class AttendanceRecordSerializer(serializers.ModelSerializer):
         return template.name if template else None
 
 
-
 class AttendanceCorrectionSerializer(serializers.ModelSerializer):
     class Meta:
         model = AttendanceCorrection

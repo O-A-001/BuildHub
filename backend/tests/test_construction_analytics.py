@@ -33,6 +33,7 @@ from apps.construction import services_analytics as analytics
 from apps.construction.models import (
     ConstructionLocation,
     ConstructionProjectSettings,
+    ConstructionRoleAssignment,
     ConstructionStatusHistory,
     WorkBreakdownNode,
 )
@@ -246,6 +247,25 @@ def world(make_company, make_user):
     building_b = _building(company, project)
     loc_a = _location(company, project, building_a)
     loc_b = _location(company, project, building_b)
+
+    # *** ЧАРО ИН ҶО ТАЪИНОТ ЛОЗИМ ШУД ***
+    # Аз лаҳзаи ба кор даромадани доираи ЛОИҲА (``authz.project_scope_ids``)
+    # корбари БЕ ``project.view_all`` ва БЕ ``ConstructionRoleAssignment``
+    # доираи ``()`` мегирад — яъне analytics ва timeline барояш ХОЛӢ мешаванд.
+    # ``engineer`` ва ``contractor`` дар ин fixture маҳз ҳамин корбаронанд ва
+    # тестҳои timeline мепурсанд, ки ӯ ЧӢ-ро мебинад ва ЧӢ-ро НЕ — яъне савол
+    # дар бораи қабати ИҶОЗАТ аст, на доира. Таъинот ба ЯГОНА лоиҳаи ин
+    # fixture ҳамон ҳолати пештараро бармегардонад: доира ҳеҷ чизро пинҳон
+    # намекунад ва тест маҳз иҷозатро месанҷад.
+    for user in (engineer, contractor):
+        ConstructionRoleAssignment.objects.create(
+            company=company,
+            project=project,
+            user=user,
+            role=ConstructionRoleAssignment.Role.ENGINEER
+            if user is engineer
+            else ConstructionRoleAssignment.Role.CONTRACTOR,
+        )
 
     data = {
         "company": company,

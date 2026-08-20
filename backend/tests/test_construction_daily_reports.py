@@ -34,6 +34,7 @@ from apps.common import exceptions as err
 from apps.construction.models import (
     ConstructionLocation,
     ConstructionProjectSettings,
+    ConstructionRoleAssignment,
     ConstructionStatusHistory,
     WorkBreakdownNode,
 )
@@ -60,19 +61,51 @@ _SEQ = {"project": 0}
 
 
 # --- ёридиҳандаҳо ------------------------------------------------------------
+#
+# *** ДОИРАИ ЛОИҲА ДАР ИН ФАЙЛ ***
+#
+# Аз лаҳзаи ба кор даромадани доираи ЛОИҲА (``authz.project_scope_ids``)
+# корбари бе ``project.view_all`` ва бе ``ConstructionRoleAssignment`` доираи
+# ``()`` мегирад — яъне ҳар ҳисоботи рӯзона барояш 404 мешавад.
+#
+# Ҳамаи тестҳои ин файл дар бораи ГУЗАРИШҲОи ҳолат ва ИҶОЗАТанд («оё муҳандис
+# тасдиқ карда метавонад?»), на дар бораи доира. Барои он ки ҷавоби интизорӣ
+# бетағйир монад, ҳар узв ба ҳар лоиҳаи ҳамон ширкат таъин мешавад — новобаста
+# аз тартиби сохтани онҳо (баъзе тестҳо аввал лоиҳа месозанд, баъзеашон аввал
+# корбар), бинобар ин ҳарду ёридиҳанда ҳамдигарро пурра мекунанд.
+def _link_scope(company, *, user=None, project=None) -> None:
+    users = (
+        [user]
+        if user is not None
+        else [membership.user for membership in Membership.objects.filter(company=company)]
+    )
+    projects = [project] if project is not None else list(Project.objects.filter(company=company))
+    for target_user in users:
+        for target_project in projects:
+            ConstructionRoleAssignment.objects.get_or_create(
+                company=company,
+                project=target_project,
+                user=target_user,
+                role=ConstructionRoleAssignment.Role.ENGINEER,
+            )
+
+
 def _member(company, user, role="engineer") -> Membership:
     membership = Membership.objects.create(
         company=company, user=user, status=Membership.Status.ACTIVE
     )
     assign_role(membership, role)
     create_default_scope(membership, "company")
+    _link_scope(company, user=user)
     return membership
 
 
 def _project(company, **extra) -> Project:
     _SEQ["project"] += 1
     tag = f"DR{_SEQ['project']}"
-    return Project.objects.create(company=company, name=f"Лоиҳа {tag}", code=tag, **extra)
+    project = Project.objects.create(company=company, name=f"Лоиҳа {tag}", code=tag, **extra)
+    _link_scope(company, project=project)
+    return project
 
 
 def _settings_row(project, **extra) -> ConstructionProjectSettings:

@@ -366,7 +366,7 @@ class InspectionUpdateSerializer(InspectionExpectedVersionSerializer):
         unknown = sorted(set(self.initial_data) - set(self.fields))
         if unknown:
             raise serializers.ValidationError(
-                {name: "Ин майдон баъд аз сохтан таҳрир намешавад." for name in unknown}
+                dict.fromkeys(unknown, "Ин майдон баъд аз сохтан таҳрир намешавад.")
             )
         return attrs
 

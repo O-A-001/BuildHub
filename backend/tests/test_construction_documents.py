@@ -41,7 +41,11 @@ from apps.authentication import services as auth_services
 from apps.common import exceptions as err
 from apps.construction import events as construction_events
 from apps.construction import services_document as services
-from apps.construction.models import ConstructionLocation, ConstructionStatusHistory
+from apps.construction.models import (
+    ConstructionLocation,
+    ConstructionRoleAssignment,
+    ConstructionStatusHistory,
+)
 from apps.construction.models_document import (
     ConstructionDocument,
     ConstructionDocumentApproval,
@@ -137,7 +141,37 @@ def _member(company, user, role: str) -> Membership:
 def _project(company, name: str | None = None) -> Project:
     _SEQ["project"] += 1
     tag = name or f"P{_SEQ['project']}"
-    return Project.objects.create(company=company, name=tag, code=tag)
+    project = Project.objects.create(company=company, name=tag, code=tag)
+    _assign_existing_members(company, project)
+    return project
+
+
+def _assign_existing_members(company, project) -> None:
+    """Ҳар узви МАВҶУДАи ширкатро ба лоиҳаи нав таъин мекунад.
+
+    *** ЧАРО ***
+    Аз лаҳзаи ба кор даромадани доираи ЛОИҲА
+    (``authz.project_scope_ids``) корбари бе ``project.view_all`` ва бе
+    ``ConstructionRoleAssignment`` доираи ``()`` мегирад — яъне ҲАР ҳуҷҷат
+    барояш 404 мешавад.
+
+    Тестҳои ин файл дар бораи МАХФИЯТ ва ИҶОЗАТанд («оё
+    ``document_controller`` ҳуҷҷати ``confidential``-ро мебинад?»). Агар
+    доира онҳоро пеш аз он гейт рад кунад, тест ҳамоно сабз мемонад, вале
+    дигар ҳеҷ чизро исбот намекунад — 404-и «доира» аз 404-и «махфият» фарқ
+    намекунад. Таъинот маҳз ин омехташавиро бармедорад: доира кушода мешавад
+    ва ҳар 404-и боқимонда воқеан аз филтри махфият меояд.
+
+    Тартиб муҳим аст — тестҳо аввал узвҳоро месозанд, баъд лоиҳаро, бинобар
+    ин таъинот маҳз дар ``_project`` ҷойгир аст.
+    """
+    for membership in Membership.objects.filter(company=company).select_related("user"):
+        ConstructionRoleAssignment.objects.get_or_create(
+            company=company,
+            project=project,
+            user=membership.user,
+            role=ConstructionRoleAssignment.Role.ENGINEER,
+        )
 
 
 def _zone(company, project, zone=ConstructionLocation.Zone.FOUNDATION) -> ConstructionLocation:

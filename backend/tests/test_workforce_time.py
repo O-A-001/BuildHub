@@ -15,6 +15,7 @@ import datetime as dt
 
 import pytest
 
+from apps.construction.models import ConstructionRoleAssignment
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
@@ -75,8 +76,26 @@ def _worker(company, *, status="active", **extra) -> WorkerProfile:
 
 
 def _project(company, **extra) -> Project:
+    """Лоиҳа + таъиноти ҳамаи узвҳои МАВҶУДА.
+
+    *** ЧАРО ***
+    ``TimesheetViewSet`` доираи лоиҳаро аз САТРҲОи табел мегирад
+    (``entries__project_id``). Табели БЕ сатр умумиширкатӣ мемонад
+    (``project_scope_nullable``), вале ҳамин ки сатри лоиҳавӣ пайдо шуд,
+    корбари бе ``project.view_all`` ва бе ``ConstructionRoleAssignment``
+    404 мегирад. Тестҳои ин файл гузаришҳои ҲОЛАТи табелро месанҷанд, на
+    доираро — бинобар ин ҳар узв ба лоиҳаи нав таъин мешавад.
+    """
     tag = _tag("P")
-    return Project.objects.create(company=company, name=tag, code=tag, **extra)
+    project = Project.objects.create(company=company, name=tag, code=tag, **extra)
+    for membership in Membership.objects.filter(company=company):
+        ConstructionRoleAssignment.objects.get_or_create(
+            company=company,
+            project=project,
+            user=membership.user,
+            role=ConstructionRoleAssignment.Role.ENGINEER,
+        )
+    return project
 
 
 def _timesheet(company, membership, worker, **extra) -> Timesheet:

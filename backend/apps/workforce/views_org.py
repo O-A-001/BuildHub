@@ -26,7 +26,7 @@ from rest_framework.response import Response
 
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
@@ -73,6 +73,13 @@ class _PiiContextMixin(AuditContextMixin):
         return context
 
 
+# *** ЧАРО ПУДРАТЧӢ ВА ПАЙВАНДҲОИ ОН ДОИРА НАМЕГИРАНД ***
+# ``WorkforceContractor`` контрагенти ШИРКАТ аст (шартнома, ИНН, ҳолати
+# ҳамкорӣ) ва майдони ``project`` надорад — вай дар даҳ лоиҳа якбора кор
+# карда метавонад. ``ContractorWorkerLink`` низ ҳамин тавр: он мегӯяд «ин
+# коргар ба ин пудратчӣ тааллуқ дорад», на «дар кадом объект кор мекунад».
+# Кори пудратчӣ дар лоиҳа тавассути ``WorkerAssignment``/``TeamAssignment``
+# дида мешавад — ва ОНҲО доира доранд.
 class WorkforceContractorViewSet(_PiiContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Пудратчӣ: CRUD + гузаришҳои ҳолат аз action-ҳо (матритса дар service)."""
 
@@ -303,13 +310,21 @@ class ContractorWorkerLinkViewSet(AuditContextMixin, InventoryViewSetMixin, view
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class WorkTeamViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkTeamViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Даста/бригада: CRUD + set-leader/add-member/remove-member.
 
     ``leader`` танҳо аз action тағйир меёбад (инвариант: узви фаъол); узвият
     танҳо аз action-ҳо — таърих бо ``left_at`` нигоҳ дошта мешавад.
     """
 
+    #: ``WorkTeam.project`` ИХТИЁРӢ аст (``null=True, SET_NULL``): дастаи
+    #: бе лоиҳа резерви УМУМИШИРКАТист ва ҳанӯз ба объект нафиристодаанд.
+    #: Бе ``nullable`` мудири лоиҳа наметавонист дастаи озодро ба лоиҳаи худ
+    #: таъин кунад — вай онро дар рӯйхат умуман намедид.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
     queryset = (
         WorkTeam.objects.select_related("project", "leader")
         .prefetch_related("members__worker")
@@ -462,9 +477,15 @@ class WorkTeamViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
         return Response(rendered)
 
 
-class WorkTeamMemberViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkTeamMemberViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Узвият: хондан + навсозии role/is_primary. Сохтан/хуруҷ — аз action-ҳои даста."""
 
+    #: Узви даста доираро аз ДАСТА мерос мегирад; ``nullable`` ҳамон сабаб —
+    #: дастаи бе лоиҳа резерви умумиширкатист.
+    project_scope_field = "team__project_id"
+    project_scope_nullable = True
     queryset = WorkTeamMember.objects.select_related("team", "worker").all()
     serializer_class = WorkTeamMemberSerializer
     detail_serializer_class = WorkTeamMemberSerializer

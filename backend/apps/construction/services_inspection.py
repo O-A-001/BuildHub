@@ -315,6 +315,7 @@ def _assert_mutable(inspection: Inspection) -> None:
 
 # --- шаблонҳо ----------------------------------------------------------------
 
+
 def _snapshot_for(*, company, template, inspection_type: str) -> tuple[dict, int, str]:
     """Шаблонро тасдиқ карда, ``(snapshot, version, inspection_type)`` бармегардонад.
 

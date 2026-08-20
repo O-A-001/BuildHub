@@ -41,6 +41,7 @@ from apps.crm.services_exports import (
     render_cell,
     sanitize_export_cell,
 )
+from apps.permissions.services import authz
 
 from . import services_analytics as analytics
 from .models_assignment import AssignmentStatus, WorkerAssignment
@@ -96,7 +97,25 @@ class ReportSpec:
 
 
 def _project_q(query: analytics.AnalyticsQuery, field: str = "project_id") -> Q:
-    return Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    """Ҳамон таърифи ``services_analytics._project_q``.
+
+    *** СОДИРОТ ҲАМОН ДОИРАРО ДОРАД, КИ ЭКРАН ***
+    ``AnalyticsQuery`` барои dashboard ва барои CSV/XLSX ЯГОНА аст (view-и
+    ҳисобот ``build_query``-и analytics-ро мерос мегирад), бинобар ин
+    ``project_scope`` худ ба худ ба ҳар сатри файл мерасад. Ин муҳим аст:
+    экрани маҳдуд + содироти бемаҳдуд ҳамон leak-и пештара мебуд, вале ин
+    дафъа ҳамчун файли зеркашишуда.
+    """
+    condition = Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    return condition & authz.project_scope_q(query.project_scope, field)
+
+
+# Ҳисоботҳои ПАРВАНДАИ КАДРӢ (``workers``, ``contractor-roster``,
+# ``overtime``, ``leave``, ``certification-expiry``, ``document-expiry``) доира
+# намегиранд — ҳамон қарори ``views_worker.py``: онҳо ``project`` надоранд ва
+# бо иҷозат ҳимоя мешаванд (``workforce.export`` + ``view_sensitive`` барои
+# сутунҳои PII). Ҳисоботҳои ЛОИҲАВӢ (``project-roster``, ``attendance``,
+# ``timesheets``, ``project-labor-hours``) доираи ҳамон экранро доранд.
 
 
 def _window(field: str, query: analytics.AnalyticsQuery) -> Q:
@@ -271,7 +290,11 @@ def _timesheets_rows(query: analytics.AnalyticsQuery, include_sensitive: bool) -
     del include_sensitive
     rows = (
         Timesheet.objects.for_company_id(query.company_id)
-        .filter(_window("period_start", query))
+        # ТАБЕЛ: ҳамон роҳи ``TimesheetViewSet`` — сатрҳои табел объекти
+        # ҳисобро мегӯянд. ``distinct()`` ҳатмист, зеро ``entries`` JOIN-и
+        # як-ба-бисёр аст ва бе он як табел чанд сатри такрорӣ медод.
+        .filter(_window("period_start", query) & _project_q(query, "entries__project_id"))
+        .distinct()
         .values(
             "worker__worker_number",
             "worker__display_name",

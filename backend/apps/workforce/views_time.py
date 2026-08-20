@@ -40,7 +40,7 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.common.versioning import lock_and_check
@@ -59,6 +59,7 @@ from .models_time import (
     TimesheetStatus,
 )
 from .models_worker import WorkerProfile
+from .scope import DistinctProjectScopedViewSetMixin
 from .serializers_time import (
     LeaveRequestSerializer,
     LeaveRequestWriteSerializer,
@@ -83,9 +84,34 @@ APPROVE_LEAVE_PERMISSION = "workforce.approve_leave"
 # =============================================================================
 # Timesheet
 # =============================================================================
-class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class TimesheetViewSet(
+    AuditContextMixin,
+    DistinctProjectScopedViewSetMixin,
+    InventoryViewSetMixin,
+    viewsets.ModelViewSet,
+):
     """Varaqaи корвақт: CRUD + generate + гузаришҳо (матритса дар service)."""
 
+    #: *** ТАБЕЛ — ЧАРО РОҲ АЗ ``entries`` МЕГУЗАРАД, НА АЗ ``worker`` ***
+    #: Худи ``Timesheet`` майдони ``project`` надорад: он давраи як корманд
+    #: аст ва метавонад кори чанд объектро дар бар гирад. Ду роҳ буд:
+    #: ``worker__assignments__project_id`` (кӣ корманди ман аст) ва
+    #: ``entries__project_id`` (кори кадом объект дар ин табел ҳисоб шудааст).
+    #: Дуюм интихоб шуд, зеро он ДАЛЕЛИ мустақим аст: мудир маҳз ҳамон
+    #: табелеро мебинад, ки соатҳои объекти ӯ дар он навишта шудаанд.
+    project_scope_field = "entries__project_id"
+    #: *** ТАБЕЛИ ХОЛӢ ЛОИҲА НАДОРАД — ВА ОН ҲОЛАТИ СЕВВУМ АСТ ***
+    #: Табел аввал ҲОЛӢ сохта мешавад (``generate``/сохтани даврӣ) ва танҳо
+    #: баъдтар сатр мегирад. То он лаҳза вай ба ҳеҷ объект тааллуқ надорад:
+    #: ин на «маълумоти лоиҳаи бегона», балки варақаи давраи корманд аст —
+    #: ҳамон қоидаи ``WorkTeam``-и бе лоиҳа. Бе ин парчам чунин табел на танҳо
+    #: аз мудири лоиҳа, балки аз ШӮЪБАИ КАДРҲО низ пинҳон мешуд ва раванди
+    #: «сохтан → пур кардан → супоридан» дар ҳамон қадами аввал мешикаст.
+    #:
+    #: ``__isnull`` маҳз ба худи алоқа зада мешавад
+    #: (``entries__project__isnull=True``), яъне LEFT JOIN-и БЕ сатр — табеле,
+    #: ки сатраш дар лоиҳаи БЕГОНА аст, ба ин шарт НАМЕАФТАД.
+    project_scope_nullable = True
     queryset = Timesheet.objects.select_related("worker", "approved_by").all()
     serializer_class = TimesheetSerializer
     detail_serializer_class = TimesheetSerializer
@@ -253,9 +279,13 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
         return self._transition(request, TimesheetStatus.LOCKED)
 
 
-class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class TimesheetEntryViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои varaqa; падар ҳамеша аввал қулф мешавад (ниг. шарҳи модул)."""
 
+    #: Сатри табел ``project``-и ХУДРО дорад (ҳатмист) — доира бевосита.
+    project_scope_field = "project_id"
     queryset = TimesheetEntry.objects.select_related("timesheet", "project", "task").all()
     serializer_class = TimesheetEntrySerializer
     detail_serializer_class = TimesheetEntrySerializer
@@ -382,6 +412,8 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
 # =============================================================================
 # Изофакорӣ
 # =============================================================================
+# Дархости изофакорӣ ва рухсатӣ ҷузъи парвандаи КАДРианд (``project``
+# надоранд) — доира намегиранд; ниг. ``views_worker.py``.
 class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Дархости изофакорӣ: CRUD (танҳо draft) + submit/approve/reject/cancel."""
 
@@ -506,6 +538,9 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
 # =============================================================================
 # Рухсатӣ
 # =============================================================================
+# *** ЧАРО ``LeaveType`` ДОИРА НАМЕГИРАД ***
+# Навъи рухсатӣ («меҳнатӣ», «беруз», «беморӣ») сиёсати КАДРИИ ширкат аст ва
+# майдони ``project`` надорад. Худи ДАРХОСТИ рухсатӣ доира мегирад.
 class LeaveTypeViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Луғати навъҳои рухсатӣ — CRUD-и оддӣ бо version-lock."""
 
@@ -718,6 +753,8 @@ class WorkerAvailabilityView(APIView):
         else:
             on_date = timezone.localdate()
 
+        # ``availability/`` феҳристи КАДРист (кӣ имрӯз озод аст) — ҳамон
+        # қоидаи ``WorkerViewSet``: доира намегирад.
         workers = (
             WorkerProfile.objects.for_company(request.company)
             .select_related("primary_trade")

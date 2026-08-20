@@ -639,9 +639,11 @@ def refresh_worker_availability(
             company_id=company_id,
             criteria={"status": WorkerProfile.Status.ACTIVE},
             row_ids=to_leave,
-            handle=lambda worker: _flip(worker, WorkerProfile.Status.ON_LEAVE, "leave_started")
-            if _covered(worker.pk)
-            else None,
+            handle=lambda worker: (
+                _flip(worker, WorkerProfile.Status.ON_LEAVE, "leave_started")
+                if _covered(worker.pk)
+                else None
+            ),
             event="workforce_availability_to_leave",
         )
         for key in stats:
@@ -661,9 +663,11 @@ def refresh_worker_availability(
             company_id=company_id,
             criteria={"status": WorkerProfile.Status.ON_LEAVE},
             row_ids=to_active,
-            handle=lambda worker: None
-            if _covered(worker.pk)
-            else _flip(worker, WorkerProfile.Status.ACTIVE, "leave_ended"),
+            handle=lambda worker: (
+                None
+                if _covered(worker.pk)
+                else _flip(worker, WorkerProfile.Status.ACTIVE, "leave_ended")
+            ),
             event="workforce_availability_to_active",
         )
         for key in stats:

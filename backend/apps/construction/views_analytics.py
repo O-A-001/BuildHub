@@ -110,21 +110,45 @@ class _AnalyticsQueryMixin:
     def _resolve_node(self, raw_id: Any) -> WorkBreakdownNode | None:
         return self._resolve(WorkBreakdownNode, raw_id)
 
+    def project_scope(self) -> tuple[Any, ...] | None:
+        """Доираи лоиҳаи даъваткунанда — ``None`` = тамоми ширкат."""
+        from apps.permissions.services import authz
+
+        return authz.project_scope_ids(getattr(self.request, "membership", None))
+
+    def _resolve_project(self, raw_id: Any, scope: tuple[Any, ...] | None) -> Any:
+        """``?project=`` дар доираи даъваткунанда; берун аз доира → **404**.
+
+        *** ЧАРО 404, НА 403 ***
+        Ҳамон қарордоди ҷудокунии tenant (06-api/errors.md §14): 403 тасдиқ
+        мекард, ки лоиҳаи бо ин ID ВУҶУД ДОРАД. Далели зинда, ки ин банд
+        мебандад: то ин ислоҳ ``/construction/analytics/summary/?project=<лоиҳаи
+        бегона>`` барои муҳандиси як лоиҳа **200** бо рақамҳои ҳамон лоиҳа медод.
+        """
+        from apps.permissions.services import authz
+
+        project = self._resolve(Project, raw_id)
+        if project is not None and not authz.scope_contains(scope, project.pk):
+            raise err.NotFound()
+        return project
+
     def build_query(self, request: Request) -> tuple[analytics.AnalyticsQuery, dict[str, Any]]:
         params = type(self).query_serializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         data = params.validated_data
+        scope = self.project_scope()
         query = analytics.build_query(
             request.company,
             date_from=data.get("date_from"),
             date_to=data.get("date_to"),
-            project=self._resolve(Project, data.get("project")),
+            project=self._resolve_project(data.get("project"), scope),
             building=self._resolve(Building, data.get("building")),
             phase=self._resolve_node(data.get("phase")),
             work_package=self._resolve_node(data.get("work_package")),
             manager=self._resolve_manager(data.get("manager")),
             status=data.get("status", ""),
             severity=data.get("severity", ""),
+            project_scope=scope,
         )
         return query, data
 

@@ -37,7 +37,11 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
-from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
+from apps.common.mixins import (
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+)
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
 from apps.common.versioning import parse_expected_version
@@ -154,6 +158,7 @@ class _TaskActorMixin(_ViewBase):
 class ConstructionTaskViewSet(
     _TaskActorMixin,
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -164,6 +169,8 @@ class ConstructionTaskViewSet(
     audit_entity = services_task.ENTITY
     # ``select_related`` ҳатмист: serializer-и рӯйхат номи лоиҳа, коди гиреҳ ва
     # нишонаи ҷойгиршавиро мехонад — бе он ҳар сатр се дархости иловагӣ медод.
+    #: Вазифаи сохтмон = НАҚШАИ КОРҲО-и лоиҳа; ``project`` майдони ҳатмист.
+    project_scope_field = "project_id"
     queryset = ConstructionTask.objects.select_related(
         "project", "wbs_node", "location", "responsible_user"
     ).all()

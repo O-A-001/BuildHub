@@ -55,6 +55,15 @@ EXPORT_PATHS = (
     # маҳз ин доми контроли манфӣ ошкор кард.
     "/api/v1/finance/reports/budget_vs_actual/",
     "/api/v1/executive/reports/portfolio-review/",
+    # Маркази ҳуҷҷат МОДУЛИ ҷудогона надорад ва дар ҲАМАИ планҳо кушода
+    # мемонад (ниг. docstring-и `apps/documents/views.py`), бинобар ин ин
+    # сатр ЯГОНА дарвозаи он аст. Бе он ширкати `starter` тамоми реестри 27
+    # навъи ҳуҷҷатро як CSV карда мебаровард — аз ҳисоботи молия ҳам васеътар.
+    #
+    # ХОНИШ (`GET /documents/`) дарвоза НАМЕГИРАД; инро
+    # `tests/test_documents_project_scope.py::test_starter_still_reads_and_searches_the_registry`
+    # ошкоро месанҷад.
+    "/api/v1/documents/export/",
 )
 
 

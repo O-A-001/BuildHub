@@ -27,6 +27,7 @@ from rest_framework.views import APIView
 
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -134,12 +135,28 @@ class _BaseWorkforceAnalyticsView(APIView):
     #: Функсияи ҳисоб аз ``services_analytics`` — зерсинф ҳатман эълон мекунад.
     compute: ClassVar[Any] = None
 
-    def _resolve_project(self, raw_id: Any) -> Any:
-        """Истиноди tenant-дор; ID-и бегона ё нобуда → ЯК ҷавоби 404."""
+    def project_scope(self) -> tuple[Any, ...] | None:
+        """Доираи лоиҳаи даъваткунанда — ``None`` = тамоми ширкат.
+
+        Мустақим аз эвалюатори ЯГОНА: қабати мобайнии домен ин ҷо ҳеҷ чиз
+        илова намекард ва танҳо як номи дигар барои ҳамон даъват месохт.
+        """
+        return authz.project_scope_ids(getattr(self.request, "membership", None))
+
+    def _resolve_project(self, raw_id: Any, scope: tuple[Any, ...] | None = None) -> Any:
+        """Истиноди tenant-дор ва ДОИРАДОР; бегона/нобуда/берун → ЯК ҷавоби 404.
+
+        *** ЧАРО 404, НА 403 ***
+        403 тасдиқ мекард, ки лоиҳаи бо ин ID вуҷуд дорад. Далели зинда:
+        то ин ислоҳ ``/workforce/analytics/attendance/?project=<лоиҳаи бегона>``
+        барои мудири лоиҳаи дигар **200** бо ҳозирии ҳамон объект медод.
+        """
         if raw_id is None:
             return None
         row = Project.objects.for_company(self.request.company).filter(pk=raw_id).first()
         if row is None:
+            raise err.NotFound()
+        if not authz.scope_contains(scope, row.pk):
             raise err.NotFound()
         return row
 
@@ -150,11 +167,13 @@ class _BaseWorkforceAnalyticsView(APIView):
 
     def build_query(self, request: Request, data: dict[str, Any] | None = None):
         data = self.parse_params(request) if data is None else data
+        scope = self.project_scope()
         return analytics.build_query(
             request.company,
             date_from=data.get("date_from"),
             date_to=data.get("date_to"),
-            project=self._resolve_project(data.get("project")),
+            project=self._resolve_project(data.get("project"), scope),
+            project_scope=scope,
         )
 
     def _respond(self, request: Request) -> Response:

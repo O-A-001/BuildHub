@@ -44,3 +44,35 @@ def test_request_id_is_echoed_from_header(api):
     rid = "11111111-1111-4111-8111-111111111111"
     resp = api.get("/api/v1/health/live/", HTTP_X_REQUEST_ID=rid)
     assert resp["X-Request-ID"] == rid
+
+
+def test_an_invalid_token_does_not_leak_python_objects_into_the_message(api):
+    """``error.message`` сохти дохилии китобхонаро НАМЕБАРОРАД.
+
+    *** КАМБУДИИ ЗИНДАЕ, КИ ИН ТЕСТ МЕБАНДАД ***
+
+    ``simplejwt.InvalidToken`` ``detail``-и УГНЕЗДАШУДА (``dict``) месозад, ва
+    ``exception_handler`` онро бо ``str()``-и кӯр ба ҷавоб мегузошт. Дар стенди
+    зинда ``GET /api/v1/auth/me/`` бо токени кӯҳна чунин ҷавоб медод:
+
+        "message": "{'detail': ErrorDetail(string='Given token not valid for
+         any token type', code='token_not_valid'), 'code': ErrorDetail(...),
+         'messages': [{'token_class': ErrorDetail(string='AccessToken', ...)"
+
+    Яъне номи синфи Python ва сохти истиснои китобхона ба ҷавоби ОММАВӢ
+    мерафтанд. Ғайр аз ошкоршавӣ, ин сатр дар қабати
+    ``errorMessage(locale, code, fallback)``-и frontend ҳамчун ``fallback``
+    метавонад ба ЭКРАН барояд.
+
+    ``code`` канонӣ мемонад — маҳз аз он frontend матни хонданиро мегирад.
+    """
+    resp = api.get("/api/v1/auth/me/", HTTP_AUTHORIZATION="Bearer not-a-real-token")
+
+    assert resp.status_code == 401
+    error = resp.json()["error"]
+    assert error["code"] == "authentication_required"
+
+    message = error["message"]
+    assert isinstance(message, str)
+    for leak in ("ErrorDetail(", "token_class", "'detail':", "{", "}", "["):
+        assert leak not in message, f"сохти дохилӣ дар паём: {message!r}"

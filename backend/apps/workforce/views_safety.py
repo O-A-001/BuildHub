@@ -30,7 +30,7 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.files import services as file_services
@@ -48,6 +48,7 @@ from .models_safety import (
     WorkerDocumentType,
 )
 from .models_worker import WorkerProfile
+from .scope import require_project_in_scope
 from .serializers_safety import (
     PPERequirementSerializer,
     SafetyInductionSerializer,
@@ -106,6 +107,9 @@ class _SafetyCrudViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
 # =============================================================================
 # Навъи ҳуҷҷат
 # =============================================================================
+# *** ЧАРО ``WorkerDocumentType`` ДОИРА НАМЕГИРАД ***
+# Навъи ҳуҷҷат («шиноснома», «дафтарчаи тиббӣ») феҳристи умумиширкатист ва
+# майдони ``project`` надорад. Худи ҲУҶҶАТИ корманд PII аст ва доира мегирад.
 class WorkerDocumentTypeViewSet(_SafetyCrudViewSet):
     queryset = WorkerDocumentType.objects.all()
     serializer_class = WorkerDocumentTypeSerializer
@@ -123,6 +127,9 @@ class WorkerDocumentTypeViewSet(_SafetyCrudViewSet):
 _DOCUMENT_STATUSES = {choice.value for choice in WorkerDocumentStatus}
 
 
+# Ҳуҷҷати шахсии корманд (шиноснома, дафтарчаи тиббӣ) парвандаи КАДРист —
+# доира намегирад. Ҳимояи он қабати ИҶОЗАТ аст: ``workforce.manage_documents``
+# ва ``verify_documents``, ки ба ``engineer``/``foreman`` дода НАШУДААНД.
 class WorkerDocumentViewSet(_SafetyCrudViewSet):
     """CRUD + verify/reject/revoke + филтрҳои ``?status=`` ва ``?expiring_within=N``."""
 
@@ -316,7 +323,9 @@ class WorkerDocumentViewSet(_SafetyCrudViewSet):
 # =============================================================================
 # Омодагии бехатарӣ ва СИЗ
 # =============================================================================
-class SafetyInductionViewSet(_SafetyCrudViewSet):
+class SafetyInductionViewSet(ProjectScopedViewSetMixin, _SafetyCrudViewSet):
+    #: Инструктажи бехатарӣ ҳамеша барои ЯК объект гузаронида мешавад.
+    project_scope_field = "project_id"
     queryset = SafetyInduction.objects.select_related("worker", "project", "evidence").all()
     serializer_class = SafetyInductionSerializer
     audit_entity = "safety_induction"
@@ -327,7 +336,9 @@ class SafetyInductionViewSet(_SafetyCrudViewSet):
     ordering = ["-completed_at"]
 
 
-class PPERequirementViewSet(_SafetyCrudViewSet):
+class PPERequirementViewSet(ProjectScopedViewSetMixin, _SafetyCrudViewSet):
+    #: Талаботи СИЗ ба объект баста аст (``project`` ҳатмист).
+    project_scope_field = "project_id"
     queryset = PPERequirement.objects.select_related("project").all()
     serializer_class = PPERequirementSerializer
     audit_entity = "ppe_requirement"
@@ -341,7 +352,9 @@ class PPERequirementViewSet(_SafetyCrudViewSet):
 # =============================================================================
 # Қоидаи дастрасӣ ва арзёбӣ
 # =============================================================================
-class SiteAccessRuleViewSet(_SafetyCrudViewSet):
+class SiteAccessRuleViewSet(ProjectScopedViewSetMixin, _SafetyCrudViewSet):
+    #: Қоидаи дохилшавӣ ба объект — ``project`` ҳатмист.
+    project_scope_field = "project_id"
     queryset = SiteAccessRule.objects.select_related("project").prefetch_related(
         "required_certification_types", "required_document_types"
     )
@@ -375,6 +388,10 @@ class SiteAccessEvaluateView(APIView):
         project = Project.objects.for_company(request.company).filter(pk=project_id).first()
         if project is None:
             raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project_id)})
+        # Ҳарду параметр аз query меоянд — ``get_queryset`` ин ҷо нест.
+        # Ҷавоб рӯйхати сабабҳои рад (шаҳодатномаи нокифоя, инструктажи
+        # гузашта) медиҳад, яъне PII-и корманд.
+        require_project_in_scope(request, project)
         result = services_safety.evaluate_site_access(worker, project, moment=timezone.now())
         return Response(
             json_safe({"worker_id": str(worker.pk), "project_id": str(project.pk), **result})

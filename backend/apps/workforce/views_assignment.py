@@ -35,7 +35,7 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.utils import json_safe
 from apps.projects.models import Project
@@ -44,6 +44,7 @@ from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_assignment
 from .models_assignment import AssignmentStatus, TeamAssignment, WorkerAssignment
+from .scope import require_project_in_scope
 from .serializers_assignment import (
     AssignmentTransitionSerializer,
     TeamAssignmentSerializer,
@@ -56,9 +57,14 @@ from .views_worker import _PERMISSION_DENY_ALL, VIEW_PERMISSION
 ASSIGN_PERMISSION = "workforce.assign"
 
 
-class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkerAssignmentViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Таъиноти корманд: CRUD + гузаришҳо (матритса дар service)."""
 
+    #: Таъиноти корманд ба лоиҳа — маҳз ҳамон ҷадвале, ки доираро месозад;
+    #: ``project`` майдони ҳатмист.
+    project_scope_field = "project_id"
     queryset = WorkerAssignment.objects.select_related(
         "worker", "project", "building", "wbs_node", "task", "location", "trade", "supervisor"
     ).all()
@@ -202,13 +208,17 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
         return self._transition(request, AssignmentStatus.CANCELLED)
 
 
-class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class TeamAssignmentViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Таъиноти даста: CRUD + activate/complete/cancel.
 
     ``activate`` барои ҳар узви фаъол WorkerAssignment месозад ва
     ``members_snapshot`` сабт мекунад (ниг. ``services_assignment``).
     """
 
+    #: Таъиноти ДАСТА ба лоиҳа — ``project`` ҳатмист.
+    project_scope_field = "project_id"
     queryset = TeamAssignment.objects.select_related(
         "team", "project", "building", "wbs_node", "task"
     ).all()
@@ -360,6 +370,10 @@ class ProjectRosterView(APIView):
         project = Project.objects.for_company(request.company).filter(pk=project_id).first()
         if project is None:
             raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project_id)})
+        # Лоиҳа аз URL меояд — ``get_queryset`` ин ҷо вуҷуд надорад. Ҳайати
+        # лоиҳа рӯйхати номи коргарон аст, яъне PII: бе ин сатр муҳандиси
+        # лоиҳаи А ҳайати пурраи лоиҳаи Б-ро мехонд.
+        require_project_in_scope(request, project)
         context = {"request": request}
         worker_rows = (
             WorkerAssignment.objects.for_company(request.company)

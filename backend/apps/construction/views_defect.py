@@ -31,7 +31,11 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
-from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
+from apps.common.mixins import (
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+)
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import parse_expected_version
 from apps.subscriptions.feature_registry import Feature
@@ -134,6 +138,7 @@ class DefectFilter(filters.FilterSet):
 
 class ConstructionDefectViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -145,6 +150,8 @@ class ConstructionDefectViewSet(
     # ``select_related`` барои serializer-и рӯйхат ҲАТМист: он ``location.label``,
     # ``project.name`` ва номи масъулро мехонад — бе он ҳар сатри саҳифа се
     # дархости иловагӣ медод.
+    #: Нуқс дар объекти ЛОИҲА ошкор мешавад — доира бевосита ``project``.
+    project_scope_field = "project_id"
     queryset = ConstructionDefect.objects.select_related("project", "location", "assigned_to").all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION

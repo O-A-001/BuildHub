@@ -29,7 +29,11 @@ from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
 from apps.construction import services_calendar as cal
 from apps.construction import services_schedule as svc
-from apps.construction.models import ConstructionStatusHistory, WorkBreakdownNode
+from apps.construction.models import (
+    ConstructionRoleAssignment,
+    ConstructionStatusHistory,
+    WorkBreakdownNode,
+)
 from apps.construction.models_schedule import (
     ConstructionMilestone,
     ConstructionSchedule,
@@ -1087,6 +1091,16 @@ def test_engineer_cannot_change_the_plan(world, make_user, auth_client):
 def test_engineer_can_read_the_schedule(world, make_user, auth_client):
     engineer = make_user("engineer2@example.com")
     _member(world["company"], engineer, "engineer")
+    # ``engineer`` ``project.view_all`` надорад — бе таъиноти лоиҳа доираи ӯ
+    # ``()`` мешавад ва ҷадвал 404 медиҳад. Ин тест саволи ИҶОЗАТро мепурсад
+    # («оё муҳандис ҷадвалро хонда метавонад?»), бинобар ин таъинот дода
+    # мешавад ва доира ҷавобро иваз намекунад.
+    ConstructionRoleAssignment.objects.create(
+        company=world["company"],
+        project=world["project"],
+        user=engineer,
+        role=ConstructionRoleAssignment.Role.ENGINEER,
+    )
     client = auth_client(engineer, world["company"])
     assert client.get(_sched_url(world["project"].id)).status_code == 200
 
