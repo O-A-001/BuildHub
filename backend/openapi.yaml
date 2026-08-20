@@ -2295,6 +2295,16 @@ paths:
         name: entity_type
         schema:
           type: string
+      - in: query
+        name: occurred_after
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: occurred_before
+        schema:
+          type: string
+          format: date-time
       - name: ordering
         required: false
         in: query
@@ -2519,6 +2529,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MeResponse'
+          description: ''
+  /api/v1/auth/me/preferences/:
+    patch:
+      operationId: auth_me_preferences_partial_update
+      description: |-
+        ``PATCH /auth/me/preferences/`` — афзалиятҳои ШАХСИИ корбари ҷорӣ.
+
+        *** ЧАРО САРҲАДИ ҶУДО, НА ``PATCH`` ДАР ``/auth/me/`` ***
+
+        1. **Амният аз рӯи сохт.** Худи URL рӯйхати сафедро эълон мекунад. ``/auth/me/``
+           бошад як view-и ХОНИШИ контексти сессия аст, ва илова кардани ``patch()``
+           ба он маънои онро дошт, ки объекти ``UserSerializer`` (email, is_active,
+           ``*_verified_at``) дар ҳамон синф ҳам хонда ва ҳам навишта мешавад — як
+           қадам аз хатои mass assignment.
+        2. **Қарордоди мувофиқ.** ``GET /auth/me/`` НЕ профил, балки контексти
+           мураккаби сессия мегардонад (``user`` + ``current_company_id`` +
+           ``permissions`` + ``companies``). ``PATCH`` аз рӯи RFC ҳамон намоишро
+           қисман иваз мекунад — вале аз ин чор калид се-тояш умуман
+           навишташаванда нест ва ҳеҷ гоҳ нахоҳад шуд. ``PATCH``-и он қарордоди
+           дурӯғ мебуд.
+
+        *** ЧАРО ИН СИСТЕМА МУҲИМ АСТ ***
+
+        ``apps.common.locale.resolve_locale`` зинаи 2-и худро аз
+        ``user.preferred_language`` мегирад, вале то ин ҷо ҲЕҶ endpoint онро
+        навишта наметавонист: ягона ҷои навишт ``serializers_signup`` буд. Яъне
+        забони корбар як бор ҳангоми сабти ном муайян мешуд ва ТО АБАД мемонд —
+        корбар онро иваз карда наметавонист, ва ҳар мактуб/огоҳиномаи ӯ ҳамон
+        забони лаҳзаи сабти номро мегирифт.
+
+        Хуруҷи забон аз браузер низ ҳамин ҷо баста мешавад: интихобкунаки dashboard
+        танҳо ``localStorage``-ро менавишт, бинобар ин сервер интихоби корбарро ҳеҷ
+        гоҳ намедид ва ҳар канали БЕРУН аз браузер (почта, SMS, PDF) забони
+        кӯҳнаро истифода мебурд.
+      summary: Навсозии афзалиятҳои шахсии корбари ҷорӣ (забон)
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserPreferencesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserPreferencesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserPreferencesRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MePreferencesResponse'
           description: ''
   /api/v1/auth/otp/request/:
     post:
@@ -4145,6 +4212,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/Building'
           description: ''
+  /api/v1/buildings/{id}/change-status/:
+    post:
+      operationId: buildings_change_status_create
+      description: |-
+        Ҳолати биноро тағйир медиҳад (version ҳатмӣ, қулф дар service).
+
+        Ин ягона роҳи навиштани `status` аст: `PATCH {"status": …}` ошкоро
+        рад мешавад (ниг. `services.assert_status_not_in_payload`).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this building.
+        required: true
+      tags:
+      - buildings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuildingChangeStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BuildingChangeStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BuildingChangeStatusRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Building'
+          description: ''
   /api/v1/buildings/{id}/chessboard/:
     get:
       operationId: buildings_chessboard_retrieve
@@ -5618,98 +5725,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConstructionTaskAnalytics'
-          description: ''
-  /api/v1/construction/baselines/:
-    get:
-      operationId: construction_baselines_list
-      description: Snapshot-ҳои нақша ва муқоисаи онҳо бо ҳолати ҷорӣ.
-      parameters:
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaginatedScheduleBaselineList'
-          description: ''
-    post:
-      operationId: construction_baselines_create
-      description: Snapshot-ҳои нақша ва муқоисаи онҳо бо ҳолати ҷорӣ.
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ScheduleBaselineCaptureRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ScheduleBaselineCaptureRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ScheduleBaselineCaptureRequest'
-        required: true
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleBaseline'
-          description: ''
-  /api/v1/construction/baselines/{id}/:
-    get:
-      operationId: construction_baselines_retrieve
-      description: Snapshot-ҳои нақша ва муқоисаи онҳо бо ҳолати ҷорӣ.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this schedule baseline.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleBaselineDetail'
           description: ''
   /api/v1/construction/calendars/:
     get:
@@ -9067,117 +9082,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/Defect'
           description: ''
-  /api/v1/construction/dependencies/:
-    get:
-      operationId: construction_dependencies_list
-      description: Граф вобастагиҳои лоиҳа. Ҳар тағйир графро қулф мекунад.
-      parameters:
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaginatedTaskDependencyList'
-          description: ''
-    post:
-      operationId: construction_dependencies_create
-      description: Граф вобастагиҳои лоиҳа. Ҳар тағйир графро қулф мекунад.
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TaskDependencyCreateRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/TaskDependencyCreateRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/TaskDependencyCreateRequest'
-        required: true
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TaskDependency'
-          description: ''
-  /api/v1/construction/dependencies/{id}/:
-    get:
-      operationId: construction_dependencies_retrieve
-      description: Граф вобастагиҳои лоиҳа. Ҳар тағйир графро қулф мекунад.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this task dependency.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TaskDependency'
-          description: ''
-    delete:
-      operationId: construction_dependencies_destroy
-      description: Граф вобастагиҳои лоиҳа. Ҳар тағйир графро қулф мекунад.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this task dependency.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '204':
-          description: No response body
   /api/v1/construction/documents/:
     get:
       operationId: construction_documents_list
@@ -11410,171 +11314,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProgressMeasurement'
           description: ''
-  /api/v1/construction/milestones/:
-    get:
-      operationId: construction_milestones_list
-      description: Marraҳои лоиҳа. Ҳолат ТАНҲО тавассути `change-status` иваз мешавад.
-      parameters:
-      - in: query
-        name: is_critical
-        schema:
-          type: boolean
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
-      - in: query
-        name: status
-        schema:
-          type: string
-          enum:
-          - achieved
-          - at_risk
-          - cancelled
-          - missed
-          - planned
-        description: |-
-          * `planned` - Planned
-          * `at_risk` - At risk
-          * `achieved` - Achieved
-          * `missed` - Missed
-          * `cancelled` - Cancelled
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaginatedConstructionMilestoneList'
-          description: ''
-    post:
-      operationId: construction_milestones_create
-      description: Marraҳои лоиҳа. Ҳолат ТАНҲО тавассути `change-status` иваз мешавад.
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConstructionMilestoneWriteRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ConstructionMilestoneWriteRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ConstructionMilestoneWriteRequest'
-        required: true
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstructionMilestone'
-          description: ''
-  /api/v1/construction/milestones/{id}/:
-    get:
-      operationId: construction_milestones_retrieve
-      description: Marraҳои лоиҳа. Ҳолат ТАНҲО тавассути `change-status` иваз мешавад.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this construction milestone.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstructionMilestone'
-          description: ''
-    patch:
-      operationId: construction_milestones_partial_update
-      description: Marraҳои лоиҳа. Ҳолат ТАНҲО тавассути `change-status` иваз мешавад.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this construction milestone.
-        required: true
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedConstructionMilestoneWriteRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedConstructionMilestoneWriteRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedConstructionMilestoneWriteRequest'
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstructionMilestone'
-          description: ''
-    delete:
-      operationId: construction_milestones_destroy
-      description: Marraҳои лоиҳа. Ҳолат ТАНҲО тавассути `change-status` иваз мешавад.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this construction milestone.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '204':
-          description: No response body
   /api/v1/construction/progress-evidence/:
     get:
       operationId: construction_progress_evidence_list
@@ -13171,236 +12910,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedWbsNodeList'
-          description: ''
-  /api/v1/construction/schedule-entries/:
-    get:
-      operationId: construction_schedule_entries_list
-      description: Санаҳои гиреҳҳои WBS дар ҷадвали лоиҳа.
-      parameters:
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
-        schema:
-          type: integer
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaginatedScheduleEntryList'
-          description: ''
-    post:
-      operationId: construction_schedule_entries_create
-      description: Санаҳои гиреҳҳои WBS дар ҷадвали лоиҳа.
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ScheduleEntryCreateRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ScheduleEntryCreateRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ScheduleEntryCreateRequest'
-        required: true
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleEntry'
-          description: ''
-  /api/v1/construction/schedule-entries/{id}/:
-    get:
-      operationId: construction_schedule_entries_retrieve
-      description: Санаҳои гиреҳҳои WBS дар ҷадвали лоиҳа.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this schedule entry.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleEntry'
-          description: ''
-    patch:
-      operationId: construction_schedule_entries_partial_update
-      description: Санаҳои гиреҳҳои WBS дар ҷадвали лоиҳа.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this schedule entry.
-        required: true
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedScheduleEntryUpdateRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedScheduleEntryUpdateRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedScheduleEntryUpdateRequest'
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleEntry'
-          description: ''
-    delete:
-      operationId: construction_schedule_entries_destroy
-      description: Санаҳои гиреҳҳои WBS дар ҷадвали лоиҳа.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this schedule entry.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '204':
-          description: No response body
-  /api/v1/construction/schedules/:
-    post:
-      operationId: construction_schedules_create
-      description: Ҷадвалро месозад ё мавҷударо бармегардонад (идемпотент).
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConstructionScheduleWriteRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ConstructionScheduleWriteRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ConstructionScheduleWriteRequest'
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstructionSchedule'
-          description: ''
-  /api/v1/construction/schedules/{id}/:
-    get:
-      operationId: construction_schedules_retrieve
-      description: Ҷадвали як лоиҳа — сохтан, навсозӣ, ҳолат ва critical path.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this construction schedule.
-        required: true
-      tags:
-      - construction-schedule
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstructionSchedule'
-          description: ''
-    patch:
-      operationId: construction_schedules_partial_update
-      description: Ҷадвали як лоиҳа — сохтан, навсозӣ, ҳолат ва critical path.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this construction schedule.
-        required: true
-      tags:
-      - construction-schedule
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedConstructionScheduleWriteRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedConstructionScheduleWriteRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedConstructionScheduleWriteRequest'
-      security:
-      - jwtAuth: []
-      - apiKeyAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConstructionSchedule'
           description: ''
   /api/v1/construction/tasks/:
     get:
@@ -19688,6 +19197,15 @@ paths:
         Қиматҳо аз худи ``TextChoices``-и модел гирифта мешаванд (ниг.
         ``apps.crm.meta``), бинобар ин ин ҷавоб ҳеҷ гоҳ аз модел ҷудо намешавад
         ва frontend набояд ягон enum-ро hardcode кунад.
+
+        ``label`` ба локали дархост вобаста аст, ``value`` — НЕ. Бе ин ҷудоӣ
+        филтр ва форма пас аз иваз кардани забон мешикастанд.
+      parameters:
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: tg|ru|en. Бе он — забони корбар, баъд забони ширкат ва tg.
       tags:
       - crm-meta
       security:
@@ -19708,7 +19226,13 @@ paths:
 
         Аз ``/meta/enums/`` ҷудост, зеро UI-и ҷадвал бояд бидонад, ки КАДОМ enum
         ба кадом объект тааллуқ дорад — «ҳамаи enum-ҳо» ба ин савол ҷавоб
-        намедиҳад.
+        намедиҳад. Локал ҳамон тавре ҳал мешавад, ки дар ``/meta/enums/``.
+      parameters:
+      - in: query
+        name: locale
+        schema:
+          type: string
+        description: tg|ru|en. Бе он — забони корбар, баъд забони ширкат ва tg.
       tags:
       - crm-meta
       security:
@@ -22737,6 +22261,833 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CustomerDocument'
+          description: ''
+  /api/v1/customers/handover-policy/:
+    get:
+      operationId: customers_handover_policy_list
+      description: |-
+        ``/api/v1/customers/handover-policy/`` — сиёсати супоридани ШИРКАТ.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``PortalHandoverPolicy`` аз рӯзи сохта шуданаш сиёсати ТИҶОРАТии
+        «кай калидро додан мумкин аст»-ро нигоҳ медошт, вале ҳеҷ роҳи маҳсулотии
+        тағйир надошт — танҳо Django admin ё seed. Оқибаташ дар ширкати воқеӣ
+        дида шуд: ширкате, ки модули WBS-и сохтмонро истифода намебарад, ҳеҷ гоҳ
+        фоизи НАШРШУДА надорад, ҳадди пешфарзи 100 ҳеҷ гоҳ иҷро намешавад ва
+        ``construction_not_ready`` абадӣ мемонад — ҳеҷ объект супорида намешавад.
+
+        *** ЧАРО ``GET`` РӮЙХАТ НЕСТ ***
+
+        Сатр singleton аст ва клиент ``id``-и онро пешакӣ намедонад. ``GET
+        handover-policy/`` ХУДИ объектро медиҳад (ҳамон қарори
+        ``ProcurementSettingsViewSet``), ва дар аввалин хониш онро lazily аз
+        сиёсати АЛЛАКАЙ АМАЛКУНАНДА месозад (``services_handover
+        .materialize_policy``) — бе ин ``PATCH`` ба ``id``/``row_version``-и
+        мавҷуднабуда такя мекард.
+
+        *** ЧАРО ХОНИШ ВА НАВИШТ ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳадди омодагӣ, дарвозаи пардохт ва мӯҳлати кафолат қарори ТИҶОРАТианд, на
+        танзими техникӣ: ҳамон ``customers.manage_handover``, ки калиди квартираро
+        медиҳад. Хониш бошад ба ҳар корманди ``customers.view`` лозим аст —
+        вагарна фурӯшанда сабаби «чаро объект супорида намешавад»-ро дида
+        наметавонист. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Сиёсати супоридани ширкат (singleton)
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalHandoverPolicyList'
+          description: ''
+  /api/v1/customers/handover-policy/{id}/:
+    get:
+      operationId: customers_handover_policy_retrieve
+      description: |-
+        ``/api/v1/customers/handover-policy/`` — сиёсати супоридани ШИРКАТ.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``PortalHandoverPolicy`` аз рӯзи сохта шуданаш сиёсати ТИҶОРАТии
+        «кай калидро додан мумкин аст»-ро нигоҳ медошт, вале ҳеҷ роҳи маҳсулотии
+        тағйир надошт — танҳо Django admin ё seed. Оқибаташ дар ширкати воқеӣ
+        дида шуд: ширкате, ки модули WBS-и сохтмонро истифода намебарад, ҳеҷ гоҳ
+        фоизи НАШРШУДА надорад, ҳадди пешфарзи 100 ҳеҷ гоҳ иҷро намешавад ва
+        ``construction_not_ready`` абадӣ мемонад — ҳеҷ объект супорида намешавад.
+
+        *** ЧАРО ``GET`` РӮЙХАТ НЕСТ ***
+
+        Сатр singleton аст ва клиент ``id``-и онро пешакӣ намедонад. ``GET
+        handover-policy/`` ХУДИ объектро медиҳад (ҳамон қарори
+        ``ProcurementSettingsViewSet``), ва дар аввалин хониш онро lazily аз
+        сиёсати АЛЛАКАЙ АМАЛКУНАНДА месозад (``services_handover
+        .materialize_policy``) — бе ин ``PATCH`` ба ``id``/``row_version``-и
+        мавҷуднабуда такя мекард.
+
+        *** ЧАРО ХОНИШ ВА НАВИШТ ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳадди омодагӣ, дарвозаи пардохт ва мӯҳлати кафолат қарори ТИҶОРАТианд, на
+        танзими техникӣ: ҳамон ``customers.manage_handover``, ки калиди квартираро
+        медиҳад. Хониш бошад ба ҳар корманди ``customers.view`` лозим аст —
+        вагарна фурӯшанда сабаби «чаро объект супорида намешавад»-ро дида
+        наметавонист. Ҳеҷ иҷозати НАВ сохта нашуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this portal handover policy.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHandoverPolicy'
+          description: ''
+    patch:
+      operationId: customers_handover_policy_partial_update
+      description: |-
+        ``/api/v1/customers/handover-policy/`` — сиёсати супоридани ШИРКАТ.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``PortalHandoverPolicy`` аз рӯзи сохта шуданаш сиёсати ТИҶОРАТии
+        «кай калидро додан мумкин аст»-ро нигоҳ медошт, вале ҳеҷ роҳи маҳсулотии
+        тағйир надошт — танҳо Django admin ё seed. Оқибаташ дар ширкати воқеӣ
+        дида шуд: ширкате, ки модули WBS-и сохтмонро истифода намебарад, ҳеҷ гоҳ
+        фоизи НАШРШУДА надорад, ҳадди пешфарзи 100 ҳеҷ гоҳ иҷро намешавад ва
+        ``construction_not_ready`` абадӣ мемонад — ҳеҷ объект супорида намешавад.
+
+        *** ЧАРО ``GET`` РӮЙХАТ НЕСТ ***
+
+        Сатр singleton аст ва клиент ``id``-и онро пешакӣ намедонад. ``GET
+        handover-policy/`` ХУДИ объектро медиҳад (ҳамон қарори
+        ``ProcurementSettingsViewSet``), ва дар аввалин хониш онро lazily аз
+        сиёсати АЛЛАКАЙ АМАЛКУНАНДА месозад (``services_handover
+        .materialize_policy``) — бе ин ``PATCH`` ба ``id``/``row_version``-и
+        мавҷуднабуда такя мекард.
+
+        *** ЧАРО ХОНИШ ВА НАВИШТ ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳадди омодагӣ, дарвозаи пардохт ва мӯҳлати кафолат қарори ТИҶОРАТианд, на
+        танзими техникӣ: ҳамон ``customers.manage_handover``, ки калиди квартираро
+        медиҳад. Хониш бошад ба ҳар корманди ``customers.view`` лозим аст —
+        вагарна фурӯшанда сабаби «чаро объект супорида намешавад»-ро дида
+        наметавонист. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Тағйири сиёсати супоридан
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this portal handover policy.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalHandoverPolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalHandoverPolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPortalHandoverPolicyRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalHandoverPolicy'
+          description: ''
+  /api/v1/customers/handover-template-items/:
+    get:
+      operationId: customers_handover_template_items_list
+      description: |-
+        ``/api/v1/customers/handover-template-items/`` — бандҳои шаблон.
+
+        Route-и ҳамвор бо филтри ҳатмии ``?template=`` дар UI. Сарҳади tenant
+        ҳамон сарҳади ``TenantScopedViewSetMixin`` аст: банди ширкати бегона дар
+        queryset нест → 404.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: template
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHandoverChecklistTemplateItemList'
+          description: ''
+    post:
+      operationId: customers_handover_template_items_create
+      description: |-
+        ``/api/v1/customers/handover-template-items/`` — бандҳои шаблон.
+
+        Route-и ҳамвор бо филтри ҳатмии ``?template=`` дар UI. Сарҳади tenant
+        ҳамон сарҳади ``TenantScopedViewSetMixin`` аст: банди ширкати бегона дар
+        queryset нест → 404.
+      summary: Банди нави шаблон (бе `sort_order` ба ОХИР меафтад)
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateItemCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateItemCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateItemCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplateItem'
+          description: ''
+  /api/v1/customers/handover-template-items/{id}/:
+    get:
+      operationId: customers_handover_template_items_retrieve
+      description: |-
+        ``/api/v1/customers/handover-template-items/`` — бандҳои шаблон.
+
+        Route-и ҳамвор бо филтри ҳатмии ``?template=`` дар UI. Сарҳади tenant
+        ҳамон сарҳади ``TenantScopedViewSetMixin`` аст: банди ширкати бегона дар
+        queryset нест → 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template item.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplateItem'
+          description: ''
+    patch:
+      operationId: customers_handover_template_items_partial_update
+      description: |-
+        ``/api/v1/customers/handover-template-items/`` — бандҳои шаблон.
+
+        Route-и ҳамвор бо филтри ҳатмии ``?template=`` дар UI. Сарҳади tenant
+        ҳамон сарҳади ``TenantScopedViewSetMixin`` аст: банди ширкати бегона дар
+        queryset нест → 404.
+      summary: Таҳрири банд
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template item.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedHandoverChecklistTemplateItemUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedHandoverChecklistTemplateItemUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedHandoverChecklistTemplateItemUpdateRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplateItem'
+          description: ''
+    delete:
+      operationId: customers_handover_template_items_destroy
+      description: |-
+        ``/api/v1/customers/handover-template-items/`` — бандҳои шаблон.
+
+        Route-и ҳамвор бо филтри ҳатмии ``?template=`` дар UI. Сарҳади tenant
+        ҳамон сарҳади ``TenantScopedViewSetMixin`` аст: банди ширкати бегона дар
+        queryset нест → 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template item.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/handover-templates/:
+    get:
+      operationId: customers_handover_templates_list
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_default
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHandoverChecklistTemplateList'
+          description: ''
+    post:
+      operationId: customers_handover_templates_create
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Шаблони нави рӯйхати санҷиш
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplate'
+          description: ''
+  /api/v1/customers/handover-templates/{id}/:
+    get:
+      operationId: customers_handover_templates_retrieve
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template.
+        required: true
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplate'
+          description: ''
+    patch:
+      operationId: customers_handover_templates_partial_update
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Таҳрири шаблон
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedHandoverChecklistTemplateUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedHandoverChecklistTemplateUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedHandoverChecklistTemplateUpdateRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplate'
+          description: ''
+    delete:
+      operationId: customers_handover_templates_destroy
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Нест кардани шаблон (шаблони ПЕШФАРЗ рад мешавад)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/customers/handover-templates/{id}/archive/:
+    post:
+      operationId: customers_handover_templates_archive_create
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Бойгонӣ — шаблон аз интихоби ХУДКОР мебарояд
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplate'
+          description: ''
+  /api/v1/customers/handover-templates/{id}/reorder-items/:
+    post:
+      operationId: customers_handover_templates_reorder_items_create
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Тартиби нави бандҳо (ҳар банд version-и ХУД дорад)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template.
+        required: true
+      tags:
+      - customers-handover
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateReorderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateReorderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverChecklistTemplateReorderRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplate'
+          description: ''
+  /api/v1/customers/handover-templates/{id}/restore/:
+    post:
+      operationId: customers_handover_templates_restore_create
+      description: |-
+        ``/api/v1/customers/handover-templates/`` — шаблони рӯйхати санҷиш.
+
+        *** ЧАРО ИН ENDPOINT УМУМАН ПАЙДО ШУД ***
+
+        ``HandoverChecklistTemplate`` аз рӯзи сохта шуданаш ТАНҲО аз ``seed_portal``
+        сохта мешуд. Дар ҳар ширкати ВОҚЕӢ (яъне бе seed-и намоишӣ) ин маънои
+        ҳамин буд:
+
+            POST /customers/handovers/{id}/checklist/  → 201
+            GET  /customers/handovers/{id}/checklist/  → 200, 0 банд
+
+        Санҷиши супоридан — ядрои тамоми ҷараён — бе ҳеҷ банд маънои худро гум
+        мекард. Ин viewset маҳз ҳамон холигиро мебандад.
+
+        *** ЧАРО ДУ ROUTE, НА ЯК БО РОҲИ ТУДАРТУ ***
+
+        Бандҳо viewset-и ҶУДО доранд (``handover-template-items``). Роҳи тудартуи
+        ``items/(?P<item_id>…)`` дар ``DefaultRouter`` ба доми маълум мебурд:
+        action-ҳои иловагӣ аз рӯи НОМИ метод ба тартиб дароварда мешаванд ва
+        ``items/reorder/`` ба намунаи умумии ``items/{item_id}/`` меафтад. Ду
+        route-и ҳамвор ҳамон қулайиро бе ҳеҷ доми ноаён медиҳанд ва ба
+        ``InventoryViewSetMixin`` пурра рост меоянд.
+
+        *** ЧАРО ХОНИШ ВА ИДОРА ДУ ИҶОЗАТИ ҶУДО ***
+
+        Ҳамон қарордоди ``PortalHandoverPolicyViewSet``: хониш ба ҳар корманди
+        ``customers.view`` лозим аст (вагарна ӯ намебинад, ки чаро рӯйхати санҷиш
+        холӣ баромад), навишт бошад ``customers.manage_handover`` мехоҳад — ҳамон
+        иҷозате, ки калиди квартираро медиҳад. Ҳеҷ иҷозати НАВ сохта нашуд.
+      summary: Баргардонидан аз бойгонӣ (пешфарз барқарор НАМЕШАВАД)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this handover checklist template.
+        required: true
+      tags:
+      - customers-handover
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverChecklistTemplate'
           description: ''
   /api/v1/customers/handovers/:
     get:
@@ -42365,6 +42716,15 @@ paths:
         Ин ягона амали НАВИШТи саҳифа аст, бинобар ин синфи дарвоза
         ``HasPlatformPermission`` (на ``ReadOnly``) ва ``throttle_scope``-и
         навишт мебошад.
+
+        *** ЧАРО ``operations_manage``, НА ``operations_view`` ***
+
+        То ин ҷо ҳамон коди ХОНИШ ин навиштанро низ мепӯшонид, яъне ҳар се нақши
+        платформа метавонистанд нокомии зиндаро «ҳалшуда» эълон кунанд. Пас аз он
+        сатр аз рӯйхати пешфарз мебарояд ва ``task_failures_open`` паст мешавад —
+        як click мушкили ҲАНӮЗ зиндаро аз чашми ҳамаи операторон пинҳон мекунад.
+        Хониш бо ``operations_view`` бетағйир мемонад: дидан ҳақи ҳама аст,
+        эълони «ҳал шуд» не.
       parameters:
       - in: path
         name: failure_id
@@ -42465,6 +42825,128 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PlatformPaymentCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPaymentRow'
+          description: ''
+  /api/v1/platform/payments/{payment_id}/confirm/:
+    post:
+      operationId: platform_payments_confirm_create
+      description: |-
+        ``POST …/payments/{id}/confirm/`` — ``pending`` → ``succeeded`` (P0-2).
+
+        *** ЧАРО ИН САРҲАД ТО ҲОЛ НАБУД ВА ЧАРО ИН МУҲИМ АСТ ***
+
+        ``services_billing.confirm_payment`` аз аввал тайёр буд ва docstring-и он
+        ошкоро менавишт, ки сарҳади он «ба ``apps/platform_admin`` тааллуқ дорад».
+        Он ҷо сохта нашуд — яъне муштарӣ боҷи бонкиро эълон карда метавонист, вале
+        ҳеҷ кас онро аз панел тасдиқ карда наметавонист. Дар як вақт занҷири
+        dunning ҳамон муштариро ба ``suspended`` мебурд.
+
+        *** ЧАРО БЕ ``@idempotent`` ***
+
+        Идемпотентӣ дар ХУДИ сервис аст ва он аз калиди HTTP қавитар мебошад:
+        ``confirm_payment`` сатрро бо ``select_for_update`` мегирад ва пардохти
+        аллакай ``succeeded``-ро БЕТАҒЙИР бармегардонад. Яъне зеркунии дукарата,
+        ду ҷадвали браузер ва такрори фармон — ҳама ҳамон як натиҷа медиҳанд, ҳатто
+        бе ҳеҷ сарлавҳа. Илова кардани ``@idempotent`` ин ҷо қабати дуюми
+        ҳимояро месохт, ки ба саволи дигар ҷавоб медиҳад (такрори ДАРХОСТ, на
+        такрори АМАЛ) ва оператореро, ки бе калид кор мекунад, беҳуда мебаст.
+      parameters:
+      - in: path
+        name: payment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPaymentRow'
+          description: ''
+  /api/v1/platform/payments/{payment_id}/refund/:
+    post:
+      operationId: platform_payments_refund_create
+      description: |-
+        ``POST …/payments/{id}/refund/`` — ``succeeded`` → ``refunded``.
+
+        Танҳо баргардонидани ПУРРА (ниг. ``services_billing.refund_payment``:
+        гранулярия пардохт аст, на маблағ). Даъвати ВОҚЕИИ provider дарун аст ва
+        нокомии он тамоми амалро бекор мекунад.
+      parameters:
+      - in: path
+        name: payment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentReasonRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformPaymentRow'
+          description: ''
+  /api/v1/platform/payments/{payment_id}/reject/:
+    post:
+      operationId: platform_payments_reject_create
+      description: |-
+        ``POST …/payments/{id}/reject/`` — ``pending`` → ``failed``. Сабаб ҲАТМИСТ.
+
+        Эъломияи радшуда ҲАЗФ намешавад: ҳазф калиди такрорро
+        (``claim:<ҳисобнома>:<рақами боҷ>``) озод мекард ва ҳамон эъломияи
+        бардурӯғ метавонист беохир такрор шавад, бе ҳеҷ из.
+      parameters:
+      - in: path
+        name: payment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentReasonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentReasonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlatformPaymentReasonRequest'
         required: true
       security:
       - jwtAuth: []
@@ -42837,6 +43319,22 @@ paths:
         Ҳам сатри ``SupportSession`` ва ҳам ``UserSession``-и он баста мешаванд,
         бинобар ин токени бароварда фавран кор намекунад — ду қулф барои як дар.
         Такрори дархост бехатар аст (идемпотент).
+
+        *** КАДОМ ``UserSession`` БАСТА МЕШАВАД ***
+
+        МАҲЗ ҳамоне, ки ``start_support_session`` барои токени impersonation сохта
+        буд ва он ба корбари ҲАДАФ тааллуқ дорад. ``issue_tokens`` ҳар дафъа сатри
+        НАВи ``UserSession`` месозад (``apps/authentication/services.py``), яъне
+        сессияи худи оператор дар ``/platform/**`` ва сессияҳои дигари корбари
+        ҳадаф даст намехӯранд. Ин ваъда бо тест мехкӯб шудааст.
+
+        *** КӢ ҲАҚИ БАСТАН ДОРАД ***
+
+        Соҳиби сессия (``session.actor``) ё ``super_admin``. Танҳо коди
+        ``platform.impersonate`` кофӣ нест: он коди КУШОДАН аст ва бо он ҳар оператор
+        метавонист сессияи ЗИНДАИ ҳамкори худро дар мобайни кор бибуррад — ҳеҷ
+        сабаби корӣ барои ин вуҷуд надорад. Клапани бехатарӣ нигоҳ дошта шуд:
+        ``super_admin`` ҳар сессияи саркашро мебурад.
       parameters:
       - in: path
         name: session_id
@@ -49561,6 +50059,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/Project'
           description: ''
+  /api/v1/projects/{id}/change-status/:
+    post:
+      operationId: projects_change_status_create
+      description: |-
+        Ҳолати лоиҳаро тағйир медиҳад (version ҳатмӣ, қулф дар service).
+
+        Ин ягона роҳи навиштани `status` аст: `PATCH {"status": …}` ошкоро
+        рад мешавад (ниг. `services.assert_status_not_in_payload`).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectChangeStatusRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectChangeStatusRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectChangeStatusRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
   /api/v1/projects/{id}/public-profile/:
     get:
       operationId: projects_public_profile_retrieve
@@ -50232,7 +50770,27 @@ paths:
           description: ''
     post:
       operationId: public_site_domains_create
-      description: 'Доменҳои сайти оммавӣ: CRUD + verify (қадами дастии тасдиқ).'
+      description: |-
+        Домени нав. Барои ``custom`` — дарвозаи имконият ва ҳудуди план.
+
+        *** ЧАРО ДАРВОЗА ИН ҶОСТ, НА ДАР ``required_feature``-и синф ***
+
+        ``RequiresFeature`` як коди феҳристро барои тамоми action месанҷад ва
+        то хондани БАДАН кор мекунад. Вале қарор ин ҷо аз ``domain_type``
+        вобаста аст: зердомени платформа (``acme.buildhub.tj``) на фурӯхта
+        мешавад ва на ба ҳудуди ``custom_domains`` дохил аст
+        (``_resolve_custom_domains`` танҳо ``domain_type=custom``-ро
+        мешуморад). Бастани он ҳар ширкатро аз сайти оммавии худ маҳрум
+        мекард — яъне як дарвозаи умумӣ хеле зиёд мебаст.
+
+        *** ЧАРО ``consume_slot``, НА ``require_capacity`` ***
+
+        ``require_capacity`` қулф намегирад ва ду дархости ҳамзамон ҳарду аз
+        он мегузаштанд — ширкати плани ``business`` чор домен мегирифт.
+        ``consume_slot`` сатри обунаро ``select_for_update`` мекунад ва
+        қулфро то охири ҳамон транзаксия нигоҳ медорад, бинобар ин ``INSERT``
+        бояд ДАР ҲАМОН транзаксия бошад — ҳамон қарори
+        ``apps/projects/views.py::perform_create``.
       tags:
       - public-site-manage
       security:
@@ -50738,6 +51296,184 @@ paths:
               schema:
                 $ref: '#/components/schemas/LandingPage'
           description: ''
+  /api/v1/public-site/inquiries/:
+    get:
+      operationId: public_site_inquiries_list
+      description: '``/api/v1/public-site/inquiries/`` — муроҷиатҳои формаи сайт.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: project
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - converted
+          - new
+          - rejected
+          - reviewed
+        description: |-
+          * `new` - New
+          * `reviewed` - Reviewed
+          * `converted` - Converted
+          * `rejected` - Rejected
+      - in: query
+        name: topic
+        schema:
+          type: string
+          enum:
+          - apartment
+          - callback
+          - general
+          - mortgage
+          - project
+          - viewing
+        description: |-
+          * `general` - General question
+          * `apartment` - Apartment
+          * `project` - Project
+          * `callback` - Call back
+          * `viewing` - Viewing
+          * `mortgage` - Mortgage
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicInquiryManageList'
+          description: ''
+  /api/v1/public-site/inquiries/{id}/:
+    get:
+      operationId: public_site_inquiries_retrieve
+      description: '``/api/v1/public-site/inquiries/`` — муроҷиатҳои формаи сайт.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public inquiry.
+        required: true
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicInquiryManage'
+          description: ''
+  /api/v1/public-site/inquiries/{id}/reject/:
+    post:
+      operationId: public_site_inquiries_reject_create
+      description: Рад — ҳолати ХОТИМА, сабаб ҳатмист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public inquiry.
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestRejectRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequestRejectRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequestRejectRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicInquiryManage'
+          description: ''
+  /api/v1/public-site/inquiries/{id}/review/:
+    post:
+      operationId: public_site_inquiries_review_create
+      description: '``new`` → ``reviewed``: менеҷер дархостро ба кор гирифт.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public inquiry.
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestReviewRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequestReviewRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequestReviewRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicInquiryManage'
+          description: ''
   /api/v1/public-site/navigation/:
     get:
       operationId: public_site_navigation_list
@@ -51219,6 +51955,217 @@ paths:
               schema:
                 $ref: '#/components/schemas/OfficeManage'
           description: ''
+  /api/v1/public-site/reservation-requests/:
+    get:
+      operationId: public_site_reservation_requests_list
+      description: '``/api/v1/public-site/reservation-requests/`` — дархостҳои банди
+        сайт.'
+      parameters:
+      - in: query
+        name: financing_type
+        schema:
+          type: string
+          enum:
+          - cash
+          - installment
+          - mortgage
+          - unknown
+        description: |-
+          * `cash` - Cash
+          * `installment` - Installment
+          * `mortgage` - Mortgage
+          * `unknown` - Unknown
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - converted
+          - new
+          - rejected
+          - reviewed
+        description: |-
+          * `new` - New
+          * `reviewed` - Reviewed
+          * `converted` - Converted
+          * `rejected` - Rejected
+      - in: query
+        name: unit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicReservationRequestManageList'
+          description: ''
+  /api/v1/public-site/reservation-requests/{id}/:
+    get:
+      operationId: public_site_reservation_requests_retrieve
+      description: '``/api/v1/public-site/reservation-requests/`` — дархостҳои банди
+        сайт.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public reservation request.
+        required: true
+      tags:
+      - public-site-manage
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReservationRequestManage'
+          description: ''
+  /api/v1/public-site/reservation-requests/{id}/convert/:
+    post:
+      operationId: public_site_reservation_requests_convert_create
+      description: |-
+        Табдил ба банди ВОҚЕИИ дохилӣ (``reservations.Reservation``).
+
+        Дарвозаи ДУЮМ ин ҷо ошкоро санҷида мешавад: ``public_site.manage``
+        иҷозати муҳаррири сайт аст, вале ин амал инвентарро мебандад.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public reservation request.
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationRequestConvertRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReservationRequestConvertRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReservationRequestConvertRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReservationRequestManage'
+          description: ''
+  /api/v1/public-site/reservation-requests/{id}/reject/:
+    post:
+      operationId: public_site_reservation_requests_reject_create
+      description: Рад — ҳолати ХОТИМА, сабаб ҳатмист.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public reservation request.
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestRejectRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequestRejectRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequestRejectRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReservationRequestManage'
+          description: ''
+  /api/v1/public-site/reservation-requests/{id}/review/:
+    post:
+      operationId: public_site_reservation_requests_review_create
+      description: '``new`` → ``reviewed``: менеҷер дархостро ба кор гирифт.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this public reservation request.
+        required: true
+      tags:
+      - public-site-manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestReviewRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequestReviewRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequestReviewRequest'
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReservationRequestManage'
+          description: ''
   /api/v1/public-site/settings/:
     get:
       operationId: public_site_settings_retrieve
@@ -51576,6 +52523,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Reservation'
+          description: ''
+  /api/v1/reservations/{id}/convert-to-contract/:
+    post:
+      operationId: reservations_convert_to_contract_create
+      description: |-
+        Аз банди тасдиқшуда шартномаи ``draft`` месозад (P0-1).
+
+        *** ЧАРО ENDPOINT МАҲЗ ИН ҶО, ВА НА ДАР ``/customers/contracts/`` ***
+
+        Корбар ин амалро аз КОРТИ БАНД мекунад ва ҳамон ҷо ``allowed-actions``
+        мебинад. Гузоштани endpoint дар ҷои дигар маънои онро дошт, ки як
+        ҷараён ду манбаи ҳақиқат дорад: рӯйхати амалҳо ин ҷо, худи амал он ҷо.
+        Гузариши ҳолати банд низ ин ҷо аст, бинобар ин дарвозаи
+        ``expected_version`` низ ҳамон дарвозаи ҳамаи амалҳои дигари банд аст.
+
+        *** ЧАРО ДУ ДАРВОЗАИ FEATURE ***
+
+        Худи viewset ``Feature.CRM``-ро талаб мекунад (банд ҷузъи CRM аст),
+        вале шартномаи муштарӣ ба ``Feature.CUSTOMER_PORTAL`` тааллуқ дорад ва
+        ``RequiresFeature`` барои як action ду код гирифта наметавонад. Аз ин рӯ
+        дарвозаи дуюм ошкоро ин ҷо даъват мешавад — ҳамон
+        ``entitlements.gate_feature``, ки худи ``RequiresFeature`` истифода
+        мебарад, яъне ҳарду сарҳад як хел рафтор мекунанд.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertToContractRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConvertToContractRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConvertToContractRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - apiKeyAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertToContractResult'
           description: ''
   /api/v1/reservations/{id}/extend/:
     post:
@@ -68692,6 +69693,24 @@ components:
       - severity
     AuditEvent:
       type: object
+      description: |-
+        Сатри журнал БО номи иҷрокунанда.
+
+        *** ЧАРО ``actor_name`` ИЛОВА ШУД ***
+
+        Журнали аудит танҳо ``actor``-и UUID медод. Саволи асосии ҳар тафтишот —
+        «КӢ ин корро кард?» — аз рӯи UUID ҷавоб намегирад: оператор бояд ҳар
+        идентификаторро дастӣ дар ҷадвали аъзоён меҷуст, ва барои корбари аллакай
+        хориҷшуда (``on_delete=SET_NULL``) ҳеҷ гоҳ намеёфт.
+
+        ``UserNameField``-и ``apps.common.serializers`` истифода мешавад, на
+        ``CharField(source="actor.email")``: он ЯГОНА таърифи номи намоишӣ дар
+        лоиҳа аст («Ном Насаб» → вагарна ``email`` → вагарна сатри холӣ) ва барои
+        FK-и ``NULL`` (амали система) сатри холӣ медиҳад, на хато. Query-и иловагӣ
+        намеорад — ``AuditEventListView`` ``select_related("actor")`` мекунад.
+
+        Худи ``actor`` (UUID) дар ҷавоб МЕМОНАД: он калиди филтри ``?actor=`` аст ва
+        ҳазфи он қарордоди мавҷударо мешикаст.
       properties:
         id:
           type: string
@@ -68708,6 +69727,10 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        actor_name:
+          type: string
+          readOnly: true
+          default: ''
         actor_role:
           type: string
           readOnly: true
@@ -68750,6 +69773,7 @@ components:
       required:
       - action
       - actor
+      - actor_name
       - actor_role
       - category
       - entity_id
@@ -70161,7 +71185,14 @@ components:
         row_version:
           type: integer
           readOnly: true
+        allowed_transitions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
       required:
+      - allowed_transitions
       - archived_at
       - code
       - created_at
@@ -70246,6 +71277,21 @@ components:
       - icon
       - key
       - title_tg
+    BuildingChangeStatusRequest:
+      type: object
+      description: Дархости гузариши ҳолати бино. `expected_version` ҳатмист.
+      properties:
+        to_status:
+          $ref: '#/components/schemas/BuildingStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - to_status
     BuildingDocument:
       type: object
       description: 'Майдонҳои муштараки хониш: маълумоти файл + URL-и имзошуда.'
@@ -72647,8 +73693,7 @@ components:
           - $ref: '#/components/schemas/CompanyStatusEnum'
           readOnly: true
         default_language:
-          type: string
-          maxLength: 2
+          $ref: '#/components/schemas/AppLocaleEnum'
         timezone:
           type: string
           maxLength: 64
@@ -76883,6 +77928,66 @@ components:
           type: integer
       required:
       - expected_version
+    ConvertToContractRequest:
+      type: object
+      description: |-
+        Дархости «аз ин банд шартнома соз».
+
+        ``contract_value`` ИХТИЁРӢ аст ва пешфарзаш ``final_price_snapshot``-и
+        ҳамин банд мешавад — маҳз ҳамон рақаме, ки ҳангоми тасдиқ ба муштарӣ гуфта
+        шуд. Дар майдон гузоштани он маънои қарори ОШКОРИ корманд дорад (тахфифи
+        иловагӣ, яклухт кардан), на «аз нав ворид кардан»-и дастӣ.
+      properties:
+        contract_type:
+          type: string
+          minLength: 1
+          default: sale_contract
+          maxLength: 32
+        contract_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        external_number:
+          type: string
+          default: ''
+          maxLength: 64
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+        internal_note:
+          type: string
+          default: ''
+          maxLength: 4000
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+    ConvertToContractResult:
+      type: object
+      description: Ҷавоби ``convert-to-contract`` — банди навшуда + шартномаи нав.
+      properties:
+        reservation:
+          $ref: '#/components/schemas/Reservation'
+        contract_id:
+          type: string
+        contract_number:
+          type: string
+        contract_status:
+          type: string
+        customer_id:
+          type: string
+        customer_property_id:
+          type: string
+      required:
+      - contract_id
+      - contract_number
+      - contract_status
+      - customer_id
+      - customer_property_id
+      - reservation
     CostAllocateRequest:
       type: object
       description: Тақсими яквақтаи чанд сатр (action-и ``allocations`` дар транзаксия).
@@ -89141,6 +90246,9 @@ components:
         template_name:
           type: string
           readOnly: true
+        template_state:
+          type: string
+          readOnly: true
         completed_at:
           type: string
           format: date-time
@@ -89177,6 +90285,7 @@ components:
       - row_version
       - template
       - template_name
+      - template_state
       - updated_at
     HandoverChecklistItem:
       type: object
@@ -89284,6 +90393,218 @@ components:
         * `ok` - OK
         * `issue` - Issue
         * `not_applicable` - Not applicable
+    HandoverChecklistTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
+        is_default:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+        items_count:
+          type: integer
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - code
+      - created_at
+      - description
+      - id
+      - is_active
+      - is_default
+      - items
+      - items_count
+      - name
+      - project
+      - project_name
+      - row_version
+      - updated_at
+    HandoverChecklistTemplateCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$
+        description:
+          type: string
+          default: ''
+          maxLength: 4000
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        is_default:
+          type: boolean
+          default: false
+        is_active:
+          type: boolean
+          default: true
+      required:
+      - code
+      - name
+    HandoverChecklistTemplateItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        template:
+          type: string
+          format: uuid
+          readOnly: true
+        key:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        sort_order:
+          type: integer
+          readOnly: true
+        requires_reading:
+          type: boolean
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - created_at
+      - id
+      - key
+      - requires_reading
+      - row_version
+      - sort_order
+      - template
+      - title
+      - updated_at
+    HandoverChecklistTemplateItemCreateRequest:
+      type: object
+      properties:
+        template:
+          type: string
+          format: uuid
+        key:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9][a-z0-9_]{0,63}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        requires_reading:
+          type: boolean
+          default: false
+      required:
+      - key
+      - template
+      - title
+    HandoverChecklistTemplateReorderItemRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        expected_version:
+          type: integer
+          minimum: 0
+      required:
+      - expected_version
+      - item
+      - sort_order
+    HandoverChecklistTemplateReorderRequest:
+      type: object
+      description: |-
+        Ҳамон қарордоди ``FloorReorderSerializer`` — ҳар сатр version-и ХУД дорад.
+
+        Шаблон дар БАДАН нест: ин action-и ``detail=True`` аст ва шаблон аз URL
+        гирифта мешавад. Маҳз ҳамин ҷои шаблонро дар сарҳади tenant дуруст
+        мегузорад — шаблони ширкати бегона ба ``get_object`` намерасад ва 404
+        мегирад, на 400 (``TenantPrimaryKeyRelatedField`` дар бадан 400 медод).
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverChecklistTemplateReorderItemRequest'
+          maxItems: 200
+          minItems: 1
+      required:
+      - items
     HandoverDefect:
       type: object
       properties:
@@ -89482,6 +90803,16 @@ components:
         * `meter_readings` - Meter readings
         * `warranty` - Warranty
         * `other` - Other
+    HandoverPaymentPolicyEnum:
+      enum:
+      - none
+      - no_overdue
+      - fully_paid
+      type: string
+      description: |-
+        * `none` - No payment gate
+        * `no_overdue` - No overdue installments
+        * `fully_paid` - Fully paid
     HandoverReadiness:
       type: object
       properties:
@@ -94487,6 +95818,22 @@ components:
         * `draft` - Draft
         * `approved` - Approved
         * `posted` - Posted
+    MePreferencesResponse:
+      type: object
+      description: |-
+        Профили корбар пас аз навсозии афзалиятҳо.
+
+        Ҷавоб маҳз ҳамон ``UserSerializer``-и ХОНИШ аст, на инъикоси баданиe, ки
+        мизоҷ фиристод. Ин қасдан аст: мизоҷ ҳолати ВОҚЕИИ сабтро мебинад, бинобар
+        ин майдони нодидагирифташуда (масалан ``email``, ки ин сарҳад ҳеҷ гоҳ
+        наменависад) дар ҷавоб бетағйир пайдо мешавад ва «гӯё иваз шуд» намемонад.
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          description: Профили нави корбар
+      required:
+      - user
     MeResponse:
       type: object
       description: 'Контексти ҷории корбар: профил, ширкати фаъол ва иҷозатҳо.'
@@ -96366,6 +97713,9 @@ components:
         project:
           type: string
           format: uuid
+        project_name:
+          type: string
+          readOnly: true
         item:
           $ref: '#/components/schemas/ItemEnum'
         is_mandatory:
@@ -96392,6 +97742,7 @@ components:
       - id
       - item
       - project
+      - project_name
       - row_version
       - updated_at
     PPERequirementRequest:
@@ -98938,6 +100289,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HandoverAppointment'
+    PaginatedHandoverChecklistTemplateItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverChecklistTemplateItem'
+    PaginatedHandoverChecklistTemplateList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HandoverChecklistTemplate'
     PaginatedHandoverDefectList:
       type: object
       required:
@@ -99881,6 +101278,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalHandoverList'
+    PaginatedPortalHandoverPolicyList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalHandoverPolicy'
     PaginatedPortalInstallmentPlanList:
       type: object
       required:
@@ -100502,6 +101922,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PropertyHandover'
+    PaginatedPublicInquiryManageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicInquiryManage'
     PaginatedPublicNavigationItemList:
       type: object
       required:
@@ -100525,6 +101968,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicNavigationItem'
+    PaginatedPublicReservationRequestManageList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicReservationRequestManage'
     PaginatedPurchaseOrderLineList:
       type: object
       required:
@@ -103089,9 +104555,7 @@ components:
           type: string
           maxLength: 255
         default_language:
-          type: string
-          minLength: 1
-          maxLength: 2
+          $ref: '#/components/schemas/AppLocaleEnum'
         timezone:
           type: string
           minLength: 1
@@ -104149,6 +105613,49 @@ components:
           minimum: 0
         is_active:
           type: boolean
+    PatchedHandoverChecklistTemplateItemUpdateRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9][a-z0-9_]{0,63}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        requires_reading:
+          type: boolean
+    PatchedHandoverChecklistTemplateUpdateRequest:
+      type: object
+      description: '``PATCH`` — ҳар майдон ИХТИЁРӢ; ``expected_version`` ҷудо хонда
+        мешавад.'
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$
+        description:
+          type: string
+          maxLength: 4000
+        project:
+          type: string
+          format: uuid
+          nullable: true
+        is_default:
+          type: boolean
+        is_active:
+          type: boolean
     PatchedInspectionTemplateUpdateRequest:
       type: object
       description: Навсозии шаблон — ``items`` ихтиёрӣ; агар дода шавад, ПУРРА иваз
@@ -104875,6 +106382,46 @@ components:
           type: object
           additionalProperties: {}
           nullable: true
+    PatchedPortalHandoverPolicyRequest:
+      type: object
+      description: |-
+        Сиёсати супоридани ШИРКАТ — singleton-и хониш/навишт (``handover-policy/``).
+
+        *** ЧАРО МАЙДОНҲО ОШКОРО ЭЪЛОН МЕШАВАНД ***
+
+        То ин мавҷ ин serializer ҳеҷ view надошт ва ``ModelSerializer``-и холӣ
+        кофӣ буд. Ҳоло ӯ ДАРВОЗАИ навишт аст, ва ҳудуди модел дар БАЗА мемонад:
+        ``ck_portal_handover_policy_threshold`` (<=100) ва
+        ``ck_portal_handover_policy_warranty_months`` (>=1). Бе эълони ошкор
+        ``PositiveSmallIntegerField`` то 32767-ро мегузаронд, constraint-и
+        PostgreSQL ``IntegrityError`` мепартофт ва корбар ба ҷои «фоиз аз 100
+        зиёд шуда наметавонад» хатои 500 мегирифт.
+
+        ``warranty_type`` дар модел ``choices`` НАДОРАД (сатри озод бо пешфарзи
+        ``other``). Дар хониш ин мушкил набуд, вале дарвозаи навишт бе луғати
+        баста ба ``create_period`` навъи бегона мефиристод — бинобар ин ин ҷо
+        ``ChoiceField``-и ``WarrantyType`` меистад.
+      properties:
+        payment_policy:
+          $ref: '#/components/schemas/HandoverPaymentPolicyEnum'
+        progress_threshold_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+        require_contract_documents:
+          type: boolean
+        block_on_open_defects:
+          type: boolean
+        auto_start_warranty:
+          type: boolean
+        warranty_months:
+          type: integer
+          maximum: 32767
+          minimum: 1
+        warranty_type:
+          $ref: '#/components/schemas/WarrantyTypeEnum'
+        warranty_terms:
+          type: string
     PatchedPortalMeUpdateRequest:
       type: object
       description: |-
@@ -105281,6 +106828,10 @@ components:
         order:
           type: string
           format: uuid
+        cost_code:
+          type: string
+          format: uuid
+          nullable: true
         material:
           type: string
           format: uuid
@@ -105690,7 +107241,7 @@ components:
         is_primary:
           type: boolean
         locale:
-          $ref: '#/components/schemas/SupplierContactLocaleEnum'
+          $ref: '#/components/schemas/PreferredLanguageEnum'
         notify:
           type: boolean
     PatchedSupplierContractRequest:
@@ -106291,6 +107842,37 @@ components:
           minimum: 0
         is_active:
           type: boolean
+    PatchedUserPreferencesRequest:
+      type: object
+      description: |-
+        Ягона роҳи НАВИШТи профили ХУДИ корбар — рӯйхати САФЕДи афзалиятҳо.
+
+        *** ЧАРО ``Serializer``, НА ``ModelSerializer`` ***
+
+        ``ModelSerializer`` бо ``fields``/``exclude`` кор мекунад, яъне амният ба
+        рӯйхати МАНЪ такя мекард: майдони нави модел (масалан ``is_superuser``-и
+        ``PermissionsMixin`` ё ``password``) метавонист бо фаромӯшӣ ба доира афтад.
+        ``Serializer``-и оддӣ баръакс кор мекунад — вай ТАНҲО майдонҳои дар ин ҷо
+        ОШКОРО эълоншударо мешиносад. Ҳар калиди дигари бадан (``email``,
+        ``is_staff``, ``is_active``, ``email_verified_at``, ``password``) ба
+        ``validated_data`` УМУМАН намерасад, бинобар ин mass assignment аз рӯи сохт
+        имконнопазир аст, на аз рӯи диққати муаллиф.
+
+        *** ҚАБАТИ ДУЮМ: ``update_fields`` ***
+
+        Ҳатто агар рӯзе ба ин ҷо майдони изофӣ илова шавад, ``update()`` ба базаи
+        маълумот танҳо сутунҳои ``WRITABLE_FIELDS``-ро менависад. Ду қабат барои он
+        ки хатои як қабат ба ҳисоби корбар нарасад.
+
+        *** ЧАРО БАДАНИ БЕ ЯГОН АФЗАЛИЯТИ ШИНОХТА 400 МЕГИРАД ***
+
+        Бе ин санҷиш ``PATCH {"email": "attacker@evil.tld"}`` ``200 OK``
+        мегирифт — ҳеҷ чиз иваз намешуд, вале ҷавоб муваффақият эълон мекард. Ҳам
+        барои мизоҷи ҳақиқӣ (хатои имло дар номи майдон хомӯш мемонд), ҳам барои
+        таҳлили лог ин ҷавоби ДУРӮҒ буд. Акнун чунин дархост ошкоро рад мешавад.
+      properties:
+        preferred_language:
+          $ref: '#/components/schemas/AppLocaleEnum'
     PatchedVendorInvoiceLineUpdateRequest:
       type: object
       description: Навсозии қисмии сатр — танҳо дар ҳисобномаи ``draft`` (гейт дар
@@ -108625,6 +110207,29 @@ components:
         * `succeeded` - succeeded
         * `pending` - pending
         * `failed` - failed
+    PlatformPaymentReasonRequest:
+      type: object
+      description: |-
+        Сабаби РАД кардан ё БАРГАРДОНИДАНИ пардохт (P0-2).
+
+        *** ЧАРО ҶУДО АЗ ``PlatformVoidInvoiceSerializer`` ***
+
+        Шакли ҳозираи ҳарду як аст (як майдони ``reason``), вале онҳо ба ду
+        ҳуҷҷати ГУНОГУН тааллуқ доранд ва ба ду сарҳади ҷудо мераванд. Синфи
+        муштарак ҳамон доми ``Platform``-префикси ин файл мебуд: рӯзе ба бекор
+        кардани ҳисобнома майдони иловагӣ лозим мешуд (масалан ``credit_note``) ва
+        он худ ба худ ба сарҳади пардохт мебаромад.
+
+        ``allow_blank=False`` (пешфарз) қасдан: сатри холӣ бояд 400-и валидатсия
+        диҳад — то мизоҷ майдони дақиқро равшан кунад — на 422-и қоидаи домен, ки
+        ``reject_payment``/``refund_payment`` худашон мепартоянд.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - reason
     PlatformPaymentRow:
       type: object
       description: |-
@@ -110042,6 +111647,72 @@ components:
       - row_version
       - status
       - unit_number
+    PortalHandoverPolicy:
+      type: object
+      description: |-
+        Сиёсати супоридани ШИРКАТ — singleton-и хониш/навишт (``handover-policy/``).
+
+        *** ЧАРО МАЙДОНҲО ОШКОРО ЭЪЛОН МЕШАВАНД ***
+
+        То ин мавҷ ин serializer ҳеҷ view надошт ва ``ModelSerializer``-и холӣ
+        кофӣ буд. Ҳоло ӯ ДАРВОЗАИ навишт аст, ва ҳудуди модел дар БАЗА мемонад:
+        ``ck_portal_handover_policy_threshold`` (<=100) ва
+        ``ck_portal_handover_policy_warranty_months`` (>=1). Бе эълони ошкор
+        ``PositiveSmallIntegerField`` то 32767-ро мегузаронд, constraint-и
+        PostgreSQL ``IntegrityError`` мепартофт ва корбар ба ҷои «фоиз аз 100
+        зиёд шуда наметавонад» хатои 500 мегирифт.
+
+        ``warranty_type`` дар модел ``choices`` НАДОРАД (сатри озод бо пешфарзи
+        ``other``). Дар хониш ин мушкил набуд, вале дарвозаи навишт бе луғати
+        баста ба ``create_period`` навъи бегона мефиристод — бинобар ин ин ҷо
+        ``ChoiceField``-и ``WarrantyType`` меистад.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        payment_policy:
+          $ref: '#/components/schemas/HandoverPaymentPolicyEnum'
+        progress_threshold_percent:
+          type: integer
+          maximum: 100
+          minimum: 0
+        require_contract_documents:
+          type: boolean
+        block_on_open_defects:
+          type: boolean
+        auto_start_warranty:
+          type: boolean
+        warranty_months:
+          type: integer
+          maximum: 32767
+          minimum: 1
+        warranty_type:
+          $ref: '#/components/schemas/WarrantyTypeEnum'
+        warranty_terms:
+          type: string
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+      required:
+      - archived_at
+      - created_at
+      - id
+      - row_version
+      - updated_at
     PortalInstallmentPlan:
       type: object
       description: |-
@@ -111284,10 +112955,12 @@ components:
       enum:
       - tg
       - ru
+      - en
       type: string
       description: |-
         * `tg` - Тоҷикӣ
         * `ru` - Русский
+        * `en` - English
     PresignUploadRequest:
       type: object
       properties:
@@ -112890,7 +114563,14 @@ components:
         row_version:
           type: integer
           readOnly: true
+        allowed_transitions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
       required:
+      - allowed_transitions
       - archived_at
       - buildings_count
       - code
@@ -113086,6 +114766,21 @@ components:
           pattern: ^[A-Z]{3}$
         notes:
           type: string
+    ProjectChangeStatusRequest:
+      type: object
+      description: Дархости гузариши ҳолати лоиҳа. `expected_version` ҳатмист.
+      properties:
+        to_status:
+          $ref: '#/components/schemas/ProjectStatusEnum'
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        expected_version:
+          type: integer
+      required:
+      - expected_version
+      - to_status
     ProjectContract:
       type: object
       description: Намоиши шартнома + сатрҳо + нигоҳдошт (як дархост, на N+1).
@@ -116594,6 +118289,162 @@ components:
       - consent
       - full_name
       - phone
+    PublicInquiryManage:
+      type: object
+      description: Муроҷиати оммавӣ барои корманд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PublicRequestStatusEnum'
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        phone_display:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/ContactLanguageEnum'
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        source_page:
+          type: string
+          readOnly: true
+        source_locale:
+          type: string
+          readOnly: true
+        campaign_reference:
+          type: string
+          readOnly: true
+        consent_given:
+          type: boolean
+          readOnly: true
+        consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        marketing_consent:
+          type: boolean
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit_interest:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        activity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        processed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        processed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        internal_note:
+          type: string
+          readOnly: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        topic:
+          allOf:
+          - $ref: '#/components/schemas/TopicEnum'
+          readOnly: true
+        project:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+      required:
+      - activity
+      - campaign_reference
+      - consent_at
+      - consent_given
+      - contact
+      - created_at
+      - email
+      - full_name
+      - id
+      - internal_note
+      - lead
+      - marketing_consent
+      - message
+      - phone
+      - phone_display
+      - preferred_language
+      - processed_at
+      - processed_by
+      - project
+      - project_name
+      - reference
+      - rejection_reason
+      - row_version
+      - source_locale
+      - source_page
+      - status
+      - topic
+      - unit
+      - unit_interest
+      - unit_number
+      - updated_at
     PublicLandingContent:
       type: object
       properties:
@@ -117489,6 +119340,18 @@ components:
           nullable: true
       required:
       - path
+    PublicRequestStatusEnum:
+      enum:
+      - new
+      - reviewed
+      - converted
+      - rejected
+      type: string
+      description: |-
+        * `new` - New
+        * `reviewed` - Reviewed
+        * `converted` - Converted
+        * `rejected` - Rejected
     PublicReservationRequestCreateRequest:
       type: object
       description: Вуруди ``POST /api/public/v1/reservation-requests/``.
@@ -117547,6 +119410,176 @@ components:
       - consent
       - full_name
       - phone
+    PublicReservationRequestManage:
+      type: object
+      description: Дархости банди оммавӣ барои корманд.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PublicRequestStatusEnum'
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        phone_display:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        preferred_language:
+          allOf:
+          - $ref: '#/components/schemas/ContactLanguageEnum'
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        source_page:
+          type: string
+          readOnly: true
+        source_locale:
+          type: string
+          readOnly: true
+        campaign_reference:
+          type: string
+          readOnly: true
+        consent_given:
+          type: boolean
+          readOnly: true
+        consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        marketing_consent:
+          type: boolean
+          readOnly: true
+        contact:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        lead:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        unit_interest:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        activity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        processed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        processed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        internal_note:
+          type: string
+          readOnly: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        row_version:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        unit:
+          type: string
+          format: uuid
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+          default: ''
+        project_name:
+          type: string
+          readOnly: true
+          default: ''
+        unit_row_version:
+          type: integer
+          readOnly: true
+        financing_type:
+          allOf:
+          - $ref: '#/components/schemas/FinancingTypeEnum'
+          readOnly: true
+        preferred_contact_time:
+          allOf:
+          - $ref: '#/components/schemas/PreferredContactTimeEnum'
+          readOnly: true
+        opportunity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reservation_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - activity
+      - campaign_reference
+      - consent_at
+      - consent_given
+      - contact
+      - created_at
+      - email
+      - financing_type
+      - full_name
+      - id
+      - internal_note
+      - lead
+      - marketing_consent
+      - message
+      - opportunity
+      - phone
+      - phone_display
+      - preferred_contact_time
+      - preferred_language
+      - processed_at
+      - processed_by
+      - project_name
+      - reference
+      - rejection_reason
+      - reservation_id
+      - row_version
+      - source_locale
+      - source_page
+      - status
+      - unit
+      - unit_interest
+      - unit_number
+      - unit_row_version
+      - updated_at
     PublicRobots:
       type: object
       description: Сиёсати robots ҳамчун JSON — matni robots.txt-ро frontend месозад.
@@ -118175,7 +120208,11 @@ components:
       - status
     PublicTenant:
       type: object
-      description: 'Шиносоии оммавии tenant: танҳо slug ва UUID-и оммавӣ.'
+      description: |-
+        Шиносоии оммавии tenant: slug ва UUID-и ширкат.
+
+        ``public_id`` майдони алоҳида НЕСТ — он калиди аслии ``Company`` аст.
+        Сабаби нигоҳ доштани он дар сарлавҳаи модул шарҳ дода шудааст.
       properties:
         slug:
           type: string
@@ -118631,6 +120668,10 @@ components:
         order:
           type: string
           format: uuid
+        cost_code:
+          type: string
+          format: uuid
+          nullable: true
         material:
           type: string
           format: uuid
@@ -118698,6 +120739,10 @@ components:
     PurchaseOrderLineNestedRequest:
       type: object
       properties:
+        cost_code:
+          type: string
+          format: uuid
+          nullable: true
         material:
           type: string
           format: uuid
@@ -118729,6 +120774,10 @@ components:
         order:
           type: string
           format: uuid
+        cost_code:
+          type: string
+          format: uuid
+          nullable: true
         material:
           type: string
           format: uuid
@@ -119878,6 +121927,24 @@ components:
       - columns
       - slug
       - title
+    RequestRejectRequest:
+      type: object
+      description: Рад — сабаб ҲАТМИСТ (ҳамон қоидаи ``reject_request``).
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - reason
+    RequestReviewRequest:
+      type: object
+      description: «Дидам ва кор карда истодаам» — ёддошти дохилӣ ихтиёрӣ.
+      properties:
+        internal_note:
+          type: string
+          default: ''
+          maxLength: 512
     RescheduleActivityRequest:
       type: object
       description: Дархости азнавтаъинкунии вақт — ҳарду вақт ҲАТМианд.
@@ -120236,6 +122303,23 @@ components:
       - unit
       - unit_number
       - updated_at
+    ReservationRequestConvertRequest:
+      type: object
+      description: |-
+        Табдил ба банди ВОҚЕИИ дохилӣ.
+
+        ``expected_unit_version`` ҳатмист ва ин қасдан аст: байни кушодани саҳифа
+        ва пахши тугма квартира метавонад фурӯхта, нархаш иваз ё бо банди дигар
+        гирифта шавад. Бе ин рақам менеҷер бехабар объекти каси дигарро мебанд.
+      properties:
+        expected_unit_version:
+          type: integer
+          minimum: 0
+        duration_hours:
+          type: integer
+          nullable: true
+      required:
+      - expected_unit_version
     ReservationStatusEnum:
       enum:
       - draft
@@ -121669,9 +123753,18 @@ components:
         worker:
           type: string
           format: uuid
+        worker_display:
+          type: string
+          readOnly: true
+        worker_number:
+          type: string
+          readOnly: true
         project:
           type: string
           format: uuid
+        project_name:
+          type: string
+          readOnly: true
         induction_type:
           $ref: '#/components/schemas/InductionTypeEnum'
         completed_at:
@@ -121713,10 +123806,13 @@ components:
       - created_at
       - id
       - project
+      - project_name
       - row_version
       - status
       - updated_at
       - worker
+      - worker_display
+      - worker_number
     SafetyInductionRequest:
       type: object
       properties:
@@ -123395,6 +125491,9 @@ components:
         project:
           type: string
           format: uuid
+        project_name:
+          type: string
+          readOnly: true
         require_active_assignment:
           type: boolean
         require_safety_induction:
@@ -123430,6 +125529,7 @@ components:
       - created_at
       - id
       - project
+      - project_name
       - row_version
       - updated_at
     SiteAccessRuleRequest:
@@ -124957,7 +127057,7 @@ components:
         is_primary:
           type: boolean
         locale:
-          $ref: '#/components/schemas/SupplierContactLocaleEnum'
+          $ref: '#/components/schemas/PreferredLanguageEnum'
         notify:
           type: boolean
         archived_at:
@@ -124984,16 +127084,6 @@ components:
       - row_version
       - supplier
       - updated_at
-    SupplierContactLocaleEnum:
-      enum:
-      - tg
-      - ru
-      - en
-      type: string
-      description: |-
-        * `tg` - Тоҷикӣ
-        * `ru` - Русский
-        * `en` - English
     SupplierContactRequest:
       type: object
       properties:
@@ -125017,7 +127107,7 @@ components:
         is_primary:
           type: boolean
         locale:
-          $ref: '#/components/schemas/SupplierContactLocaleEnum'
+          $ref: '#/components/schemas/PreferredLanguageEnum'
         notify:
           type: boolean
       required:
@@ -126748,6 +128838,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        project_name:
+          type: string
+          readOnly: true
         building:
           type: string
           format: uuid
@@ -126813,6 +128906,7 @@ components:
       - id
       - members_snapshot
       - project
+      - project_name
       - row_version
       - start_date
       - status
@@ -127147,6 +129241,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        project_name:
+          type: string
+          readOnly: true
         task:
           type: string
           format: uuid
@@ -127200,6 +129297,7 @@ components:
       - notes
       - overtime_minutes
       - project
+      - project_name
       - regular_minutes
       - row_version
       - source
@@ -132395,11 +134493,23 @@ components:
           type: string
           nullable: true
           readOnly: true
+        worker_display:
+          type: string
+          nullable: true
+          readOnly: true
         team:
           type: string
           format: uuid
           readOnly: true
           nullable: true
+        team_code:
+          type: string
+          nullable: true
+          readOnly: true
+        team_name:
+          type: string
+          nullable: true
+          readOnly: true
         project:
           type: string
           format: uuid
@@ -132465,11 +134575,14 @@ components:
       - row_version
       - status
       - team
+      - team_code
+      - team_name
       - template
       - template_name
       - updated_at
       - updated_by
       - worker
+      - worker_display
       - worker_number
     WorkShiftStatusEnum:
       enum:
@@ -133403,6 +135516,9 @@ components:
           type: string
           format: uuid
           readOnly: true
+        document_type_name:
+          type: string
+          readOnly: true
         document_number:
           type: string
           readOnly: true
@@ -133473,6 +135589,7 @@ components:
       - derived_status
       - document_number
       - document_type
+      - document_type_name
       - expiry_date
       - file
       - id
