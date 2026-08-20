@@ -279,7 +279,12 @@ class FileViewSet(
     def download_url(self, request, pk=None):
         file_object = self.get_object()
         url = services.download_url(file_object, actor=request.user, request=request)
-        return Response({"url": url, "expires_in": None})
+        # `expires_in` пештар САХТНАВИШТАШУДА `None` буд, ҳатто вақте истинод
+        # воқеан имзошуда ва мӯҳлатдор буд. Сарҳади ҳамсояи
+        # `…/revisions/{id}/download-url/` рақами дурустро медод — ду сарҳад дар
+        # бораи ҳамон анбор ду чизи гуногун мегуфтанд. Ҳоло ҳақиқатро худи
+        # анбор мегӯяд: `None` маънои «мӯҳлат надорад», на «намедонам».
+        return Response({"url": url, "expires_in": services.get_storage().download_ttl})
 
     def perform_destroy(self, instance):
         services.delete_file(instance, by=self.request.user, request=self.request)

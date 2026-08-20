@@ -213,7 +213,17 @@ class UsageView(APIView):
             definition = get_limit_definition(code)
             current = entitlements.get_usage(company, code)
             limit = entitlements.get_limit(company, code)
-            percent = None if limit is None else (current * 100 // limit if limit else 100)
+            # 【ҲАДДИ 0】Ҳадди сифр маънои «ин имконият дар ин план НЕСТ»-ро
+            # дорад. Пештар percent бечунучаро 100 мешуд, ва сатр худ ба худ
+            # мухолиф мебаромад: `{"current": 0, "limit": 0, "percent": 100,
+            # "over_limit": false}` — ҳамзамон «пур» ва «пур нест». Ҳоло percent
+            # ба ҳақиқат мувофиқ аст: 0 то он даме, ки истифода набошад.
+            if limit is None:
+                percent = None
+            elif limit:
+                percent = current * 100 // limit
+            else:
+                percent = 100 if current else 0
             metrics.append(
                 {
                     "resource": code,

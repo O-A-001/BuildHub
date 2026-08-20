@@ -34,6 +34,22 @@ class FileStorage(ABC):
     @abstractmethod
     def presign_download(self, key: str) -> str: ...
 
+    @property
+    def download_ttl(self) -> int | None:
+        """Мӯҳлати эътибори истиноди боркашӣ бо сония, ё ``None``.
+
+        ``None`` маънои «ин истинод мӯҳлат надорад»-ро дорад — на «намедонам».
+        Анбори маҳаллӣ URL-и имзонашуда медиҳад, пас ҳақиқатан мӯҳлат надорад;
+        S3 бошад мӯҳлати воқеиро медонад ва бояд онро гӯяд.
+
+        То ин ҷо `GET /files/{id}/download-url/` ҳамеша `expires_in: null`-и
+        САХТНАВИШТАШУДА бармегардонд, ҳатто вақте URL воқеан имзошуда ва
+        мӯҳлатдор буд. Сарҳади ҳамсоя (`…/revisions/{id}/download-url/`) рақами
+        дурустро медод — яъне ду сарҳад дар бораи ҳамон анбор ду чизи гуногун
+        мегуфтанд, ва мизоҷ намедонист, ки истинод кай мемирад.
+        """
+        return None
+
     @abstractmethod
     def delete(self, key: str) -> None: ...
 
@@ -118,6 +134,10 @@ class S3FileStorage(FileStorage):
             Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": key},
             ExpiresIn=settings.FILE_SIGNED_URL_TTL,
         )
+
+    @property
+    def download_ttl(self) -> int | None:
+        return int(settings.FILE_SIGNED_URL_TTL)
 
     def delete(self, key: str) -> None:
         self._client().delete_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key)
