@@ -16,7 +16,7 @@ serializer, view ё роҳ вуҷуд надошт: сатрро танҳо ``ma
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from rest_framework import serializers
 
@@ -93,7 +93,10 @@ class ConstructionRoleAssignmentCreateSerializer(serializers.Serializer):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
         company = getattr(request, "company", None) if request else None
-        self.fields["user"].queryset = User.objects.filter(
+        # `self.fields[...]` навъи умумии `Field` дорад; `queryset` танҳо дар
+        # `PrimaryKeyRelatedField` ҳаст, ва маҳз ҳамин ҷо эълон шудааст.
+        user_field = cast(serializers.PrimaryKeyRelatedField, self.fields["user"])
+        user_field.queryset = User.objects.filter(
             memberships__company=company,
             memberships__status="active",
             memberships__deleted_at__isnull=True,

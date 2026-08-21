@@ -372,9 +372,11 @@ def _advance_property_link(
     if link is None:
         return
     Status = CustomerProperty.Status
-    targets = {
-        CustomerContractStatus.SIGNED: (Status.CONTRACT_PENDING, Status.CONTRACTED),
-        CustomerContractStatus.ACTIVE: (Status.CONTRACTED, Status.ACTIVE),
+    # Калидҳо ошкоро `str`-анд: `to_status` аз API ҳамчун сатр меояд ва
+    # `TextChoices` дар муқоиса ба сатр баробар аст, вале навъаш дигар.
+    targets: dict[str, tuple[str, str]] = {
+        str(CustomerContractStatus.SIGNED): (Status.CONTRACT_PENDING, Status.CONTRACTED),
+        str(CustomerContractStatus.ACTIVE): (Status.CONTRACTED, Status.ACTIVE),
     }
     pair = targets.get(to_status)
     if pair is None:

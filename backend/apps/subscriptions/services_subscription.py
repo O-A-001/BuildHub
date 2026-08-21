@@ -432,12 +432,12 @@ def _transition(
     return subscription
 
 
-def _period_end(plan: Plan | None, start) -> Any:
+def _period_end(plan: Plan | None, start) -> dt.datetime:
     days = PERIOD_DAYS.get(str(getattr(plan, "billing_period", "monthly")), 30)
     return start + dt.timedelta(days=days)
 
 
-def _access_until(subscription: Subscription, now) -> Any:
+def _access_until(subscription: Subscription, now) -> dt.datetime:
     """То кай обунаи «дар охири давра бекоршуда» ҳанӯз кор мекунад.
 
     *** ЧАРО ЗАНҶИРИ БОЗГАШТ, НА ЯК МАЙДОН ***
@@ -770,7 +770,11 @@ def cancel(
         _provider_for(locked).cancel_subscription(locked, at_period_end=True)
         locked.cancel_at_period_end = True
         locked.cancelled_at = now
-        locked.ends_at = _access_until(locked, now)
+        # Дар тағйирёбандаи маҳаллӣ нигоҳ дошта мешавад, на аз `locked.ends_at`
+        # хонда: майдони модел `null=True` аст ва хондани дубораи он назариявӣ
+        # `None` медиҳад, дар ҳоле ки `_access_until` ҳамеша сана бармегардонад.
+        access_until = _access_until(locked, now)
+        locked.ends_at = access_until
         locked.bump_version()
         locked.save(
             update_fields=[
@@ -789,7 +793,7 @@ def cancel(
             to_plan_code=locked.plan_code,
             reason=reason or "cancel_at_period_end",
             actor=actor,
-            metadata={"at_period_end": True, "ends_at": locked.ends_at.isoformat()},
+            metadata={"at_period_end": True, "ends_at": access_until.isoformat()},
         )
     elif locked.status != S.CANCELLED:
         _provider_for(locked).cancel_subscription(locked, at_period_end=False)

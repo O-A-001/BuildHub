@@ -372,7 +372,10 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
     async def _send_domain(self, kind: str, event) -> None:
         payload = event.get("payload") or {}
         name = payload.get("event") if isinstance(payload, dict) else None
-        code = required_permission(name)
+        # `name` метавонад `None` ё рақам бошад (payload аз шабака меояд).
+        # `str()` онро ба ҳамон роҳи FAIL-CLOSED мебарад: ном мувофиқат
+        # намекунад → `UNKNOWN_EVENT` → рӯйдод НАМЕРАСАД.
+        code = required_permission(str(name) if name is not None else "")
         if code is UNKNOWN_EVENT:
             # FAIL-CLOSED. Ниг. docstring-и модул: домени нав бе эълони
             # иҷозат оммавӣ намешавад, вале хомӯш ҳам намемонад.

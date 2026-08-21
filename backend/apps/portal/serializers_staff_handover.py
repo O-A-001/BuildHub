@@ -181,9 +181,12 @@ class HandoverChecklistTemplateSerializer(serializers.ModelSerializer):
     def get_items(self, obj: HandoverChecklistTemplate) -> list[dict]:
         from . import services_handover
 
-        return HandoverChecklistTemplateItemSerializer(
+        serializer = HandoverChecklistTemplateItemSerializer(
             services_handover.template_items(obj), many=True
-        ).data
+        )
+        # `many=True` рӯйхат медиҳад; `.data` бо навъ `ReturnDict` эълон
+        # шудааст ва stub-и DRF ин ҳолатро фарқ намекунад.
+        return list(serializer.data)
 
     def get_items_count(self, obj: HandoverChecklistTemplate) -> int:
         from . import services_handover
