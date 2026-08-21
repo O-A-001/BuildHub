@@ -41,7 +41,8 @@ export const list: NotificationsNamespace = {
     "notifications.list.action.open": "Ба объект гузаштан",
     "notifications.list.readAllHint":
       "Ҳамаи огоҳиномаҳои хонданашудаи шумо бо ЯК дархост хондашуда карда мешаванд — на танҳо саҳифаи ҷорӣ.",
-    "notifications.list.readAllDone": "Ҳамаи огоҳиномаҳои хонданашуда хондашуда шуданд.",
+    "notifications.list.readAllDone":
+      "Ҳамаи огоҳиномаҳои хонданашуда хондашуда шуданд.",
     "notifications.list.readAllEmpty": "Огоҳиномаи хонданашуда нест.",
     "notifications.list.target.document_id": "Ҳуҷҷат",
     "notifications.list.target.project_id": "Лоиҳа",
@@ -54,11 +55,8 @@ export const list: NotificationsNamespace = {
     "notifications.list.filter.type": "Навъи рӯйдод",
     "notifications.list.filter.all": "Ҳама",
     "notifications.list.filter.typePlaceholder": "Масалан: membership.invited",
-    "notifications.list.serverFilterMissing": "Филтр дар сервер ҳанӯз кор намекунад",
-    "notifications.list.serverFilterMissingHint":
-      "Сарҳади рӯйхат филтрҳоро надида мегирад, бинобар ин филтр танҳо ба сатрҳои САҲИФАИ ҶОРӢ татбиқ мешавад. Рақами умумӣ ва саҳифабандӣ ба ҳамаи сатрҳо тааллуқ доранд, на ба филтр.",
-    "notifications.list.localFilterNote": "Филтри саҳифаи ҷорӣ",
-    "notifications.list.targetHint": "Ин огоҳинома ба объекти мушаххас ишора мекунад.",
+    "notifications.list.targetHint":
+      "Ин огоҳинома ба объекти мушаххас ишора мекунад.",
     "notifications.list.body": "Матни огоҳинома",
   },
   ru: {
@@ -77,7 +75,8 @@ export const list: NotificationsNamespace = {
     "notifications.list.action.open": "Перейти к объекту",
     "notifications.list.readAllHint":
       "Все ваши непрочитанные уведомления отмечаются ОДНИМ запросом — не только текущая страница.",
-    "notifications.list.readAllDone": "Все непрочитанные уведомления отмечены прочитанными.",
+    "notifications.list.readAllDone":
+      "Все непрочитанные уведомления отмечены прочитанными.",
     "notifications.list.readAllEmpty": "Непрочитанных уведомлений нет.",
     "notifications.list.target.document_id": "Документ",
     "notifications.list.target.project_id": "Проект",
@@ -90,11 +89,8 @@ export const list: NotificationsNamespace = {
     "notifications.list.filter.type": "Тип события",
     "notifications.list.filter.all": "Все",
     "notifications.list.filter.typePlaceholder": "Например: membership.invited",
-    "notifications.list.serverFilterMissing": "Фильтр на сервере пока не работает",
-    "notifications.list.serverFilterMissingHint":
-      "Эндпоинт списка игнорирует фильтры, поэтому фильтр применяется только к строкам ТЕКУЩЕЙ страницы. Общее количество и постраничная навигация относятся ко всем строкам, а не к фильтру.",
-    "notifications.list.localFilterNote": "Фильтр текущей страницы",
-    "notifications.list.targetHint": "Это уведомление ссылается на конкретный объект.",
+    "notifications.list.targetHint":
+      "Это уведомление ссылается на конкретный объект.",
     "notifications.list.body": "Текст уведомления",
   },
   en: {
@@ -113,7 +109,8 @@ export const list: NotificationsNamespace = {
     "notifications.list.action.open": "Go to the object",
     "notifications.list.readAllHint":
       "All of your unread notifications are marked in ONE request — not just the current page.",
-    "notifications.list.readAllDone": "All unread notifications were marked as read.",
+    "notifications.list.readAllDone":
+      "All unread notifications were marked as read.",
     "notifications.list.readAllEmpty": "There are no unread notifications.",
     "notifications.list.target.document_id": "Document",
     "notifications.list.target.project_id": "Project",
@@ -125,12 +122,10 @@ export const list: NotificationsNamespace = {
     "notifications.list.filter.status": "State",
     "notifications.list.filter.type": "Event type",
     "notifications.list.filter.all": "All",
-    "notifications.list.filter.typePlaceholder": "For example: membership.invited",
-    "notifications.list.serverFilterMissing": "Server-side filtering does not work yet",
-    "notifications.list.serverFilterMissingHint":
-      "The list endpoint ignores filters, so the filter applies only to rows on the CURRENT page. The total count and pagination refer to all rows, not to the filter.",
-    "notifications.list.localFilterNote": "Current page filter",
-    "notifications.list.targetHint": "This notification points to a specific object.",
+    "notifications.list.filter.typePlaceholder":
+      "For example: membership.invited",
+    "notifications.list.targetHint":
+      "This notification points to a specific object.",
     "notifications.list.body": "Notification text",
   },
 };

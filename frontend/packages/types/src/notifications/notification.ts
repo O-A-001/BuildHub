@@ -43,11 +43,9 @@ export interface Notification {
 /**
  * Филтрҳои рӯйхат.
  *
- * *** ОГОҲӢ: `status` ва `type` ҲОЛО ДАР BACKEND ВАСЛ НЕСТАНД ***
- * `NotificationViewSet` на `filterset_fields` дорад ва на `search_fields`.
- * Онҳо ин ҷо ҚАСДАН эълон шудаанд: сарҳад ҳамин параметрҳоро мегирад, вале
- * метавонад онҳоро НАДИДА гирад, ва мизоҷ бояд ин фарқро БИДОНАД, на тахмин
- * кунад — ниг. `NotificationFilterCapability`.
+ * `status` ва `type` дар backend ВАСЛАНД (`NotificationFilterSet`) ва
+ * қарордод бо тести `tests/test_notifications_api.py` баста аст: бо 2 нохонда
+ * аз 5 сатр `count` бояд маҳз 2 шавад, на 5.
  */
 export interface NotificationListFilters {
   status?: NotificationStatus | string;
@@ -66,7 +64,7 @@ export interface NotificationListFilters {
  */
 export function notificationTargetId(
   notification: Pick<Notification, "data">,
-  key: string
+  key: string,
 ): string | null {
   const value = notification.data[key];
   return typeof value === "string" && value !== "" ? value : null;
@@ -166,14 +164,6 @@ export interface NotificationPreferenceUpsertBody {
 // =============================================================================
 // 4. Қобилияти филтр
 // =============================================================================
-
-/**
- * Натиҷаи санҷиши «оё сарҳад филтри `status`-ро мехонад?».
- *
- * `"unknown"` ҳолати ибтидоӣ ва ҳолати нокомии санҷиш аст — UI дар он ҳеҷ
- * ваъдаи филтр намедиҳад ва ҳеҷ рақами нохонда намесозад.
- */
-export type NotificationFilterCapability = "supported" | "unsupported" | "unknown";
 
 // =============================================================================
 // 5. Ҷавобҳои амали ГУРӮҲӢ

@@ -56,7 +56,11 @@ export const MESSAGE_BULK_TYPE_PREFIX = "message.";
 //
 // САРЧАШМА: `views_bulk.py::_SCOPE_MODELS` (калидҳо).
 
-export const MESSAGE_BULK_SCOPE_FIELDS = ["project", "building", "unit"] as const;
+export const MESSAGE_BULK_SCOPE_FIELDS = [
+  "project",
+  "building",
+  "unit",
+] as const;
 
 export type MessageBulkScopeField = (typeof MESSAGE_BULK_SCOPE_FIELDS)[number];
 
@@ -261,11 +265,14 @@ export function hasMessageBulkScope(scope: MessageBulkScope): boolean {
  * медод — хатои тамоман дигар аз «доираро нишон надодед», ва корбар онро
  * фаҳмида наметавонист.
  */
-export function messageBulkScopePayload(scope: MessageBulkScope): MessageBulkScope {
+export function messageBulkScopePayload(
+  scope: MessageBulkScope,
+): MessageBulkScope {
   const payload: MessageBulkScope = {};
   for (const field of MESSAGE_BULK_SCOPE_FIELDS) {
     const value = scope[field];
-    if (typeof value === "string" && value.trim() !== "") payload[field] = value.trim();
+    if (typeof value === "string" && value.trim() !== "")
+      payload[field] = value.trim();
   }
   return payload;
 }
@@ -278,7 +285,12 @@ export function messageBulkScopePayload(scope: MessageBulkScope): MessageBulkSco
  * фарқи онҳо дар ин ҷо танҳо ба матн таъсир мекунад, на ба қарор — қарори
  * ниҳоӣ ҳамоно дар сервер аст (`load_plan` -> `404`).
  */
-export function messageBulkPlanExpiry(plan: MessageBulkPlan, now: number): ISODateTime {
-  const seconds = Number.isFinite(plan.expires_in) ? Math.max(0, plan.expires_in) : 0;
+export function messageBulkPlanExpiry(
+  plan: MessageBulkPlan,
+  now: number,
+): ISODateTime {
+  const seconds = Number.isFinite(plan.expires_in)
+    ? Math.max(0, plan.expires_in)
+    : 0;
   return new Date(now + seconds * 1000).toISOString();
 }

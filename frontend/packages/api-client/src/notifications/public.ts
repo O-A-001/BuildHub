@@ -32,7 +32,9 @@ export function unsubscribeApiBase(): string {
   );
 }
 
-async function readStatus(response: Response): Promise<MarketingUnsubscribeStatus> {
+async function readStatus(
+  response: Response,
+): Promise<MarketingUnsubscribeStatus> {
   // Ҳар ҷавоби ғайри-JSON (proxy, саҳифаи хатои nginx) ҳамчун «токен кор
   // намекунад» хонда мешавад — саҳифа ҳеҷ гоҳ бо истиснои хом намемонад.
   let payload: unknown = null;
@@ -57,12 +59,15 @@ async function readStatus(response: Response): Promise<MarketingUnsubscribeStatu
  * қатъ мешуд — маҳз он ҳолате, ки шикояти «ман ҳеҷ чиз назадам» медиҳад.
  */
 export async function confirmMarketingUnsubscribe(
-  token: string
+  token: string,
 ): Promise<MarketingUnsubscribeStatus> {
   const query = `?token=${encodeURIComponent(token)}`;
-  const response = await fetch(`${unsubscribeApiBase()}${NOTIFICATION_UNSUBSCRIBE_PATH}${query}`, {
-    headers: { "Content-Type": "application/json" },
-  });
+  const response = await fetch(
+    `${unsubscribeApiBase()}${NOTIFICATION_UNSUBSCRIBE_PATH}${query}`,
+    {
+      headers: { "Content-Type": "application/json" },
+    },
+  );
   return readStatus(response);
 }
 
@@ -73,12 +78,15 @@ export async function confirmMarketingUnsubscribe(
  * ва санаи аслӣ нигоҳ дошта мешавад.
  */
 export async function marketingUnsubscribe(
-  token: string
+  token: string,
 ): Promise<MarketingUnsubscribeStatus> {
-  const response = await fetch(`${unsubscribeApiBase()}${NOTIFICATION_UNSUBSCRIBE_PATH}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token }),
-  });
+  const response = await fetch(
+    `${unsubscribeApiBase()}${NOTIFICATION_UNSUBSCRIBE_PATH}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    },
+  );
   return readStatus(response);
 }

@@ -20,10 +20,13 @@
 
 export const NOTIFICATION_CHANNEL_CODES = ["in_app", "email", "sms"] as const;
 
-export type NotificationChannelCode = (typeof NOTIFICATION_CHANNEL_CODES)[number];
+export type NotificationChannelCode =
+  (typeof NOTIFICATION_CHANNEL_CODES)[number];
 
 /** Оё ин коди канали шинохта аст (новобаста аз дастрасии он)? */
-export function isNotificationChannelCode(code: string): code is NotificationChannelCode {
+export function isNotificationChannelCode(
+  code: string,
+): code is NotificationChannelCode {
   return (NOTIFICATION_CHANNEL_CODES as readonly string[]).includes(code);
 }
 
@@ -51,22 +54,6 @@ export const NOTIFICATION_STATUSES = ["unread", "read"] as const;
 
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
 
-/**
- * Қимати САНҶИШИИ филтр — ҳеҷ гоҳ ба ҳолати ВОҚЕӢ рост намеояд.
- *
- * *** ЧАРО ИН СОБИТ ВУҶУД ДОРАД ***
- * `NotificationViewSet` ҳоло на `filterset_fields` дорад, на `search_fields`.
- * DRF параметри НОШИНОСи query-ро ХОМӮШОНА партофта мефиристад — яъне
- * `?status=unread` ҳамон рӯйхати ПУРРАро бармегардонад ва `count` шумораи
- * ҲАМАИ огоҳиномаҳо мешавад, на нохондаҳо. Нишони зангӯла бо чунин рақам ба
- * корбар дурӯғ мегуфт.
- *
- * Ин қимат ба сарҳад як саволи ЯКҚИМАТА медиҳад: «оё ту филтри `status`-ро
- * умуман мехонӣ?». Агар бихонад — ҷавоб `count: 0` (ё 400) аст; агар нахонад —
- * ҳамон рӯйхати пурра бо `count > 0`. Ниг. `notifications/capability.ts`.
- */
-export const NOTIFICATION_FILTER_PROBE_VALUE = "__buildhub_probe__";
-
 // =============================================================================
 // 3. Сабабҳои дарвозаи таҳвил
 // =============================================================================
@@ -76,9 +63,13 @@ export const NOTIFICATION_FILTER_PROBE_VALUE = "__buildhub_probe__";
 // Сатри `ALLOWED` (`""`) дар ин рӯйхат НЕСТ: он «сабаб» нест, балки набудани
 // сабаб аст, ва ҷои он дар UI холист.
 
-export const NOTIFICATION_DELIVERY_REASONS = ["channel_disabled", "quiet_hours"] as const;
+export const NOTIFICATION_DELIVERY_REASONS = [
+  "channel_disabled",
+  "quiet_hours",
+] as const;
 
-export type NotificationDeliveryReason = (typeof NOTIFICATION_DELIVERY_REASONS)[number];
+export type NotificationDeliveryReason =
+  (typeof NOTIFICATION_DELIVERY_REASONS)[number];
 
 /**
  * `event_type`-и сатри «ҳамагонӣ» — маҳз он соатҳои хомӯшии КОРБАРро нигоҳ
@@ -118,6 +109,8 @@ export const NOTIFICATION_ERROR_CODES = [
 export type NotificationErrorCode = (typeof NOTIFICATION_ERROR_CODES)[number];
 
 /** Оё ин коди домени маркази огоҳинома аст? */
-export function isNotificationErrorCode(code: string): code is NotificationErrorCode {
+export function isNotificationErrorCode(
+  code: string,
+): code is NotificationErrorCode {
   return (NOTIFICATION_ERROR_CODES as readonly string[]).includes(code);
 }

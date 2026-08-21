@@ -1,78 +1,29 @@
-// Санҷиши ҚОБИЛИЯТИ сарҳад ва реестри fallback-и каналҳо (Phase 14).
+// Реестри fallback-и каналҳои огоҳинома (Phase 14).
 //
-// *** МАСЪАЛАИ ВОҚЕӢ, КИ ИН ФАЙЛ МЕБАНДАД ***
+// *** ЧИ АЗ ИН ФАЙЛ БАРДОШТА ШУД ВА ЧАРО ***
 //
-// `NotificationViewSet` (`backend/apps/notifications/views.py`) на
-// `filterset_fields` дорад, на `search_fields`. DRF параметри НОШИНОСи query-ро
-// хомӯшона партофта мефиристад — яъне:
+// Ин ҷо санҷиши ҚОБИЛИЯТИ сарҳад буд: `NotificationViewSet` он вақт на
+// `filterset_fields` дошт, на `search_fields`, ва DRF параметри ношиносро
+// ХОМӮШОНА мепартофт — яъне `?status=unread` ҳамон рӯйхати ПУРРАро бо
+// `count`-и ҳамаи огоҳиномаҳо бармегардонд ва зангӯла ба корбар дурӯғ мегуфт.
+// Барои ҳамин мизоҷ бо қимати `__buildhub_probe__` як дархости санҷишӣ мезад.
 //
-//   GET /api/v1/notifications/?status=unread
-//
-// ҳамон рӯйхати ПУРРАро бо `count`-и ҲАМАИ огоҳиномаҳо бармегардонад. Агар
-// зангӯла ин рақамро мегирифт, он «12» менавишт, дар ҳоле ки нохонда 2-то буд —
-// ва корбар рӯйхатро мекушод, ҳама чизро хонда мебаромад ва рақам ҳамоно «12»
-// мемонд. Ин маҳз ҳамон дурӯғи хомӯшест, ки ин мавҷ мебандад.
-//
-// *** ЧАРО САНҶИШ БО ҚИМАТИ САНҶИШӢ, НА БО ТАҲЛИЛИ ҶАВОБ ***
-//
-// Варианти «филтрро фирист ва бубин, оё ҳамаи сатрҳо ба он рост меоянд»
-// НОДУРУСТ аст: агар ҳамаи сатрҳои саҳифаи аввал воқеан нохонда бошанд, санҷиш
-// «дастгирӣ мешавад» мегӯяд, дар ҳоле ки `count` ҳамоно ҳамаи 200 сатрро
-// мешуморад. Қимати `NOTIFICATION_FILTER_PROBE_VALUE` ба ҳеҷ ҳолати воқеӣ рост
-// намеояд, бинобар ин ҷавоб ЯКҚИМАТА аст:
-//
-//   * `count === 0` ё хатои 400/422 -> сарҳад филтрро МЕХОНАД;
-//   * `count > 0`                    -> сарҳад филтрро НАДИДА мегирад.
-//
-// Ҳолати «умуман ҳеҷ огоҳинома нест» низ `count === 0` медиҳад ва «дастгирӣ
-// мешавад» хонда мешавад — вале он безарар аст: бо сифр огоҳинома шумораи
-// нохонда ҳам сифр аст, аз кадом роҳе ки ҳисоб шавад.
+// Сарҳад аз он вақт `filterset_class = NotificationFilterSet` гирифт ва
+// `?status=`/`?type=`-ро ВОҚЕАН мехонад; қарордод бо тести backend баста аст
+// (`tests/test_notifications_api.py`: 2 нохонда аз 5 сатр -> `count == 2`).
+// Санҷиш бошад монда буд ва ҳар кушодани саҳифа як дархости зиёдатӣ мезад,
+// ки ҲАМЕША `400` бармегашт ва дар console-и браузер ҳамчун хато менишаст
+// (чени §20). Дар аппи МАЙДОНӢ боркунии рӯйхат ба ҷавоби ҳамон санҷиш банд
+// буд — round-trip-и пайдарпайи зиёдатӣ дар шабакаи суст.
 
 import type {
   NotificationChannel,
   NotificationChannelRegistry,
-  NotificationFilterCapability,
-  Paginated,
 } from "@buildhub/types";
 import {
   NOTIFICATION_CHANNEL_CODES,
-  NOTIFICATION_FILTER_PROBE_VALUE,
   notificationChannelLabelKey,
 } from "@buildhub/types";
-import { ApiClientError } from "../index";
-
-/**
- * Ҷавоби санҷиш ба қобилият.
- *
- * ФУНКСИЯИ СОФ — тести қарордод онро бе шабака даъват мекунад.
- */
-export function readProbe(page: Pick<Paginated<unknown>, "count">): NotificationFilterCapability {
-  return page.count === 0 ? "supported" : "unsupported";
-}
-
-/**
- * Хатои санҷиш -> қобилият.
- *
- * `400`/`422` ҷавоби МУСБАТанд: django-filter қимати нодурусти `ChoiceFilter`-ро
- * маҳз бо 400 рад мекунад, яъне филтр ВОҚЕАН хонда шуд. Ҳар хатои дигар
- * (403, 500, шабака) ҳеҷ чиз намегӯяд ва ба `"unknown"` меафтад — UI дар он
- * ҳолат ҳеҷ ваъда намедиҳад.
- */
-export function readProbeError(error: unknown): NotificationFilterCapability {
-  if (error instanceof ApiClientError && (error.status === 400 || error.status === 422)) {
-    return "supported";
-  }
-  return "unknown";
-}
-
-/** Параметрҳои дархости санҷишӣ — ЯК сатр кифоя аст. */
-export function probeParams(): { status: string; page: number; page_size: number } {
-  return { status: NOTIFICATION_FILTER_PROBE_VALUE, page: 1, page_size: 1 };
-}
-
-// =============================================================================
-// Реестри fallback-и каналҳо
-// =============================================================================
 
 /**
  * Ҳолати эҳтиётии реестр, вақте `GET /notifications/channels/` дастрас нест.
@@ -91,15 +42,14 @@ export function probeParams(): { status: string; page: number; page_size: number
  * портал фиреб медод. Аз ин рӯ fallback БАСТА аст (fail-closed) ва UI сабабро
  * ошкоро менависад.
  */
-export const FALLBACK_CHANNELS: readonly NotificationChannel[] = NOTIFICATION_CHANNEL_CODES.map(
-  (code) => ({
+export const FALLBACK_CHANNELS: readonly NotificationChannel[] =
+  NOTIFICATION_CHANNEL_CODES.map((code) => ({
     code,
     name_key: notificationChannelLabelKey(code),
     is_available: code === "in_app",
     is_demo: code !== "in_app",
     provider_hint: code === "in_app" ? "database+websocket" : "",
-  })
-);
+  }));
 
 /** Реестри fallback ҳамчун натиҷаи пурра — ҳамеша `resolved: false`. */
 export function fallbackChannelRegistry(): NotificationChannelRegistry {
@@ -113,14 +63,19 @@ export function fallbackChannelRegistry(): NotificationChannelRegistry {
  * нимкора бадтар аз набудани он аст — он як каналро «дастрас» эълон мекунад ва
  * дигареро умуман гум мекунад.
  */
-export function readChannelRegistry(payload: unknown): NotificationChannelRegistry {
-  if (!Array.isArray(payload) || payload.length === 0) return fallbackChannelRegistry();
+export function readChannelRegistry(
+  payload: unknown,
+): NotificationChannelRegistry {
+  if (!Array.isArray(payload) || payload.length === 0)
+    return fallbackChannelRegistry();
 
   const channels: NotificationChannel[] = [];
   for (const entry of payload) {
-    if (typeof entry !== "object" || entry === null) return fallbackChannelRegistry();
+    if (typeof entry !== "object" || entry === null)
+      return fallbackChannelRegistry();
     const row = entry as Record<string, unknown>;
-    if (typeof row.code !== "string" || row.code === "") return fallbackChannelRegistry();
+    if (typeof row.code !== "string" || row.code === "")
+      return fallbackChannelRegistry();
     channels.push({
       code: row.code,
       name_key:
@@ -129,7 +84,8 @@ export function readChannelRegistry(payload: unknown): NotificationChannelRegist
           : notificationChannelLabelKey(row.code),
       is_available: row.is_available === true,
       is_demo: row.is_demo === true,
-      provider_hint: typeof row.provider_hint === "string" ? row.provider_hint : "",
+      provider_hint:
+        typeof row.provider_hint === "string" ? row.provider_hint : "",
     });
   }
   return { channels, resolved: true };

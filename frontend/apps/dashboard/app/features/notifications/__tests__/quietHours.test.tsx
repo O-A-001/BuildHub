@@ -22,7 +22,11 @@ import {
   quietWindowText,
   timeInputValue,
 } from "../shared/constants";
-import { makeNotificationsAuth, makePreference, makeResolvedRegistry } from "./_support";
+import {
+  makeNotificationsAuth,
+  makePreference,
+  makeResolvedRegistry,
+} from "./_support";
 
 const auth = vi.hoisted(() => ({ state: null as AuthState | null }));
 
@@ -154,7 +158,9 @@ describe("соатҳои хомӯшӣ · сохтани тиреза дар са
     });
     renderWithLocale(<NotificationSettingsView />);
 
-    await user.click(await screen.findByLabelText(t("notifications.quietHours.enable")));
+    await user.click(
+      await screen.findByLabelText(t("notifications.quietHours.enable")),
+    );
 
     const start = screen.getByLabelText(t("notifications.quietHours.start"));
     const end = screen.getByLabelText(t("notifications.quietHours.end"));
@@ -164,17 +170,26 @@ describe("соатҳои хомӯшӣ · сохтани тиреза дар са
     await user.type(end, "07:00");
 
     const preview = await screen.findByTestId("notifications-quiet-window");
-    await waitFor(() => expect(preview).toHaveAttribute("data-window", "overnight"));
+    await waitFor(() =>
+      expect(preview).toHaveAttribute("data-window", "overnight"),
+    );
     // Пешнамоиш камбудии классикиро мебандад: корбар мебинад, ки тиреза
     // ШАБРО мепӯшонад, на «аз 22 то 7-и ҳамон рӯз» (яъне ҳеҷ вақт).
     expect(preview).toHaveTextContent("22:00 – 07:00");
-    expect(screen.getByText(new RegExp(t("notifications.quietHours.overnight")))).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(t("notifications.quietHours.overnight"))),
+    ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: t("notifications.settings.save") }));
+    await user.click(
+      screen.getByRole("button", { name: t("notifications.settings.save") }),
+    );
     await waitFor(() =>
       expect(upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ quiet_hours_start: "22:00", quiet_hours_end: "07:00" })
-      )
+        expect.objectContaining({
+          quiet_hours_start: "22:00",
+          quiet_hours_end: "07:00",
+        }),
+      ),
     );
   });
 
@@ -188,7 +203,12 @@ describe("соатҳои хомӯшӣ · сохтани тиреза дар са
         preferences: {
           list: async () =>
             // Тирезаи мавҷуда — ҳамон шакли `HH:MM:SS`-и DRF.
-            [makePreference({ quiet_hours_start: "22:00:00", quiet_hours_end: "07:00:00" })],
+            [
+              makePreference({
+                quiet_hours_start: "22:00:00",
+                quiet_hours_end: "07:00:00",
+              }),
+            ],
           upsert,
         },
       },
@@ -202,11 +222,15 @@ describe("соатҳои хомӯшӣ · сохтани тиреза дар са
     await waitFor(() =>
       expect(screen.getByTestId("notifications-quiet-window")).toHaveAttribute(
         "data-window",
-        "equal"
-      )
+        "equal",
+      ),
     );
-    expect(screen.getByText(t("notifications.quietHours.equal"))).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: t("notifications.settings.save") })).toBeDisabled();
+    expect(
+      screen.getByText(t("notifications.quietHours.equal")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: t("notifications.settings.save") }),
+    ).toBeDisabled();
     expect(upsert).not.toHaveBeenCalled();
   });
 
@@ -216,15 +240,23 @@ describe("соатҳои хомӯшӣ · сохтани тиреза дар са
       notifications: {
         channels: async () => makeResolvedRegistry(),
         preferences: {
-          list: async () =>
-            [makePreference({ quiet_hours_start: "23:15:00", quiet_hours_end: "06:45:00" })],
+          list: async () => [
+            makePreference({
+              quiet_hours_start: "23:15:00",
+              quiet_hours_end: "06:45:00",
+            }),
+          ],
         },
       },
     });
     renderWithLocale(<NotificationSettingsView />);
 
     // `HH:MM:SS` дар `<input type="time">`-и Firefox майдонро ХОЛӢ мегузошт.
-    expect(await screen.findByLabelText(t("notifications.quietHours.start"))).toHaveValue("23:15");
-    expect(screen.getByLabelText(t("notifications.quietHours.end"))).toHaveValue("06:45");
+    expect(
+      await screen.findByLabelText(t("notifications.quietHours.start")),
+    ).toHaveValue("23:15");
+    expect(
+      screen.getByLabelText(t("notifications.quietHours.end")),
+    ).toHaveValue("06:45");
   });
 });

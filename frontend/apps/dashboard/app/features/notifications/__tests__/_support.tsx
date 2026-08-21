@@ -18,7 +18,6 @@ import type {
   Notification,
   NotificationChannel,
   NotificationChannelRegistry,
-  NotificationFilterCapability,
   NotificationPreference,
   Paginated,
   Project,
@@ -34,7 +33,11 @@ import { makeAuthState } from "../../../components/__tests__/_harness/stubs";
 export function apiError(
   status: number,
   code: string,
-  options: { message?: string; requestId?: string; details?: ApiError["details"] } = {}
+  options: {
+    message?: string;
+    requestId?: string;
+    details?: ApiError["details"];
+  } = {},
 ): ApiClientError {
   return new ApiClientError(status, {
     code,
@@ -45,11 +48,17 @@ export function apiError(
 }
 
 /** `422` бо хатои МАЙДОН — маҳз шакли `PreferenceUpsertSerializer.validate`. */
-export function quietHoursError(field: string, code = "validation_error"): ApiClientError {
+export function quietHoursError(
+  field: string,
+  code = "validation_error",
+): ApiClientError {
   return apiError(422, code, { details: { field } });
 }
 
-export function paginated<T>(results: T[], count = results.length): Paginated<T> {
+export function paginated<T>(
+  results: T[],
+  count = results.length,
+): Paginated<T> {
   return { count, next: null, previous: null, results };
 }
 
@@ -57,7 +66,9 @@ export function paginated<T>(results: T[], count = results.length): Paginated<T>
 // 2. Фабрикаҳо — ҳамаи майдонҳо аз serializer-и ВОҚЕӢ
 // =============================================================================
 
-export function makeNotification(overrides: Partial<Notification> = {}): Notification {
+export function makeNotification(
+  overrides: Partial<Notification> = {},
+): Notification {
   const status = overrides.status ?? "unread";
   return {
     id: "n-1",
@@ -73,7 +84,9 @@ export function makeNotification(overrides: Partial<Notification> = {}): Notific
   };
 }
 
-export function makeChannel(overrides: Partial<NotificationChannel> = {}): NotificationChannel {
+export function makeChannel(
+  overrides: Partial<NotificationChannel> = {},
+): NotificationChannel {
   const code = overrides.code ?? "in_app";
   return {
     code,
@@ -119,14 +132,24 @@ export function makeFallbackRegistry(): NotificationChannelRegistry {
     resolved: false,
     channels: [
       makeChannel({ code: "in_app" }),
-      makeChannel({ code: "email", is_available: false, is_demo: true, provider_hint: "" }),
-      makeChannel({ code: "sms", is_available: false, is_demo: true, provider_hint: "" }),
+      makeChannel({
+        code: "email",
+        is_available: false,
+        is_demo: true,
+        provider_hint: "",
+      }),
+      makeChannel({
+        code: "sms",
+        is_available: false,
+        is_demo: true,
+        provider_hint: "",
+      }),
     ],
   };
 }
 
 export function makePreference(
-  overrides: Partial<NotificationPreference> = {}
+  overrides: Partial<NotificationPreference> = {},
 ): NotificationPreference {
   return {
     id: "pref-1",
@@ -151,12 +174,11 @@ export interface NotificationsClientStub {
   read?: (id: string, key?: string) => Promise<Notification>;
   markAllRead?: (
     ids: readonly string[],
-    limit?: number
+    limit?: number,
   ) => Promise<{ marked: number; skipped: number }>;
   /** `POST /notifications/read-all/` — ЯК дархост барои ҳамаи нохондаҳо. */
   readAll?: (key?: string) => Promise<{ updated: number }>;
   unreadCount?: () => Promise<number | null>;
-  filterCapability?: () => Promise<NotificationFilterCapability>;
   preferences?: {
     list?: () => Promise<NotificationPreference[]>;
     upsert?: (body: unknown) => Promise<NotificationPreference>;
@@ -192,14 +214,16 @@ export interface NotificationsAuthOptions {
 /**
  * `AuthState` бо `client.notifications`-и дубл.
  *
- * *** ЧАРО `filterCapability` ва `channels` ПЕШФАРЗ ДОРАНД ***
+ * *** ЧАРО `channels` ПЕШФАРЗ ДОРАД ***
  * Қоидаи умумии дублҳо «методи эълоннашуда бояд хатои возеҳ диҳад» аст ва он
- * бетағйир мемонад барои амалҳо (`read`, `upsert`). Вале ин ду инфрасохторанд:
- * ҳар саҳифаи домен онҳоро мехонад ва такрори дастии онҳо дар бист тест ҳеҷ
- * регрессияро намегирифт — танҳо садо илова мекард. Тесте, ки маҳз онҳоро
+ * бетағйир мемонад барои амалҳо (`read`, `upsert`). Вале ин инфрасохтор аст:
+ * ҳар саҳифаи домен онро мехонад ва такрори дастии он дар бист тест ҳеҷ
+ * регрессияро намегирифт — танҳо садо илова мекард. Тесте, ки маҳз онро
  * месанҷад, пешфарзро ОШКОРО иваз мекунад.
  */
-export function makeNotificationsAuth(options: NotificationsAuthOptions = {}): AuthState {
+export function makeNotificationsAuth(
+  options: NotificationsAuthOptions = {},
+): AuthState {
   const {
     permissions = [],
     notifications = {},
@@ -208,7 +232,6 @@ export function makeNotificationsAuth(options: NotificationsAuthOptions = {}): A
   const base = makeAuthState({ permissions });
 
   const withDefaults: NotificationsClientStub = {
-    filterCapability: async () => "unsupported",
     channels: async () => makeFallbackRegistry(),
     ...notifications,
   };
@@ -222,7 +245,8 @@ export function makeNotificationsAuth(options: NotificationsAuthOptions = {}): A
       // намекунад ва набудани онҳо танҳо ба саҳифаи эълон дахл дорад. Тесте,
       // ки маҳз онҳоро месанҷад, пешфарзро ОШКОРО иваз мекунад.
       projects: options.scope?.projects ?? (async () => paginated<Project>([])),
-      buildings: options.scope?.buildings ?? (async () => paginated<Building>([])),
+      buildings:
+        options.scope?.buildings ?? (async () => paginated<Building>([])),
       units: options.scope?.units ?? (async () => paginated<UnitListItem>([])),
     } as unknown as AuthState["client"],
   };
@@ -277,7 +301,9 @@ export function makeBuilding(overrides: Partial<Building> = {}): Building {
  * Ҳамаи майдонҳо аз `MessageBulkPlanSerializer` меоянд ва `will_send` пешфарз
  * `allowed + deferred` аст — ҳамон қоидаи `BulkPlan.will_send`.
  */
-export function makeBulkPlan(overrides: Partial<MessageBulkPlan> = {}): MessageBulkPlan {
+export function makeBulkPlan(
+  overrides: Partial<MessageBulkPlan> = {},
+): MessageBulkPlan {
   const allowed = overrides.allowed ?? 8;
   const deferred = overrides.deferred ?? 2;
   return {
@@ -293,13 +319,19 @@ export function makeBulkPlan(overrides: Partial<MessageBulkPlan> = {}): MessageB
     expires_in: 3600,
     sample: [
       { recipient_id: "usr-1", outcome: "allowed", reason: "" },
-      { recipient_id: "usr-2", outcome: "blocked_consent", reason: "marketing_opt_out" },
+      {
+        recipient_id: "usr-2",
+        outcome: "blocked_consent",
+        reason: "marketing_opt_out",
+      },
     ],
     ...overrides,
   };
 }
 
-export function makeBulkResult(overrides: Partial<MessageBulkResult> = {}): MessageBulkResult {
+export function makeBulkResult(
+  overrides: Partial<MessageBulkResult> = {},
+): MessageBulkResult {
   return {
     plan_id: "plan-1",
     created: 10,

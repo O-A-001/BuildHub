@@ -52,7 +52,7 @@ describe("зангӯла · рақам аз СЕРВЕР", () => {
     const link = await screen.findByRole("link");
     await waitFor(() => expect(link).toHaveAttribute("data-unread", "3"));
     expect(link).toHaveAccessibleName(
-      `${t("notifications.nav.bell")}. ${t("notifications.nav.bellUnread")}: 3`
+      `${t("notifications.nav.bell")}. ${t("notifications.nav.bellUnread")}: 3`,
     );
   });
 
@@ -68,7 +68,9 @@ describe("зангӯла · рақам аз СЕРВЕР", () => {
   });
 
   it("бо сифр нишона нест, вале истинод мемонад", async () => {
-    auth.state = makeNotificationsAuth({ notifications: { unreadCount: async () => 0 } });
+    auth.state = makeNotificationsAuth({
+      notifications: { unreadCount: async () => 0 },
+    });
     renderWithLocale(<NotificationBell />);
 
     const link = await screen.findByRole("link");
@@ -82,14 +84,16 @@ describe("зангӯла · ҳолати «намедонем»", () => {
   it("`null` рақамро ПИНҲОН мекунад ва сабабро мегӯяд", async () => {
     // Маҳз ҳолати ҶОРИИ backend: филтри `status` кор намекунад, бинобар ин
     // шумориши нохонда имконнопазир аст.
-    auth.state = makeNotificationsAuth({ notifications: { unreadCount: async () => null } });
+    auth.state = makeNotificationsAuth({
+      notifications: { unreadCount: async () => null },
+    });
     renderWithLocale(<NotificationBell />);
 
     const link = await screen.findByRole("link");
     await waitFor(() => expect(link).toHaveAttribute("data-unread", "unknown"));
     expect(link.querySelector(".bhm-bell-count")).toBeNull();
     expect(link).toHaveAccessibleName(
-      `${t("notifications.nav.bell")}. ${t("notifications.nav.bellUnknown")}`
+      `${t("notifications.nav.bell")}. ${t("notifications.nav.bellUnknown")}`,
     );
   });
 
@@ -114,7 +118,9 @@ describe("зангӯла · пас аз «ҳамаро хондан»", () => {
     // мехонад ва анборро нав мекунад. Зангӯла ҳеҷ ҳисоби худӣ надорад — вай
     // танҳо анборро мебинад.
     let count = 4;
-    auth.state = makeNotificationsAuth({ notifications: { unreadCount: async () => count } });
+    auth.state = makeNotificationsAuth({
+      notifications: { unreadCount: async () => count },
+    });
     renderWithLocale(<NotificationBell />);
 
     const link = await screen.findByRole("link");

@@ -54,7 +54,11 @@ const ALL = ["notification.view", "notification.manage_preferences"];
 
 describe("танзимот · ҳолати канал (мантиқи соф)", () => {
   it("канали НАМОИШӢ ҳеҷ гоҳ интихобшаванда нест", () => {
-    const sms = makeChannel({ code: "sms", is_available: false, is_demo: true });
+    const sms = makeChannel({
+      code: "sms",
+      is_available: false,
+      is_demo: true,
+    });
     expect(channelState(sms, true)).toBe("demo");
     expect(isChannelSelectable(channelState(sms, true))).toBe(false);
   });
@@ -63,20 +67,30 @@ describe("танзимот · ҳолати канал (мантиқи соф)", 
     // Дар `DEBUG` почтаи консолӣ ҳарду байрақро `true` мегирад (Mailpit).
     // Барои МАЪМУР он «кор мекунад», барои ҚАРОРИ UI — не: мактуб ба муштарӣ
     // намеравад. `is_demo` ҳамеша бартарӣ дорад.
-    const email = makeChannel({ code: "email", is_available: true, is_demo: true });
+    const email = makeChannel({
+      code: "email",
+      is_available: true,
+      is_demo: true,
+    });
     expect(channelState(email, true)).toBe("demo");
     expect(isChannelSelectable(channelState(email, true))).toBe(false);
   });
 
   it("реестри НОТАСДИҚ каналҳои беруниро «номаълум» мекунад, на «хомӯш»", () => {
-    const email = makeChannel({ code: "email", is_available: false, is_demo: true });
+    const email = makeChannel({
+      code: "email",
+      is_available: false,
+      is_demo: true,
+    });
     expect(channelState(email, false)).toBe("unknown");
     expect(channelStateHintKey(channelState(email, false))).toBe(
-      "notifications.channels.unknownHint"
+      "notifications.channels.unknownHint",
     );
     // `in_app` истисно аст ва ин тахмин нест: он ба ҳеҷ provider вобаста
     // нест ва худи ҳамин саҳифа далели кор кардани он мебошад.
-    expect(channelState(makeChannel({ code: "in_app" }), false)).toBe("available");
+    expect(channelState(makeChannel({ code: "in_app" }), false)).toBe(
+      "available",
+    );
   });
 
   it("се сабаби ғайрифаъолӣ се калиди ҶУДО доранд", () => {
@@ -100,21 +114,25 @@ describe("танзимот · чекбокси ваъдадиҳанда манъ
       permissions: ALL,
       notifications: {
         channels: async () => makeResolvedRegistry(),
-        preferences: { list: async () => [makePreference({ sms_enabled: true })] },
+        preferences: {
+          list: async () => [makePreference({ sms_enabled: true })],
+        },
       },
     });
     renderWithLocale(<NotificationSettingsView />);
 
-    const sms = await screen.findByLabelText(t("notifications.channel.sms.name"));
+    const sms = await screen.findByLabelText(
+      t("notifications.channel.sms.name"),
+    );
     expect(sms).toBeDisabled();
     // Ҳатто агар дар база `sms_enabled: true` бошад — қуттӣ ХОМӮШ аст: он ба
     // саволи «оё ман SMS мегирам?» ҷавоб медиҳад, на «дар ҷадвал чӣ навишта
     // шудааст». Ҷавоби рост «не» аст.
     expect(sms).not.toBeChecked();
     // §28: сабаб ҲАМЕША матн аст, на танҳо ранги хокистарӣ.
-    expect(screen.getByTestId("notifications-channel-reason-sms")).toHaveTextContent(
-      t("notifications.channels.demoHint")
-    );
+    expect(
+      screen.getByTestId("notifications-channel-reason-sms"),
+    ).toHaveTextContent(t("notifications.channels.demoHint"));
   });
 
   it("канали ТАСДИҚШУДА фаъол мемонад — гейт умумӣ нашудааст", async () => {
@@ -127,10 +145,14 @@ describe("танзимот · чекбокси ваъдадиҳанда манъ
     });
     renderWithLocale(<NotificationSettingsView />);
 
-    const email = await screen.findByLabelText(t("notifications.channel.email.name"));
+    const email = await screen.findByLabelText(
+      t("notifications.channel.email.name"),
+    );
     expect(email).toBeEnabled();
     expect(email).toBeChecked();
-    expect(screen.queryByTestId("notifications-channel-reason-email")).toBeNull();
+    expect(
+      screen.queryByTestId("notifications-channel-reason-email"),
+    ).toBeNull();
   });
 
   it("бе реестри сервер ҳамаи каналҳои берунӣ ғайрифаъоланд ва баннер мебарояд", async () => {
@@ -139,24 +161,30 @@ describe("танзимот · чекбокси ваъдадиҳанда манъ
       permissions: ALL,
       notifications: {
         channels: async () => makeFallbackRegistry(),
-        preferences: { list: async () => [makePreference({ email_enabled: true })] },
+        preferences: {
+          list: async () => [makePreference({ email_enabled: true })],
+        },
       },
     });
     renderWithLocale(<NotificationSettingsView />);
 
     expect(
-      await screen.findByTestId("notifications-channel-registry-unknown")
+      await screen.findByTestId("notifications-channel-registry-unknown"),
     ).toBeInTheDocument();
     for (const code of ["email", "sms"]) {
-      const box = screen.getByLabelText(t(`notifications.channel.${code}.name`));
+      const box = screen.getByLabelText(
+        t(`notifications.channel.${code}.name`),
+      );
       expect(box).toBeDisabled();
       expect(box).not.toBeChecked();
-      expect(screen.getByTestId(`notifications-channel-reason-${code}`)).toHaveTextContent(
-        t("notifications.channels.unknownHint")
-      );
+      expect(
+        screen.getByTestId(`notifications-channel-reason-${code}`),
+      ).toHaveTextContent(t("notifications.channels.unknownHint"));
     }
     // `in_app` ҳамоно кор мекунад — саҳифа пурра хомӯш нашудааст.
-    expect(screen.getByLabelText(t("notifications.channel.in_app.name"))).toBeEnabled();
+    expect(
+      screen.getByLabelText(t("notifications.channel.in_app.name")),
+    ).toBeEnabled();
   });
 
   it("бе иҷозати `manage_preferences` ҳеҷ қуттӣ ва тугма кушода нест", async () => {
@@ -169,9 +197,15 @@ describe("танзимот · чекбокси ваъдадиҳанда манъ
     });
     renderWithLocale(<NotificationSettingsView />);
 
-    expect(await screen.findByTestId("notifications-settings-readonly")).toBeInTheDocument();
-    expect(screen.getByLabelText(t("notifications.channel.email.name"))).toBeDisabled();
-    expect(screen.getByRole("button", { name: t("notifications.settings.save") })).toBeDisabled();
+    expect(
+      await screen.findByTestId("notifications-settings-readonly"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(t("notifications.channel.email.name")),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: t("notifications.settings.save") }),
+    ).toBeDisabled();
   });
 });
 
@@ -192,9 +226,13 @@ describe("танзимот · нигоҳдорӣ", () => {
     });
     renderWithLocale(<NotificationSettingsView />);
 
-    const email = await screen.findByLabelText(t("notifications.channel.email.name"));
+    const email = await screen.findByLabelText(
+      t("notifications.channel.email.name"),
+    );
     await user.click(email);
-    await user.click(screen.getByRole("button", { name: t("notifications.settings.save") }));
+    await user.click(
+      screen.getByRole("button", { name: t("notifications.settings.save") }),
+    );
 
     await waitFor(() =>
       expect(upsert).toHaveBeenCalledWith({
@@ -208,7 +246,7 @@ describe("танзимот · нигоҳдорӣ", () => {
         // наметавонист.
         quiet_hours_start: null,
         quiet_hours_end: null,
-      })
+      }),
     );
   });
 });

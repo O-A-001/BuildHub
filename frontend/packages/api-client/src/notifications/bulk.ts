@@ -57,7 +57,7 @@ export class MessageBulkKeyRequiredError extends Error {
   constructor() {
     super(
       "`Idempotency-Key` барои иҷрои партия ҲАТМИСТ: такрори ҳамон калид маҳз " +
-        "ҳамон ҷавобро бармегардонад ва партия ду бор намеравад."
+        "ҳамон ҷавобро бармегардонад ва партия ду бор намеравад.",
     );
     this.name = "MessageBulkKeyRequiredError";
   }
@@ -70,15 +70,21 @@ export class MessageBulkKeyRequiredError extends Error {
  * ба массиви қалбакӣ табдил ёбад, вагарна UI матритсаи ХАЁЛИРО месохт — маҳз
  * ҳамон тахмине, ки ин ҷо манъ аст.
  */
-export function readAllowedChoices(error: unknown, field: string): string[] | null {
+export function readAllowedChoices(
+  error: unknown,
+  field: string,
+): string[] | null {
   if (!(error instanceof ApiClientError)) return null;
   const { details } = error;
-  if (details === null || details === undefined || Array.isArray(details)) return null;
+  if (details === null || details === undefined || Array.isArray(details))
+    return null;
   const record = details as Record<string, unknown>;
   if (record.field !== field) return null;
   const allowed = record.allowed;
   if (!Array.isArray(allowed)) return null;
-  const values = allowed.filter((item): item is string => typeof item === "string" && item !== "");
+  const values = allowed.filter(
+    (item): item is string => typeof item === "string" && item !== "",
+  );
   return values.length > 0 ? values : null;
 }
 
@@ -99,7 +105,8 @@ export function createMessageBulkApi(http: NotificationsHttp) {
     // `MessageBulkPlanRequest.roles`), бинобар ин майдон танҳо он гоҳ илова
     // мешавад, ки даъваткунанда онро ОШКОРО додааст — ҳатто агар холӣ бошад.
     if (body.roles !== undefined) payload.roles = [...body.roles];
-    if (body.link_statuses !== undefined) payload.link_statuses = [...body.link_statuses];
+    if (body.link_statuses !== undefined)
+      payload.link_statuses = [...body.link_statuses];
     return http.post<MessageBulkPlan>(MESSAGE_BULK_PLAN_PATH, payload);
   };
 
@@ -121,14 +128,17 @@ export function createMessageBulkApi(http: NotificationsHttp) {
      * сарлавҳа бояд бандад (клики дукарата, retry-и шабака, reload-и саҳифа).
      * Соҳиби калид ҳамон ҷоест, ки медонад «ин ҳамон амал аст ё амали нав».
      */
-    execute: (planId: string, idempotencyKey: string): Promise<MessageBulkResult> => {
+    execute: (
+      planId: string,
+      idempotencyKey: string,
+    ): Promise<MessageBulkResult> => {
       if (typeof idempotencyKey !== "string" || idempotencyKey.trim() === "") {
         return Promise.reject(new MessageBulkKeyRequiredError());
       }
       return http.post<MessageBulkResult>(
         MESSAGE_BULK_EXECUTE_PATH,
         { plan_id: planId },
-        idempotencyKey
+        idempotencyKey,
       );
     },
 
@@ -158,7 +168,10 @@ export function createMessageBulkApi(http: NotificationsHttp) {
      * намесозад — пешфарзи backend бетағйир кор мекунад.
      */
     discoverChoices: async (
-      scope: Pick<MessageBulkPlanRequest, "template_code" | "project" | "building" | "unit">
+      scope: Pick<
+        MessageBulkPlanRequest,
+        "template_code" | "project" | "building" | "unit"
+      >,
     ): Promise<MessageBulkChoices> => {
       const base: ProbeBody = { ...scope };
       const roles = await plan({ ...base, roles: [] }).then(
@@ -166,7 +179,7 @@ export function createMessageBulkApi(http: NotificationsHttp) {
         // Агар рӯзе backend онро қабул кунад, кашф хомӯшона «мо намедонем»
         // мемонад — ва ин дурусттар аз тахмин кардани рӯйхат аст.
         () => null,
-        (error: unknown) => readAllowedChoices(error, "roles")
+        (error: unknown) => readAllowedChoices(error, "roles"),
       );
       const linkStatuses = await plan({
         ...base,
@@ -176,7 +189,7 @@ export function createMessageBulkApi(http: NotificationsHttp) {
         link_statuses: [],
       }).then(
         () => null,
-        (error: unknown) => readAllowedChoices(error, "link_statuses")
+        (error: unknown) => readAllowedChoices(error, "link_statuses"),
       );
       return { roles: roles ?? [], link_statuses: linkStatuses ?? [] };
     },

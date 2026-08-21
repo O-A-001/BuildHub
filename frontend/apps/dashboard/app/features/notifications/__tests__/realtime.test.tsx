@@ -71,14 +71,19 @@ afterEach(() => {
  * намеояд.
  */
 function isConfigureCall(line: string): boolean {
-  return /^\s*(?:return\s*\(\)\s*=>\s*)?(?:configureCrmRealtime|configureRealtime)\s*\(/.test(line);
+  return /^\s*(?:return\s*\(\)\s*=>\s*)?(?:configureCrmRealtime|configureRealtime)\s*\(/.test(
+    line,
+  );
 }
 
 describe("канали зинда · ЯК ҷои танзим", () => {
   it("танҳо `(protected)/layout.tsx` каналро танзим мекунад", () => {
     const callers = sourceFiles(APP_ROOT)
       .map((path) => ({
-        relative: path.slice(APP_ROOT.length).replace(/\\/g, "/").replace(/^\//, ""),
+        relative: path
+          .slice(APP_ROOT.length)
+          .replace(/\\/g, "/")
+          .replace(/^\//, ""),
         lines: readFileSync(path, "utf8").split("\n"),
       }))
       .filter((file) => file.lines.some(isConfigureCall))
@@ -95,7 +100,9 @@ describe("канали зинда · ЯК ҷои танзим", () => {
     // ва `parseRealtimeMessage` номро аз `data.event` мегирад; агар он набошад,
     // номи лифофа истифода мешавад. Ҳарду шакл бо ҳамин ЯК префикс мегузаранд.
     expect("notification".startsWith(REALTIME_NOTIFICATION_PREFIX)).toBe(true);
-    expect("notification.created".startsWith(REALTIME_NOTIFICATION_PREFIX)).toBe(true);
+    expect(
+      "notification.created".startsWith(REALTIME_NOTIFICATION_PREFIX),
+    ).toBe(true);
   });
 });
 

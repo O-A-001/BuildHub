@@ -22,12 +22,18 @@
 // саҳифаро» — ва агар як сатр наравад, `skipped` ошкоро нишон дода мешавад.
 // «Ба навбат гузошта шуд» ≠ «фиристода шуд».
 //
-// 【3. ФИЛТРИ СЕРВЕР ТАХМИН КАРДА НАМЕШАВАД】
-// `NotificationViewSet` `filterset_fields` надорад ва DRF параметри ношиносро
-// ХОМӮШОНА мепартояд. `filterCapability()` сарҳадро бо қимати санҷишӣ месанҷад.
-// То он ҷавоб надиҳад, интихоби «Хонданашуда» УМУМАН render НАМЕШАВАД: филтре,
-// ки рӯйхатро тағйир намедиҳад, корбарро бовар мекунонд, ки хабарҳо гум
-// шудаанд.
+// 【3. ФИЛТРИ СЕРВЕР ҚАРОРДОД АСТ, НА ТАХМИН】
+// `NotificationViewSet` `filterset_class = NotificationFilterSet` дорад ва
+// `?status=` -ро ВОҚЕАН мехонад. Ин қарордод бо тести backend баста аст:
+// `tests/test_notifications_api.py` талаб мекунад, ки бо 2 нохонда аз 5 сатр
+// `count` маҳз **2** шавад, на 5.
+//
+// Пештар ин ҷо санҷиши ҚОБИЛИЯТ буд (`?status=__buildhub_probe__`), зеро он
+// вақт сарҳад филтрро надошт. Он аллакай илова шудааст, вале санҷиш монда буд
+// ва дар ҲАР кушодани саҳифа як дархости иловагӣ мезад, ки ҳамеша **400**
+// бармегашт ва дар console-и браузер ҳамчун хато менишаст (чени §20). Бадтар:
+// боркунии рӯйхат ба ҷавоби ҳамон санҷиш БАНД буд, яъне дар шабакаи майдонӣ
+// як round-trip-и пайдарпайи зиёдатӣ.
 //
 // =============================================================================
 // *** ЧАРО ИСТИНОД БА ОБЪЕКТ НЕСТ ***
@@ -42,11 +48,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { notificationEventTitle } from "@buildhub/i18n";
-import type {
-  Notification,
-  NotificationFilterCapability,
-  Paginated,
-} from "@buildhub/types";
+import type { Notification, Paginated } from "@buildhub/types";
 
 import { useLocale } from "../../../locale";
 import {
@@ -59,7 +61,13 @@ import {
   fieldColors,
   useFieldSharedStyles,
 } from "../shared";
-import { fieldDate, fieldTime, useFieldAction, useFieldError, useFieldLoad } from "./_data";
+import {
+  fieldDate,
+  fieldTime,
+  useFieldAction,
+  useFieldError,
+  useFieldLoad,
+} from "./_data";
 
 /** Ҳамон коди зангӯлаи dashboard. */
 export const NOTIFICATIONS_VIEW_PERMISSION = "notification.view";
@@ -76,7 +84,7 @@ const PAGE_SIZE = 20;
  */
 export function notificationContext(
   data: Readonly<Record<string, unknown>>,
-  limit = 3
+  limit = 3,
 ): readonly (readonly [string, string])[] {
   const pairs: (readonly [string, string])[] = [];
   for (const [key, value] of Object.entries(data)) {
@@ -94,38 +102,41 @@ export function FieldNotificationsView() {
   useFieldSharedStyles();
 
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [marked, setMarked] = useState<{ marked: number; skipped: number } | null>(null);
-
-  // Қобилияти филтр ЯК маротиба санҷида мешавад ва дар худи мизоҷ кэш мешавад.
-  const capability = useFieldLoad<NotificationFilterCapability>(
-    () => client.notifications.filterCapability(),
-    { deps: [] }
-  );
-  const filterWorks = capability.data === "supported";
+  const [marked, setMarked] = useState<{
+    marked: number;
+    skipped: number;
+  } | null>(null);
 
   const list = useFieldLoad<Paginated<Notification>>(
     () =>
       client.notifications.list({
-        ...(filterWorks && unreadOnly ? { status: "unread" } : {}),
+        ...(unreadOnly ? { status: "unread" } : {}),
         page: 1,
         page_size: PAGE_SIZE,
       }),
-    { enabled: !capability.loading, deps: [filterWorks, unreadOnly] }
+    { deps: [unreadOnly] },
   );
 
-  const unread = useFieldLoad<number | null>(() => client.notifications.unreadCount(), {
-    enabled: !capability.loading,
-    deps: [filterWorks],
-  });
+  const unread = useFieldLoad<number | null>(
+    () => client.notifications.unreadCount(),
+    {
+      deps: [],
+    },
+  );
 
-  const readOne = useFieldAction(async (id: string) => client.notifications.read(id));
+  const readOne = useFieldAction(async (id: string) =>
+    client.notifications.read(id),
+  );
   const readPage = useFieldAction(async (ids: readonly string[]) =>
-    client.notifications.markAllRead(ids)
+    client.notifications.markAllRead(ids),
   );
 
   const unreadIds = useMemo(
-    () => (list.data?.results ?? []).filter((row) => !row.is_read).map((row) => row.id),
-    [list.data]
+    () =>
+      (list.data?.results ?? [])
+        .filter((row) => !row.is_read)
+        .map((row) => row.id),
+    [list.data],
   );
 
   const refresh = useCallback(() => {
@@ -138,7 +149,7 @@ export function FieldNotificationsView() {
       const outcome = await readOne.run(id);
       if (outcome.status === "done") refresh();
     },
-    [readOne, refresh]
+    [readOne, refresh],
   );
 
   const onReadPage = useCallback(async () => {
@@ -157,18 +168,16 @@ export function FieldNotificationsView() {
       <FieldPageHeader title={t("field.notifications.title")} />
 
       {/* --- ҳисоби хонданашудаҳо --- */}
-      <div style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}>
-        {/*
-          `capability.loading` ҳатман дар ҳамин шарт аст. Бе он экран дар
-          лаҳзаи аввал (`enabled: false` -> `data: null`) матни «сервер рақам
-          намедиҳад»-ро НИШОН МЕДОД ва баъд онро иваз мекард — яъне ба корбар
-          хабари нодуруст мерасид ва тест ҳамон лаҳзаро гирифт.
-        */}
-        {unread.loading || capability.loading ? (
+      <div
+        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
+      >
+        {unread.loading ? (
           <FieldLoadingState rows={1} />
         ) : unread.data === null || unread.data === undefined ? (
           <>
-            <strong style={{ fontSize: 14 }}>{t("field.notifications.countUnknown")}</strong>
+            <strong style={{ fontSize: 14 }}>
+              {t("field.notifications.countUnknown")}
+            </strong>
             <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
               {t("field.notifications.countUnknownHint")}
             </span>
@@ -187,42 +196,30 @@ export function FieldNotificationsView() {
         )}
       </div>
 
-      {/* --- филтр (танҳо агар сервер онро ВОҚЕАН дастгирӣ кунад) --- */}
-      {filterWorks ? (
-        <div
-          role="group"
-          aria-label={t("field.notifications.title")}
-          data-testid="field-notifications-filter"
-          style={{ display: "flex", gap: 8, marginTop: 12 }}
+      {/* --- филтр: сервер онро дастгирӣ мекунад (қарордоди backend) --- */}
+      <div
+        role="group"
+        aria-label={t("field.notifications.title")}
+        data-testid="field-notifications-filter"
+        style={{ display: "flex", gap: 8, marginTop: 12 }}
+      >
+        <button
+          type="button"
+          className={unreadOnly ? "bhfl-btn" : "bhfl-btn bhfl-btn-primary"}
+          aria-pressed={!unreadOnly}
+          onClick={() => setUnreadOnly(false)}
         >
-          <button
-            type="button"
-            className={unreadOnly ? "bhfl-btn" : "bhfl-btn bhfl-btn-primary"}
-            aria-pressed={!unreadOnly}
-            onClick={() => setUnreadOnly(false)}
-          >
-            {t("field.notifications.all")}
-          </button>
-          <button
-            type="button"
-            className={unreadOnly ? "bhfl-btn bhfl-btn-primary" : "bhfl-btn"}
-            aria-pressed={unreadOnly}
-            onClick={() => setUnreadOnly(true)}
-          >
-            {t("field.notifications.unread")}
-          </button>
-        </div>
-      ) : capability.loading ? null : (
-        <div
-          data-testid="field-notifications-no-filter"
-          style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
+          {t("field.notifications.all")}
+        </button>
+        <button
+          type="button"
+          className={unreadOnly ? "bhfl-btn bhfl-btn-primary" : "bhfl-btn"}
+          aria-pressed={unreadOnly}
+          onClick={() => setUnreadOnly(true)}
         >
-          <strong style={{ fontSize: 14 }}>{t("field.notifications.filterMissing")}</strong>
-          <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
-            {t("field.notifications.filterMissingHint")}
-          </span>
-        </div>
-      )}
+          {t("field.notifications.unread")}
+        </button>
+      </div>
 
       {actionError ? (
         <FieldErrorState
@@ -290,7 +287,13 @@ export function FieldNotificationsView() {
 // Ҷузъҳои дохилӣ
 // =============================================================================
 
-const listStyle = { listStyle: "none", margin: "16px 0 0", padding: 0, display: "grid", gap: 12 };
+const listStyle = {
+  listStyle: "none",
+  margin: "16px 0 0",
+  padding: 0,
+  display: "grid",
+  gap: 12,
+};
 
 interface NotificationRowProps {
   row: Notification;
@@ -298,7 +301,11 @@ interface NotificationRowProps {
   onRead: (id: string) => void;
 }
 
-function NotificationRow({ row, busy, onRead }: NotificationRowProps): ReactNode {
+function NotificationRow({
+  row,
+  busy,
+  onRead,
+}: NotificationRowProps): ReactNode {
   const { locale, t } = useLocale();
   const context = notificationContext(row.data);
 
@@ -334,9 +341,14 @@ function NotificationRow({ row, busy, onRead }: NotificationRowProps): ReactNode
 
       {context.length > 0 ? (
         <div style={{ display: "grid", gap: 2 }}>
-          <span style={{ fontSize: 12, fontWeight: 600 }}>{t("field.notifications.source")}</span>
+          <span style={{ fontSize: 12, fontWeight: 600 }}>
+            {t("field.notifications.source")}
+          </span>
           {context.map(([key, value]) => (
-            <span key={key} style={{ fontSize: 12, color: fieldColors.textMuted }}>
+            <span
+              key={key}
+              style={{ fontSize: 12, color: fieldColors.textMuted }}
+            >
               {key}: <code style={{ userSelect: "all" }}>{value}</code>
             </span>
           ))}

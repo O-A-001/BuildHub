@@ -15,7 +15,6 @@
 import type {
   Notification,
   NotificationChannelRegistry,
-  NotificationFilterCapability,
   NotificationListFilters,
   NotificationPreference,
   NotificationPreferenceUpsertBody,
@@ -25,13 +24,7 @@ import type {
 } from "@buildhub/types";
 import type { QueryParams } from "../index";
 import { createMessageBulkApi } from "./bulk";
-import {
-  fallbackChannelRegistry,
-  probeParams,
-  readChannelRegistry,
-  readProbe,
-  readProbeError,
-} from "./capability";
+import { fallbackChannelRegistry, readChannelRegistry } from "./capability";
 import {
   NOTIFICATIONS_ROOT,
   NOTIFICATION_CHANNELS_ROOT,
@@ -63,25 +56,9 @@ export interface NotificationsMarkAllResult {
 }
 
 export function createNotificationsApi(http: NotificationsHttp) {
-  /**
-   * Ҷавоби санҷиши қобилият — як бор дар як instance ҳисоб мешавад.
-   *
-   * КЭШИ INSTANCE, на модул: кэши модулӣ байни ду тест зинда мемонд ва тести
-   * дуюм ҳолати тести якумро мерос мегирифт. `ApiClient` як instance дар як
-   * барнома дорад, бинобар ин фарқи амалӣ нест.
-   */
-  let capability: Promise<NotificationFilterCapability> | null = null;
-
-  const filterCapability = (): Promise<NotificationFilterCapability> => {
-    if (capability === null) {
-      capability = http
-        .getList<Notification>(NOTIFICATIONS_ROOT, probeParams())
-        .then(readProbe, readProbeError);
-    }
-    return capability;
-  };
-
-  const list = (params?: NotificationListFilters): Promise<Paginated<Notification>> =>
+  const list = (
+    params?: NotificationListFilters,
+  ): Promise<Paginated<Notification>> =>
     http.getList<Notification>(NOTIFICATIONS_ROOT, params as QueryParams);
 
   return {
@@ -91,10 +68,10 @@ export function createNotificationsApi(http: NotificationsHttp) {
      * Сарҳад `filter(recipient=request.user)` мекунад, яъне ҳатто соҳиби
      * ширкат огоҳиномаи каси дигарро намебинад. Иҷозат `notification.view`.
      *
-     * *** ФИЛТРҲО МЕТАВОНАНД НАДИДА ГИРИФТА ШАВАНД ***
-     * `status` ва `type` ба сарҳад фиристода мешаванд, вале `views.py` ҳоло
-     * `filterset_fields` надорад ва DRF параметри ношиносро хомӯшона мепартояд.
-     * Пеш аз ваъда додани филтр ҳатман `filterCapability()` даъват шавад.
+     * `status` ва `type` ба сарҳад мераванд ва он ВОҚЕАН онҳоро мехонад
+     * (`NotificationFilterSet`). Қарордод бо тести backend баста аст:
+     * `tests/test_notifications_api.py` талаб мекунад, ки бо 2 нохонда аз 5
+     * сатр `count` маҳз 2 шавад.
      */
     list,
 
@@ -110,7 +87,11 @@ export function createNotificationsApi(http: NotificationsHttp) {
      * сохта мешавад ва такрори шабакавии он даҳҳо дархости беҳударо медод.
      */
     read: (id: string, idempotencyKey?: string): Promise<Notification> =>
-      http.post<Notification>(notificationReadPath(id), undefined, idempotencyKey),
+      http.post<Notification>(
+        notificationReadPath(id),
+        undefined,
+        idempotencyKey,
+      ),
 
     /**
      * `POST /api/v1/notifications/read-all/` — ЯК дархост барои ҲАМАИ нохондаҳо.
@@ -129,7 +110,7 @@ export function createNotificationsApi(http: NotificationsHttp) {
       http.post<NotificationReadAllResponse>(
         NOTIFICATION_READ_ALL_PATH,
         undefined,
-        idempotencyKey
+        idempotencyKey,
       ),
 
     /**
@@ -153,9 +134,10 @@ export function createNotificationsApi(http: NotificationsHttp) {
      */
     markAllRead: async (
       ids: readonly string[],
-      limit: number = NOTIFICATIONS_MARK_ALL_LIMIT
+      limit: number = NOTIFICATIONS_MARK_ALL_LIMIT,
     ): Promise<NotificationsMarkAllResult> => {
-      const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
+      const safeLimit =
+        Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
       const batch = ids.slice(0, safeLimit);
       let marked = 0;
       for (const id of batch) {
@@ -170,19 +152,11 @@ export function createNotificationsApi(http: NotificationsHttp) {
     },
 
     /**
-     * Оё сарҳад филтри `status`-ро воқеан мехонад?
-     *
-     * Натиҷа кэш мешавад — ҳолати сервер дар давоми як сессия тағйир намеёбад.
-     * Ниг. `capability.ts` барои сабаби пурра.
-     */
-    filterCapability,
-
-    /**
      * `GET /api/v1/notifications/unread-count/` — ЯК рақам аз СЕРВЕР.
      *
      * *** ЧАРО ДИГАР АЗ РӮЙХАТ ҲИСОБ НАМЕШАВАД ***
      * Нусхаи пешина `list({status:"unread", page_size:1}).count`-ро мегирифт
-     * ва пеш аз он `filterCapability()`-ро мепурсид — яъне ду дархост барои
+     * ва пеш аз он санҷиши қобилиятро мепурсид — яъне ду дархост барои
      * як рақам, ва дар ҳолати «филтр кор намекунад» умуман `null`. Сарҳади
      * `unread-count/` ҳамон рақамро бо ЯК `COUNT` медиҳад ва аз филтри
      * `?type=`-и тасодуфан дар URL монда вобаста НЕСТ.
@@ -193,7 +167,9 @@ export function createNotificationsApi(http: NotificationsHttp) {
      */
     unreadCount: async (): Promise<number | null> => {
       try {
-        const payload = await http.get<NotificationUnreadCountResponse>(NOTIFICATION_UNREAD_COUNT_PATH);
+        const payload = await http.get<NotificationUnreadCountResponse>(
+          NOTIFICATION_UNREAD_COUNT_PATH,
+        );
         return Number.isFinite(payload.count) ? payload.count : null;
       } catch {
         return null;
@@ -209,7 +185,7 @@ export function createNotificationsApi(http: NotificationsHttp) {
        */
       list: async (): Promise<NotificationPreference[]> => {
         const payload = await http.get<{ results?: NotificationPreference[] }>(
-          NOTIFICATION_PREFERENCES_ROOT
+          NOTIFICATION_PREFERENCES_ROOT,
         );
         return Array.isArray(payload.results) ? payload.results : [];
       },
@@ -220,7 +196,9 @@ export function createNotificationsApi(http: NotificationsHttp) {
        * Иҷозати ҶУДО: `notification.manage_preferences` (хондан бо
        * `notification.view` мешавад).
        */
-      upsert: (body: NotificationPreferenceUpsertBody): Promise<NotificationPreference> =>
+      upsert: (
+        body: NotificationPreferenceUpsertBody,
+      ): Promise<NotificationPreference> =>
         http.patch<NotificationPreference>(NOTIFICATION_PREFERENCES_ROOT, body),
     },
 
@@ -236,7 +214,9 @@ export function createNotificationsApi(http: NotificationsHttp) {
      */
     channels: async (): Promise<NotificationChannelRegistry> => {
       try {
-        return readChannelRegistry(await http.get<unknown>(NOTIFICATION_CHANNELS_ROOT));
+        return readChannelRegistry(
+          await http.get<unknown>(NOTIFICATION_CHANNELS_ROOT),
+        );
       } catch {
         return fallbackChannelRegistry();
       }
@@ -277,10 +257,7 @@ export {
 export {
   FALLBACK_CHANNELS,
   fallbackChannelRegistry,
-  probeParams,
   readChannelRegistry,
-  readProbe,
-  readProbeError,
 } from "./capability";
 export type { MessageBulkApi } from "./bulk";
 export {
