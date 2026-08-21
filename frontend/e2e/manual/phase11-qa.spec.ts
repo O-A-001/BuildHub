@@ -306,6 +306,35 @@ async function ensurePlan(
 }
 
 /** Локали браузерро пеш аз аввалин render мустаҳкам мекунад. */
+/**
+ * Саҳифаи консолро мекушояд ва то ОМАДАНИ маълумот интизор мешавад.
+ *
+ * *** ЧАРО ИН ЛОЗИМ АСТ ***
+ * Ҳадди суръати консол ҳисобкунаки тирезавист. Ин файл даҳҳо дархости
+ * платформа мезанад, бинобар ин тестҳои охири он (`M` дар 294/339) метавонанд
+ * `429` гиранд. Он гоҳ рӯйхат холӣ меояд ва assertion-и «навор ҳаст» сифр
+ * мебинад — на аз он ки навор шикастааст, балки аз он ки маълумот наомад.
+ *
+ * Дар иҷроҳои пурра ин НОУСТУВОР дида мешуд: як давра сурх, дигараш сабз, бо
+ * ҳамон код. Аломати он дар саҳифа ҳаст ва акнун РОСТҚАВЛОНА навишта мешавад
+ * («Ҳамагӣ: —», на «0» — ниг. `PlatformPager`).
+ *
+ * Ҳадди суръат суст карда НАМЕШАВАД: он дарвозаи воқеии маҳсул аст.
+ */
+async function gotoConsoleWithData(page: Page, path: string, attempts = 6): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    await page.goto(path);
+    const throttled = await page
+      .getByText("Хеле зиёд дархост", { exact: false })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (!throttled) return;
+    if (attempt >= attempts) throw new Error(`${path}: пас аз ${attempts} кӯшиш ҳадди суръат`);
+    await sleep(15_000);
+  }
+}
+
 async function pinLocale(context: BrowserContext, locale = "tg"): Promise<void> {
   await context.addInitScript(
     ([key, value]: [string, string]) => {
@@ -1558,7 +1587,7 @@ test("M. истифодаи платформа: наворҳо бо aria-* ва 
   //
   // Филтри план рӯйхатро ба ширкатҳое маҳдуд мекунад, ки план ва бинобар ин
   // ҳудуд доранд — ҳамон коре, ки оператор мекунад.
-  await page.goto("/platform/usage?plan=professional");
+  await gotoConsoleWithData(page, "/platform/usage?plan=professional");
   await expect(page.getByRole("heading", { name: "Истифода" })).toBeVisible();
   await expect(page.locator("p.notice")).toContainText("аз рӯйхати ширкатҳо");
   await shot(page, "M1-usage");
