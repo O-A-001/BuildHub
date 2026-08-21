@@ -1547,7 +1547,18 @@ test("M. истифодаи платформа: наворҳо бо aria-* ва 
   const page = await platformConsole(browser);
   const probe = watch(page);
 
-  await page.goto("/platform/usage");
+  // *** ЧАРО `?plan=professional`, НА РӮЙХАТИ ПУРРА ***
+  //
+  // Навор танҳо барои ширкате кашида мешавад, ки ҳудуди МАЪЛУМ дорад. Дар
+  // рӯйхати пурра саҳифаи аввал бо ширкатҳои `QA Ширкат …`-и давраҳои пешин
+  // пур мешавад (дар лаҳзаи ченкунӣ зиёда аз 30-то), ва тест
+  //     expect(await bars.count()).toBeGreaterThan(0)  ->  Received: 0
+  // мегирифт — на аз он ки навор шикастааст, балки аз он ки дар он саҳифа
+  // ҳеҷ ҳудуди маълум набуд. Ҳамон тест ТАНҲО иҷро шуда сабз мешавад.
+  //
+  // Филтри план рӯйхатро ба ширкатҳое маҳдуд мекунад, ки план ва бинобар ин
+  // ҳудуд доранд — ҳамон коре, ки оператор мекунад.
+  await page.goto("/platform/usage?plan=professional");
   await expect(page.getByRole("heading", { name: "Истифода" })).toBeVisible();
   await expect(page.locator("p.notice")).toContainText("аз рӯйхати ширкатҳо");
   await shot(page, "M1-usage");
