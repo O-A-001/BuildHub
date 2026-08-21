@@ -25,13 +25,32 @@
 
 Роҳи барқарорсозӣ ЯГОНА ва аллакай мавҷуд аст:
 ``python manage.py rebuild_document_index``.
+
+*** ЧАРО ``AddIndexConcurrently`` ВА ``atomic = False`` ***
+
+``migrations.AddIndex`` ба ҷадвали МАВҶУД ``CREATE INDEX``-и оддӣ мебарорад ва
+онро бо қулфи ``SHARE`` мебандад: то охири сохтани индекс ҳар
+``INSERT``/``UPDATE``/``DELETE`` интизор мешавад. Ҷадвали индекси ҳуҷҷат аз
+ҳамаи 27 модел сатр мегирад ва дар ширкати корӣ даҳҳо ҳазор сатр дорад — яъне
+дар базаи пурбор ин деплойро ба садама табдил медиҳад.
+
+Гейти `tests/test_deployment.py::test_new_index_migrations_must_be_concurrent`
+маҳз ҳаминро мебандад ва ҳангоми аввалин иҷрои маҷмӯи ПУРРА ин файлро гирифт.
+Мигратсияҳои кӯҳнатари `*_ext_sync_updated_at_index` дар он рӯйхати истисно
+ҳастанд — вале ҳар мигратсияи НАВ бояд `CONCURRENTLY` бошад.
+
+``CREATE INDEX CONCURRENTLY`` дар транзаксия иҷро намешавад, бинобар ин
+``atomic = False`` ҲАТМӢ аст.
 """
 
 from django.conf import settings
+from django.contrib.postgres.operations import AddIndexConcurrently
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    atomic = False
+
     dependencies = [
         ("companies", "0005_alter_company_default_language"),
         ("documents", "0003_approval_delegation"),
@@ -44,7 +63,7 @@ class Migration(migrations.Migration):
             name="project_id",
             field=models.UUIDField(blank=True, null=True),
         ),
-        migrations.AddIndex(
+        AddIndexConcurrently(
             model_name="documentindexentry",
             index=models.Index(
                 fields=["company", "project_id"], name="ix_docindex_company_project"
