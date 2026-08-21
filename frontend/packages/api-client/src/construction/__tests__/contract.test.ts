@@ -456,7 +456,12 @@ describe("construction contract: self-check", () => {
     // `SCHEDULE_URLPATTERNS` мемонанд, пас ҳеҷ функсия гум нашуд.
     // Шумораи дақиқ ин ҷо аз `toBeGreaterThan` ҚАВӢТАР аст: ҳам рӯйхати
     // холии таҳлилгарро мегирад, ҳам барқарор шудани роҳҳои ҳамешагӣ-500-ро.
-    expect(routerPrefixes(backendFile("urls.py"))).toHaveLength(14);
+    //
+    // 14 -> 15: `role-assignments` илова шуд. Доираи лоиҳа бе он
+    // вазифанашаванда буд — `ConstructionRoleAssignment` манбаи ягонаи
+    // ҳақиқати таъинот аст ва ҳеҷ API надошт, яъне мудири лоиҳа маҳсулоти
+    // ХОЛӢ медид ва ҳеҷ маъмур инро ислоҳ карда наметавонист.
+    expect(routerPrefixes(backendFile("urls.py"))).toHaveLength(15);
     expect(actionSegments(...ALL_VIEWS).length).toBeGreaterThan(40);
     expect(ALL_TYPES.length).toBeGreaterThan(20000);
   });
