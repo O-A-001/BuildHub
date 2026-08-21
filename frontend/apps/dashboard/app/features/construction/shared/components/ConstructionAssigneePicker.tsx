@@ -61,6 +61,33 @@ export function assigneeOptionText(option: ConstructionUserOption, roleLabel: st
 }
 
 /**
+ * Тамғаи нақш — БО БОЗГАШТ БА ХУДИ ҚИМАТ.
+ *
+ * *** КАМБУДИИ ВОҚЕӢ, КИ ИН ФУНКСИЯ МЕБАНДАД (QA §20) ***
+ * `option.role` аз ДУ сарчашмаи ГУНОГУН меояд ва танҳо якеаш код аст:
+ *   * `ConstructionProjectRole.Role` — рамзи enum (`foreman`, `engineer` …),
+ *     ки дар `construction.role.*` тарҷума дорад;
+ *   * `MembershipRow.job_title` — матни ОЗОДЕ, ки худи ширкат менависад
+ *     («Owner», «CTO», «Прораб») ва ҳеҷ гоҳ калид намешавад
+ *     (`features/construction/work/lookups.ts::useUserOptions`).
+ *
+ * `t()` барои калиди номавҷуд ХУДИ калидро бармегардонад, бинобар ин корбар
+ * дар `/construction/tasks/new` сатри «Demo Owner — construction.role.Owner»-ро
+ * мехонд (ченкунӣ дар 390/768/1440 — дар ҳар се паҳноӣ).
+ *
+ * Ин ҷо ҳамон қоидае татбиқ мешавад, ки `@buildhub/i18n::enumLabel` барои ҳамаи
+ * рамзҳои серверӣ дорад: тарҷума ҳаст — тарҷума, нест — ХУДИ қимат. Барои
+ * `job_title` ин маҳз матни хондашавандаи ширкат аст, барои рамзи ношиноси
+ * enum — камаш ҳақиқат, на калиди техникӣ.
+ */
+export function assigneeRoleLabel(t: (key: string) => string, role: string): string {
+  if (role === "") return "";
+  const key = `construction.role.${role}`;
+  const label = t(key);
+  return label === key ? role : label;
+}
+
+/**
  * Рӯйхати ID-ҳоро аз матни дастӣ мебарорад.
  *
  * Ҷудокунанда ҳам вергул ва ҳам сатри нав аст: корбар одатан ID-ҳоро аз
@@ -271,7 +298,7 @@ export function ConstructionAssigneePicker({
                       <span>
                         {assigneeOptionText(
                           option,
-                          option.role ? t(`construction.role.${option.role}`) : ""
+                          assigneeRoleLabel(t, option.role ?? "")
                         )}
                       </span>
                     </label>
@@ -335,10 +362,7 @@ export function ConstructionAssigneePicker({
             </option>
             {options.map((option) => (
               <option key={option.id} value={option.id}>
-                {assigneeOptionText(
-                  option,
-                  option.role ? t(`construction.role.${option.role}`) : ""
-                )}
+                {assigneeOptionText(option, assigneeRoleLabel(t, option.role ?? ""))}
               </option>
             ))}
           </select>

@@ -361,6 +361,15 @@ export interface ConstructionUserOption {
   id: string;
   /** Ном ё почта; ҳеҷ гоҳ холӣ намемонад. */
   name: string;
-  /** Нақши лоиҳа (`ConstructionProjectRole.Role`), агар маълум бошад. */
+  /**
+   * Нақш, агар маълум бошад — ДУ шакл дошта метавонад:
+   *   * рамзи `ConstructionProjectRole.Role` (`foreman`, `engineer` …), ки дар
+   *     `construction.role.*` тарҷума дорад;
+   *   * матни ОЗОДИ `MembershipRow.job_title` («Owner», «CTO»), ки ширкат
+   *     худаш менависад ва ҳеҷ гоҳ калиди тарҷума намешавад — маҳз ҳамин
+   *     шаклро `useUserOptions` мефиристад.
+   * Бинобар ин намоиш ҲАТМАН аз `assigneeRoleLabel()` мегузарад, на аз `t()`-и
+   * бевосита: вагарна калиди хом («construction.role.Owner») ба экран мебарояд.
+   */
   role?: string;
 }
