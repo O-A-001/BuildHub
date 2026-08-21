@@ -31,6 +31,31 @@ test.describe("construction milestones", () => {
 
     await gotoConstruction(authedPage, CONSTRUCTION_ROUTES.milestones(projectId));
     await expect(constructionHeading(authedPage).first()).toBeVisible();
+
+    /*
+      *** ЧАРО ФИЛТРИ «КАЛИДӢ» ГУЗОШТА МЕШАВАД ***
+
+      Ин ҷо рост дар рӯйхати пурра ҷустуҷӯ мешуд ва тест дар ду иҷрои пурраи
+      пайдарпай меафтод: «element(s) not found» барои коде, ки API маҳз ҳозир
+      сохт ва `201` дод.
+
+      Сабаб ҷамъшавии маълумот аст, на камбудии маҳсул: ҳар иҷрои ин тест як
+      марра месозад ва ҳеҷ гоҳ намебарад. Дар лаҳзаи ченкунӣ як лоиҳаи demo
+      **28** марра дошт, ва тартиб `["project", "planned_date", "name"]` аст —
+      яъне ҷои сатри нав аз санаи он вобаста аст, на аз вақти сохт. Саҳифаи
+      аввал онро дигар намегирифт.
+
+      Худи саҳифа филтри серверии `is_critical` дорад (ниг. сарлавҳаи он) ва
+      марраи сохташуда ҚАСДАН критикист — ҳамон assertion-и сатри аввали ин
+      тест. Пас филтр ҳам ҷустуҷӯро детерминистӣ мекунад, ҳам роҳи ВОҚЕИИ
+      корбарро такрор мекунад.
+    */
+    // Панели филтрҳо `<details>`-и ПӮШИДА аст (`ConstructionFilters`), пас
+    // аввал ҳамон тавре кушода мешавад, ки корбар мекунад.
+    const filters = authedPage.locator("details").filter({ has: authedPage.locator("#milestone-filter-critical") });
+    await filters.locator("summary").click();
+    await expect(authedPage.locator("#milestone-filter-critical")).toBeVisible();
+    await authedPage.locator("#milestone-filter-critical").selectOption("true");
     await expect(authedPage.getByText(milestone.code, { exact: false }).first()).toBeVisible();
   });
 });

@@ -1228,6 +1228,25 @@ test("I. планҳои платформа: рӯйхат, тартиб, сохт
   await expect(page.locator('td[data-label="Ҳудудҳо"]').first()).toBeVisible();
 
   // --- ACTION: тартиб (reorder) — иваз + баргардонидан ---
+  //
+  // *** ЧАРО ФИЛТР АЗ НАВ ГУЗОШТА МЕШАВАД ***
+  // «Тоза кардан»-и боло филтрро мебардорад ва он барои санҷишҳои сутун ва
+  // «тугмаи Ҳазф нест» дуруст аст. Вале кӯчонидан дар рӯйхати ПУРРА
+  // ноустувор аст: `disabled={index === visible.length - 1}` ба ҷои сатр дар
+  // САҲИФА нигоҳ мекунад, ва ин тест дар ҲАР иҷро як `qa-plan-…` месозад,
+  // ки бо `sort_order = 0` пеш аз `trial` меистад. Вақте шумораи онҳо ба
+  // ҳудуди саҳифа мерасад, `trial` сатри ОХИРИНИ саҳифа мешавад ва тугмаи
+  // «Ба поён» қонунан хомӯш мегардад:
+  //     locator resolved to <button disabled aria-label="Ба поён: trial">
+  // Дар ду иҷрои пурраи пайдарпай маҳз ҳамин рух дод (ченшуда: 29 план,
+  // 23-тояш `qa-plan-*`-и архившуда бо `sort_order = 0`).
+  //
+  // Дар рӯйхати ФАЪОЛ тартиб детерминистӣ аст — маҳз ҳамон панҷ коде, ки
+  // тест дар боло тасдиқ кард.
+  await page.locator("#plans-archived").selectOption("false");
+  await expect.poll(() => new URL(page.url()).searchParams.get("archived")).toBe("false");
+  await expect(rows).toHaveCount(5);
+
   const before = await request.get(`${API}/platform/plans/?page_size=50`, {
     headers: { Authorization: `Bearer ${access}` },
   });
