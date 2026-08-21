@@ -268,6 +268,38 @@ export const FIELD_SHARED_CSS = `
   background: ${fieldColors.surface};
   color: ${fieldColors.text};
 }
+/*
+  *** ЧАРО ИН ҚОИДАИ «ТАКРОРӢ» ЛОЗИМ АСТ — ИН ҶО 48px ХОМӮШОНА ГУМ МЕШУД ***
+
+  «.bhfl-input» дар боло аллакай «min-height: ${FIELD_TOUCH_TARGET_MIN}px»
+  дорад, вале он ба экран НАМЕРАСИД. «app/globals.css» (қоидаи умумии ҳадафи
+  ламси dashboard) дар дохили «@media (max-width: 900px), (pointer: coarse)»
+  чунин эълон дорад:
+
+      input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+
+  ХОСИЯТИ он (0,2,1) аз хосияти синфи танҳо «.bhfl-input» (0,1,0) БАЛАНДТАР
+  аст, бинобар ин 44-и умумии dashboard 48-и қарордоди майдониро мебурид.
+  Тартиби боркунӣ ин ҷо кӯмак намекунад: cascade аввал хосиятро месанҷад.
+
+  ЧЕНИ ЗИНДА (Chromium 390×844, «isMobile: false», стеки корӣ, /field/progress):
+      #bhfl-pg-percent -> getComputedStyle.minHeight = 44px, қуттӣ 324×44
+  ва ҳамин ҳолат дар «defects» (4 майдон), «progress» (3) ва «daily-report»
+  (сана) — ҳамагӣ 8 майдони воқеӣ зери ҳадди худи модул.
+
+  Ҳалли қабулшуда — ҲАМОН намунаи «:not()» плюс синф, яъне (0,3,1): қоида
+  ошкоро аз қоидаи умумии dashboard болотар меистад ва ба ҳеҷ саҳифаи
+  ғайримайдонӣ дахл надорад (синфи «bhfl-» танҳо дар «features/field/**»
+  истифода мешавад). ҚАСДАН НЕ «!important»: он гейти навбатиро низ мекушт ва
+  сабабро пинҳон мекард. ҚАСДАН НЕ тағйири «globals.css»: он ба ҳамаи
+  саҳифаҳои dashboard дахл дорад ва зичии ҷадвалҳои кориро вайрон мекард.
+*/
+input.bhfl-input:not([type="checkbox"]):not([type="radio"]),
+select.bhfl-input,
+textarea.bhfl-input {
+  min-height: ${FIELD_TOUCH_TARGET_MIN}px;
+}
+
 .bhfl-input:focus-visible,
 .bhfl-btn:focus-visible,
 .bhfl-nav-item:focus-visible,

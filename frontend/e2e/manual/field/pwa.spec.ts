@@ -183,13 +183,31 @@ test.describe("field PWA · shell-и офлайн", () => {
     // Ҳолати шабакаро ба ҳуҷҷати НАВ мерасонем (сабаб дар `reassertOffline`).
     await reassertOffline(context);
 
-    // Ва акнун assertion-и ДУЮМ, ки на камтар муҳим аст: `field-offline-banner`
+    // Ва акнун assertion-и ДУЮМ, ки на камтар муҳим аст: `field-offline-blocked`
     // компоненти МИЗОҶ мебошад — HTML-и SSR онро надорад ва вай танҳо баъди
     // hydration пайдо мешавад. Яъне намоён шудани он исбот мекунад, ки на
     // танҳо HTML, балки қисмҳои `/_next/static/*` низ аз кэш омаданд ва React
     // БЕ ШАБАКА ба кор даромад.
-    await expect(authedPage.getByTestId("field-offline-banner")).toBeVisible();
+    //
+    // *** ЧАРО МАҲЗ `blocked`, НА `banner` — ИН ҶО ASSERTION ХАТО БУД ***
+    // Ду ҳолати офлайн ду маркери ГУНОГУН доранд ва фарқи онҳо дар
+    // `features/field/__tests__/shell.test.tsx` баста шудааст:
+    //   * `field-offline-banner`  — офлайн ВА сессия дар хотира ЗИНДА аст;
+    //   * `field-offline-blocked` — офлайн ВА `me === null`.
+    // Ин ҷо саҳифа маҳз RELOAD шудааст: токени дастрасӣ танҳо дар ХОТИРА буд,
+    // reload онро мепартояд, ва `refreshSession()` ба `/api/v1/auth/refresh/`
+    // мезанад — роҳе, ки SW ҚАСДАН ҳеҷ гоҳ кэш намекунад (`bhflIsPrivatePath`).
+    // Бе шабака он ҳатман меафтад, яъне `me === null` ва экрани ДУРУСТ маҳз
+    // `blocked` аст. Худи ҳамин ҳолат дар ҳисоботи §20 бо стеки зинда чен шуд:
+    //     STATUS: 200  fromSW: true  TESTIDS: ["field-offline-blocked"]
+    // Қуввати assertion бетағйир мемонад: `blocked` низ компоненти МИЗОҶ аст ва
+    // танҳо пас аз hydration пайдо мешавад (ниг. сарлавҳаи ҳамин файл, ки
+    // аллакай маҳз ҳамин маркерро номбар мекунад).
+    await expect(authedPage.getByTestId("field-offline-blocked")).toBeVisible();
     await expect(authedPage.locator(".bhfl-app")).toBeVisible();
+    // Матни РОСТҚАВЛОНА: барнома ҳеҷ гоҳ намегӯяд, ки корбар аз система
+    // баромадааст — сабаб шабака аст, на сессия (§28).
+    await expect(authedPage.locator("body")).toContainText("набаромадаед");
 
     await context.setOffline(false);
   });

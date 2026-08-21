@@ -9,7 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { viewport as rootViewport } from "../../../layout";
 import { metadata as fieldMetadata } from "../../../(field)/layout";
@@ -495,5 +495,116 @@ describe("PWA · ҳадафи ламс", () => {
   it("чархиши ламсӣ барои iOS эълон шудааст", () => {
     expect(FIELD_SHARED_CSS).toContain("-webkit-overflow-scrolling: touch");
     expect(FIELD_SHARED_CSS).toContain("touch-action: manipulation");
+  });
+});
+
+// =============================================================================
+// N. `controllerchange` — боркунии дубораи АВВАЛИН кушодани барнома
+// =============================================================================
+//
+// *** НУҚСИ ВОҚЕӢ, КИ ИН БЛОК ОНРО МЕБАНДАД ***
+// `useFieldServiceWorker` ба `controllerchange` обуна мешавад ва саҳифаро аз
+// нав бор мекунад. Мақсад ЯГОНА аст: пас аз `SKIP_WAITING` нусхаи НАВ идораро
+// мегирад ва саҳифа бояд онро бигирад. Вале ҳамон ҳодиса дар АВВАЛИН насб низ
+// меояд, зеро `public/sw.js` дар `activate` `clients.claim()` мекунад — ва
+// саҳифае, ки ҳанӯз ҳеҷ контроллер надошт, бе ҳеҷ сабаб reload мешуд.
+//
+// ЧЕНИ ЗИНДА (Chromium, стеки корӣ, профили тоза, як `goto`):
+//     /field/today -> POST /auth/refresh/, GET /auth/me/,
+//                     POST /auth/refresh/, GET /auth/me/      (ду мавҷ)
+//     /projects    -> POST /auth/refresh/, GET /auth/me/       (як мавҷ)
+// ва `GET /api/v1/field/today/` низ ду бор мерафт — маҳз он чи
+// `e2e/manual/field/photo-upload.spec.ts` бо `toHaveLength(1)` мебандад.
+//
+// Ин ҷо ҲАРДУ ҳолат санҷида мешаванд: насби АВВАЛ (бе контроллер) reload
+// НАКУНАД, ва НАВСОЗӢ (контроллери мавҷуд) reload КУНАД.
+
+describe("PWA · Service Worker ва боркунии дубора", () => {
+  interface Harness {
+    reloads: () => number;
+    fire: () => void;
+  }
+
+  /**
+   * Муҳити SW-и сохта.
+   *
+   * `window` ЯКҶОЯ stub КАРДА НАМЕШАВАД: `renderHook` ба худи `window`-и jsdom
+   * ниёз дорад ва ивазкунии он React-ро бо «Should not already be working»
+   * мекушад (санҷида шуд). Иваз мешавад ТАНҲО `window.location` — ҳамон як
+   * чизе, ки санҷиданӣ аст.
+   */
+  function mountHarness(hadController: boolean): Harness {
+    const listeners: Array<() => void> = [];
+    let reloads = 0;
+
+    vi.stubGlobal("navigator", {
+      serviceWorker: {
+        controller: hadController ? {} : null,
+        register: vi.fn().mockResolvedValue({
+          waiting: null,
+          installing: null,
+          addEventListener: () => undefined,
+        }),
+        addEventListener: (type: string, listener: () => void) => {
+          if (type === "controllerchange") listeners.push(listener);
+        },
+        removeEventListener: () => undefined,
+      },
+    });
+
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      writable: true,
+      value: {
+        ...original,
+        reload: () => {
+          reloads += 1;
+        },
+      },
+    });
+    restore = () => {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        writable: true,
+        value: original,
+      });
+      vi.unstubAllGlobals();
+    };
+
+    return {
+      reloads: () => reloads,
+      fire: () => {
+        for (const listener of listeners) listener();
+      },
+    };
+  }
+
+  let restore: () => void = () => undefined;
+  afterEach(() => {
+    restore();
+    restore = () => undefined;
+  });
+
+  it("насби АВВАЛ (`clients.claim()`) саҳифаро аз нав бор НАМЕКУНАД", async () => {
+    const { useFieldServiceWorker } = await import("../shared/serviceWorker");
+    const { renderHook } = await import("@testing-library/react");
+    const harness = mountHarness(false);
+    const { unmount } = renderHook(() => useFieldServiceWorker());
+    harness.fire();
+    expect(harness.reloads()).toBe(0);
+    // Ошкоро — то тозакунии effect ҳанӯз `navigator`-и сохтаро бинад.
+    unmount();
+  });
+
+  it("НАВСОЗӢ (контроллери мавҷуд) саҳифаро ЯК бор аз нав бор мекунад", async () => {
+    const { useFieldServiceWorker } = await import("../shared/serviceWorker");
+    const { renderHook } = await import("@testing-library/react");
+    const harness = mountHarness(true);
+    const { unmount } = renderHook(() => useFieldServiceWorker());
+    harness.fire();
+    harness.fire();
+    expect(harness.reloads()).toBe(1);
+    unmount();
   });
 });
