@@ -48,6 +48,9 @@ const DEMO_TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
 const LOCALE_STORAGE_KEY = "bh.locale";
 
+/** Матни огоҳии ҳадди суръат — ҳамон сатре, ки `platformErrorKey` медиҳад. */
+const TXT_THROTTLED = "Хеле зиёд дархост";
+
 test.use({ viewport: PHONE });
 
 // -----------------------------------------------------------------------------
@@ -224,6 +227,44 @@ async function openConsolePage(page: Page, path: string): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
+/**
+ * Саҳифаи консолро мекушояд ва то ОМАДАНИ маълумот интизор мешавад.
+ *
+ * *** ЧАРО ҶУДО АЗ `waitForConsoleBudget` ***
+ *
+ * Он ёвар пеш аз тест ЯК дархост мезанад ва мебинад, ки буҷет ҳаст. Вале
+ * ҳадди суръат ҳисобкунаки тирезавист: як дархости озод маънои «се саҳифаи
+ * оянда низ мегузаранд»-ро НАДОРАД. Дар иҷрои пурраи маҷмӯа маҳз ҳамин рух
+ * дод — санҷиши буҷет сабз буд, ва баъд ҲАМИН тест се саҳифа мекушод ва
+ * саҳифаи сеюм `429` мегирифт.
+ *
+ * Аломати он дар снапшот равшан аст (ва акнун РОСТҚАВЛОНА навишта мешавад,
+ * ниг. `PlatformPager`):
+ *
+ *     alert: Хеле зиёд дархост; лутфан интизор шавед.
+ *     Саҳифа 1 аз — · Ҳамагӣ: —
+ *
+ * Бе ҷадвал тести «реҷаи кортӣ» коре карда наметавонад, бинобар ин интизорӣ
+ * дар ҷои ИСТИФОДА мешавад: агар огоҳии ҳад пайдо шавад, саҳифа пас аз
+ * танаффус аз нав бор мешавад. Ҳадди суръат суст карда НАМЕШАВАД — он
+ * дарвозаи ВОҚЕИИ маҳсул аст ва кор карданаш камбудӣ нест.
+ */
+async function openConsolePageWithData(page: Page, path: string, attempts = 6): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    await openConsolePage(page, path);
+    const throttled = await page
+      .getByText(TXT_THROTTLED, { exact: false })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (!throttled) return;
+    if (attempt >= attempts) {
+      throw new Error(`${path}: пас аз ${attempts} кӯшиш ҳамоно ҳадди суръат`);
+    }
+    await sleep(15_000);
+  }
+}
+
 async function expectNoLateralScroll(page: Page, path: string): Promise<void> {
   await openConsolePage(page, path);
 
@@ -323,7 +364,7 @@ test.describe("консоли платформа: лағжиши уфуқӣ да
     // маротиба мекашид. Ин ҷо `thead` ҳамчун ИСБОТИ иҷрошавии ҳамон қоидаи
     // CSS санҷида мешавад — дар реҷаи кортӣ он `display: none` мегирад.
     for (const path of ["/platform/audit", "/platform/members", "/platform/support-sessions"]) {
-      await openConsolePage(page, path);
+      await openConsolePageWithData(page, path);
       const table = page.locator("table").first();
       await expect(table, `${path}: ҷадвал ёфт нашуд`).toBeVisible();
 
