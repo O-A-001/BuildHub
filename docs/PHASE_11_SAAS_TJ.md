@@ -103,6 +103,36 @@ Phase 11 қабати нав месозад, вале ҳеҷ пойдевори 
 `finance` · `workforce` · `executive` · `customer_portal` · `public_website` ·
 `custom_domain` · `api_access` · `exports` · `advanced_analytics`.
 
+### `advanced_analytics` — қарори v1
+
+Барои v1 `advanced_analytics` имконияти **пулакӣ** аст: `starter` баста,
+`professional`, `business` ва `enterprise` фаъол. Ин дар каталоги план
+(`Plan.entitlements`) нигоҳ дошта мешавад, на дар код ва на дар UI.
+
+Дарвоза синф аст, на декоратор — `permissions_saas.RequiresAdvancedAnalytics`.
+Сабаб: декоратор ба методи мушаххас часпида мешавад ва зерсинфе, ки `get`-ро
+бознависӣ мекунад, онро ХОМӮШОНА гум мекунад; синф бо `permission_classes`
+мерос мегирад. Он ба ҳафт пойгоҳи analytics васл шудааст (crm, construction,
+warehouse, procurement, finance, workforce, equipment).
+
+`tests/test_advanced_analytics_entitlement.py` гейти СИНФӢ аст: он
+`get_resolver()`-ро мегардад ва ҲАР роҳеро, ки `analytics` дорад, талаб
+мекунад, ки дарвоза дошта бошад. Роҳи нави analytics бе дарвоза тестро сурх
+мекунад. Ягона истисно `/api/v1/platform/analytics/` аст (super admin ширкат
+надорад), ва он дар `EXEMPT_ANALYTICS_ROUTES` ошкоро номбар шудааст, бо
+санҷиши кӯҳнашавӣ.
+
+Ченкунии зинда дар як ҳисоб, ҳамон ҳафт роҳ, танҳо план иваз шуд:
+
+```
+starter        7/7 → 403 feature_not_available
+professional   7/7 → 200
+```
+
+UI ҳеҷ рамзи планро сахт наменависад — `packages/types` танҳо номи
+имконият дорад ва `packages/i18n` тарҷумаи онро; худи қарор аз
+`entitlement_snapshot` меояд.
+
 **6 ҳудуд** (`limit_registry.LIMIT_CODES`), ҳар кадом бо `resolver`:
 
 | Калид | Воҳид | Манбаи ҳақиқат |
