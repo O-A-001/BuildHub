@@ -518,8 +518,32 @@ export const publicTest = base.extend<
  * мешаванд (`getBoundingClientRect().right`). Онҳо аз `overflow-x` ВОБАСТА
  * НЕСТАНД: `clip` танҳо лағжишро мебандад, на ҷойгиршавии қуттиро.
  *
- * `position: fixed` истисно мешавад: чунин унсур (мас. панели пӯшидашудаи
- * меню) аз viewport берун меистад ва ба лағжиши ҳуҷҷат сабаб намешавад.
+ * *** ЧАРО АҶДОДҲО ТАФТИШ МЕШАВАНД — ИН ҶО МУСБАТИ БАРДУРӮҒ БУД ***
+ *
+ * Нусхаи аввал танҳо `position: fixed`-и ХУДИ унсурро истисно мекард. Ин кам
+ * буд: унсуре, ки дар дохили обёрткаи `overflow-x: auto` мехобад (ҷадвали
+ * васеъ, панели лағжанда), метавонад аз viewport берун барояд ва ба лағжиши
+ * ҲУҶҶАТ ҳеҷ рабте надошта бошад — контейнер ХУДАШ онро мегирад.
+ *
+ * ДУ ЧЕНКУНИИ ЗИНДА (§20), ҳарду мусбати бардурӯғ:
+ *   /units дар 390px           ин ёридиҳанда 591px гуфт, лағжиши воқеӣ 0
+ *   портал, `.bottom-nav`      ин ёридиҳанда 725px гуфт; худи панель `fixed`
+ *                              аст, вале ФАРЗАНДОНИ он static мемонанд
+ *
+ * Ду агенти мустақил маҷбур шуданд ченкунии ХУДРО нависанд ва ҳарду ҳамон
+ * хулосаро гирифтанд. Мусбати бардурӯғ аз манфии бардурӯғ камтар хатарнок
+ * аст, вале нархи худро дорад: он гейтро БЕЭЪТИМОД мекунад ва одам ба
+ * «инро нодида гир» одат мекунад — ва рӯзи камбудии ВОҚЕӢ ҳамон одат кор
+ * мекунад.
+ *
+ * Ҳоло занҷири аҷдодҳо тафтиш мешавад: агар ягон аҷдод `position: fixed`
+ * бошад ё `overflow-x`-и он `auto`/`scroll`/`hidden`/`clip` бошад, унсур ба
+ * лағжиши ҳуҷҷат саҳм гузошта НАМЕТАВОНАД.
+ *
+ * `html` ва `body` аз ин қоида ИСТИСНОанд ва ин ҷои нозук аст: маҳз онҳо
+ * `overflow-x: clip` доранд (ҳамон доме, ки дар боло тавсиф шуд). Агар онҳо
+ * ҳам ҳамчун «буранда» ҳисоб мешуданд, ҳар унсури саҳифа истисно мешуд ва
+ * ёридиҳанда боз ГЕЙТИ КӮР мегашт — ин дафъа хомӯшона.
  */
 export interface ViewportOverflow {
   /** Чанд пиксел тарафи рости васеътарин унсур аз viewport берун аст. */
@@ -535,12 +559,32 @@ export async function measureViewportOverflow(
 ): Promise<ViewportOverflow> {
   return page.evaluate(() => {
     const width = document.documentElement.clientWidth;
+    const root = document.documentElement;
+    const body = document.body;
+
+    /**
+     * Оё ин унсур дар дохили контейнере мехобад, ки ӯро МЕГИРАД?
+     *
+     * `html`/`body` ҳисоб намешаванд — ниг. эзоҳи функсия: маҳз онҳо
+     * `overflow-x: clip` доранд ва бо онҳо ҳама чиз истисно мешуд.
+     */
+    const isContained = (element: Element): boolean => {
+      let node: Element | null = element;
+      while (node !== null && node !== body && node !== root) {
+        const style = getComputedStyle(node);
+        if (style.position === "fixed") return true;
+        if (node !== element && /^(auto|scroll|hidden|clip)$/.test(style.overflowX)) return true;
+        node = node.parentElement;
+      }
+      return false;
+    };
+
     let beyond = 0;
     let culprit = "(ёфт нашуд)";
     for (const element of Array.from(document.querySelectorAll("body *"))) {
       const rect = element.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
-      if (getComputedStyle(element).position === "fixed") continue;
+      if (isContained(element)) continue;
       const over = rect.right + window.scrollX - width;
       if (over > beyond) {
         beyond = over;
