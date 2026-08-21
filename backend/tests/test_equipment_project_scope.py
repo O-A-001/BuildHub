@@ -37,6 +37,8 @@ from __future__ import annotations
 
 import datetime as dt
 
+import uuid
+
 import pytest
 from django.core.cache import cache
 from django.utils import timezone
@@ -84,11 +86,50 @@ def _clean_cache():
 
 
 # --- ёридиҳандаҳо -------------------------------------------------------------
-def _member(company, user, role="warehouse_manager"):
+def _narrow_role(company):
+    """Нақши ФАРМОИШӢ бо ҳамаи кодҳо ба ҷуз `COMPANY_WIDE_PROJECT_CODES`.
+
+    *** ЧАРО ШАБЛОНИ `warehouse_manager` ИН ҶО КОР НАМЕКУНАД ***
+
+    Он шаблон коди `project.view_all`-ро дорад: флоти техника аз они ШИРКАТ
+    аст ва анбордор ҳеҷ гоҳ `ConstructionRoleAssignment` намегирад, пас барои
+    ӯ маҳдудияти лоиҳа маъно надорад.
+
+    Вале ҳамин чиз ин файлро бемаъно мекунад: бо чунин актёр ҳар тести доира
+    ҳамеша сабз мешавад ва ҲЕҶ ЧИЗРО исбот намекунад. Аз ин рӯ актёр нақши
+    фармоишӣ мегирад — ҳамон ҳолати корбари воқеӣ, ки доира ба ӯ дахл дорад.
+    """
+    from apps.permissions.constants import ALL_CODES
+    from apps.permissions.models import Permission, Role, RolePermission
+    from apps.permissions.services.authz import COMPANY_WIDE_PROJECT_CODES
+
+    role = Role.objects.create(
+        company=company,
+        code=f"narrow-eq-{uuid.uuid4().hex[:8]}",
+        name="Narrow equipment role",
+        is_system=False,
+        is_active=True,
+    )
+    wanted = [code for code in ALL_CODES if code not in set(COMPANY_WIDE_PROJECT_CODES)]
+    RolePermission.objects.bulk_create(
+        [
+            RolePermission(role=role, permission=permission)
+            for permission in Permission.objects.filter(code__in=wanted)
+        ]
+    )
+    return role
+
+
+def _member(company, user, role=None):
     membership = Membership.objects.create(
         company=company, user=user, status=Membership.Status.ACTIVE
     )
-    assign_role(membership, role)
+    if role is None:
+        from apps.permissions.models import MembershipRole
+
+        MembershipRole.objects.create(membership=membership, role=_narrow_role(company))
+    else:
+        assign_role(membership, role)
     create_default_scope(membership, "company")
     return membership
 
