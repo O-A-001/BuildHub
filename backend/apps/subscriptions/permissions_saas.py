@@ -77,12 +77,10 @@ from typing import Any
 
 from rest_framework.permissions import BasePermission
 
-
 from apps.common import exceptions as err
 
-from .feature_registry import Feature
-
 from . import services_entitlements as entitlements
+from .feature_registry import Feature
 
 __all__ = ["RequiresFeature", "require_feature_gate"]
 

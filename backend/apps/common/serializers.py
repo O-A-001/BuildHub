@@ -102,7 +102,9 @@ class ProjectScopedPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
     лоиҳа умумиширкатист ва барои ҳама дастрас мемонад.
     """
 
-    def __init__(self, model, *, project_field: str = "project_id", nullable: bool = False, **kwargs):
+    def __init__(
+        self, model, *, project_field: str = "project_id", nullable: bool = False, **kwargs
+    ):
         self._model = model
         self._project_field = project_field
         self._nullable = nullable
@@ -133,7 +135,11 @@ class ProjectScopedPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
             # Роҳи `__isnull` аз худи майдон сохта мешавад: `warehouse__project_id`
             # -> `warehouse__project__isnull`. Ҳамон намунаи
             # `ProjectScopedViewSetMixin`.
-            base = self._project_field[:-3] if self._project_field.endswith("_id") else self._project_field
+            base = (
+                self._project_field[:-3]
+                if self._project_field.endswith("_id")
+                else self._project_field
+            )
             condition = condition | Q(**{f"{base}__isnull": True})
         return queryset.filter(condition)
 

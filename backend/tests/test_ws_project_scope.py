@@ -257,9 +257,9 @@ def test_member_without_any_assignment_follows_the_same_rule_as_rest(make_compan
     project_a = _project(company, "Лоиҳаи A")
     user = make_user(f"stranger{_next()}@example.com")
     membership = _member(company, user, ["finance.view"])
-    assert authz.project_scope_ids(membership) == (), (
-        "қарордоди authz иваз шуд — гейти WS-ро ба ҳамон қарор оред"
-    )
+    assert (
+        authz.project_scope_ids(membership) == ()
+    ), "қарордоди authz иваз шуд — гейти WS-ро ба ҳамон қарор оред"
 
     silent = asyncio.run(
         _silent_after(

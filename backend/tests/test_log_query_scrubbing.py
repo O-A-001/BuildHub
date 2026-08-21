@@ -31,7 +31,9 @@ def _record(*args: object) -> logging.LogRecord:
 
 def test_the_token_never_reaches_the_message():
     scrubber = QueryStringScrubber()
-    record = _record("172.23.0.8:38486", "/ws/notifications/?token=eyJhbGciOiJIUzI1NiJ9.payload.sig")
+    record = _record(
+        "172.23.0.8:38486", "/ws/notifications/?token=eyJhbGciOiJIUzI1NiJ9.payload.sig"
+    )
 
     assert scrubber.filter(record) is True
 

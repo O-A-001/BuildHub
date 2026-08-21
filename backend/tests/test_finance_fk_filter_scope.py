@@ -189,9 +189,9 @@ def _pair(client, url, param, real_out_of_scope, ghost=GHOST):
 
 def _same(first, second) -> None:
     """Ду ҷавоб бояд аз ҳам ФАРҚ НАДОШТА БОШАНД — маҳз ин оракулро мебандад."""
-    assert first.status_code == second.status_code, (
-        f"оракул: сатри воқеӣ {first.status_code}, UUID-и хаёлӣ {second.status_code}"
-    )
+    assert (
+        first.status_code == second.status_code
+    ), f"оракул: сатри воқеӣ {first.status_code}, UUID-и хаёлӣ {second.status_code}"
     if first.status_code == 200:
         assert first.json()["count"] == second.json()["count"]
     else:

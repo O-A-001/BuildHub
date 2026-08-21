@@ -134,9 +134,9 @@ def test_every_declared_event_has_a_permission_mapping():
         for event in sorted(getattr(module, "EVENTS", ())):
             if ws.required_permission(event) is ws.UNKNOWN_EVENT:
                 missing.append(f"{name}:{event}")
-    assert not missing, (
-        f"рӯйдодҳои бе иҷозат дар _DOMAIN_PERMISSIONS (fail-closed онҳоро мепартояд): {missing}"
-    )
+    assert (
+        not missing
+    ), f"рӯйдодҳои бе иҷозат дар _DOMAIN_PERMISSIONS (fail-closed онҳоро мепартояд): {missing}"
 
 
 def test_scope_table_covers_exactly_the_same_prefixes_as_the_permission_table():
@@ -345,9 +345,9 @@ def test_workforce_view_alone_does_not_open_attendance_events(make_company, make
         return message
 
     msg = asyncio.run(run())
-    assert msg["data"]["event"] == workforce_events.WORKER_ASSIGNED, (
-        "рӯйдоди ҳозирӣ бе workforce.view_attendance расид"
-    )
+    assert (
+        msg["data"]["event"] == workforce_events.WORKER_ASSIGNED
+    ), "рӯйдоди ҳозирӣ бе workforce.view_attendance расид"
 
 
 @pytest.mark.django_db(transaction=True)

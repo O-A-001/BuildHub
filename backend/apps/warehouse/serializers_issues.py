@@ -178,7 +178,6 @@ class MaterialIssueLineWriteSerializer(serializers.Serializer):
         return attrs
 
 
-
 # *** ЧАРО FK-ҲОИ ЗЕР ДОИРАИ ЛОИҲА МЕГИРАНД ***
 #
 # Viewset-ҳои волид (`views_issues.py`, `views_receiving.py`) доираи ХОНИШро
