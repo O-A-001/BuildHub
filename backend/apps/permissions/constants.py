@@ -1987,8 +1987,39 @@ _ENGINEERING = _merge(_ENGINEERING, ["file.upload"])
 # `contractor`, `procurement_manager`, `branch_manager` — маҳз ҳамон
 # нақшҳое, ки корашон ба лоиҳаи МУШАХХАС баста аст. Онҳо лоиҳаҳои таъиноти
 # худро мебинанд ва бе таъинот ҲЕҶ ЧИЗ.
+#
+# 【ЧАРО СЕ БАНДЛИ ДИГАР БАЪДТАР ИЛОВА ШУДАНД】
+#
+# Ду бандли боло кофӣ буданд ҳисоб мешуд, вале иҷрои ПУРРАИ маҷмӯа 21 тести
+# мавҷударо сурх нишон дод — ва ҳамаашон як шакл доштанд: корбар ҳуҷҷат
+# месохт (`201`) ва фавран онро гум мекард (`404`). Намунаи гӯёи он
+# `test_api_issue_full_flow` аст: анбордор `material-issue` месозад ва ба
+# `submit/`-и ҲАМОН сатр `404` мегирад.
+#
+# Сабаб маҳз ҳамин ҷо буд. Далели `_ACCOUNTING` калима ба калима ба ин се
+# бандл низ дахл дорад:
+#
+#   * `_WAREHOUSE_ROLE` — анбордор дар майдон нақши СОХТМОНӢ надорад ва
+#     ҳеҷ гоҳ `ConstructionRoleAssignment` намегирад. Феҳристи мавод, воҳиди
+#     ченак ва анбори МАРКАЗӢ аз рӯи табиати худ байнилоиҳавианд.
+#   * `_HR_ROLE` — парвандаи кадрӣ ба ШИРКАТ тааллуқ дорад, на ба лоиҳа;
+#     шӯъбаи кадр набояд кормандони худро гум кунад.
+#   * `_DOCUMENT_CONTROL` — маркази ҳуҷҷат ҚАСДАН рӯи ҲАМАИ модулҳо кор
+#     мекунад (ниг. қарордоди `apps/documents`), пас нозири ҳуҷҷат бе ин код
+#     маркази худро холӣ медид.
+#   * `_SALES`/`_SALES_MANAGER`/`_SALES_AGENT` — фурӯшанда хонаро дар ҳар
+#     лоиҳаи ширкат мефурӯшад; каталог ва банд байнилоиҳавианд.
+#
+# Ин РӮЙХАТИ САФЕДИ ошкор аст, на пешфарзи хомӯш: нақши нав ба таври
+# худкор умумиширкатӣ намешавад ва бояд ин ҷо ном бурда шавад.
 _MANAGER = _merge(_MANAGER, ["project.view_all"])
 _ACCOUNTING = _merge(_ACCOUNTING, ["project.view_all"])
+_WAREHOUSE_ROLE = _merge(_WAREHOUSE_ROLE, ["project.view_all"])
+_HR_ROLE = _merge(_HR_ROLE, ["project.view_all"])
+_DOCUMENT_CONTROL = _merge(_DOCUMENT_CONTROL, ["project.view_all"])
+_SALES = _merge(_SALES, ["project.view_all"])
+_SALES_MANAGER = _merge(_SALES_MANAGER, ["project.view_all"])
+_SALES_AGENT = _merge(_SALES_AGENT, ["project.view_all"])
 
 # role_code -> (display name, [permission codes] | "*" for all)
 ROLE_TEMPLATES: dict[str, tuple[str, str | list[str]]] = {
