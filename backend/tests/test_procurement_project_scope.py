@@ -469,3 +469,97 @@ def test_shared_order_without_a_project_stays_visible_to_everyone(scene):
     shared = scene["rows"]["shared"]["order"]
     for key in ("owner_client", "scoped_client", "stranger_client", "wide_client"):
         assert scene[key].get(f"{ORDERS_URL}{shared.pk}/").status_code == 200, key
+
+
+# =============================================================================
+# 8. Занҷири ВОҚЕИИ таъминот — «майдон дархост мекунад → харидор мехарад»
+# =============================================================================
+# 【КАМБУДИИ ЗИНДА, КИ ИН БЛОК МЕБАНДАД — QA-и чандинақшии §13】
+#
+# Дар стеки зинда (ширкати ``412123f1…``) чен шуд:
+#
+#   POST /api/v1/procurement/purchase-requests/ {project: A} (муҳандис) → 201
+#        PR-2026-000009
+#   GET  /api/v1/procurement/purchase-requests/              (харидор)  → count=0
+#   GET  /api/v1/procurement/purchase-requests/<id>/         (харидор)  → 404
+#   POST /api/v1/procurement/purchase-requests/ {project: A} (харидор)  → 400
+#        details=[{field: "project", code: "does_not_exist"}]
+#
+# ``procurement_manager`` ``project.view_all`` надошт, ва
+# ``ConstructionRoleAssignment.Role`` қимати ``procurement`` НАДОРАД — яъне
+# ягона роҳи доира додан ба харидор нақши сохтмонии БЕГОНА (``engineer``)
+# буд, ҳамон тавре ки ``tests/test_finance_commitment.py::_assign_to_project``
+# маҷбур шуда буд. Ин ҷо ҳамон занҷир БЕ ягон таъиноти лоиҳа санҷида мешавад.
+def _procurement_manager(company, user):
+    return _member(company, user, "procurement_manager")
+
+
+def test_buyer_without_any_project_assignment_sees_the_site_request(scene, make_user, auth_client):
+    """Харидори БЕ ягон таъинот дархости лоиҳавиро мебинад ва мекушояд."""
+    buyer = make_user()
+    _procurement_manager(scene["company"], buyer)
+    client = auth_client(buyer, scene["company"])
+
+    membership = Membership.objects.get(company=scene["company"], user=buyer)
+    assert authz.project_scope_ids(membership) is None
+
+    request_a = scene["rows"]["a"]["request"]
+    assert client.get(f"{REQUESTS_URL}{request_a.pk}/").status_code == 200
+    assert _count(client, REQUESTS_URL) == _count(scene["owner_client"], REQUESTS_URL)
+
+
+def test_buyer_without_any_project_assignment_can_raise_a_project_request(
+    scene, make_user, auth_client
+):
+    """``project`` ба ``does_not_exist`` намеафтад — ин ҳамон 400-и зинда буд."""
+    buyer = make_user()
+    _procurement_manager(scene["company"], buyer)
+    client = auth_client(buyer, scene["company"])
+
+    response = client.post(
+        REQUESTS_URL,
+        {"project": str(scene["a"].pk), "required_date": TODAY.isoformat(), "priority": "normal"},
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    assert response.json()["project"] == str(scene["a"].pk)
+
+
+def test_buyer_sees_orders_of_every_project(scene, make_user, auth_client):
+    """Фармоиши ҳар ду лоиҳа — вагарна харидор нимаи кори худро гум мекунад."""
+    buyer = make_user()
+    _procurement_manager(scene["company"], buyer)
+    client = auth_client(buyer, scene["company"])
+
+    for key in ("a", "b", "shared"):
+        order = scene["rows"][key]["order"]
+        assert client.get(f"{ORDERS_URL}{order.pk}/").status_code == 200, key
+
+
+def test_the_wide_scope_does_not_hand_the_buyer_an_approval(scene, make_user, auth_client):
+    """ДОИРА ≠ ИҶОЗАТ: харидор ҳамон тавр тасдиқ карда наметавонад.
+
+    Агар рӯзе касе ``project.view_all``-ро бо ``procurement.approve`` омехта
+    кунад, ин тест сурх мешавад — ва ҳамон лаҳза ҷудокунии вазифаҳо
+    (худаш дархост мекунад, худаш тасдиқ мекунад) вайрон мешуд.
+    """
+    buyer = make_user()
+    membership = _procurement_manager(scene["company"], buyer)
+    assert authz.has_permission(membership, authz.PROJECT_VIEW_ALL)
+    assert not authz.has_permission(membership, "procurement.approve")
+
+    request_a = scene["rows"]["a"]["request"]
+    response = auth_client(buyer, scene["company"]).post(
+        f"{REQUESTS_URL}{request_a.pk}/approve/",
+        {"expected_version": request_a.row_version},
+        format="json",
+    )
+    assert response.status_code == 403, response.data
+
+
+def test_a_project_scoped_construction_role_is_still_narrowed(scene, make_user, auth_client):
+    """Кушодани харид доираи нақшҳои МАЙДОНро нашикаст."""
+    membership = Membership.objects.get(company=scene["company"], user=scene["stranger"])
+    assert authz.project_scope_ids(membership) == ()
+    request_b = scene["rows"]["b"]["request"]
+    assert scene["stranger_client"].get(f"{REQUESTS_URL}{request_b.pk}/").status_code == 404

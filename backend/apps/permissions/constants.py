@@ -1984,8 +1984,9 @@ _ENGINEERING = _merge(_ENGINEERING, ["file.upload"])
 #     майдон нақши сохтмонӣ надорад), бе ин код рӯйхати ХОЛӢ мегирифт.
 #
 # 【БА КӢ ҚАСДАН ДОДА НАМЕШАВАД】 `project_manager`, `engineer`, `foreman`,
-# `contractor`, `procurement_manager`, `branch_manager` — маҳз ҳамон
-# нақшҳое, ки корашон ба лоиҳаи МУШАХХАС баста аст. Онҳо лоиҳаҳои таъиноти
+# `contractor`, `branch_manager` — маҳз ҳамон нақшҳое, ки корашон ба лоиҳаи
+# МУШАХХАС баста аст ва барои ҳар кадоми онҳо дар
+# `ConstructionRoleAssignment.Role` қимати МОС ҲАСТ. Онҳо лоиҳаҳои таъиноти
 # худро мебинанд ва бе таъинот ҲЕҶ ЧИЗ.
 #
 # 【ЧАРО СЕ БАНДЛИ ДИГАР БАЪДТАР ИЛОВА ШУДАНД】
@@ -2004,6 +2005,41 @@ _ENGINEERING = _merge(_ENGINEERING, ["file.upload"])
 #     ченак ва анбори МАРКАЗӢ аз рӯи табиати худ байнилоиҳавианд.
 #   * `_SALES`/`_SALES_MANAGER`/`_SALES_AGENT` — фурӯшанда хонаро дар ҳар
 #     лоиҳаи ширкат мефурӯшад; каталог ва банд байнилоиҳавианд.
+#
+# 【ЧАРО `_PROCUREMENT_ROLE` БАЪДТАР ИЛОВА ШУД — ҲАМОН ДАЛЕЛИ АНБОР】
+#
+# QA-и чандинақшии §13 дар стеки зинда занҷири АСОСИИ таъминотро чен кард:
+#
+#   POST /api/v1/procurement/purchase-requests/ {project: A}   (муҳандис) → 201
+#   GET  /api/v1/procurement/purchase-requests/                (харидор)  → count=0
+#   GET  /api/v1/procurement/purchase-requests/<ҳамон id>/     (харидор)  → 404
+#   POST /api/v1/procurement/purchase-requests/ {project: A}   (харидор)  → 400
+#        details=[{field: "project", code: "does_not_exist"}]
+#
+# Яъне нақше, ки ТАМОМИ вазифааш коркарди дархости харид аст, ягон дархости
+# лоиҳавиро на мебинад ва на месозад. Ин ҳамон синфи «созед → 404».
+#
+# 【ЧАРО РОҲИ ДИГАР НЕСТ】 `ConstructionRoleAssignment.Role` ҳашт қимат дорад
+# ва ҳамаашон СОХТМОНӢанд: `project_manager`, `site_manager`, `foreman`,
+# `engineer`, `quality_inspector`, `safety_officer`, `document_controller`,
+# `contractor`. Қимати `procurement` НЕСТ. Яъне ягона роҳи додани доира ба
+# харидор — ба ӯ нақши сохтмонии БЕГОНА додан. Маҳз ҳаминро тестҳои мавҷуда
+# мекунанд: `tests/test_finance_commitment.py::_assign_to_project` харидорро
+# бо `role="engineer"` ба лоиҳа мебандад ва дар docstring мегӯяд «БЕ он
+# корбари лоиҳавӣ лоиҳаро дар FK НИШОН ДОДА НАМЕТАВОНАД». Дар маҳсулот ин
+# маънои дурӯғи маълумотӣ дорад: харидор дар ҳисоботи «кӣ дар лоиҳа масъул
+# аст» ҳамчун муҳандис пайдо мешавад.
+#
+# Далели `_WAREHOUSE_ROLE` калима ба калима ҳамин ҷо кор мекунад: харидор
+# низ дар майдон нақши СОХТМОНӢ надорад ва ҳеҷ гоҳ
+# `ConstructionRoleAssignment` намегирад. Таъминот аз рӯи табиати худ
+# функсияи МАРКАЗИИ ширкат аст — як шӯъба барои ҳамаи лоиҳаҳо харид мекунад,
+# ҳамон тавре ки анбори марказӣ барои ҳамаи лоиҳаҳо мавод нигоҳ медорад.
+#
+# 【ЧАРО ИН ДАРВОЗАИ ТАСДИҚРО НАМЕКУШОЯД】 `project.view_all` танҳо ДОИРА
+# медиҳад, на иҷозат. `procurement.approve` ба харидор дода НАМЕШАВАД ва
+# ҳамон тавр намемонад: §13 чен кард, ки харидор дархости ХУДРО тасдиқ карда
+# наметавонад (403 `procurement.approve`) — он қабат дасторасӣ нахӯрд.
 #
 # 【ЧАРО `hr_manager` ВА `document_controller` ДАР РӮЙХАТ НЕСТАНД】
 #
@@ -2026,6 +2062,7 @@ _ENGINEERING = _merge(_ENGINEERING, ["file.upload"])
 _MANAGER = _merge(_MANAGER, ["project.view_all"])
 _ACCOUNTING = _merge(_ACCOUNTING, ["project.view_all"])
 _WAREHOUSE_ROLE = _merge(_WAREHOUSE_ROLE, ["project.view_all"])
+_PROCUREMENT_ROLE = _merge(_PROCUREMENT_ROLE, ["project.view_all"])
 _SALES = _merge(_SALES, ["project.view_all"])
 _SALES_MANAGER = _merge(_SALES_MANAGER, ["project.view_all"])
 _SALES_AGENT = _merge(_SALES_AGENT, ["project.view_all"])
