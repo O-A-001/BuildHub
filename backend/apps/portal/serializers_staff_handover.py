@@ -18,7 +18,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
 from apps.projects.models import Project
 
@@ -192,9 +195,12 @@ class HandoverChecklistTemplateCreateSerializer(serializers.Serializer):
     name = PlainTextField(max_length=255)
     code = serializers.RegexField(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", max_length=64)
     description = PlainTextField(required=False, allow_blank=True, default="", max_length=4000)
-    #: ``null`` = доираи ШИРКАТ. ``TenantPrimaryKeyRelatedField`` лоиҳаи
-    #: ширкати бегонаро ҳамчун «ёфт нашуд» рад мекунад.
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True, default=None)
+    #: ``null`` = доираи ШИРКАТ (шаблони умумӣ). ``ProjectScoped…``
+    #: лоиҳаи берун аз ДОИРАИ корбарро — ва инчунин лоиҳаи ширкати бегонаро —
+    #: ҳамчун «ёфт нашуд» рад мекунад.
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True, default=None
+    )
     is_default = serializers.BooleanField(required=False, default=False)
     is_active = serializers.BooleanField(required=False, default=True)
 
@@ -207,7 +213,9 @@ class HandoverChecklistTemplateUpdateSerializer(serializers.Serializer):
         r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", required=False, max_length=64
     )
     description = PlainTextField(required=False, allow_blank=True, max_length=4000)
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
     is_default = serializers.BooleanField(required=False)
     is_active = serializers.BooleanField(required=False)
 

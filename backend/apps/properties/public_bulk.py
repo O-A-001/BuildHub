@@ -43,8 +43,8 @@ from apps.common import exceptions as err
 from apps.memberships.models import Membership
 from apps.permissions.services import authz
 
-from . import public_services
-from .models import Unit, UnitPublicProfile
+from . import bulk, public_services
+from .models import UnitPublicProfile
 from .public_cache import invalidate_apartments
 
 #: Ҳадди объектҳо дар як дархост (қарордоди §7).
@@ -281,12 +281,19 @@ def _validate_display_order(value: Any) -> int:
 
 
 def _collect_profiles(
-    company, unit_ids: list[str], *, action: str, create: bool
+    company, unit_ids: list[str], *, action: str, create: bool, project_scope
 ) -> tuple[dict[str, UnitPublicProfile], list[dict[str, Any]]]:
-    """Профилҳоро дар доираи ҲАМИН ширкат меёбад ва хатоҳои сатриро бармегардонад.
+    """Профилҳоро дар доираи ҲАМИН ширкат ВА ҳамин ЛОИҲАҲО меёбад.
 
     Бармегардонад ``(profiles_by_unit_id, errors)``. ID-и бегона ё нобуд ба
     ``errors`` меафтад — на ба рӯйхати кор.
+
+    ``project_scope``: ``None`` = бе маҳдудият, ``tuple`` = маҳз ҳамин
+    лоиҳаҳо. То ин ислоҳ доира умуман набуд ва ``matched: 1`` + ҳолати
+    муфассали волидон (``parent_project_not_published`` ва ғ.) оракули пурраи
+    мавҷудияти воҳиди лоиҳаи бегона медод — ва ``commit`` онро ба сайти
+    ОММАВӢ мебаровард. Ҳоло чунин ID ҳамон хатои ``unit_not_found``-ро
+    мегирад, ки ID-и тамоман набуда мегирад.
 
     ``create`` фарқи асосии ``preview`` ва ``commit`` аст. Дар ``commit``
     объекте, ки ҳанӯз профил надорад, онро lazily мегирад
@@ -300,15 +307,19 @@ def _collect_profiles(
     errors: list[dict[str, Any]] = []
 
     if action == ACTION_CLEAR_FEATURED and not unit_ids:
-        for profile in public_services._unit_profile_queryset().filter(
-            company=company, is_featured=True
+        # «Ҳамаи featured»-и БЕ рӯйхати ID: бе доира ин як дархост буд, ки
+        # тавсифи лоиҳаи бегонаро аз сайти оммавӣ мебардошт.
+        for profile in (
+            public_services._unit_profile_queryset()
+            .filter(authz.project_scope_q(project_scope, f"unit__{bulk.UNIT_PROJECT_PATH}"))
+            .filter(company=company, is_featured=True)
         ):
             profiles[str(profile.unit_id)] = profile
         return profiles, errors
 
     units = {
         str(unit.pk): unit
-        for unit in Unit.objects.for_company(company)
+        for unit in bulk.scoped_units(company, project_scope)
         .select_related("company", "building", "project", "floor")
         .filter(pk__in=unit_ids)
     }
@@ -447,6 +458,7 @@ def bulk_update_unit_profiles(
     commit: bool,
     actor,
     request=None,
+    project_scope,
 ) -> dict[str, Any]:
     """Амали гурӯҳиро дар режими ``preview`` ё ``commit`` иҷро мекунад.
 
@@ -472,7 +484,9 @@ def bulk_update_unit_profiles(
             None if display_order is None else _validate_display_order(display_order)
         )
 
-    profiles, errors = _collect_profiles(company, ids, action=action, create=commit)
+    profiles, errors = _collect_profiles(
+        company, ids, action=action, create=commit, project_scope=project_scope
+    )
     ordered_ids = ids or sorted(profiles)
 
     items: list[dict[str, Any]] = []

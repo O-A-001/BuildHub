@@ -8,14 +8,14 @@ from rest_framework import serializers, viewsets
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 
 from .models import ConstructionStage, Project
 from .serializers import ConstructionStageSerializer
 
 
 class ConstructionStageWriteSerializer(ConstructionStageSerializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     # Without an explicit queryset this is User.objects.all() — any user id in
     # the platform would validate (cross-tenant assignment + existence oracle).
     responsible_user = serializers.PrimaryKeyRelatedField(

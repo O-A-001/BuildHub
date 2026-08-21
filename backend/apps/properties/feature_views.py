@@ -34,7 +34,7 @@ from apps.common import exceptions as err
 from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 
 from .models import Unit, UnitFeatureDefinition, UnitFeatureValue
 
@@ -383,7 +383,7 @@ class UnitFeatureValueWriteSerializer(serializers.Serializer):
     мувофиқ навишта мешавад; навъи нодуруст ``ValidationError`` (400) медиҳад.
     """
 
-    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    unit = ProjectScopedPrimaryKeyRelatedField(model=Unit, project_field="building__project_id")
     feature = UnitFeatureRelatedField()
     value = serializers.JSONField()
 

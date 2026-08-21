@@ -34,6 +34,7 @@ from django.utils.dateparse import parse_datetime
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.permissions.services import authz
 
 from .models_assignment import AssignmentStatus, WorkerAssignment
 from .models_attendance import (
@@ -243,7 +244,26 @@ def bulk_schedule_team(
     мешавад — bulk амали даставӣ аст ва набояд аз як такрор биафтад; рӯйхати
     гузаронидашуда дар натиҷа ва audit сабт мешавад. Узви worker-аш
     ғайрифаъол низ гузаронда мешавад (ҳамон қоидаи 8.4).
+
+    *** ЧАРО ДОИРА МАҲЗ ИН ҶО САНҶИДА МЕШАВАД ***
+
+    Функсия ``membership``-ро аллакай мегирифт (барои ``created_by`` ва
+    audit), вале барои ДОИРА истифода намебурд. Дар аудит чунин чен шуд::
+
+        GET  /workforce/teams/<дастаи лоиҳаи бегона>/ -> 404
+        POST /workforce/shifts/bulk-schedule/ {"team": <ҳамон>, …} -> 200 (2 баст)
+
+    Сериализатор ҳоло ҳам ``team``, ҳам ``project``-ро ба доира маҳдуд
+    мекунад, вале ин ҷо санҷиши ДУЮМ мемонад: сервис аз ``management
+    command``, Celery ва ҳар view-и нав низ даъват шуда метавонад, ва он
+    даъватгарҳо сериализатор надоранд. 404, на 403 — ҳамон қарордоди
+    ``workforce.scope.require_project_in_scope``.
     """
+    if not authz.project_in_scope(membership, project.pk):
+        raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project.pk)})
+    if team.project_id is not None and not authz.project_in_scope(membership, team.project_id):
+        raise err.NotFound("Даста ёфт нашуд.", details={"team_id": str(team.pk)})
+
     members = (
         WorkTeamMember.objects.for_company(company)
         .filter(team=team, left_at__isnull=True)

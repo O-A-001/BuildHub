@@ -21,7 +21,10 @@ from typing import Any, cast
 from rest_framework import serializers
 
 from apps.common import exceptions as err
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
 from apps.projects.models import Project
 
@@ -176,7 +179,7 @@ class WorkerDocumentTransitionSerializer(serializers.Serializer):
 # =============================================================================
 class SafetyInductionSerializer(serializers.ModelSerializer):
     worker = TenantPrimaryKeyRelatedField(WorkerProfile)
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     evidence = TenantPrimaryKeyRelatedField(FileObject, required=False, allow_null=True)
     status = serializers.CharField(read_only=True)
     # Ҳарду FK ҳатмианд (бе null) — реестри инструктажҳо ном мехоҳад, на UUID.
@@ -225,7 +228,7 @@ class SafetyInductionSerializer(serializers.ModelSerializer):
 # Талаботи СИЗ
 # =============================================================================
 class PPERequirementSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     # `project` ҳатмист (бе null); `select_related("project")`-и viewset ҳаст.
     project_name = serializers.CharField(source="project.name", read_only=True)
 
@@ -255,7 +258,7 @@ class PPERequirementSerializer(serializers.ModelSerializer):
 # Қоидаи дастрасӣ ба объект
 # =============================================================================
 class SiteAccessRuleSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     # Як қоида ба ҳар лоиҳа — ҷадвал маҳз бо номи лоиҳа хонда мешавад.
     project_name = serializers.CharField(source="project.name", read_only=True)
     required_certification_types = TenantPrimaryKeyRelatedField(

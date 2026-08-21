@@ -19,7 +19,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.projects.models import Project
 
 from .models_attendance import (
@@ -131,8 +134,10 @@ class WorkShiftWriteSerializer(serializers.ModelSerializer):
     """``planned_*``/``status`` ҚАСДАН нестанд — service ҳисоб мекунад."""
 
     worker = TenantPrimaryKeyRelatedField(WorkerProfile, required=False, allow_null=True)
-    team = TenantPrimaryKeyRelatedField(WorkTeam, required=False, allow_null=True)
-    project = TenantPrimaryKeyRelatedField(Project)
+    team = ProjectScopedPrimaryKeyRelatedField(
+        WorkTeam, project_field="project_id", nullable=True, required=False, allow_null=True
+    )
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     template = TenantPrimaryKeyRelatedField(ShiftTemplate)
 
     class Meta:
@@ -146,8 +151,8 @@ class WorkShiftWriteSerializer(serializers.ModelSerializer):
 class ShiftBulkScheduleSerializer(serializers.Serializer):
     """Payload-и bulk-schedule: даста + template + рӯйхати санаҳо."""
 
-    team = TenantPrimaryKeyRelatedField(WorkTeam)
-    project = TenantPrimaryKeyRelatedField(Project)
+    team = ProjectScopedPrimaryKeyRelatedField(WorkTeam, project_field="project_id", nullable=True)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     template = TenantPrimaryKeyRelatedField(ShiftTemplate)
     dates = serializers.ListField(child=serializers.DateField(), allow_empty=False, max_length=62)
 
@@ -225,8 +230,10 @@ class AttendanceCheckInSerializer(serializers.Serializer):
     """Payload-и POST /attendance/check-in/."""
 
     worker = TenantPrimaryKeyRelatedField(WorkerProfile)
-    project = TenantPrimaryKeyRelatedField(Project)
-    shift = TenantPrimaryKeyRelatedField(WorkShift, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    shift = ProjectScopedPrimaryKeyRelatedField(
+        WorkShift, project_field="project_id", required=False, allow_null=True
+    )
     # Номи майдон бо атрибути дохилии Field.source мувофиқ меояд — барои DRF
     # ин муқаррарист (declared field), танҳо stub-и mypy шикоят мекунад.
     source = serializers.ChoiceField(  # type: ignore[assignment]
@@ -240,7 +247,7 @@ class AttendanceCheckOutSerializer(serializers.Serializer):
     """Payload-и POST /attendance/check-out/."""
 
     worker = TenantPrimaryKeyRelatedField(WorkerProfile)
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     at = serializers.DateTimeField(required=False, allow_null=True, default=None)
 
 

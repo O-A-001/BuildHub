@@ -18,7 +18,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.construction.models_task import ConstructionTask
 from apps.projects.models import Project
 
@@ -100,9 +103,21 @@ class TimesheetEntrySerializer(serializers.ModelSerializer):
 class TimesheetEntryWriteSerializer(serializers.ModelSerializer):
     """Сатри дастӣ; ``source=attendance`` танҳо аз generate меояд."""
 
+    #: 【ЧАРО ИН ЯГОНА FK-и БЕ ДОИРА ДАР ИН ФАЙЛ АСТ】
+    #: Роҳи лоиҳаи ``Timesheet`` ЯК-БА-БИСЁР аст
+    #: (``TimesheetViewSet.project_scope_field = "entries__project_id"``).
+    #: ``PrimaryKeyRelatedField.to_internal_value`` ``.get()`` мезанад, ва
+    #: JOIN-и такрорӣ онро ба ``MultipleObjectsReturned`` (500) мебурд —
+    #: ``.distinct()`` дар ин майдон ҷой надорад. Доира дар ҳамин сатр аз
+    #: майдони ҲАТМИИ ``project`` меояд (поён), ва
+    #: ``TimesheetEntryViewSet`` худаш ``project_scope_field = "project_id"``
+    #: дорад. Қарор дар ``tests/test_project_scope_write_contract.py``
+    #: (``FK_SCOPE_EXEMPTIONS``) низ ошкоро сабт аст.
     timesheet = TenantPrimaryKeyRelatedField(Timesheet)
-    project = TenantPrimaryKeyRelatedField(Project)
-    task = TenantPrimaryKeyRelatedField(ConstructionTask, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    task = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", required=False, allow_null=True
+    )
     regular_minutes = serializers.IntegerField(min_value=0, max_value=MAX_DAY_MINUTES, default=0)
     overtime_minutes = serializers.IntegerField(min_value=0, max_value=MAX_DAY_MINUTES, default=0)
 

@@ -1069,6 +1069,10 @@ class UnitViewSet(
             context=self.get_serializer_context(),
             actor=request.user,
             commit=commit,
+            # ҲАМОН доирае, ки ``get_queryset()`` барои хондан истифода
+            # мебарад — амали ``detail=False`` ба ``get_object()`` намерасад ва
+            # доираро БОЯД ошкоро гузаронад.
+            project_scope=self.get_project_scope_ids(),
         )
         if commit and result["valid"]:
             self._record(
@@ -1102,6 +1106,9 @@ class UnitViewSet(
             commit=commit,
             allow_status=authz.has_permission(request.membership, "unit.change_status"),
             allow_price=authz.has_permission(request.membership, "unit.change_price"),
+            # ҲАМОН доираи хониш: ҳам ``unit_ids`` ва ҳам ``filters`` дар
+            # дохили он мемонанд.
+            project_scope=self.get_project_scope_ids(),
             has_permission=self._has_permission,
         )
         if commit and result["valid"]:
@@ -1250,6 +1257,10 @@ class UnitViewSet(
             commit=commit,
             actor=request.user,
             request=request,
+            # Бе ин ``matched: 1`` + ҳолати муфассали волидон оракули пурраи
+            # мавҷудияти воҳиди лоиҳаи бегона мешуд — ва ``commit`` онро ба
+            # сайти ОММАВӢ мебаровард.
+            project_scope=self.get_project_scope_ids(),
         )
         status_code = 422 if (commit and not result["valid"]) else 200
         return Response(UnitPublicBulkResultSerializer(result).data, status=status_code)
@@ -1541,8 +1552,14 @@ class ImportJobViewSet(ProjectScopedViewSetMixin, TenantScopedViewSetMixin, view
                 details={"reason": "too_large", "max_bytes": _MAX_IMPORT_BYTES}
             )
 
+        # Доираи ЛОИҲА ин ҷо ОШКОРО зада мешавад: ``create`` бознависӣ шудааст
+        # ва ба ``get_queryset()``-и mixin ҳеҷ гоҳ намерасад. Бе ин филтр
+        # корбари ба як лоиҳа таъиншуда метавонист ба бинои лоиҳаи БЕГОНА
+        # файли CSV бор кунад — ҳамон «навишти КӮР»-и ``bulk-create``.
+        scope = self.get_project_scope_ids()
         building = (
             Building.objects.for_company(request.company)
+            .filter(authz.project_scope_q(scope, "project_id"))
             .filter(pk=payload.validated_data["building"])
             .first()
         )
@@ -1552,7 +1569,12 @@ class ImportJobViewSet(ProjectScopedViewSetMixin, TenantScopedViewSetMixin, view
         # the selected building, otherwise a cross-tenant FK would be stored.
         raw_project = payload.validated_data.get("project")
         if raw_project:
-            project = Project.objects.for_company(request.company).filter(pk=raw_project).first()
+            project = (
+                Project.objects.for_company(request.company)
+                .filter(authz.project_scope_q(scope, "id"))
+                .filter(pk=raw_project)
+                .first()
+            )
             if project is None:
                 raise err.NotFound()
             if project.id != building.project_id:

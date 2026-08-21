@@ -15,7 +15,11 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+    UserNameField,
+)
 from apps.projects.models import Project
 from apps.properties.models import Unit, UnitType
 
@@ -190,7 +194,9 @@ class LeadWriteSerializer(serializers.ModelSerializer):
         model=LeadSource, required=False, allow_null=True
     )
     team = TenantPrimaryKeyRelatedField(model=SalesTeam, required=False, allow_null=True)
-    preferred_project = TenantPrimaryKeyRelatedField(model=Project, required=False, allow_null=True)
+    preferred_project = ProjectScopedPrimaryKeyRelatedField(
+        model=Project, project_field="id", required=False, allow_null=True
+    )
     preferred_unit_type = serializers.PrimaryKeyRelatedField(
         queryset=UnitType.objects.all(), required=False, allow_null=True
     )
@@ -341,8 +347,12 @@ class ConvertLeadSerializer(serializers.Serializer):
         min_value=0, max_value=100, required=False, default=0
     )
     sales_team = TenantPrimaryKeyRelatedField(model=SalesTeam, required=False, allow_null=True)
-    primary_project = TenantPrimaryKeyRelatedField(model=Project, required=False, allow_null=True)
-    primary_unit = TenantPrimaryKeyRelatedField(model=Unit, required=False, allow_null=True)
+    primary_project = ProjectScopedPrimaryKeyRelatedField(
+        model=Project, project_field="id", required=False, allow_null=True
+    )
+    primary_unit = ProjectScopedPrimaryKeyRelatedField(
+        model=Unit, project_field="building__project_id", required=False, allow_null=True
+    )
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     expected_version = serializers.IntegerField()
 
@@ -500,8 +510,12 @@ class OpportunityWriteSerializer(serializers.ModelSerializer):
     contact = TenantPrimaryKeyRelatedField(model=CRMContact)
     lead = TenantPrimaryKeyRelatedField(model=Lead, required=False, allow_null=True)
     sales_team = TenantPrimaryKeyRelatedField(model=SalesTeam, required=False, allow_null=True)
-    primary_project = TenantPrimaryKeyRelatedField(model=Project, required=False, allow_null=True)
-    primary_unit = TenantPrimaryKeyRelatedField(model=Unit, required=False, allow_null=True)
+    primary_project = ProjectScopedPrimaryKeyRelatedField(
+        model=Project, project_field="id", required=False, allow_null=True
+    )
+    primary_unit = ProjectScopedPrimaryKeyRelatedField(
+        model=Unit, project_field="building__project_id", required=False, allow_null=True
+    )
 
     class Meta:
         model = Opportunity

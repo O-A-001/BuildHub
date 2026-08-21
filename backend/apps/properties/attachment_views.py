@@ -27,7 +27,10 @@ from rest_framework.response import Response
 
 from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files import services as file_services
 from apps.files.models import FileObject
 from apps.projects.models import Project
@@ -109,7 +112,7 @@ class ProjectMediaSerializer(_AttachmentReadSerializer):
 
 
 class ProjectMediaWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project)
+    project = ProjectScopedPrimaryKeyRelatedField(model=Project, project_field="id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -128,7 +131,7 @@ class ProjectDocumentSerializer(_AttachmentReadSerializer):
 
 
 class ProjectDocumentWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project)
+    project = ProjectScopedPrimaryKeyRelatedField(model=Project, project_field="id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -147,7 +150,7 @@ class BuildingMediaSerializer(_AttachmentReadSerializer):
 
 
 class BuildingMediaWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -166,7 +169,7 @@ class BuildingDocumentSerializer(_AttachmentReadSerializer):
 
 
 class BuildingDocumentWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:

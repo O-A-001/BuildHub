@@ -30,6 +30,8 @@ from typing import Any, cast
 
 from rest_framework import serializers
 
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
+
 from .models_invoice import (
     InvoiceAttachment,
     PaymentAllocation,
@@ -112,9 +114,26 @@ class VendorInvoiceLineWriteSerializer(serializers.Serializer):
 
 
 class VendorInvoiceLineCreateSerializer(VendorInvoiceLineWriteSerializer):
-    """Ҳамон воридот + ``invoice``: сатр тавассути реестри худ сохта мешавад."""
+    """Ҳамон воридот + ``invoice``: сатр тавассути реестри худ сохта мешавад.
 
-    invoice = serializers.UUIDField()
+    *** ЧАРО ИН ҶО ``UUIDField`` НЕСТ ***
+
+    То ин ислоҳ ``invoice`` ``UUIDField``-и хом буд ва волидро
+    ``services_invoice.load_invoice(request.company, …)`` бор мекард — яъне
+    ТАНҲО ба tenant маҳдуд. Дар аудити зинда чунин чен шуд::
+
+        GET  /finance/invoices/<ҳисобномаи лоиҳаи бегона>/ -> 404
+        POST /finance/invoice-lines/ {"invoice": "<ҳамон>", "unit_rate": "100"} -> 201
+        # ҷамъи ҳисобномаи лоиҳаи бегона аз 0.00 ба 100.00 расид
+
+    Ин ҳамон СИНФИ FK-и сериализатори навишт аст, вале дар ниқоби ``UUIDField``
+    — ва маҳз барои ҳамин гейти «ҳар ``TenantPrimaryKeyRelatedField``» онро
+    намедид. Ҳоло майдон ҳамон роҳи ``VendorInvoiceLineViewSet``-ро мегирад
+    (``invoice__project_id`` -> волид ``project_id``) ва ID-и берун аз доира
+    ба ``400`` меафтад, бе фош кардани мавҷудият.
+    """
+
+    invoice = ProjectScopedPrimaryKeyRelatedField(VendorInvoice, project_field="project_id")
 
 
 class VendorInvoiceLineUpdateSerializer(serializers.Serializer):
