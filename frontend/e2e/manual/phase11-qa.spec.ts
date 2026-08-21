@@ -1268,11 +1268,25 @@ test("I. планҳои платформа: рӯйхат, тартиб, сохт
   expect(codesRestored).toEqual(codesBefore);
 
   // --- ACTION: архиви плани дорои обунаи ФАЪОЛ → бояд огоҳӣ бошад ---
-  await page.goto("/platform/plans");
-  await page
-    .locator("tbody tr", { hasText: "professional" })
-    .getByRole("button", { name: "Ба бойгонӣ" })
-    .click();
+  //
+  // *** ЧАРО `?archived=false`, НА РОҲИ БЕҲОЛАТ ***
+  // Ин ҷо `/platform/plans` буд ва тест дар ду иҷрои пайдарпай меафтод:
+  //     locator.click: Timeout … tbody tr filter «professional» → «Ба бойгонӣ»
+  // Сабаб дар снапшот дида мешавад: саҳифаи 1 пур аз сатрҳои
+  // `qa-plan-…` бо ҳолати «Дар бойгонӣ» аст — маҳз ҳамин тест дар ҳар иҷро
+  // яктоашро месозад, ва пас аз 23 иҷро `professional` аз саҳифаи 1 берун
+  // монд. Ин камбудии маҳсул НЕСТ: консол филтри сеҳолатаи `archived` дорад
+  // ва оператор маҳз ҳамонро мегузорад.
+  //
+  // Фарзияи «сатр набуд» бо ченкунӣ рад шуд: `Plan.objects` 28 сатр дорад,
+  // 23-тояш `qa-plan-*`-и АРХИВШУДА бе ягон обуна.
+  await page.goto("/platform/plans?archived=false");
+  const professionalRow = page.locator("tbody tr", { hasText: "professional" });
+  await expect(
+    professionalRow,
+    "плани `professional` дар рӯйхати фаъол нест"
+  ).toHaveCount(1);
+  await professionalRow.getByRole("button", { name: "Ба бойгонӣ" }).click();
   const warnDialog = page.locator("div.dialog[role='dialog']");
   await expect(warnDialog).toBeVisible();
   const warning = warnDialog.locator("p.warning[role='alert']");
