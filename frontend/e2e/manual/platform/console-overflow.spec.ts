@@ -119,6 +119,47 @@ async function platformLogin(request: APIRequestContext, attempts = 6): Promise<
   }
 }
 
+/**
+ * То он даме интизор мешавад, ки буҷети дархостҳои КОНСОЛ барқарор шавад.
+ *
+ * *** ЧАРО ин ҷудо аз `platformLogin` аст ***
+ *
+ * `platformLogin` аллакай 429-ро паси сар мекунад, вале он танҳо ҳадди
+ * `platform_login`-ро мебинад. Дархости РӮЙХАТ доираи ҷудои худро дорад ва
+ * онро спеки пешин сарф карда метавонад.
+ *
+ * ЧЕНИ ЗИНДА: дар иҷрои ПУРРАИ маҷмӯа ин файл маҳз пас аз `phase11-qa.spec.ts`
+ * меояд (тартиби роҳ: «phase11…» < «platform/…»), ки даҳҳо дархости консол
+ * мезанад. Натиҷа — саҳифа ҲАМЗАМОН ду чиз нишон медод:
+ *
+ *     Хеле зиёд дархост; лутфан интизор шавед.
+ *     Саҳифа 1 аз 1 · Ҳамагӣ: —
+ *
+ * ва `<table>` умуман render намешуд (ҳолати холӣ), бинобар ин тести
+ * «реҷаи кортӣ» ҷадвал намеёфт. Ҳамин файл ТАНҲО иҷро шуда ҳамеша сабз буд —
+ * доми классикии тартиб, ки бе иҷрои пурраи маҷмӯа дида намешавад.
+ *
+ * Ин ҷо тартиб иваз карда НАМЕШАВАД ва ҳадди суръат суст карда намешавад:
+ * ҳарду сиёсати ВОҚЕИИ маҳсуланд. Спек танҳо интизор мешавад, то шароити
+ * пешакии худ иҷро шавад.
+ */
+async function waitForConsoleBudget(request: APIRequestContext, attempts = 8): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await request.get(`${API}/platform/support-sessions/?page=1&page_size=1`);
+    if (response.status() !== 429) return;
+    if (attempt >= attempts) {
+      throw new Error(`консол пас аз ${attempts} кӯшиш ҳамоно 429 медиҳад`);
+    }
+    let retry = 12;
+    try {
+      retry = Number(JSON.parse(await response.text())?.error?.details?.retry_after ?? 12);
+    } catch {
+      /* бадани ғайри-JSON — интизории пешфарз */
+    }
+    await sleep((Number.isFinite(retry) && retry > 0 ? retry : 12) * 1000 + 500);
+  }
+}
+
 interface Overflow {
   innerWidth: number;
   scrollWidth: number;
@@ -235,6 +276,7 @@ test.describe("консоли платформа: лағжиши уфуқӣ да
       [LOCALE_STORAGE_KEY, "tg"] as [string, string],
     );
     await platformLogin(context.request);
+    await waitForConsoleBudget(context.request);
   });
 
   test("ҳамаи саҳифаҳои консол бе лағжиши уфуқӣ кушода мешаванд", async ({ page }) => {
