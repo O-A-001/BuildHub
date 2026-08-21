@@ -508,7 +508,36 @@ docker compose logs --since 10m minio | tail -30
 ```bash
 docker compose restart minio                            # ⚠️ санҷида нашуд
 docker compose up -d minio-init                         # bucket-ро аз нав тасдиқ мекунад (idempotent)
+docker compose exec nginx nginx -s reload               # 🔴 ҲАТМӢ — сабабро дар поён хонед
 ```
+
+#### 🔴 Пас аз ҲАР азнавсозии MinIO nginx-ро reload кунед
+
+`infrastructure/nginx/nginx.conf` панҷ upstream-ро тавассути `map` +
+`resolver` дар ВАҚТИ ИҶРО ҳал мекунад, вале `/storage/` ЯГОНА истиснои
+ошкор аст ва блоки классикии `upstream storage_upstream { server minio:9000; }`
+-ро нигоҳ медорад. Сабаб дар ҳамон ҷо навишта шудааст: `proxy_pass
+http://storage_upstream/;` бо слэши охир префикси `/storage/`-ро МЕБУРАД,
+ва бо тағйирёбанда ин семантика дигар мешавад — имзои presigned-и MinIO маҳз
+ба РОҲ баста аст, пас хатои ин ҷо ҲАР боркунӣ ва ҲАР боргириро мешиканад.
+
+Нархи ин интихоб: nginx IP-и `minio`-ро як бор ҳангоми бор шудани конфиг
+ҳал мекунад. Агар контейнери MinIO бо IP-и НАВ аз нав сохта шавад, nginx
+ҳамоно ба IP-и кӯҳна мезанад:
+
+```
+PUT /storage/… → 502   upstream_response_time 0.000
+```
+
+`upstream_time 0.000` аломати дақиқ аст: nginx умуман пайваст нашуд.
+`healthcheck`-и nginx инро НАМЕБИНАД — он `/healthz`-и худи nginx-ро
+мепурсад ва ба анбор даст намерасонад, пас контейнер «healthy» мемонад ва
+ҳамаи боркуниҳо хомӯшона меафтанд. Ҳамин ҳолат дар QA-и §20 чен шуд.
+
+`docker compose restart minio` одатан IP-ро нигоҳ медорад ва мушкил
+намедиҳад; хатар маҳз дар `up -d --force-recreate`, тағйири образ ё
+азнавсозии шабака аст. Reload арзон ва бехатар аст — онро ҳамеша иҷро
+кунед, на танҳо ҳангоми шубҳа.
 
 **Тасдиқи ҳалл:** дар `ready` майдони
 `advisory_details.storage.detail` бояд `head_bucket=buildhub` шавад ✅
