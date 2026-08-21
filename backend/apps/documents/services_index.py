@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 from typing import Any, Final
 
 from django.db import connection, transaction
@@ -89,6 +90,13 @@ __all__ = [
 
 #: Конфигуратсияи луғати PostgreSQL — сабаби интихоб дар ``models_index``.
 SEARCH_CONFIG: Final = "simple"
+
+#: Токени ҷустуҷӯ: ҳарф ё рақам, бе ҳеҷ оператори `tsquery`.
+#:
+#: `\w` дар Python пешфарз Unicode аст, пас кириллӣ ва лотинӣ ҳарду
+#: мегузаранд. Зери хат (`_`) низ ба `\w` дохил мешавад ва барои `tsquery`
+#: безарар аст.
+_SEARCH_TOKEN_RE: Final = re.compile(r"\w+", re.UNICODE)
 
 #: Вазнҳои FTS — ``title``/``number`` муҳимтарин, ``owner_label`` контекст.
 _SEARCH_WEIGHTS: Final[tuple[tuple[str, str], ...]] = (
@@ -436,7 +444,38 @@ def search_index(
     if supports_full_text_search():
         from django.contrib.postgres.search import SearchQuery, SearchRank
 
+        # *** ЧАРО ПАҲЛӮИ `websearch` ПУРСИШИ ПЕШВАНДӢ ҲАСТ ***
+        #
+        # `SEARCH_CONFIG` = `"simple"` — ҳеҷ стемминг. Дар тоҷикӣ пасванд
+        # ҳатмист (`-и`, `-ро`, `-ҳо`), бинобар ин корбар қариб ҳеҷ гоҳ ба
+        # лексемаи дақиқ намезанад. Дар стеки зинда чунин чен шуд:
+        #
+        #     ?q=Шартномаи  -> count 2
+        #     ?q=шартнома   -> count 0     ← ҳамон ҳуҷҷатҳо
+        #     ?q=Семент     -> count 1
+        #     ?q=семен      -> count 0
+        #
+        # Яъне ҷустуҷӯ танҳо ҳангоми АЙНАН навиштани шакли пурра кор мекард.
+        #
+        # `to_tsquery('simple', 'шартнома:*')` пешвандро мегирад. Он бо
+        # `websearch` ИВАЗ намешавад, балки бо `|` ҳамроҳ мешавад: `websearch`
+        # ибораи дар нохунак ва оператори `or`-и корбарро мефаҳмад, ва он
+        # рафтор набояд гум шавад.
+        #
+        # *** ЧАРО ИН SQL-ИНЪЕКСИЯ НЕСТ ***
+        #
+        # `search_type="raw"` матнро ҳамчун синтаксиси `tsquery` мегирад, пас
+        # `&`, `|`, `!`, `(` -и корбар маъно пайдо мекунанд. Барои ҳамин
+        # токенҳо ТОЗА карда мешаванд: ҳар чизе, ки ҳарф ё рақам нест,
+        # партофта мешавад. Пас аз он дар сатр ҷуз `:*` ва `&` ҳеҷ оператор
+        # намемонад.
+        tokens = [t for t in _SEARCH_TOKEN_RE.findall(term) if t]
         search_query = SearchQuery(term, config=SEARCH_CONFIG, search_type="websearch")
+        if tokens:
+            prefix = " & ".join(f"{token}:*" for token in tokens)
+            search_query = search_query | SearchQuery(
+                prefix, config=SEARCH_CONFIG, search_type="raw"
+            )
         return (
             queryset.filter(search_vector=search_query)
             .annotate(rank=SearchRank("search_vector", search_query))
