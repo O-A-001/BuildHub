@@ -47,7 +47,7 @@ from apps.common.permissions_drf import HasPermission
 from apps.projects.models import Project
 from apps.properties.models import Building
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import services_analytics as analytics
 from .models import ConstructionStatusHistory, WorkBreakdownNode
@@ -163,7 +163,11 @@ class _AnalyticsQueryMixin:
 class _BaseAnalyticsView(_AnalyticsQueryMixin, APIView):
     """Асоси ҳашт endpoint: иҷозати ягона + даъвати функсияи ҳисоб."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ: нархнома `professional`-ро
+    # маҳз бо «Ҳамаи модулҳо, содирот ва ТАҲЛИЛИ АМИҚ» мефурӯшад, дар ҳоле ки
+    # `starter` модулҳои худро пурра мегирад. Сабаби пурра — docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.CONSTRUCTION
     required_permission = analytics.VIEW_PERMISSION
     #: Функсияи ҳисоб аз ``services_analytics`` — зерсинф ҳатман эълон мекунад.

@@ -31,7 +31,7 @@ from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import services_analytics as analytics
 from .models_equipment import EquipmentCategory
@@ -82,7 +82,9 @@ class EquipmentAnalyticsSerializer(serializers.Serializer):
 class EquipmentAnalyticsView(APIView):
     """``GET /equipment/analytics/`` — utilization/downtime/maintenance (кэшдор)."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ — ниг. docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.EQUIPMENT
     required_permission = analytics.VIEW_PERMISSION
 

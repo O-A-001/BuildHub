@@ -22,7 +22,7 @@ from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import services_analytics as analytics
 from .models_catalog import Material
@@ -122,7 +122,11 @@ class WarehouseMovementAnalyticsSerializer(serializers.Serializer):
 class _BaseWarehouseAnalyticsView(APIView):
     """Асоси се endpoint: иҷозати ягона + ҳалли филтрҳо + даъвати ҳисоб."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ: нархнома `professional`-ро
+    # маҳз бо «Ҳамаи модулҳо, содирот ва ТАҲЛИЛИ АМИҚ» мефурӯшад, дар ҳоле ки
+    # `starter` модулҳои худро пурра мегирад. Сабаби пурра — docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.WAREHOUSE
     required_permission = analytics.VIEW_PERMISSION
     compute: ClassVar[Any] = None

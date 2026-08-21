@@ -30,7 +30,7 @@ from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import services_analytics as analytics
 from .models_foundation import CostCode
@@ -216,7 +216,11 @@ class FinanceAlertsSerializer(_EnvelopeSerializer):
 class _BaseFinanceAnalyticsView(APIView):
     """Асоси ҳамаи endpoint-ҳо: иҷозати ягона + ҳалли филтрҳо + даъвати ҳисоб."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ: нархнома `professional`-ро
+    # маҳз бо «Ҳамаи модулҳо, содирот ва ТАҲЛИЛИ АМИҚ» мефурӯшад, дар ҳоле ки
+    # `starter` модулҳои худро пурра мегирад. Сабаби пурра — docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.FINANCE
     required_permission = analytics.VIEW_PERMISSION
     #: Функсияи ҳисоб аз ``services_analytics`` — зерсинф ҳатман эълон мекунад.
