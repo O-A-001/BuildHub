@@ -19,12 +19,24 @@
                                 касб, навъи рухсатӣ, шаблони баст, пудратчӣ.
 
 Сабаб: коргар КАДРи ШИРКАТ аст, на объект — имрӯз дар А, пагоҳ дар Б.
-Маҳдуд кардани феҳристи кадрӣ шӯъбаи кадрҳоро (``hr_manager``
-``project.view_all`` НАДОРАД) аз ҳисоби худи кормандон маҳрум мекард. PII-и
-парвандаи кадрӣ бо қабати ИҶОЗАТ ҳимоя мешавад
+Маҳдуд кардани феҳристи кадрӣ шӯъбаи кадрҳоро аз ҳисоби худи кормандон маҳрум
+мекард. PII-и парвандаи кадрӣ бо қабати ИҶОЗАТ ҳимоя мешавад
 (``workforce.view_sensitive``/``manage_documents``), на бо доира — ва
 ``test_pii_of_the_hr_file_is_gated_by_permission_not_by_scope`` маҳз ҳаминро
 мустаҳкам мекунад.
+
+*** ЧАРО АКТЁРИ PII ДИГАР ``hr_manager`` НЕСТ ***
+
+Ин файл як вақт ``hr_manager``-ро ҳамчун «шахси доирадор бо иҷозати пурраи
+PII» истифода мебурд ва барои ин ӯро дар ``ConstructionRoleAssignment``
+ҳамчун **УСТО** сабт мекард. Ин дурӯғи маълумот буд ва камбудии воқеиро
+пинҳон мекард: дар стек чен шуд, ки мудири кадр дар
+``/workforce/attendance-records/`` **0** сатр мебинад, дар ҳоле ки соҳиб 2-ро
+мебинад — яъне ҳозирӣ ва табел, ки вуруди МАОШанд, барои шӯъбаи кадрҳо мурда
+буданд. Ҳоло ``_HR_ROLE`` ``project.view_all`` дорад
+(``test_hr_manager_sees_the_attendance_of_every_project``), ва инварианти
+«иҷозат ≠ доира» бо актёри ВОҚЕАН ба лоиҳа басташуда нигоҳ дошта мешавад
+(``test_full_pii_permission_does_not_widen_the_scope``).
 """
 
 from __future__ import annotations
@@ -96,11 +108,48 @@ def _tag(prefix: str = "X") -> str:
     return f"{prefix}{_SEQ['n']:05d}"
 
 
+def _narrow_pii_role(company):
+    """Нақши ФАРМОИШӢ: ҳамаи кодҳо ба ҷуз ``COMPANY_WIDE_PROJECT_CODES``.
+
+    Актёре месозад, ки иҷозати ПУРРАИ PII-и workforce дорад
+    (``view_sensitive``, ``export``, ``view_attendance``) ва бо ин ҳам доираи
+    худро аз ``ConstructionRoleAssignment`` мегирад. Маҳз ҳамин ҷудоии ду
+    қабатро исбот мекунад — бе он ки касеро дар ҷадвали масъулият дурӯғ сабт
+    кунем.
+    """
+    import uuid
+
+    from apps.permissions.constants import ALL_CODES
+    from apps.permissions.models import Permission, Role, RolePermission
+    from apps.permissions.services.authz import COMPANY_WIDE_PROJECT_CODES
+
+    role = Role.objects.create(
+        company=company,
+        code=f"narrow-wf-{uuid.uuid4().hex[:8]}",
+        name="Narrow workforce PII role",
+        is_system=False,
+        is_active=True,
+    )
+    wanted = [code for code in ALL_CODES if code not in set(COMPANY_WIDE_PROJECT_CODES)]
+    RolePermission.objects.bulk_create(
+        [
+            RolePermission(role=role, permission=permission)
+            for permission in Permission.objects.filter(code__in=wanted)
+        ]
+    )
+    return role
+
+
 def _member(company, user, role):
     membership = Membership.objects.create(
         company=company, user=user, status=Membership.Status.ACTIVE
     )
-    assign_role(membership, role)
+    if role is None:
+        from apps.permissions.models import MembershipRole
+
+        MembershipRole.objects.create(membership=membership, role=_narrow_pii_role(company))
+    else:
+        assign_role(membership, role)
     create_default_scope(membership, "company")
     return membership
 
@@ -183,12 +232,16 @@ def scene(make_company, make_user, auth_client):
     ``engineer`` (``_WF_OPERATE``)   — кори ҳаррӯза, БЕ ``view_analytics``,
                                        БЕ ``export``, БЕ ``view_sensitive``;
     ``project_manager``              — ``view_analytics`` ДОРАД (dashboard);
-    ``hr_manager`` (``_WF_HR``)      — ``export`` ва ``view_sensitive`` ДОРАД.
+    нақши фармоишии ``pii``        — ``export`` ва ``view_sensitive`` ДОРАД,
+                                       вале ҳеҷ коди умумиширкатӣ НЕ.
 
-    Ҳеҷ яке аз ин се нақш ``project.view_all`` НАДОРАД, бинобар ин ҳар се
-    доираи худро аз ``ConstructionRoleAssignment`` мегиранд — ва маҳз ``hr``
-    сахттарин далели PII аст: вай иҷозати ПУРРАИ PII дорад ва бо ин ҳам
-    ҳозирии лоиҳаи бегонаро НАМЕБИНАД.
+    ``engineer``, ``project_manager`` ва ``pii`` ``project.view_all``
+    НАДОРАНД, бинобар ин ҳар се доираи худро аз ``ConstructionRoleAssignment``
+    мегиранд — ва маҳз ``pii`` сахттарин далели PII аст: вай иҷозати ПУРРАИ
+    PII дорад ва бо ин ҳам ҳозирии лоиҳаи бегонаро НАМЕБИНАД.
+
+    ``hr_manager`` ҷудо меистад: барои ӯ ҳозирӣ ҳисоби МАОШ аст, на кори
+    объект, пас ӯ ``project.view_all`` дорад ва ҳамаи лоиҳаро мебинад.
     """
     company, owner, _ = make_company("Сохтмон ҶДММ", slug=f"wscope-{_tag()}")
     project_a = _project(company, "Лоиҳаи A")
@@ -220,13 +273,19 @@ def scene(make_company, make_user, auth_client):
     _member(company, pm_stranger, "project_manager")
     _assign_project(company, pm, project_a, role="project_manager")
 
-    # Содирот ва PII: ``workforce.export`` + ``view_sensitive`` танҳо дар
-    # ``_WF_HR``. ``hr_manager`` ``project.view_all`` НАДОРАД — маҳз ин ӯро
-    # ба далели қавитарини PII табдил медиҳад.
+    # Шӯъбаи кадрҳо: ҳозирӣ ва табел вуруди МАОШанд, бинобар ин ``_HR_ROLE``
+    # ``project.view_all`` дорад ва ҳарду ҳамаи лоиҳаро мебинанд. Ин ҷо
+    # таъиноти лоиҳа сабт НАМЕШАВАД — мудири кадр усто нест.
     hr, hr_stranger = make_user(), make_user()
     _member(company, hr, "hr_manager")
     _member(company, hr_stranger, "hr_manager")
-    _assign_project(company, hr, project_a, role="foreman")
+
+    # Актёри доирадор бо иҷозати ПУРРАИ PII: нақши фармоишӣ бе кодҳои
+    # умумиширкатӣ + таъиноти ВОҚЕИИ сохтмонӣ (назоратчии ҳуҷҷат дар объект).
+    pii, pii_stranger = make_user(), make_user()
+    _member(company, pii, None)
+    _member(company, pii_stranger, None)
+    _assign_project(company, pii, project_a, role="document_controller")
 
     return {
         "company": company,
@@ -243,6 +302,9 @@ def scene(make_company, make_user, auth_client):
         "pm_stranger_client": auth_client(pm_stranger, company),
         "hr_client": auth_client(hr, company),
         "hr_stranger_client": auth_client(hr_stranger, company),
+        "pii_client": auth_client(pii, company),
+        "pii_stranger_client": auth_client(pii_stranger, company),
+        "pii": pii,
         "engineer": engineer,
         "stranger": stranger,
         "hr": hr,
@@ -450,23 +512,58 @@ def _csv_rows(client, url=ATTENDANCE_REPORT_URL) -> int:
 def test_csv_export_carries_the_same_scope_as_the_screen(scene):
     """Экрани маҳдуд + содироти бемаҳдуд ҳамон leak мебуд — вале ҳамчун файл.
 
-    ``hr_client`` маҳз он касест, ки иҷозати ПУРРАИ PII-и workforce дорад
+    ``pii_client`` маҳз он касест, ки иҷозати ПУРРАИ PII-и workforce дорад
     (``view_sensitive``, ``export``) — ва бо ин ҳам файли ӯ танҳо сатрҳои
     лоиҳаи худашро дорад.
     """
     assert _csv_rows(scene["owner_client"]) == 2
-    assert _csv_rows(scene["hr_client"]) == 1
-    assert _csv_rows(scene["hr_stranger_client"]) == 0
+    assert _csv_rows(scene["pii_client"]) == 1
+    assert _csv_rows(scene["pii_stranger_client"]) == 0
 
 
-def test_hr_manager_holds_every_pii_permission_and_is_still_scoped(scene):
-    """Доира ва иҷозат ду қабати ҶУДОянд — ин тест ҳамин ҷудоиро мустаҳкам мекунад."""
-    membership = Membership.objects.get(company=scene["company"], user=scene["hr"])
+def test_full_pii_permission_does_not_widen_the_scope(scene):
+    """Доира ва иҷозат ду қабати ҶУДОянд — ин тест ҳамин ҷудоиро мустаҳкам мекунад.
+
+    Актёр ҳамаи кодҳоро ба ҷуз ``COMPANY_WIDE_PROJECT_CODES`` дорад ва воқеан
+    ба лоиҳаи A таъин шудааст. Агар рӯзе доира ба қабати иҷозат «ҷорӣ шавад»,
+    ин тест сурх мешавад.
+    """
+    membership = Membership.objects.get(company=scene["company"], user=scene["pii"])
     assert authz.has_permission(membership, "workforce.view_sensitive")
     assert authz.has_permission(membership, "workforce.export")
     assert not authz.has_permission(membership, authz.PROJECT_VIEW_ALL)
-    rows = scene["hr_client"].get(RECORDS_URL).json()["results"]
+    rows = scene["pii_client"].get(RECORDS_URL).json()["results"]
     assert {row["worker"] for row in rows} == {str(scene["worker_a"].pk)}
+
+
+def test_hr_manager_sees_the_attendance_of_every_project(scene):
+    """Ҳозирӣ вуруди МАОШ аст — шӯъбаи кадрҳо онро аз ҳамаи объектҳо мебинад.
+
+    【КАМБУДИИ ВОҚЕИИ ЧЕНШУДА, КИ ИН ТЕСТ МЕБАНДАД】
+    Дар стеки зинда бо ҳисоби ``hr_manager`` чен шуд:
+
+        GET /api/v1/workforce/attendance-records/   hr    -> count 0
+                                                    owner -> count 2
+        GET /api/v1/workforce/reports/attendance/?format=csv   hr -> 0 сатр
+
+    Мудири кадр ``view_attendance``, ``correct_attendance``, ``view_sensitive``
+    ва ``export``-ро ДОШТ ва бо ин ҳам ҳеҷ сатр намедид, зеро доира аз
+    ``ConstructionRoleAssignment`` меомад, ки ҳашт қимати он ҲАМААШ сохтмонист
+    — ``hr`` дар он вуҷуд надорад. Яъне маош аз рӯи табел ҳисоб карда
+    намешуд, ва ислоҳи «дастӣ» танҳо навиштани мудири кадр ҳамчун УСТО мебуд.
+    """
+    membership = Membership.objects.get(company=scene["company"], user=scene["hr"])
+    assert authz.has_permission(membership, authz.PROJECT_VIEW_ALL)
+    # Ҳеҷ таъиноти лоиҳа НАДОРАД — маҳз ҳамин ҳолати воқеии шӯъбаи кадрҳо.
+    assert not ConstructionRoleAssignment.objects.filter(
+        company=scene["company"], user=scene["hr"]
+    ).exists()
+
+    assert _count(scene["hr_client"].get(RECORDS_URL)) == 2
+    assert _count(scene["hr_client"].get(TIMESHEETS_URL)) == 2
+    assert _csv_rows(scene["hr_client"]) == 2
+    # Ҳамкори ӯ низ — ин ҳуқуқи НАҚШ аст, на ҳуқуқи як шахс.
+    assert _count(scene["hr_stranger_client"].get(RECORDS_URL)) == 2
 
 
 # =============================================================================
