@@ -36,6 +36,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_budget
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_budget import BudgetLine, BudgetSnapshot, ProjectBudget
 from .serializers_budget import (
     BudgetImportSerializer,
@@ -86,6 +87,10 @@ class ProjectBudgetViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "currency", "version"]
     search_fields = ["number", "name"]
     ordering_fields = ["number", "version", "status", "total_budget", "created_at"]
@@ -323,6 +328,10 @@ class BudgetLineViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["budget", "cost_code", "category", "building", "wbs_node", "source"]
     search_fields = ["description"]
     ordering_fields = ["sort_order", "amount", "created_at"]

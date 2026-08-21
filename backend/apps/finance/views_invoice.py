@@ -44,6 +44,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_invoice, services_payment
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_invoice import (
     InvoiceAttachment,
     PaymentAllocation,
@@ -106,6 +107,10 @@ class VendorInvoiceViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = [
         "status",
         "match_status",
@@ -362,6 +367,10 @@ class VendorInvoiceLineViewSet(
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _INVOICE_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["invoice", "cost_code", "po_line", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["amount", "created_at"]
@@ -383,7 +392,9 @@ class VendorInvoiceLineViewSet(
         write = self.get_serializer(data=request.data)
         write.is_valid(raise_exception=True)
         data = dict(write.validated_data)
-        invoice = services_invoice.load_invoice(request.company, data.pop("invoice"))
+        # Сериализатор аллакай объекти БА ДОИРА маҳдудшударо баргардонд;
+        # ``load_invoice`` барои қулф/404-и tenant ҳамон тавр даъват мешавад.
+        invoice = services_invoice.load_invoice(request.company, data.pop("invoice").pk)
         with transaction.atomic():
             line = services_invoice.add_line(
                 invoice,
@@ -466,6 +477,10 @@ class PaymentRecordViewSet(
         "summary": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "supplier", "invoice", "method", "currency"]
     search_fields = ["number", "counterparty_name"]
     ordering_fields = ["number", "payment_date", "amount", "status", "created_at"]
@@ -625,6 +640,10 @@ class PaymentAllocationViewSet(
         "retrieve": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["payment", "invoice"]
     ordering_fields = ["amount", "created_at"]
     ordering = ["created_at"]

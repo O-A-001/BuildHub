@@ -42,6 +42,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_change_order
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_change_order import ChangeOrder, ChangeOrderImpact, ChangeOrderLine
 from .serializers_change_order import (
     ChangeOrderCreateSerializer,
@@ -91,6 +92,10 @@ class ChangeOrderViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "contract", "change_type", "currency"]
     search_fields = ["number", "title", "reason"]
     ordering_fields = ["number", "status", "cost_impact", "effective_date", "created_at"]
@@ -293,6 +298,10 @@ class ChangeOrderLineViewSet(
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CHANGE_ORDER_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["change_order", "cost_code", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["amount", "created_at"]
@@ -383,6 +392,10 @@ class ChangeOrderImpactViewSet(
         "retrieve": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["change_order", "target_type", "target_id"]
     ordering_fields = ["applied_at", "created_at"]
     ordering = ["applied_at", "created_at"]

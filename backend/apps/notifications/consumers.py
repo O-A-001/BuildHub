@@ -38,36 +38,66 @@ Authorization has THREE layers, not two:
 фарогириро месанҷад: ҳар номи ``EVENTS``-и ҳар ``apps/*/events.py`` бояд
 дар ин ҷадвал вуҷуд дошта бошад.
 
-*** ҚАРЗИ ОШКОР: ДОИРАИ ЛОИҲА ДАР РЕАЛТАЙМ ***
+*** ҚАБАТИ 4: ДОИРАИ ЛОИҲА (P1-и аудит) ***
 
-Ин гейт масъалаи ИҶОЗАТро ҳал мекунад, на масъалаи ДОИРАро. Гурӯҳ то ҳол
-``company.<id>`` аст ва ҳеҷ фарқияти лоиҳа/филиал надорад: муҳандисе, ки
-``finance.view`` дорад, вале ``MembershipScope``-и ӯ танҳо як лоиҳаро дар
-бар мегирад, то ҳол рӯйдоди молиявии ҳамаи лоиҳаҳоро мегирад. Дар REST ин
-бо ``authz.accessible_project_ids`` маҳдуд аст, яъне реалтайм дар ин ҷиҳат
-то ҳол аз REST ВАСЕЪТАР аст.
+Гейти иҷозат ба саволи «оё ӯ ин ДОМЕНро мехонад» ҷавоб медиҳад, вале на ба
+саволи «оё ӯ ин ЛОИҲАро мебинад». Дар REST ҷавоби дуюмро
+``ProjectScopedViewSetMixin`` + ``authz.project_scope_ids`` медиҳанд, ва
+такрори ЗИНДА нишон дод, ки реалтайм аз REST ВАСЕЪТАР буд::
 
-ЧАРО ҳозир ҳал нашуд: ҳалли дуруст гурӯҳи ``company.<id>.project.<id>``
-(ё санҷиши scope дар лаҳзаи фиристодан) талаб мекунад ва он ҲАР 13
-``apps/*/events.py``-ро ба фиристодани ``project_id``-и ҲАТМӢ маҷбур
-мекунад — ҳол он ки як қатор рӯйдодҳо (``message.*``, ``automation.*``,
-``approval.*``, ``unit.*``) умуман лоиҳа НАДОРАНД. Ҳалли нимкора («агар
-``project_id`` бошад — филтр кун») хатарноктар аз набудани он мебуд: он
-эҳсоси бардурӯғи бехатарӣ медод, дар ҳоле ки маҳз рӯйдодҳои бе
-``project_id`` мегузаштанд. Бинобар ин ин ҷо ҚАСДАН нест ва ҳамчун қарз
-сабт шудааст.
+    GET /api/v1/units/<воҳиди лоиҳаи бегона>/   (узви маҳдуд) -> 404
+    ws://…/ws/notifications/?ticket=…           (ҳамон узв)
+    → {"type":"inventory","data":{"unit_id":"…","current_price":"424242.00",
+       "event":"unit.price_changed"}}
 
-ЗАРАРИ БОҚИМОНДА маҳдуд аст: гиранда бояд ҳам узви ФАЪОЛи ҳамон ширкат
-бошад, ҳам иҷозати ХОНДАНи ҳамон доменро дошта бошад — яъне касе, ки
-ҳамон гуна маълумотро аллакай тавассути REST мебинад, танҳо на ҳатман
-барои ҳамон лоиҳа.
+Яъне REST мебаст, WS мекушод — ва НАРХ мефиристод.
+
+*** ЧАРО САНҶИШ ИН ҶОСТ, НА ДАР ГУРӮҲИ ``company.<id>.project.<id>`` ***
+
+Гурӯҳи алоҳида барои ҳар лоиҳа ҳар 13 ``apps/*/events.py``-ро ба
+``project_id``-и ҲАТМӢ маҷбур мекард, дар ҳоле ки як қатор доменҳо
+(``message.*``, ``automation.*``, ``approval.*``, ``portal.*``,
+``reservation.*``, ``crm.*``) дар REST ҳам БЕ доираи лоиҳаанд. Ин ҷо бошад
+гиранда МАЪЛУМ аст ва доираи ӯ аллакай хонда шудааст — ҳамон ҷое, ки гейти
+иҷозат кор мекунад. Транспорт аз домен ҷудо мемонад.
+
+*** ЧАРО ЯК ҶАДВАЛИ ДИГАР, НА «агар ``project_id`` бошад — филтр кун» ***
+
+«Агар бошад» ҳалли нимкора ва хатарнок аст: маҳз рӯйдоди БЕ ``project_id``
+мегузашт ва эҳсоси бардурӯғи бехатарӣ медод. Ба ҷои он ``_DOMAIN_SCOPE``
+барои ҲАР пешванди ``_DOMAIN_PERMISSIONS`` ошкоро эълон мекунад, ки домен
+дар REST ба лоиҳа бурида мешавад ё не. Ҳарду ҷадвал бояд ЯК маҷмӯи калид
+дошта бошанд — ``test_ws_permission_filter.py`` инро месанҷад, пас домени
+нав ҳеҷ гоҳ бе қарори ошкор намемонад.
+
+*** FAIL-CLOSED ***
+
+Агар домен ``PROJECT_SCOPED`` эълон шуда бошад, вале payload ``project_id``
+надошта бошад, рӯйдод ба гирандаи МАҲДУД намеравад ва ``log.warning``
+мемонад. Ин ҳозир як домени ВОҚЕИРО дар бар мегирад: ``unit.*``
+(``apps/properties/views.py::_broadcast`` танҳо ``unit_id``/``building_id``
+мефиристад). То он ҷо ``project_id`` илова нашавад, узви ба як лоиҳа
+маҳдуд рӯйдоди воҳидҳоро НАМЕГИРАД — ин самти БЕХАТАР аст ва дар лог
+намоён мемонад, на хомӯш.
+
+Барои гирандаи БЕмаҳдудият (``project_scope_ids`` -> ``None``: соҳиб,
+``project.view_all``, ``executive.view_company``) ҳеҷ чиз тағйир намеёбад —
+филтр кардани чизе, ки маҳдудият надорад, маъно надорад.
+
+*** ЧАРО ``project_scope_ids``, НА ``accessible_project_ids`` ***
+
+``accessible_project_ids`` дарвозаи МОДУЛИ ``executive``-ро дар бар мегирад
+ва барои узви бе ``executive.view`` ``PermissionDenied`` мепартояд. Дар
+socket ин ҳар рӯйдоди молиявиро ба истисно мебурд. Домени умумӣ ҳамон
+``project_scope_ids``-ро истифода мебарад, ки REST-и молия/харид/анбор
+истифода мебарад — реалтайм ва REST як манбаъ доранд.
 """
 
 from __future__ import annotations
 
 import logging
 import time
-from typing import Final
+from typing import Any, Final
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
@@ -132,6 +162,96 @@ _DOMAIN_PERMISSIONS: Final[dict[str, str]] = {
 #: ``None`` метавонист «иҷозат лозим нест» фаҳмида шавад.
 UNKNOWN_EVENT: Final = object()
 
+
+# =============================================================================
+# Ҷадвали ДОИРА: ҳамон пешвандҳо -> оё домен дар REST ба лоиҳа бурида мешавад?
+# =============================================================================
+#: Домен дар REST бо ``ProjectScopedViewSetMixin``/``project_scope_ids`` бурида
+#: мешавад — рӯйдод бояд ``project_id`` дошта бошад ва он бояд ба доираи
+#: гиранда дохил шавад. Набудани ``project_id`` = партофтан (fail-closed).
+PROJECT_SCOPED: Final = "project"
+
+#: Домен дар REST доираи лоиҳа НАДОРАД — рӯйдод ба ҳар доранда мерасад.
+#: Ҳар банд дар ҷадвал бо САБАБ шарҳ дода мешавад, вагарна «умумиширкатӣ»
+#: ба гурезгоҳи бепарвоӣ табдил меёбад.
+COMPANY_WIDE: Final = "company"
+
+#: Калидҳо бояд АЙНАН ҳамони ``_DOMAIN_PERMISSIONS`` бошанд — ду ҷадвал як
+#: харитаи пешванд доранд ва тести фарогирӣ баробарии маҷмӯи калидҳоро талаб
+#: мекунад. Ҳар қиммат ба саволи «REST ин доменро ба лоиҳа мебурад?» ҷавоб
+#: медиҳад — на ба саволи «payload ``project_id`` дорад?».
+_DOMAIN_SCOPE: Final[dict[str, str]] = {
+    # --- дар REST ба лоиҳа бурида мешаванд ------------------------------
+    # ``finance/views_*.py``: ``project_id``/``invoice__project_id``/…
+    "finance.": PROJECT_SCOPED,
+    # ``procurement/views_orders.py``, ``views_requests.py``
+    "procurement.": PROJECT_SCOPED,
+    # ``warehouse/views_stock.py``, ``views_issues.py``, ``views_receiving.py``
+    "warehouse.": PROJECT_SCOPED,
+    # ``equipment/views.py`` -> ``warehouse__project_id``
+    "equipment.": PROJECT_SCOPED,
+    # ``construction/views_*.py`` -> ``project_id``
+    "construction.": PROJECT_SCOPED,
+    # ``workforce/views_*.py`` -> ``project_id``
+    "workforce.": PROJECT_SCOPED,
+    "workforce.attendance.": PROJECT_SCOPED,
+    "workforce.timesheet.": PROJECT_SCOPED,
+    "workforce.overtime.": PROJECT_SCOPED,
+    "workforce.leave.": PROJECT_SCOPED,
+    # Марказ бо ``accessible_project_ids`` бурида мешавад.
+    "executive.": PROJECT_SCOPED,
+    "project.health.": PROJECT_SCOPED,
+    # ``properties/views.py::UnitViewSet`` -> ``building__project_id``.
+    # ⚠️ ``_broadcast`` он ҷо ``project_id`` НАМЕФИРИСТАД (танҳо ``unit_id``
+    # ва ``building_id``) — яъне барои гирандаи МАҲДУД ин рӯйдодҳо ҳозир
+    # fail-closed партофта мешаванд ва дар лог менишинанд. Ин ҚАСДАН аст:
+    # эълони «умумиширкатӣ» маҳз ҳамон лики зиндаро дубора мекушод.
+    "unit.": PROJECT_SCOPED,
+    # --- дар REST доираи лоиҳа НАДОРАНД ---------------------------------
+    # Портали муштарӣ: ``portal/views_staff_*.py`` ҳамагӣ
+    # ``InventoryViewSetMixin``-анд ва бо ``customers.view`` гейт мешаванд;
+    # муштарӣ ба ШИРКАТ тааллуқ дорад, на ба лоиҳа.
+    "portal.": COMPANY_WIDE,
+    # Делегатсияи тасдиқ байни ДУ ОДАМ дар доираи ширкат баста мешавад
+    # (``apps/documents``) — ҷадвали делегатсия майдони лоиҳа надорад.
+    "approval.": COMPANY_WIDE,
+    # ``message.*`` паёми ба ШАХС фиристодашуда аст (SMS/email/push);
+    # интихоби гиранда дар лаҳзаи сохтан анҷом мешавад ва payload
+    # идентификатори паём аст, на маълумоти лоиҳа.
+    "message.": COMPANY_WIDE,
+    # Қоидаи автоматизатсия танзими САТҲИ ШИРКАТ аст.
+    "automation.": COMPANY_WIDE,
+    # Бронь ва CRM: ``apps/reservations`` ва ``apps/crm`` дар REST ҳеҷ
+    # ``project_scope_field`` надоранд — воситаи фурӯш умумиширкатист.
+    "reservation.": COMPANY_WIDE,
+    "crm.activity.": COMPANY_WIDE,
+    "crm.note.": COMPANY_WIDE,
+    "crm.showing.": COMPANY_WIDE,
+    "crm_unit_interest.": COMPANY_WIDE,
+}
+
+
+def _longest_prefix(table: dict[str, Any], event_name: str) -> Any:
+    """Қиммати пешванди ДАРОЗТАРИН, ё ``UNKNOWN_EVENT``.
+
+    Ҳарду ҷадвал айнан як тарзи мутобиқат доранд — вагарна
+    ``crm.activity.created`` дар яке ба ``crm.activity.`` ва дар дигаре ба
+    ``crm.`` меафтод ва ду қабат дар бораи ЯК рӯйдод ду фикри гуногун
+    медоштанд.
+    """
+    parts = str(event_name or "").split(".")
+    for size in range(len(parts), 0, -1):
+        value = table.get(".".join(parts[:size]) + ".")
+        if value is not None:
+            return value
+    return UNKNOWN_EVENT
+
+
+def scope_policy(event_name: str):
+    """``PROJECT_SCOPED``/``COMPANY_WIDE``, ё ``UNKNOWN_EVENT``."""
+    return _longest_prefix(_DOMAIN_SCOPE, event_name)
+
+
 #: Иҷозатҳо дар пайвастагии ДАРОЗУМР кӯҳна мешаванд: агар админ ҳангоми
 #: кушода будани socket ``finance.view``-ро гирад, socket набояд то reconnect
 #: маблағ гирад. Аз нав хондан ТАНБАЛ аст — танҳо ҳангоми расидани рӯйдоди
@@ -145,12 +265,7 @@ def required_permission(event_name: str):
     Мутобиқат бо пешванди ДАРОЗТАРИН: ``crm.activity.created`` бояд ба
     ``crm.activity.`` афтад, на ба ``crm.``.
     """
-    parts = str(event_name or "").split(".")
-    for size in range(len(parts), 0, -1):
-        code = _DOMAIN_PERMISSIONS.get(".".join(parts[:size]) + ".")
-        if code is not None:
-            return code
-    return UNKNOWN_EVENT
+    return _longest_prefix(_DOMAIN_PERMISSIONS, event_name)
 
 
 class NotificationConsumer(AsyncJsonWebsocketConsumer):
@@ -160,11 +275,15 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         if user is None or not getattr(user, "is_authenticated", False):
             await self.close(code=4401)
             return
-        permissions = await self._load_permissions(user, company_id) if company_id else None
-        if permissions is None:
+        grants = await self._load_grants(user, company_id) if company_id else None
+        if grants is None:
             await self.close(code=4403)
             return
-        self.permissions: frozenset[str] = permissions
+        self.permissions: frozenset[str] = grants[0]
+        #: ``None`` = БЕ маҳдудияти лоиҳа; ``tuple`` = МАҲЗ ҳамин лоиҳаҳо
+        #: (``()`` = ҳеҷ як). Ҳамон қарордоди ``authz.project_scope_ids`` —
+        #: ``None`` ва ``()`` ин ҷо ҳам ҳеҷ гоҳ як хел коркард намешаванд.
+        self.project_scope: tuple[Any, ...] | None = grants[1]
         self._permissions_at: float = time.monotonic()
         self.user_group = f"user.{user.id}"
         self.company_group = f"company.{company_id}"
@@ -268,31 +387,88 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
                 extra={"ws_kind": kind, "ws_event": str(name), "ws_required": code},
             )
             return
+        if not self._in_project_scope(kind, name, payload):
+            return
         await self.send_json({"type": kind, "data": payload})
+
+    def _in_project_scope(self, kind: str, name: Any, payload: dict) -> bool:
+        """Қабати 4: оё ин рӯйдод ба доираи ЛОИҲАИ ҳамин пайвастагӣ дохил аст?
+
+        ``self.project_scope`` ПАС аз ``_grants`` хонда мешавад — маҳз он ҷо
+        TTL онро (якҷоя бо иҷозат) нав мекунад, пас ин ҷо ҳамеша ҳамон
+        доираи тоза аст.
+        """
+        # Ном ``project_scope`` аст, на ``scope``: ``self.scope`` дар Channels
+        # ҳамеша scope-и ASGI мебошад ва ду мафҳум набояд омехта шаванд.
+        project_scope = getattr(self, "project_scope", ())
+        if project_scope is None:
+            # Бе маҳдудият (соҳиб, ``project.view_all``,
+            # ``executive.view_company``) — филтр кардан маъно надорад.
+            return True
+        policy = scope_policy(name)
+        if policy is COMPANY_WIDE:
+            return True
+        if policy is UNKNOWN_EVENT:
+            # Ба ин ҷо расидан маънои дрейфи ду ҷадвалро дорад (гейти иҷозат
+            # рӯйдоди ношиносро аллакай мепартояд). FAIL-CLOSED.
+            log.warning(
+                "ws_event_without_scope_mapping",
+                extra={"ws_kind": kind, "ws_event": str(name)},
+            )
+            return False
+        project_id = payload.get("project_id")
+        if not project_id:
+            # Домени ба лоиҳа бурдашаванда БЕ ``project_id`` — партофта
+            # мешавад ва НАМОЁН мемонад (ҳозир ин ``unit.*`` аст).
+            log.warning(
+                "ws_project_scoped_event_without_project_id",
+                extra={"ws_kind": kind, "ws_event": str(name)},
+            )
+            return False
+        if not self._scope_contains(project_scope, project_id):
+            log.debug(
+                "ws_event_filtered_by_project_scope",
+                extra={"ws_kind": kind, "ws_event": str(name), "ws_project": str(project_id)},
+            )
+            return False
+        return True
+
+    @staticmethod
+    def _scope_contains(scope, project_id) -> bool:
+        """``authz.scope_contains`` — муқоисаи ``str``-ӣ аз нав НАВИШТА
+        намешавад (``UUID`` аз база ва сатр аз payload)."""
+        from apps.permissions.services import authz
+
+        return authz.scope_contains(scope, project_id)
 
     async def _grants(self, code: str) -> bool:
         """Иҷозатро месанҷад ва дар ҳолати кӯҳна шудан аз нав мехонад."""
         if time.monotonic() - getattr(self, "_permissions_at", 0.0) >= PERMISSION_TTL_SECONDS:
             user = self.scope.get("user")
             company_id = self.scope.get("company_id")
-            fresh = await self._load_permissions(user, company_id) if company_id else None
+            fresh = await self._load_grants(user, company_id) if company_id else None
             if fresh is None:
                 # Узвият бекор/боздошта шуд — socket дигар ҳақ надорад.
                 await self.close(code=4403)
                 return False
-            self.permissions = fresh
+            # Доира ҳамроҳи иҷозат нав мешавад: таъиноти лоиҳа
+            # (``ConstructionRoleAssignment``) низ дар пайвастагии дарозумр
+            # кӯҳна мешавад ва ду TTL-и ҷудо ду ҳақиқат месохт.
+            self.permissions, self.project_scope = fresh
             self._permissions_at = time.monotonic()
         return code in self.permissions
 
     @database_sync_to_async
-    def _load_permissions(self, user, company_id) -> frozenset[str] | None:
-        """Иҷозатҳои узвияти ФАЪОЛ, ё ``None`` агар узвият набошад.
+    def _load_grants(self, user, company_id):
+        """``(иҷозатҳо, доираи лоиҳа)`` ё ``None`` агар узвияти фаъол набошад.
 
-        Узвият ва иҷозат ЯКҶОЯ хонда мешаванд: онҳо ҳамеша якҷоя лозиманд ва
-        ду даъвати ҷудо ду роҳи ба ҳам мухолиф эҷод мекард.
+        Ҳар СЕ чиз (узвият, иҷозат, доира) ЯКҶОЯ хонда мешаванд: онҳо ҳамеша
+        якҷоя лозиманд ва даъватҳои ҷудо се ҳақиқати ба ҳам мухолиф эҷод
+        мекарданд (масалан иҷозати нав бо доираи кӯҳна).
 
-        ``authz.permission_codes`` истифода мешавад, на пурсиши худӣ:
-        миёнбури ``owner`` ва ғайрифаъол будани нақш маҳз он ҷо ҳал мешавад.
+        ``authz.permission_codes`` ва ``authz.project_scope_ids`` истифода
+        мешаванд, на пурсиши худӣ: миёнбури ``owner``, ғайрифаъол будани нақш
+        ва фарқи ``None``/``()`` маҳз он ҷо ҳал мешаванд.
         """
         from apps.memberships.models import Membership
         from apps.permissions.services import authz
@@ -302,4 +478,7 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         ).first()
         if membership is None:
             return None
-        return frozenset(authz.permission_codes(membership))
+        # ``project_scope_ids``, НЕ ``accessible_project_ids``: дуюмӣ дарвозаи
+        # модули ``executive``-ро дар бар мегирад ва барои узви бе
+        # ``executive.view`` истисно мепартояд — ниг. docstring-и модул.
+        return frozenset(authz.permission_codes(membership)), authz.project_scope_ids(membership)

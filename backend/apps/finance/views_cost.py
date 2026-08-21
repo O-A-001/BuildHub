@@ -46,6 +46,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_cost
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_cost import CostAllocation, CostTransfer, ProjectCostTransaction
 from .serializers_cost import (
     CostAllocateSerializer,
@@ -100,6 +101,10 @@ class ProjectCostTransactionViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = [
         "project",
         "cost_code",
@@ -327,6 +332,10 @@ class CostAllocationViewSet(
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _COST_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["transaction", "cost_code", "wbs_node", "building", "task"]
     ordering_fields = ["amount", "created_at"]
     ordering = ["created_at"]
@@ -436,6 +445,10 @@ class CostTransferViewSet(
         "apply": MANAGE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["project", "status", "from_cost_code", "to_cost_code", "currency"]
     search_fields = ["reason"]
     ordering_fields = ["transfer_date", "amount", "status", "created_at"]

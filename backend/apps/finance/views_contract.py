@@ -44,6 +44,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_commitment, services_contract
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_contract import (
     Commitment,
     ContractMilestone,
@@ -107,6 +108,10 @@ class ProjectContractViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "contract_type", "counterparty_supplier", "currency"]
     search_fields = ["number", "contract_number", "title", "counterparty_name"]
     ordering_fields = ["number", "start_date", "current_value", "status", "created_at"]
@@ -330,6 +335,10 @@ class ProjectContractLineViewSet(
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CONTRACT_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["contract", "cost_code", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["amount", "created_at"]
@@ -428,6 +437,10 @@ class ContractRevisionViewSet(
         "create": APPROVE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["contract", "applied"]
     ordering_fields = ["sequence", "created_at"]
     ordering = ["contract", "sequence"]
@@ -477,6 +490,10 @@ class ContractMilestoneViewSet(
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CONTRACT_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["contract", "status"]
     search_fields = ["name"]
     ordering_fields = ["due_date", "amount", "status", "created_at"]
@@ -567,6 +584,10 @@ class CommitmentViewSet(
         "release": MANAGE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["project", "cost_code", "source_type", "status", "currency"]
     ordering_fields = ["committed_at", "current_amount", "status", "created_at"]
     ordering = ["-committed_at", "created_at"]

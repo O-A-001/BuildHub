@@ -32,6 +32,7 @@ from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_costcenters, services_costcodes, services_periods
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_foundation import CostCategory, CostCenter, CostCode, FinanceSettings, FinancialPeriod
 from .serializers_foundation import (
     CostCategorySerializer,
@@ -143,6 +144,10 @@ class CostCategoryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
     required_feature = Feature.FINANCE
     required_permissions = _CRUD_PERMISSIONS
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["kind", "is_active"]
     search_fields = ["code", "name"]
     ordering_fields = ["code", "name", "created_at"]
@@ -184,6 +189,10 @@ class CostCodeViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
         "restore": MANAGE_PERMISSION,
     }
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["parent", "category", "is_active", "depth"]
     search_fields = ["code", "name"]
     ordering_fields = ["code", "name", "display_order", "depth", "created_at"]
@@ -340,6 +349,10 @@ class CostCenterViewSet(
     required_feature = Feature.FINANCE
     required_permissions = _CRUD_PERMISSIONS
     http_method_names = ["get", "post", "patch", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["kind", "project", "is_active"]
     search_fields = ["label", "department"]
     ordering_fields = ["kind", "label", "created_at"]
@@ -423,6 +436,10 @@ class FinancialPeriodViewSet(
         "default": _PERMISSION_DENY_ALL,
     }
     http_method_names = ["get", "post", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["year", "month", "status"]
     ordering_fields = ["year", "month", "status"]
     ordering = ["-year", "-month"]
