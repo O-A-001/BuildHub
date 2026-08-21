@@ -490,9 +490,27 @@ test("A. signup: панҷ қадам, планҳо аз сервер, гузар
   expect(body.subscription.trial_ends_at).toBeTruthy();
   expect(body.onboarding.total).toBe(8);
 
+  // --- қадами 6 «Тасдиқи почта» (Phase 19) ---
+  //
+  // *** ЧАРО ИН ҶО ЯК ҚАДАМИ ИЛОВАГӢ ҲАСТ ***
+  // Ин тест пештар рост ба `/onboarding` мунтазир мешуд ва сурх шуд: URL дар
+  // `/signup?step=verify` меистод. Ин РЕГРЕССИЯ НЕСТ — қадам қасдан илова
+  // шудааст (ниг. сарлавҳаи `app/signup/page.tsx`): `InvitationCreateView` бо
+  // `require_verified_email` оғоз мешавад, пас то тасдиқи почта ширкати нав
+  // ҳеҷ касро даъват карда наметавонист ва дар қадами «дастаро ҷамъ кун»
+  // абадӣ меистод, бе ҳеҷ роҳи баромад.
+  //
+  // Дарвоза МУЛОИМ аст — мизи корӣ кушода мемонад — ва ин тест маҳз ҳамин
+  // мулоимиро месанҷад: тугмаи «баъдтар» бояд корбарро ба `/onboarding`
+  // барорад. Ҳамин тавр ҳам худи қадам, ҳам гузаранда буданаш баста мешавад.
+  await expect(page.locator('[data-step="verify"][data-active="true"]')).toHaveCount(1);
+  await expect(page.getByTestId("verify-email-target")).toHaveText(email);
+  await shot(page, "A4-signup-verify-email");
+
+  await page.getByTestId("verify-later").click();
   await page.waitForURL("**/onboarding");
   await expect(page.getByRole("heading", { name: TXT.onboardingTitle })).toBeVisible();
-  await shot(page, "A4-onboarding-after-signup");
+  await shot(page, "A5-onboarding-after-signup");
 
   state.signup = {
     email,
@@ -1632,8 +1650,21 @@ test("O. сессияи дастгирӣ: сабаб ҳатмӣ, TTL ≤ 60, т�
   await shot(page, "O1-support-sessions");
 
   // --- EXPECTED: сабаб ҲАТМӢ (тугма ғайрифаъол) ---
-  await page.locator("#session-company").fill(target.companyId);
-  await page.locator("#session-target").fill(target.userId);
+  //
+  // *** ЧАРО `selectOption`, НА `fill` ***
+  // Ин ҷо `fill()` буд ва тест сурх шуд:
+  //     Element is not an <input> … locator resolved to <select id="session-company">
+  // Ин РЕГРЕССИЯ НЕСТ — форма аз майдони UUID-и ХОМ ба интихобкунаки ном
+  // гузашт. Дар интихобкунаки корбар низ матн акнун почтаи ӯст, на ID.
+  // (Майдони матнӣ ҳамоно вуҷуд дорад, вале ТАНҲО ҳамчун fallback вақте
+  // феҳрист дастрас нест — `directory.unavailable`.)
+  //
+  // Тартиб МУҲИМ аст: интихоби ширкат `targetUser`-ро қасдан тоза мекунад,
+  // то ҷуфти номумкин фиристода нашавад.
+  await expect(page.locator("select#session-company")).toBeEnabled();
+  await page.selectOption("#session-company", target.companyId);
+  await expect(page.locator("select#session-target")).toBeEnabled();
+  await page.selectOption("#session-target", target.userId);
   await expect(page.getByRole("button", { name: "Кушодани сессия" })).toBeDisabled();
 
   // --- EXPECTED: read-only пешфарз аст ---
