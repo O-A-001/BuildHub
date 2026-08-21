@@ -2073,6 +2073,15 @@ SPECTACULAR_SETTINGS = {
         # enum ин ҷо номи БЕНАЗИРи хониш мегирад. `to_status` ҳамон set-и
         # `status`-ро истифода мебарад, бинобар ин калиди алоҳида лозим нест.
         "ConstructionWbsNodeStatusEnum": "apps.construction.models.WorkBreakdownNode.Status",
+        # 【ЧАРО СЕЮМИН SET-и ``role`` ПИН МЕШАВАД】Сарҳади нави
+        # ``/construction/role-assignments/`` set-и ``role``-и
+        # ``ConstructionRoleAssignment``-ро ба схема меорад. Ин СЕЮМИН
+        # маҷмӯи ҳамноми ``role`` аст (``RoleEnum``-и workforce ва
+        # ``CustomerContractPartyRoleEnum``-и портал аллакай пин шудаанд), ва
+        # spectacular ҳалро ба ХЭШ мебурд — ``RoleF74Enum``. Хатар ҳамон
+        # дарси ``RoleEnum``: хэш аз тартиби бор шудани модулҳо ҳисоб мешавад
+        # ва мавҷи оянда номи компоненти ОММАВИРО хомӯшона иваз мекард.
+        "ConstructionRoleEnum": "apps.construction.models.ConstructionRoleAssignment.Role",
         "ConstructionDailyReportStatusEnum": "apps.construction.models_daily.DailyReportStatus",
         "ConstructionInspectionStatusEnum": "apps.construction.models_inspection.InspectionStatus",
         "ConstructionCertificateStatusEnum": "apps.construction.models_inspection.CertificateStatus",

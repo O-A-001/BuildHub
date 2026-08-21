@@ -16,6 +16,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views_analytics import ANALYTICS_URLPATTERNS
+from .views_assignment import ConstructionRoleAssignmentViewSet
 from .views_daily import DailySiteReportViewSet
 from .views_defect import ConstructionDefectViewSet
 from .views_document import ConstructionDocumentViewSet, DocumentTransmittalViewSet
@@ -77,6 +78,21 @@ router.register("templates", WbsTemplateViewSet, basename="construction-template
 # Гейти регрессия: `tests/test_construction_schedule_routes.py` — он роҳҳоро
 # ВОҚЕАН даъват мекунад (на схемаро месанҷад) ва талаб мекунад, ки ҳамвор 404
 # диҳад ва nested 200.
+
+# --- Таъиноти нақши лоиҳа (доираи лоиҳа барои ҲАМАИ доменҳо) ---
+#
+# *** ЧАРО ИН РОҲ ДАР ``construction`` АСТ, ГАРЧАНДЕ БА ҲАМА ТААЛЛУҚ ДОРАД ***
+#
+# Ҷадвали ``ConstructionRoleAssignment`` таърихан дар ин app зиндагӣ мекунад
+# ва ``authz.assigned_project_ids`` маҳз онро мехонад. Кӯчонидани модел як
+# миграцияи вазнин мешуд ва ҳеҷ чизро дар рафтор тағйир намедод, бинобар ин
+# роҳ ҳам ҳамон ҷо монд. ЭЗОҲ: худи viewset ҚАСДАН ``RequiresFeature``
+# надорад — сабаби пурра дар ``views_assignment.py``.
+router.register(
+    "role-assignments",
+    ConstructionRoleAssignmentViewSet,
+    basename="construction-role-assignment",
+)
 
 # --- 5.3 Вазифаҳо ---
 router.register("tasks", ConstructionTaskViewSet, basename="construction-task")

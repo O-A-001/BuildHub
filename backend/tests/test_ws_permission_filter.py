@@ -58,8 +58,27 @@ def _next() -> int:
     return _SEQ["n"]
 
 
-def _member_with_permissions(company, user, codes):
-    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо (нақши фармоишӣ, на системавӣ)."""
+def _member_with_permissions(company, user, codes, *, company_wide_projects=True):
+    """Узви дорои маҷмӯи ДАҚИҚи иҷозатҳо (нақши фармоишӣ, на системавӣ).
+
+    *** ЧАРО ``project.view_all`` БА ПЕШФАРЗ ИЛОВА МЕШАВАД ***
+
+    Ин файл қабати ИҶОЗАТро месанҷад (қабати 3). Пас аз он ки consumer қабати
+    4 — ДОИРАИ ЛОИҲА — гирифт, узви бе ``ConstructionRoleAssignment``
+    ``project_scope_ids() == ()`` дорад, яъне ҲЕҶ рӯйдоди ба лоиҳа
+    бурдашавандаро намегирад — новобаста аз иҷозаташ. Он гоҳ ҳар тести
+    МУСБАТи ин файл на гейти иҷозатро, балки гейти доираро месанҷид ва
+    шикастани гейти иҷозат хомӯш мемонд.
+
+    Бинобар ин нақши пешфарз коди ДОМЕН-НЕЙТРАЛИИ ``project.view_all``-ро
+    мегирад — ҳамон кодеро, ки нақшҳои воқеии ``manager``/``accounting`` дар
+    ``apps/permissions/constants.py`` доранд. Ду қабат ин тавр ҶУДО санҷида
+    мешаванд: доираи лоиҳа дар ``tests/test_ws_project_scope.py``, ки узви
+    маҳдудро ошкоро месозад (``company_wide_projects=False``).
+    """
+    codes = list(codes)
+    if company_wide_projects:
+        codes.append("project.view_all")
     role_code = f"wsperm{_next()}"
     role = Role.objects.create(
         company=company, code=role_code, name=role_code, is_system=False, is_custom=True
@@ -116,8 +135,52 @@ def test_every_declared_event_has_a_permission_mapping():
             if ws.required_permission(event) is ws.UNKNOWN_EVENT:
                 missing.append(f"{name}:{event}")
     assert not missing, (
-        "рӯйдодҳои бе иҷозат дар _DOMAIN_PERMISSIONS (fail-closed онҳоро " f"мепартояд): {missing}"
+        f"рӯйдодҳои бе иҷозат дар _DOMAIN_PERMISSIONS (fail-closed онҳоро мепартояд): {missing}"
     )
+
+
+def test_scope_table_covers_exactly_the_same_prefixes_as_the_permission_table():
+    """Ду ҷадвали consumer бояд ЯК маҷмӯи пешванд дошта бошанд.
+
+    Агар домени наве танҳо ба ``_DOMAIN_PERMISSIONS`` илова шавад, ``scope_policy``
+    барои он ``UNKNOWN_EVENT`` медиҳад ва гейти доира ӯро ба гирандаи МАҲДУД
+    хомӯш намерасонад (fail-closed). Агар танҳо ба ``_DOMAIN_SCOPE`` илова
+    шавад — гейти иҷозат ӯро мепартояд. Ҳар ду ҳолат хатои дрейф аст.
+    """
+    only_permissions = sorted(set(ws._DOMAIN_PERMISSIONS) - set(ws._DOMAIN_SCOPE))
+    only_scope = sorted(set(ws._DOMAIN_SCOPE) - set(ws._DOMAIN_PERMISSIONS))
+    assert not only_permissions, f"пешванди бе қарори ДОИРА: {only_permissions}"
+    assert not only_scope, f"пешванди бе қарори ИҶОЗАТ: {only_scope}"
+
+
+def test_every_declared_event_has_a_scope_policy():
+    """Ҳар номи рӯйдоди эълоншуда бояд қарори ошкори доира дошта бошад."""
+    missing: list[str] = []
+    for name in EVENT_MODULES:
+        module = importlib.import_module(f"apps.{name}.events")
+        for event in sorted(getattr(module, "EVENTS", ())):
+            if ws.scope_policy(event) is ws.UNKNOWN_EVENT:
+                missing.append(f"{name}:{event}")
+    assert not missing, f"рӯйдодҳои бе қарори доира дар _DOMAIN_SCOPE: {missing}"
+
+
+def test_scope_policy_values_are_only_the_two_declared_constants():
+    allowed = {ws.PROJECT_SCOPED, ws.COMPANY_WIDE}
+    unknown = sorted({v for v in ws._DOMAIN_SCOPE.values() if v not in allowed})
+    assert not unknown, f"қиммати номаълуми сиёсати доира: {unknown}"
+
+
+def test_scope_policy_prefers_the_longest_prefix_too():
+    """Ҳарду ҷадвал бояд ЯК тарзи мутобиқат дошта бошанд."""
+    assert ws.scope_policy("finance.invoice.approved") is ws.PROJECT_SCOPED
+    assert ws.scope_policy("construction.defect.created") is ws.PROJECT_SCOPED
+    assert ws.scope_policy("workforce.attendance.absence_detected") is ws.PROJECT_SCOPED
+    assert ws.scope_policy("project.health.changed") is ws.PROJECT_SCOPED
+    assert ws.scope_policy("unit.price_changed") is ws.PROJECT_SCOPED
+    assert ws.scope_policy("crm.activity.created") is ws.COMPANY_WIDE
+    assert ws.scope_policy("message.sent") is ws.COMPANY_WIDE
+    assert ws.scope_policy("approval.delegation_created") is ws.COMPANY_WIDE
+    assert ws.scope_policy("brandnew.thing.happened") is ws.UNKNOWN_EVENT
 
 
 def test_every_mapped_permission_code_exists_in_the_registry():
@@ -282,9 +345,9 @@ def test_workforce_view_alone_does_not_open_attendance_events(make_company, make
         return message
 
     msg = asyncio.run(run())
-    assert (
-        msg["data"]["event"] == workforce_events.WORKER_ASSIGNED
-    ), "рӯйдоди ҳозирӣ бе workforce.view_attendance расид"
+    assert msg["data"]["event"] == workforce_events.WORKER_ASSIGNED, (
+        "рӯйдоди ҳозирӣ бе workforce.view_attendance расид"
+    )
 
 
 @pytest.mark.django_db(transaction=True)

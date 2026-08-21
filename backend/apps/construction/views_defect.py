@@ -12,9 +12,13 @@
 3. **``DELETE`` ва ``PUT`` вуҷуд надоранд.** Нуқс ҳеҷ гоҳ нест намешавад: ба он
    акти таҳвил, санади қабул ва далели аксӣ истинод мекунанд. Ба ҷои он
    ``archive`` ҳаст ва он ТАНҲО пас аз баста шудани нуқс кор мекунад.
-4. **``by-code`` auth талаб мекунад.** Рамзи кӯтоҳ калид нест — вай танҳо
-   индекси хондашаванда дар доираи ҳамон ширкат аст. Рамзи ширкати дигар
-   ``404`` мегирад, на ``403``.
+4. **``by-code`` auth талаб мекунад ва аз ҳамон queryset мегузарад.** Рамзи
+   кӯтоҳ калид нест — вай танҳо индекси хондашавандаи ҳамон рӯйхат аст.
+   Бинобар ин ``by_code`` ``self.get_queryset()``-ро ба service медиҳад, на
+   ``request.company``: вагарна вай ягона роҳе мешуд, ки қабати ДУЮМ
+   (``ProjectScopedViewSetMixin``) аз он нагузарад — ва маҳз ҳамин дар аудит
+   ҳамчун роҳи паҳлӯии доира чен шуд. Рамзи ширкати ДИГАР ва рамзи лоиҳаи
+   БЕРУН АЗ ДОИРА ҳарду ``404`` мегиранд, на ``403``.
 """
 
 from __future__ import annotations
@@ -419,8 +423,15 @@ class ConstructionDefectViewSet(
     @extend_schema(tags=["construction-defects"], responses=DefectSerializer)
     @action(detail=False, methods=["get"], url_path="by-code/(?P<short_code>[^/.]+)")
     def by_code(self, request, short_code=None):
-        """Кушодани нуқс аз рӯи рамзи чопшуда — auth ва ``construction.view``."""
-        defect = services.defect_by_short_code(request.company, short_code or "")
+        """Кушодани нуқс аз рӯи рамзи чопшуда — auth ва ``construction.view``.
+
+        ``self.get_queryset()`` дода мешавад, на ``request.company``: ҳамон
+        queryset ҳам ``TenantScopedViewSetMixin`` ва ҳам
+        ``ProjectScopedViewSetMixin``-ро дар бар мегирад, пас рамзи чопии
+        нуқси лоиҳаи БЕРУН АЗ ДОИРА ҳамон ``404``-ро мегирад, ки ``retrieve``
+        медиҳад. Бе ин рамзи кӯтоҳ роҳи паҳлӯии доира буд.
+        """
+        defect = services.defect_by_short_code(self.get_queryset(), short_code or "")
         return self._render(defect)
 
     # --- шарҳ, далел, таърих --------------------------------------------------

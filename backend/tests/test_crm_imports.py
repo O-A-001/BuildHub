@@ -20,13 +20,13 @@ from django.utils import timezone
 
 from apps.common import exceptions as err
 from apps.crm import services_imports as services
-from tests.test_saas_subscription import grant
 from apps.crm.import_models import CRMImportJob
 from apps.crm.models import ContactPhone, CRMContact, Lead, LeadSource
 from apps.crm.tasks_imports import expire_stale_import_jobs
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
+from tests.test_saas_subscription import grant
 
 pytestmark = [pytest.mark.django_db]
 

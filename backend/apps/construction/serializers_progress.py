@@ -14,7 +14,10 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    UserNameField,
+)
 
 from . import services_progress as services
 from .models import ConstructionLocation, WorkBreakdownNode
@@ -84,8 +87,10 @@ class ProgressUpdateSerializer(serializers.ModelSerializer):
 class ProgressUpdateCreateSerializer(serializers.Serializer):
     """Вуруди сохтани эълон."""
 
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode)
-    location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(WorkBreakdownNode, project_field="project_id")
+    location = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionLocation, project_field="project_id", required=False, allow_null=True
+    )
     task_id = serializers.UUIDField(required=False, allow_null=True)
     method = serializers.ChoiceField(choices=ProgressMethod.choices, default=ProgressMethod.PERCENT)
     percent = serializers.DecimalField(
@@ -172,8 +177,10 @@ class ProgressMeasurementCreateSerializer(serializers.Serializer):
     (``reverse``), на рақами манфӣ дар вуруди муқаррарӣ.
     """
 
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode)
-    location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(WorkBreakdownNode, project_field="project_id")
+    location = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionLocation, project_field="project_id", required=False, allow_null=True
+    )
     task_id = serializers.UUIDField(required=False, allow_null=True)
     unit = serializers.ChoiceField(choices=MeasurementUnit.choices)
     planned_quantity = serializers.DecimalField(max_digits=16, decimal_places=4)
@@ -259,9 +266,15 @@ class ProgressEvidenceSerializer(serializers.ModelSerializer):
 class ProgressEvidenceUploadSerializer(serializers.Serializer):
     """Дархости боркунии далел (маҳз ЯК пайванд)."""
 
-    progress_update = TenantPrimaryKeyRelatedField(ProgressUpdate, required=False, allow_null=True)
-    measurement = TenantPrimaryKeyRelatedField(ProgressMeasurement, required=False, allow_null=True)
-    location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
+    progress_update = ProjectScopedPrimaryKeyRelatedField(
+        ProgressUpdate, project_field="project_id", required=False, allow_null=True
+    )
+    measurement = ProjectScopedPrimaryKeyRelatedField(
+        ProgressMeasurement, project_field="project_id", required=False, allow_null=True
+    )
+    location = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionLocation, project_field="project_id", required=False, allow_null=True
+    )
     kind = serializers.ChoiceField(
         choices=ProgressEvidence.Kind.choices, default=ProgressEvidence.Kind.PHOTO
     )

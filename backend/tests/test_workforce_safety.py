@@ -19,6 +19,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditEvent
+from apps.construction.models import ConstructionRoleAssignment
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
@@ -622,6 +623,15 @@ def test_safety_induction_requires_manage_safety(make_company, make_user, auth_c
 
     engineer = make_user()
     _member(company, engineer, role="engineer")  # manage_safety дорад
+    # 【ЧАРО ТАЪИНОТ ИЛОВА ШУД】Мавзӯи ин тест ИҶОЗАТ аст, на доира. `engineer`
+    # `project.view_all` НАДОРАД, бинобар ин бе `ConstructionRoleAssignment`
+    # доираи ӯ ХОЛӢ мешавад — вай ин лоиҳаро дар `/workforce/safety-inductions/`
+    # умуман намебинад, ва аз ин мавҷ ба он инструктаж ҳам навишта наметавонад
+    # (навишти КӮР). Таъинот саҳнаро воқеӣ мекунад ва интизории тест — 201 бо
+    # `manage_safety` — тағйир НАМЕЁБАД.
+    ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=engineer, role="engineer"
+    )
     allowed = auth_client(engineer, company).post(INDUCTIONS_URL, payload, format="json")
     assert allowed.status_code == 201, allowed.json()
     assert allowed.json()["status"] == "valid"

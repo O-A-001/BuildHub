@@ -1272,17 +1272,39 @@ def evidence_download_url(
     return file_services.download_url(evidence.file, actor=actor, request=request)
 
 
-def defect_by_short_code(company: Any, short_code: str) -> ConstructionDefect:
-    """Нуқсро аз рӯи рамзи чопшуда меёбад — ТАНҲО дар доираи ҳамон ширкат.
+def defect_by_short_code(queryset: Any, short_code: str) -> ConstructionDefect:
+    """Нуқсро аз рӯи рамзи чопшуда дар ДОХИЛИ ``queryset``-и додашуда меёбад.
 
-    Рамзи ширкати дигар ``404`` медиҳад, на ``403``: ҷавоби «иҷозат нест»
+    *** ЧАРО ИН ҶО ``company`` НЕСТ, БАЛКИ QUERYSET ***
+
+    Пештар имзо ``(company, short_code)`` буд ва худи функсия
+    ``ConstructionDefect.objects.for_company(company)`` месохт. Ин ЯГОНА
+    ҷои оилаи нуқс буд, ки queryset-и худро месохт — ҳамаи роҳҳои дигар аз
+    ``ConstructionDefectViewSet.get_queryset()`` мегузаранд, ки ба ғайр аз
+    tenant қабати ДУЮМ — ``ProjectScopedViewSetMixin`` — ҳам дорад. Дар
+    натиҷа доираи лоиҳа давр зада мешуд; такрори ЗИНДА::
+
+        GET /construction/defects/by-code/D-95W68TA6/   (узви маҳдуд) -> 200
+        GET /construction/defects/<ҳамон id>/           (ҳамон узв)   -> 404
+        GET /construction/defects/                      (ҳамон узв)   -> count 0
+
+    Яъне рӯйхат ва ID мебастанд, рамзи чопӣ мекушод — бо ``title`` ва
+    ``description``-и нуқси лоиҳаи бегона.
+
+    Параметр ҚАСДАН ҲАТМӢ ва БЕ пешфарз аст: пешфарзи «оқилона»
+    (``objects.for_company(...)``) маҳз ҳамон домест, ки ин хатогиро сохт —
+    даъваткунандаи нав онро нодида мегирифт ва боз аз доира берун мебаромад.
+    Даъваткунанда ҳатман ``view.get_queryset()``-ро медиҳад, ки ҳам tenant ва
+    ҳам доираи лоиҳа дорад.
+
+    Нуқси НАЁФТА ``404`` медиҳад, на ``403``: ҷавоби «иҷозат нест»
     мавҷудияти рамзро тасдиқ мекард ва бо ёрии он метавон буду набуди
-    нуқсҳоро дар ширкати рақиб санҷид.
+    нуқсҳоро дар ширкат ё лоиҳаи бегона санҷид. Ҳамин сабаб рамзи берун аз
+    ДОИРА низ ҳамон ``404``-и рамзи тамоман набударо мегирад.
     """
     normalized = normalize_short_code(short_code)
     defect = (
-        ConstructionDefect.objects.for_company(company)
-        .filter(short_code=normalized)
+        queryset.filter(short_code=normalized)
         .select_related("project", "location", "assigned_to")
         .first()
     )

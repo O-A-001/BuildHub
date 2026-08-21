@@ -97,6 +97,22 @@ def _member_with(company, user, perm_codes, *, code="custom_role"):
     return m
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ воҳидро НАМЕБИНАД.
+
+    ``UnitViewSet`` ``ProjectScopedViewSetMixin`` дорад, ва нақши фармоишии
+    ``_member_with`` ``project.view_all`` надорад — доираи он ``()`` аст ва
+    ҳар воҳид **404** мешавад. Ин ду тест матритсаи ИҶОЗАТ-и қулфи нархро
+    месанҷанд, на доираро. Ҳамон ёридиҳанда, ки дар
+    ``tests/test_finance_invoice.py`` барои 152 тест истифода мешавад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def _future(days=30):
     return timezone.now() + timedelta(days=days)
 
@@ -973,6 +989,7 @@ def test_price_lock_requires_lock_price_permission(make_company, make_user, auth
     unit = _orm_unit(company, building, "80", base_price=Decimal("100000.00"))
     user = make_user("pricer@example.com")
     _member_with(company, user, ["unit.view", "unit.change_price"], code="pricer")
+    _assign_to_project(company, user, building.project)
     client = auth_client(user, company)
 
     resp = client.post(
@@ -1002,6 +1019,7 @@ def test_price_lock_is_accepted_with_lock_price_permission(make_company, make_us
         ["unit.view", "unit.change_price", "unit.lock_price"],
         code="locker",
     )
+    _assign_to_project(company, user, building.project)
     client = auth_client(user, company)
 
     resp = client.post(

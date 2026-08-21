@@ -21,6 +21,7 @@ from django.core.cache import cache
 
 from apps.audit.models import AuditEvent
 from apps.common import exceptions as err
+from apps.construction.models import ConstructionRoleAssignment
 from apps.memberships.models import Membership
 from apps.permissions.models import MembershipRole, Permission, Role, RolePermission
 from apps.permissions.services import assign_role, create_default_scope
@@ -498,6 +499,7 @@ class TestRowLevelErrors:
                 unit_ids=ids(env["units"]),
                 commit=True,
                 actor=env["owner"],
+                project_scope=None,
             )
         assert not UnitPublicProfile.objects.filter(
             company=env["company"], publication_status=UnitPublicProfile.Status.PUBLISHED
@@ -613,6 +615,7 @@ class TestInputValidation:
             unit_ids=at_limit,
             commit=False,
             actor=env["owner"],
+            project_scope=None,
         )
         assert result["requested"] == public_bulk.BULK_LIMIT
         with pytest.raises(err.BulkLimitExceeded):
@@ -622,6 +625,7 @@ class TestInputValidation:
                 unit_ids=[*at_limit, str(uuid.uuid4())],
                 commit=False,
                 actor=env["owner"],
+                project_scope=None,
             )
 
     def test_duplicate_ids_are_rejected(self, tenant, auth_client):
@@ -789,6 +793,15 @@ class TestPermissions:
             env["company"],
             operator,
             ["units.public_view_config", "units.public_manage", "units.public_bulk_manage"],
+        )
+        # 【ЧАРО ТАЪИНОТ ИЛОВА ШУД】Мавзӯи ин тест ИҶОЗАТ аст, на доира. Нақши
+        # фармоишӣ `project.view_all` надорад, бинобар ин бе
+        # `ConstructionRoleAssignment` доираи ин корбар ХОЛӢ мешавад — вай ин
+        # квартираҳоро дар `/units/` умуман намебинад ва аз ин мавҷ ба онҳо
+        # амали гурӯҳӣ ҳам иҷро карда наметавонад. Интизории тест (403 барои
+        # `publish`, 200 барои `set_visibility`) тағйир НАМЕЁБАД.
+        ConstructionRoleAssignment.objects.create(
+            company=env["company"], project=env["project"], user=operator, role="engineer"
         )
         client = auth_client(operator, env["company"])
 

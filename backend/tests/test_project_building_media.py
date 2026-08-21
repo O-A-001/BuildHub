@@ -49,6 +49,23 @@ def _building(company, project=None, code="B1"):
     return Building.objects.create(company=company, project=project, name="B", code=code)
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ ҳуҷҷатро НАМЕБИНАД.
+
+    ``BuildingDocumentViewSet`` ба лоиҳа доира дорад
+    (``building__project_id``). Нақши ``employee`` ҚАСДАН
+    ``project.view_all`` намегирад, бинобар ин доираи ӯ ``()`` аст ва
+    рӯйхат ХОЛӢ мебарояд — на «ҳуҷҷати оммавӣ ҳаст, махфӣ нест». Ин тест
+    филтри МАХФИЯТ-ро месанҷад, на доираро. Ҳамон ёридиҳанда, ки дар
+    ``tests/test_finance_invoice.py`` барои 152 тест истифода мешавад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def _file(company, *, status=FileObject.Status.READY, ct="image/png"):
     return FileObject.objects.create(
         company=company,
@@ -386,6 +403,7 @@ def test_confidential_building_document_hidden_without_permission(
 
     emp = make_user("emp@example.com")
     _member(company, emp, "employee")
+    _assign_to_project(company, emp, building.project)
     emp_client = auth_client(emp, company)
     visible = {d["id"] for d in emp_client.get(BUILDING_DOC_URL).json()["results"]}
     assert public_id in visible

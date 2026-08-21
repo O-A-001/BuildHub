@@ -192,11 +192,21 @@ def test_registry_size_is_anchored():
     ва дар бораи таҳвил чизе гуфта наметавонад; нокомӣ танҳо дар журнали
     хидматӣ мемонд ва ба худи ширкат намерасид.
 
+    535/159 → 538/160: объекти НАВи ``construction_role_assignment`` бо се
+    феъли АЛЛАКАЙ мавҷуд (``created``/``removed``/``updated``) — барои ҳамин
+    ``ACTION_VERBS`` ҳамон 209 мемонад. Ин сатрҳо то ҳол ҳеҷ гоҳ навишта
+    намешуданд, зеро ``ConstructionRoleAssignment`` умуман API надошт:
+    таъинот танҳо аз ``manage.py shell`` сохта мешуд ва журнал ҳеҷ пайраҳа
+    надошт, гарчанде маҳз ҳамон ҷадвал доираи лоиҳаи ҳашт доменро муайян
+    мекунад. Ҳамтои frontend — ``EXPECTED_SIZES.objects`` дар
+    ``frontend/packages/i18n/src/audit/__tests__/parity.test.ts``; ин ду
+    рақам бояд ҲАМЕША якҷоя ҳаракат кунанд.
+
     Лангар маҳз барои он вуҷуд дорад, ки чунин илова ҚАСДАН ва бо ҳуҷҷат
     бошад, на хомӯшона.
     """
-    assert len(registry.AUDIT_ACTIONS) == 535
-    assert len(registry.ACTION_OBJECTS) == 159
+    assert len(registry.AUDIT_ACTIONS) == 538
+    assert len(registry.ACTION_OBJECTS) == 160
     assert len(registry.ACTION_VERBS) == 209
     assert len(registry.ACTION_MODULES) == 16
     # КОНТРОЛИ МАНФӢ: индекс ҳамон қадар банд дорад, яъне такрор нест.

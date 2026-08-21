@@ -294,6 +294,53 @@ def test_nullable_project_row_stays_visible_to_a_scoped_user(scene):
 # =============================================================================
 # 3. Объекти берун аз доира → 404, на 403
 # =============================================================================
+def test_defect_short_code_lookup_respects_the_project_scope(scene):
+    """``by-code`` роҳи ПАҲЛӮИИ доира буд — рамзи чопӣ, вале ҳамон маълумот.
+
+    Такрори зинда пеш аз ислоҳ::
+
+        GET /construction/defects/by-code/D-…/   (муҳандиси маҳдуд) -> 200
+                                                 {"project": "<лоиҳаи бегона>"}
+        GET /construction/defects/<ҳамон id>/    (ҳамон муҳандис)   -> 404
+        GET /construction/defects/               (ҳамон муҳандис)   -> count 1
+
+    Сабаб: ``by_code`` ягона action-и оила буд, ки ба ҷои
+    ``self.get_queryset()`` ``ConstructionDefect.objects.for_company(...)``-и
+    худро месохт, яъне ``ProjectScopedViewSetMixin`` аз он намегузашт.
+    """
+    company = scene["company"]
+    own = ConstructionDefect.objects.get(company=company, project=scene["a"])
+    foreign = ConstructionDefect.objects.get(company=company, project=scene["b"])
+
+    scoped = scene["scoped_client"]
+    assert scoped.get(f"{DEFECTS_URL}by-code/{own.short_code}/").status_code == 200
+    # *** МАРКАЗИИ ТЕСТ *** — ҳамон 404-и ``retrieve``, на 200.
+    assert scoped.get(f"{DEFECTS_URL}by-code/{foreign.short_code}/").status_code == 404
+    assert scoped.get(f"{DEFECTS_URL}{foreign.pk}/").status_code == 404
+
+    # ``stranger`` (бе ягон таъинот) ин ҷо ҚАСДАН санҷида намешавад: сиёсати
+    # «бе таъинот чӣ мебинад» ба ``authz.project_scope_ids`` тааллуқ дорад ва
+    # дар бахши 1-и ҳамин файл санҷида мешавад. ``by-code`` бояд ҳамон чизеро
+    # диҳад, ки ``retrieve`` медиҳад — ва маҳз ҳамин дар боло санҷида шуд.
+
+    # Умумиширкатӣ ва соҳиб — ҳарду рамз кушода.
+    for client in (scene["owner_client"], scene["wide_client"]):
+        assert client.get(f"{DEFECTS_URL}by-code/{foreign.short_code}/").status_code == 200
+
+
+def test_out_of_scope_short_code_is_indistinguishable_from_a_missing_one(scene):
+    """Рамзи ВОҶУДДОШТАИ берун аз доира ва рамзи ТАМОМАН НАБУДА бояд ҷавоби
+    ЯКХЕЛА диҳанд — вагарна ``by-code`` оракули мавҷудияти нуқс мемонад."""
+    foreign = ConstructionDefect.objects.get(company=scene["company"], project=scene["b"])
+    scoped = scene["scoped_client"]
+
+    out_of_scope = scoped.get(f"{DEFECTS_URL}by-code/{foreign.short_code}/")
+    never_existed = scoped.get(f"{DEFECTS_URL}by-code/D-ZZZZZZZZ/")
+
+    assert out_of_scope.status_code == never_existed.status_code == 404
+    assert out_of_scope.json()["error"]["code"] == never_existed.json()["error"]["code"]
+
+
 def test_out_of_scope_object_is_404_not_403(scene):
     foreign = ConstructionTask.objects.get(company=scene["company"], project=scene["b"])
     assert scene["scoped_client"].get(f"{TASKS_URL}{foreign.pk}/").status_code == 404

@@ -50,7 +50,13 @@ const NAMESPACE_PREFIXES: Record<string, string> = {
 // дигар мебарад, ва то он ислоҳ ҳеҷ сатри аудит намесохт — «мол гум шуд»
 // бе ҳеҷ пайраҳа мемонд. Лангари backend (`test_audit_actions.py`) низ
 // 533 -> 534 шуд; ин ду рақам бояд ҲАМЕША якҷоя ҳаракат кунанд.
-const EXPECTED_SIZES = { actions: 110, objects: 159, verbs: 209, modules: 17 };
+// `objects` 159 -> 160: объекти `construction_role_assignment`. Таъиноти
+// нақши лоиҳа то ҳол ҳеҷ API надошт ва ҳеҷ сатри аудит намесохт, дар ҳоле
+// ки маҳз ҳамон ҷадвал муайян мекунад, ки корбар кадом лоиҳаҳоро мебинад.
+// Феълҳо (`created`/`removed`/`updated`) аллакай буданд, бинобар ин `verbs`
+// ҳамон 209 монд. Лангари backend (`test_audit_actions.py`) 535/159 -> 538/160
+// шуд; ин рақамҳо бояд ҲАМЕША якҷоя ҳаракат кунанд.
+const EXPECTED_SIZES = { actions: 110, objects: 160, verbs: 209, modules: 17 };
 
 /** Кодҳое, ки шакли сепорчагӣ доранд — ҳамон 15 ҳолати реестр. */
 const THREE_PART_CODES = [

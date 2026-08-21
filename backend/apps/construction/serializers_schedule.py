@@ -14,7 +14,11 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+    UserNameField,
+)
 from apps.files.models import FileObject
 from apps.projects.models import Project
 
@@ -61,7 +65,9 @@ class WorkingCalendarSerializer(serializers.ModelSerializer):
 
 
 class WorkingCalendarWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        model=Project, project_field="id", required=False, allow_null=True
+    )
 
     class Meta:
         model = WorkingCalendar
@@ -167,7 +173,13 @@ class ConstructionScheduleSerializer(serializers.ModelSerializer):
 
 
 class ConstructionScheduleWriteSerializer(serializers.ModelSerializer):
-    calendar = TenantPrimaryKeyRelatedField(model=WorkingCalendar, required=False, allow_null=True)
+    calendar = ProjectScopedPrimaryKeyRelatedField(
+        model=WorkingCalendar,
+        project_field="project_id",
+        nullable=True,
+        required=False,
+        allow_null=True,
+    )
 
     class Meta:
         model = ConstructionSchedule
@@ -209,7 +221,7 @@ class ScheduleEntrySerializer(serializers.ModelSerializer):
 
 
 class ScheduleEntryCreateSerializer(serializers.Serializer):
-    node = TenantPrimaryKeyRelatedField(model=WorkBreakdownNode)
+    node = ProjectScopedPrimaryKeyRelatedField(model=WorkBreakdownNode, project_field="project_id")
     planned_start = serializers.DateField(required=False, allow_null=True)
     planned_end = serializers.DateField(required=False, allow_null=True)
     actual_start = serializers.DateField(required=False, allow_null=True)
@@ -268,7 +280,9 @@ class ConstructionMilestoneSerializer(serializers.ModelSerializer):
 
 
 class ConstructionMilestoneWriteSerializer(serializers.ModelSerializer):
-    node = TenantPrimaryKeyRelatedField(model=WorkBreakdownNode, required=False, allow_null=True)
+    node = ProjectScopedPrimaryKeyRelatedField(
+        model=WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     evidence = TenantPrimaryKeyRelatedField(model=FileObject, required=False, allow_null=True)
 
     class Meta:
@@ -333,8 +347,12 @@ class TaskDependencySerializer(serializers.ModelSerializer):
 class TaskDependencyCreateSerializer(ExpectedVersionMixin):
     """`expected_version` ин ҷо версияи ГРАФ (сатри ҷадвал) аст, на вобастагӣ."""
 
-    predecessor = TenantPrimaryKeyRelatedField(model=WorkBreakdownNode)
-    successor = TenantPrimaryKeyRelatedField(model=WorkBreakdownNode)
+    predecessor = ProjectScopedPrimaryKeyRelatedField(
+        model=WorkBreakdownNode, project_field="project_id"
+    )
+    successor = ProjectScopedPrimaryKeyRelatedField(
+        model=WorkBreakdownNode, project_field="project_id"
+    )
     dependency_type = serializers.ChoiceField(
         choices=TaskDependency.DependencyType.choices,
         default=TaskDependency.DependencyType.FINISH_TO_START,

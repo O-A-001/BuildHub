@@ -593,6 +593,14 @@ _REGISTRY: Final[tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], ...]
                 ),
             ),
             (
+                "construction_role_assignment",
+                (
+                    "created",
+                    "removed",
+                    "updated",
+                ),
+            ),
+            (
                 "construction_schedule",
                 (
                     "created",
