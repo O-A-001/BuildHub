@@ -25,6 +25,7 @@ import MembersPage from "../../(platform)/members/page";
 import SupportSessionsPage from "../../(platform)/support-sessions/page";
 import { resetNavigation } from "./_harness/nextNavigation";
 import {
+  apiError,
   installFetch,
   page,
   platformSession,
@@ -49,7 +50,10 @@ const COMPANY_NAME = "Сохтмони Наврӯз";
 /** Порчаи UUID, ки `shortId()` месохт — он дигар набояд дар DOM бошад. */
 const TRUNCATED = `${FAKE_COMPANY_ID.slice(0, 8)}…`;
 
-function mount(ui: React.ReactElement, routes: FakeRoutes = {}): InstalledFetch {
+function mount(
+  ui: React.ReactElement,
+  routes: FakeRoutes = {},
+): InstalledFetch {
   const fetchState = installFetch({
     ...platformSession({ dashboard: { status: 200, body: fakeDashboard() } }),
     // Феҳристи ширкатҳо — манбаи ном ва интихобгар.
@@ -78,7 +82,9 @@ async function firstBodyRow(): Promise<HTMLElement> {
 
 /** Параметри query-и охирин дархости роҳи додашуда. */
 function lastQuery(fetchState: InstalledFetch, path: string): URLSearchParams {
-  const calls = fetchState.matching(path).filter((call) => call.method === "GET");
+  const calls = fetchState
+    .matching(path)
+    .filter((call) => call.method === "GET");
   const last = calls[calls.length - 1];
   if (last === undefined) throw new Error(`ҳеҷ дархости GET ба ${path} нарафт`);
   return new URLSearchParams(last.url.split("?")[1] ?? "");
@@ -109,7 +115,9 @@ describe("саҳифабандии рӯйхатҳои консол", () => {
     await firstBodyRow();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: tg("platform.common.next") }));
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.common.next") }),
+    );
 
     await waitFor(() => {
       expect(lastQuery(fetchState, "/platform/audit/").get("page")).toBe("2");
@@ -135,7 +143,9 @@ describe("саҳифабандии рӯйхатҳои консол", () => {
     await screen.findByText("ops@buildhub.tj");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: tg("platform.common.next") }));
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.common.next") }),
+    );
 
     await waitFor(() => {
       const query = lastQuery(fetchState, "/platform/members/");
@@ -153,7 +163,9 @@ describe("саҳифабандии рӯйхатҳои консол", () => {
     await screen.findByText("TICKET-4821");
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: tg("platform.common.next") }));
+    await user.click(
+      screen.getByRole("button", { name: tg("platform.common.next") }),
+    );
 
     await waitFor(() => {
       const query = lastQuery(fetchState, "/platform/support-sessions/");
@@ -178,7 +190,9 @@ describe("UUID-и хом дар рӯйхатҳои консол", () => {
     expect(row).not.toHaveTextContent(TRUNCATED);
     expect(screen.queryByText(TRUNCATED)).toBeNull();
     // Феҳрист маҳз аз роҳи cross-tenant-и мавҷуда меояд, на аз endpoint-и нав.
-    expect(fetchState.matching("/platform/companies/").length).toBeGreaterThan(0);
+    expect(fetchState.matching("/platform/companies/").length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("сессияҳои дастгирӣ НОМИ ширкатро нишон медиҳанд", async () => {
@@ -203,7 +217,7 @@ describe("UUID-и хом дар рӯйхатҳои консол", () => {
     await firstBodyRow();
 
     expect(
-      screen.getByText("bbbbbbbb-1111-2222-3333-444444444444")
+      screen.getByText("bbbbbbbb-1111-2222-3333-444444444444"),
     ).toBeInTheDocument();
   });
 
@@ -213,17 +227,23 @@ describe("UUID-и хом дар рӯйхатҳои консол", () => {
     const fetchState = mount(<AuditPage />, {
       "/platform/audit/": page([fakeAuditEvent()]),
     });
-    const field = await screen.findByLabelText(tg("platform.audit.filter.company"));
+    const field = await screen.findByLabelText(
+      tg("platform.audit.filter.company"),
+    );
     expect(field.tagName).toBe("SELECT");
 
     const user = userEvent.setup();
     await waitFor(() => {
-      expect(screen.getByRole("option", { name: COMPANY_NAME })).toBeInTheDocument();
+      expect(
+        screen.getByRole("option", { name: COMPANY_NAME }),
+      ).toBeInTheDocument();
     });
     await user.selectOptions(field, FAKE_COMPANY_ID);
 
     await waitFor(() => {
-      expect(lastQuery(fetchState, "/platform/audit/").get("company")).toBe(FAKE_COMPANY_ID);
+      expect(lastQuery(fetchState, "/platform/audit/").get("company")).toBe(
+        FAKE_COMPANY_ID,
+      );
     });
   });
 });
@@ -236,8 +256,12 @@ describe("ҳолати холӣ бар зидди ҳолати филтршуд�
   it("рӯйхати ХОЛӢ бе филтр «ҳанӯз ягон сабт нест» мегӯяд", async () => {
     mount(<AuditPage />, { "/platform/audit/": page([]) });
 
-    expect(await screen.findByText(tg("platform.common.empty"))).toBeInTheDocument();
-    expect(screen.getByText(tg("platform.common.emptyHint"))).toBeInTheDocument();
+    expect(
+      await screen.findByText(tg("platform.common.empty")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(tg("platform.common.emptyHint")),
+    ).toBeInTheDocument();
     expect(screen.queryByText(tg("platform.common.noResults"))).toBeNull();
   });
 
@@ -248,8 +272,12 @@ describe("ҳолати холӣ бар зидди ҳолати филтршуд�
     resetNavigation("/audit?severity=critical");
     mount(<AuditPage />, { "/platform/audit/": page([]) });
 
-    expect(await screen.findByText(tg("platform.common.noResults"))).toBeInTheDocument();
-    expect(screen.getByText(tg("platform.common.noResultsHint"))).toBeInTheDocument();
+    expect(
+      await screen.findByText(tg("platform.common.noResults")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(tg("platform.common.noResultsHint")),
+    ).toBeInTheDocument();
     expect(screen.queryByText(tg("platform.common.empty"))).toBeNull();
   });
 
@@ -259,7 +287,9 @@ describe("ҳолати холӣ бар зидди ҳолати филтршуд�
     resetNavigation("/audit?page=3");
     mount(<AuditPage />, { "/platform/audit/": page([]) });
 
-    expect(await screen.findByText(tg("platform.common.empty"))).toBeInTheDocument();
+    expect(
+      await screen.findByText(tg("platform.common.empty")),
+    ).toBeInTheDocument();
     expect(screen.queryByText(tg("platform.common.noResults"))).toBeNull();
   });
 });
@@ -280,7 +310,9 @@ describe("реҷаи кортии ҷадвалҳо дар экрани танг"
 
     const cells = Array.from(document.querySelectorAll("tbody td"));
     expect(cells.length).toBeGreaterThan(0);
-    expect(cells.filter((cell) => !cell.hasAttribute("data-label"))).toEqual([]);
+    expect(cells.filter((cell) => !cell.hasAttribute("data-label"))).toEqual(
+      [],
+    );
   });
 
   it("ҳар `td`-и дастаи платформа `data-label` дорад", async () => {
@@ -290,7 +322,9 @@ describe("реҷаи кортии ҷадвалҳо дар экрани танг"
 
     const cells = Array.from(document.querySelectorAll("tbody td"));
     expect(cells.length).toBeGreaterThan(0);
-    expect(cells.filter((cell) => !cell.hasAttribute("data-label"))).toEqual([]);
+    expect(cells.filter((cell) => !cell.hasAttribute("data-label"))).toEqual(
+      [],
+    );
   });
 
   it("ҳар `td`-и сессияҳои дастгирӣ `data-label` дорад", async () => {
@@ -303,6 +337,84 @@ describe("реҷаи кортии ҷадвалҳо дар экрани танг"
 
     const cells = Array.from(document.querySelectorAll("tbody td"));
     expect(cells.length).toBeGreaterThan(0);
-    expect(cells.filter((cell) => !cell.hasAttribute("data-label"))).toEqual([]);
+    expect(cells.filter((cell) => !cell.hasAttribute("data-label"))).toEqual(
+      [],
+    );
+  });
+});
+
+// =============================================================================
+// Ҳангоми НОКОМИИ дархост шумора набояд «0» гуфта шавад
+// =============================================================================
+//
+// *** КАМБУДИИ ВОҚЕИЕ, КИ ИН БЛОК МЕБАНДАД (QA §20) ***
+//
+// Ҳар нӯҳ рӯйхати консол дар роҳи `catch` `setCount(0)` мекарданд ва он рақам
+// рост ба саҳифабандӣ мерафт. Дар браузери зинда дархости
+// `/platform/support-sessions/` `429` гирифт ва саҳифа ҲАМЗАМОН ду чиз гуфт:
+//
+//     Хеле зиёд дархост; лутфан интизор шавед.
+//     Саҳифа 1 аз 1 · Ҳамагӣ: 0
+//
+// «0» ДАЪВОст, «намедонам» ҳақиқат. Дар консоли платформа фарқ гарон аст:
+// «0 сессияи дастгирӣ» маънои «ҳеҷ кас ба ҳисоби муштарӣ надаромадааст»-ро
+// дорад — ва маҳз ҳамин саҳифа ҷои санҷиши ҳамин савол аст.
+//
+// Ҳамон қоидае татбиқ шуд, ки лоиҳа аллакай дорад: `unreadCount()` ҳангоми
+// ҷавоб надодани сервер `null` медиҳад ва зангӯла ҳеҷ рақам нишон намедиҳад.
+
+describe("шумора ҳангоми хато", () => {
+  it("`429` ба ҷои «Ҳамагӣ: 0» хатти тире медиҳад", async () => {
+    resetNavigation("/support-sessions");
+    mount(<SupportSessionsPage />, {
+      "/platform/support-sessions/": apiError(
+        429,
+        "throttled",
+        "Хеле зиёд дархост",
+      ),
+      [`/platform/companies/${FAKE_COMPANY_ID}/`]: { status: 404, body: {} },
+    });
+
+    const pager = await screen.findByText(
+      new RegExp(tg("platform.common.total")),
+    );
+    expect(pager.textContent).toContain(`${tg("platform.common.total")}: —`);
+    expect(
+      pager.textContent,
+      "«0» даъвост, дар ҳоле ки ҷавоб наомад",
+    ).not.toContain(`${tg("platform.common.total")}: 0`);
+  });
+
+  it("ҳангоми номаълумӣ ҳарду тугмаи саҳифабандӣ хомӯшанд", async () => {
+    // Гузаштан ба саҳифаи 2-и рӯйхате, ки бор нашуд, маъно надорад.
+    resetNavigation("/support-sessions");
+    mount(<SupportSessionsPage />, {
+      "/platform/support-sessions/": apiError(
+        429,
+        "throttled",
+        "Хеле зиёд дархост",
+      ),
+      [`/platform/companies/${FAKE_COMPANY_ID}/`]: { status: 404, body: {} },
+    });
+    await screen.findByText(new RegExp(tg("platform.common.total")));
+
+    expect(
+      screen.getByRole("button", { name: tg("platform.common.previous") }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: tg("platform.common.next") }),
+    ).toBeDisabled();
+  });
+
+  it("ҷавоби МУВАФФАҚ рақами воқеиро нишон медиҳад — гейт кӯр нест", async () => {
+    resetNavigation("/support-sessions");
+    mount(<SupportSessionsPage />, {
+      "/platform/support-sessions/": page([fakeSupportSession()], 42),
+      [`/platform/companies/${FAKE_COMPANY_ID}/`]: { status: 404, body: {} },
+    });
+    await screen.findByText("TICKET-4821");
+
+    const pager = screen.getByText(new RegExp(tg("platform.common.total")));
+    expect(pager.textContent).toContain(`${tg("platform.common.total")}: 42`);
   });
 });

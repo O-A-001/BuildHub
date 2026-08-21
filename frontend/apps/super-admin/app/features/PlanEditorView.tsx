@@ -78,7 +78,9 @@ function emptyForm(): FormState {
     is_public: true,
     is_active: true,
     sort_order: "0",
-    entitlements: Object.fromEntries(FEATURE_CODES.map((code) => [code, false])),
+    entitlements: Object.fromEntries(
+      FEATURE_CODES.map((code) => [code, false]),
+    ),
     limits: Object.fromEntries(LIMIT_CODES.map((code) => [code, ""])),
   };
 }
@@ -100,15 +102,18 @@ function formFromPlan(plan: PlatformPlan): FormState {
     // ошкоро гузошташударо дорад (`plan.entitlements or {}`), на снапшоти
     // пурраи реестр.
     entitlements: Object.fromEntries(
-      FEATURE_CODES.map((code) => [code, plan.entitlements[code] === true])
+      FEATURE_CODES.map((code) => [code, plan.entitlements[code] === true]),
     ),
     limits: Object.fromEntries(
       LIMIT_CODES.map((code) => {
         const value = plan.limits[code];
         // `null` ва «калид нест» ҳарду ба майдони ХОЛӢ мераванд — ҳарду
         // маънои «ҳад муқаррар нашуда» доранд. `0` бошад «0» мемонад.
-        return [code, value === null || value === undefined ? "" : String(value)];
-      })
+        return [
+          code,
+          value === null || value === undefined ? "" : String(value),
+        ];
+      }),
     ),
   };
 }
@@ -154,7 +159,9 @@ export interface PlanEditorViewProps {
   planId: string | null;
 }
 
-export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElement {
+export function PlanEditorView({
+  planId,
+}: PlanEditorViewProps): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
   const router = useRouter();
@@ -180,7 +187,9 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
         setForm(formFromPlan(plan));
       } catch (caught) {
         if (cancelled) return;
-        setError(describePlatformError(locale, caught, "platform.plan.notFound"));
+        setError(
+          describePlatformError(locale, caught, "platform.plan.notFound"),
+        );
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -200,12 +209,16 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
         // `saas.` аз консол дастрас аст.
         label: t(`saas.features.${code}.name`),
       })),
-    [t]
+    [t],
   );
 
   const limitRows = useMemo(
-    () => LIMIT_CODES.map((code) => ({ code, label: t(`saas.limits.${code}.name`) })),
-    [t]
+    () =>
+      LIMIT_CODES.map((code) => ({
+        code,
+        label: t(`saas.limits.${code}.name`),
+      })),
+    [t],
   );
 
   const submit = useCallback(async () => {
@@ -245,7 +258,10 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
       }
       // `code` ҳатто дар форма буд ҳам, ба бадан НАМЕРАВАД — `plans.update`
       // онро мебарорад (`services_plans.update_plan` бо 400 рад мекунад).
-      const updated = await client.platform.plans.update(planId, toBody(form, false));
+      const updated = await client.platform.plans.update(
+        planId,
+        toBody(form, false),
+      );
       setForm(formFromPlan(updated));
       setNotice(t("platform.plan.updated"));
     } catch (caught) {
@@ -274,7 +290,11 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
 
   return (
     <section>
-      <h1>{isCreate ? t("platform.plan.new.title") : t("platform.plan.edit.title")}</h1>
+      <h1>
+        {isCreate
+          ? t("platform.plan.new.title")
+          : t("platform.plan.edit.title")}
+      </h1>
       <p>
         <Link href="/plans">{t("platform.plan.backToList")}</Link>
       </p>
@@ -316,7 +336,9 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
             onChange={(event) => setForm({ ...form, code: event.target.value })}
           />
           <span className="muted">
-            {isCreate ? t("platform.plan.field.codeHint") : t("platform.plan.field.codeLocked")}
+            {isCreate
+              ? t("platform.plan.field.codeHint")
+              : t("platform.plan.field.codeLocked")}
           </span>
         </div>
 
@@ -331,23 +353,32 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
         </div>
 
         <div className="field">
-          <label htmlFor="plan-description">{t("platform.plan.field.description")}</label>
+          <label htmlFor="plan-description">
+            {t("platform.plan.field.description")}
+          </label>
           <textarea
             id="plan-description"
             value={form.description}
-            onChange={(event) => setForm({ ...form, description: event.target.value })}
+            onChange={(event) =>
+              setForm({ ...form, description: event.target.value })
+            }
           />
         </div>
 
         <h2>{t("platform.plan.section.pricing")}</h2>
 
         <div className="field">
-          <label htmlFor="plan-period">{t("platform.plan.field.billingPeriod")}</label>
+          <label htmlFor="plan-period">
+            {t("platform.plan.field.billingPeriod")}
+          </label>
           <select
             id="plan-period"
             value={form.billing_period}
             onChange={(event) =>
-              setForm({ ...form, billing_period: event.target.value as PlatformBillingPeriod })
+              setForm({
+                ...form,
+                billing_period: event.target.value as PlatformBillingPeriod,
+              })
             }
           >
             {PLATFORM_BILLING_PERIODS.map((period) => (
@@ -359,81 +390,109 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
         </div>
 
         <div className="field">
-          <label htmlFor="plan-monthly">{t("platform.plan.field.monthlyPrice")}</label>
+          <label htmlFor="plan-monthly">
+            {t("platform.plan.field.monthlyPrice")}
+          </label>
           <input
             id="plan-monthly"
             type="number"
             step="0.01"
             min="0"
             value={form.monthly_price}
-            onChange={(event) => setForm({ ...form, monthly_price: event.target.value })}
+            onChange={(event) =>
+              setForm({ ...form, monthly_price: event.target.value })
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="plan-annual">{t("platform.plan.field.annualPrice")}</label>
+          <label htmlFor="plan-annual">
+            {t("platform.plan.field.annualPrice")}
+          </label>
           <input
             id="plan-annual"
             type="number"
             step="0.01"
             min="0"
             value={form.annual_price}
-            onChange={(event) => setForm({ ...form, annual_price: event.target.value })}
+            onChange={(event) =>
+              setForm({ ...form, annual_price: event.target.value })
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="plan-currency">{t("platform.plan.field.currency")}</label>
+          <label htmlFor="plan-currency">
+            {t("platform.plan.field.currency")}
+          </label>
           <input
             id="plan-currency"
             type="text"
             maxLength={3}
             value={form.currency}
-            onChange={(event) => setForm({ ...form, currency: event.target.value })}
+            onChange={(event) =>
+              setForm({ ...form, currency: event.target.value })
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="plan-trial">{t("platform.plan.field.trialDays")}</label>
+          <label htmlFor="plan-trial">
+            {t("platform.plan.field.trialDays")}
+          </label>
           <input
             id="plan-trial"
             type="number"
             step="1"
             min="0"
             value={form.trial_days}
-            onChange={(event) => setForm({ ...form, trial_days: event.target.value })}
+            onChange={(event) =>
+              setForm({ ...form, trial_days: event.target.value })
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="plan-sort">{t("platform.plan.field.sortOrder")}</label>
+          <label htmlFor="plan-sort">
+            {t("platform.plan.field.sortOrder")}
+          </label>
           <input
             id="plan-sort"
             type="number"
             step="1"
             min="0"
             value={form.sort_order}
-            onChange={(event) => setForm({ ...form, sort_order: event.target.value })}
+            onChange={(event) =>
+              setForm({ ...form, sort_order: event.target.value })
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="plan-public">{t("platform.plan.field.isPublic")}</label>
+          <label htmlFor="plan-public">
+            {t("platform.plan.field.isPublic")}
+          </label>
           <input
             id="plan-public"
             type="checkbox"
             checked={form.is_public}
-            onChange={(event) => setForm({ ...form, is_public: event.target.checked })}
+            onChange={(event) =>
+              setForm({ ...form, is_public: event.target.checked })
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="plan-active">{t("platform.plan.field.isActive")}</label>
+          <label htmlFor="plan-active">
+            {t("platform.plan.field.isActive")}
+          </label>
           <input
             id="plan-active"
             type="checkbox"
             checked={form.is_active}
-            onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
+            onChange={(event) =>
+              setForm({ ...form, is_active: event.target.checked })
+            }
           />
         </div>
 
@@ -477,7 +536,10 @@ export function PlanEditorView({ planId }: PlanEditorViewProps): React.ReactElem
                 onChange={(event) =>
                   setForm({
                     ...form,
-                    limits: { ...form.limits, [limit.code]: event.target.value },
+                    limits: {
+                      ...form.limits,
+                      [limit.code]: event.target.value,
+                    },
                   })
                 }
               />

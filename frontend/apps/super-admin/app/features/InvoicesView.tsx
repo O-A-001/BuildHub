@@ -29,7 +29,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { formatDate, formatDateTime, platformStatusLabel } from "@buildhub/i18n";
+import {
+  formatDate,
+  formatDateTime,
+  platformStatusLabel,
+} from "@buildhub/i18n";
 import {
   PLATFORM_INVOICE_STATUSES,
   type PlatformInvoiceFilters,
@@ -52,7 +56,11 @@ interface DraftLine {
   unit_price: string;
 }
 
-const EMPTY_LINE: DraftLine = { description: "", quantity: "1", unit_price: "0" };
+const EMPTY_LINE: DraftLine = {
+  description: "",
+  quantity: "1",
+  unit_price: "0",
+};
 
 /**
  * `datetime-local` -> ISO-8601 бо минтақаи вақт.
@@ -73,10 +81,13 @@ function toIso(local: string): string {
 export function InvoicesView(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
-  const { query, params, page, setParam, reset, goToPage } = useUrlFilters("/invoices");
+  const { query, params, page, setParam, reset, goToPage } =
+    useUrlFilters("/invoices");
 
   const [rows, setRows] = useState<PlatformInvoiceRow[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<PlatformErrorState | null>(null);
 
@@ -108,7 +119,7 @@ export function InvoicesView(): React.ReactElement {
       page,
       page_size: PLATFORM_PAGE_SIZE,
     }),
-    [page, params]
+    [page, params],
   );
 
   const load = useCallback(async () => {
@@ -120,7 +131,7 @@ export function InvoicesView(): React.ReactElement {
       setCount(data.count);
     } catch (caught) {
       setRows([]);
-      setCount(0);
+      setCount(null);
       setError(describePlatformError(locale, caught, "platform.common.error"));
     } finally {
       setLoading(false);
@@ -171,9 +182,9 @@ export function InvoicesView(): React.ReactElement {
           },
           // Калид ба ҲАМИН пахши тугма вобаста аст: такрори шабакавӣ
           // ҳуҷҷати дуюм бо рақами дуюм намесозад.
-          idempotencyKey()
+          idempotencyKey(),
         ),
-      "platform.invoices.done"
+      "platform.invoices.done",
     );
     if (ok) {
       setCreating(false);
@@ -199,18 +210,21 @@ export function InvoicesView(): React.ReactElement {
     async (row: PlatformInvoiceRow) => {
       const ok = await mutation.run(
         () => client.platform.billing.issueInvoice(row.id),
-        "platform.invoices.done"
+        "platform.invoices.done",
       );
       if (ok) await load();
     },
-    [client, load, mutation]
+    [client, load, mutation],
   );
 
   const submitVoid = useCallback(async () => {
     if (voiding === null) return;
     const ok = await mutation.run(
-      () => client.platform.billing.voidInvoice(voiding.id, { reason: voidReason.trim() }),
-      "platform.invoices.done"
+      () =>
+        client.platform.billing.voidInvoice(voiding.id, {
+          reason: voidReason.trim(),
+        }),
+      "platform.invoices.done",
     );
     if (ok) {
       setVoiding(null);
@@ -233,7 +247,9 @@ export function InvoicesView(): React.ReactElement {
 
       <div className="filters">
         <div className="field">
-          <label htmlFor="inv-search">{t("platform.invoices.searchLabel")}</label>
+          <label htmlFor="inv-search">
+            {t("platform.invoices.searchLabel")}
+          </label>
           <input
             id="inv-search"
             type="search"
@@ -251,7 +267,9 @@ export function InvoicesView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="inv-status">{t("platform.invoices.filter.status")}</label>
+          <label htmlFor="inv-status">
+            {t("platform.invoices.filter.status")}
+          </label>
           <select
             id="inv-status"
             value={params.get("status") ?? ""}
@@ -267,7 +285,9 @@ export function InvoicesView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="inv-from">{t("platform.invoices.filter.issuedFrom")}</label>
+          <label htmlFor="inv-from">
+            {t("platform.invoices.filter.issuedFrom")}
+          </label>
           <input
             id="inv-from"
             type="date"
@@ -277,7 +297,9 @@ export function InvoicesView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="inv-to">{t("platform.invoices.filter.issuedTo")}</label>
+          <label htmlFor="inv-to">
+            {t("platform.invoices.filter.issuedTo")}
+          </label>
           <input
             id="inv-to"
             type="date"
@@ -287,24 +309,32 @@ export function InvoicesView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="inv-currency">{t("platform.invoices.filter.currency")}</label>
+          <label htmlFor="inv-currency">
+            {t("platform.invoices.filter.currency")}
+          </label>
           <input
             id="inv-currency"
             type="text"
             maxLength={3}
             defaultValue={params.get("currency") ?? ""}
             key={`cur-${query}`}
-            onBlur={(event) => setParam("currency", event.target.value.trim().toUpperCase())}
+            onBlur={(event) =>
+              setParam("currency", event.target.value.trim().toUpperCase())
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="inv-overdue">{t("platform.invoices.filter.overdue")}</label>
+          <label htmlFor="inv-overdue">
+            {t("platform.invoices.filter.overdue")}
+          </label>
           <input
             id="inv-overdue"
             type="checkbox"
             checked={params.get("overdue") === "true"}
-            onChange={(event) => setParam("overdue", event.target.checked ? "true" : "")}
+            onChange={(event) =>
+              setParam("overdue", event.target.checked ? "true" : "")
+            }
           />
         </div>
 
@@ -319,30 +349,44 @@ export function InvoicesView(): React.ReactElement {
           title={t("platform.invoices.dialog.create")}
           footer={
             <>
-              <button type="button" onClick={() => void submitCreate()} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => void submitCreate()}
+                disabled={mutation.busy}
+              >
                 {mutation.busy
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
               </button>
-              <button type="button" onClick={() => setCreating(false)} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => setCreating(false)}
+                disabled={mutation.busy}
+              >
                 {t("platform.billing.action.close")}
               </button>
             </>
           }
         >
           <div className="field">
-            <label htmlFor="inv-company">{t("platform.invoices.field.companyId")}</label>
+            <label htmlFor="inv-company">
+              {t("platform.invoices.field.companyId")}
+            </label>
             <input
               id="inv-company"
               type="text"
               value={companyId}
               onChange={(event) => setCompanyId(event.target.value)}
             />
-            <span className="muted">{t("platform.invoices.field.companyIdHint")}</span>
+            <span className="muted">
+              {t("platform.invoices.field.companyIdHint")}
+            </span>
           </div>
 
           <div className="field">
-            <label htmlFor="inv-period-start">{t("platform.invoices.field.periodStart")}</label>
+            <label htmlFor="inv-period-start">
+              {t("platform.invoices.field.periodStart")}
+            </label>
             <input
               id="inv-period-start"
               type="datetime-local"
@@ -351,7 +395,9 @@ export function InvoicesView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="inv-period-end">{t("platform.invoices.field.periodEnd")}</label>
+            <label htmlFor="inv-period-end">
+              {t("platform.invoices.field.periodEnd")}
+            </label>
             <input
               id="inv-period-end"
               type="datetime-local"
@@ -360,7 +406,9 @@ export function InvoicesView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="inv-due">{t("platform.invoices.field.dueDate")}</label>
+            <label htmlFor="inv-due">
+              {t("platform.invoices.field.dueDate")}
+            </label>
             <input
               id="inv-due"
               type="date"
@@ -369,7 +417,9 @@ export function InvoicesView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="inv-cur">{t("platform.invoices.field.currency")}</label>
+            <label htmlFor="inv-cur">
+              {t("platform.invoices.field.currency")}
+            </label>
             <input
               id="inv-cur"
               type="text"
@@ -379,7 +429,9 @@ export function InvoicesView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="inv-discount">{t("platform.invoices.field.discount")}</label>
+            <label htmlFor="inv-discount">
+              {t("platform.invoices.field.discount")}
+            </label>
             {/*
               `type="text"`, на `type="number"`: `valueAsNumber` роҳи хомӯшро
               ба `float` мекушояд ва тамоми қоидаи «пул сатр аст»-ро вайрон
@@ -404,7 +456,9 @@ export function InvoicesView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="inv-plan">{t("platform.invoices.field.planCode")}</label>
+            <label htmlFor="inv-plan">
+              {t("platform.invoices.field.planCode")}
+            </label>
             <input
               id="inv-plan"
               type="text"
@@ -413,14 +467,18 @@ export function InvoicesView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="inv-issue-now">{t("platform.invoices.field.issueNow")}</label>
+            <label htmlFor="inv-issue-now">
+              {t("platform.invoices.field.issueNow")}
+            </label>
             <input
               id="inv-issue-now"
               type="checkbox"
               checked={issueNow}
               onChange={(event) => setIssueNow(event.target.checked)}
             />
-            <span className="muted">{t("platform.invoices.field.issueNowHint")}</span>
+            <span className="muted">
+              {t("platform.invoices.field.issueNowHint")}
+            </span>
           </div>
 
           <h3>{t("platform.invoices.lines.title")}</h3>
@@ -437,8 +495,10 @@ export function InvoicesView(): React.ReactElement {
                 onChange={(event) =>
                   setLines((current) =>
                     current.map((row, at) =>
-                      at === index ? { ...row, description: event.target.value } : row
-                    )
+                      at === index
+                        ? { ...row, description: event.target.value }
+                        : row,
+                    ),
                   )
                 }
               />
@@ -453,8 +513,10 @@ export function InvoicesView(): React.ReactElement {
                 onChange={(event) =>
                   setLines((current) =>
                     current.map((row, at) =>
-                      at === index ? { ...row, quantity: event.target.value } : row
-                    )
+                      at === index
+                        ? { ...row, quantity: event.target.value }
+                        : row,
+                    ),
                   )
                 }
               />
@@ -469,8 +531,10 @@ export function InvoicesView(): React.ReactElement {
                 onChange={(event) =>
                   setLines((current) =>
                     current.map((row, at) =>
-                      at === index ? { ...row, unit_price: event.target.value } : row
-                    )
+                      at === index
+                        ? { ...row, unit_price: event.target.value }
+                        : row,
+                    ),
                   )
                 }
               />
@@ -482,7 +546,11 @@ export function InvoicesView(): React.ReactElement {
               {lines.length > 1 ? (
                 <button
                   type="button"
-                  onClick={() => setLines((current) => current.filter((_, at) => at !== index))}
+                  onClick={() =>
+                    setLines((current) =>
+                      current.filter((_, at) => at !== index),
+                    )
+                  }
                 >
                   {t("platform.invoices.lines.remove")}
                 </button>
@@ -491,12 +559,16 @@ export function InvoicesView(): React.ReactElement {
           ))}
           <button
             type="button"
-            onClick={() => setLines((current) => [...current, { ...EMPTY_LINE }])}
+            onClick={() =>
+              setLines((current) => [...current, { ...EMPTY_LINE }])
+            }
           >
             {t("platform.invoices.lines.add")}
           </button>
 
-          {mutation.error !== null ? <PlatformErrorView state={mutation.error} t={t} /> : null}
+          {mutation.error !== null ? (
+            <PlatformErrorView state={mutation.error} t={t} />
+          ) : null}
         </PlatformDialog>
       ) : null}
 
@@ -518,7 +590,11 @@ export function InvoicesView(): React.ReactElement {
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
               </button>
-              <button type="button" onClick={() => setVoiding(null)} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => setVoiding(null)}
+                disabled={mutation.busy}
+              >
                 {t("platform.billing.action.close")}
               </button>
             </>
@@ -528,16 +604,22 @@ export function InvoicesView(): React.ReactElement {
             {voiding.number} · {voiding.company_name}
           </p>
           <div className="field">
-            <label htmlFor="inv-void-reason">{t("platform.billing.field.reason")}</label>
+            <label htmlFor="inv-void-reason">
+              {t("platform.billing.field.reason")}
+            </label>
             <input
               id="inv-void-reason"
               type="text"
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
             />
-            <span className="muted">{t("platform.invoices.voidReasonRequired")}</span>
+            <span className="muted">
+              {t("platform.invoices.voidReasonRequired")}
+            </span>
           </div>
-          {mutation.error !== null ? <PlatformErrorView state={mutation.error} t={t} /> : null}
+          {mutation.error !== null ? (
+            <PlatformErrorView state={mutation.error} t={t} />
+          ) : null}
         </PlatformDialog>
       ) : null}
 
@@ -575,25 +657,41 @@ export function InvoicesView(): React.ReactElement {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td data-label={t("platform.invoices.column.number")}>{row.number}</td>
+                  <td data-label={t("platform.invoices.column.number")}>
+                    {row.number}
+                  </td>
                   <td data-label={t("platform.invoices.column.company")}>
-                    <Link href={`/companies/${row.company_id}`}>{row.company_name}</Link>
+                    <Link href={`/companies/${row.company_id}`}>
+                      {row.company_name}
+                    </Link>
                   </td>
                   <td data-label={t("platform.invoices.column.period")}>
                     {formatDateTime(locale, row.period_start)} —{" "}
                     {formatDateTime(locale, row.period_end)}
                   </td>
                   {/* Ҳамаи маблағҳо сатри `Decimal(16,2)`-и сервер мебошанд. */}
-                  <td data-label={t("platform.invoices.column.subtotal")}>{row.subtotal}</td>
-                  <td data-label={t("platform.invoices.column.tax")}>{row.tax}</td>
+                  <td data-label={t("platform.invoices.column.subtotal")}>
+                    {row.subtotal}
+                  </td>
+                  <td data-label={t("platform.invoices.column.tax")}>
+                    {row.tax}
+                  </td>
                   <td data-label={t("platform.invoices.column.total")}>
                     {row.total} {row.currency}
                   </td>
-                  <td data-label={t("platform.invoices.column.amountPaid")}>{row.amount_paid}</td>
-                  <td data-label={t("platform.invoices.column.amountDue")}>{row.amount_due}</td>
-                  <td data-label={t("platform.invoices.column.status")}>{platformStatusLabel(locale, "invoiceStatus", row.status)}</td>
+                  <td data-label={t("platform.invoices.column.amountPaid")}>
+                    {row.amount_paid}
+                  </td>
+                  <td data-label={t("platform.invoices.column.amountDue")}>
+                    {row.amount_due}
+                  </td>
+                  <td data-label={t("platform.invoices.column.status")}>
+                    {platformStatusLabel(locale, "invoiceStatus", row.status)}
+                  </td>
                   {/* `due_date` `DateField` аст — вақт надорад. */}
-                  <td data-label={t("platform.invoices.column.dueDate")}>{orDash(formatDate(locale, row.due_date))}</td>
+                  <td data-label={t("platform.invoices.column.dueDate")}>
+                    {orDash(formatDate(locale, row.due_date))}
+                  </td>
                   <td data-label={t("platform.common.actions")}>
                     <button
                       type="button"

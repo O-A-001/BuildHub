@@ -40,12 +40,21 @@ import { useUrlFilters } from "./urlFilters";
  * Майдони озод дархости ҳатман 400-гирандаро иҷозат медод ва як «тир»-и
  * throttle-и `platform_read`-ро бефоида месӯхт.
  */
-const MONTH_CHOICES = [3, 6, PLATFORM_ANALYTICS_DEFAULT_MONTHS, 24, PLATFORM_ANALYTICS_MAX_MONTHS];
+const MONTH_CHOICES = [
+  3,
+  6,
+  PLATFORM_ANALYTICS_DEFAULT_MONTHS,
+  24,
+  PLATFORM_ANALYTICS_MAX_MONTHS,
+];
 
 function monthsOf(params: URLSearchParams): number {
-  const raw = Number(params.get("months") ?? String(PLATFORM_ANALYTICS_DEFAULT_MONTHS));
+  const raw = Number(
+    params.get("months") ?? String(PLATFORM_ANALYTICS_DEFAULT_MONTHS),
+  );
   if (!Number.isInteger(raw)) return PLATFORM_ANALYTICS_DEFAULT_MONTHS;
-  return raw >= PLATFORM_ANALYTICS_MIN_MONTHS && raw <= PLATFORM_ANALYTICS_MAX_MONTHS
+  return raw >= PLATFORM_ANALYTICS_MIN_MONTHS &&
+    raw <= PLATFORM_ANALYTICS_MAX_MONTHS
     ? raw
     : PLATFORM_ANALYTICS_DEFAULT_MONTHS;
 }
@@ -87,8 +96,10 @@ export function AnalyticsView(): React.ReactElement {
    */
   const conversionNote = useMemo(() => {
     if (data === null) return "";
-    if (data.trial_conversion.rate === null) return t("platform.analytics.conversion.empty");
-    if (data.trial_conversion.rate === 0) return t("platform.analytics.conversion.zero");
+    if (data.trial_conversion.rate === null)
+      return t("platform.analytics.conversion.empty");
+    if (data.trial_conversion.rate === 0)
+      return t("platform.analytics.conversion.zero");
     return "";
   }, [data, t]);
 
@@ -101,7 +112,9 @@ export function AnalyticsView(): React.ReactElement {
 
       <div className="filters">
         <div className="field">
-          <label htmlFor="analytics-months">{t("platform.analytics.window")}</label>
+          <label htmlFor="analytics-months">
+            {t("platform.analytics.window")}
+          </label>
           <select
             id="analytics-months"
             value={String(months)}
@@ -126,7 +139,8 @@ export function AnalyticsView(): React.ReactElement {
       {data !== null ? (
         <>
           <p className="muted">
-            {t("platform.analytics.generatedAt")}: {formatDateTime(locale, data.generated_at)}
+            {t("platform.analytics.generatedAt")}:{" "}
+            {formatDateTime(locale, data.generated_at)}
           </p>
 
           {/* ---------------- даромад ---------------- */}
@@ -147,13 +161,17 @@ export function AnalyticsView(): React.ReactElement {
                 </span>
               </div>
               <div className="card">
-                <span>{t("platform.analytics.revenue.activeSubscriptions")}</span>
+                <span>
+                  {t("platform.analytics.revenue.activeSubscriptions")}
+                </span>
                 <span className="value">{data.active_subscriptions}</span>
               </div>
               <div className="card">
                 <span>{t("platform.analytics.revenue.overdueInvoices")}</span>
                 <span className="value">{data.overdue_invoices}</span>
-                <span className="muted">{t("platform.analytics.revenue.overdueHint")}</span>
+                <span className="muted">
+                  {t("platform.analytics.revenue.overdueHint")}
+                </span>
               </div>
             </div>
           </div>
@@ -186,7 +204,9 @@ export function AnalyticsView(): React.ReactElement {
           <div className="bhop-section">
             <h2>{t("platform.analytics.conversion.title")}</h2>
             <p className="muted">{t("platform.analytics.conversion.hint")}</p>
-            {conversionNote !== "" ? <p className="warning">{conversionNote}</p> : null}
+            {conversionNote !== "" ? (
+              <p className="warning">{conversionNote}</p>
+            ) : null}
             <dl className="kv">
               <dt>{t("platform.analytics.conversion.cohort")}</dt>
               <dd>{data.trial_conversion.cohort}</dd>
@@ -198,10 +218,14 @@ export function AnalyticsView(): React.ReactElement {
                 нашуд», на «сифр».
               */}
               <dd>
-                {data.trial_conversion.rate === null ? "—" : `${data.trial_conversion.rate}%`}
+                {data.trial_conversion.rate === null
+                  ? "—"
+                  : `${data.trial_conversion.rate}%`}
               </dd>
               <dt>{t("platform.analytics.conversion.windowStart")}</dt>
-              <dd>{formatDateTime(locale, data.trial_conversion.window_start)}</dd>
+              <dd>
+                {formatDateTime(locale, data.trial_conversion.window_start)}
+              </dd>
             </dl>
           </div>
 
@@ -223,14 +247,24 @@ export function AnalyticsView(): React.ReactElement {
                   <tbody>
                     {data.plan_distribution.map((row) => (
                       <tr key={row.plan_code}>
-                        <td data-label={t("platform.analytics.plans.column.plan")}>
+                        <td
+                          data-label={t("platform.analytics.plans.column.plan")}
+                        >
                           {row.plan_name === "" ? row.plan_code : row.plan_name}
                         </td>
-                        <td data-label={t("platform.analytics.plans.column.count")}>
+                        <td
+                          data-label={t(
+                            "platform.analytics.plans.column.count",
+                          )}
+                        >
                           {row.count}
                         </td>
                         {/* Ҳиссаи MRR сатри `Decimal` аст. */}
-                        <td data-label={t("platform.analytics.plans.column.mrr")}>{row.mrr}</td>
+                        <td
+                          data-label={t("platform.analytics.plans.column.mrr")}
+                        >
+                          {row.mrr}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -262,14 +296,28 @@ export function AnalyticsView(): React.ReactElement {
                         `platform.*` маънои онро медошт, ки саҳифаи нархномаи
                         МУШТАРӢ ва панели ОПЕРАТОР як ҳудудро ду хел меноманд.
                       */}
-                      <td data-label={t("platform.analytics.usage.column.metric")}>
+                      <td
+                        data-label={t("platform.analytics.usage.column.metric")}
+                      >
                         {t(`saas.limits.${row.metric}.name`)}
                       </td>
-                      <td data-label={t("platform.analytics.usage.column.companies")}>
+                      <td
+                        data-label={t(
+                          "platform.analytics.usage.column.companies",
+                        )}
+                      >
                         {row.companies}
                       </td>
-                      <td data-label={t("platform.analytics.usage.column.total")}>{row.total}</td>
-                      <td data-label={t("platform.analytics.usage.column.average")}>
+                      <td
+                        data-label={t("platform.analytics.usage.column.total")}
+                      >
+                        {row.total}
+                      </td>
+                      <td
+                        data-label={t(
+                          "platform.analytics.usage.column.average",
+                        )}
+                      >
                         {row.average}
                       </td>
                     </tr>

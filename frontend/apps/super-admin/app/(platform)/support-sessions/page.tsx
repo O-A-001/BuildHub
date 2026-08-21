@@ -60,7 +60,9 @@ function SupportSessionsView(): React.ReactElement {
   const directory = useCompanyDirectory();
 
   const [rows, setRows] = useState<SupportSession[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   /** Вобастагии ОШКОРИ «аз нав хон» — филтрҳо баъди кушодани сессия иваз намешаванд. */
@@ -107,7 +109,7 @@ function SupportSessionsView(): React.ReactElement {
       } catch (error) {
         if (cancelled) return;
         setRows([]);
-        setCount(0);
+        setCount(null);
         setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
       } finally {
         if (!cancelled) setLoading(false);

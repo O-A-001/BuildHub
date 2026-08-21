@@ -64,13 +64,19 @@ const PLAN_CATALOGUE_PAGE_SIZE = 100;
  * обуна шудааст, ҳамоно ҳудуди ҳамон планро дорад ва хориҷ кардани он
  * сатрро бе сабаб «номаълум» мекард.
  */
-function limitIndex(plans: readonly PlatformPlan[]): Map<string, PlatformPlan["limits"]> {
+function limitIndex(
+  plans: readonly PlatformPlan[],
+): Map<string, PlatformPlan["limits"]> {
   const index = new Map<string, PlatformPlan["limits"]>();
   for (const plan of plans) index.set(plan.code, plan.limits);
   return index;
 }
 
-function cell(used: number, limits: PlatformPlan["limits"] | undefined, key: string): PlatformUsageMetricCell {
+function cell(
+  used: number,
+  limits: PlatformPlan["limits"] | undefined,
+  key: string,
+): PlatformUsageMetricCell {
   // Каталог планро надорад -> ҳудуд НОМАЪЛУМ (`undefined`), на бемаҳдуд.
   if (limits === undefined) return { used, limit: undefined };
   const limit = limits[key];
@@ -81,9 +87,10 @@ function cell(used: number, limits: PlatformPlan["limits"] | undefined, key: str
 
 function toUsageRow(
   company: PlatformCompanyRow,
-  index: Map<string, PlatformPlan["limits"]>
+  index: Map<string, PlatformPlan["limits"]>,
 ): PlatformUsageRow {
-  const limits = company.plan_code === "" ? undefined : index.get(company.plan_code);
+  const limits =
+    company.plan_code === "" ? undefined : index.get(company.plan_code);
   return {
     company_id: company.id,
     company_name: company.name,
@@ -101,17 +108,20 @@ function toUsageRow(
 /** Оё ягон метрикаи сатр аз ҳад гузашт. */
 function isOverLimit(row: PlatformUsageRow): boolean {
   return [row.users, row.projects].some(
-    (metric) => typeof metric.limit === "number" && metric.used > metric.limit
+    (metric) => typeof metric.limit === "number" && metric.used > metric.limit,
   );
 }
 
 export function UsageView(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
-  const { query, params, page, setParam, reset, goToPage } = useUrlFilters("/usage");
+  const { query, params, page, setParam, reset, goToPage } =
+    useUrlFilters("/usage");
 
   const [companies, setCompanies] = useState<PlatformCompanyRow[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [plans, setPlans] = useState<PlatformPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<PlatformErrorState | null>(null);
@@ -124,7 +134,7 @@ export function UsageView(): React.ReactElement {
       page,
       page_size: PLATFORM_PAGE_SIZE,
     }),
-    [page, params]
+    [page, params],
   );
 
   // Каталог ЯК БОР — ниг. docstring-и модул.
@@ -132,7 +142,9 @@ export function UsageView(): React.ReactElement {
     let cancelled = false;
     const load = async (): Promise<void> => {
       try {
-        const data = await client.platform.plans.list({ page_size: PLAN_CATALOGUE_PAGE_SIZE });
+        const data = await client.platform.plans.list({
+          page_size: PLAN_CATALOGUE_PAGE_SIZE,
+        });
         if (!cancelled) setPlans(data.results);
       } catch {
         // Каталог дастрас нашуд (масалан нақши бе `plan_manage`/`company_view`):
@@ -157,7 +169,7 @@ export function UsageView(): React.ReactElement {
       setCount(data.count);
     } catch (caught) {
       setCompanies([]);
-      setCount(0);
+      setCount(null);
       setError(describePlatformError(locale, caught, "platform.common.error"));
     } finally {
       setLoading(false);
@@ -176,7 +188,9 @@ export function UsageView(): React.ReactElement {
     // мешавад: backend чунин филтр надорад, бинобар ин он танҳо саҳифаи
     // ҶОРИРО холӣ мекунад, на тамоми маҷмӯаро. Саҳифабандӣ ҳамоно аз
     // сервер меояд.
-    return params.get("over_limit") === "true" ? mapped.filter(isOverLimit) : mapped;
+    return params.get("over_limit") === "true"
+      ? mapped.filter(isOverLimit)
+      : mapped;
   }, [companies, index, params]);
 
   return (
@@ -187,7 +201,9 @@ export function UsageView(): React.ReactElement {
 
       <div className="filters">
         <div className="field">
-          <label htmlFor="usage-search">{t("platform.usage.searchLabel")}</label>
+          <label htmlFor="usage-search">
+            {t("platform.usage.searchLabel")}
+          </label>
           <input
             id="usage-search"
             type="search"
@@ -205,7 +221,9 @@ export function UsageView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="usage-status">{t("platform.usage.filter.status")}</label>
+          <label htmlFor="usage-status">
+            {t("platform.usage.filter.status")}
+          </label>
           <select
             id="usage-status"
             value={params.get("status") ?? ""}
@@ -232,12 +250,16 @@ export function UsageView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="usage-over">{t("platform.usage.filter.overLimit")}</label>
+          <label htmlFor="usage-over">
+            {t("platform.usage.filter.overLimit")}
+          </label>
           <input
             id="usage-over"
             type="checkbox"
             checked={optionalFlag(params, "over_limit") === true}
-            onChange={(event) => setParam("over_limit", event.target.checked ? "true" : "")}
+            onChange={(event) =>
+              setParam("over_limit", event.target.checked ? "true" : "")
+            }
           />
         </div>
 
@@ -270,16 +292,20 @@ export function UsageView(): React.ReactElement {
               {rows.map((row) => (
                 <tr key={row.company_id}>
                   <td data-label={t("platform.usage.column.company")}>
-                    <Link href={`/companies/${row.company_id}`}>{row.company_name}</Link>
+                    <Link href={`/companies/${row.company_id}`}>
+                      {row.company_name}
+                    </Link>
                   </td>
-                  <td data-label={t("platform.usage.column.plan")}>{row.plan_code === "" ? "—" : row.plan_code}</td>
+                  <td data-label={t("platform.usage.column.plan")}>
+                    {row.plan_code === "" ? "—" : row.plan_code}
+                  </td>
                   <td data-label={t("platform.usage.column.subscription")}>
                     {row.subscription_status === ""
                       ? t("platform.companies.noSubscription")
                       : platformStatusLabel(
                           locale,
                           "subscriptionStatus",
-                          row.subscription_status
+                          row.subscription_status,
                         )}
                   </td>
                   <td data-label={t("platform.usage.column.users")}>

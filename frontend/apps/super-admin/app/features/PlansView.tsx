@@ -43,10 +43,13 @@ function featureCount(plan: PlatformPlan): number {
 export function PlansView(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client, hasPlatformPermission } = usePlatformAuth();
-  const { query, params, page, setParam, reset, goToPage } = useUrlFilters("/plans");
+  const { query, params, page, setParam, reset, goToPage } =
+    useUrlFilters("/plans");
 
   const [rows, setRows] = useState<PlatformPlan[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<PlatformErrorState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,7 +74,7 @@ export function PlansView(): React.ReactElement {
       page,
       page_size: PLATFORM_PAGE_SIZE,
     }),
-    [page, params]
+    [page, params],
   );
 
   const load = useCallback(async () => {
@@ -86,7 +89,7 @@ export function PlansView(): React.ReactElement {
       setOrder(null);
     } catch (caught) {
       setRows([]);
-      setCount(0);
+      setCount(null);
       setError(describePlatformError(locale, caught, "platform.common.error"));
     } finally {
       setLoading(false);
@@ -121,7 +124,7 @@ export function PlansView(): React.ReactElement {
       setOrder(next);
       setNotice(null);
     },
-    [order, rows]
+    [order, rows],
   );
 
   const saveOrder = useCallback(async () => {
@@ -132,7 +135,7 @@ export function PlansView(): React.ReactElement {
       // `sort_order` аз рӯи МАВҚЕИ ҷорӣ дар рӯйхат сохта мешавад, на аз
       // қимати кӯҳна: сервер онҳоро ҳамон тавр мегирад, ки корбар мебинад.
       await client.platform.plans.reorder(
-        order.map((plan, index) => ({ id: plan.id, sort_order: index }))
+        order.map((plan, index) => ({ id: plan.id, sort_order: index })),
       );
       setNotice(t("platform.plans.reorder.success"));
       await load();
@@ -148,7 +151,9 @@ export function PlansView(): React.ReactElement {
     setArchiving(true);
     setError(null);
     try {
-      await client.platform.plans.archive(archiveTarget.id, { reason: archiveReason.trim() });
+      await client.platform.plans.archive(archiveTarget.id, {
+        reason: archiveReason.trim(),
+      });
       setArchiveTarget(null);
       setArchiveReason("");
       setNotice(t("platform.plans.archive.success"));
@@ -173,7 +178,9 @@ export function PlansView(): React.ReactElement {
 
       <div className="filters">
         <div className="field">
-          <label htmlFor="plans-search">{t("platform.plans.searchLabel")}</label>
+          <label htmlFor="plans-search">
+            {t("platform.plans.searchLabel")}
+          </label>
           <input
             id="plans-search"
             type="search"
@@ -191,7 +198,9 @@ export function PlansView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="plans-archived">{t("platform.plans.filter.archived")}</label>
+          <label htmlFor="plans-archived">
+            {t("platform.plans.filter.archived")}
+          </label>
           {/*
             СЕ ҳолати ошкор, на чекбокс: `archived=false` дар backend маънои
             «танҳо ФАЪОЛ»-ро дорад ва он аз «ҳама» фарқ мекунад. Чекбокси
@@ -209,7 +218,9 @@ export function PlansView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="plans-public">{t("platform.plans.filter.isPublic")}</label>
+          <label htmlFor="plans-public">
+            {t("platform.plans.filter.isPublic")}
+          </label>
           <select
             id="plans-public"
             value={params.get("is_public") ?? ""}
@@ -250,7 +261,11 @@ export function PlansView(): React.ReactElement {
                   <p className="notice" role="status">
                     {t("platform.plans.reorder.pending")}
                   </p>
-                  <button type="button" onClick={() => void saveOrder()} disabled={savingOrder}>
+                  <button
+                    type="button"
+                    onClick={() => void saveOrder()}
+                    disabled={savingOrder}
+                  >
                     {savingOrder
                       ? t("platform.common.saving")
                       : t("platform.plans.action.saveOrder")}
@@ -282,7 +297,9 @@ export function PlansView(): React.ReactElement {
               <tbody>
                 {visible.map((plan, index) => (
                   <tr key={plan.id}>
-                    <td data-label={t("platform.plans.column.code")}>{plan.code}</td>
+                    <td data-label={t("platform.plans.column.code")}>
+                      {plan.code}
+                    </td>
                     <td data-label={t("platform.plans.column.name")}>
                       {canManage ? (
                         <Link href={`/plans/${plan.id}`}>{plan.name}</Link>
@@ -290,7 +307,17 @@ export function PlansView(): React.ReactElement {
                         plan.name
                       )}
                     </td>
-                    <td data-label={t("platform.subscriptions.column.billingPeriod")}>{platformStatusLabel(locale, "billingPeriod", plan.billing_period)}</td>
+                    <td
+                      data-label={t(
+                        "platform.subscriptions.column.billingPeriod",
+                      )}
+                    >
+                      {platformStatusLabel(
+                        locale,
+                        "billingPeriod",
+                        plan.billing_period,
+                      )}
+                    </td>
                     {/* Сатри сервер АЙНАН чоп мешавад — ҳеҷ табдили ададӣ. */}
                     <td data-label={t("platform.plans.column.monthlyPrice")}>
                       {plan.monthly_price} {plan.currency}
@@ -298,7 +325,9 @@ export function PlansView(): React.ReactElement {
                     <td data-label={t("platform.plans.column.annualPrice")}>
                       {plan.annual_price} {plan.currency}
                     </td>
-                    <td data-label={t("platform.plans.column.trialDays")}>{plan.trial_days}</td>
+                    <td data-label={t("platform.plans.column.trialDays")}>
+                      {plan.trial_days}
+                    </td>
                     <td data-label={t("platform.plans.column.visibility")}>
                       {plan.is_public
                         ? t("platform.plans.badge.public")
@@ -311,8 +340,12 @@ export function PlansView(): React.ReactElement {
                           ? t("platform.plans.badge.active")
                           : t("platform.plans.badge.inactive")}
                     </td>
-                    <td data-label={t("platform.plans.column.features")}>{featureCount(plan)}</td>
-                    <td data-label={t("platform.plans.column.limits")}>{limitsSummary(plan)}</td>
+                    <td data-label={t("platform.plans.column.features")}>
+                      {featureCount(plan)}
+                    </td>
+                    <td data-label={t("platform.plans.column.limits")}>
+                      {limitsSummary(plan)}
+                    </td>
                     <td data-label={t("platform.plans.column.sortOrder")}>
                       {plan.sort_order}
                       {canManage ? (
@@ -336,7 +369,13 @@ export function PlansView(): React.ReactElement {
                         </>
                       ) : null}
                     </td>
-                    <td data-label={t("platform.plans.column.activeSubscriptions")}>{plan.active_subscriptions}</td>
+                    <td
+                      data-label={t(
+                        "platform.plans.column.activeSubscriptions",
+                      )}
+                    >
+                      {plan.active_subscriptions}
+                    </td>
                     <td data-label={t("platform.common.actions")}>
                       {canManage ? (
                         <>
@@ -377,13 +416,22 @@ export function PlansView(): React.ReactElement {
       {archiveTarget !== null ? (
         // Диалог — `role="dialog"` бо `aria-modal`: то тасдиқ ҳеҷ дархост
         // фиристода НАМЕШАВАД (тести компонентӣ маҳз инро месанҷад).
-        <div className="dialog" role="dialog" aria-modal="true" aria-label={t("platform.plans.archive.title")}>
+        <div
+          className="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("platform.plans.archive.title")}
+        >
           <h2>{t("platform.plans.archive.title")}</h2>
           <p>{t("platform.plans.archive.question")}</p>
           <p className="muted">{t("platform.plans.archive.notice")}</p>
           <p>
             <strong>{archiveTarget.code}</strong> ·{" "}
-            {platformStatusLabel(locale, "billingPeriod", archiveTarget.billing_period)}
+            {platformStatusLabel(
+              locale,
+              "billingPeriod",
+              archiveTarget.billing_period,
+            )}
           </p>
 
           {archiveTarget.active_subscriptions > 0 ? (
@@ -395,7 +443,9 @@ export function PlansView(): React.ReactElement {
           ) : null}
 
           <div className="field">
-            <label htmlFor="archive-reason">{t("platform.plans.archive.reasonLabel")}</label>
+            <label htmlFor="archive-reason">
+              {t("platform.plans.archive.reasonLabel")}
+            </label>
             <textarea
               id="archive-reason"
               value={archiveReason}
@@ -403,8 +453,14 @@ export function PlansView(): React.ReactElement {
             />
           </div>
 
-          <button type="button" onClick={() => void confirmArchive()} disabled={archiving}>
-            {archiving ? t("platform.common.saving") : t("platform.common.action.confirm")}
+          <button
+            type="button"
+            onClick={() => void confirmArchive()}
+            disabled={archiving}
+          >
+            {archiving
+              ? t("platform.common.saving")
+              : t("platform.common.action.confirm")}
           </button>
           <button
             type="button"
@@ -417,7 +473,6 @@ export function PlansView(): React.ReactElement {
           </button>
         </div>
       ) : null}
-
     </section>
   );
 }
