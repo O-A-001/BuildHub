@@ -98,6 +98,48 @@ def _member(company, user, role):
     return membership
 
 
+def _narrow_member(company, user):
+    """Узвияти ПУРҲУҚУҚ, вале БЕ кодҳои умумиширкатии лоиҳа.
+
+    *** ЧАРО ШАБЛОНИ ТАЙЁР ИН ҶО КОР НАМЕКУНАД ***
+
+    Пас аз commit-и ``fix(permissions): the roles that work company-wide were
+    never given the code`` шаблонҳои ``warehouse_manager``/``hr_manager``/
+    ``document_controller``/``sales_*`` коди ``project.view_all``-ро гирифтанд,
+    яъне онҳо аз рӯи таъриф УМУМИШИРКАТианд ва доираро умуман намегиранд.
+    Бо чунин актёр ҳар тести доира ҳамеша сабз мешуд ва ҲЕҶ ЧИЗРО исбот
+    намекард.
+
+    Аз ин рӯ актёри тестҳои НАВИШТи доира нақши ФАРМОИШИИ ширкат мегирад:
+    ҳамаи кодҳо ба ҷуз ``COMPANY_WIDE_PROJECT_CODES``. Ин ҳамон ҳолати
+    корбари стеки зиндаи QA аст, ки камбудиро ошкор кард.
+    """
+    from apps.permissions.constants import ALL_CODES
+    from apps.permissions.models import Permission, Role, RolePermission
+    from apps.permissions.services.authz import COMPANY_WIDE_PROJECT_CODES
+
+    membership = Membership.objects.create(
+        company=company, user=user, status=Membership.Status.ACTIVE
+    )
+    role = Role.objects.create(
+        company=company,
+        code=f"narrow_{_tag()}",
+        name="Narrow role",
+        is_system=False,
+        is_active=True,
+    )
+    codes = [code for code in ALL_CODES if code not in set(COMPANY_WIDE_PROJECT_CODES)]
+    RolePermission.objects.bulk_create(
+        [
+            RolePermission(role=role, permission=permission)
+            for permission in Permission.objects.filter(code__in=codes)
+        ]
+    )
+    assign_role(membership, role.code)
+    create_default_scope(membership, "company")
+    return membership
+
+
 def _assign(company, user, project, role="project_manager"):
     from apps.construction.models import ConstructionRoleAssignment
 
@@ -274,6 +316,7 @@ def scene(make_company, make_user, auth_client):
     }
 
     pm, stranger, accountant, keeper = make_user(), make_user(), make_user(), make_user()
+    narrow = make_user()
     _member(company, pm, "project_manager")
     _member(company, stranger, "project_manager")
     _member(company, accountant, "accountant")
@@ -283,6 +326,10 @@ def scene(make_company, make_user, auth_client):
     _member(company, keeper, "warehouse_manager")
     _assign(company, pm, project_a)
     _assign(company, keeper, project_a, role="foreman")
+    # Актёри ягонае, ки воқеан МАҲДУД аст (ниг. ``_narrow_member``): нақши
+    # фармоишӣ бе ``project.view_all`` + таъинот маҳз ба лоиҳаи A.
+    _narrow_member(company, narrow)
+    _assign(company, narrow, project_a, role="foreman")
 
     return {
         "company": company,
@@ -304,6 +351,7 @@ def scene(make_company, make_user, auth_client):
         "stranger_client": auth_client(stranger, company),
         "wide_client": auth_client(accountant, company),
         "keeper_client": auth_client(keeper, company),
+        "narrow_client": auth_client(narrow, company),
         "pm": pm,
         "stranger": stranger,
         "keeper": keeper,
@@ -614,3 +662,166 @@ def test_central_warehouse_stays_visible_to_everyone(scene):
     shared = scene["warehouses"]["shared"]
     for key in ("owner_client", "scoped_client", "stranger_client", "wide_client"):
         assert scene[key].get(f"{WAREHOUSES_URL}{shared.pk}/").status_code == 200, key
+
+
+# =============================================================================
+# 8. ИНТИҚОЛ — доираи ЛОИҲА дар ҲАРДУ анбор
+# =============================================================================
+#
+# *** КАМБУДИИ CRITICAL-и ЗИНДА, КИ ИН БАХШ МЕБАНДАД ***
+#
+# ``TransferViewSet`` ``viewsets.ViewSet``-и оддист: queryset надорад, бинобар
+# ин на ``TenantScopedViewSetMixin`` дорад ва на ``ProjectScopedViewSetMixin``.
+# ЯГОНА дарвозаи он ``TransferSerializer`` аст ва он то ин тағйир ду майдони
+# ``PrimaryKeyRelatedField(queryset=Warehouse.objects.all())``-и БЕ доира дошт.
+#
+# Дар стеки зиндаи QA бо корбари ба ЯК лоиҳа маҳдуд чунин чен шуд::
+#
+#     GET  /api/v1/warehouse/warehouses/<анбори лоиҳаи бегона>/ -> 404
+#     POST /api/v1/warehouse/transfers/ {"source_warehouse": "<ҳамон>",
+#                                        "destination_warehouse": "<анбори худаш>",
+#                                        "lines": [… 30 кг …]}  -> 201
+#     # дар база: анбори бегона 175 -> 145, анбори худаш 463 -> 493
+#
+# Яъне ХОНИШ баста буд ва НАВИШТАН кушода — ҳамлакунанда молро аз анборе бурд,
+# ки ҳатто мавҷудияти онро тасдиқ карда наметавонист.
+def _transfer_payload(scene, source, destination, quantity: str = "2.000") -> dict:
+    return {
+        "source_warehouse": str(source.pk),
+        "destination_warehouse": str(destination.pk),
+        "lines": [
+            {
+                "material": str(scene["material"].pk),
+                "quantity": quantity,
+                "unit": str(scene["unit"].pk),
+            }
+        ],
+    }
+
+
+def _quantity(warehouse, material) -> Decimal:
+    return StockItem.objects.get(warehouse=warehouse, material=material).quantity_on_hand
+
+
+def test_transfer_out_of_an_unreadable_warehouse_is_refused_and_moves_nothing(scene):
+    """Манбаи БЕРУН аз доира → ``400``, ва миқдор ҲЕҶ тағйир намеёбад."""
+    foreign = scene["warehouses"]["b"]
+    mine = scene["warehouses"]["a"]
+    material = scene["material"]
+    client = scene["narrow_client"]
+
+    # Пеш аз ҳама: ҳамлакунанда ин анборро умуман дида наметавонад.
+    assert client.get(f"{WAREHOUSES_URL}{foreign.pk}/").status_code == 404
+
+    before_source = _quantity(foreign, material)
+    before_destination = _quantity(mine, material)
+
+    response = client.post(TRANSFERS_URL, _transfer_payload(scene, foreign, mine), format="json")
+    assert response.status_code == 400, response.data
+    # ``400`` маҳз аз майдон меояд — яъне ID дар queryset НЕСТ, на ин ки
+    # қоидаи тиҷоратӣ рад кард. Мавҷудияти сатр фош намешавад.
+    assert "source_warehouse" in str(response.data)
+
+    assert _quantity(foreign, material) == before_source
+    assert _quantity(mine, material) == before_destination
+
+
+def test_transfer_into_an_unreadable_warehouse_is_refused(scene):
+    """ҲАДАФ низ бояд дар доира бошад — вагарна мол ба анбори бегона мерафт."""
+    foreign = scene["warehouses"]["b"]
+    mine = scene["warehouses"]["a"]
+    material = scene["material"]
+    before = _quantity(foreign, material)
+
+    response = scene["narrow_client"].post(
+        TRANSFERS_URL, _transfer_payload(scene, mine, foreign), format="json"
+    )
+    assert response.status_code == 400, response.data
+    assert "destination_warehouse" in str(response.data)
+    assert _quantity(foreign, material) == before
+
+
+def test_transfer_between_scoped_and_central_warehouses_still_works(scene):
+    """FK-и ИХТИЁРӢ: анбори МАРКАЗӢ (бе лоиҳа) барои ҳама дастрас мемонад.
+
+    Бе ``nullable=True`` ин ислоҳ интиқоли муқаррариро барои ҳар кас ғайр аз
+    соҳиб мекушт — аксари ширкатҳо як анбори марказӣ доранд.
+    """
+    mine = scene["warehouses"]["a"]
+    central = scene["warehouses"]["shared"]
+    material = scene["material"]
+    before_source = _quantity(mine, material)
+    before_destination = _quantity(central, material)
+
+    response = scene["narrow_client"].post(
+        TRANSFERS_URL, _transfer_payload(scene, mine, central, "1.000"), format="json"
+    )
+    assert response.status_code == 201, response.data
+    assert _quantity(mine, material) == before_source - Decimal("1.000")
+    assert _quantity(central, material) == before_destination + Decimal("1.000")
+
+
+def test_owner_transfers_across_projects_without_restriction(scene):
+    """Соҳиб доира надорад — ислоҳ набояд ба ӯ даст расонад."""
+    response = scene["owner_client"].post(
+        TRANSFERS_URL,
+        _transfer_payload(scene, scene["warehouses"]["b"], scene["warehouses"]["a"], "1.000"),
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+
+
+def test_movement_create_in_an_out_of_scope_warehouse_is_refused(scene):
+    """ҲАМОН сӯрох дар ``StockMovementCreateSerializer``.
+
+    ``StockMovementViewSet`` доира дорад, вале ``create`` аз ``get_queryset``
+    намегузарад: анбор аз payload меояд. Бе доира дар сатҳи майдон корбари
+    маҳдуд ``adjustment_out``-и анбори БЕГОНАРО месохт — ҳамон дуздӣ, танҳо
+    бе ҷуфти интиқол.
+    """
+    foreign = scene["warehouses"]["b"]
+    response = scene["narrow_client"].post(
+        MOVEMENTS_URL,
+        {
+            "movement_type": StockMovement.MovementType.ADJUSTMENT_OUT,
+            "warehouse": str(foreign.pk),
+            "lines": [
+                {
+                    "material": str(scene["material"].pk),
+                    "quantity": "1.000",
+                    "unit": str(scene["unit"].pk),
+                }
+            ],
+        },
+        format="json",
+    )
+    assert response.status_code == 400, response.data
+    assert "warehouse" in str(response.data)
+
+
+def test_stock_count_create_in_an_out_of_scope_warehouse_is_refused(scene):
+    """Барӯйхатгирӣ ҳаракати ислоҳ месозад — пас он низ доира мехоҳад."""
+    foreign = scene["warehouses"]["b"]
+    response = scene["narrow_client"].post(
+        COUNTS_URL, {"warehouse": str(foreign.pk)}, format="json"
+    )
+    assert response.status_code == 400, response.data
+    assert "warehouse" in str(response.data)
+
+
+def test_stock_reservation_create_cannot_point_at_a_foreign_project(scene):
+    """Банди захира: ҳам анбор, ҳам ЛОИҲА бояд дар доира бошанд."""
+    central = scene["warehouses"]["shared"]
+    foreign_project = scene["b"]
+    response = scene["narrow_client"].post(
+        RESERVATIONS_URL,
+        {
+            "warehouse": str(central.pk),
+            "material": str(scene["material"].pk),
+            "quantity": "1.000",
+            "project": str(foreign_project.pk),
+        },
+        format="json",
+    )
+    assert response.status_code == 400, response.data
+    assert "project" in str(response.data)

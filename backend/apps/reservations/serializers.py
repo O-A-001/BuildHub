@@ -17,6 +17,7 @@ from rest_framework import serializers
 
 from apps.common.serializers import (
     AllowedActionItemSerializer,
+    ProjectScopedPrimaryKeyRelatedField,
     TenantPrimaryKeyRelatedField,
     UserNameField,
 )
@@ -121,7 +122,16 @@ class HoldCreateSerializer(serializers.Serializer):
     бошад.
     """
 
-    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    #: *** ЧАРО ``ProjectScoped…``, НА ``TenantPrimaryKeyRelatedField`` ***
+    #:
+    #: ``ReservationViewSet`` ҳоло доираи лоиҳа дорад ва банди лоиҳаи бегона
+    #: ``404`` мешавад. Вале СОХТАН аз queryset намегузарад: агенти ба ЯК
+    #: лоиҳа маҳдуд метавонист бо ``TenantPrimaryKeyRelatedField`` объекти
+    #: лоиҳаи БЕГОНАРО банд кунад — ва он объектро барои агенти ҳақиқии ҳамон
+    #: лоиҳа қулф мекард (инварианти «як банди фаъол барои як объект»).
+    #: Роҳ ҳамон роҳи ``UnitViewSet`` аст — ``building``-и СОХТОРӢ, на нусхаи
+    #: денормализатсияшудаи ``Unit.project``.
+    unit = ProjectScopedPrimaryKeyRelatedField(Unit, project_field="building__project_id")
     contact = TenantPrimaryKeyRelatedField(model=CRMContact)
     lead = TenantPrimaryKeyRelatedField(model=Lead, required=False, allow_null=True)
     opportunity = TenantPrimaryKeyRelatedField(model=Opportunity, required=False, allow_null=True)

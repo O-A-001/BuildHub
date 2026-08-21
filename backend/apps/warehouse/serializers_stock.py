@@ -13,6 +13,7 @@ from typing import cast
 
 from rest_framework import serializers
 
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 from apps.construction.models_task import ConstructionTask
 from apps.projects.models import Project
 
@@ -268,10 +269,19 @@ class StockMovementLineWriteSerializer(serializers.Serializer):
 
 
 class StockMovementCreateSerializer(serializers.Serializer):
-    """Сохтани draft; қоидаҳои амиқ (воҳид, ҷойгир, партия) дар service."""
+    """Сохтани draft; қоидаҳои амиқ (воҳид, ҷойгир, партия) дар service.
+
+    ``warehouse`` ба ДОИРАи лоиҳа баста аст — ҳамон сабаби ``TransferSerializer``:
+    ``StockMovementViewSet.get_queryset`` доира дорад, вале ``create`` аз
+    queryset намегузарад. Бе ин сатр корбари ба як лоиҳа маҳдуд метавонист
+    ``adjustment_out``-и анбори БЕГОНАРО созад — ҳамон дуздӣ, танҳо бе ҷуфти
+    интиқол.
+    """
 
     movement_type = serializers.ChoiceField(choices=API_CREATABLE_MOVEMENT_TYPES)
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     reference_type = serializers.CharField(
         max_length=64, required=False, allow_blank=True, default=""
     )
@@ -302,8 +312,50 @@ class MovementReverseSerializer(MovementActionSerializer):
 # Интиқол
 # =============================================================================
 class TransferSerializer(serializers.Serializer):
-    source_warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
-    destination_warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    """``POST /warehouse/transfers/`` — ҲАРДУ анбор бояд дар ДОИРА бошанд.
+
+    *** ДУЗДИИ МОЛИ ВОҚЕӢ, КИ ИН СЕ САТР МЕБАНДАД ***
+
+    ``TransferViewSet`` ``ViewSet``-и оддист: он queryset надорад, бинобар ин
+    на ``TenantScopedViewSetMixin`` дорад ва на ``ProjectScopedViewSetMixin``.
+    ЯГОНА дарвозаи он ҳамин serializer аст. То ин тағйир ҳарду майдон
+    ``PrimaryKeyRelatedField(queryset=Warehouse.objects.all())`` буданд ва
+    танҳо ``_check_tenant`` доштанд — яъне доираи ЛОИҲА умуман санҷида
+    намешуд.
+
+    Дар стеки зинда бо корбари ба ЯК лоиҳа маҳдуд чунин чен шуд::
+
+        GET  /warehouse/warehouses/<анбори лоиҳаи бегона>/   -> 404
+        POST /warehouse/transfers/ {"source_warehouse": "<ҳамон>",
+                                    "destination_warehouse": "<анбори худаш>",
+                                    "lines": [… 30 кг …]}    -> 201
+        # дар база: анбори бегона 175 -> 145, анбори худаш 463 -> 493
+
+    Яъне анборе, ки корбар ДИДА наметавонист, молашро аз даст дод. Ҳамлакунанда
+    ҳатто ба хондани баланс ниёз надошт — ID-и анбор кофӣ буд.
+
+    *** ЧАРО МАҲЗ ``nullable=True`` ***
+
+    ``Warehouse.project`` FK-и ИХТИЁРист ва анбори БЕ лоиҳа МАРКАЗист — ҳамон
+    қароре, ки ``WarehouseViewSet.project_scope_nullable`` дорад. Бе ин парчам
+    интиқол ба/аз анбори марказӣ барои ҳар касе ғайр аз соҳиб мемурд.
+
+    *** ЧАРО ``_check_tenant`` МОНД ***
+
+    ``ProjectScopedPrimaryKeyRelatedField`` ҳангоми набудани ``request.company``
+    ба ``manager.all()`` бармегардад (қарордоди ҳамон синф). Он шоха дар роҳи
+    HTTP ғайриимкон аст, вале санҷиши ошкори tenant арзон аст ва ҳимояи дуюмро
+    нигоҳ медорад.
+    """
+
+    #: Доираи лоиҳа дар САТҲИ МАЙДОН — ID-и берун аз доира ба queryset умуман
+    #: намеафтад ва DRF онро ``400`` мекунад, БЕ фош кардани мавҷудият.
+    source_warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
+    destination_warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     lines = StockMovementLineWriteSerializer(many=True, allow_empty=False)
 
     def validate(self, attrs: dict) -> dict:
@@ -336,17 +388,34 @@ class StockReservationSerializer(serializers.ModelSerializer):
 
 
 class StockReservationCreateSerializer(serializers.Serializer):
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    """Банди захира — ҳар се FK-и ба лоиҳа алоқаманд дар ДОИРА месанҷад.
+
+    ``StockReservationViewSet`` аллакай ``ProjectScopedViewSetMixin`` дорад,
+    вале он танҳо ХОНИШро мебандад. ``create`` FK-ҳоро аз payload мегирад,
+    бинобар ин доира маҳз ин ҷо гузошта мешавад.
+
+    ``material``/``batch`` берун мемонанд ва ин ошкор аст: феҳристи мавод ва
+    партия УМУМИШИРКАТианд — на ``Material``, на ``StockBatch`` майдони лоиҳа
+    надоранд (партия ба мавод баста аст, на ба анбор).
+    """
+
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     material = serializers.PrimaryKeyRelatedField(queryset=Material.objects.all())
     batch = serializers.PrimaryKeyRelatedField(
         queryset=StockBatch.objects.all(), required=False, allow_null=True
     )
     quantity = serializers.DecimalField(max_digits=16, decimal_places=3, min_value=Decimal("0.001"))
-    project = serializers.PrimaryKeyRelatedField(
-        queryset=Project.objects.all(), required=False, allow_null=True
+    #: Роҳи лоиҳа дар ҷадвали ХУДИ лоиҳа калиди ибтидоист — ҳамон қарори
+    #: ``ProjectViewSet.project_scope_field = "id"``. ``nullable`` ГУЗОШТА
+    #: НАМЕШАВАД: «лоиҳаи бе лоиҳа» вуҷуд надорад; худи FK ихтиёрист ва
+    #: ``required=False`` маҳз инро ифода мекунад.
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
     )
-    task = serializers.PrimaryKeyRelatedField(
-        queryset=ConstructionTask.objects.all(), required=False, allow_null=True
+    task = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", required=False, allow_null=True
     )
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
 
@@ -398,7 +467,16 @@ class StockCountSerializer(serializers.ModelSerializer):
 
 
 class StockCountCreateSerializer(serializers.Serializer):
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    """Барӯйхатгирӣ дар анбори БЕРУН аз доира сохта намешавад.
+
+    Постшавии барӯйхатгирӣ ҳаракати ислоҳ (``adjustment_in``/``adjustment_out``)
+    месозад, яъне ин роҳ низ баланси анбори бегонаро тағйир дода метавонист —
+    ҳамон синфи камбудии ``TransferSerializer``.
+    """
+
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
 
     def validate(self, attrs: dict) -> dict:
         _check_tenant(self, "warehouse", attrs.get("warehouse"))

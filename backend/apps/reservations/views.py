@@ -19,7 +19,11 @@ from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
+from apps.common.mixins import (
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+)
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import RESERVATION_THROTTLE_SCOPES, CompanyScopedRateThrottle
 from apps.common.versioning import parse_expected_version
@@ -45,12 +49,49 @@ from .serializers import (
 
 class ReservationViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Бандҳои объект: рӯйхат, банди нав, тасдиқ, дарозкунӣ, бекоркунӣ, озодкунӣ."""
+    """Бандҳои объект: рӯйхат, банди нав, тасдиқ, дарозкунӣ, бекоркунӣ, озодкунӣ.
+
+    *** КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ``ProjectScopedViewSetMixin`` МЕБАНДАД ***
+
+    То ин тағйир ин ҷо танҳо ``TenantScopedViewSetMixin`` буд ва дар тамоми
+    ``apps/reservations/`` ягон қабати доира вуҷуд надошт. Дар стеки зинда бо
+    корбари ба ЯК лоиҳа маҳдуд чунин чен шуд::
+
+        GET  /api/v1/projects/                       -> count 1  ['HR221872']
+        GET  /api/v1/reservations/                   -> count 2  (ҳамон 2, ки соҳиб мебинад)
+        GET  /api/v1/reservations/<банди лоиҳаи бегона>/ -> 200  base_price_snapshot 210000.00
+        POST /api/v1/reservations/<ҳамон>/cancel/    -> 200  "cancelled"
+
+    Яъне на танҳо ХОНИШ, балки НАВИШТАН низ кушода буд: банди ТАСДИҚШУДАИ
+    210 000 TJS-и лоиҳаи бегона аз тарафи касе бекор шуд, ки ҳатто лоиҳаи онро
+    дида наметавонист. Азбаски ҳар ``@action`` (``confirm``, ``extend``,
+    ``cancel``, ``release``, ``convert-to-contract``, ``history``,
+    ``allowed-actions``) объектро аз ``self.get_object()`` мегирад, як филтри
+    queryset ҲАМАИ онҳоро якбора мебандад — ва ҳар кадом **404** медиҳад, на
+    403 (қарордоди 06-api/errors.md §14).
+
+    *** ЧАРО РОҲ ``unit__building__project_id`` АСТ ***
+
+    ``Reservation`` майдони лоиҳа НАДОРАД — банд ба ОБЪЕКТ баста аст ва лоиҳа
+    аз ҳамон ҷо меояд. Роҳ ҚАСДАН аз ``building`` меравад, на аз сутуни
+    ``Unit.project``: ҳамон қарори ``UnitViewSet.project_scope_field`` —
+    ``building`` роҳи СОХТОРист, дар ҳоле ки ``Unit.project`` нусхаи
+    денормализатсияшуда аст ва такя ба нусха маънои гум кардани хомӯшонаи
+    доираро дошт. ``unit__building`` аллакай дар ``select_related`` аст, яъне
+    ҳеҷ ``JOIN``-и нав ва ҳеҷ пурсиши иловагӣ.
+
+    ``nullable`` ГУЗОШТА НАМЕШАВАД: ``Building.project`` ва ``Unit.building``
+    ҳарду FK-и ҲАТМианд — «банди берун аз лоиҳа» вуҷуд надорад.
+    """
+
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "unit__building__project_id"
 
     # ``assigned_to`` барои ``agent_name``-и serializer-и рӯйхат аст: бе он ҳар
     # сатри саҳифа дархости иловагӣ медод (N+1). Ҳудуд бо тест муҳофизат мешавад.
