@@ -483,12 +483,23 @@ def test_out_of_scope_movement_is_404(scene):
 def test_locked_action_on_an_out_of_scope_stock_count_is_404(scene):
     """``@action``-и мутатсия низ аз ҳамон queryset мегузарад (``get_object``).
 
-    Актёр ин ҷо АНБОРДОРи дорои ``warehouse.audit`` аст — вагарна ҷавоб
-    403-и дарвозаи иҷозат мешуд ва тест доираро умуман намесанҷид. Ӯ
-    барӯйхатгирии анбори ХУДАШРО оғоз карда метавонад, вале ҳамон дархост
-    барои анбори лоиҳаи бегона **404** мегирад: сатр дар queryset нест.
+    Актёр барӯйхатгирии анбори ХУДАШРО оғоз карда метавонад, вале ҳамон
+    дархост барои анбори лоиҳаи бегона **404** мегирад: сатр дар queryset
+    нест.
+
+    *** ЧАРО АКТЁР ИВАЗ ШУД ***
+
+    Пештар ин ҷо ``keeper`` (шаблони ``warehouse_manager``) буд. Пас аз
+    commit-и ``fix(permissions): the roles that work company-wide were never
+    given the code`` он шаблон коди ``project.view_all``-ро гирифт — яъне
+    анбордор акнун аз рӯи ТАЪРИФ умумиширкатист ва доираро намегирад. Бо
+    чунин актёр тест ҳамеша сабз мешуд ва ҲЕҶ ЧИЗРО исбот намекард.
+
+    ``narrow_client`` нақши ФАРМОИШИИ ҳамаи кодҳо ба ҷуз
+    ``COMPANY_WIDE_PROJECT_CODES`` дорад ва ба лоиҳаи A таъин шудааст —
+    ҳамон ҳолати корбари воқеӣ, ки камбудиро ошкор кард.
     """
-    keeper = scene["keeper_client"]
+    keeper = scene["narrow_client"]
     own = StockCount.objects.get(warehouse=scene["warehouses"]["a"])
     started = keeper.post(
         f"{COUNTS_URL}{own.pk}/start/",

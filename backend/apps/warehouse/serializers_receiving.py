@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 from apps.procurement.models_orders import PurchaseOrder, PurchaseOrderLine, SupplierDelivery
 from apps.procurement.models_suppliers import Supplier
 
@@ -242,9 +243,18 @@ class GoodsReceiptLineWriteSerializer(serializers.Serializer):
 
 
 class GoodsReceiptCreateSerializer(serializers.Serializer):
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
-    order = serializers.PrimaryKeyRelatedField(
-        queryset=PurchaseOrder.objects.all(), required=False, allow_null=True
+    # Ҳамон сабаби `serializers_issues`: viewset доираи ХОНИШро дорад, вале
+    # сериализатори НАВИШТ FK-и хом мегирифт — «хониш баста, навиштан кушода».
+    # Анбори МАРКАЗӢ (бе лоиҳа) ба ҳама дастрас мемонад.
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
+    order = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseOrder,
+        project_field="project_id",
+        nullable=True,
+        required=False,
+        allow_null=True,
     )
     supplier = serializers.PrimaryKeyRelatedField(
         queryset=Supplier.objects.all(), required=False, allow_null=True
