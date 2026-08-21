@@ -237,12 +237,19 @@ def test_scoped_member_receives_only_events_of_the_assigned_project(make_company
 # =============================================================================
 @pytest.mark.django_db(transaction=True)
 def test_member_without_any_assignment_follows_the_same_rule_as_rest(make_company, make_user):
-    """Бе таъинот ``project_scope_ids`` ``None`` медиҳад → рӯйдод мерасад.
+    """Бе таъинот ``project_scope_ids`` ``()`` медиҳад → рӯйдод НАМЕРАСАД.
 
-    Ин тест на «кушода будан»-ро ҷашн мегирад, балки ЯКХЕЛА будани ду
-    қабатро мебандад: агар рӯзе сиёсати ``authz`` ба «бе таъинот = ҳеҷ чиз»
-    баргардад, ҳам ин ҷо ва ҳам дар REST он ҶОИ ЯГОНА иваз мешавад ва ин
-    тест дарҳол сурх шуда, аз ҳам ҷудо шудани WS ва REST-ро нишон медиҳад.
+    Ин тест ЯКХЕЛА будани ду қабатро мебандад, на худи сиёсатро: ҳар қарори
+    ``authz`` бояд дар WS ва дар REST як хел бошад.
+
+    Он вазифаи худро воқеан иҷро кард. Тест вақте навишта шуда буд, ки
+    сиёсат муваққатан «бе таъинот = БЕ маҳдудият» буд; пас аз баргардонидани
+    он ба «бе таъинот = ҳеҷ чиз» ин ЯГОНА тест дар тамоми маҷмӯа сурх шуд ва
+    маҳз ҳамон ҷудошавии ду қабатро нишон дод, ки барояш сохта шуда буд.
+
+    Сабаби худи сиёсат — ``authz.project_scope_ids``: ``ConstructionRoleAssignment``
+    акнун API дорад, пас набудани таъинот қарори оператор аст, на ҳолати
+    ночории система.
     """
     from apps.finance import events as finance_events
 
@@ -250,12 +257,12 @@ def test_member_without_any_assignment_follows_the_same_rule_as_rest(make_compan
     project_a = _project(company, "Лоиҳаи A")
     user = make_user(f"stranger{_next()}@example.com")
     membership = _member(company, user, ["finance.view"])
-    assert authz.project_scope_ids(membership) is None, (
+    assert authz.project_scope_ids(membership) == (), (
         "қарордоди authz иваз шуд — гейти WS-ро ба ҳамон қарор оред"
     )
 
-    message = asyncio.run(
-        _first_after(
+    silent = asyncio.run(
+        _silent_after(
             _ticket(user, company),
             [
                 (
@@ -269,7 +276,9 @@ def test_member_without_any_assignment_follows_the_same_rule_as_rest(make_compan
             ],
         )
     )
-    assert message["data"]["payment_id"] == "p1", message
+    # `finance.view` ҳаст, вале ҳеҷ лоиҳа нест — маҳз ҳамон ҷавобе, ки REST
+    # ба `GET /finance/payments/` медиҳад: рӯйхати холӣ.
+    assert silent, "пардохти лоиҳаи берун аз доира ба узви бе таъинот расид"
 
 
 def test_empty_scope_tuple_lets_nothing_through():
