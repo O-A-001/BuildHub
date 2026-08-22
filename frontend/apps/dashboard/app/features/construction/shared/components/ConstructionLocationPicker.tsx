@@ -28,9 +28,32 @@
 
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
+import { CONSTRUCTION_LOCATION_ZONES } from "@buildhub/types";
 import { useLocale } from "../../../../locale";
 import type { ConstructionLocationOption } from "../contracts";
 import { ConstructionField, controlStyle } from "./primitives";
+
+/**
+ * Он чи бе иерархияи иловагӣ сохта мешавад.
+ *
+ * *** ЧАРО МАҲЗ ИНҲО — ЧЕНКУНӢ, НА ТАХМИН ***
+ * Кӯшиши аввал `["building", "zone", "other"]` буд ва ҳар се хато баромад,
+ * ва сарҳад инро ошкоро гуфт:
+ *   building → 422 `construction_location_invalid` (ID-и бино лозим);
+ *   zone     → 422 `zone_required` (қимати минтақа лозим);
+ *   other    → 400 `invalid_choice` — чунин навъ УМУМАН вуҷуд надорад
+ *              (label-и он калиди хоми `construction.locationKind.other`-ро
+ *              нишон медод — аломати равшани навъи сохта).
+ *
+ * `CONSTRUCTION_LOCATION_KINDS` ҳафт қимат дорад ва аз онҳо танҳо `project`
+ * бо як `project` кифоя аст. `zone` кор мекунад, вале ҳатман бо яке аз
+ * `CONSTRUCTION_LOCATION_ZONES`. Ҳамин ду роҳ ин ҷо пешниҳод мешаванд —
+ * иерархияи бино/ошёна/воҳид экрани худро мехоҳад ва ин ҷо ҷой надорад.
+ */
+const CREATE_CHOICES = [
+  { value: "project", kind: "project" as const, zone: "" as const },
+  ...CONSTRUCTION_LOCATION_ZONES.map((zone) => ({ value: `zone:${zone}`, kind: "zone" as const, zone })),
+];
 
 export interface ConstructionLocationPickerProps {
   /** `id`-и унсури воридот — `label` ба он мебандад. */
@@ -57,6 +80,28 @@ export interface ConstructionLocationPickerProps {
   error?: string | undefined;
   required?: boolean;
   disabled?: boolean;
+  /**
+   * Сохтани ҷойгиршавии НАВ маҳз аз ҳамин ҷо.
+   *
+   * *** ЧАРО ИН ЛОЗИМ ШУД ***
+   * `ConstructionDefect.location` FK-и ҲАТМӢ аст (бе `null=True`), ва формаи
+   * нуқс submit-ро то интихоби ҷойгиршавӣ мебандад. Дар ширкати НАВ бошад
+   * ҳеҷ ҷойгиршавӣ вуҷуд надорад ва — то ин тағйир — ҳеҷ экране онро НАМЕСОХТ:
+   * `POST /construction/locations/` дар API-и мизоҷ буд, вале ҳеҷ ҷои UI онро
+   * даъват намекард (`ConstructionLocationPicker` танҳо мехонд, иерархияи бино
+   * бошад Блок/Даромадгоҳ/Ошёна месозад — на `ConstructionLocation`).
+   *
+   * Натиҷаи ченшуда дар браузери зинда: рӯйхат танҳо «Ҳеҷ» дошт ва тугмаи
+   * «Сохтан»-и нуқс абадӣ хомӯш мемонд — ширкати нав нуқс сабт карда
+   * НАМЕТАВОНИСТ.
+   *
+   * Ин ҷо экрани нав сохта НАМЕШАВАД: як сатри «илова» дар назди худи интихоб
+   * кофист, ва `locations.create` аллакай идемпотент аст (ҳамон занҷир сатри
+   * мавҷударо бармегардонад, на дубликат).
+   */
+  onCreate?: (choice: { kind: "project" | "zone"; zone: string }) => Promise<void>;
+  /** Сохтан дар ҷараён аст. */
+  creating?: boolean;
   /** Локатори устувори тест — ҲАР ДУ шохаи render онро мегиранд. */
   testId?: string;
   style?: CSSProperties;
@@ -72,6 +117,8 @@ export function ConstructionLocationPicker({
   loadFailed = false,
   showKindFilter = true,
   hint,
+  onCreate,
+  creating = false,
   error,
   required = false,
   disabled = false,
@@ -84,6 +131,8 @@ export function ConstructionLocationPicker({
   const kindId = `${fieldId}-kind`;
 
   const [kind, setKind] = useState("");
+  /** Навъи ҷойгиршавии НАВ — ҷудо аз филтри намоиш. */
+  const [newChoice, setNewChoice] = useState("project");
 
   /** Навъҳое, ки ВОҚЕАН дар рӯйхат ҳастанд — на тамоми enum. */
   const kinds = useMemo(() => {
@@ -186,6 +235,50 @@ export function ConstructionLocationPicker({
           )
         }
       </ConstructionField>
+
+      {onCreate !== undefined && !loadFailed ? (
+        <div className="row" style={{ gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <ConstructionField
+            label={t("construction.location.addKind")}
+            htmlFor={`${fieldId}-new-kind`}
+            style={{ minWidth: 200 }}
+          >
+            {({ describedBy }) => (
+              <select
+                id={`${fieldId}-new-kind`}
+                data-testid={`${testId}-new-kind`}
+                className="bhc-focusable"
+                value={newChoice}
+                disabled={disabled || creating}
+                aria-describedby={describedBy}
+                onChange={(event) => setNewChoice(event.target.value)}
+                style={controlStyle(false)}
+              >
+                {CREATE_CHOICES.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.zone === ""
+                      ? t(`construction.locationKind.${choice.kind}`)
+                      : t(`construction.locationZone.${choice.zone}`)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </ConstructionField>
+          <button
+            type="button"
+            className="bhc-focusable"
+            data-testid={`${testId}-add`}
+            disabled={disabled || creating}
+            onClick={() => {
+              const choice = CREATE_CHOICES.find((item) => item.value === newChoice);
+              if (choice !== undefined) void onCreate({ kind: choice.kind, zone: choice.zone });
+            }}
+            style={{ padding: "8px 14px", borderRadius: 8, cursor: "pointer" }}
+          >
+            {creating ? t("construction.common.saving") : t("construction.location.add")}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
